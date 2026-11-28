@@ -1,6 +1,6 @@
 [package]
 name = "jean-server"
-version = "1.0.17"
+version = "1.0.18"
 edition = "2021"
 
 [dependencies]
