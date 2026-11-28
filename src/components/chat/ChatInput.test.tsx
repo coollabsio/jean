@@ -632,7 +632,7 @@ describe('ChatInput attachments', () => {
 
     const textarea = renderInput()
 
-    expect(textarea).toHaveClass('placeholder:text-sm')
+    expect(textarea).toHaveClass('max-md:placeholder:text-sm')
     expect(textarea).toHaveClass('text-base')
   })
 
