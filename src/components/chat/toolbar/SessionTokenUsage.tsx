@@ -20,9 +20,24 @@ export function contextTokenCount(usage?: UsageData | null): number {
   )
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({
+  label,
+  value,
+  icon = false,
+  gapClass,
+}: {
+  label: string
+  value: string
+  icon?: boolean
+  gapClass: string
+}) {
   return (
-    <div className="flex items-center gap-2 py-0.5">
+    <div className={cn('flex items-center py-0.5', gapClass)}>
+      {icon ? (
+        <Layers className="h-4 w-4 shrink-0 text-muted-foreground" />
+      ) : (
+        <span className="w-4 shrink-0" />
+      )}
       <span className="text-muted-foreground">{label}</span>
       <span className="ml-auto pl-3 font-mono tabular-nums">{value}</span>
     </div>
@@ -41,6 +56,8 @@ export function SessionTokenUsage({
   total?: UsageData | null
 }) {
   const isMobile = useIsMobile()
+  // Match mobile menu item spacing so the icon lines up (App.css)
+  const gapClass = isMobile ? 'gap-3' : 'gap-2'
   const context = contextTokenCount(latest)
   if (!latest || context === 0) return null
 
@@ -52,26 +69,26 @@ export function SessionTokenUsage({
     <>
       <div
         data-testid="thread-details-tokens"
-        className={cn(
-          'flex items-start gap-2 px-2 py-1.5 text-sm',
-          // Match mobile menu item spacing so the icon lines up (App.css)
-          isMobile && 'gap-3 px-3'
-        )}
+        className={cn('flex flex-col px-2 py-1.5 text-xs', isMobile && 'px-3')}
       >
-        <Layers className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-        <div className="min-w-0 flex-1 text-xs">
-          <Row label="Context (last turn)" value={formatTokens(context)} />
+        <Row
+          icon
+          gapClass={gapClass}
+          label="Context (last turn)"
+          value={formatTokens(context)}
+        />
+        <Row
+          gapClass={gapClass}
+          label="Session"
+          value={`${formatTokens(totals.input_tokens)} in · ${formatTokens(totals.output_tokens)} out`}
+        />
+        {(cacheRead > 0 || cacheWrite > 0) && (
           <Row
-            label="Session"
-            value={`${formatTokens(totals.input_tokens)} in · ${formatTokens(totals.output_tokens)} out`}
+            gapClass={gapClass}
+            label="Cache"
+            value={`${formatTokens(cacheRead)} read · ${formatTokens(cacheWrite)} write`}
           />
-          {(cacheRead > 0 || cacheWrite > 0) && (
-            <Row
-              label="Cache"
-              value={`${formatTokens(cacheRead)} read · ${formatTokens(cacheWrite)} write`}
-            />
-          )}
-        </div>
+        )}
       </div>
       <DropdownMenuSeparator />
     </>
