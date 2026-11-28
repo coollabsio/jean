@@ -18,6 +18,7 @@ import {
   useTitleBarSlot,
 } from '@/components/titlebar/breadcrumb-slot'
 import {
+  ChevronDown,
   GitBranchPlus,
   GitPullRequestArrow,
   Plus,
@@ -101,6 +102,7 @@ import {
 import { useSubSessionStore } from '@/store/sub-session-store'
 import { DisclosureChevron } from '@/components/projects/DisclosureChevron'
 import { RunningSessionsTab } from './RunningSessionsTab'
+import { MobileSessionSwitcherSheet } from './MobileSessionSwitcherSheet'
 import { useCanvasStoreState } from './hooks/useCanvasStoreState'
 import {
   ContextMenu,
@@ -460,6 +462,7 @@ export const SessionChatModal = memo(function SessionChatModal({
 
   // Label modal state
   const [labelModalOpen, setLabelModalOpen] = useState(false)
+  const [sessionSwitcherOpen, setSessionSwitcherOpen] = useState(false)
   const [labelTargetSessionId, setLabelTargetSessionId] = useState<
     string | null
   >(null)
@@ -1071,7 +1074,18 @@ export const SessionChatModal = memo(function SessionChatModal({
 
   if (!isOpen || !worktreeId) return null
 
+  const titleText = isServer
+    ? (project?.name ?? '')
+    : isBase
+      ? 'Base Session'
+      : (worktree?.name ?? 'Worktree')
+  const currentTabIndex = Math.max(
+    0,
+    sortedCards.findIndex(card => card.session.id === currentSessionId)
+  )
+
   // Desktop: the title sits in the window title bar, next to Settings.
+  // Mobile: tapping the title opens the session switcher sheet.
   const sessionTitle = (
     <h2
       className={cn(
@@ -1091,11 +1105,25 @@ export const SessionChatModal = memo(function SessionChatModal({
           <span className="mx-1.5 text-muted-foreground/40">/</span>
         </span>
       )}
-      {isServer
-        ? project?.name
-        : isBase
-          ? 'Base Session'
-          : (worktree?.name ?? 'Worktree')}
+      {isMobile ? (
+        <button
+          type="button"
+          className="flex max-w-full min-w-0 items-center gap-1.5 rounded-md py-0.5 active:bg-muted"
+          onClick={() => setSessionSwitcherOpen(true)}
+          aria-haspopup="dialog"
+          data-testid="mobile-session-switcher-trigger"
+        >
+          <span className="min-w-0 truncate">{titleText}</span>
+          {sortedCards.length > 0 && (
+            <span className="shrink-0 rounded-full bg-muted px-1.5 text-2xs text-muted-foreground tabular-nums">
+              {currentTabIndex + 1}/{sortedCards.length}
+            </span>
+          )}
+          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+        </button>
+      ) : (
+        titleText
+      )}
     </h2>
   )
 
@@ -1608,6 +1636,17 @@ export const SessionChatModal = memo(function SessionChatModal({
           </div>
         </div>
       </div>
+      {isMobile && (
+        <MobileSessionSwitcherSheet
+          open={sessionSwitcherOpen}
+          onOpenChange={setSessionSwitcherOpen}
+          title={titleText}
+          cards={sortedCards}
+          currentSessionId={currentSessionId ?? null}
+          onSelect={handleTabClick}
+          onCreate={handleCreateDefaultSession}
+        />
+      )}
       <LabelModal
         isOpen={labelModalOpen}
         onClose={() => {
