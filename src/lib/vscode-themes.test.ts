@@ -114,6 +114,25 @@ describe('convertVsCodeTheme', () => {
 })
 
 describe('importThemeFiles', () => {
+  it('explains that a .vsix package is not JSON', () => {
+    const { errors } = importThemeFiles([
+      { fileName: 'theme.vsix', text: 'PK\u0003\u0004' },
+    ])
+    expect(errors).toEqual([
+      'theme.vsix: This is a VS Code extension package (.vsix), not a JSON file. Unzip it and import the theme JSON from its extension/themes folder.',
+    ])
+  })
+
+  it('explains that a macOS text clipping is not JSON', () => {
+    const { themes, errors } = importThemeFiles([
+      { fileName: 'Pasted.textClipping', text: 'bplist00\u0000\u0001' },
+    ])
+    expect(themes).toEqual([])
+    expect(errors).toEqual([
+      'Pasted.textClipping: Jean could not read text from this macOS text clipping. Copy the theme JSON and click Paste instead.',
+    ])
+  })
+
   it('converts the unmodified Solarized Dark file (JSONC, no type)', () => {
     const { themes, errors } = importThemeFiles([solarizedDark])
     expect(errors).toEqual([])

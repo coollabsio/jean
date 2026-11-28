@@ -92,7 +92,29 @@ describe('convertT3Skin', () => {
     })
   })
 
-  it('skips non-hex values and uses the file name without a name', () => {
+  it('keeps CSS colour functions such as oklch()', () => {
+    const theme = convertT3Skin(
+      {
+        appearance: 'dark',
+        colors: {
+          canvas: 'oklch(0.21 0.0078 285.7)',
+          border: 'oklch(1 0 0 / 0.1)',
+        },
+      },
+      'zinc'
+    )
+    expect(theme).toEqual({
+      name: 'zinc',
+      dark: {
+        background: 'oklch(0.21 0.0078 285.7)',
+        border: 'oklch(1 0 0 / 0.1)',
+        'sidebar-border': 'oklch(1 0 0 / 0.1)',
+        'toast-border': 'oklch(1 0 0 / 0.1)',
+      },
+    })
+  })
+
+  it('skips non-colour values and uses the file name without a name', () => {
     const theme = convertT3Skin(
       {
         appearance: 'dark',

@@ -1,6 +1,7 @@
 import { toast } from 'sonner'
 import { invoke, savePastedFile } from '@/lib/transport'
 import { fileToBase64 } from '@/lib/file-base64'
+import { isClippingFilename, readClipping } from '@/lib/macos-clipping'
 import { useChatStore } from '@/store/chat-store'
 import type {
   SaveFileResponse,
@@ -123,7 +124,19 @@ export async function processAttachmentFile(
   file: File,
   sessionId: string
 ): Promise<void> {
-  const kind = classifyAttachmentFile(file)
+  // A macOS clipping attaches as the text inside it.
+  let clippingText: string | undefined
+  if (isClippingFilename(file.name)) {
+    clippingText = readClipping(new Uint8Array(await file.arrayBuffer()))
+    if (clippingText === undefined) {
+      toast.error('Failed to save text file', {
+        description: 'This clipping has no text Jean can read',
+      })
+      return
+    }
+  }
+  const kind =
+    clippingText === undefined ? classifyAttachmentFile(file) : 'text'
 
   if (kind === 'text') {
     if (file.size > MAX_TEXT_SIZE) {
@@ -134,7 +147,7 @@ export async function processAttachmentFile(
     }
 
     try {
-      const text = await file.text()
+      const text = clippingText ?? (await file.text())
       const result = await invoke<SaveTextResponse>('save_pasted_text', {
         content: text,
         filename: file.name,

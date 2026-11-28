@@ -16,6 +16,11 @@ applies straight away, and the dropdown switches between imported themes and
 same `name` again replaces the earlier copy, which makes it easy to iterate on
 a theme.
 
+**Paste** imports a theme from JSON on the clipboard, for example from a
+"Copy theme JSON" button on a theme site. Import also reads a macOS
+`.textClipping` file that holds theme JSON. A VS Code `.vsix` package must be
+unzipped first: import the JSON from its `extension/themes` folder.
+
 **Export** copies the active theme to the clipboard as JSON in the same
 format, so you can save it as a file, share it, or import it in another
 desktop app or Web Access browser.
@@ -92,14 +97,15 @@ A file without `name` gets its file name, without `-color-theme.json`.
 
 A file with a numeric `version`, an `appearance` (`light` or `dark`) and a
 `colors` object is a T3 Code skin, for example from
-[t3skins.dev](https://www.t3skins.dev/). Jean converts it on import:
+[t3skins.dev](https://www.t3skins.dev/) or [t3themes.com](https://t3themes.com/). Jean converts it on import:
 
 - **Light and dark.** `colors` fills the `appearance` mode. `variants.dark` (or
   `variants.light`) fills the other mode.
 - **Colours.** Jean maps skin colours such as `canvas`, `text`, `surface`,
   `accent`, `focus` and `sidebar` to its tokens. The full table is
   `T3_COLOUR_MAP` in `src/lib/t3-skins.ts`. Tokens with no match keep Jean's
-  built-in values. Values that are not hex colours are skipped.
+  built-in values. Hex colours and colour functions such as `oklch()` are
+  read; other values are skipped.
 - **Not supported:** the `css` field (custom CSS and background images) is
   dropped, because Jean themes contain colours only. Terminal, search-match and
   code colours are not used.

@@ -61,6 +61,9 @@ const MAX_NAME_LENGTH = 100
 const COLOUR =
   /^(#[0-9a-f]{3,4}|#[0-9a-f]{6}|#[0-9a-f]{8}|(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^();{}]*\))$/i
 
+/** True for a value a theme file may use as a colour. */
+export const isThemeColour = (value: string): boolean => COLOUR.test(value)
+
 function parseColours(
   value: unknown,
   mode: 'light' | 'dark'
@@ -76,7 +79,7 @@ function parseColours(
       throw new Error(`Unknown colour token "${rawKey}" in "${mode}"`)
     }
     const colour = typeof rawValue === 'string' ? rawValue.trim() : ''
-    if (!COLOUR.test(colour)) {
+    if (!isThemeColour(colour)) {
       throw new Error(`"${rawKey}" in "${mode}" is not a colour`)
     }
     colours[key as ThemeColourToken] = colour

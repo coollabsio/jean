@@ -9,6 +9,7 @@ import {
   SVG_EXTENSION,
 } from '../image-constants'
 import { isLocalBackend } from '@/lib/environment'
+import { isClippingFilename, readClipping } from '@/lib/macos-clipping'
 import { dragHasFiles } from '@/lib/drag-drop-utils'
 import {
   isTextFilename,
@@ -139,7 +140,8 @@ export function useDragAndDropImages(
             const ext = path.split('.').pop()?.toLowerCase() ?? ''
             if (ALLOWED_IMAGE_EXTENSIONS.includes(ext)) imagePaths.push(path)
             else if (ext === SVG_EXTENSION) svgPaths.push(path)
-            else if (isTextFilename(path)) textPaths.push(path)
+            else if (isTextFilename(path) || isClippingFilename(path))
+              textPaths.push(path)
             else filePaths.push(path)
           }
 
@@ -238,8 +240,13 @@ export async function processDroppedText(
   processingPaths.add(sourcePath)
 
   try {
-    const { readTextFile } = await import('@tauri-apps/plugin-fs')
-    const content = await readTextFile(sourcePath)
+    const { readFile, readTextFile } = await import('@tauri-apps/plugin-fs')
+    const content = isClippingFilename(sourcePath)
+      ? readClipping(await readFile(sourcePath))
+      : await readTextFile(sourcePath)
+    if (content === undefined) {
+      throw new Error('This clipping has no text Jean can read')
+    }
     const filename = sourcePath.split(/[/\\]/).pop() ?? 'attachment.txt'
     const result = await invoke<SaveTextResponse>('save_pasted_text', {
       content,

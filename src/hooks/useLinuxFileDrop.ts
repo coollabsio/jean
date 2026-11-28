@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { isLocalBackend } from '@/lib/environment'
+import { isClippingFilename } from '@/lib/macos-clipping'
 import { useChatStore } from '@/store/chat-store'
 import {
   classifyAttachmentFile,
@@ -68,7 +69,7 @@ function routeToChat(paths: string[], sessionId: string | undefined): void {
       processDroppedImage(path, sessionId)
     } else if (path.toLowerCase().endsWith('.svg')) {
       processDroppedSvg(path, sessionId)
-    } else if (isTextFilename(path)) {
+    } else if (isTextFilename(path) || isClippingFilename(path)) {
       processDroppedText(path, sessionId)
     } else {
       const filename = path.split(/[/\\]/).pop() ?? path

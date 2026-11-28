@@ -215,6 +215,18 @@ export function parseJsonc(text: string): unknown {
 
 /** Strict JSON first; JSONC only when the file is a VS Code theme. */
 function parseThemeJson(text: string): unknown {
+  // A binary .textClipping that `readClipping` could not unpack.
+  if (text.startsWith('bplist')) {
+    throw new Error(
+      'Jean could not read text from this macOS text clipping. Copy the theme JSON and click Paste instead.'
+    )
+  }
+  // A .vsix is a zip archive (starts with "PK").
+  if (text.startsWith('PK')) {
+    throw new Error(
+      'This is a VS Code extension package (.vsix), not a JSON file. Unzip it and import the theme JSON from its extension/themes folder.'
+    )
+  }
   try {
     return JSON.parse(text)
   } catch (error) {

@@ -1,4 +1,8 @@
-import type { ThemeColourToken, ThemeColours } from './custom-themes'
+import {
+  isThemeColour,
+  type ThemeColourToken,
+  type ThemeColours,
+} from './custom-themes'
 
 type Mode = 'light' | 'dark'
 
@@ -44,8 +48,6 @@ const T3_COLOUR_MAP: Partial<Record<ThemeColourToken, readonly string[]>> = {
   'toast-border': ['border'],
 }
 
-const HEX = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value)
 
@@ -71,9 +73,9 @@ function convertColours(colors: Record<string, unknown>): ThemeColours {
   const colours: ThemeColours = {}
   for (const [token, keys] of Object.entries(T3_COLOUR_MAP)) {
     for (const key of keys) {
-      const colour = colors[key]
-      if (typeof colour === 'string' && HEX.test(colour.trim())) {
-        colours[token as ThemeColourToken] = colour.trim().toLowerCase()
+      const colour = typeof colors[key] === 'string' ? colors[key].trim() : ''
+      if (isThemeColour(colour)) {
+        colours[token as ThemeColourToken] = colour.toLowerCase()
         break
       }
     }
@@ -84,7 +86,7 @@ function convertColours(colors: Record<string, unknown>): ThemeColours {
 /**
  * Convert a T3 Code skin to Jean theme input for `parseCustomTheme`. `colors`
  * fills the `appearance` mode; `variants.<other mode>` fills the other mode.
- * Only hex colours are read. `css` is dropped: Jean themes are colours only.
+ * Hex and CSS colour functions (such as `oklch()`) are read. `css` is dropped: Jean themes are colours only.
  */
 export function convertT3Skin(
   skin: {

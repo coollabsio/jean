@@ -40,8 +40,9 @@ import { Input } from '@/components/ui/input'
 import { isValidHex } from '@/lib/terminal-theme'
 import { Button } from '@/components/ui/button'
 import { serializeCustomTheme } from '@/lib/custom-themes'
-import { copyToClipboard } from '@/lib/clipboard'
-import { importThemeFiles } from '@/lib/vscode-themes'
+import { copyToClipboard, readFromClipboard } from '@/lib/clipboard'
+import { isClippingFilename, readClipping } from '@/lib/macos-clipping'
+import { importThemeFiles, type ThemeFile } from '@/lib/vscode-themes'
 import { THEME_PRESETS } from '@/lib/theme-presets'
 import { generateId } from '@/lib/uuid'
 import { readClientPreferences } from '@/lib/client-preferences'
@@ -134,15 +135,8 @@ export const AppearancePane: React.FC = () => {
   )
 
   const handleCustomThemeImport = useCallback(
-    async (files: File[]) => {
-      const { themes, errors } = importThemeFiles(
-        await Promise.all(
-          files.map(async file => ({
-            fileName: file.name,
-            text: await file.text(),
-          }))
-        )
-      )
+    (files: ThemeFile[]) => {
+      const { themes, errors } = importThemeFiles(files)
       if (themes.length > 0) {
         let { custom_themes } = readClientPreferences()
         let selected = ''
@@ -201,6 +195,25 @@ export const AppearancePane: React.FC = () => {
     },
     [updateClientPreferences]
   )
+
+  const handleCustomThemePaste = useCallback(async () => {
+    let text: string
+    try {
+      text = await readFromClipboard()
+    } catch (error) {
+      toast.error('Could not read clipboard', {
+        description: getErrorMessage(error),
+      })
+      return
+    }
+    if (!text.trim()) {
+      toast.error('Clipboard is empty', {
+        description: 'Copy the theme JSON, then click Paste.',
+      })
+      return
+    }
+    handleCustomThemeImport([{ fileName: 'Clipboard', text }])
+  }, [handleCustomThemeImport])
 
   const handleCustomThemeExport = useCallback(async () => {
     const { custom_themes, custom_theme } = readClientPreferences()
@@ -462,13 +475,26 @@ export const AppearancePane: React.FC = () => {
               <input
                 ref={themeFileInputRef}
                 type="file"
-                accept="application/json,.json,.jsonc"
+                accept="application/json,.json,.jsonc,.textClipping"
                 multiple
                 className="hidden"
-                onChange={e => {
+                onChange={async e => {
                   const files = [...(e.target.files ?? [])]
                   e.target.value = ''
-                  if (files.length > 0) void handleCustomThemeImport(files)
+                  if (files.length === 0) return
+                  handleCustomThemeImport(
+                    await Promise.all(
+                      files.map(async file => ({
+                        fileName: file.name,
+                        text:
+                          (isClippingFilename(file.name)
+                            ? readClipping(
+                                new Uint8Array(await file.arrayBuffer())
+                              )
+                            : undefined) ?? (await file.text()),
+                      }))
+                    )
+                  )
                 }}
               />
               <Button
@@ -477,6 +503,13 @@ export const AppearancePane: React.FC = () => {
                 onClick={() => themeFileInputRef.current?.click()}
               >
                 Import
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void handleCustomThemePaste()}
+              >
+                Paste
               </Button>
               {clientPreferences.custom_theme && (
                 <>
