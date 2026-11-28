@@ -276,12 +276,6 @@ fn try_abort_kimi_acp_host(app: &AppHandle, session_id: &str) {
 #[cfg(not(unix))]
 fn try_abort_kimi_acp_host(_app: &AppHandle, _session_id: &str) {}
 
-#[cfg(unix)]
-fn try_abort_antigravity_acp_host(_app: &AppHandle, _session_id: &str) {}
-
-#[cfg(not(unix))]
-fn try_abort_antigravity_acp_host(_app: &AppHandle, _session_id: &str) {}
-
 /// Ask the Muse MSP host to `turn/cancel` before its process is killed.
 #[cfg(unix)]
 fn try_abort_muse_msp_host(app: &AppHandle, session_id: &str) {
@@ -1063,7 +1057,6 @@ pub fn cancel_process(
         try_abort_pi_rpc_host(app, session_id);
         let grok_host_kept = try_abort_grok_acp_host(app, session_id);
         try_abort_kimi_acp_host(app, session_id);
-        try_abort_antigravity_acp_host(app, session_id);
         try_abort_muse_msp_host(app, session_id);
         if grok_host_kept {
             log::info!("Grok ACP host left running after cancel for session {session_id}");
@@ -1273,7 +1266,6 @@ pub fn cancel_process_if_running(
         try_abort_pi_rpc_host(app, session_id);
         let grok_host_kept = try_abort_grok_acp_host(app, session_id);
         try_abort_kimi_acp_host(app, session_id);
-        try_abort_antigravity_acp_host(app, session_id);
         try_abort_muse_msp_host(app, session_id);
         if grok_host_kept {
             log::info!("Grok ACP host left running after cancel for session {session_id}");
