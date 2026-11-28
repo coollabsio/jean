@@ -1,4 +1,5 @@
 import { WorkingWaveform } from '@/components/ui/status-indicator'
+import { Kbd } from '@/components/ui/kbd'
 import { createPortal } from 'react-dom'
 import {
   TITLEBAR_ACTIONS_SLOT_ID,
@@ -4255,12 +4256,9 @@ function EmptyDashboardTabs({
         >
           <Plus className="h-4 w-4" />
           Start Building
-          <kbd
-            data-mod-hint
-            className="pointer-events-none ml-1 inline-flex h-5 items-center rounded border bg-muted px-1.5 font-mono text-2xs font-medium text-muted-foreground"
-          >
+          <Kbd modHint className="ml-1">
             {shortcut}
-          </kbd>
+          </Kbd>
         </Button>
         {!jeanConfig && (
           <button

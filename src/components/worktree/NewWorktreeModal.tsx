@@ -650,7 +650,7 @@ function NewWorktreeModalContent() {
           {activeTab !== 'quick' && !isMobile && (
             <div className="shrink-0 border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
               Hold{' '}
-              <Kbd data-web-visible className="mx-0.5 text-2xs">
+              <Kbd data-web-visible className="mx-0.5">
                 {getModifierSymbol()}
               </Kbd>{' '}
               to open in background

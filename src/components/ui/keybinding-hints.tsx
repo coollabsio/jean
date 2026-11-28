@@ -51,9 +51,7 @@ export function KeybindingHints({ hints, className }: KeybindingHintsProps) {
         <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 items-center">
           {hints.map(hint => (
             <Fragment key={hint.shortcut}>
-              <Kbd className="h-5 px-1.5 text-2xs">
-                {formatShortcutDisplay(hint.shortcut)}
-              </Kbd>
+              <Kbd>{formatShortcutDisplay(hint.shortcut)}</Kbd>
               <span className="text-xs text-muted-foreground">
                 {hint.label}
               </span>

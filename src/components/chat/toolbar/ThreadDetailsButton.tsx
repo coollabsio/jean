@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { Kbd } from '@/components/ui/kbd'
 import {
   CircleDot,
   ExternalLink,
@@ -334,11 +335,7 @@ export function ThreadDetailsButton({
         </TooltipTrigger>
         <TooltipContent>
           Details
-          {!isMobile && (
-            <kbd className="ml-1 text-[0.625rem] opacity-60">
-              {menuShortcut}
-            </kbd>
-          )}
+          {!isMobile && <Kbd className="ml-1">{menuShortcut}</Kbd>}
         </TooltipContent>
       </Tooltip>
       <DropdownMenuContent

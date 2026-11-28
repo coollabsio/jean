@@ -188,9 +188,7 @@ function CodeRabbitChoice({
                 )}
               >
                 CLI
-                {showShortcuts && (
-                  <Kbd className="h-4 min-w-4 px-1 text-2xs">2</Kbd>
-                )}
+                {showShortcuts && <Kbd>2</Kbd>}
               </button>
             </span>
           </TooltipTrigger>
@@ -211,9 +209,7 @@ function CodeRabbitChoice({
                 )}
               >
                 PR
-                {showShortcuts && (
-                  <Kbd className="h-4 min-w-4 px-1 text-2xs">3</Kbd>
-                )}
+                {showShortcuts && <Kbd>3</Kbd>}
               </button>
             </span>
           </TooltipTrigger>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Kbd } from '@/components/ui/kbd'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -114,7 +115,7 @@ function DeleteWorktreeDialogContent({
             variant="destructive"
           >
             Delete
-            <kbd className="ml-1.5 text-xs opacity-70">↵</kbd>
+            <Kbd className="ml-1.5">↵</Kbd>
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

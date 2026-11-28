@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent } from 'react'
 import { Kbd } from '@/components/ui/kbd'
-import { cn } from '@/lib/utils'
 import { usePreferences } from '@/services/preferences'
 import {
   DEFAULT_KEYBINDINGS,
@@ -12,12 +11,6 @@ type ApprovalShortcutAction =
   | 'approve_plan'
   | 'approve_plan_yolo'
   | 'deny_permission'
-
-const KBD_TONE: Record<ApprovalShortcutAction, string> = {
-  approve_plan: 'bg-primary-foreground/20 text-primary-foreground',
-  approve_plan_yolo: 'bg-white/20 text-white',
-  deny_permission: 'bg-foreground/10 text-secondary-foreground',
-}
 
 /** Shortcut hint for an approval card button, using the user's keybinding. */
 export function ApprovalShortcutKbd({
@@ -32,11 +25,7 @@ export function ApprovalShortcutKbd({
   )
   if (!shortcut) return null
   return (
-    <Kbd
-      aria-hidden="true"
-      modHint
-      className={cn('ml-1.5 h-4 text-2xs', KBD_TONE[action])}
-    >
+    <Kbd aria-hidden="true" modHint className="ml-1.5">
       {shortcut}
     </Kbd>
   )

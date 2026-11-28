@@ -136,7 +136,7 @@ export function ReasoningLevelDropdown({
                   {inlineHint(option)}
                 </span>
               )}
-              {showShortcuts && <Kbd className="ml-2 text-2xs">{i + 1}</Kbd>}
+              {showShortcuts && <Kbd className="ml-2">{i + 1}</Kbd>}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

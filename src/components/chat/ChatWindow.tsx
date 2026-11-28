@@ -1,4 +1,5 @@
 import { AcpPermissionsRequest } from './AcpPermissionsRequest'
+import { Kbd } from '@/components/ui/kbd'
 import {
   useCallback,
   useDeferredValue,
@@ -3902,9 +3903,7 @@ const ChatWindowContent = memo(function ChatWindowContent({
                     </div>
                   </div>
                 </div>
-                <kbd className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                  P
-                </kbd>
+                <Kbd>P</Kbd>
               </Button>
               <Button
                 variant="outline"
@@ -3920,9 +3919,7 @@ const ChatWindowContent = memo(function ChatWindowContent({
                     </div>
                   </div>
                 </div>
-                <kbd className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                  S
-                </kbd>
+                <Kbd>S</Kbd>
               </Button>
               <Button
                 variant="outline"
@@ -3938,9 +3935,7 @@ const ChatWindowContent = memo(function ChatWindowContent({
                     </div>
                   </div>
                 </div>
-                <kbd className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                  R
-                </kbd>
+                <Kbd>R</Kbd>
               </Button>
             </div>
             <AlertDialogFooter>

@@ -324,7 +324,7 @@ export function DesktopBackendModelPicker({
                 </span>
               )}
               {keyboardShortcutsEnabled && installedBackends.length > 1 && (
-                <Kbd className="ml-1 hidden 2xl:inline-flex text-2xs">Tab</Kbd>
+                <Kbd className="ml-1 hidden 2xl:inline-flex">Tab</Kbd>
               )}
               {hasMultipleChoices && (
                 <ChevronsUpDown

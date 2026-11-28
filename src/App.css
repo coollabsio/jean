@@ -644,8 +644,7 @@ body {
 
 /* Monospace elements (code blocks inside markdown, etc.) - use fixed mono font */
 code,
-pre,
-kbd {
+pre {
   font-family: var(--font-family-mono) !important;
 }
 

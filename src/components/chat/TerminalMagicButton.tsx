@@ -1,4 +1,5 @@
 import { Wand2 } from '@/components/icons/reicon'
+import { Kbd } from '@/components/ui/kbd'
 import { Button } from '@/components/ui/button'
 import {
   Tooltip,
@@ -45,9 +46,9 @@ export function TerminalMagicButton({ sessionId }: TerminalMagicButtonProps) {
       </TooltipTrigger>
       <TooltipContent>
         Magic{' '}
-        <kbd className="ml-1 text-[0.625rem] opacity-60">
+        <Kbd className="ml-1">
           {formatShortcutDisplay(DEFAULT_KEYBINDINGS.open_magic_modal)}
-        </kbd>
+        </Kbd>
       </TooltipContent>
     </Tooltip>
   )

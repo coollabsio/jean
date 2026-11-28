@@ -161,9 +161,7 @@ export function TitleBar({
               </TooltipTrigger>
               <TooltipContent>
                 {leftSidebarVisible ? 'Hide' : 'Show'} Left Sidebar{' '}
-                <kbd className="ml-1 text-[0.625rem] opacity-60">
-                  {sidebarShortcut}
-                </kbd>
+                <Kbd className="ml-1">{sidebarShortcut}</Kbd>
               </TooltipContent>
             </Tooltip>
             <Tooltip>
@@ -270,12 +268,12 @@ export function TitleBar({
             </TooltipTrigger>
             <TooltipContent>
               Exit zen mode{' '}
-              <kbd className="ml-1 text-[0.625rem] opacity-60">
+              <Kbd className="ml-1">
                 {formatShortcutDisplay(
                   (preferences?.keybindings?.toggle_zen_mode ||
                     DEFAULT_KEYBINDINGS.toggle_zen_mode) as string
                 )}
-              </kbd>
+              </Kbd>
             </TooltipContent>
           </Tooltip>
         )}
@@ -323,9 +321,7 @@ export function TitleBar({
               </TooltipTrigger>
               <TooltipContent>
                 {fileBrowserVisible ? 'Hide' : 'Show'} Right Panel{' '}
-                <kbd className="ml-1 text-[0.625rem] opacity-60">
-                  {fileBrowserShortcut}
-                </kbd>
+                <Kbd className="ml-1">{fileBrowserShortcut}</Kbd>
               </TooltipContent>
             </Tooltip>
           </div>

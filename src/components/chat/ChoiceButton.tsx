@@ -49,7 +49,7 @@ export function ChoiceButton({
           {subtitle}
         </span>
       </span>
-      {shortcut && <Kbd className="shrink-0 text-2xs">{shortcut}</Kbd>}
+      {shortcut && <Kbd className="shrink-0">{shortcut}</Kbd>}
     </button>
   )
 }

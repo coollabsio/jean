@@ -606,7 +606,7 @@ export function NativeCliSessionsModal({
             <Plus className="size-4" />
           )}
           New {label} session
-          <Kbd aria-hidden="true" className="shrink-0 text-2xs">
+          <Kbd aria-hidden="true" className="shrink-0">
             ↵
           </Kbd>
         </Button>

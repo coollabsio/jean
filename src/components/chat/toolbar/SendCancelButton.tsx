@@ -96,12 +96,7 @@ export function SendCancelButton({
               >
                 <span>{actionLabel}</span>
                 {!isMobile && (
-                  <Kbd
-                    modHint={actionWithModifier}
-                    className="h-4 bg-primary-foreground/15 text-2xs text-primary-foreground"
-                  >
-                    {actionShortcut}
-                  </Kbd>
+                  <Kbd modHint={actionWithModifier}>{actionShortcut}</Kbd>
                 )}
               </button>
             </TooltipTrigger>
@@ -169,9 +164,7 @@ export function SendCancelButton({
               className="send-background-label items-center gap-1.5"
             >
               <span>Send in background</span>
-              <Kbd className="h-4 bg-primary-foreground/15 text-2xs text-primary-foreground">
-                {backgroundShortcut}
-              </Kbd>
+              <Kbd>{backgroundShortcut}</Kbd>
             </span>
           )}
         </button>

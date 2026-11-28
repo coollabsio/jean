@@ -707,7 +707,7 @@ function NativeBackendChoice({
             </TooltipContent>
           </Tooltip>
         )}
-        <Kbd className="h-7 min-w-7 shrink-0 text-2xs">{shortcut}</Kbd>
+        <Kbd className="shrink-0">{shortcut}</Kbd>
       </span>
     </div>
   )

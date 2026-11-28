@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo } from 'react'
+import { Kbd } from '@/components/ui/kbd'
 import {
   Dialog,
   DialogContent,
@@ -504,7 +505,7 @@ export function LabelModal({
           {isEditing ? (
             <>
               <span>
-                <kbd className="px-1 rounded border bg-muted">↵</kbd>{' '}
+                <Kbd>↵</Kbd>{' '}
                 {editingLabelName
                   ? 'save'
                   : mode === 'multi'
@@ -512,19 +513,19 @@ export function LabelModal({
                     : 'create'}
               </span>
               <span>
-                <kbd className="px-1 rounded border bg-muted">esc</kbd> back
+                <Kbd>esc</Kbd> back
               </span>
             </>
           ) : (
             <>
               <span>
-                <kbd className="px-1 rounded border bg-muted">↵</kbd> apply
+                <Kbd>↵</Kbd> apply
               </span>
               <span>
-                <kbd className="px-1 rounded border bg-muted">⌫</kbd> clear
+                <Kbd>⌫</Kbd> clear
               </span>
               <span>
-                <kbd className="px-1 rounded border bg-muted">↑↓</kbd> navigate
+                <Kbd>↑↓</Kbd> navigate
               </span>
             </>
           )}

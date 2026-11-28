@@ -558,19 +558,7 @@ export function TerminalView({
                   >
                     {terminal.label}
                   </button>
-                  {shortcutLabel && (
-                    <Kbd
-                      modHint
-                      className={cn(
-                        'h-3.5 px-1 text-2xs',
-                        isActive
-                          ? 'bg-background/80 text-foreground'
-                          : 'bg-background/60 text-muted-foreground'
-                      )}
-                    >
-                      {shortcutLabel}
-                    </Kbd>
-                  )}
+                  {shortcutLabel && <Kbd modHint>{shortcutLabel}</Kbd>}
                   {/* Close button: revealed on hover, dimmed on the active tab */}
                   <button
                     type="button"

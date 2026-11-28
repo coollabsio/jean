@@ -502,10 +502,7 @@ export function AskUserQuestion({
                 disabled={submitDisabled}
               >
                 Answer
-                <Kbd
-                  modHint
-                  className="ml-1.5 h-4 bg-primary-foreground/20 text-2xs text-primary-foreground"
-                >
+                <Kbd modHint className="ml-1.5">
                   {formatShortcutDisplay(
                     DEFAULT_KEYBINDINGS.approve_plan ?? 'mod+enter'
                   )}

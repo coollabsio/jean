@@ -1,4 +1,5 @@
 import React from 'react'
+import { Kbd } from '@/components/ui/kbd'
 import { Search, type LucideIcon } from '@/components/icons/reicon'
 import {
   Command,
@@ -96,11 +97,7 @@ export const PreferencesSearchBar: React.FC<PreferencesSearchBarProps> = ({
             }}
             className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground text-sm"
           />
-          {isDesktop && !searchValue && (
-            <kbd className="pointer-events-none text-2xs font-mono text-muted-foreground/60">
-              /
-            </kbd>
-          )}
+          {isDesktop && !searchValue && <Kbd>/</Kbd>}
         </div>
 
         {searchOpen && isSearching && (

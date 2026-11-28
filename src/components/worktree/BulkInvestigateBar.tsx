@@ -67,15 +67,7 @@ export function BulkInvestigateBar({
         {isLoading
           ? 'Starting…'
           : (actionLabel ?? `Investigate ${count} ${noun} in background`)}
-        {actionKbd && !isLoading && (
-          <Kbd
-            className={cn(
-              !hasSecondary && 'bg-primary-foreground/15 text-current'
-            )}
-          >
-            {actionKbd}
-          </Kbd>
-        )}
+        {actionKbd && !isLoading && <Kbd>{actionKbd}</Kbd>}
       </Button>
       {hasSecondary && (
         <Button
@@ -85,11 +77,7 @@ export function BulkInvestigateBar({
           onClick={onSecondaryAction}
         >
           {secondaryActionLabel}
-          {secondaryActionKbd && (
-            <Kbd className="bg-primary-foreground/15 text-current">
-              {secondaryActionKbd}
-            </Kbd>
-          )}
+          {secondaryActionKbd && <Kbd>{secondaryActionKbd}</Kbd>}
         </Button>
       )}
     </div>

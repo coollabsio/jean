@@ -662,9 +662,7 @@ export function RecentWorktreesList({
                 </span>
                 <span className="flex shrink-0 items-center justify-end text-2xs tabular-nums">
                   {showShortcutHints && index < MAX_RECENT_SHORTCUTS ? (
-                    <Kbd className="h-4 px-1 text-2xs">
-                      {formatShortcutDisplay(`mod+${index + 1}`)}
-                    </Kbd>
+                    <Kbd>{formatShortcutDisplay(`mod+${index + 1}`)}</Kbd>
                   ) : (
                     <time
                       dateTime={new Date(

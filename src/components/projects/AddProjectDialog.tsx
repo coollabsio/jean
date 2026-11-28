@@ -346,7 +346,7 @@ export function AddProjectDialog() {
                   Select a git repository from your computer
                 </p>
               </div>
-              <Kbd className="mt-1 h-6 px-1.5 text-xs shrink-0">A</Kbd>
+              <Kbd className="mt-1 shrink-0">A</Kbd>
             </button>
 
             <button
@@ -366,7 +366,7 @@ export function AddProjectDialog() {
                   Create a new directory with git initialized
                 </p>
               </div>
-              <Kbd className="mt-1 h-6 px-1.5 text-xs shrink-0">I</Kbd>
+              <Kbd className="mt-1 shrink-0">I</Kbd>
             </button>
 
             <button
@@ -386,7 +386,7 @@ export function AddProjectDialog() {
                   Clone a repository from a git URL
                 </p>
               </div>
-              <Kbd className="mt-1 h-6 px-1.5 text-xs shrink-0">C</Kbd>
+              <Kbd className="mt-1 shrink-0">C</Kbd>
             </button>
           </div>
         </DialogContent>
