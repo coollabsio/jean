@@ -186,46 +186,49 @@ export function ProjectsSidebar() {
 
   // Workspace and Recent share one search row and add menu
   const searchRow = (
-    <div className="flex shrink-0 gap-1 px-2 pb-2">
-      <SidebarSearchField />
-      <DropdownMenu>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="flex h-8 shrink-0 items-center justify-center rounded-md border border-transparent px-[calc(0.75rem-1px)] bg-transparent text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                aria-label="Add project, server or folder"
+    <div className="flex shrink-0 px-2 pb-2">
+      <SidebarSearchField
+        trailing={
+          <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="mr-1 flex size-6 shrink-0 items-center justify-center rounded-sm border border-transparent bg-transparent text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    aria-label="Add project, server or folder"
+                  >
+                    <Plus className="size-3.5" />
+                  </button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>Add project, server or folder</TooltipContent>
+            </Tooltip>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onSelect={handleNewProject}
+                disabled={!backendCheckReady || setupIncomplete}
+                aria-label="Add project"
               >
                 <Plus className="size-3.5" />
-              </button>
-            </DropdownMenuTrigger>
-          </TooltipTrigger>
-          <TooltipContent>Add project, server or folder</TooltipContent>
-        </Tooltip>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            onSelect={handleNewProject}
-            disabled={!backendCheckReady || setupIncomplete}
-            aria-label="Add project"
-          >
-            <Plus className="size-3.5" />
-            Add project
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={handleNewServer}>
-            <Server className="size-3.5" />
-            Add server
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onSelect={handleNewFolder}
-            disabled={createFolder.isPending}
-          >
-            <FolderPlus className="size-3.5" />
-            New folder
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+                Add project
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={handleNewServer}>
+                <Server className="size-3.5" />
+                Add server
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={handleNewFolder}
+                disabled={createFolder.isPending}
+              >
+                <FolderPlus className="size-3.5" />
+                New folder
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
+      />
     </div>
   )
 
