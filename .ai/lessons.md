@@ -147,3 +147,7 @@
 - Use `Button size="icon-xs"`/`"icon-sm"` instead of overriding `size="icon"` with `h-6 w-6`/`h-7 w-7`.
 - Use `Empty` for empty states.
 - Take status colours only from tokens (`success`, `warning`, `info`, `destructive`, `muted-foreground`). Raw palette colours are for brand conventions only.
+
+## Size dialog bodies for macOS WebKit
+
+- `DialogContent` and `AlertDialogContent` are `flex flex-col h-fit`. Inside a dialog without a fixed height, give the scroll body `min-h-0 flex-auto`, never `flex-1`: macOS WebKit collapses a `flex-1` (basis 0%) body to zero height, so the dialog shows only its header (issues #952, #972). `flex-1` is safe only when the dialog has an explicit height (for example `h-[85vh]`).

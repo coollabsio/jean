@@ -159,7 +159,7 @@ export function MultiModelPromptDialog({
           </Select>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto rounded-md border border-border">
+        <div className="flex-auto min-h-0 overflow-y-auto rounded-md border border-border">
           {groups.length === 0 && (
             <p className="p-3 text-xs text-muted-foreground">
               No installed backends found.

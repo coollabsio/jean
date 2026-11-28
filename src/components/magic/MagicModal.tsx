@@ -2275,7 +2275,7 @@ ${resolveInstructions}`
             <DialogHeader className="shrink-0 px-4 pt-5 pb-2 text-left">
               <DialogTitle>Magic</DialogTitle>
             </DialogHeader>
-            <div className="grid min-h-0 flex-1 grid-cols-2 overflow-y-auto pb-2">
+            <div className="grid min-h-0 flex-auto grid-cols-2 overflow-y-auto pb-2">
               {[magicColumns.left, magicColumns.right].map(
                 (columnSections, colIndex) => (
                   <div

@@ -369,7 +369,7 @@ export function CheckpointRestoreDialog({
         </AlertDialogHeader>
 
         <AlertDialogDescription asChild>
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3 text-sm text-muted-foreground sm:px-6">
+          <div className="min-h-0 flex-auto space-y-3 overflow-y-auto overscroll-contain px-4 py-3 text-sm text-muted-foreground sm:px-6">
             {checkpoint?.userMessagePreview && (
               <p className="break-words font-medium text-foreground">
                 “{checkpoint.userMessagePreview}”
