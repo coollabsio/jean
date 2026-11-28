@@ -6005,7 +6005,35 @@ async fn wait_for_shutdown_signal() -> Result<(), String> {
 }
 
 /// Run the standalone Axum adapter until it receives a shutdown signal.
+fn install_headless_logger() {
+    use std::io::Write as _;
+    struct StderrLogger;
+    impl log::Log for StderrLogger {
+        fn enabled(&self, metadata: &log::Metadata) -> bool {
+            metadata.level() <= log::max_level()
+        }
+        fn log(&self, record: &log::Record) {
+            if !self.enabled(record.metadata()) {
+                return;
+            }
+            let _ = writeln!(std::io::stderr(), "{} {}", record.level(), record.args());
+        }
+        fn flush(&self) {}
+    }
+    let level = match std::env::var("RUST_LOG").ok().as_deref() {
+        Some("trace") => log::LevelFilter::Trace,
+        Some("debug") => log::LevelFilter::Debug,
+        Some("warn") => log::LevelFilter::Warn,
+        Some("error") => log::LevelFilter::Error,
+        Some("off") => log::LevelFilter::Off,
+        _ => log::LevelFilter::Info,
+    };
+    log::set_max_level(level);
+    let _ = log::set_logger(Box::leak(Box::new(StderrLogger)));
+}
+
 pub async fn run_server() -> Result<(), String> {
+    install_headless_logger();
     // Host modes (MCP stdio, PI RPC, Grok/Kimi ACP, Muse MSP) return before the rest of
     // startup. Raise the limit first so those processes get it when launched
     // via jean-server rather than the desktop binary (which also raises in run()).

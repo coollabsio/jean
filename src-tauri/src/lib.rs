@@ -1,20 +1,43 @@
+mod mobile_bootstrap;
+
+#[cfg(any(target_os = "ios", target_os = "android"))]
+mod ios;
+
+#[cfg(any(target_os = "ios", target_os = "android"))]
+pub use ios::run;
+
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 use serde_json::Value;
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 use std::io::Write as _;
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 use tauri::{AppHandle, Emitter, Manager, State};
 
-#[cfg(target_os = "macos")]
+#[cfg(all(
+    not(any(target_os = "ios", target_os = "android")),
+    target_os = "macos"
+))]
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 mod browser;
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 mod desktop_commands;
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 mod http_server;
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 mod platform;
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 mod remote_install;
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 mod ssh_tunnel;
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 mod traffic_lights;
 
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 pub(crate) struct CoreRuntime(pub jean_core::RuntimeContext);
 
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 #[tauri::command]
 async fn dispatch_core_command(
     runtime: State<'_, CoreRuntime>,
@@ -29,6 +52,7 @@ async fn dispatch_core_command(
     .await
 }
 
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 fn should_run_server() -> bool {
     const SERVER_ARGS: &[&str] = &[
         "--headless",
@@ -47,7 +71,10 @@ fn should_run_server() -> bool {
         || std::env::args().any(|argument| SERVER_ARGS.contains(&argument.as_str()))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(all(
+    not(any(target_os = "ios", target_os = "android")),
+    target_os = "macos"
+))]
 fn fix_macos_path() {
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_string());
     let output = std::process::Command::new(shell)
@@ -68,7 +95,10 @@ fn fix_macos_path() {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(all(
+    not(any(target_os = "ios", target_os = "android")),
+    target_os = "macos"
+))]
 fn create_app_menu(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let app_menu = SubmenuBuilder::new(app, "Jean")
         .item(&MenuItemBuilder::with_id("about", "About Jean").build(app)?)
@@ -141,7 +171,10 @@ fn create_app_menu(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error
     Ok(())
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(all(
+    not(any(target_os = "ios", target_os = "android")),
+    target_os = "macos"
+))]
 fn install_menu_events(app: &tauri::App) {
     app.on_menu_event(|app, event| {
         let frontend_event = match event.id().as_ref() {
@@ -163,6 +196,7 @@ fn install_menu_events(app: &tauri::App) {
     });
 }
 
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 fn initialize_core(app: &mut tauri::App) -> Result<jean_core::RuntimeContext, String> {
     let app_data_dir = app
         .path()
@@ -188,6 +222,7 @@ fn initialize_core(app: &mut tauri::App) -> Result<jean_core::RuntimeContext, St
     Ok(core)
 }
 
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 fn allow_project_assets(app: &AppHandle, core: &jean_core::RuntimeContext) {
     let projects =
         tauri::async_runtime::block_on(jean_core::http_server::dispatch::dispatch_command(
@@ -212,7 +247,10 @@ fn allow_project_assets(app: &AppHandle, core: &jean_core::RuntimeContext) {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(
+    not(any(target_os = "ios", target_os = "android")),
+    target_os = "linux"
+))]
 fn install_linux_file_drop(app: &tauri::App) {
     let Some(window) = app.get_webview_window("main") else {
         return;
@@ -276,12 +314,14 @@ fn install_linux_file_drop(app: &tauri::App) {
     }
 }
 
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 fn shutdown_ssh_tunnels(app: &tauri::AppHandle) {
     if let Some(tunnels) = app.try_state::<ssh_tunnel::SshTunnelSupervisor>() {
         tunnels.shutdown();
     }
 }
 
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 fn setup_runtime(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let core = initialize_core(app).map_err(std::io::Error::other)?;
     allow_project_assets(app.handle(), &core);
@@ -356,7 +396,7 @@ fn setup_runtime(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>>
     Ok(())
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 pub fn run() {
     // Product version must be the desktop package, not jean-core's library version.
     jean_core::set_app_version(env!("CARGO_PKG_VERSION"));
@@ -428,6 +468,7 @@ pub fn run() {
         .on_window_event(traffic_lights::on_window_event)
         .invoke_handler(tauri::generate_handler![
             traffic_lights::set_traffic_light_zoom,
+            mobile_bootstrap::mobile_bootstrap_remotes,
             dispatch_core_command,
             desktop_commands::set_window_vibrancy,
             desktop_commands::send_native_notification,

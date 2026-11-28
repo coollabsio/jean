@@ -22,11 +22,29 @@ import {
 
 /** Running inside the native Tauri desktop app with usable IPC.
  * Some mobile/web shells can expose a partial `__TAURI_INTERNALS__` object
- * without `invoke`; those must use the WebSocket transport instead. */
+ * without `invoke`; those must use the WebSocket transport instead.
+ * The iOS shell sets `VITE_JEAN_MOBILE_REMOTE_ONLY` and is not a local core. */
 export const isNativeApp = (): boolean =>
-  typeof window !== 'undefined' &&
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  typeof (window as any).__TAURI_INTERNALS__?.invoke === 'function'
+  hasTauriInvoke() && !isRemoteOnlyShell()
+
+function hasTauriInvoke(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    typeof (window as any).__TAURI_INTERNALS__?.invoke === 'function'
+  )
+}
+
+/** iOS (and any build with this flag) has no local Jean core.
+ * Tests can also set `window.__JEAN_REMOTE_ONLY__`. */
+export function isRemoteOnlyShell(): boolean {
+  if (import.meta.env.VITE_JEAN_MOBILE_REMOTE_ONLY === 'true') return true
+  return (
+    typeof window !== 'undefined' &&
+    (window as Window & { __JEAN_REMOTE_ONLY__?: boolean })
+      .__JEAN_REMOTE_ONLY__ === true
+  )
+}
 
 /** Whether backend operations target this desktop app's local Jean core. */
 export const isLocalBackend = (): boolean =>

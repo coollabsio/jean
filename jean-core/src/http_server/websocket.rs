@@ -257,6 +257,7 @@ pub async fn handle_ws_connection(
     app: AppHandle,
     mut event_rx: broadcast::Receiver<WsEvent>,
 ) {
+    log::info!("authenticated /ws connection");
     let (mut ws_tx, mut ws_rx) = socket.split();
     let ui_client = UiClient::Ws(NEXT_WS_CLIENT_ID.fetch_add(1, Ordering::Relaxed));
 
@@ -327,6 +328,9 @@ pub async fn handle_ws_connection(
                     Some(Ok(Message::Text(text))) => {
                         match serde_json::from_str::<WsClientMessage>(&text) {
                             Ok(WsClientMessage::Invoke { id, command, args }) => {
+                                if command == "get_server_capabilities" {
+                                    log::info!("authenticated invoke get_server_capabilities");
+                                }
                                 dispatch_client_invoke(
                                     &app,
                                     ui_client,
@@ -352,6 +356,11 @@ pub async fn handle_ws_connection(
                                 // Try legacy format (no "type" field — old clients send bare invoke)
                                 match serde_json::from_str::<InvokeRequest>(&text) {
                                     Ok(req) => {
+                                        if req.command == "get_server_capabilities" {
+                                            log::info!(
+                                                "authenticated invoke get_server_capabilities"
+                                            );
+                                        }
                                         dispatch_client_invoke(
                                             &app,
                                             ui_client,
@@ -426,7 +435,7 @@ pub async fn handle_ws_connection(
     if let Some(manager) = app.try_state::<BackgroundTaskManager>() {
         manager.remove_client(ui_client);
     }
-    log::trace!("WebSocket client disconnected");
+    log::info!("WebSocket client disconnected");
 }
 
 /// Sent to a client that lagged behind the broadcast channel. Skipped events can

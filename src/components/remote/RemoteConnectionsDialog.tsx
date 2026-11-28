@@ -34,18 +34,21 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
-import { isNativeApp } from '@/lib/environment'
+import { isNativeApp, isRemoteOnlyShell } from '@/lib/environment'
 import { cn } from '@/lib/utils'
 import {
   addRemoteConnection,
   addSshRemoteConnection,
+  markConnectionSwitch,
   parseOptionalSshPort,
   parseRemoteConnectionInput,
   removeRemoteConnection,
+  selectConnection,
   setRemoteConnectionEnabled,
   setLocalDashboardEnabled,
   updateRemoteConnection,
   updateSshRemoteConnection,
+  useActiveConnectionId,
   useRemoteConnections,
   useLocalDashboardEnabled,
   type RemoteConnection,
@@ -147,6 +150,8 @@ export function RemoteConnectionsDialog({
   const connections = useRemoteConnections()
   const localVersion = getLocalJeanVersion()
   const native = isNativeApp()
+  const remoteOnly = isRemoteOnlyShell()
+  const activeId = useActiveConnectionId()
   const localDashboardEnabled = useLocalDashboardEnabled()
   const [internalOpen, setInternalOpen] = useState(false)
   const open = controlledOpen ?? internalOpen
@@ -427,7 +432,12 @@ export function RemoteConnectionsDialog({
             return
           }
         }
-        addRemoteConnection(input)
+        const created = addRemoteConnection(input)
+        if (isRemoteOnlyShell()) {
+          markConnectionSwitch()
+          selectConnection(created.id)
+          setOpen(false)
+        }
         setEditingId(null)
         return
       }
@@ -1277,15 +1287,25 @@ export function RemoteConnectionsDialog({
           )
         ) : (
           <div>
+            {remoteOnly && !editingId && (
+              <p className="mb-3 text-sm text-muted-foreground">
+                Choose which Jean server this device uses. Connecting closes the
+                current server and opens the one you pick.
+              </p>
+            )}
             <div className="divide-y">
-              <ConnectionRow
-                name="Local"
-                tone="success"
-                detail="This computer"
-                versionLabel={formatJeanVersionLabel(localVersion)}
-                enabled={native ? localDashboardEnabled : undefined}
-                onEnabledChange={native ? setLocalDashboardEnabled : undefined}
-              />
+              {!remoteOnly && (
+                <ConnectionRow
+                  name="Local"
+                  tone="success"
+                  detail="This computer"
+                  versionLabel={formatJeanVersionLabel(localVersion)}
+                  enabled={native ? localDashboardEnabled : undefined}
+                  onEnabledChange={
+                    native ? setLocalDashboardEnabled : undefined
+                  }
+                />
+              )}
               {connections.map(connection => {
                 const versionState = versions[connection.id]
                 const tone = connectionTone(
@@ -1321,6 +1341,17 @@ export function RemoteConnectionsDialog({
                     versionWarning={mismatch}
                     onEdit={() => beginEdit(connection)}
                     onDelete={() => handleDelete(connection.id)}
+                    onUse={
+                      remoteOnly && connection.id !== activeId
+                        ? () => {
+                            markConnectionSwitch()
+                            selectConnection(connection.id)
+                            setOpen(false)
+                          }
+                        : undefined
+                    }
+                    useLabel="Connect"
+                    connected={remoteOnly && connection.id === activeId}
                     enabled={native ? connection.enabled : undefined}
                     onEnabledChange={
                       native
@@ -1488,6 +1519,9 @@ function ConnectionRow({
   onEdit,
   onDelete,
   onRetry,
+  onUse,
+  useLabel,
+  connected,
   enabled,
   onEnabledChange,
 }: {
@@ -1499,6 +1533,9 @@ function ConnectionRow({
   onEdit?: () => void
   onDelete?: () => void
   onRetry?: () => void
+  onUse?: () => void
+  useLabel?: string
+  connected?: boolean
   enabled?: boolean
   onEnabledChange?: (enabled: boolean) => void
 }) {
@@ -1550,6 +1587,22 @@ function ConnectionRow({
               >
                 Retry
               </Button>
+            )}
+            {onUse && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                onClick={onUse}
+              >
+                {useLabel ?? 'Connect'}
+              </Button>
+            )}
+            {connected && (
+              <span className="px-2 text-xs text-muted-foreground">
+                Connected
+              </span>
             )}
             {onEdit && (
               <Button

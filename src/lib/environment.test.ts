@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   canOpenInEditor,
+  isRemoteOnlyShell,
   canOpenInFinder,
   canOpenInTerminal,
   canOpenNativeApps,
@@ -35,6 +36,8 @@ describe('environment detection', () => {
     setNativeOpenAllowed(false)
     setWebAccessServerName(null)
     selectConnection(LOCAL_CONNECTION_ID)
+    delete (window as Window & { __JEAN_REMOTE_ONLY__?: boolean })
+      .__JEAN_REMOTE_ONLY__
   })
 
   it('uses the configured Web Access server name', () => {
@@ -137,6 +140,21 @@ describe('environment detection', () => {
 
     expect(hasBackend()).toBe(false)
     expect(hasBackendTransport()).toBe(true)
+  })
+
+  it('treats the iOS shell as remote-only even when Tauri invoke exists', () => {
+    Object.defineProperty(window, '__TAURI_INTERNALS__', {
+      configurable: true,
+      value: { invoke: vi.fn() },
+    })
+    ;(
+      window as Window & { __JEAN_REMOTE_ONLY__?: boolean }
+    ).__JEAN_REMOTE_ONLY__ = true
+
+    expect(isRemoteOnlyShell()).toBe(true)
+    expect(isNativeApp()).toBe(false)
+    expect(isLocalBackend()).toBe(false)
+    expect(hasBackend()).toBe(false)
   })
 
   it('labels updates with the Jean instance they run on', () => {
