@@ -241,6 +241,43 @@ describe('web access reconnect resync', () => {
     })
   })
 
+  it('shows a reply that finished while the socket was down before the full reload', async () => {
+    latestSocket().chunk(1, 'Partial')
+    await waitFor(() => expect(streamedText('s1')).toBe('Partial'))
+    queryClient.setQueryData(['chat', 'session', 's1'], {
+      id: 's1',
+      messages: [
+        { id: 'u0', role: 'user', content: 'first', tool_calls: [] },
+        { id: 'a0', role: 'assistant', content: 'one', tool_calls: [] },
+        { id: 'optimistic', role: 'user', content: 'hi', tool_calls: [] },
+      ],
+    })
+    FakeServerSocket.replies.get_run_states = () => []
+    // Only the tail loads: no chat view is open to send the full reload.
+    FakeServerSocket.replies.get_session = () => ({
+      id: 's1',
+      messages: [
+        { id: 'u1', role: 'user', content: 'hi', tool_calls: [] },
+        { id: 'a1', role: 'assistant', content: 'Done.', tool_calls: [] },
+      ],
+    })
+
+    latestSocket().close()
+    await waitFor(() => expect(overlay).toBe(false), { timeout: 3_000 })
+
+    const cached = queryClient.getQueryData<{ messages: { id: string }[] }>([
+      'chat',
+      'session',
+      's1',
+    ])
+    expect(cached?.messages.map(message => message.id)).toEqual([
+      'u0',
+      'a0',
+      'u1',
+      'a1',
+    ])
+  })
+
   it('drops a queued prompt that the server ran while the socket was down', async () => {
     useChatStore.getState().removeSendingSession('s1')
     useChatStore.setState({

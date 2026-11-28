@@ -1,8 +1,8 @@
 import type { Query, QueryClient } from '@tanstack/react-query'
-import { applyCacheInvalidationKeys } from '@/hooks/useMainWindowEventListeners'
 import { invoke } from '@/lib/transport'
 import { hydrateRunningSnapshot } from '@/lib/hydrate-running-snapshot'
 import { logger } from '@/lib/logger'
+import { chatQueryKeys } from '@/services/chat'
 import { refreshRunStates } from '@/services/run-states'
 import { useChatStore } from '@/store/chat-store'
 import type { ChatMessage, QueuedMessage, Session } from '@/types/chat'
@@ -49,17 +49,22 @@ export async function resyncAfterReconnect(
       restoreQueue(sessionId, session.queued_messages ?? [])
       const running = runningTurn(session)
       if (running) restoreRunningTurn(sessionId, running)
+      else showFinishedRun(queryClient, sessionId, session)
     })
   )
-  applyCacheInvalidationKeys(queryClient, ['sessions'])
-  // 'chat' was refetched by 'sessions'. 'ui-state' is owned by this client:
-  // a refetch would replace it with an older debounced save.
+  // `cancelRefetch: false`: a session reload started when the run states
+  // ended its run is not cancelled and sent again, and other queries are not
+  // sent twice.
+  void queryClient.invalidateQueries(
+    { queryKey: chatQueryKeys.all },
+    { cancelRefetch: false }
+  )
+  // 'chat' was refetched above. 'ui-state' is owned by this client: a
+  // refetch would replace it with an older debounced save.
   const refetchable = (query: Query) => {
     const key = query.queryKey[0]
     return key !== 'chat' && key !== 'ui-state'
   }
-  // `cancelRefetch: false`: queries 'sessions' already reloads are not sent
-  // twice.
   void queryClient.invalidateQueries(
     { predicate: query => refetchable(query) && !isExternalData(query) },
     { cancelRefetch: false }
@@ -124,6 +129,43 @@ function runningTurn(session: Session): ChatMessage | null {
   return running?.role === 'assistant' && running.id.startsWith('running-')
     ? running
     : null
+}
+
+/**
+ * A run that ended in the gap is in the tail already. Put it in the cached
+ * transcript at once, in place of the cached copy of that run, so the reply
+ * shows before the full session reload settles. When the cache does not
+ * hold the run's prompt (more than one run ended in the gap), that reload
+ * fills it in.
+ */
+function showFinishedRun(
+  queryClient: QueryClient,
+  sessionId: string,
+  tail: Session
+): void {
+  const prompt = tail.messages[0]
+  if (prompt?.role !== 'user') return
+  queryClient.setQueryData<Session | null>(
+    chatQueryKeys.session(sessionId),
+    cached => {
+      if (!cached) return cached
+      let start = cached.messages.length - 1
+      for (; start >= 0; start--) {
+        const message = cached.messages[start]
+        if (
+          message?.role === 'user' &&
+          (message.id === prompt.id || message.content === prompt.content)
+        )
+          break
+      }
+      if (start < 0) return cached
+      return {
+        ...tail,
+        messages: [...cached.messages.slice(0, start), ...tail.messages],
+        loaded_run_start_index: cached.loaded_run_start_index,
+      }
+    }
+  )
 }
 
 function restoreQueue(sessionId: string, queue: QueuedMessage[]): void {
