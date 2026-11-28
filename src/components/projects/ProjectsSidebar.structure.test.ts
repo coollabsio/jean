@@ -2,19 +2,23 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 describe('ProjectsSidebar server filter', () => {
-  it('shows Servers inside the Projects view, with Recent beside it', () => {
+  it('puts the Projects section inside the Inbox list, between header and footer', () => {
     const source = readFileSync(
       'src/components/projects/ProjectsSidebar.tsx',
       'utf8'
     )
 
-    expect(source).toContain('<ServersList')
-    expect(source).toContain('<RecentWorktreesList')
-    // Recent paging actions scroll with the list, not in a fixed footer.
-    expect(source).not.toContain('footerActionsContainer')
-    expect(source).toContain('state => state.sidebarActiveTab')
-    expect(source).toContain('Add server')
-    expect(source).not.toContain("activeTab === 'servers'")
+    const header = source.indexOf('<SidebarHeader')
+    const inbox = source.indexOf('<RecentWorktreesList')
+    const projects = source.indexOf('aria-label="Projects"')
+    const inboxEnd = source.indexOf('</RecentWorktreesList>')
+    const footer = source.indexOf('<SidebarFooter')
+    expect(header).toBeGreaterThan(-1)
+    expect(inbox).toBeGreaterThan(header)
+    expect(projects).toBeGreaterThan(inbox)
+    expect(inboxEnd).toBeGreaterThan(projects)
+    expect(footer).toBeGreaterThan(inboxEnd)
+    expect(source).not.toContain('sidebarActiveTab')
   })
 
   it('uses a compact dropdown that blends into the sidebar', () => {
@@ -23,7 +27,7 @@ describe('ProjectsSidebar server filter', () => {
       'utf8'
     )
 
-    expect(source).toContain('className="px-1.5 py-2"')
+    expect(source).toContain('className="px-1.5 pb-1"')
     expect(source).toContain('<DropdownMenuTrigger')
     expect(source).toContain('aria-label="Filter projects by server"')
     expect(source).not.toContain('<SelectTrigger')
@@ -51,7 +55,7 @@ describe('ProjectsSidebar server filter', () => {
     expect(source).not.toContain('>Features<')
   })
 
-  it('places quiet creation controls after search and before the project list', () => {
+  it('places the server filter and servers above the project tree', () => {
     const source = readFileSync(
       'src/components/projects/ProjectsSidebar.tsx',
       'utf8'
@@ -60,23 +64,10 @@ describe('ProjectsSidebar server filter', () => {
     const serverSelector = source.indexOf(
       'aria-label="Filter projects by server"'
     )
-    const search = source.indexOf('<SidebarSearchField')
-    const addProject = source.indexOf('aria-label="Add project"')
     const projectTree = source.indexOf('<ProjectTree')
-
-    expect(serverSelector).toBeGreaterThan(search)
-    expect(addProject).toBeGreaterThan(search)
-    expect(serverSelector).toBeGreaterThan(addProject)
-    expect(projectTree).toBeGreaterThan(serverSelector)
+    expect(serverSelector).toBeGreaterThan(0)
     expect(source.indexOf('<ServersList')).toBeGreaterThan(serverSelector)
     expect(projectTree).toBeGreaterThan(source.indexOf('<ServersList'))
-    expect(source).toContain('<Plus className="size-3.5" />')
-    expect(source).not.toContain('Add worktree to selected project')
-    expect(source).toContain('className="flex shrink-0 px-2 pb-2"')
-    expect(source).toContain('border-transparent bg-transparent')
-    expect(source).not.toContain('searchQuery')
-    expect(source).not.toContain('aria-label="New"')
-    expect(source).not.toContain('{/* Footer')
   })
 
   it('does not draw dividers between local and remote server sections', () => {
@@ -88,12 +79,12 @@ describe('ProjectsSidebar server filter', () => {
     expect(source).not.toContain('sectionIndex > 0')
   })
 
-  it('adds bottom safe-area spacing below the Recent list actions', () => {
+  it('adds bottom safe-area spacing to the sidebar footer', () => {
     const source = readFileSync(
-      'src/components/projects/RecentWorktreesList.tsx',
+      'src/components/projects/SidebarFooter.tsx',
       'utf8'
     )
 
-    expect(source).toContain('mt-auto pb-[env(safe-area-inset-bottom)]')
+    expect(source).toContain('pb-[env(safe-area-inset-bottom)]')
   })
 })

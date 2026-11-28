@@ -23,6 +23,9 @@ import {
 } from '@/components/ui/tooltip'
 import { WorktreeList } from './WorktreeList'
 import { ProjectContextMenu } from './ProjectContextMenu'
+import { ProjectMenuItems } from './ProjectMenuItems'
+import { useProjectMenuActions } from './useProjectMenuActions'
+import { RowOptionsMenu, dropdownMenuPrimitives } from './menu-primitives'
 import { CollapsedCountBadge } from './CollapsedCountBadge'
 
 interface ProjectTreeItemProps {
@@ -32,6 +35,7 @@ interface ProjectTreeItemProps {
 export function ProjectTreeItem({ project }: ProjectTreeItemProps) {
   const isMobile = useIsMobile()
   const isOffline = project.offline === true
+  const menuActions = useProjectMenuActions(project)
   const isProjectExpanded = useProjectsStore(state =>
     state.expandedProjectIds.has(project.id)
   )
@@ -210,10 +214,12 @@ export function ProjectTreeItem({ project }: ProjectTreeItemProps) {
     <div>
       {/* Project Row — only the row is the context-menu trigger, so worktree
           rows' long-press does not also open this menu on touch. */}
-      <ProjectContextMenu project={project}>
+      <ProjectContextMenu actions={menuActions}>
         <div
           className={cn(
             'group relative flex items-center gap-1.5 px-5 py-1.5 overflow-hidden transition-colors duration-150',
+            // A fixed slot for ⋯ so badges never move or hide (#912)
+            !isOffline && 'pr-8',
             isOffline ? 'cursor-default opacity-70' : 'cursor-pointer',
             isSelected
               ? 'bg-primary/10 text-foreground before:absolute before:left-0 before:top-0 before:h-full before:w-[3px] before:bg-primary'
@@ -321,6 +327,19 @@ export function ProjectTreeItem({ project }: ProjectTreeItemProps) {
                 </TooltipContent>
               </Tooltip>
             )}
+
+          {!isOffline && (
+            <RowOptionsMenu
+              label="Project options"
+              isMobile={isMobile}
+              contentClassName="w-64"
+            >
+              <ProjectMenuItems
+                ui={dropdownMenuPrimitives}
+                actions={menuActions}
+              />
+            </RowOptionsMenu>
+          )}
         </div>
       </ProjectContextMenu>
 

@@ -16,8 +16,6 @@ const expectProjectActionOrder = (source: string, separator: string) => {
   expect(projectSettings).toBeGreaterThan(openBaseSession)
   expect(projectSettings).toBeLessThan(firstSeparator)
   expect(removeProject).toBeGreaterThan(projectSettings)
-  expect(source).not.toContain('closeBaseSession.mutate')
-  expect(source).toContain('createBaseSession.mutate')
 }
 
 describe('project action menus', () => {
@@ -31,10 +29,21 @@ describe('project action menus', () => {
     expectProjectActionOrder(menu, '<DropdownMenuSeparator />')
   })
 
-  it('keeps the sidebar context menu in the same order', () => {
+  it('keeps the sidebar project menus in the same order', () => {
     expectProjectActionOrder(
-      readSource('src/components/projects/ProjectContextMenu.tsx'),
-      '<ContextMenuSeparator />'
+      readSource('src/components/projects/ProjectMenuItems.tsx'),
+      '<ui.Separator />'
     )
+  })
+
+  it('opens the base session instead of closing it', () => {
+    for (const path of [
+      'src/components/dashboard/ProjectCanvasView.tsx',
+      'src/components/projects/useProjectMenuActions.ts',
+    ]) {
+      const source = readSource(path)
+      expect(source).not.toContain('closeBaseSession.mutate')
+      expect(source).toContain('createBaseSession.mutate')
+    }
   })
 })

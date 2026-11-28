@@ -664,8 +664,8 @@ MainWindow (Top-level orchestrator)
 ├── DevModeBanner (dev-only overlay)
 ├── TitleBar (Window controls + toolbar, Settings gear on desktop)
 ├── LeftSideBar (Collapsible, pixel-resizable)
-│   ├── SidebarTabs (Projects | Recent | Agents)
-│   └── ProjectsSidebar → ProjectTree → WorktreeList per project
+│   └── ProjectsSidebar: SidebarHeader, Inbox (Pinned / Needs you / Working),
+│       Projects (ServersList + ProjectTree), Snoozed shelf, SidebarFooter
 ├── MainWindowContent (Primary content area)
 │   ├── ChatWindow (when worktree selected — always shows chat view)
 │   │   ├── Chat view (CompactMessageList + ChatInput + ChatToolbar)

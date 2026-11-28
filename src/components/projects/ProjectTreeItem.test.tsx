@@ -57,6 +57,10 @@ vi.mock('./WorktreeList', () => ({
   WorktreeList: () => <div data-testid="worktree-list" />,
 }))
 
+vi.mock('./useProjectMenuActions', () => ({
+  useProjectMenuActions: (project: Project) => ({ project }),
+}))
+
 vi.mock('./ProjectContextMenu', () => ({
   ProjectContextMenu: ({ children }: { children: React.ReactNode }) => (
     <>{children}</>

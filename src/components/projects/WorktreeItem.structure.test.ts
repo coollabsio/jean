@@ -7,8 +7,10 @@ describe('WorktreeItem structure', () => {
     'utf8'
   )
 
-  it('does not show the branch name beside the worktree name', () => {
-    expect(source).not.toContain('GitBranch')
+  it('shows the branch only on the detailed second line, not beside the name', () => {
     expect(source).not.toContain('displayBranch')
+    const detailedLine = source.indexOf('{isDetailed && (')
+    expect(detailedLine).toBeGreaterThan(-1)
+    expect(source.indexOf('<GitBranch')).toBeGreaterThan(detailedLine)
   })
 })

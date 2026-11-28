@@ -12,7 +12,7 @@ describe('ProjectsStore', () => {
       projectCanvasSettings: {},
       projectCanvasActiveFilters: {},
       sidebarServerFilter: null,
-      sidebarActiveTab: 'projects',
+      sidebarDensity: 'compact',
       pinnedRecentSessionIds: [],
       addProjectDialogOpen: false,
       projectSettingsDialogOpen: false,
@@ -250,10 +250,13 @@ describe('ProjectsStore', () => {
       expect(useProjectsStore.getState().sidebarServerFilter).toBe('server-1')
     })
 
-    it('stores the selected sidebar tab', () => {
-      useProjectsStore.getState().setSidebarActiveTab('recent')
+    it('stores one sidebar density and keeps the state on a repeat', () => {
+      useProjectsStore.getState().setSidebarDensity('detailed')
+      const afterChange = useProjectsStore.getState()
+      useProjectsStore.getState().setSidebarDensity('detailed')
 
-      expect(useProjectsStore.getState().sidebarActiveTab).toBe('recent')
+      expect(afterChange.sidebarDensity).toBe('detailed')
+      expect(useProjectsStore.getState()).toBe(afterChange)
     })
 
     it('stores worktree sort mode per project', () => {

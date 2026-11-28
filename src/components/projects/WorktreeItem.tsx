@@ -1,7 +1,12 @@
 import { memo, useCallback, useState, useRef, useEffect, useMemo } from 'react'
 import { StatusIndicator } from '@/components/ui/status-indicator'
 import type { IndicatorStatus } from '@/components/ui/status-indicator'
-import { ArrowDownUp } from '@/components/icons/reicon'
+import {
+  ArrowDownUp,
+  GitBranch,
+  GitPullRequestArrow,
+  MessageCircle,
+} from '@/components/icons/reicon'
 import { DisclosureChevron } from './DisclosureChevron'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { cn } from '@/lib/utils'
@@ -13,6 +18,9 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { pushNeedsRemotePicker, useRemotePicker } from '@/hooks/useRemotePicker'
 import { WorktreeContextMenu } from './WorktreeContextMenu'
 import { useWorktreeMenuActions } from './useWorktreeMenuActions'
+import { WorktreeMenuItems } from './WorktreeMenuItems'
+import { DeleteWorktreeDialog } from './DeleteWorktreeDialog'
+import { RowOptionsMenu, dropdownMenuPrimitives } from './menu-primitives'
 import {
   CloseWorktreeDialog,
   type CloseConfirmMode,
@@ -392,6 +400,9 @@ export const WorktreeItem = memo(function WorktreeItem({
   const toggleWorktreeExpanded = useProjectsStore(
     state => state.toggleWorktreeExpanded
   )
+  const isDetailed = useProjectsStore(
+    state => state.sidebarDensity === 'detailed'
+  )
   // Check if any session in this worktree is running (chat)
   const isChatRunning = useChatStore(state =>
     state.isWorktreeRunning(worktree.id)
@@ -446,9 +457,8 @@ export const WorktreeItem = memo(function WorktreeItem({
     return key
   })
 
-  // Canonical worktree actions — computed once here and passed to
-  // WorktreeContextMenu so the hook isn't run twice per row. The middle-click
-  // close reuses `handleClose` (same as the context menu).
+  // Canonical worktree actions, computed once here and shared by the
+  // right-click and "⋯" menus. The middle-click close reuses `handleClose`.
   const menuActions = useWorktreeMenuActions({ worktree, projectId })
   const { handleClose } = menuActions
 
@@ -889,6 +899,9 @@ export const WorktreeItem = memo(function WorktreeItem({
           className={cn(
             'group relative flex cursor-pointer items-center gap-1.5 py-1.5 pr-2 overflow-hidden transition-colors duration-150',
             isNarrowSidebar ? 'pl-4' : 'pl-7',
+            // A fixed slot for ⋯ so badges never move or hide (#912)
+            'pr-8',
+            isDetailed && 'flex-wrap gap-y-0.5',
             isSelected
               ? 'bg-primary/10 text-foreground before:absolute before:left-0 before:top-0 before:h-full before:w-[3px] before:bg-primary'
               : 'text-muted-foreground hover:text-foreground hover:bg-accent/50'
@@ -1004,8 +1017,55 @@ export const WorktreeItem = memo(function WorktreeItem({
               <TooltipContent>{`Uncommitted: +${uncommittedAdded}/-${uncommittedRemoved} lines`}</TooltipContent>
             </Tooltip>
           )}
+
+          {/* Detailed view: indented past the status dot to align with the name */}
+          {isDetailed && (
+            <span className="flex min-w-0 basis-full items-center gap-2 pl-3.5 text-2xs text-muted-foreground">
+              {/* Most worktrees are named after their branch; repeating it is noise */}
+              {worktree.branch !== worktree.name && (
+                <span className="flex min-w-0 items-center gap-1">
+                  <GitBranch className="size-3 shrink-0" />
+                  <span className="min-w-0 truncate">{worktree.branch}</span>
+                </span>
+              )}
+              {worktree.pr_number != null && (
+                <span className="flex shrink-0 items-center gap-0.5">
+                  <GitPullRequestArrow className="size-3" />#
+                  {worktree.pr_number}
+                </span>
+              )}
+              {sessionsData && (
+                <span
+                  className="flex shrink-0 items-center gap-0.5 tabular-nums"
+                  aria-label={`${sessionsData.sessions.length} sessions`}
+                >
+                  <MessageCircle className="size-3" />
+                  {sessionsData.sessions.length}
+                </span>
+              )}
+            </span>
+          )}
+
+          <RowOptionsMenu
+            label="Worktree options"
+            isMobile={isMobile}
+            contentClassName="w-48"
+          >
+            <WorktreeMenuItems
+              ui={dropdownMenuPrimitives}
+              actions={menuActions}
+              serverId={worktree.serverId}
+            />
+          </RowOptionsMenu>
         </div>
       </WorktreeContextMenu>
+
+      <DeleteWorktreeDialog
+        open={menuActions.showDeleteConfirm}
+        onOpenChange={menuActions.setShowDeleteConfirm}
+        worktree={worktree}
+        onDelete={menuActions.handleDelete}
+      />
 
       {/* Expandable session list grouped by status. Only mounted while
           expanded so collapsed rows skip the live card-status subscriptions. */}

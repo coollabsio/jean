@@ -15,31 +15,26 @@ describe('RecentWorktreesList structure', () => {
     // Paging actions scroll with the list instead of a fixed sidebar footer.
     expect(source).not.toContain('createPortal')
     expect(source).toContain(
-      'const showLoadMore = snoozedExpanded && hiddenCount > 0'
+      'const showLoadMore = showSnoozed && snoozedExpanded && hiddenCount > 0'
     )
     expect(source).toContain('aria-label="Snoozed sessions"')
     expect(source).toContain('aria-expanded={snoozedExpanded}')
     expect(source).toContain('isSnoozedSession(row.lastActivityAt, now)')
   })
 
-  it('moves unpinned working sessions to a Working shelf below the pinned rows', () => {
-    expect(source).toContain(
-      'if (!isPinned && isRunning(row)) groups.workingRows.push(row)'
-    )
-    expect(source).toContain('aria-label="Working sessions"')
-    expect(source).toContain('aria-expanded={workingExpanded}')
-    // Visual order: pinned, Working shelf, finished, Snoozed shelf.
+  it('keeps keyboard order equal to the Inbox visual order', () => {
+    // Visual order: Pinned, Needs you, Working, then the Snoozed shelf.
     expect(source).toMatch(
-      /\.\.\.pinnedRows,\s+\.\.\.visibleWorkingRows,\s+\.\.\.finishedRows,\s+\.\.\.visibleSnoozedRows,/
+      /\.\.\.inbox\.pinned,\s+\.\.\.inbox\.needsYou,\s+\.\.\.inbox\.working,\s+\.\.\.visibleSnoozedRows,/
     )
-    expect(source).not.toContain('isMobile && workingShelfSection')
+    expect(source).toContain('setInboxHasRows(hasKeyboardRows)')
   })
 
   it('shows session, project, worktree, and activity without Git diff information', () => {
-    expect(source).toContain(': row.session.name}')
+    expect(source).toContain(': row.session.name')
     expect(source).toContain('namingSessionIds[row.session.id]')
     expect(source).toContain("'Generating…'")
-    expect(source).toContain('{row.projectName} · {row.worktree.name}')
+    expect(source).toContain('`${row.projectName} · ${row.worktree.name}`')
     expect(source).toContain('formatRecentActivity(row.lastActivityAt)')
     expect(source).not.toContain('+{row.added}')
     expect(source).not.toContain('-{row.removed}')
@@ -49,7 +44,7 @@ describe('RecentWorktreesList structure', () => {
   })
 
   it('aligns status and activity in grid rows', () => {
-    expect(source).toContain('flex w-full flex-col gap-y-1')
+    expect(source).toContain(": 'flex-col gap-y-1'")
     expect(source).toContain('min-w-0 flex-1 truncate text-[13px]')
     expect(source).not.toContain('min-w-14')
     expect(source).toContain('<WorkingWaveform />')
@@ -72,9 +67,10 @@ describe('RecentWorktreesList structure', () => {
   })
 
   it('uses fully rounded rows and a full background for the current row', () => {
-    expect(source).toContain("'@container flex flex-col gap-2 px-2'")
-    expect(source).toContain('rounded-lg py-2.5 pl-3 pr-3')
-    expect(source).toContain("isCurrent ? 'bg-muted/50 text-foreground shadow'")
+    expect(source).toContain("isCompact ? 'gap-px' : 'gap-2'")
+    expect(source).toContain('flex-col gap-y-1 rounded-lg py-2.5 pl-3 pr-3')
+    expect(source).toContain('h-8 items-center rounded-md pl-2.5 pr-1')
+    expect(source).toContain("? 'bg-muted/50 text-foreground shadow'")
     expect(source).toContain(": 'bg-transparent text-muted-foreground'")
     expect(source).not.toContain('rounded-r-lg')
     expect(source).not.toContain('border-l-2')
@@ -90,12 +86,12 @@ describe('RecentWorktreesList structure', () => {
     expect(source).toContain('displayedRows,')
     expect(source).not.toContain('ignoresNavigationShortcut')
     expect(source).toContain("aria-current={isCurrent ? 'page' : undefined}")
-    expect(source).toContain('aria-label="Recent sessions"')
+    expect(source).toContain("label: 'Sessions that need you'")
     expect(source).toContain('Some recent sessions could')
     expect(source).toContain('selectedSessionId')
     expect(source).toContain('getRecentSessionStatus(row.session')
     expect(source).toContain("const isWorking = status.tone === 'working'")
-    expect(source).toContain('{isWorking ? (')
+    expect(source).toContain('{isWorking || !showStatusText')
     expect(source).not.toContain('vibing')
     expect(source).not.toContain('planning')
     expect(source).not.toContain('executingModes[row.session.id]')
@@ -123,41 +119,23 @@ describe('RecentWorktreesList structure', () => {
     expect(source).not.toContain('Updating…')
   })
 
-  it('pins sessions above recent rows and keeps the pin visible on small screens', () => {
-    expect(source).toContain('<Thumbtack')
-    expect(source).toContain("weight={isPinned ? 'Filled' : 'Outline'}")
+  it('pins sessions from the row options menu into a Pinned section', () => {
+    expect(source).toContain('aria-label="Session options"')
+    expect(source).toContain("{isPinned ? 'Unpin' : 'Pin to top'}")
     expect(source).toContain('void setRecentSessionPinned(')
     expect(source).toContain('pinned.has(row.session.id)')
-    expect(source).toContain('sortRecentRows(rows, pinned, isRunning)')
-    expect(source).toContain('opacity-100')
-    expect(source).toContain('md:opacity-0')
-    expect(source).toContain('md:group-hover:opacity-100')
-    expect(source).toContain('relative flex w-full cursor-pointer')
-    expect(source).toContain('absolute -left-1.5 -top-1.5 z-10')
-    expect(source).not.toContain('absolute right-full')
-    expect(source).not.toContain('absolute right-1 top-1')
-    expect(source).not.toContain('pr-9')
-    const projectName = source.indexOf(
-      '{row.projectName} · {row.worktree.name}'
-    )
-    const pinLabel = source.indexOf(
-      "isPinned ? 'Unpin session' : 'Pin session'"
-    )
-    expect(pinLabel).toBeGreaterThan(-1)
-    expect(projectName).toBeGreaterThan(pinLabel)
-    expect(source).toContain("isPinned ? 'Unpin session' : 'Pin session'")
-    expect(source).toContain('<TooltipContent>')
-    expect(source).not.toContain('title={isPinned')
-    expect(source).toContain('!isPinned &&')
-    expect(source).toContain('showPinnedSeparator')
-    expect(source).toContain('role="separator"')
-    expect(source).toContain('border-t border-border/20')
+    expect(source).toContain("label: 'Pinned sessions'")
+    // The old hover pin and divider are gone.
+    expect(source).not.toContain('absolute -left-1.5 -top-1.5')
+    expect(source).not.toContain('role="separator"')
+    expect(source).not.toContain('firstUnpinnedSessionId')
+    // Close is not offered for server rows, matching the swipe action.
+    expect(source).toContain('{!isServer && (')
+    expect(source).toContain('enabled={isMobile && !isServer}')
   })
 
-  it('opens a session from the full card without treating the pin as an open action', () => {
-    expect(source).toContain('cursor-pointer flex-col')
+  it('opens a session from the full card without treating the options menu as an open action', () => {
     expect(source).toContain('onClick={() => handleOpen(row)}')
-    expect(source).toContain('onClick={event => {')
-    expect(source).toContain('event.stopPropagation()')
+    expect(source).toContain('onClick={event => event.stopPropagation()}')
   })
 })

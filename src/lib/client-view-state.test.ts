@@ -50,7 +50,11 @@ describe('client view state', () => {
         'server-a:project-1': 'label:Important',
       },
       sidebar_server_filter: 'server-a',
-      sidebar_active_tab: 'recent' as const,
+      sidebar_density: 'detailed' as const,
+      recent_view_options: {
+        show_snoozed: false,
+        show_status_text: false,
+      },
       pinned_recent_session_ids: ['server-a:session-1'],
       left_sidebar_visible: true,
       left_sidebar_size: 320,
@@ -69,15 +73,77 @@ describe('client view state', () => {
     expect(loadClientViewState()).toEqual(state)
   })
 
-  it('opens the Projects view for a saved Servers tab', () => {
-    saveClientViewState({ ...defaultClientViewState })
-    const saved = JSON.parse(storage.get(CLIENT_VIEW_STATE_STORAGE_KEY) ?? '{}')
+  it('parses one sidebar density and migrates the old per-tab record', () => {
+    const loadWith = (sidebarDensity: unknown) => {
+      storage.set(
+        CLIENT_VIEW_STATE_STORAGE_KEY,
+        JSON.stringify({
+          ...defaultClientViewState,
+          sidebar_density: sidebarDensity,
+        })
+      )
+      return loadClientViewState().sidebar_density
+    }
+
+    expect(loadWith('detailed')).toBe('detailed')
+    expect(loadWith({ projects: 'detailed', recent: 'compact' })).toBe(
+      'detailed'
+    )
+    expect(loadWith({ projects: 'compact', recent: 'detailed' })).toBe(
+      'compact'
+    )
+    expect(loadWith({ recent: 'detailed' })).toBe('compact')
+    expect(loadWith('huge')).toBe('compact')
+    expect(loadWith(undefined)).toBe('compact')
+  })
+
+  it('parses each Recent view option on its own and drops Group by project', () => {
+    const loadWith = (recentViewOptions: unknown) => {
+      storage.set(
+        CLIENT_VIEW_STATE_STORAGE_KEY,
+        JSON.stringify({
+          ...defaultClientViewState,
+          recent_view_options: recentViewOptions,
+        })
+      )
+      return loadClientViewState().recent_view_options
+    }
+
+    expect(
+      loadWith({
+        group_by_project: true,
+        show_snoozed: false,
+        show_status_text: false,
+      })
+    ).toEqual({ show_snoozed: false, show_status_text: false })
+    expect(loadWith({ show_snoozed: false, show_status_text: 1 })).toEqual({
+      show_snoozed: false,
+      show_status_text: true,
+    })
+    expect(loadWith(undefined)).toEqual({
+      show_snoozed: true,
+      show_status_text: true,
+    })
+    expect(loadWith([true, false])).toEqual({
+      show_snoozed: true,
+      show_status_text: true,
+    })
+  })
+
+  it('ignores the removed sidebar tab field', () => {
     storage.set(
       CLIENT_VIEW_STATE_STORAGE_KEY,
-      JSON.stringify({ ...saved, sidebar_active_tab: 'servers' })
+      JSON.stringify({
+        ...defaultClientViewState,
+        sidebar_active_tab: 'recent',
+        left_sidebar_visible: true,
+      })
     )
 
-    expect(loadClientViewState().sidebar_active_tab).toBe('projects')
+    expect(loadClientViewState()).toEqual({
+      ...defaultClientViewState,
+      left_sidebar_visible: true,
+    })
   })
 
   it('returns defaults for missing, malformed, or unsupported data', () => {

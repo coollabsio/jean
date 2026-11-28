@@ -1,5 +1,6 @@
 import type { LabelData } from '@/types/chat'
 import type { ProjectCanvasSettingsState } from '@/types/ui-state'
+import type { SidebarDensity } from '@/store/projects-store'
 
 export const CLIENT_VIEW_STATE_STORAGE_KEY = 'jean-client-view-state-v1'
 export const CLIENT_VIEW_STATE_VERSION = 1
@@ -14,7 +15,11 @@ export interface ClientViewState {
   project_access_timestamps: Record<string, number>
   dashboard_worktree_collapse_overrides: Record<string, boolean>
   sidebar_server_filter: string | null
-  sidebar_active_tab: 'projects' | 'recent'
+  sidebar_density: SidebarDensity
+  recent_view_options: {
+    show_snoozed: boolean
+    show_status_text: boolean
+  }
   pinned_recent_session_ids: string[]
   left_sidebar_visible: boolean
   left_sidebar_size: number
@@ -40,7 +45,11 @@ export const defaultClientViewState: ClientViewState = {
   project_access_timestamps: {},
   dashboard_worktree_collapse_overrides: {},
   sidebar_server_filter: null,
-  sidebar_active_tab: 'projects',
+  sidebar_density: 'compact',
+  recent_view_options: {
+    show_snoozed: true,
+    show_status_text: true,
+  },
   pinned_recent_session_ids: [],
   left_sidebar_visible: false,
   left_sidebar_size: 250,
@@ -92,6 +101,8 @@ const isCanvasFilter = (value: unknown): value is string =>
   value === 'plane' ||
   value === 'auto_fix' ||
   (typeof value === 'string' && value.startsWith('label:') && value.length > 6)
+const isSidebarDensity = (value: unknown): value is SidebarDensity =>
+  value === 'detailed' || value === 'compact'
 const isNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value)
 
@@ -119,6 +130,13 @@ function isCanvasSettings(value: unknown): value is ProjectCanvasSettingsState {
     labels =>
       labels === undefined || (Array.isArray(labels) && labels.every(isLabel))
   )
+}
+
+/** Older builds saved one density per sidebar tab; the Workspace one wins. */
+export function parseSidebarDensity(value: unknown): SidebarDensity {
+  if (isSidebarDensity(value)) return value
+  if (isRecord(value) && isSidebarDensity(value.projects)) return value.projects
+  return defaultClientViewState.sidebar_density
 }
 
 function parseClientViewState(value: unknown): ClientViewState {
@@ -158,14 +176,17 @@ function parseClientViewState(value: unknown): ClientViewState {
     isString(value.sidebar_server_filter)
   )
     assign('sidebar_server_filter', value.sidebar_server_filter)
-  if (
-    value.sidebar_active_tab === 'projects' ||
-    value.sidebar_active_tab === 'recent'
-  )
-    assign('sidebar_active_tab', value.sidebar_active_tab)
-  // The old Servers tab is now a section of the Workspace view
-  else if (value.sidebar_active_tab === 'servers')
-    assign('sidebar_active_tab', 'projects')
+  assign('sidebar_density', parseSidebarDensity(value.sidebar_density))
+  if (isRecord(value.recent_view_options)) {
+    const options = value.recent_view_options
+    const defaults = defaultClientViewState.recent_view_options
+    const flag = (key: keyof typeof defaults) =>
+      isBoolean(options[key]) ? options[key] : defaults[key]
+    assign('recent_view_options', {
+      show_snoozed: flag('show_snoozed'),
+      show_status_text: flag('show_status_text'),
+    })
+  }
   assign(
     'pinned_recent_session_ids',
     stringArray(value.pinned_recent_session_ids)

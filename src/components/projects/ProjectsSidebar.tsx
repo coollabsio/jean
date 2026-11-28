@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
-  FolderPlus,
-  Plus,
   AlertTriangle,
   ChevronDown,
-  Server,
   Settings2,
 } from '@/components/icons/reicon'
 import { useSidebarWidth } from '@/components/layout/SidebarWidthContext'
@@ -20,11 +17,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { RemoteConnectionsDialog } from '@/components/remote/RemoteConnectionsDialog'
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
-import {
   ensureLocalServerProject,
   invalidateProjectLists,
   useCreateFolder,
@@ -36,7 +28,8 @@ import { isServerProject, type Project } from '@/types/projects'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
 import { useProjectsStore } from '@/store/projects-store'
 import { ProjectTree } from './ProjectTree'
-import { SidebarSearchField } from './SidebarSearchField'
+import { SidebarHeader } from './SidebarHeader'
+import { SidebarFooter } from './SidebarFooter'
 import { SidebarEmptySpaceMenu } from './SidebarEmptySpaceMenu'
 import { suppressSidebarChromeContextMenu } from './sidebar-context-menu'
 import { RecentWorktreesList } from './RecentWorktreesList'
@@ -135,7 +128,6 @@ export function ProjectsSidebar() {
     state => state.setSidebarServerFilter
   )
   const [connectionsOpen, setConnectionsOpen] = useState(false)
-  const activeTab = useProjectsStore(state => state.sidebarActiveTab)
   const serverSnapshots = useServerConnectionSnapshots()
   const serverIds = useMemo(
     () => [...new Set(projects.map(projectServerId))],
@@ -180,207 +172,152 @@ export function ProjectsSidebar() {
     createFolder.mutate({ name: 'New Folder' })
   }, [createFolder])
 
-  const handleNewServer = useCallback(() => {
-    useProjectsStore.getState().setServerDialog({})
-  }, [])
-
-  // Workspace and Recent share one search row and add menu
-  const searchRow = (
-    <div className="flex shrink-0 px-2 pb-2">
-      <SidebarSearchField
-        trailing={
-          <DropdownMenu>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className="mr-1 flex size-6 shrink-0 items-center justify-center rounded-sm border border-transparent bg-transparent text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                    aria-label="Add project, server or folder"
-                  >
-                    <Plus className="size-3.5" />
-                  </button>
-                </DropdownMenuTrigger>
-              </TooltipTrigger>
-              <TooltipContent>Add project, server or folder</TooltipContent>
-            </Tooltip>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onSelect={handleNewProject}
-                disabled={!backendCheckReady || setupIncomplete}
-                aria-label="Add project"
-              >
-                <Plus className="size-3.5" />
-                Add project
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={handleNewServer}>
-                <Server className="size-3.5" />
-                Add server
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onSelect={handleNewFolder}
-                disabled={createFolder.isPending}
-              >
-                <FolderPlus className="size-3.5" />
-                New folder
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        }
-      />
-    </div>
-  )
-
   return (
     <div
       className="relative flex h-full min-w-0 flex-col"
       onContextMenu={suppressSidebarChromeContextMenu}
     >
-      {/* Content */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {activeTab === 'projects' ? (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]">
-            {searchRow}
-            {showServerMenu && (
-              <div className="px-1.5 py-2">
-                {/* 6px + 6px inset lines up with the section headers */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      aria-label="Filter projects by server"
-                      className="flex h-7 w-full items-center gap-2 rounded-md border border-transparent bg-transparent px-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                    >
-                      <span className="min-w-0 flex-1 truncate text-left">
-                        {selectedServerLabel}
-                      </span>
-                      <ChevronDown className="size-3.5 opacity-50" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="start"
-                    className="border-border/60 bg-popover/95 shadow-lg backdrop-blur-sm"
-                    style={{ width: sidebarWidth - 12 }}
+      <SidebarHeader
+        onAddProject={handleNewProject}
+        addProjectDisabled={!backendCheckReady || setupIncomplete}
+        onNewFolder={handleNewFolder}
+        newFolderDisabled={createFolder.isPending}
+        onOpenServers={
+          showServerMenu ? () => setConnectionsOpen(true) : undefined
+        }
+      />
+      <RecentWorktreesList projects={visibleProjects}>
+        <section aria-label="Projects" className="flex flex-1 flex-col">
+          {showServerMenu && (
+            <div className="px-1.5 pb-1">
+              {/* 6px + 6px inset lines up with the section headers */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Filter projects by server"
+                    className="flex h-7 w-full items-center gap-2 rounded-md border border-transparent bg-transparent px-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
-                    <DropdownMenuRadioGroup
-                      value={serverFilter}
-                      onValueChange={setServerFilter}
-                    >
-                      <DropdownMenuRadioItem
-                        value={ALL_SERVERS}
-                        className="text-xs"
-                      >
-                        All servers
-                      </DropdownMenuRadioItem>
-                      {serverIds.map(serverId => {
-                        const snapshot = serverSnapshots.get(serverId)
-                        const fallback = projects.find(
-                          project => projectServerId(project) === serverId
-                        )?.serverName
-                        const status = snapshot?.status
-                        const statusLabel =
-                          status && status !== 'local' && status !== 'online'
-                            ? ` (${status})`
-                            : ''
-                        return (
-                          <DropdownMenuRadioItem
-                            key={serverId}
-                            value={serverId}
-                            className="text-xs"
-                          >
-                            {snapshot?.name ?? fallback ?? 'Local'}
-                            {statusLabel}
-                          </DropdownMenuRadioItem>
-                        )
-                      })}
-                    </DropdownMenuRadioGroup>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      className="text-xs text-muted-foreground"
-                      onSelect={() => setConnectionsOpen(true)}
-                    >
-                      <Settings2 className="size-3.5" />
-                      Connections
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <RemoteConnectionsDialog
-                  open={connectionsOpen}
-                  onOpenChange={setConnectionsOpen}
-                  showTrigger={false}
-                />
-              </div>
-            )}
-            {isLoading ? (
-              <div className="flex items-center justify-center p-4">
-                <span className="text-sm text-muted-foreground">
-                  Loading...
-                </span>
-              </div>
-            ) : isError && projects.length === 0 ? (
-              <div
-                className="flex h-full flex-col items-center justify-center gap-2 px-3 text-center"
-                role="alert"
-              >
-                <AlertTriangle className="size-4 text-destructive" />
-                <span className="text-sm text-muted-foreground">
-                  Unable to load projects
-                </span>
-                <span className="text-xs text-muted-foreground/70">
-                  Your project data may be corrupted. Jean kept the file
-                  unchanged so it can be recovered.
-                </span>
-                <button
-                  type="button"
-                  className="text-xs text-primary underline-offset-4 hover:underline"
-                  onClick={() => void refetch()}
+                    <span className="min-w-0 flex-1 truncate text-left">
+                      {selectedServerLabel}
+                    </span>
+                    <ChevronDown className="size-3.5 opacity-50" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="start"
+                  className="border-border/60 bg-popover/95 shadow-lg backdrop-blur-sm"
+                  style={{ width: sidebarWidth - 12 }}
                 >
-                  Retry
-                </button>
-                {error && (
-                  <span className="sr-only">
-                    {error instanceof Error ? error.message : String(error)}
-                  </span>
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-1 flex-col">
-                <ServersList servers={serverProjects} />
-                {!projects.some(project => !isServerProject(project)) ? (
-                  <SidebarEmptySpaceMenu
-                    offerNewFolder={false}
-                    onNewProject={handleNewProject}
-                    onNewFolder={handleNewFolder}
+                  <DropdownMenuRadioGroup
+                    value={serverFilter}
+                    onValueChange={setServerFilter}
                   >
-                    <div className="flex flex-1 items-center justify-center px-2 py-6">
-                      <span className="truncate text-sm text-muted-foreground/50">
-                        No projects found
-                      </span>
-                    </div>
-                  </SidebarEmptySpaceMenu>
-                ) : (
-                  <ProjectTree
-                    projects={treeProjects}
-                    groupByServer={
-                      showServerFilter && serverFilter === ALL_SERVERS
-                    }
-                    onNewProject={handleNewProject}
-                    onNewFolder={handleNewFolder}
-                  />
-                )}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <RecentWorktreesList
-              projects={visibleProjects}
-              header={searchRow}
-            />
-          </div>
-        )}
-      </div>
+                    <DropdownMenuRadioItem
+                      value={ALL_SERVERS}
+                      className="text-xs"
+                    >
+                      All servers
+                    </DropdownMenuRadioItem>
+                    {serverIds.map(serverId => {
+                      const snapshot = serverSnapshots.get(serverId)
+                      const fallback = projects.find(
+                        project => projectServerId(project) === serverId
+                      )?.serverName
+                      const status = snapshot?.status
+                      const statusLabel =
+                        status && status !== 'local' && status !== 'online'
+                          ? ` (${status})`
+                          : ''
+                      return (
+                        <DropdownMenuRadioItem
+                          key={serverId}
+                          value={serverId}
+                          className="text-xs"
+                        >
+                          {snapshot?.name ?? fallback ?? 'Local'}
+                          {statusLabel}
+                        </DropdownMenuRadioItem>
+                      )
+                    })}
+                  </DropdownMenuRadioGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-xs text-muted-foreground"
+                    onSelect={() => setConnectionsOpen(true)}
+                  >
+                    <Settings2 className="size-3.5" />
+                    Connections
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <RemoteConnectionsDialog
+                open={connectionsOpen}
+                onOpenChange={setConnectionsOpen}
+                showTrigger={false}
+              />
+            </div>
+          )}
+          {isLoading ? (
+            <div className="flex items-center justify-center p-4">
+              <span className="text-sm text-muted-foreground">Loading...</span>
+            </div>
+          ) : isError && projects.length === 0 ? (
+            <div
+              className="flex h-full flex-col items-center justify-center gap-2 px-3 text-center"
+              role="alert"
+            >
+              <AlertTriangle className="size-4 text-destructive" />
+              <span className="text-sm text-muted-foreground">
+                Unable to load projects
+              </span>
+              <span className="text-xs text-muted-foreground/70">
+                Your project data may be corrupted. Jean kept the file unchanged
+                so it can be recovered.
+              </span>
+              <button
+                type="button"
+                className="text-xs text-primary underline-offset-4 hover:underline"
+                onClick={() => void refetch()}
+              >
+                Retry
+              </button>
+              {error && (
+                <span className="sr-only">
+                  {error instanceof Error ? error.message : String(error)}
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-1 flex-col">
+              <ServersList servers={serverProjects} />
+              {!projects.some(project => !isServerProject(project)) ? (
+                <SidebarEmptySpaceMenu
+                  offerNewFolder={false}
+                  onNewProject={handleNewProject}
+                  onNewFolder={handleNewFolder}
+                >
+                  <div className="flex flex-1 items-center justify-center px-2 py-6">
+                    <span className="truncate text-sm text-muted-foreground/50">
+                      No projects found
+                    </span>
+                  </div>
+                </SidebarEmptySpaceMenu>
+              ) : (
+                <ProjectTree
+                  projects={treeProjects}
+                  groupByServer={
+                    showServerFilter && serverFilter === ALL_SERVERS
+                  }
+                  onNewProject={handleNewProject}
+                  onNewFolder={handleNewFolder}
+                />
+              )}
+            </div>
+          )}
+        </section>
+      </RecentWorktreesList>
+      <SidebarFooter />
     </div>
   )
 }

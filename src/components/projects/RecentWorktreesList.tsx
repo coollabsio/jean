@@ -16,9 +16,11 @@ import {
   AlertTriangle,
   BellDot,
   ChevronRight,
+  MoreHorizontal,
   Plus,
   Server,
   Thumbtack,
+  X,
 } from '@/components/icons/reicon'
 import { useIsMobile } from '@/hooks/use-mobile'
 import {
@@ -27,10 +29,12 @@ import {
 } from '@/hooks/useModifierHintsVisible'
 import { Kbd } from '@/components/ui/kbd'
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { WorkingWaveform } from '@/components/ui/status-indicator'
 import { cn } from '@/lib/utils'
 import { isNativeApp } from '@/lib/environment'
@@ -72,15 +76,18 @@ import {
 } from '@/types/projects'
 import { isUnreadSession } from '@/components/unread/unread-utils'
 import { ProjectAvatar } from './ProjectAvatar'
-import { getRecentSessionStatus } from './recent-session-status'
+import {
+  getRecentSessionStatus,
+  type RecentSessionStatus,
+} from './recent-session-status'
 
 const INITIAL_RECENT_LIMIT = 10
 const RECENT_PAGE_SIZE = 25
 
 interface RecentWorktreesListProps {
   projects: Project[]
-  /** Scrolls with the list, above the rows. */
-  header?: ReactNode
+  /** The Projects section, between the Inbox sections and the Snoozed shelf. */
+  children?: ReactNode
 }
 
 export function getAdjacentRecentRow(
@@ -103,44 +110,56 @@ export function getAdjacentRecentRow(
 const MAX_RECENT_SHORTCUTS = 9
 const EMPTY_RECENT_ROWS: RecentWorktreeItem[] = []
 
-/**
- * Pinned rows first. Inside the pinned and unpinned groups, running rows go
- * first. All other rows keep the incoming recent-activity order, so a
- * finished row goes back to its normal position.
- */
-export function sortRecentRows(
-  rows: RecentWorktreeItem[],
-  pinnedSessionIds: ReadonlySet<string>,
-  isRunning: (row: RecentWorktreeItem) => boolean
-): RecentWorktreeItem[] {
-  const rank = (row: RecentWorktreeItem) =>
-    (pinnedSessionIds.has(row.session.id) ? 0 : 2) + (isRunning(row) ? 0 : 1)
-  return [...rows].sort((a, b) => rank(a) - rank(b))
+export interface InboxRowStatus {
+  tone: RecentSessionStatus['tone']
+  hasPendingPlan: boolean
+  isUnread: boolean
+}
+
+export type InboxBucket = 'pinned' | 'needsYou' | 'working' | 'snoozed'
+
+function inboxBucketOf(
+  row: RecentWorktreeItem,
+  pinned: ReadonlySet<string>,
+  status: InboxRowStatus,
+  now: number
+): InboxBucket | null {
+  if (pinned.has(row.session.id)) return 'pinned'
+  if (
+    status.tone === 'waiting' ||
+    status.tone === 'failed' ||
+    status.hasPendingPlan ||
+    status.isUnread
+  )
+    return 'needsYou'
+  if (status.tone === 'working') return 'working'
+  if (isSnoozedSession(row.lastActivityAt, now)) return 'snoozed'
+  return null
 }
 
 /**
- * Split sorted rows into the list, the Working shelf (unpinned running), and
- * the Snoozed shelf (unpinned, inactive for a day). Inside each part a
+ * Split rows into the Inbox sections. Each row lands in the first bucket it
+ * matches; rows that match none only show under Projects. Inside a bucket a
  * sub-session follows its lead when both are there; `depthById` holds the
  * indent of each nested row.
  */
-export function groupRecentRows(
+export function groupInboxRows(
   rows: RecentWorktreeItem[],
   pinned: ReadonlySet<string>,
-  isRunning: (row: RecentWorktreeItem) => boolean,
+  statusOf: (row: RecentWorktreeItem) => InboxRowStatus,
   now = Date.now()
-) {
-  const groups = {
-    listRows: [] as RecentWorktreeItem[],
-    workingRows: [] as RecentWorktreeItem[],
-    snoozedRows: [] as RecentWorktreeItem[],
+): Record<InboxBucket, RecentWorktreeItem[]> & {
+  depthById: Map<string, number>
+} {
+  const buckets: Record<InboxBucket, RecentWorktreeItem[]> = {
+    pinned: [],
+    needsYou: [],
+    working: [],
+    snoozed: [],
   }
-  for (const row of sortRecentRows(rows, pinned, isRunning)) {
-    const isPinned = pinned.has(row.session.id)
-    if (!isPinned && isRunning(row)) groups.workingRows.push(row)
-    else if (!isPinned && isSnoozedSession(row.lastActivityAt, now))
-      groups.snoozedRows.push(row)
-    else groups.listRows.push(row)
+  for (const row of rows) {
+    const bucket = inboxBucketOf(row, pinned, statusOf(row), now)
+    if (bucket) buckets[bucket].push(row)
   }
   const depthById = new Map<string, number>()
   const nest = (part: RecentWorktreeItem[]) =>
@@ -148,33 +167,18 @@ export function groupRecentRows(
       if (depth > 0) depthById.set(item.session.id, depth)
       return item
     })
-  const listRows = nest(groups.listRows)
-  // The pinned separator goes above the first unpinned top-level row. A
-  // sub-session of a pinned lead stays above it, under its lead.
-  const firstUnpinned = listRows.find(
-    row => !pinned.has(row.session.id) && !depthById.has(row.session.id)
-  )
-  const hasPinned = listRows.some(
-    row => pinned.has(row.session.id) && !depthById.has(row.session.id)
-  )
-  const firstUnpinnedIndex = firstUnpinned
-    ? listRows.indexOf(firstUnpinned)
-    : listRows.length
   return {
-    listRows,
-    // Rows before this index are pinned (with their sub-sessions).
-    pinnedCount: hasPinned ? firstUnpinnedIndex : 0,
-    workingRows: nest(groups.workingRows),
-    snoozedRows: nest(groups.snoozedRows),
+    pinned: nest(buckets.pinned),
+    needsYou: nest(buckets.needsYou),
+    working: nest(buckets.working),
+    snoozed: nest(buckets.snoozed),
     depthById,
-    firstUnpinnedSessionId:
-      hasPinned && firstUnpinned ? firstUnpinned.session.id : null,
   }
 }
 
 export function RecentWorktreesList({
   projects,
-  header,
+  children,
 }: RecentWorktreesListProps) {
   const isMobile = useIsMobile()
   const queryClient = useQueryClient()
@@ -192,9 +196,17 @@ export function RecentWorktreesList({
   )
   const namingSessionIds = useChatStore(state => state.namingSessionIds)
   const pinnedSessionIds = useRecentSessionPins(projects)
+  const isCompact = useProjectsStore(
+    state => state.sidebarDensity === 'compact'
+  )
+  const showSnoozed = useProjectsStore(
+    state => state.recentViewOptions.showSnoozed
+  )
+  const showStatusText = useProjectsStore(
+    state => state.recentViewOptions.showStatusText
+  )
   const [limit, setLimit] = useState(INITIAL_RECENT_LIMIT)
   const [snoozedExpanded, setSnoozedExpanded] = useState(false)
-  const [workingExpanded, setWorkingExpanded] = useState(false)
   const shortcutsEnabled = isNativeApp() && !isMobile
   const showShortcutHints = useModifierHintsVisible(
     isModOnlyHeld,
@@ -239,54 +251,37 @@ export function RecentWorktreesList({
   const rows = query.data?.items ?? EMPTY_RECENT_ROWS
   const pageSize = query.data?.pageSize ?? limit
   const pinned = useMemo(() => new Set(pinnedSessionIds), [pinnedSessionIds])
-  // Unpinned running sessions move to a collapsible Working shelf between
-  // the pinned and finished rows, and unpinned snoozed sessions to a
-  // collapsible Snoozed shelf at the bottom. Pinned sessions stay in the
-  // pinned group. Inside each part, a
-  // sub-session follows its lead when both are there.
-  const {
-    listRows,
-    pinnedCount,
-    workingRows,
-    snoozedRows,
-    depthById,
-    firstUnpinnedSessionId,
-  } = useMemo(
+  const inbox = useMemo(
     () =>
-      groupRecentRows(
-        rows,
-        pinned,
-        row =>
-          getRecentSessionStatus(row.session, {
-            sending: sendingSessionIds[row.session.id] ?? false,
-            waiting: waitingForInputSessionIds[row.session.id] ?? false,
-          }).tone === 'working'
-      ),
+      groupInboxRows(rows, pinned, row => ({
+        tone: getRecentSessionStatus(row.session, {
+          sending: sendingSessionIds[row.session.id] ?? false,
+          waiting: waitingForInputSessionIds[row.session.id] ?? false,
+        }).tone,
+        hasPendingPlan: !!row.session.pending_plan_message_id,
+        isUnread: isUnreadSession(row.session),
+      })),
     [pinned, rows, sendingSessionIds, waitingForInputSessionIds]
   )
-  // The shelf hides when no session runs. Collapse it then, so it always
-  // comes back closed and the first click opens it.
-  if (workingExpanded && workingRows.length === 0) setWorkingExpanded(false)
-  const visibleWorkingRows = workingExpanded ? workingRows : EMPTY_RECENT_ROWS
-  const visibleSnoozedRows = snoozedExpanded ? snoozedRows : EMPTY_RECENT_ROWS
-  const pinnedRows = useMemo(
-    () => listRows.slice(0, pinnedCount),
-    [listRows, pinnedCount]
-  )
-  const finishedRows = useMemo(
-    () => listRows.slice(pinnedCount),
-    [listRows, pinnedCount]
-  )
+  const { depthById } = inbox
+  const snoozedRows = inbox.snoozed
+  const visibleSnoozedRows =
+    showSnoozed && snoozedExpanded ? snoozedRows : EMPTY_RECENT_ROWS
   // Visual order, used by Cmd+Arrow navigation and Cmd+1-9 shortcuts.
   const displayedRows = useMemo(
     () => [
-      ...pinnedRows,
-      ...visibleWorkingRows,
-      ...finishedRows,
+      ...inbox.pinned,
+      ...inbox.needsYou,
+      ...inbox.working,
       ...visibleSnoozedRows,
     ],
-    [pinnedRows, visibleWorkingRows, finishedRows, visibleSnoozedRows]
+    [inbox, visibleSnoozedRows]
   )
+  const hasKeyboardRows = displayedRows.length > 0
+  useEffect(() => {
+    useProjectsStore.getState().setInboxHasRows(hasKeyboardRows)
+  }, [hasKeyboardRows])
+  useEffect(() => () => useProjectsStore.getState().setInboxHasRows(false), [])
   const projectsById = useMemo(
     () => new Map(projects.map(project => [project.id, project])),
     [projects]
@@ -439,7 +434,7 @@ export function RecentWorktreesList({
   )
 
   // next/previous_recent_session are matched in useMainWindowEventListeners,
-  // which dispatches this event only while the Recent list is visible.
+  // which dispatches this event only while the Inbox shows rows.
   // Effect Event: reads the latest rows/selection without re-subscribing the
   // window listener every time the list or session status changes.
   const onOpenAdjacent = useEffectEvent((event: Event) => {
@@ -466,7 +461,7 @@ export function RecentWorktreesList({
   }, [])
 
   // Cmd/Ctrl+1-9 is matched in useMainWindowEventListeners, which dispatches
-  // this event only while the Recent list is visible.
+  // this event only while the Inbox shows rows.
   const onOpenByIndex = useEffectEvent((event: Event) => {
     const index = (event as CustomEvent<{ index: number }>).detail?.index
     const row = index === undefined ? undefined : displayedRows[index]
@@ -485,44 +480,6 @@ export function RecentWorktreesList({
       window.removeEventListener('open-recent-session-by-index', listener)
   }, [])
 
-  if (query.isPending && projects.length > 0) {
-    return (
-      <div
-        role="status"
-        className="px-3 py-6 text-center text-xs text-muted-foreground"
-      >
-        Loading recent sessions…
-      </div>
-    )
-  }
-
-  if (query.isError && rows.length === 0) {
-    return (
-      <div
-        role="alert"
-        className="flex flex-col items-center gap-2 px-3 py-6 text-center text-xs text-muted-foreground"
-      >
-        <AlertTriangle className="size-4 text-destructive" />
-        <span>Unable to load recent sessions</span>
-        <button
-          type="button"
-          className="text-primary hover:underline"
-          onClick={() => void query.refetch()}
-        >
-          Retry
-        </button>
-      </div>
-    )
-  }
-
-  if (rows.length === 0) {
-    return (
-      <div className="px-3 py-6 text-center text-xs text-muted-foreground">
-        No prompted sessions yet
-      </div>
-    )
-  }
-
   const failedCount =
     (query.data?.failedServerIds.length ?? 0) +
     (query.data?.failedWorktreeIds.length ?? 0)
@@ -530,9 +487,9 @@ export function RecentWorktreesList({
   // The page can be larger than the limit, so grow from the loaded size.
   const loadMore = () => setLimit(pageSize + RECENT_PAGE_SIZE)
   // Unloaded rows are all snoozed: the page holds every active session.
-  const snoozedCount = snoozedRows.length + hiddenCount
+  const snoozedCount = showSnoozed ? snoozedRows.length + hiddenCount : 0
   // Older snoozed pages load only while the Snoozed shelf is open.
-  const showLoadMore = snoozedExpanded && hiddenCount > 0
+  const showLoadMore = showSnoozed && snoozedExpanded && hiddenCount > 0
   const renderRow = (row: RecentWorktreeItem, index: number) => {
     const depth = depthById.get(row.session.id) ?? 0
     const isCurrent = row.session.id === selectedSessionId
@@ -554,25 +511,180 @@ export function RecentWorktreesList({
     const isPinned = pinned.has(row.session.id)
     const project = projectsById.get(row.projectId)
     const isServer = !!project?.server
-    const showPinnedSeparator = row.session.id === firstUnpinnedSessionId
+    const title = namingSessionIds[row.session.id]
+      ? 'Generating…'
+      : row.session.name
+    const activityHint =
+      showShortcutHints && index < MAX_RECENT_SHORTCUTS ? (
+        <Kbd>{formatShortcutDisplay(`mod+${index + 1}`)}</Kbd>
+      ) : (
+        <time dateTime={new Date(row.lastActivityAt * 1000).toISOString()}>
+          {activity}
+        </time>
+      )
+    // Desktop swaps the status cluster for the options trigger while the
+    // row is hovered, keyboard-focused, or its menu is open. Touch has no
+    // hover, so mobile shows both.
+    const statusClusterClassName = isMobile
+      ? ''
+      : 'group-hover:hidden group-has-[:focus-visible]:hidden group-has-[[data-row-menu][data-state=open]]:hidden'
+    const titleLineClassName = isMobile
+      ? 'pr-7'
+      : 'group-hover:pr-7 group-has-[:focus-visible]:pr-7 group-has-[[data-row-menu][data-state=open]]:pr-7'
+    const optionsMenu = (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            data-row-menu=""
+            aria-label="Session options"
+            className={cn(
+              'absolute z-10 flex size-6 items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:bg-accent data-[state=open]:text-foreground data-[state=open]:opacity-100',
+              isCompact ? 'right-1 top-1' : 'right-1.5 top-2',
+              isMobile
+                ? 'opacity-60'
+                : 'opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100'
+            )}
+            onClick={event => event.stopPropagation()}
+          >
+            <MoreHorizontal className="size-3.5" />
+          </button>
+        </DropdownMenuTrigger>
+        {/* React bubbles portal events to the row, which would open it */}
+        <DropdownMenuContent
+          align="end"
+          className="w-44"
+          onClick={event => event.stopPropagation()}
+        >
+          <DropdownMenuItem
+            onSelect={() =>
+              void setRecentSessionPinned(
+                queryClient,
+                row.session.id,
+                !isPinned
+              )
+            }
+          >
+            <Thumbtack weight={isPinned ? 'Filled' : 'Outline'} />
+            {isPinned ? 'Unpin' : 'Pin to top'}
+          </DropdownMenuItem>
+          {!isServer && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => void requestCloseRow(row)}
+              >
+                <X />
+                Close session
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    )
+    const compactStatus = isWorking ? (
+      <WorkingWaveform />
+    ) : (
+      (status.tone === 'waiting' || status.tone === 'failed') && (
+        <span
+          className={cn(
+            'size-1.5 shrink-0 rounded-full',
+            status.tone === 'waiting' ? 'bg-warning' : 'bg-destructive'
+          )}
+        >
+          <span className="sr-only">{status.label}</span>
+        </span>
+      )
+    )
+    const rowContent = isCompact ? (
+      <>
+        {project && <ProjectAvatar project={project} />}
+        <span
+          className={cn(
+            'min-w-0 flex-1 truncate text-[13px]',
+            (isCurrent || isUnread) && 'font-medium text-foreground'
+          )}
+        >
+          {title}
+        </span>
+        <span
+          className={cn(
+            'flex shrink-0 items-center justify-end gap-1.5 text-2xs tabular-nums',
+            statusClusterClassName
+          )}
+        >
+          {isUnread && (
+            <BellDot
+              aria-label="Unread session"
+              className="size-3 shrink-0 text-warning"
+            />
+          )}
+          {compactStatus}
+          {activityHint}
+        </span>
+      </>
+    ) : (
+      <>
+        <span className={cn('flex items-center gap-2', titleLineClassName)}>
+          {project && <ProjectAvatar project={project} />}
+          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">
+            {title}
+          </span>
+          <span
+            className={cn(
+              'flex shrink-0 items-center justify-end gap-1.5 text-2xs empty:hidden',
+              statusClusterClassName
+            )}
+          >
+            {isUnread && (
+              <BellDot
+                aria-label="Unread session"
+                className="size-3.5 shrink-0 text-warning"
+              />
+            )}
+            {isWorking || !showStatusText
+              ? compactStatus
+              : status.tone !== 'completed' && (
+                  <span className={`font-medium ${statusClassName}`}>
+                    {status.label}
+                  </span>
+                )}
+          </span>
+        </span>
+        <span className="flex items-center gap-2">
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 text-2xs">
+            {isServer && (
+              <span
+                aria-hidden="true"
+                className="flex shrink-0 items-center gap-0.5 rounded bg-muted px-1 py-px text-2xs font-medium text-muted-foreground"
+              >
+                <Server className="size-2.5" />
+                Server
+              </span>
+            )}
+            <span className="min-w-0 truncate">
+              {`${row.projectName} · ${row.worktree.name}`}
+            </span>
+          </span>
+          <span className="flex shrink-0 items-center justify-end text-2xs tabular-nums">
+            {activityHint}
+          </span>
+        </span>
+      </>
+    )
     return (
       <li
         key={row.session.id}
         className={cn(
           'group',
           // The negative margin carries the indent line through the list gap.
-          depth > 0 && '-mt-2 border-l border-border/20 pt-2 pl-1',
+          depth > 0 && 'border-l border-border/20 pl-1',
+          depth > 0 && (isCompact ? '-mt-px pt-px' : '-mt-2 pt-2'),
           depth === 1 && 'ml-4',
           depth > 1 && 'ml-8'
         )}
       >
-        {showPinnedSeparator && (
-          <div
-            role="separator"
-            aria-hidden="true"
-            className="mx-1 mb-2 border-t border-border/20"
-          />
-        )}
         <SwipeActionRow
           enabled={isMobile && !isServer}
           actionLabel="Close"
@@ -580,36 +692,19 @@ export function RecentWorktreesList({
         >
           {/* react-doctor-disable-next-line react-doctor/no-static-element-interactions -- enlarges the hit area; the nested labelled row <button> bubbles its keyboard click here */}
           <div
-            className={`relative flex w-full cursor-pointer flex-col gap-y-1 rounded-lg py-2.5 pl-3 pr-3 text-left transition-[background-color,box-shadow,color] hover:bg-muted/30 hover:text-foreground has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-ring ${isCurrent ? 'bg-muted/50 text-foreground shadow' : 'bg-transparent text-muted-foreground'}`}
+            className={cn(
+              'relative flex w-full cursor-pointer text-left transition-[background-color,box-shadow,color] hover:bg-muted/30 hover:text-foreground has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-ring',
+              isCompact
+                ? 'h-8 items-center rounded-md pl-2.5 pr-1'
+                : 'flex-col gap-y-1 rounded-lg py-2.5 pl-3 pr-3',
+              isCurrent
+                ? 'bg-muted/50 text-foreground shadow'
+                : 'bg-transparent text-muted-foreground'
+            )}
             onClick={() => handleOpen(row)}
             onPointerEnter={() => rowHover.start(row)}
             onPointerLeave={rowHover.cancel}
           >
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={isPinned ? 'Unpin session' : 'Pin session'}
-                  className={`absolute -left-1.5 -top-1.5 z-10 flex size-5 items-center justify-center transition-opacity hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100 md:group-focus-within:opacity-100 ${isPinned ? 'text-foreground' : 'text-muted-foreground'}`}
-                  onClick={event => {
-                    event.stopPropagation()
-                    void setRecentSessionPinned(
-                      queryClient,
-                      row.session.id,
-                      !isPinned
-                    )
-                  }}
-                >
-                  <Thumbtack
-                    size={11}
-                    weight={isPinned ? 'Filled' : 'Outline'}
-                  />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>
-                {isPinned ? 'Unpin session' : 'Pin session'}
-              </TooltipContent>
-            </Tooltip>
             <button
               ref={element => {
                 if (element) rowRefs.current.set(row.session.id, element)
@@ -618,132 +713,105 @@ export function RecentWorktreesList({
               type="button"
               aria-current={isCurrent ? 'page' : undefined}
               aria-label={`${row.session.name}, ${isServer ? 'server ' : ''}${row.projectName}, ${row.worktree.name}, ${status.label}${isUnread ? ', unread' : ''}, ${activityLabel}`}
-              className="flex w-full flex-col gap-y-1 text-left focus-visible:outline-none"
+              className={cn(
+                'flex w-full text-left focus-visible:outline-none',
+                isCompact
+                  ? cn('min-w-0 items-center gap-2', titleLineClassName)
+                  : 'flex-col gap-y-1'
+              )}
             >
-              <span className="flex items-center gap-2">
-                {project && <ProjectAvatar project={project} />}
-                <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">
-                  {namingSessionIds[row.session.id]
-                    ? 'Generating…'
-                    : row.session.name}
-                </span>
-                <span className="flex shrink-0 items-center justify-end gap-1.5 text-2xs empty:hidden">
-                  {isUnread && (
-                    <BellDot
-                      aria-label="Unread session"
-                      className="size-3.5 shrink-0 text-warning"
-                    />
-                  )}
-                  {isWorking ? (
-                    <WorkingWaveform />
-                  ) : (
-                    status.tone !== 'completed' && (
-                      <span className={`font-medium ${statusClassName}`}>
-                        {status.label}
-                      </span>
-                    )
-                  )}
-                </span>
-              </span>
-              <span className="flex items-center gap-2">
-                <span className="flex min-w-0 flex-1 items-center gap-1.5 text-2xs">
-                  {isServer && (
-                    <span
-                      aria-hidden="true"
-                      className="flex shrink-0 items-center gap-0.5 rounded bg-muted px-1 py-px text-2xs font-medium text-muted-foreground"
-                    >
-                      <Server className="size-2.5" />
-                      Server
-                    </span>
-                  )}
-                  <span className="min-w-0 truncate">
-                    {row.projectName} · {row.worktree.name}
-                  </span>
-                </span>
-                <span className="flex shrink-0 items-center justify-end text-2xs tabular-nums">
-                  {showShortcutHints && index < MAX_RECENT_SHORTCUTS ? (
-                    <Kbd>{formatShortcutDisplay(`mod+${index + 1}`)}</Kbd>
-                  ) : (
-                    <time
-                      dateTime={new Date(
-                        row.lastActivityAt * 1000
-                      ).toISOString()}
-                    >
-                      {activity}
-                    </time>
-                  )}
-                </span>
-              </span>
+              {rowContent}
             </button>
+            {optionsMenu}
           </div>
         </SwipeActionRow>
       </li>
     )
   }
-  const listClassName = '@container flex flex-col gap-2 px-2'
+  const listClassName = cn(
+    '@container flex flex-col px-2',
+    isCompact ? 'gap-px' : 'gap-2'
+  )
   // Shelf headers match the row box (list px-2) and row content (card px-3).
   const shelfHeaderClassName =
     'mx-2 flex h-8 w-[calc(100%-1rem)] items-center gap-1 rounded-md px-3'
-  const workingShelfSection = workingRows.length > 0 && (
-    <section aria-label="Working sessions" className="pb-2">
-      <button
-        type="button"
-        aria-expanded={workingExpanded}
-        className={`${shelfHeaderClassName} text-2xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
-        onClick={() => setWorkingExpanded(value => !value)}
-      >
-        <ChevronRight
-          className={`size-3 transition-transform ${workingExpanded ? 'rotate-90' : ''}`}
-        />
-        Working
-        <span className="ml-auto flex items-center gap-1.5 font-normal tabular-nums">
-          <WorkingWaveform />
-          {workingRows.length}
-        </span>
-      </button>
-      <ul className={listClassName}>
-        {visibleWorkingRows.map((row, index) =>
-          renderRow(row, pinnedRows.length + index)
-        )}
-      </ul>
-    </section>
-  )
+  const staticHeaderClassName = `${shelfHeaderClassName} text-2xs font-medium text-muted-foreground`
+  const sections: {
+    rows: RecentWorktreeItem[]
+    label: string
+    title: ReactNode
+  }[] = [
+    {
+      rows: inbox.pinned,
+      label: 'Pinned sessions',
+      title: (
+        <>
+          <Thumbtack className="size-3" />
+          Pinned
+        </>
+      ),
+    },
+    {
+      rows: inbox.needsYou,
+      label: 'Sessions that need you',
+      title: (
+        <>
+          <BellDot className="size-3" />
+          Needs you
+        </>
+      ),
+    },
+    { rows: inbox.working, label: 'Working sessions', title: 'Working' },
+  ]
+  // Shortcut index of the first row in each section.
+  let sectionOffset = 0
 
   return (
     <div
       className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
       data-testid="recent-worktrees-list"
     >
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]">
-        {header}
-        {displayedRows.length === 0 && snoozedCount === 0 && (
-          <div className="px-3 py-6 text-center text-xs text-muted-foreground">
-            No recent sessions
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]">
+        {query.isError && rows.length === 0 && (
+          <div
+            role="alert"
+            className="flex items-center justify-center gap-1 px-3 py-2 text-2xs text-muted-foreground"
+          >
+            <AlertTriangle className="size-3 text-destructive" />
+            Unable to load sessions.{' '}
+            <button
+              type="button"
+              className="text-primary hover:underline"
+              onClick={() => void query.refetch()}
+            >
+              Retry
+            </button>
           </div>
         )}
-        {pinnedRows.length > 0 && (
-          <ul
-            aria-label="Pinned sessions"
-            className={`${listClassName} pt-2 pb-2`}
-          >
-            {pinnedRows.map((row, index) => renderRow(row, index))}
-          </ul>
-        )}
-        {workingShelfSection}
-        <ul
-          aria-label="Recent sessions"
-          className={`${listClassName} pt-2 pb-2`}
-        >
-          {finishedRows.map((row, index) =>
-            renderRow(
-              row,
-              pinnedRows.length + visibleWorkingRows.length + index
-            )
-          )}
-        </ul>
+        {sections.map(section => {
+          const offset = sectionOffset
+          sectionOffset += section.rows.length
+          if (section.rows.length === 0) return null
+          return (
+            <section key={section.label} className="pt-1 pb-2">
+              <div className={staticHeaderClassName}>
+                {section.title}
+                <span className="ml-auto font-normal tabular-nums">
+                  {section.rows.length}
+                </span>
+              </div>
+              <ul aria-label={section.label} className={listClassName}>
+                {section.rows.map((row, index) =>
+                  renderRow(row, offset + index)
+                )}
+              </ul>
+            </section>
+          )
+        })}
+        {children}
         {/* The Snoozed shelf and paging actions sit at the bottom of a short
             list and scroll with a long one. */}
-        <div className="mt-auto pb-[env(safe-area-inset-bottom)]">
+        <div className="mt-auto pt-2">
           {snoozedCount > 0 && (
             <section aria-label="Snoozed sessions" className="pb-2">
               <button
@@ -766,10 +834,7 @@ export function RecentWorktreesList({
               </button>
               <ul className={listClassName}>
                 {visibleSnoozedRows.map((row, index) =>
-                  renderRow(
-                    row,
-                    listRows.length + visibleWorkingRows.length + index
-                  )
+                  renderRow(row, sectionOffset + index)
                 )}
               </ul>
             </section>

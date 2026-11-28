@@ -154,11 +154,11 @@ function canCaretMove(
   )
 }
 
-/** Cmd/Ctrl+1-9 opens Recent sessions while the Recent list is visible. */
+/** Cmd/Ctrl+1-9 opens Inbox sessions while the sidebar shows Inbox rows. */
 export function isRecentSessionsShortcutActive(): boolean {
   return (
     useUIStore.getState().leftSidebarVisible &&
-    useProjectsStore.getState().sidebarActiveTab === 'recent'
+    useProjectsStore.getState().inboxHasRows
   )
 }
 
@@ -1143,8 +1143,7 @@ export function useMainWindowEventListeners() {
         }
       }
 
-      // Mod+1–9: Recent sessions (when the Recent list is
-      // visible), session tabs (when modal open), or worktree by index
+      // Mod+1–9: Inbox sessions (when the Inbox shows rows), session tabs (when modal open), or worktree by index
       // Use platform mod (Cmd on macOS native, Ctrl elsewhere) so Ctrl+digit reaches terminals.
       if (isModKeyEvent(e) && !e.shiftKey && !e.altKey) {
         // Use e.code (physical key) since e.key can vary with CMD held on macOS
@@ -1219,7 +1218,7 @@ export function useMainWindowEventListeners() {
         ) {
           return
         }
-        // Recent navigation applies only while the Recent list is visible.
+        // Inbox navigation applies only while the Inbox shows rows.
         // Elsewhere the keys keep their normal behavior (text selection).
         if (
           (action === 'next_recent_session' ||

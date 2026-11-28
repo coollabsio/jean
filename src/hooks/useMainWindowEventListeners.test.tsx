@@ -1161,7 +1161,7 @@ describe('Recent session navigation shortcuts', () => {
       preferencesOpen: false,
       magicModalOpen: false,
     })
-    useProjectsStore.setState({ sidebarActiveTab: 'recent' })
+    useProjectsStore.setState({ inboxHasRows: true })
   })
 
   it('opens the adjacent Recent session with Cmd/Ctrl+Shift+Arrow', () => {
@@ -1197,8 +1197,8 @@ describe('Recent session navigation shortcuts', () => {
     window.removeEventListener('scroll-chat', onScroll)
   })
 
-  it('leaves Cmd/Ctrl+Shift+Arrow alone when Recent is hidden', () => {
-    useProjectsStore.setState({ sidebarActiveTab: 'projects' })
+  it('leaves Cmd/Ctrl+Shift+Arrow alone when the Inbox has no rows', () => {
+    useProjectsStore.setState({ inboxHasRows: false })
     const onAdjacent = vi.fn()
     window.addEventListener('open-adjacent-recent-session', onAdjacent)
     const { unmount } = renderListeners()

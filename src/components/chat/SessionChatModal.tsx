@@ -239,12 +239,10 @@ export const SessionChatModal = memo(function SessionChatModal({
   const isServer = !!project?.server
   const zenMode = useUIStore(state => state.zenMode)
   const leftSidebarVisible = useUIStore(state => state.leftSidebarVisible)
-  // While the Recent list is visible, Cmd/Ctrl+1-9 opens Recent sessions,
-  // so the session tab number hints are hidden.
-  const recentTabActive = useProjectsStore(
-    state => state.sidebarActiveTab === 'recent'
-  )
-  const recentShortcutsActive = leftSidebarVisible && recentTabActive
+  // While the Inbox shows rows, Cmd/Ctrl+1-9 opens them, so the session tab
+  // number hints are hidden.
+  const inboxHasRows = useProjectsStore(state => state.inboxHasRows)
+  const recentShortcutsActive = leftSidebarVisible && inboxHasRows
   const showTabShortcutHints = useModifierHintsVisible(
     isModOnlyHeld,
     isOpen && isNativeApp() && !isMobile && !recentShortcutsActive

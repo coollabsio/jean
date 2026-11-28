@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { LoaderCircle, X } from '@/components/icons/reicon'
+import { ArrowUpCircle, LoaderCircle, X } from '@/components/icons/reicon'
 import { Button } from '@/components/ui/button'
 import {
   Popover,
@@ -148,8 +148,15 @@ function usePendingUpdates(): PendingUpdate[] {
   ]
 }
 
-/** Single title bar entry for app, jean-server and CLI updates. */
-export function UpdatesIndicator() {
+/**
+ * Single entry for app, jean-server and CLI updates: a quiet title bar button,
+ * or a pill in the sidebar footer.
+ */
+export function UpdatesIndicator({
+  variant = 'titlebar',
+}: {
+  variant?: 'titlebar' | 'pill'
+}) {
   const updates = usePendingUpdates()
   const [open, setOpen] = useState(false)
   const empty = updates.length === 0
@@ -167,23 +174,38 @@ export function UpdatesIndicator() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="mr-1 h-6 gap-1.5 px-1.5 text-xs text-muted-foreground hover:text-foreground"
-          aria-label={`${label} available`}
-          data-testid="updates-indicator"
-        >
-          {busy ? (
-            <LoaderCircle className="size-3 animate-spin" aria-hidden />
-          ) : (
-            <span
-              className="size-1.5 rounded-full bg-muted-foreground"
-              aria-hidden
-            />
-          )}
-          {label}
-        </Button>
+        {variant === 'pill' ? (
+          <button
+            type="button"
+            className="flex h-6 shrink-0 items-center gap-1 rounded-full bg-primary/15 px-2 text-2xs font-medium text-primary transition-colors hover:bg-primary/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            aria-label={`${label} available`}
+          >
+            {busy ? (
+              <LoaderCircle className="size-3 animate-spin" aria-hidden />
+            ) : (
+              <ArrowUpCircle className="size-3" aria-hidden />
+            )}
+            {label}
+          </button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="mr-1 h-6 gap-1.5 px-1.5 text-xs text-muted-foreground hover:text-foreground"
+            aria-label={`${label} available`}
+            data-testid="updates-indicator"
+          >
+            {busy ? (
+              <LoaderCircle className="size-3 animate-spin" aria-hidden />
+            ) : (
+              <span
+                className="size-1.5 rounded-full bg-muted-foreground"
+                aria-hidden
+              />
+            )}
+            {label}
+          </Button>
+        )}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 p-1">
         {updates.map(update => (

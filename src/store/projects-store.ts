@@ -30,8 +30,17 @@ export interface ProjectCanvasSettings {
   labels?: LabelData[]
 }
 
-/** Panel view inside the Workspace rail section. */
-export type SidebarTab = 'projects' | 'recent'
+export type SidebarDensity = 'detailed' | 'compact'
+
+export interface RecentViewOptions {
+  showSnoozed: boolean
+  showStatusText: boolean
+}
+
+export const DEFAULT_RECENT_VIEW_OPTIONS: RecentViewOptions = {
+  showSnoozed: true,
+  showStatusText: true,
+}
 
 interface ProjectsUIState {
   // Selection state
@@ -57,7 +66,10 @@ interface ProjectsUIState {
   projectCanvasSettings: Record<string, ProjectCanvasSettings>
   projectCanvasActiveFilters: Record<string, string>
   sidebarServerFilter: string | null
-  sidebarActiveTab: SidebarTab
+  sidebarDensity: SidebarDensity
+  // Inbox rows reachable by Cmd/Ctrl+1-9 and Cmd/Ctrl+Shift+Arrow
+  inboxHasRows: boolean
+  recentViewOptions: RecentViewOptions
   pinnedRecentSessionIds: string[]
 
   // Add project dialog state
@@ -125,7 +137,12 @@ interface ProjectsUIState {
     parentFolderId?: string | null
   ) => void
   setServerDialog: (serverDialog: { project?: Project } | null) => void
-  setSidebarActiveTab: (tab: SidebarTab) => void
+  setSidebarDensity: (density: SidebarDensity) => void
+  setInboxHasRows: (hasRows: boolean) => void
+  setRecentViewOption: <K extends keyof RecentViewOptions>(
+    key: K,
+    value: RecentViewOptions[K]
+  ) => void
   openProjectSettings: (projectId: string, pane?: string) => void
   closeProjectSettings: () => void
   openGitInitModal: (path: string) => void
@@ -167,7 +184,9 @@ export const useProjectsStore = create<ProjectsUIState>()(
       projectCanvasSettings: {},
       projectCanvasActiveFilters: {},
       sidebarServerFilter: null,
-      sidebarActiveTab: 'projects',
+      sidebarDensity: 'compact',
+      inboxHasRows: false,
+      recentViewOptions: DEFAULT_RECENT_VIEW_OPTIONS,
       pinnedRecentSessionIds: [],
       addProjectDialogOpen: false,
       addProjectParentFolderId: null,
@@ -428,12 +447,37 @@ export const useProjectsStore = create<ProjectsUIState>()(
           'setSidebarServerFilter'
         ),
 
-      setSidebarActiveTab: tab =>
+      setSidebarDensity: density =>
         set(
           state =>
-            state.sidebarActiveTab === tab ? state : { sidebarActiveTab: tab },
+            state.sidebarDensity === density
+              ? state
+              : { sidebarDensity: density },
           undefined,
-          'setSidebarActiveTab'
+          'setSidebarDensity'
+        ),
+
+      setInboxHasRows: hasRows =>
+        set(
+          state =>
+            state.inboxHasRows === hasRows ? state : { inboxHasRows: hasRows },
+          undefined,
+          'setInboxHasRows'
+        ),
+
+      setRecentViewOption: (key, value) =>
+        set(
+          state =>
+            state.recentViewOptions[key] === value
+              ? state
+              : {
+                  recentViewOptions: {
+                    ...state.recentViewOptions,
+                    [key]: value,
+                  },
+                },
+          undefined,
+          'setRecentViewOption'
         ),
 
       setPinnedRecentSessionIds: sessionIds =>

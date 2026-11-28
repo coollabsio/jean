@@ -36,7 +36,11 @@ export function captureClientViewState(): ClientViewState {
     dashboard_worktree_collapse_overrides:
       projects.dashboardWorktreeCollapseOverrides,
     sidebar_server_filter: projects.sidebarServerFilter,
-    sidebar_active_tab: projects.sidebarActiveTab,
+    sidebar_density: projects.sidebarDensity,
+    recent_view_options: {
+      show_snoozed: projects.recentViewOptions.showSnoozed,
+      show_status_text: projects.recentViewOptions.showStatusText,
+    },
     pinned_recent_session_ids: projects.pinnedRecentSessionIds,
     left_sidebar_visible: ui.leftSidebarVisible,
     left_sidebar_size: ui.leftSidebarSize,
@@ -79,7 +83,11 @@ export function applyClientViewState(state: ClientViewState): void {
     dashboardWorktreeCollapseOverrides:
       state.dashboard_worktree_collapse_overrides,
     sidebarServerFilter: state.sidebar_server_filter,
-    sidebarActiveTab: state.sidebar_active_tab,
+    sidebarDensity: state.sidebar_density,
+    recentViewOptions: {
+      showSnoozed: state.recent_view_options.show_snoozed,
+      showStatusText: state.recent_view_options.show_status_text,
+    },
     pinnedRecentSessionIds: currentProjects.pinnedRecentSessionIds,
   })
   useUIStore.setState({

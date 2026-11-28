@@ -20,7 +20,6 @@ describe('client view state store bridge', () => {
       projectCanvasSettings: {},
       projectCanvasActiveFilters: {},
       sidebarServerFilter: null,
-      sidebarActiveTab: 'projects',
       pinnedRecentSessionIds: [],
     })
   })
@@ -57,7 +56,11 @@ describe('client view state store bridge', () => {
       projectAccessTimestamps: { 'server:project': 123 },
       projectCanvasActiveFilters: { 'server:project': 'manual' },
       sidebarServerFilter: 'server',
-      sidebarActiveTab: 'recent',
+      sidebarDensity: 'detailed',
+      recentViewOptions: {
+        showSnoozed: false,
+        showStatusText: false,
+      },
       pinnedRecentSessionIds: ['server:session'],
     })
     useUIStore.setState({
@@ -73,7 +76,11 @@ describe('client view state store bridge', () => {
       expandedWorktreeIds: new Set(),
       projectCanvasActiveFilters: {},
       sidebarServerFilter: null,
-      sidebarActiveTab: 'projects',
+      sidebarDensity: 'compact',
+      recentViewOptions: {
+        showSnoozed: true,
+        showStatusText: true,
+      },
       pinnedRecentSessionIds: ['server:authoritative-session'],
     })
     useUIStore.setState({
@@ -94,7 +101,11 @@ describe('client view state store bridge', () => {
       'server:project': 'manual',
     })
     expect(useProjectsStore.getState().sidebarServerFilter).toBe('server')
-    expect(useProjectsStore.getState().sidebarActiveTab).toBe('recent')
+    expect(useProjectsStore.getState().sidebarDensity).toBe('detailed')
+    expect(useProjectsStore.getState().recentViewOptions).toEqual({
+      showSnoozed: false,
+      showStatusText: false,
+    })
     expect(useProjectsStore.getState().pinnedRecentSessionIds).toEqual([
       'server:authoritative-session',
     ])

@@ -1,162 +1,148 @@
 import { describe, expect, it } from 'vitest'
 import type { RecentWorktreeItem } from '@/types/projects'
-import { groupRecentRows, sortRecentRows } from './RecentWorktreesList'
+import { groupInboxRows, type InboxRowStatus } from './RecentWorktreesList'
 
-function row(sessionId: string): RecentWorktreeItem {
+const now = 2_000_000_000_000
+const active = Math.floor(now / 1000) - 60
+const old = Math.floor(now / 1000) - 2 * 24 * 60 * 60
+
+function row(id: string, leadId?: string, lastActivityAt = active) {
   return {
-    session: { id: sessionId },
+    session: {
+      id,
+      ...(leadId
+        ? {
+            delegated_by: {
+              origin_session_id: leadId,
+              origin_worktree_id: 'wt',
+            },
+          }
+        : {}),
+    },
+    lastActivityAt,
   } as RecentWorktreeItem
 }
 
-const ids = (rows: RecentWorktreeItem[]) => rows.map(r => r.session.id)
+const idle: InboxRowStatus = {
+  tone: 'idle',
+  hasPendingPlan: false,
+  isUnread: false,
+}
 
-describe('sortRecentRows', () => {
-  const rows = ['a', 'b', 'c', 'd', 'e', 'f'].map(row)
-
-  it('puts running rows first inside the pinned and unpinned groups', () => {
-    const pinned = new Set(['b', 'e'])
-    const running = new Set(['c', 'e', 'f'])
-    const sorted = sortRecentRows(rows, pinned, r => running.has(r.session.id))
-    expect(ids(sorted)).toEqual(['e', 'b', 'c', 'f', 'a', 'd'])
-  })
-
-  it('keeps the recent-activity order when nothing runs', () => {
-    const sorted = sortRecentRows(rows, new Set(['d']), () => false)
-    expect(ids(sorted)).toEqual(['d', 'a', 'b', 'c', 'e', 'f'])
-  })
-
-  it('does not change the input array', () => {
-    sortRecentRows(rows, new Set(['f']), () => true)
-    expect(ids(rows)).toEqual(['a', 'b', 'c', 'd', 'e', 'f'])
-  })
-})
-
-describe('groupRecentRows', () => {
-  const now = 2_000_000_000_000
-  const active = Math.floor(now / 1000) - 60
-  const snoozed = Math.floor(now / 1000) - 2 * 24 * 60 * 60
-  function sessionRow(
-    id: string,
-    leadId?: string,
-    lastActivityAt = active
-  ): RecentWorktreeItem {
-    return {
-      session: {
-        id,
-        ...(leadId
-          ? {
-              delegated_by: {
-                origin_session_id: leadId,
-                origin_worktree_id: 'wt',
-              },
-            }
-          : {}),
-      },
-      lastActivityAt,
-    } as RecentWorktreeItem
+function group(
+  rows: RecentWorktreeItem[],
+  statuses: Record<string, Partial<InboxRowStatus>> = {},
+  pinned: string[] = []
+) {
+  const result = groupInboxRows(
+    rows,
+    new Set(pinned),
+    r => ({ ...idle, ...statuses[r.session.id] }),
+    now
+  )
+  const ids = (part: RecentWorktreeItem[]) => part.map(r => r.session.id)
+  return {
+    pinned: ids(result.pinned),
+    needsYou: ids(result.needsYou),
+    working: ids(result.working),
+    snoozed: ids(result.snoozed),
+    depth: Object.fromEntries(result.depthById),
   }
+}
 
-  it('nests a sub-session under its lead when both are in the same part', () => {
-    const grouped = groupRecentRows(
-      [
-        sessionRow('child', 'lead'),
-        sessionRow('other'),
-        sessionRow('lead'),
-        sessionRow('grandchild', 'child'),
-      ],
-      new Set(),
-      () => false,
-      now
-    )
-    expect(ids(grouped.listRows)).toEqual([
-      'other',
-      'lead',
-      'child',
-      'grandchild',
-    ])
-    expect(Object.fromEntries(grouped.depthById)).toEqual({
-      child: 1,
-      grandchild: 2,
+describe('groupInboxRows', () => {
+  it('sorts each row into its bucket and leaves quiet recent rows out', () => {
+    expect(
+      group(
+        [
+          row('pin'),
+          row('waiting'),
+          row('failed'),
+          row('plan'),
+          row('unread'),
+          row('run'),
+          row('old', undefined, old),
+          row('done'),
+        ],
+        {
+          waiting: { tone: 'waiting' },
+          failed: { tone: 'failed' },
+          plan: { hasPendingPlan: true },
+          unread: { isUnread: true, tone: 'completed' },
+          run: { tone: 'working' },
+          done: { tone: 'completed' },
+        },
+        ['pin']
+      )
+    ).toEqual({
+      pinned: ['pin'],
+      needsYou: ['waiting', 'failed', 'plan', 'unread'],
+      working: ['run'],
+      snoozed: ['old'],
+      depth: {},
     })
   })
 
-  it('keeps a sub-session at top level when its lead is in another part or not loaded', () => {
-    const grouped = groupRecentRows(
-      [
-        sessionRow('running-child', 'lead'),
-        sessionRow('lead'),
-        sessionRow('orphan', 'not-loaded'),
-        sessionRow('old-child', 'lead', snoozed),
-      ],
-      new Set(),
-      row => row.session.id === 'running-child',
-      now
-    )
-    expect(ids(grouped.listRows)).toEqual(['lead', 'orphan'])
-    expect(ids(grouped.workingRows)).toEqual(['running-child'])
-    expect(ids(grouped.snoozedRows)).toEqual(['old-child'])
-    expect(grouped.depthById.size).toBe(0)
+  it('applies pinned > needs you > working > snoozed precedence', () => {
+    expect(
+      group(
+        [
+          row('pinned-waiting'),
+          row('working-unread'),
+          row('old-working', undefined, old),
+          row('old-plan', undefined, old),
+        ],
+        {
+          'pinned-waiting': { tone: 'waiting' },
+          'working-unread': { tone: 'working', isUnread: true },
+          'old-working': { tone: 'working' },
+          'old-plan': { hasPendingPlan: true },
+        },
+        ['pinned-waiting']
+      )
+    ).toEqual({
+      pinned: ['pinned-waiting'],
+      needsYou: ['working-unread', 'old-plan'],
+      working: ['old-working'],
+      snoozed: [],
+      depth: {},
+    })
   })
 
-  it('shows no pinned separator when the only pinned row is nested under an unpinned lead', () => {
-    const grouped = groupRecentRows(
-      [sessionRow('child', 'lead'), sessionRow('lead'), sessionRow('other')],
-      new Set(['child']),
-      () => false,
-      now
-    )
-    expect(ids(grouped.listRows)).toEqual(['lead', 'child', 'other'])
-    expect(grouped.firstUnpinnedSessionId).toBeNull()
-    expect(grouped.pinnedCount).toBe(0)
+  it('nests a sub-session under its lead inside the same bucket only', () => {
+    expect(
+      group(
+        [
+          row('child', 'lead'),
+          row('other'),
+          row('lead'),
+          row('grandchild', 'child'),
+          row('running-child', 'lead'),
+        ],
+        {
+          child: { tone: 'working' },
+          other: { tone: 'working' },
+          lead: { tone: 'working' },
+          grandchild: { tone: 'working' },
+          'running-child': { tone: 'waiting' },
+        }
+      )
+    ).toEqual({
+      pinned: [],
+      needsYou: ['running-child'],
+      working: ['other', 'lead', 'child', 'grandchild'],
+      snoozed: [],
+      depth: { child: 1, grandchild: 2 },
+    })
   })
 
-  it('keeps an unpinned sub-session of a pinned lead above the pinned separator', () => {
-    const grouped = groupRecentRows(
-      [sessionRow('plain'), sessionRow('child', 'lead'), sessionRow('lead')],
-      new Set(['lead']),
-      () => false,
-      now
-    )
-    expect(ids(grouped.listRows)).toEqual(['lead', 'child', 'plain'])
-    expect(grouped.firstUnpinnedSessionId).toBe('plain')
-    expect(grouped.pinnedCount).toBe(2)
-  })
-
-  it('counts every row as pinned when no unpinned row is in the list', () => {
-    const grouped = groupRecentRows(
-      [sessionRow('a'), sessionRow('b'), sessionRow('run')],
-      new Set(['a', 'b']),
-      row => row.session.id === 'run',
-      now
-    )
-    expect(ids(grouped.listRows)).toEqual(['a', 'b'])
-    expect(ids(grouped.workingRows)).toEqual(['run'])
-    expect(grouped.pinnedCount).toBe(2)
-  })
-
-  it('draws no pinned separator without pinned rows', () => {
-    const grouped = groupRecentRows(
-      [sessionRow('a'), sessionRow('b')],
-      new Set(),
-      () => false,
-      now
-    )
-    expect(grouped.firstUnpinnedSessionId).toBeNull()
-  })
-})
-
-describe('groupRecentRows pinned separator', () => {
-  it('goes above the first unpinned top-level row when a top-level row is pinned', () => {
-    const rows = ['p', 'a', 'b'].map(id => ({
-      session: { id },
-      lastActivityAt: Math.floor(2_000_000_000_000 / 1000) - 60,
-    })) as RecentWorktreeItem[]
-    const grouped = groupRecentRows(
-      rows,
-      new Set(['p']),
-      () => false,
-      2_000_000_000_000
-    )
-    expect(grouped.firstUnpinnedSessionId).toBe('a')
+  it('returns empty buckets for no rows', () => {
+    expect(group([])).toEqual({
+      pinned: [],
+      needsYou: [],
+      working: [],
+      snoozed: [],
+      depth: {},
+    })
   })
 })
