@@ -64,8 +64,8 @@ export function MobileFileBrowser({
             e.preventDefault()
           }
         }}
-        // Almost full width; the thin dimmed strip on the left still dismisses.
-        className="bg-sidebar text-sidebar-foreground w-[calc(100vw-3rem)] gap-0 border-l border-border/20 p-0 sm:max-w-[calc(100vw-3rem)]"
+        // Full screen; the panel's X button closes it.
+        className="bg-sidebar text-sidebar-foreground h-dvh w-screen max-w-none gap-0 border-0 p-0 pt-[env(safe-area-inset-top)] sm:max-w-none"
         data-testid="mobile-file-browser"
       >
         <SheetHeader className="sr-only">

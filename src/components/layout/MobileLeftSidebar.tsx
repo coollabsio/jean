@@ -14,15 +14,12 @@ const LeftSideBar = lazy(() =>
   }))
 )
 
-// Keep in sync with the `3rem` gutter in the drawer width class below.
-const DRAWER_GUTTER_PX = 48
-
 /** Real drawer width in px, so sidebar content can size itself correctly. */
 function useDrawerWidth() {
-  const [width, setWidth] = useState(() => window.innerWidth - DRAWER_GUTTER_PX)
+  const [width, setWidth] = useState(() => window.innerWidth)
 
   useEffect(() => {
-    const onResize = () => setWidth(window.innerWidth - DRAWER_GUTTER_PX)
+    const onResize = () => setWidth(window.innerWidth)
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
@@ -40,7 +37,7 @@ interface MobileLeftSidebarProps {
 
 /**
  * Mobile left sidebar as an overlay drawer.
- * Does not shift the main layout; tapping the dimmed backdrop closes it.
+ * Full screen; does not shift the main layout. The sidebar's own close button closes it.
  */
 export function MobileLeftSidebar({
   open,
@@ -73,8 +70,8 @@ export function MobileLeftSidebar({
         // Don't autofocus the first tree control (Expand all) — that opens its
         // tooltip on focus when the drawer slides in on mobile.
         onOpenAutoFocus={e => e.preventDefault()}
-        // Almost full width; the thin dimmed strip on the right still dismisses.
-        className="bg-sidebar text-sidebar-foreground w-[calc(100vw-3rem)] gap-0 border-r border-border/20 p-0 sm:max-w-[calc(100vw-3rem)]"
+        // Full screen; the sidebar's close button closes it.
+        className="bg-sidebar text-sidebar-foreground h-dvh w-screen max-w-none gap-0 border-0 p-0 sm:max-w-none"
         style={
           {
             ...(isDragging
@@ -95,7 +92,7 @@ export function MobileLeftSidebar({
         <SheetHeader className="sr-only">
           <SheetTitle>Projects</SheetTitle>
           <SheetDescription>
-            Navigate projects and worktrees. Tap the dimmed area to close.
+            Navigate projects and worktrees.
           </SheetDescription>
         </SheetHeader>
         <SidebarWidthProvider value={width}>
