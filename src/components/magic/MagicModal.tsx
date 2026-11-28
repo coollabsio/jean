@@ -334,6 +334,22 @@ export function MagicModal() {
     !useChatStore(state => state.activeWorktreePath) && !sessionModalOpen
   // A session is on screen, so a commit can close it afterwards.
   const canCloseAfter = !isOnCanvas
+  // Desktop: while Shift is held, close-after options show "(and close)".
+  const [shiftHeld, setShiftHeld] = useState(false)
+  useEffect(() => {
+    if (!magicModalOpen) return
+    const sync = (e: KeyboardEvent) => setShiftHeld(e.shiftKey)
+    const reset = () => setShiftHeld(false)
+    window.addEventListener('keydown', sync)
+    window.addEventListener('keyup', sync)
+    window.addEventListener('blur', reset)
+    return () => {
+      window.removeEventListener('keydown', sync)
+      window.removeEventListener('keyup', sync)
+      window.removeEventListener('blur', reset)
+      reset()
+    }
+  }, [magicModalOpen])
   const pickRemoteOrRun = useRemotePicker(
     worktree?.path,
     worktree ? { worktreeId: worktree.id } : null
@@ -2204,7 +2220,18 @@ ${resolveInstructions}`
             >
               <span className="flex min-w-0 items-center gap-2.5">
                 <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span className="leading-tight">{option.label}</span>
+                <span className="leading-tight">
+                  {option.label}
+                  {!mobile &&
+                    shiftHeld &&
+                    canCloseAfter &&
+                    CLOSE_AFTER_OPTIONS.has(option.id) && (
+                      <span className="text-muted-foreground">
+                        {' '}
+                        (and close)
+                      </span>
+                    )}
+                </span>
               </span>
               {!mobile && <Kbd data-web-visible>{option.key}</Kbd>}
             </button>
@@ -2298,13 +2325,6 @@ ${resolveInstructions}`
                 )
               )}
             </div>
-            {canCloseAfter && (
-              <p className="shrink-0 border-t border-border/60 px-4 py-2 text-xs text-muted-foreground">
-                Tip: hold Shift when you choose Commit, Commit &amp; Push,
-                Commit This Session, or Comment &amp; Close Issue. Jean then
-                closes this session when the action succeeds.
-              </p>
-            )}
           </DialogContent>
         </Dialog>
       )}

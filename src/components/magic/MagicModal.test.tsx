@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { act, render, screen, waitFor, within } from '@/test/test-utils'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@/test/test-utils'
 import { MagicModal } from './MagicModal'
 import type { CliBackend } from '@/types/preferences'
 
@@ -1085,6 +1092,22 @@ describe('MagicModal commit and close session', () => {
         expect.anything()
       )
     )
+  })
+
+  it('marks close-after options with (and close) only while Shift is held', async () => {
+    render(<MagicModal />)
+    const commit = () => screen.getByRole('button', { name: 'Commit C' })
+
+    expect(commit()).not.toHaveTextContent('(and close)')
+
+    fireEvent.keyDown(window, { key: 'Shift', shiftKey: true })
+    expect(commit()).toHaveTextContent('Commit (and close)')
+    expect(
+      screen.getByRole('button', { name: 'Pull D' })
+    ).not.toHaveTextContent('(and close)')
+
+    fireEvent.keyUp(window, { key: 'Shift', shiftKey: false })
+    expect(commit()).not.toHaveTextContent('(and close)')
   })
 
   it('plain C commits and only offers Close session on the toast', async () => {
