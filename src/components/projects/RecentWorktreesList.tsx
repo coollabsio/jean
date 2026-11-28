@@ -18,6 +18,7 @@ import {
   ChevronRight,
   MoreHorizontal,
   Plus,
+  History,
   Server,
   Thumbtack,
   X,
@@ -116,14 +117,19 @@ export interface InboxRowStatus {
   isUnread: boolean
 }
 
-export type InboxBucket = 'pinned' | 'needsYou' | 'working' | 'snoozed'
+export type InboxBucket =
+  | 'pinned'
+  | 'needsYou'
+  | 'working'
+  | 'recent'
+  | 'snoozed'
 
 function inboxBucketOf(
   row: RecentWorktreeItem,
   pinned: ReadonlySet<string>,
   status: InboxRowStatus,
   now: number
-): InboxBucket | null {
+): InboxBucket {
   if (pinned.has(row.session.id)) return 'pinned'
   if (
     status.tone === 'waiting' ||
@@ -134,14 +140,13 @@ function inboxBucketOf(
     return 'needsYou'
   if (status.tone === 'working') return 'working'
   if (isSnoozedSession(row.lastActivityAt, now)) return 'snoozed'
-  return null
+  return 'recent'
 }
 
 /**
  * Split rows into the Inbox sections. Each row lands in the first bucket it
- * matches; rows that match none only show under Projects. Inside a bucket a
- * sub-session follows its lead when both are there; `depthById` holds the
- * indent of each nested row.
+ * matches. Inside a bucket a sub-session follows its lead when both are
+ * there; `depthById` holds the indent of each nested row.
  */
 export function groupInboxRows(
   rows: RecentWorktreeItem[],
@@ -155,11 +160,11 @@ export function groupInboxRows(
     pinned: [],
     needsYou: [],
     working: [],
+    recent: [],
     snoozed: [],
   }
   for (const row of rows) {
-    const bucket = inboxBucketOf(row, pinned, statusOf(row), now)
-    if (bucket) buckets[bucket].push(row)
+    buckets[inboxBucketOf(row, pinned, statusOf(row), now)].push(row)
   }
   const depthById = new Map<string, number>()
   const nest = (part: RecentWorktreeItem[]) =>
@@ -171,6 +176,7 @@ export function groupInboxRows(
     pinned: nest(buckets.pinned),
     needsYou: nest(buckets.needsYou),
     working: nest(buckets.working),
+    recent: nest(buckets.recent),
     snoozed: nest(buckets.snoozed),
     depthById,
   }
@@ -273,6 +279,7 @@ export function RecentWorktreesList({
       ...inbox.pinned,
       ...inbox.needsYou,
       ...inbox.working,
+      ...inbox.recent,
       ...visibleSnoozedRows,
     ],
     [inbox, visibleSnoozedRows]
@@ -762,6 +769,16 @@ export function RecentWorktreesList({
       ),
     },
     { rows: inbox.working, label: 'Working sessions', title: 'Working' },
+    {
+      rows: inbox.recent,
+      label: 'Recent sessions',
+      title: (
+        <>
+          <History className="size-3" />
+          Recent
+        </>
+      ),
+    },
   ]
   // Shortcut index of the first row in each section.
   let sectionOffset = 0

@@ -45,13 +45,14 @@ function group(
     pinned: ids(result.pinned),
     needsYou: ids(result.needsYou),
     working: ids(result.working),
+    recent: ids(result.recent),
     snoozed: ids(result.snoozed),
     depth: Object.fromEntries(result.depthById),
   }
 }
 
 describe('groupInboxRows', () => {
-  it('sorts each row into its bucket and leaves quiet recent rows out', () => {
+  it('sorts each row into its bucket and quiet rows into recent', () => {
     expect(
       group(
         [
@@ -78,6 +79,7 @@ describe('groupInboxRows', () => {
       pinned: ['pin'],
       needsYou: ['waiting', 'failed', 'plan', 'unread'],
       working: ['run'],
+      recent: ['done'],
       snoozed: ['old'],
       depth: {},
     })
@@ -104,6 +106,7 @@ describe('groupInboxRows', () => {
       pinned: ['pinned-waiting'],
       needsYou: ['working-unread', 'old-plan'],
       working: ['old-working'],
+      recent: [],
       snoozed: [],
       depth: {},
     })
@@ -131,6 +134,7 @@ describe('groupInboxRows', () => {
       pinned: [],
       needsYou: ['running-child'],
       working: ['other', 'lead', 'child', 'grandchild'],
+      recent: [],
       snoozed: [],
       depth: { child: 1, grandchild: 2 },
     })
@@ -141,6 +145,7 @@ describe('groupInboxRows', () => {
       pinned: [],
       needsYou: [],
       working: [],
+      recent: [],
       snoozed: [],
       depth: {},
     })

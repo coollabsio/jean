@@ -137,7 +137,7 @@ export function SidebarHeader({
               aria-label="New"
               className={iconButtonClassName}
             >
-              <MessageSquarePlus className="size-4" />
+              <Plus className="size-4" />
             </button>
           </DropdownMenuTrigger>
         </HeaderTooltip>
