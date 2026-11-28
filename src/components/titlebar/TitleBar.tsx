@@ -30,6 +30,7 @@ import {
   TITLEBAR_BREADCRUMB_SLOT_ID,
   TITLEBAR_CENTER_SLOT_ID,
   TITLEBAR_ACTIONS_SLOT_ID,
+  TITLEBAR_MOBILE_GIT_SLOT_ID,
   TITLEBAR_PROJECT_MENU_SLOT_ID,
   TITLEBAR_RIGHT_PANEL_SLOT_ID,
   TITLEBAR_THREAD_DETAILS_SLOT_ID,
@@ -189,6 +190,13 @@ export function TitleBar({
               <div
                 ref={titleBarSlotRef(TITLEBAR_PROJECT_MENU_SLOT_ID)}
                 className="flex items-center"
+              />
+            )}
+            {/* The session header is too narrow on mobile for the sync badge */}
+            {isMobile && (
+              <div
+                ref={titleBarSlotRef(TITLEBAR_MOBILE_GIT_SLOT_ID)}
+                className="ml-1 flex items-center empty:hidden"
               />
             )}
             {/* The session view portals its project / worktree title here */}

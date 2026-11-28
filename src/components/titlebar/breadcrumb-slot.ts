@@ -6,6 +6,9 @@ export const TITLEBAR_BREADCRUMB_SLOT_ID = 'titlebar-breadcrumb-slot'
 /** Title bar slot (next to Settings) for the project or worktree menu. */
 export const TITLEBAR_PROJECT_MENU_SLOT_ID = 'titlebar-project-menu-slot'
 
+/** Mobile title bar slot (next to Settings) for the session sync badge. */
+export const TITLEBAR_MOBILE_GIT_SLOT_ID = 'titlebar-mobile-git-slot'
+
 /** Title bar slot (right side) for the view actions. */
 export const TITLEBAR_ACTIONS_SLOT_ID = 'titlebar-actions-slot'
 

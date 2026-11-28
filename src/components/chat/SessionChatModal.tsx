@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom'
 import {
   TITLEBAR_BREADCRUMB_SLOT_ID,
   TITLEBAR_ACTIONS_SLOT_ID,
+  TITLEBAR_MOBILE_GIT_SLOT_ID,
   TITLEBAR_PROJECT_MENU_SLOT_ID,
   useTitleBarSlot,
 } from '@/components/titlebar/breadcrumb-slot'
@@ -340,6 +341,10 @@ export const SessionChatModal = memo(function SessionChatModal({
   )
   const headerInTitleBar =
     !!titleBarSlot && !!titleBarMenuSlot && !!titleBarActionsSlot
+  const mobileGitSlot = useTitleBarSlot(
+    TITLEBAR_MOBILE_GIT_SLOT_ID,
+    isMobile && !zenMode
+  )
   // Horizontal scroll on session tabs
   const modalTabScrollRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -1175,7 +1180,7 @@ export const SessionChatModal = memo(function SessionChatModal({
         </span>
       )}
       {!zenMode && worktree && <HeaderPrLink worktree={worktree} />}
-      {!zenMode && (
+      {!zenMode && !mobileGitSlot && (
         <GitStatusBadges
           behindCount={behindCount}
           unpushedCount={unpushedCount}
@@ -1254,6 +1259,19 @@ export const SessionChatModal = memo(function SessionChatModal({
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          {mobileGitSlot &&
+            createPortal(
+              <GitStatusBadges
+                behindCount={behindCount}
+                unpushedCount={unpushedCount}
+                diffAdded={0}
+                diffRemoved={0}
+                isSyncing={isGitSyncing}
+                onSync={handleSync}
+                onDiffClick={handleUncommittedDiffClick}
+              />,
+              mobileGitSlot
+            )}
           {!zenMode &&
             headerInTitleBar &&
             titleBarSlot &&
