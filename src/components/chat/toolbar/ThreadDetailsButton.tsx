@@ -35,10 +35,18 @@ import {
 } from '@/components/usage/usage-entries'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { openExternal } from '@/lib/platform'
+import { OpenInSubmenu } from '@/components/open-in/OpenInSubmenu'
+import { ScriptsSubmenu } from '@/components/open-in/ScriptsSubmenu'
 import { cn } from '@/lib/utils'
 import { useGitStatus } from '@/services/git-status'
 import { usePreferences } from '@/services/preferences'
-import { useWorktree } from '@/services/projects'
+import {
+  usePackageScripts,
+  useProjects,
+  useWorktree,
+  type PackageScript,
+} from '@/services/projects'
+import { useTerminalStore } from '@/store/terminal-store'
 import { useUIStore } from '@/store/ui-store'
 import type { McpServerInfo, UsageData } from '@/types/chat'
 import type { PrDisplayStatus } from '@/types/pr-status'
@@ -165,7 +173,6 @@ interface ThreadDetailsButtonProps {
   contexts?: ThreadContextItem[]
   availableMcpServers?: McpServerInfo[]
   enabledMcpServers?: string[]
-  onManageContexts?: () => void
   /** PR opened from or linked to this worktree. */
   prUrl?: string
   prNumber?: number
@@ -181,6 +188,15 @@ interface ThreadDetailsButtonProps {
 const openDiff = (type: 'uncommitted' | 'branch') =>
   window.dispatchEvent(new CustomEvent('open-git-diff', { detail: { type } }))
 
+function runScript(worktreeId: string, script: PackageScript) {
+  useTerminalStore
+    .getState()
+    .addTerminal(worktreeId, script.command, script.name, {
+      commandArgs: script.args,
+    })
+  useTerminalStore.getState().setModalTerminalOpen(worktreeId, true)
+}
+
 function DiffCounts({ added, removed }: { added: number; removed: number }) {
   return (
     <span className="ml-auto pl-3 text-xs tabular-nums">
@@ -192,7 +208,7 @@ function DiffCounts({ added, removed }: { added: number; removed: number }) {
 
 /**
  * Title bar button + menu with the thread details: git state, linked PR, session
- * tokens, attached context, MCP servers, and backend usage. Replaces the chat burger menu.
+ * tokens, attached context, Open in, package scripts, MCP servers, and backend usage. Replaces the chat burger menu.
  * Without a session (worktree list) it shows only MCP servers and backend usage.
  */
 export function ThreadDetailsButton({
@@ -200,7 +216,6 @@ export function ThreadDetailsButton({
   contexts = [],
   availableMcpServers,
   enabledMcpServers = [],
-  onManageContexts,
   prUrl,
   prNumber,
   prDisplayStatus,
@@ -215,6 +230,35 @@ export function ThreadDetailsButton({
   const { data: worktree } = useWorktree(worktreeId)
   const { data: gitStatus } = useGitStatus(worktreeId)
   const usageEntries = useUsageEntries(open)
+
+  const { data: projects = [] } = useProjects()
+  const project = worktree
+    ? projects.find(p => p.id === worktree.project_id)
+    : undefined
+  const worktreePath = worktree?.path ?? null
+  const showScripts = !isMobile && !project?.server && !!worktreePath
+  const { data: scripts = [], isLoading: scriptsLoading } = usePackageScripts(
+    showScripts ? worktreePath : null,
+    worktreeId ? { worktreeId } : null
+  )
+  const [scriptsOpen, setScriptsOpen] = useState(false)
+  const scriptsMenuRequested = useUIStore(state => state.scriptsMenuRequested)
+
+  // The open_scripts_menu shortcut opens this menu with Scripts expanded;
+  // arrow keys and Enter then pick a script. The worktree list instance
+  // (no worktree) leaves the request to the chat instance.
+  useEffect(() => {
+    if (!scriptsMenuRequested || !worktreeId || scriptsLoading) return
+    useUIStore.getState().clearScriptsMenuRequest()
+    if (showScripts && scripts.length > 0) {
+      setOpen(true)
+      setScriptsOpen(true)
+    }
+  }, [scriptsMenuRequested, worktreeId, scriptsLoading, showScripts, scripts])
+
+  useEffect(() => {
+    if (!open) setScriptsOpen(false)
+  }, [open])
 
   useEffect(() => {
     const handler = () => setOpen(prev => !prev)
@@ -377,39 +421,48 @@ export function ThreadDetailsButton({
             <span className="truncate">{label}</span>
           </DropdownMenuItem>
         ))}
-        {/* Mobile: Attach Context and MCP live in the settings menu */}
-        {!isMobile && (
+        {/* Mobile: MCP lives in the settings menu */}
+        {!isMobile && contexts.length > 0 && <DropdownMenuSeparator />}
+        {!isMobile && worktreeId && worktreePath && (
           <>
-            {onManageContexts && (
-              <>
-                <DropdownMenuItem onClick={onManageContexts}>
-                  <FolderOpen className="h-4 w-4" />
-                  {contexts.length > 0
-                    ? 'Manage Contexts...'
-                    : 'Attach Context...'}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-              </>
-            )}
-            <DropdownMenuItem
-              onClick={() =>
-                useUIStore.getState().openPreferencesPane('mcp-servers')
-              }
-            >
-              <Plug
-                className={cn(
-                  'h-4 w-4',
-                  activeMcpServers.length > 0 && 'text-success'
-                )}
+            <OpenInSubmenu
+              worktreeId={worktreeId}
+              worktreePath={worktreePath}
+              serverId={worktree?.serverId}
+              branch={worktree?.branch}
+              server={project?.server}
+            />
+            {showScripts && (
+              <ScriptsSubmenu
+                projectId={project?.id}
+                owner={{ worktreeId }}
+                worktreePath={worktreePath}
+                onRun={script => runScript(worktreeId, script)}
+                open={scriptsOpen}
+                onOpenChange={setScriptsOpen}
               />
-              MCP Servers
-              {availableMcpServers && (
-                <DropdownMenuShortcut>
-                  {activeMcpServers.length}
-                </DropdownMenuShortcut>
-              )}
-            </DropdownMenuItem>
+            )}
           </>
+        )}
+        {!isMobile && (
+          <DropdownMenuItem
+            onClick={() =>
+              useUIStore.getState().openPreferencesPane('mcp-servers')
+            }
+          >
+            <Plug
+              className={cn(
+                'h-4 w-4',
+                activeMcpServers.length > 0 && 'text-success'
+              )}
+            />
+            MCP Servers
+            {availableMcpServers && (
+              <DropdownMenuShortcut>
+                {activeMcpServers.length}
+              </DropdownMenuShortcut>
+            )}
+          </DropdownMenuItem>
         )}
 
         {usageEntries.length > 0 && (

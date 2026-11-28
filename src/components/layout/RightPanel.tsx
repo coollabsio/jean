@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import {
   TITLEBAR_RIGHT_PANEL_SLOT_ID,
@@ -18,8 +17,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { OpenInButton } from '@/components/open-in/OpenInButton'
-import { ScriptsButton } from '@/components/open-in/ScriptsButton'
 import { TerminalView } from '@/components/chat/TerminalView'
 import { BrowserView } from '@/components/browser/BrowserView'
 import { FileBrowserSidebar } from '@/components/file-browser/FileBrowserSidebar'
@@ -32,11 +29,7 @@ import { useChatStore } from '@/store/chat-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useTerminalStore } from '@/store/terminal-store'
 import { useBrowserStore } from '@/store/browser-store'
-import {
-  useProjects,
-  useWorktree,
-  type PackageScript,
-} from '@/services/projects'
+import { useProjects, useWorktree } from '@/services/projects'
 
 // The menu's first-letter typeahead matches each shortcut letter.
 const TABS: {
@@ -77,15 +70,6 @@ function selectTab(tab: RightPanelTab, worktreeId: string | null) {
   }
 }
 
-function runScript(worktreeId: string, script: PackageScript) {
-  useTerminalStore
-    .getState()
-    .addTerminal(worktreeId, script.command, script.name, {
-      commandArgs: script.args,
-    })
-  useTerminalStore.getState().setModalTerminalOpen(worktreeId, true)
-}
-
 function EmptyState({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">
@@ -96,14 +80,14 @@ function EmptyState({ children }: { children: React.ReactNode }) {
 
 /**
  * Right side panel with tabs for the worktree: files, terminal and browser.
- * Package scripts run from the Scripts button next to Open in. Visibility is `fileBrowserVisible` in the UI store.
+ * Visibility is `fileBrowserVisible` in the UI store.
  */
 export function RightPanel() {
   const tab = useUIStore(state => state.rightPanelTab)
   const openTabs = useUIStore(state => state.rightPanelOpenTabs)
   const isMobile = useIsMobile()
   const zenMode = useUIStore(state => state.zenMode)
-  // Desktop: Scripts, Open in and Add tab live in the window title bar
+  // Desktop: Add tab lives in the window title bar
   const titleBarSlot = useTitleBarSlot(
     TITLEBAR_RIGHT_PANEL_SLOT_ID,
     !isMobile && !zenMode
@@ -120,12 +104,6 @@ export function RightPanel() {
     ? projects.find(p => p.id === worktree.project_id)
     : undefined
   const isServer = !!project?.server
-
-  // Server projects and mobile have no Scripts button to take a shortcut request.
-  const showScripts = !isServer && !isMobile
-  useEffect(() => {
-    if (!showScripts) useUIStore.getState().clearScriptsMenuRequest()
-  }, [showScripts])
 
   const canShowWorktreeTab = !!worktreeId && !!worktreePath
   const available = TABS.filter(t => {
@@ -174,40 +152,9 @@ export function RightPanel() {
       </DropdownMenuContent>
     </DropdownMenu>
   )
-  const renderOpenIn = (inTitleBar: boolean) =>
-    worktreeId &&
-    worktreePath && (
-      <>
-        {showScripts && (
-          <ScriptsButton
-            inTitleBar={inTitleBar}
-            projectId={project?.id}
-            owner={{ worktreeId }}
-            worktreePath={worktreePath}
-            onRun={script => runScript(worktreeId, script)}
-          />
-        )}
-        <OpenInButton
-          inTitleBar={inTitleBar}
-          worktreeId={worktreeId}
-          worktreePath={worktreePath}
-          serverId={worktree?.serverId}
-          branch={worktree?.branch}
-          server={project?.server}
-        />
-      </>
-    )
-
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {titleBarSlot &&
-        createPortal(
-          <>
-            {renderOpenIn(true)}
-            {addTabMenu}
-          </>,
-          titleBarSlot
-        )}
+      {titleBarSlot && createPortal(addTabMenu, titleBarSlot)}
       <div className="flex h-9 shrink-0 items-center gap-0.5 border-b border-border/20 px-1">
         <div
           role="tablist"
@@ -245,7 +192,6 @@ export function RightPanel() {
           ))}
           {!titleBarSlot && addTabMenu}
         </div>
-        {!titleBarSlot && renderOpenIn(false)}
         {isMobile && (
           <Button
             variant="ghost"

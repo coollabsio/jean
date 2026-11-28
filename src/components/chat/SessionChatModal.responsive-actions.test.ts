@@ -15,8 +15,8 @@ describe('SessionChatModal responsive header actions', () => {
   })
 
   it('leaves terminal, browser, Open In and Scripts to the right panel', () => {
-    expect(source).not.toContain('<OpenInButton')
-    expect(source).not.toContain('<ScriptsButton')
+    expect(source).not.toContain('<OpenInSubmenu')
+    expect(source).not.toContain('<ScriptsSubmenu')
     expect(source).not.toContain('label="Terminal"')
     expect(source).not.toContain('label="Browser"')
   })

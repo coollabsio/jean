@@ -134,7 +134,7 @@ interface UIState {
   rightPanelTab: RightPanelTab
   /** Tabs open in the right panel, in display order */
   rightPanelOpenTabs: RightPanelTab[]
-  /** Set by the scripts shortcut; the Scripts button opens its menu and clears it */
+  /** Set by the scripts shortcut; the thread details menu opens its Scripts submenu and clears it */
   scriptsMenuRequested: boolean
   /** File browser width in pixels, persisted across sessions */
   fileBrowserSize: number
@@ -619,11 +619,7 @@ export const useUIStore = create<UIState>()(
         ),
 
       requestScriptsMenu: () =>
-        set(
-          { fileBrowserVisible: true, scriptsMenuRequested: true },
-          undefined,
-          'requestScriptsMenu'
-        ),
+        set({ scriptsMenuRequested: true }, undefined, 'requestScriptsMenu'),
 
       clearScriptsMenuRequest: () =>
         set(

@@ -504,7 +504,6 @@ export const ChatToolbar = memo(function ChatToolbar({
             })}
             availableMcpServers={availableMcpServers}
             enabledMcpServers={enabledMcpServers}
-            onManageContexts={onLoadContext}
             onOpen={checkHealth}
           />,
           threadDetailsSlot

@@ -737,7 +737,7 @@ src/
 │   ├── layout/            # MainWindow, MainWindowContent, sidebars, update modals
 │   ├── magic/             # MagicModal, LoadContextModal, ReleaseNotesDialog, UpdatePrDialog
 │   ├── onboarding/        # OnboardingDialog, FeatureTourDialog, JeanConfigWizard
-│   ├── open-in/           # OpenInButton, OpenInModal
+│   ├── open-in/           # OpenInSubmenu, ScriptsSubmenu, OpenInModal
 │   ├── preferences/       # PreferencesDialog, DiagnosticsPanel, settings panes (BackendsPane groups CLI backends)
 │   ├── projects/          # ProjectTree, WorktreeList, AddProjectDialog, ProjectSettingsDialog
 │   ├── shared/            # GhAuthError, GlabAuthError, LinearAuthError, WorkflowRunsModal

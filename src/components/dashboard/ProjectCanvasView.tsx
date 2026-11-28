@@ -179,7 +179,7 @@ import {
   resolvePersistedActiveSessionId,
 } from '@/components/chat/session-lifecycle'
 import { WorktreeSetupCard } from '@/components/chat/WorktreeSetupCard'
-import { ScriptsSubmenu } from '@/components/open-in/ScriptsButton'
+import { ScriptsSubmenu } from '@/components/open-in/ScriptsSubmenu'
 import { useCanvasStoreState } from '@/components/chat/hooks/useCanvasStoreState'
 import {
   type WorktreeSortMode,
