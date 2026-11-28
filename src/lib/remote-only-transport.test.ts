@@ -113,7 +113,10 @@ describe('remote-only transport', () => {
     expect(MockWebSocket.instances[1]?.url).toContain('token-two')
 
     const reloadRequired = vi.fn()
-    transport.onWsRecovery({ reloadRequired })
+    transport.onWsRecovery({
+      disconnected: () => undefined,
+      reloadRequired,
+    })
     MockWebSocket.instances[0]?.receive({
       type: 'heartbeat',
       boot_id: 'server-one',
