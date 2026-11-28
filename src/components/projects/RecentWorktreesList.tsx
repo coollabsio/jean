@@ -18,7 +18,6 @@ import {
   ChevronRight,
   MoreHorizontal,
   Plus,
-  History,
   Server,
   Thumbtack,
   X,
@@ -746,38 +745,23 @@ export function RecentWorktreesList({
   const sections: {
     rows: RecentWorktreeItem[]
     label: string
-    title: ReactNode
+    title: string
   }[] = [
     {
       rows: inbox.pinned,
       label: 'Pinned sessions',
-      title: (
-        <>
-          <Thumbtack className="size-3" />
-          Pinned
-        </>
-      ),
+      title: 'Pinned',
     },
     {
       rows: inbox.needsYou,
       label: 'Sessions that need you',
-      title: (
-        <>
-          <BellDot className="size-3" />
-          Needs you
-        </>
-      ),
+      title: 'Needs you',
     },
     { rows: inbox.working, label: 'Working sessions', title: 'Working' },
     {
       rows: inbox.recent,
       label: 'Recent sessions',
-      title: (
-        <>
-          <History className="size-3" />
-          Recent
-        </>
-      ),
+      title: 'Recent',
     },
   ]
   // Shortcut index of the first row in each section.

@@ -31,11 +31,6 @@ import {
 } from '@/services/projects'
 import { useProjectsStore } from '@/store/projects-store'
 import { Separator } from '@/components/ui/separator'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { useIsTouchDevice } from '@/hooks/use-touch-device'
 import {
@@ -391,7 +386,6 @@ export function ProjectTree({
   const createFolder = useCreateFolder()
   const expandFolder = useProjectsStore(state => state.expandFolder)
   const expandedFolderIds = useProjectsStore(state => state.expandedFolderIds)
-  const expandedProjectIds = useProjectsStore(state => state.expandedProjectIds)
   const expandAllFolders = useProjectsStore(state => state.expandAllFolders)
   const collapseAllFolders = useProjectsStore(state => state.collapseAllFolders)
   const setProjectsExpanded = useProjectsStore(
@@ -868,10 +862,6 @@ export function ProjectTree({
         )}
         {projectSections.map(section => {
           const sectionProjectIds = section.projects.map(item => item.id)
-          const areAllProjectsExpanded = section.projects.every(item =>
-            expandedProjectIds.has(item.id)
-          )
-          const actionLabel = areAllProjectsExpanded ? 'Collapse' : 'Expand'
           const showSection = !collapsedProjectSectionIds.has(section.id)
 
           return (
@@ -905,28 +895,21 @@ export function ProjectTree({
                         serverName={section.title}
                       />
                     )}
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          className={SECTION_TOGGLE_CLASS}
-                          onClick={() =>
-                            setProjectsExpanded(
-                              sectionProjectIds,
-                              !areAllProjectsExpanded
-                            )
-                          }
-                          aria-label={
-                            section.title === 'Projects'
-                              ? `${actionLabel} all projects`
-                              : `${actionLabel} all projects on ${section.title}`
-                          }
-                        >
-                          <DisclosureChevron open={areAllProjectsExpanded} />
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent>{actionLabel} all</TooltipContent>
-                    </Tooltip>
+                    <button
+                      type="button"
+                      className={SECTION_TOGGLE_CLASS}
+                      onClick={() =>
+                        setProjectSectionCollapsed(section.id, showSection)
+                      }
+                      aria-label={
+                        section.title === 'Projects'
+                          ? `${showSection ? 'Hide' : 'Show'} projects`
+                          : `${showSection ? 'Hide' : 'Show'} projects on ${section.title}`
+                      }
+                      aria-expanded={showSection}
+                    >
+                      <DisclosureChevron open={showSection} />
+                    </button>
                   </div>
                 </div>
               </SectionHeaderContextMenu>
