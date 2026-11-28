@@ -21,7 +21,7 @@ import {
  * page background to stand out.
  */
 export const USER_CARD_BUBBLE_CLASS =
-  'min-w-0 break-words [overflow-wrap:anywhere] rounded-lg border border-border/50 bg-muted/60 px-3 py-2 text-foreground [&_pre]:bg-background [&_:not(pre)>code]:bg-background [&_[data-attachments]>*]:bg-background'
+  'min-w-0 break-words [overflow-wrap:anywhere] rounded-lg border border-border/50 bg-muted/30 px-3 py-2 text-foreground [&_pre]:bg-background [&_:not(pre)>code]:bg-background [&_[data-attachments]>*]:bg-background'
 
 // Per-message chrome (settings, copy, restore, duration) appears on hover or
 // keyboard focus. Touch devices have no hover, so it stays visible there.
