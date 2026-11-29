@@ -22,7 +22,6 @@ import { ScriptsModal } from '@/components/open-in/ScriptsModal'
 import { BranchConflictDialog } from '@/components/worktree/BranchConflictDialog'
 import { ImportExistingWorktreeDialog } from '@/components/worktree/ImportExistingWorktreeDialog'
 import { TeardownOutputDialog } from '@/components/worktree/TeardownOutputDialog'
-import { GitHubItemPanelHost } from '@/components/github/GitHubItemPanel'
 import { WindowResizeHandles } from './WindowResizeHandles'
 
 // Lazy-loaded heavy modals (code splitting)
@@ -895,7 +894,6 @@ export function MainWindow() {
       <BranchConflictDialog />
       <ImportExistingWorktreeDialog />
       <TeardownOutputDialog />
-      <GitHubItemPanelHost />
       <Toaster
         position="bottom-right"
         offset={toasterOffset}

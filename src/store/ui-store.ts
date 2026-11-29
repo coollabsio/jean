@@ -123,12 +123,13 @@ export interface MinimizedCliUpdate {
   progress: number | null
 }
 
-export type RightPanelTab = 'files' | 'terminal' | 'browser'
+/** `github` shows the item in `useGitHubItemPanelStore` */
+export type RightPanelTab = 'files' | 'terminal' | 'browser' | 'github'
 
 interface UIState {
   leftSidebarVisible: boolean
   leftSidebarSize: number // Width in pixels, persisted across sessions
-  /** Right panel visibility (tabs: files, terminal, browser) */
+  /** Right panel visibility (tabs: files, terminal, browser, github) */
   fileBrowserVisible: boolean
   /** Tab shown in the right panel */
   rightPanelTab: RightPanelTab

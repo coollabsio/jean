@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@/test/test-utils'
 import { OpenInModal } from './OpenInModal'
+import { useGitHubItemPanelStore } from '@/store/github-item-panel-store'
 
 const localBackendState = vi.hoisted(() => ({ value: true }))
 const nativeOpenAllowedState = vi.hoisted(() => ({ value: false }))
@@ -12,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   openPreferencesPane: vi.fn(),
   openRemotePicker: vi.fn(),
   openExternal: vi.fn(),
+  openRightPanelTab: vi.fn(),
 }))
 
 const openInState = vi.hoisted(() => ({
@@ -40,16 +42,19 @@ interface ChatStoreMock {
 }
 
 vi.mock('@/store/ui-store', () => ({
-  useUIStore: (selector?: (state: UiStoreMock) => unknown) => {
-    const state = {
-      openInModalOpen: true,
-      setOpenInModalOpen: mocks.setOpenInModalOpen,
-      openPreferencesPane: mocks.openPreferencesPane,
-      sessionChatModalWorktreeId: null,
-      openRemotePicker: mocks.openRemotePicker,
-    }
-    return selector ? selector(state) : state
-  },
+  useUIStore: Object.assign(
+    (selector?: (state: UiStoreMock) => unknown) => {
+      const state = {
+        openInModalOpen: true,
+        setOpenInModalOpen: mocks.setOpenInModalOpen,
+        openPreferencesPane: mocks.openPreferencesPane,
+        sessionChatModalWorktreeId: null,
+        openRemotePicker: mocks.openRemotePicker,
+      }
+      return selector ? selector(state) : state
+    },
+    { getState: () => ({ openRightPanelTab: mocks.openRightPanelTab }) }
+  ),
 }))
 
 vi.mock('@/store/projects-store', () => ({
@@ -134,6 +139,7 @@ vi.mock('@/services/projects', () => ({
     data: {
       id: 'wt-1',
       path: '/repo/worktree',
+      project_id: 'project-1',
       branch: 'fix-advisory',
       pr_url: null,
       pr_number: null,
@@ -207,6 +213,7 @@ vi.mock('@/services/github', () => ({
 describe('OpenInModal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useGitHubItemPanelStore.setState({ items: {} })
     localBackendState.value = true
     nativeOpenAllowedState.value = false
     remoteEditorLocallyState.value = false
@@ -322,10 +329,18 @@ describe('OpenInModal', () => {
 
     await screen.findByText('API (localhost:3000)')
     await userEvent.keyboard('1')
-    expect(mocks.openExternal).toHaveBeenCalledWith(
-      'https://github.com/acme/app/security/dependabot/7'
-    )
-    expect(mocks.openExternal).not.toHaveBeenCalledWith('http://localhost:3000')
+    expect(mocks.openRightPanelTab).toHaveBeenCalledWith('github')
+    expect(
+      Object.values(useGitHubItemPanelStore.getState().items)
+    ).toMatchObject([
+      {
+        projectPath: '/repo/worktree',
+        projectId: 'project-1',
+        type: 'security',
+        number: 7,
+      },
+    ])
+    expect(mocks.openExternal).not.toHaveBeenCalled()
   })
 
   it('shows worktree and loaded security/advisory context URLs', async () => {

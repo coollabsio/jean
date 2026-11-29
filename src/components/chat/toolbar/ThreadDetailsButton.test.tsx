@@ -174,16 +174,17 @@ describe('ThreadDetailsButton', () => {
     expect(pr).toHaveTextContent('Merged')
 
     await user.click(pr)
-    expect(useGitHubItemPanelStore.getState()).toMatchObject({
-      open: true,
-      item: {
+    expect(
+      Object.values(useGitHubItemPanelStore.getState().items)
+    ).toMatchObject([
+      {
         projectPath: '/repo',
         projectId: 'project-1',
         type: 'pr',
         number: 42,
         repo: 'o/r',
       },
-    })
+    ])
     expect(platform.openExternal).not.toHaveBeenCalled()
   })
 

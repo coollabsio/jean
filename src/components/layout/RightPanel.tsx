@@ -3,12 +3,23 @@ import {
   TITLEBAR_RIGHT_PANEL_SLOT_ID,
   useTitleBarSlot,
 } from '@/components/titlebar/breadcrumb-slot'
-import { Folder, Globe, Plus, Terminal, X } from '@/components/icons/reicon'
+import {
+  CircleDot,
+  Folder,
+  GitPullRequest,
+  Globe,
+  Plus,
+  ShieldAlert,
+  Terminal,
+  X,
+} from '@/components/icons/reicon'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -20,6 +31,8 @@ import {
 import { TerminalView } from '@/components/chat/TerminalView'
 import { BrowserView } from '@/components/browser/BrowserView'
 import { FileBrowserSidebar } from '@/components/file-browser/FileBrowserSidebar'
+import { GitHubItemView } from '@/components/github/GitHubItemPanel'
+import { useAttachedGitHubItems } from '@/components/github/use-attached-github-items'
 import { cn } from '@/lib/utils'
 import { isNativeApp } from '@/lib/environment'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -30,18 +43,32 @@ import { useProjectsStore } from '@/store/projects-store'
 import { useTerminalStore } from '@/store/terminal-store'
 import { useBrowserStore } from '@/store/browser-store'
 import { useProjects, useWorktree } from '@/services/projects'
+import { providerLabels, useProjectGitProvider } from '@/services/git-provider'
+import {
+  githubItemLabel,
+  useGitHubItemPanelStore,
+  type GitHubItemType,
+} from '@/store/github-item-panel-store'
 
-// The menu's first-letter typeahead matches each shortcut letter.
-const TABS: {
+interface PanelTab {
   id: RightPanelTab
   label: string
   icon: typeof Folder
-  shortcut: string
-}[] = [
+}
+
+// The menu's first-letter typeahead matches each shortcut letter.
+const TABS: (PanelTab & { shortcut: string })[] = [
   { id: 'files', label: 'Files', icon: Folder, shortcut: 'F' },
   { id: 'terminal', label: 'Terminal', icon: Terminal, shortcut: 'T' },
   { id: 'browser', label: 'Browser', icon: Globe, shortcut: 'B' },
 ]
+
+const GITHUB_ITEM_ICONS: Record<GitHubItemType, typeof Folder> = {
+  pr: GitPullRequest,
+  issue: CircleDot,
+  security: ShieldAlert,
+  advisory: ShieldAlert,
+}
 
 function useRightPanelWorktreeId(): string | null {
   const sessionChatModalOpen = useUIStore(state => state.sessionChatModalOpen)
@@ -104,6 +131,16 @@ export function RightPanel() {
     ? projects.find(p => p.id === worktree.project_id)
     : undefined
   const isServer = !!project?.server
+  const githubItem = useGitHubItemPanelStore(state =>
+    worktreeId ? state.items[worktreeId] : undefined
+  )
+  const attachedItems = useAttachedGitHubItems(worktreeId)
+  const { data: gitProviderInfo } = useProjectGitProvider(worktreePath, {
+    projectId: worktree?.project_id,
+  })
+  const prShort = providerLabels(
+    gitProviderInfo?.provider ?? 'github'
+  ).pullRequestShort
 
   const canShowWorktreeTab = !!worktreeId && !!worktreePath
   const available = TABS.filter(t => {
@@ -111,7 +148,18 @@ export function RightPanel() {
     if (t.id === 'terminal') return !isServer
     return true
   })
-  const tabs = openTabs.flatMap(id => available.filter(t => t.id === id))
+  const githubTab = githubItem && {
+    id: 'github' as const,
+    label: githubItemLabel(githubItem, prShort),
+    icon: GITHUB_ITEM_ICONS[githubItem.type],
+  }
+  const tabs = openTabs.flatMap<PanelTab>(id =>
+    id === 'github'
+      ? githubTab
+        ? [githubTab]
+        : []
+      : available.filter(t => t.id === id)
+  )
   const activeTab = tabs.some(t => t.id === tab) ? tab : (tabs[0]?.id ?? null)
 
   const addTabMenu = (
@@ -149,6 +197,31 @@ export function RightPanel() {
             <DropdownMenuShortcut>{shortcut}</DropdownMenuShortcut>
           </DropdownMenuItem>
         ))}
+        {attachedItems.length > 0 && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-xs text-muted-foreground">
+              Attached
+            </DropdownMenuLabel>
+            {attachedItems.map(item => {
+              const Icon = GITHUB_ITEM_ICONS[item.type]
+              return (
+                <DropdownMenuItem
+                  key={`${item.type}:${item.ghsaId ?? item.number}`}
+                  onSelect={() =>
+                    worktreeId &&
+                    useGitHubItemPanelStore
+                      .getState()
+                      .openItem(worktreeId, item)
+                  }
+                >
+                  <Icon className="size-4" />
+                  {githubItemLabel(item, prShort)}
+                </DropdownMenuItem>
+              )
+            })}
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -210,9 +283,13 @@ export function RightPanel() {
           <EmptyState>Add a tab with the + button.</EmptyState>
         )}
         {activeTab === 'files' && <FileBrowserSidebar />}
-        {activeTab !== null && activeTab !== 'files' && !canShowWorktreeTab && (
-          <EmptyState>Open a worktree to use this tab.</EmptyState>
+        {activeTab === 'github' && githubItem && (
+          <GitHubItemView key={JSON.stringify(githubItem)} {...githubItem} />
         )}
+        {(activeTab === 'terminal' || activeTab === 'browser') &&
+          !canShowWorktreeTab && (
+            <EmptyState>Open a worktree to use this tab.</EmptyState>
+          )}
         {activeTab === 'terminal' && worktreeId && worktreePath && (
           // data-terminal-root keeps Escape inside the terminal from closing
           // the session view.

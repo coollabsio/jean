@@ -151,7 +151,7 @@ function openWorktreeGitHubItem(
   worktree: Worktree,
   item: Pick<GitHubItemRef, 'type' | 'number' | 'ghsaId'>
 ) {
-  useGitHubItemPanelStore.getState().openItem({
+  useGitHubItemPanelStore.getState().openItem(worktree.id, {
     projectPath: worktree.path,
     projectId: worktree.project_id,
     ...item,
@@ -168,6 +168,7 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
   isSelected,
   rowIndex = 0,
   onRowClick,
+  onSelect,
   onDiffClick,
   onSetLabels,
   onResolveConflicts,
@@ -183,12 +184,22 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
   isSelected?: boolean
   rowIndex?: number
   onRowClick?: (worktree: Worktree, rowIndex: number) => void
+  /** Selects the row, so the right panel shows this worktree */
+  onSelect?: (rowIndex: number) => void
   onDiffClick?: (request: DiffRequest) => void
   onSetLabels?: (worktree: Worktree) => void
   onResolveConflicts?: (worktree: Worktree) => void
   disableTextSelection?: boolean
 }) {
   const { elementRef: rowVisibilityRef, isVisible } = useCanvasRowVisibility()
+  // The right panel's GitHub tab follows the selected row
+  const openGitHubItem = (
+    item?: Pick<GitHubItemRef, 'type' | 'number' | 'ghsaId'>
+  ) => {
+    onSelect?.(rowIndex)
+    if (item) openWorktreeGitHubItem(worktree, item)
+    else openWorktreePr(worktree)
+  }
   const stackedBaseBranch = getStackedBaseBranch(
     worktree.base_branch,
     worktree.branch,
@@ -471,7 +482,7 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
       ) : (
         <>
           {worktree.pr_number ? (
-            <Chip title={prSummary} onClick={() => openWorktreePr(worktree)}>
+            <Chip title={prSummary} onClick={() => openGitHubItem()}>
               <PrIcon
                 className={cn(
                   'size-3 shrink-0',
@@ -485,7 +496,7 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
               <Chip
                 title={`Issue #${worktree.issue_number}`}
                 onClick={() =>
-                  openWorktreeGitHubItem(worktree, {
+                  openGitHubItem({
                     type: 'issue',
                     number: worktree.issue_number ?? 0,
                   })
@@ -500,7 +511,7 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
             <Chip
               title={`Security alert #${worktree.security_alert_number}`}
               onClick={() =>
-                openWorktreeGitHubItem(worktree, {
+                openGitHubItem({
                   type: 'security',
                   number: worktree.security_alert_number ?? 0,
                 })
@@ -514,7 +525,7 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
             <Chip
               title={worktree.advisory_ghsa_id}
               onClick={() =>
-                openWorktreeGitHubItem(worktree, {
+                openGitHubItem({
                   type: 'advisory',
                   number: 0,
                   ghsaId: worktree.advisory_ghsa_id,
@@ -578,9 +589,7 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
         {showPrDetails && (
           <ContextMenuItem
             disabled={!worktree.pr_url}
-            onSelect={() => {
-              openWorktreePr(worktree)
-            }}
+            onSelect={() => openGitHubItem()}
           >
             <GitPullRequestArrow className="mr-2 h-4 w-4" />
             <span className="truncate">{prSummary}</span>

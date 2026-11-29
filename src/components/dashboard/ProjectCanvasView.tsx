@@ -3322,6 +3322,7 @@ export function ProjectCanvasView({
                             isSelected={selectedIndex === currentIndex}
                             rowIndex={currentIndex}
                             onRowClick={handleSectionRowClick}
+                            onSelect={handleSelectedIndexChange}
                             onDiffClick={setCanvasDiffRequest}
                             onSetLabels={
                               showWorktreeLabelContextMenu

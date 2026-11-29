@@ -44,10 +44,7 @@ import {
   useDependabotAlert,
   useRepositoryAdvisory,
 } from '@/services/github'
-import {
-  useGitHubItemPanelStore,
-  type GitHubItemType,
-} from '@/store/github-item-panel-store'
+import type { GitHubItemType } from '@/store/github-item-panel-store'
 import type {
   GitHubIssueDetail,
   GitHubPullRequestDetail,
@@ -67,9 +64,7 @@ import { AdvisoryContent, SecurityAlertContent } from './SecurityItemContent'
 
 export { ADVISORY_STATE_COLORS } from './SecurityItemContent'
 
-interface GitHubItemPanelProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
+interface GitHubItemViewProps {
   projectPath: string
   /** Owner of `projectPath`; routes the fetch to the right Jean server */
   projectId: string | null | undefined
@@ -77,6 +72,18 @@ interface GitHubItemPanelProps {
   number: number
   ghsaId?: string
   repo?: string
+  /** Shows a close button in the header */
+  onClose?: () => void
+  /** Renders the title as the sheet's dialog title */
+  inSheet?: boolean
+}
+
+interface GitHubItemPanelProps extends Omit<
+  GitHubItemViewProps,
+  'onClose' | 'inSheet'
+> {
+  open: boolean
+  onOpenChange: (open: boolean) => void
 }
 
 // Detail endpoints use serde rename_all = "camelCase", so created_at becomes createdAt at runtime
@@ -641,17 +648,36 @@ const TYPE_LABELS: Record<GitHubItemType, string> = {
   advisory: 'Repository Advisory',
 }
 
-/** Side panel that shows an issue, PR, Dependabot alert, or advisory in Jean. */
+/** Sheet that previews an issue, PR, alert, or advisory over a modal. */
 export function GitHubItemPanel({
   open,
   onOpenChange,
+  ...item
+}: GitHubItemPanelProps) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        className="w-full gap-0 p-0 sm:max-w-2xl"
+      >
+        <GitHubItemView {...item} inSheet onClose={() => onOpenChange(false)} />
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+/** Issue, PR, Dependabot alert, or advisory details with a link to GitHub. */
+export function GitHubItemView({
   projectPath,
   projectId,
   type,
   number,
   ghsaId,
   repo,
-}: GitHubItemPanelProps) {
+  onClose,
+  inSheet = false,
+}: GitHubItemViewProps) {
   const { data: gitProviderInfo } = useProjectGitProvider(projectPath, {
     projectId,
   })
@@ -729,126 +755,108 @@ export function GitHubItemPanel({
           : 'text-purple-600 dark:text-purple-400'
         : 'text-warning'
 
+  const Title = inSheet ? SheetTitle : 'h2'
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        showCloseButton={false}
-        className="w-full gap-0 p-0 sm:max-w-2xl"
-      >
-        <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border pl-4 pr-2">
-          {type === 'pr' ? (
-            <PrStateIcon
-              state={prQuery.data?.state}
-              className={cn('size-4 shrink-0', headerIconColor)}
-            />
-          ) : type === 'issue' ? (
-            <CircleDot className={cn('size-4 shrink-0', headerIconColor)} />
-          ) : (
-            <ShieldAlert className={cn('size-4 shrink-0', headerIconColor)} />
-          )}
-          <SheetTitle className="min-w-0 flex-1 truncate text-sm font-medium">
-            {headerTitle ?? typeLabel}{' '}
-            <span className="font-normal text-muted-foreground">
-              {reference}
-            </span>
-          </SheetTitle>
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border pl-4 pr-2">
+        {type === 'pr' ? (
+          <PrStateIcon
+            state={prQuery.data?.state}
+            className={cn('size-4 shrink-0', headerIconColor)}
+          />
+        ) : type === 'issue' ? (
+          <CircleDot className={cn('size-4 shrink-0', headerIconColor)} />
+        ) : (
+          <ShieldAlert className={cn('size-4 shrink-0', headerIconColor)} />
+        )}
+        <Title className="min-w-0 flex-1 truncate text-sm font-medium">
+          {headerTitle ?? typeLabel}{' '}
+          <span className="font-normal text-muted-foreground">{reference}</span>
+        </Title>
+        {inSheet && (
           <SheetDescription className="sr-only">
             {typeLabel} details
           </SheetDescription>
-          {headerUrl && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  onClick={() => void openExternal(headerUrl)}
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  aria-label={`Open on ${forgeLabels.name}`}
-                >
-                  <ExternalLink className="size-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>Open on {forgeLabels.name}</TooltipContent>
-            </Tooltip>
-          )}
+        )}
+        {headerUrl && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={() => void openExternal(headerUrl)}
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                aria-label={`Open on ${forgeLabels.name}`}
+              >
+                <ExternalLink className="size-4" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>Open on {forgeLabels.name}</TooltipContent>
+          </Tooltip>
+        )}
+        {onClose && (
           <button
             type="button"
-            onClick={() => onOpenChange(false)}
+            onClick={onClose}
             className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             aria-label="Close"
           >
             <X className="size-4" />
           </button>
-        </div>
+        )}
+      </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="select-text space-y-8 px-6 py-6">
-            {isLoading && (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="select-text space-y-8 px-6 py-6">
+          {isLoading && (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="size-6 animate-spin text-muted-foreground" />
+            </div>
+          )}
+
+          {error && (
+            <div className="flex flex-col items-center gap-2 py-12 text-sm text-muted-foreground">
+              <AlertCircle className="size-6" />
+              <p>Failed to load {typeLabel.toLowerCase()} details.</p>
+              <p className="text-xs">{String(error)}</p>
+            </div>
+          )}
+
+          {!isLoading && !error && type === 'issue' && issueQuery.data && (
+            <IssueContent
+              detail={issueQuery.data}
+              reference={reference}
+              github={github}
+            />
+          )}
+
+          {!isLoading && !error && type === 'pr' && prQuery.data && (
+            <PRContent
+              detail={prQuery.data}
+              reference={reference}
+              github={github}
+            />
+          )}
+
+          {!isLoading &&
+            !error &&
+            type === 'security' &&
+            securityQuery.data && (
+              <div className="space-y-4">
+                <SecurityAlertContent alert={securityQuery.data} />
               </div>
             )}
 
-            {error && (
-              <div className="flex flex-col items-center gap-2 py-12 text-sm text-muted-foreground">
-                <AlertCircle className="size-6" />
-                <p>Failed to load {typeLabel.toLowerCase()} details.</p>
-                <p className="text-xs">{String(error)}</p>
+          {!isLoading &&
+            !error &&
+            type === 'advisory' &&
+            advisoryQuery.data && (
+              <div className="space-y-4">
+                <AdvisoryContent advisory={advisoryQuery.data} />
               </div>
             )}
-
-            {!isLoading && !error && type === 'issue' && issueQuery.data && (
-              <IssueContent
-                detail={issueQuery.data}
-                reference={reference}
-                github={github}
-              />
-            )}
-
-            {!isLoading && !error && type === 'pr' && prQuery.data && (
-              <PRContent
-                detail={prQuery.data}
-                reference={reference}
-                github={github}
-              />
-            )}
-
-            {!isLoading &&
-              !error &&
-              type === 'security' &&
-              securityQuery.data && (
-                <div className="space-y-4">
-                  <SecurityAlertContent alert={securityQuery.data} />
-                </div>
-              )}
-
-            {!isLoading &&
-              !error &&
-              type === 'advisory' &&
-              advisoryQuery.data && (
-                <div className="space-y-4">
-                  <AdvisoryContent advisory={advisoryQuery.data} />
-                </div>
-              )}
-          </div>
         </div>
-      </SheetContent>
-    </Sheet>
-  )
-}
-
-/** App-root host for panels opened through `useGitHubItemPanelStore`. */
-export function GitHubItemPanelHost() {
-  const item = useGitHubItemPanelStore(state => state.item)
-  const open = useGitHubItemPanelStore(state => state.open)
-  if (!item) return null
-  return (
-    <GitHubItemPanel
-      {...item}
-      open={open}
-      onOpenChange={next => {
-        if (!next) useGitHubItemPanelStore.getState().close()
-      }}
-    />
+      </div>
+    </div>
   )
 }

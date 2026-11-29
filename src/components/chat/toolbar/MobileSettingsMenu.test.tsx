@@ -568,16 +568,17 @@ describe('MobileSettingsMenu', () => {
     expect(prRow?.querySelector('svg')).toBeInTheDocument()
 
     await user.click(screen.getByText('PR #9999'))
-    expect(useGitHubItemPanelStore.getState()).toMatchObject({
-      open: true,
-      item: {
+    expect(
+      Object.values(useGitHubItemPanelStore.getState().items)
+    ).toMatchObject([
+      {
         projectPath: '/repo/worktree',
         projectId: 'project-1',
         type: 'pr',
         number: 9999,
         repo: 'owner/repo',
       },
-    })
+    ])
     expect(openSpy).not.toHaveBeenCalled()
 
     openSpy.mockRestore()

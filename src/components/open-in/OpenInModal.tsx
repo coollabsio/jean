@@ -58,6 +58,11 @@ import { usePreferences } from '@/services/preferences'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
 import { getEditorLabel, getTerminalLabel } from '@/types/preferences'
+import {
+  openWorktreePr,
+  useGitHubItemPanelStore,
+  type GitHubItemRef,
+} from '@/store/github-item-panel-store'
 import { notify } from '@/lib/notifications'
 import { getModifierSymbol, openExternal } from '@/lib/platform'
 import { cn } from '@/lib/utils'
@@ -79,6 +84,8 @@ interface ModalOption {
   key?: string
   metaKey?: boolean
   url?: string
+  /** Opens in the issue/PR side panel instead of the browser */
+  panelItem?: Pick<GitHubItemRef, 'type' | 'number' | 'ghsaId' | 'repo'>
 }
 
 export function OpenInModal() {
@@ -290,6 +297,9 @@ export function OpenInModal() {
           : 'Security Alert',
         icon: ShieldAlert,
         url: worktree.security_alert_url,
+        panelItem: worktree.security_alert_number
+          ? { type: 'security', number: worktree.security_alert_number }
+          : undefined,
       })
     }
 
@@ -301,6 +311,9 @@ export function OpenInModal() {
           : 'Security Advisory',
         icon: Siren,
         url: worktree.advisory_url,
+        panelItem: worktree.advisory_ghsa_id
+          ? { type: 'advisory', number: 0, ghsaId: worktree.advisory_ghsa_id }
+          : undefined,
       })
     }
 
@@ -315,6 +328,11 @@ export function OpenInModal() {
             pr.number,
             gitProvider
           ),
+          panelItem: {
+            type: 'pr',
+            number: pr.number,
+            repo: `${pr.repoOwner}/${pr.repoName}`,
+          },
         })
       }
     }
@@ -330,6 +348,11 @@ export function OpenInModal() {
             issue.number,
             gitProvider
           ),
+          panelItem: {
+            type: 'issue',
+            number: issue.number,
+            repo: `${issue.repoOwner}/${issue.repoName}`,
+          },
         })
       }
     }
@@ -352,6 +375,7 @@ export function OpenInModal() {
           label: `Security #${alert.number}`,
           icon: ShieldAlert,
           url: `https://github.com/${alert.repoOwner}/${alert.repoName}/security/dependabot/${alert.number}`,
+          panelItem: { type: 'security', number: alert.number },
         })
       }
     }
@@ -363,6 +387,7 @@ export function OpenInModal() {
           label: `Advisory ${advisory.ghsaId}`,
           icon: Siren,
           url: `https://github.com/${advisory.repoOwner}/${advisory.repoName}/security/advisories/${advisory.ghsaId}`,
+          panelItem: { type: 'advisory', number: 0, ghsaId: advisory.ghsaId },
         })
       }
     }
@@ -416,6 +441,15 @@ export function OpenInModal() {
 
       // Handle context options (PR/issue URLs)
       const contextOpt = contextOptions.find(o => o.id === optionId)
+      if (contextOpt?.panelItem && targetPath && selectedWorktreeId) {
+        useGitHubItemPanelStore.getState().openItem(selectedWorktreeId, {
+          projectPath: targetPath,
+          projectId: worktree?.project_id ?? selectedProject?.id,
+          ...contextOpt.panelItem,
+        })
+        setOpenInModalOpen(false)
+        return
+      }
       if (contextOpt?.url) {
         openExternal(contextOpt.url)
         setOpenInModalOpen(false)
@@ -447,9 +481,7 @@ export function OpenInModal() {
           openInFinder.mutate({ worktreePath: targetPath, ...targetOwner })
           break
         case 'open-pr':
-          if (worktree?.pr_url) {
-            openExternal(worktree.pr_url)
-          }
+          if (worktree) openWorktreePr(worktree)
           break
         case 'github': {
           const branch = worktree?.branch
@@ -521,6 +553,8 @@ export function OpenInModal() {
       preferences,
       setOpenInModalOpen,
       selectedProjectId,
+      selectedProject,
+      selectedWorktreeId,
       gitProvider,
       forgeLabels.name,
     ]

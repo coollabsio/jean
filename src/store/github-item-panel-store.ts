@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useUIStore } from '@/store/ui-store'
 
 export type GitHubItemType = 'issue' | 'pr' | 'security' | 'advisory'
 
@@ -14,23 +15,39 @@ export interface GitHubItemRef {
 }
 
 interface GitHubItemPanelState {
-  item: GitHubItemRef | null
-  open: boolean
-  openItem: (item: GitHubItemRef) => void
-  close: () => void
+  /** Item that the right panel's GitHub tab shows, by worktree id */
+  items: Record<string, GitHubItemRef>
+  openItem: (worktreeId: string, item: GitHubItemRef) => void
 }
 
 /**
- * The issue/PR side panel renders from one host at the app root, so any
- * button (toolbar, canvas row, menu) can open it without owning a dialog.
+ * The issue/PR view is a right panel tab, so any button (toolbar, canvas row,
+ * menu) can open it without owning a dialog. Each worktree keeps its own item.
  */
 export const useGitHubItemPanelStore = create<GitHubItemPanelState>()(set => ({
-  item: null,
-  open: false,
-  openItem: item => set({ item, open: true }),
-  // Keep `item` so the close animation still has content to show.
-  close: () => set(state => (state.open ? { open: false } : state)),
+  items: {},
+  openItem: (worktreeId, item) => {
+    set(state => ({ items: { ...state.items, [worktreeId]: item } }))
+    useUIStore.getState().openRightPanelTab('github')
+  },
 }))
+
+/** Short tab label, e.g. `PR #12`, `Issue #5` or the GHSA id. */
+export function githubItemLabel(
+  item: Pick<GitHubItemRef, 'type' | 'number' | 'ghsaId'>,
+  pullRequestShort = 'PR'
+) {
+  switch (item.type) {
+    case 'pr':
+      return `${pullRequestShort} #${item.number}`
+    case 'issue':
+      return `Issue #${item.number}`
+    case 'security':
+      return `Security #${item.number}`
+    case 'advisory':
+      return item.ghsaId ?? 'Advisory'
+  }
+}
 
 /** `owner/name` from a GitHub pull request or issue URL, else undefined. */
 export function repoFromGitHubUrl(url: string | null | undefined) {
@@ -42,13 +59,14 @@ export function repoFromGitHubUrl(url: string | null | undefined) {
 
 /** Open a worktree's linked pull request in the side panel. */
 export function openWorktreePr(worktree: {
+  id: string
   path: string
   project_id: string
   pr_number?: number
   pr_url?: string
 }) {
   if (!worktree.pr_number) return
-  useGitHubItemPanelStore.getState().openItem({
+  useGitHubItemPanelStore.getState().openItem(worktree.id, {
     projectPath: worktree.path,
     projectId: worktree.project_id,
     type: 'pr',
