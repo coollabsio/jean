@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{LazyLock, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Background requests stop when less than 1/RESERVE_DIVISOR of a quota is left.
 const RESERVE_DIVISOR: u64 = 10;
@@ -242,6 +242,9 @@ fn parse_raw_response(raw: &str) -> RawResponse<'_> {
     }
 }
 
+/// A stalled GitHub response must not hold a background poller.
+const BACKGROUND_REST_TIMEOUT: Duration = Duration::from_secs(20);
+
 /// Background REST GET through `gh api`. Stops in the reserve, records the
 /// quota from the response headers, and, when `revalidate` is set, revalidates
 /// with the cached ETag: a `304 Not Modified` answer spends no quota.
@@ -280,10 +283,22 @@ pub fn background_rest_get(
     }
     command.arg(path);
 
-    let output = command.output().map_err(|e| RestError {
-        status: None,
-        message: format!("Failed to run gh api: {e}"),
-    })?;
+    let (output, timed_out) =
+        crate::platform::output_with_timeout(&mut command, BACKGROUND_REST_TIMEOUT).map_err(
+            |e| RestError {
+                status: None,
+                message: format!("Failed to run gh api: {e}"),
+            },
+        )?;
+    if timed_out {
+        return Err(RestError {
+            status: None,
+            message: format!(
+                "gh api {path} timed out after {}s",
+                BACKGROUND_REST_TIMEOUT.as_secs()
+            ),
+        });
+    }
     let stdout = String::from_utf8_lossy(&output.stdout);
     let response = parse_raw_response(&stdout);
     observe_headers(&response.headers);

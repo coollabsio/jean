@@ -95,7 +95,8 @@ pub struct GitBranchStatus {
 
 /// Background fetches of one remote branch within this window are skipped.
 /// Worktrees of one repository share refs, so one fetch serves all of them.
-const FETCH_TTL: Duration = Duration::from_secs(60);
+/// Below the 30s remote poll interval, so each remote poll fetches.
+const FETCH_TTL: Duration = Duration::from_secs(25);
 const FETCH_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Last fetch attempt per (git common dir, remote, branch).
@@ -131,6 +132,49 @@ fn git_common_dir(repo_path: &str) -> PathBuf {
     dir
 }
 
+/// Worktree path -> its own git directory (`.git/worktrees/<name>` for linked worktrees).
+static GIT_DIRS: Lazy<Mutex<HashMap<String, Option<PathBuf>>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
+
+fn git_dir(repo_path: &str) -> Option<PathBuf> {
+    if let Some(dir) = GIT_DIRS
+        .lock()
+        .ok()
+        .and_then(|dirs| dirs.get(repo_path).cloned())
+    {
+        return dir;
+    }
+    let dir = wsl_aware_command("git", Some(Path::new(repo_path)))
+        .args(["rev-parse", "--absolute-git-dir"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| PathBuf::from(String::from_utf8_lossy(&o.stdout).trim()));
+    if let Ok(mut dirs) = GIT_DIRS.lock() {
+        dirs.insert(repo_path.to_string(), dir.clone());
+    }
+    dir
+}
+
+/// Size and mtime of the files git rewrites on a local change: `HEAD`
+/// (checkout), `index` (stage, commit) and `logs/HEAD` (every commit, reset,
+/// rebase, merge or pull). A change means the status must be recomputed.
+/// Working-tree edits do not show here; the regular poll interval covers them.
+pub type LocalChangeFingerprint = Vec<Option<(u64, SystemTime)>>;
+
+pub fn local_change_fingerprint(repo_path: &str) -> LocalChangeFingerprint {
+    let Some(dir) = git_dir(repo_path) else {
+        return Vec::new();
+    };
+    ["HEAD", "index", "logs/HEAD"]
+        .iter()
+        .map(|file| {
+            let meta = std::fs::metadata(dir.join(file)).ok()?;
+            Some((meta.len(), meta.modified().ok()?))
+        })
+        .collect()
+}
+
 /// True when the caller should fetch: no fetch of this branch ran in the
 /// repository within `FETCH_TTL`. Failed fetches count too, so an offline or
 /// unauthenticated remote is not retried on every poll.
@@ -156,9 +200,10 @@ fn claim_fetch(repo_path: &str, remote: &str, branch: &str) -> bool {
 }
 
 /// Best-effort fetch of one branch, at most once per `FETCH_TTL` per repository.
-fn fetch_remote_branch(repo_path: &str, remote: &str, branch: &str) {
+/// Returns true when a fetch ran (even a failed one).
+fn fetch_remote_branch(repo_path: &str, remote: &str, branch: &str) -> bool {
     if !claim_fetch(repo_path, remote, branch) {
-        return;
+        return false;
     }
     log::trace!("Fetching {remote}/{branch} in {repo_path}");
 
@@ -168,7 +213,7 @@ fn fetch_remote_branch(repo_path: &str, remote: &str, branch: &str) {
         .env("GIT_TERMINAL_PROMPT", "0")
         .args(["fetch", remote, branch]);
 
-    // The poll loop runs fetches in line, so a stalled connection must not hold it.
+    // A stalled connection must not hold the remote poller.
     match crate::platform::output_with_timeout(&mut command, FETCH_TIMEOUT) {
         Ok((_, true)) => log::warn!(
             "git fetch {remote} {branch} timed out after {}s",
@@ -188,6 +233,7 @@ fn fetch_remote_branch(repo_path: &str, remote: &str, branch: &str) {
         Ok(_) => {}
         Err(e) => log::warn!("Failed to run git fetch: {e}"),
     }
+    true
 }
 
 /// The upstream a local branch tracks.
@@ -1052,18 +1098,68 @@ fn has_head_commit(repo_path: &str) -> bool {
 // Branch Status
 // ============================================================================
 
-/// Get the branch status for a worktree compared to its base branch
+/// Where unpushed commits are counted against.
+enum PushTarget {
+    /// A remote branch; when its ref is missing, all worktree commits are unpushed.
+    Remote { remote: String, branch: String },
+    /// The configured upstream; remote "." is another local branch.
+    Upstream(Upstream),
+}
+
+/// Prefers the remembered PR push target (supports fork PRs where @{upstream}
+/// points at origin but commits live on a fork remote). Falls back to
+/// @{upstream}, then origin/{branch}.
+fn push_target(info: &ActiveWorktreeInfo, symbolic_branch: &str) -> PushTarget {
+    if let (Some(remote), Some(branch)) = (&info.pr_push_remote, &info.pr_push_branch) {
+        return PushTarget::Remote {
+            remote: remote.clone(),
+            branch: branch.clone(),
+        };
+    }
+    match get_upstream(&info.worktree_path, symbolic_branch) {
+        Some(upstream) => PushTarget::Upstream(upstream),
+        None => PushTarget::Remote {
+            remote: "origin".to_string(),
+            branch: symbolic_branch.to_string(),
+        },
+    }
+}
+
+/// Fetch the remote branches `get_branch_status` compares against: the base
+/// branch and the branch's push target. Network work, so callers that only
+/// need local state must not wait for it. Returns true when a fetch ran.
+pub fn fetch_branch_remotes(info: &ActiveWorktreeInfo) -> bool {
+    let repo_path = &info.worktree_path;
+    let mut fetched = fetch_remote_branch(
+        repo_path,
+        info.base_remote.as_deref().unwrap_or("origin"),
+        &info.base_branch,
+    );
+    let Ok(symbolic_branch) = get_current_branch(repo_path) else {
+        return fetched;
+    };
+    if symbolic_branch != info.base_branch {
+        match push_target(info, &symbolic_branch) {
+            PushTarget::Remote { remote, branch } => {
+                fetched |= fetch_remote_branch(repo_path, &remote, &branch);
+            }
+            PushTarget::Upstream(upstream) if upstream.remote != "." => {
+                fetched |= fetch_remote_branch(repo_path, &upstream.remote, &upstream.branch);
+            }
+            PushTarget::Upstream(_) => {}
+        }
+    }
+    fetched
+}
+
+/// Get the branch status for a worktree compared to its base branch.
 ///
-/// This fetches the latest from origin and compares the current HEAD
-/// to origin/{base_branch} to determine ahead/behind counts.
+/// Local git commands only: it compares against the remote-tracking refs as
+/// they are. Call `fetch_branch_remotes` first to refresh them.
 pub fn get_branch_status(info: &ActiveWorktreeInfo) -> Result<GitBranchStatus, String> {
     let repo_path = &info.worktree_path;
     let base_branch = &info.base_branch;
     let base_remote = info.base_remote.as_deref();
-
-    // Fetch the latest base branch from the remote it belongs to
-    // This is best-effort; if it fails, we'll compare with stale data
-    fetch_remote_branch(repo_path, base_remote.unwrap_or("origin"), base_branch);
 
     // Symbolic name is "HEAD" when detached. The stored and displayed branch
     // uses the short commit id instead, matching import_worktree. Unpushed
@@ -1103,33 +1199,19 @@ pub fn get_branch_status(info: &ActiveWorktreeInfo) -> Result<GitBranchStatus, S
     };
     let worktree_ahead_count = count_commits_between(repo_path, worktree_base_ref, "HEAD");
 
-    // Commits not yet pushed to the upstream tracking ref
-    // Prefers the remembered PR push target (supports fork PRs where @{upstream} points
-    // at origin but commits live on a fork remote). Falls back to @{upstream}, then
-    // origin/{current_branch}.
     let unpushed_count = if symbolic_branch != *base_branch {
-        if let (Some(remote), Some(branch)) = (&info.pr_push_remote, &info.pr_push_branch) {
-            fetch_remote_branch(repo_path, remote, branch);
-            let push_ref = format!("{remote}/{branch}");
-            if ref_exists(repo_path, &push_ref) {
-                count_commits_between(repo_path, &push_ref, "HEAD")
-            } else {
-                worktree_ahead_count
+        match push_target(info, &symbolic_branch) {
+            PushTarget::Remote { remote, branch } => {
+                let push_ref = format!("{remote}/{branch}");
+                if ref_exists(repo_path, &push_ref) {
+                    count_commits_between(repo_path, &push_ref, "HEAD")
+                } else {
+                    // Never pushed: all worktree-unique commits are unpushed
+                    worktree_ahead_count
+                }
             }
-        } else if let Some(upstream) = get_upstream(repo_path, &symbolic_branch) {
-            if upstream.remote != "." {
-                fetch_remote_branch(repo_path, &upstream.remote, &upstream.branch);
-            }
-            count_commits_between(repo_path, &upstream.tracking_ref, "HEAD")
-        } else {
-            // No upstream configured — try origin/{symbolic_branch}
-            fetch_remote_branch(repo_path, "origin", &symbolic_branch);
-            let origin_current_ref = format!("origin/{symbolic_branch}");
-            if ref_exists(repo_path, &origin_current_ref) {
-                count_commits_between(repo_path, &origin_current_ref, "HEAD")
-            } else {
-                // Never pushed — all worktree-unique commits are unpushed
-                worktree_ahead_count
+            PushTarget::Upstream(upstream) => {
+                count_commits_between(repo_path, &upstream.tracking_ref, "HEAD")
             }
         }
     } else {
@@ -1436,6 +1518,71 @@ mod tests {
 
         assert_eq!(status.current_branch, short);
         assert_ne!(status.current_branch, "HEAD");
+    }
+
+    #[test]
+    fn local_status_does_not_wait_for_a_slow_remote() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let repo = temp.path();
+        run_test_git(repo, &["init", "--initial-branch", "main"]);
+        run_test_git(repo, &["config", "user.email", "test@example.com"]);
+        run_test_git(repo, &["config", "user.name", "Test"]);
+        run_test_git(repo, &["config", "core.sshCommand", "sleep 5 #"]);
+        run_test_git(
+            repo,
+            &["remote", "add", "origin", "ssh://slow.invalid/repo"],
+        );
+        std::fs::write(repo.join("file.txt"), "one\n").expect("write file");
+        run_test_git(repo, &["add", "."]);
+        run_test_git(repo, &["commit", "-m", "init"]);
+
+        let started = Instant::now();
+        let status = get_branch_status(&ActiveWorktreeInfo {
+            worktree_id: "slow-remote".to_string(),
+            worktree_path: repo.to_string_lossy().into_owned(),
+            base_branch: "main".to_string(),
+            base_remote: None,
+            pr_number: None,
+            pr_url: None,
+            pr_push_remote: None,
+            pr_push_branch: None,
+        })
+        .expect("branch status");
+
+        assert_eq!(status.current_branch, "main");
+        assert!(
+            started.elapsed() < Duration::from_secs(3),
+            "local status waited {:?} for the remote",
+            started.elapsed()
+        );
+    }
+
+    #[test]
+    fn local_change_fingerprint_changes_on_commit_and_stage() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let repo = temp.path();
+        run_test_git(repo, &["init", "--initial-branch", "main"]);
+        run_test_git(repo, &["config", "user.email", "test@example.com"]);
+        run_test_git(repo, &["config", "user.name", "Test"]);
+        std::fs::write(repo.join("file.txt"), "one\n").expect("write file");
+        run_test_git(repo, &["add", "."]);
+        run_test_git(repo, &["commit", "-m", "init"]);
+        let path = repo.to_string_lossy().into_owned();
+
+        let initial = local_change_fingerprint(&path);
+        assert_eq!(local_change_fingerprint(&path), initial);
+
+        std::fs::write(repo.join("file.txt"), "two\n").expect("write file");
+        run_test_git(repo, &["add", "."]);
+        let staged = local_change_fingerprint(&path);
+        assert_ne!(staged, initial, "staging changes the fingerprint");
+
+        run_test_git(repo, &["commit", "-m", "second"]);
+        assert_ne!(
+            local_change_fingerprint(&path),
+            staged,
+            "committing changes the fingerprint"
+        );
     }
 
     #[test]

@@ -3,9 +3,10 @@
 //! This module provides a task manager that runs periodic background tasks,
 //! such as checking git status for the worktree each focused UI client has selected.
 //!
-//! Polling is split into two categories:
-//! - **Local**: Git commands that run locally (fast, can run frequently)
-//! - **Remote**: API calls like PR status via `gh` (slower, rate-limited)
+//! Polling is split into two threads, so network work never delays local status:
+//! - **Local**: git commands that run locally. A 1s check of each worktree's
+//!   git files picks up commits, checkouts and staging at once.
+//! - **Remote**: `git fetch` and PR status via `gh` (slower, rate-limited)
 //!
 //! Worktrees that are not fast-polled are refreshed by periodic sweeps that cover every
 //! worktree each cycle with a small bounded worker pool.
@@ -20,7 +21,10 @@ use std::time::Duration;
 use tauri::AppHandle;
 
 use crate::http_server::EmitExt;
-use crate::projects::git_status::{try_get_branch_status, ActiveWorktreeInfo, GitBranchStatus};
+use crate::projects::git_status::{
+    fetch_branch_remotes, local_change_fingerprint, try_get_branch_status, ActiveWorktreeInfo,
+    GitBranchStatus, LocalChangeFingerprint,
+};
 use crate::projects::pr_status::{get_pr_status, MergeableStatus, PrDisplayStatus, PrStatus};
 
 pub mod commands;
@@ -35,12 +39,18 @@ pub const GIT_POLL_INTERVAL: u64 = 10;
 /// Minimum seconds between local polls (debounce for focus changes)
 const MIN_LOCAL_POLL_DEBOUNCE: u64 = 10;
 
+/// How often the local loop checks worktree git files for changes.
+const LOCAL_CHANGE_CHECK_INTERVAL: Duration = Duration::from_secs(1);
+
 // ============================================================================
 // Remote polling constants (API calls like PR status)
 // ============================================================================
 
 /// Remote polling interval in seconds (30 seconds)
 pub const REMOTE_POLL_INTERVAL: u64 = 30;
+
+/// Longest the remote loop sleeps between interval checks.
+const REMOTE_LOOP_TICK: Duration = Duration::from_secs(5);
 
 // ============================================================================
 // Sweep polling constants (all non-active worktrees per cycle)
@@ -209,6 +219,7 @@ fn sweep_git_status(app: &AppHandle, worktrees: Vec<ActiveWorktreeInfo>) {
             "Git sweep: polling git status for worktree {}",
             worktree.worktree_id
         );
+        fetch_branch_remotes(&worktree);
         match try_get_branch_status(&worktree) {
             Ok(Some(status)) => {
                 if let Err(e) = emit_git_status(app, status) {
@@ -303,90 +314,60 @@ pub fn refresh_pr_status_after_push(
     });
 }
 
-#[derive(Clone, Copy)]
-struct ActivePollRequest {
-    immediate_local: bool,
-    immediate_remote: bool,
-}
-
-/// Fast-poll one active worktree: local git status every `GIT_POLL_INTERVAL`,
-/// PR status every `REMOTE_POLL_INTERVAL` when it has a PR.
-fn poll_active_worktree(
+/// Recompute a worktree's local git status when `due`, or when its git files
+/// changed since the last computed status (commit, checkout, stage).
+/// Returns true when it computed one.
+fn poll_local_status(
     app: &AppHandle,
     info: &ActiveWorktreeInfo,
-    request: ActivePollRequest,
-    last_local_poll_times: &Mutex<HashMap<String, u64>>,
-    last_remote_poll_times: &Mutex<HashMap<String, u64>>,
-) {
-    log::trace!(
-        "Polling loop: worktree={}, pr_number={:?}, pr_url={:?}",
-        info.worktree_id,
-        info.pr_number,
-        info.pr_url
-    );
-    let now = now_unix_secs();
-
-    let last_local = last_local_poll_times
-        .lock()
-        .unwrap()
-        .get(&info.worktree_id)
-        .copied();
-    if should_poll_local(now, last_local, request.immediate_local, GIT_POLL_INTERVAL) {
-        last_local_poll_times
-            .lock()
-            .unwrap()
-            .insert(info.worktree_id.clone(), now);
-
-        match try_get_branch_status(info) {
-            Ok(Some(status)) => {
-                log::trace!(
-                    "Git status for {}: behind={}, ahead={}, has_updates={}",
-                    info.worktree_id,
-                    status.behind_count,
-                    status.ahead_count,
-                    status.has_updates
-                );
-                if let Err(e) = emit_git_status(app, status) {
-                    log::error!("Failed to emit git status event: {e}");
-                }
-            }
-            Ok(None) => {
-                log::trace!(
-                    "Skipping overlapping git status poll for {}",
-                    info.worktree_id
-                );
-            }
-            Err(e) => {
-                log::warn!("Failed to get git status for {}: {e}", info.worktree_id);
+    due: bool,
+    fingerprints: &mut HashMap<String, LocalChangeFingerprint>,
+) -> bool {
+    let fingerprint = local_change_fingerprint(&info.worktree_path);
+    if !due && fingerprints.get(&info.worktree_id) == Some(&fingerprint) {
+        return false;
+    }
+    match try_get_branch_status(info) {
+        Ok(Some(status)) => {
+            log::trace!(
+                "Git status for {}: behind={}, ahead={}, has_updates={}",
+                info.worktree_id,
+                status.behind_count,
+                status.ahead_count,
+                status.has_updates
+            );
+            if let Err(e) = emit_git_status(app, status) {
+                log::error!("Failed to emit git status event: {e}");
             }
         }
+        Ok(None) => {
+            // Another path is computing it, maybe from before this change.
+            // Leave the fingerprint stale so the next check retries.
+            if due {
+                fingerprints.remove(&info.worktree_id);
+            }
+            return false;
+        }
+        Err(e) => {
+            log::warn!("Failed to get git status for {}: {e}", info.worktree_id);
+        }
+    }
+    fingerprints.insert(info.worktree_id.clone(), fingerprint);
+    true
+}
+
+/// Remote poll of one fast-poll target: fetch its base and push branches,
+/// then refresh its PR status when it has a PR.
+fn poll_remote(app: &AppHandle, info: &ActiveWorktreeInfo, request_local_poll: impl Fn()) {
+    if fetch_branch_remotes(info) {
+        // Fetched refs change ahead/behind; the local loop recomputes them.
+        request_local_poll();
     }
 
     let (Some(pr_number), Some(pr_url)) = (info.pr_number, &info.pr_url) else {
         return;
     };
-    let last_remote = last_remote_poll_times
-        .lock()
-        .unwrap()
-        .get(&info.worktree_id)
-        .copied();
-    let should_poll_remote =
-        request.immediate_remote || poll_interval_elapsed(now, last_remote, REMOTE_POLL_INTERVAL);
-    log::trace!(
-        "Remote poll check: should_poll={}, is_immediate={}, interval={}s",
-        should_poll_remote,
-        request.immediate_remote,
-        REMOTE_POLL_INTERVAL
-    );
-    if !should_poll_remote {
-        return;
-    }
-
     log::trace!("Polling PR status for #{pr_number}");
-    last_remote_poll_times
-        .lock()
-        .unwrap()
-        .insert(info.worktree_id.clone(), now);
     match get_pr_status(
         app,
         &info.worktree_path,
@@ -409,20 +390,6 @@ fn poll_active_worktree(
             log::warn!("Failed to get PR status for #{pr_number}: {e}");
         }
     }
-}
-
-fn should_poll_local(now: u64, last: Option<u64>, is_immediate: bool, interval_secs: u64) -> bool {
-    is_immediate || poll_interval_elapsed(now, last, interval_secs)
-}
-
-fn take_immediate_poll_requests(
-    immediate_poll: &AtomicBool,
-    immediate_remote_poll: &AtomicBool,
-) -> (bool, bool) {
-    (
-        immediate_poll.swap(false, Ordering::Relaxed),
-        immediate_remote_poll.swap(false, Ordering::Relaxed),
-    )
 }
 
 fn wait_for_wake_signal(wake_signal: &WakeSignal, duration: Duration) {
@@ -552,9 +519,7 @@ impl BackgroundTaskManager {
         let active_worktrees = Arc::clone(&self.active_worktrees);
         let shutdown = Arc::clone(&self.shutdown);
         let immediate_poll = Arc::clone(&self.immediate_poll);
-        let immediate_remote_poll = Arc::clone(&self.immediate_remote_poll);
         let last_local_poll_times = Arc::clone(&self.last_local_poll_times);
-        let last_remote_poll_times = Arc::clone(&self.last_remote_poll_times);
         let pr_worktrees = Arc::clone(&self.pr_worktrees);
         let last_sweep_poll_time = Arc::clone(&self.last_sweep_poll_time);
         let pr_sweep_in_flight = Arc::clone(&self.pr_sweep_in_flight);
@@ -570,6 +535,7 @@ impl BackgroundTaskManager {
 
         thread::spawn(move || {
             log::trace!("Background task polling loop started");
+            let mut fingerprints: HashMap<String, LocalChangeFingerprint> = HashMap::new();
             if cfg!(debug_assertions) {
                 if usage_poll_enabled {
                     log::trace!(
@@ -672,24 +638,44 @@ impl BackgroundTaskManager {
                     let active = active_worktrees.lock().unwrap_or_else(|e| e.into_inner());
                     fast_poll_targets(&focus, &active)
                 };
-                // Consume both wake requests before checking worktree capabilities.
-                // If a request cannot run (for example, a remote refresh on a
-                // worktree without a PR), leaving it set makes the loop skip its
-                // wait forever and consume a full CPU core.
-                let (is_immediate_local, is_immediate_remote) =
-                    take_immediate_poll_requests(&immediate_poll, &immediate_remote_poll);
+                // Consume the request even when there are no targets; a request
+                // left set makes the loop skip its wait and spin a CPU core.
+                let is_immediate_local = immediate_poll.swap(false, Ordering::Relaxed);
 
+                let now = now_unix_secs();
                 for info in &targets {
-                    poll_active_worktree(
-                        &app,
-                        info,
-                        ActivePollRequest {
-                            immediate_local: is_immediate_local,
-                            immediate_remote: is_immediate_remote,
-                        },
-                        &last_local_poll_times,
-                        &last_remote_poll_times,
-                    );
+                    let last = last_local_poll_times
+                        .lock()
+                        .unwrap()
+                        .get(&info.worktree_id)
+                        .copied();
+                    let due =
+                        is_immediate_local || poll_interval_elapsed(now, last, GIT_POLL_INTERVAL);
+                    if poll_local_status(&app, info, due, &mut fingerprints) {
+                        last_local_poll_times
+                            .lock()
+                            .unwrap()
+                            .insert(info.worktree_id.clone(), now);
+                    }
+                }
+
+                // Other worktrees refresh as soon as their git files change, for
+                // example a commit by an agent or a terminal. The first check
+                // only records the baseline; the sweep covers the rest.
+                let background = sweep_candidates(&all_worktrees.lock().unwrap(), &targets);
+                fingerprints.retain(|id, _| {
+                    targets.iter().any(|t| &t.worktree_id == id)
+                        || background.iter().any(|w| &w.worktree_id == id)
+                });
+                for info in &background {
+                    if !fingerprints.contains_key(&info.worktree_id) {
+                        fingerprints.insert(
+                            info.worktree_id.clone(),
+                            local_change_fingerprint(&info.worktree_path),
+                        );
+                        continue;
+                    }
+                    poll_local_status(&app, info, false, &mut fingerprints);
                 }
 
                 // ================================================================
@@ -724,18 +710,74 @@ impl BackgroundTaskManager {
                     }
                 }
 
-                // Wait until the next scheduler tick, or wake immediately on state changes.
+                // Wait until the next change check, or wake immediately on state changes.
                 if shutdown.load(Ordering::Relaxed)
                     || !is_focused.load(Ordering::Relaxed)
                     || immediate_poll.load(Ordering::Relaxed)
-                    || immediate_remote_poll.load(Ordering::Relaxed)
                 {
                     continue;
                 }
 
-                let wait_secs = GIT_POLL_INTERVAL.min(DEFAULT_WAKEUP_POLL_INTERVAL);
-                wait_for_wake_signal(&wake_signal, Duration::from_secs(wait_secs));
+                wait_for_wake_signal(&wake_signal, LOCAL_CHANGE_CHECK_INTERVAL);
             }
+        });
+
+        self.start_remote_loop();
+    }
+
+    /// Remote polling (`git fetch`, PR status) for the fast-poll targets, on its
+    /// own thread so a slow or hung network call never delays local status.
+    fn start_remote_loop(&self) {
+        let app = self.app.clone();
+        let is_focused = Arc::clone(&self.is_focused);
+        let focus = Arc::clone(&self.focus);
+        let active_worktrees = Arc::clone(&self.active_worktrees);
+        let shutdown = Arc::clone(&self.shutdown);
+        let immediate_poll = Arc::clone(&self.immediate_poll);
+        let immediate_remote_poll = Arc::clone(&self.immediate_remote_poll);
+        let last_remote_poll_times = Arc::clone(&self.last_remote_poll_times);
+        let wake_signal = Arc::clone(&self.wake_signal);
+
+        thread::spawn(move || loop {
+            if shutdown.load(Ordering::Relaxed) {
+                break;
+            }
+            if !is_focused.load(Ordering::Relaxed) {
+                wait_for_wake_signal(&wake_signal, REMOTE_LOOP_TICK);
+                continue;
+            }
+
+            let targets = {
+                let focus = focus.lock().unwrap_or_else(|e| e.into_inner());
+                let active = active_worktrees.lock().unwrap_or_else(|e| e.into_inner());
+                fast_poll_targets(&focus, &active)
+            };
+            let is_immediate = immediate_remote_poll.swap(false, Ordering::Relaxed);
+
+            for info in &targets {
+                let now = now_unix_secs();
+                let last = last_remote_poll_times
+                    .lock()
+                    .unwrap()
+                    .get(&info.worktree_id)
+                    .copied();
+                if !is_immediate && !poll_interval_elapsed(now, last, REMOTE_POLL_INTERVAL) {
+                    continue;
+                }
+                last_remote_poll_times
+                    .lock()
+                    .unwrap()
+                    .insert(info.worktree_id.clone(), now);
+                poll_remote(&app, info, || {
+                    immediate_poll.store(true, Ordering::Relaxed);
+                    notify_wake_signal(&wake_signal);
+                });
+            }
+
+            if shutdown.load(Ordering::Relaxed) || immediate_remote_poll.load(Ordering::Relaxed) {
+                continue;
+            }
+            wait_for_wake_signal(&wake_signal, REMOTE_LOOP_TICK);
         });
     }
 
@@ -809,16 +851,14 @@ impl BackgroundTaskManager {
                 self.immediate_poll.store(true, Ordering::Relaxed);
             }
 
-            if info.pr_number.is_some() && info.pr_url.is_some() {
-                let last_remote_poll = self
-                    .last_remote_poll_times
-                    .lock()
-                    .unwrap()
-                    .get(&info.worktree_id)
-                    .copied();
-                if poll_interval_elapsed(now, last_remote_poll, REMOTE_POLL_INTERVAL) {
-                    self.immediate_remote_poll.store(true, Ordering::Relaxed);
-                }
+            let last_remote_poll = self
+                .last_remote_poll_times
+                .lock()
+                .unwrap()
+                .get(&info.worktree_id)
+                .copied();
+            if poll_interval_elapsed(now, last_remote_poll, REMOTE_POLL_INTERVAL) {
+                self.immediate_remote_poll.store(true, Ordering::Relaxed);
             }
         }
 
@@ -1015,23 +1055,12 @@ mod tests {
         assert!(poll_interval_elapsed(160, Some(100), 60));
     }
 
-    #[test]
-    fn normal_local_poll_uses_configured_interval() {
-        assert!(!should_poll_local(159, Some(100), false, 60));
-        assert!(should_poll_local(160, Some(100), false, 60));
-        assert!(should_poll_local(101, Some(100), true, 600));
-    }
-
-    #[test]
-    fn immediate_poll_requests_are_consumed_together() {
-        let local = AtomicBool::new(true);
-        let remote = AtomicBool::new(true);
-
-        assert_eq!(take_immediate_poll_requests(&local, &remote), (true, true));
-        assert_eq!(
-            take_immediate_poll_requests(&local, &remote),
-            (false, false)
-        );
+    /// (local, remote) immediate poll requests, consumed.
+    fn take_requests(manager: &BackgroundTaskManager) -> (bool, bool) {
+        (
+            manager.immediate_poll.swap(false, Ordering::Relaxed),
+            manager.immediate_remote_poll.swap(false, Ordering::Relaxed),
+        )
     }
 
     fn manager() -> (tempfile::TempDir, BackgroundTaskManager) {
@@ -1087,16 +1116,10 @@ mod tests {
         manager.immediate_poll.store(false, Ordering::Relaxed);
 
         manager.set_client_focus(UiClient::Ws(2), true);
-        assert_eq!(
-            take_immediate_poll_requests(&manager.immediate_poll, &manager.immediate_remote_poll),
-            (true, true)
-        );
+        assert_eq!(take_requests(&manager), (true, true));
 
         manager.set_client_focus(UiClient::Native, true);
-        assert_eq!(
-            take_immediate_poll_requests(&manager.immediate_poll, &manager.immediate_remote_poll),
-            (false, false)
-        );
+        assert_eq!(take_requests(&manager), (false, false));
     }
 
     fn worktree(id: &str) -> ActiveWorktreeInfo {
@@ -1202,10 +1225,7 @@ mod tests {
         manager.immediate_poll.store(false, Ordering::Relaxed);
 
         manager.set_client_focus(UiClient::Ws(1), true);
-        assert_eq!(
-            take_immediate_poll_requests(&manager.immediate_poll, &manager.immediate_remote_poll),
-            (true, false)
-        );
+        assert_eq!(take_requests(&manager), (true, true));
     }
 
     #[test]
