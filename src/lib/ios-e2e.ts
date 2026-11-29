@@ -24,8 +24,13 @@ interface SeededWorktree {
   path: string
 }
 
+interface SeededSession {
+  id: string
+  name?: string
+}
+
 interface SeededSessions {
-  sessions?: { id: string }[]
+  sessions?: SeededSession[]
 }
 
 /** Build-gated. A release bundle constant-folds this to false. */
@@ -78,14 +83,36 @@ async function openSeededProject(): Promise<{
       worktreeId: worktree.id,
       worktreePath: worktree.path,
     })
-    sessionId = listed.sessions?.[0]?.id ?? null
+    const sessions = listed.sessions ?? []
+    const seeded =
+      sessions.find(session => session.name === 'Layout check') ??
+      sessions[sessions.length - 1]
+    sessionId = seeded?.id ?? null
     if (sessionId) {
-      useChatStore.getState().setActiveSession(worktree.id, sessionId)
+      useChatStore
+        .getState()
+        .setActiveSession(worktree.id, sessionId, { markOpened: false })
     }
   } catch {
     sessionId = null
   }
   return { projectId: project.id, worktree, sessionId }
+}
+
+function openSeededChat(seeded: {
+  worktree: SeededWorktree
+  sessionId: string | null
+}): void {
+  if (!seeded.sessionId) return
+  window.dispatchEvent(
+    new CustomEvent('open-session-modal', {
+      detail: {
+        sessionId: seeded.sessionId,
+        worktreeId: seeded.worktree.id,
+        worktreePath: seeded.worktree.path,
+      },
+    })
+  )
 }
 
 export async function applyJeanE2EView(view: JeanE2EView): Promise<void> {
@@ -98,16 +125,18 @@ export async function applyJeanE2EView(view: JeanE2EView): Promise<void> {
   } else if (view === 'servers') {
     window.dispatchEvent(new CustomEvent('open-remote-connections'))
   } else if (view === 'project') {
-    await openSeededProject()
+    const projects = await invoke<SeededProject[]>('list_projects')
+    const project = projects?.[0]
+    if (project?.id) useProjectsStore.getState().selectProject(project.id)
+    useChatStore.getState().clearActiveWorktree()
     useUIStore.getState().setSessionChatModalOpen(false)
   } else if (view === 'chat') {
     const seeded = await openSeededProject()
-    if (seeded) {
-      useUIStore.getState().setSessionChatModalOpen(true, seeded.worktree.id)
-    }
+    if (seeded) openSeededChat(seeded)
   } else if (view === 'right-panel') {
     await openSeededProject()
     useUIStore.getState().setSessionChatModalOpen(false)
+    useUIStore.getState().setLeftSidebarVisible(false)
     useUIStore.getState().setFileBrowserVisible(true)
   }
   document.documentElement.dataset.jeanE2e = view
@@ -120,5 +149,16 @@ export function installJeanE2ETour(seed: unknown): void {
   const run = () => {
     void applyJeanE2EView(view)
   }
-  window.addEventListener('jean:remote-connected', run, { once: true })
+  window.addEventListener(
+    'jean:remote-connected',
+    () => {
+      run()
+      // Saved UI state restores the sidebar and right panel after the first
+      // paint. Apply again once that restore has finished.
+      window.setTimeout(run, 1500)
+      window.setTimeout(run, 3500)
+      window.setTimeout(run, 5500)
+    },
+    { once: true }
+  )
 }

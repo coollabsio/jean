@@ -146,8 +146,8 @@ PY
     xcrun simctl io "$udid" screenshot "$work/shots/failed-${view:-switch}.png" || true
     exit 1
   fi
-  # The tour applies after the socket opens. Give the seeded views time to paint.
-  sleep 5
+  # The tour reapplies after saved UI state restores. Wait for the last pass.
+  sleep 7
 }
 
 for view in welcome sidebar settings servers project chat right-panel; do
