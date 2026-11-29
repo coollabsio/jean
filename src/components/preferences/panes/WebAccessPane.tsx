@@ -338,293 +338,290 @@ export const WebAccessPane: React.FC = () => {
     hasUsableBoundUrl(boundUrl) && !isLoopbackBindHost(activeBindHost)
 
   return (
-    <div className="space-y-6">
-      <p className="text-sm text-muted-foreground">
-        Enable HTTP server to access Jean from a web browser on your local
-        network. All commands are routed over WebSocket with token
-        authentication.
-      </p>
-
-      {readOnly && (
+    <div className="space-y-10">
+      <div className="space-y-2 px-1">
         <p className="text-sm text-muted-foreground">
-          These settings are read-only in web access. Change them in the Jean
-          desktop app or in the server configuration.
+          Enable HTTP server to access Jean from a web browser on your local
+          network. All commands are routed over WebSocket with token
+          authentication.
         </p>
-      )}
+
+        {readOnly && (
+          <p className="text-sm text-muted-foreground">
+            These settings are read-only in web access. Change them in the Jean
+            desktop app or in the server configuration.
+          </p>
+        )}
+      </div>
 
       <SettingsSection title="Server" anchorId="pref-web-access-section-server">
-        <div className="space-y-4">
-          <InlineField
-            label="Enable HTTP server"
-            description="Start an HTTP + WebSocket server for browser access"
-          >
-            <div className="flex items-center gap-3">
-              <Switch
-                checked={serverStatus?.running ?? false}
-                onCheckedChange={handleToggleServer}
-                disabled={readOnly || isToggling}
-              />
-              <div className="flex items-center gap-1.5">
-                <div
-                  className={`h-2 w-2 rounded-full ${
-                    serverStatus?.running
-                      ? 'bg-success'
-                      : 'bg-muted-foreground/40'
-                  }`}
-                />
-                <span className="text-xs text-muted-foreground">
-                  {serverStatus?.running ? 'Running' : 'Stopped'}
-                </span>
-              </div>
-            </div>
-          </InlineField>
-
-          <InlineField
-            label="Port"
-            description="Port number for the HTTP server (1024-65535)"
-          >
-            <Input
-              type="number"
-              min={1024}
-              max={65535}
-              className="w-28"
-              value={portInput}
-              onChange={e => setPortInput(e.target.value)}
-              onBlur={handlePortBlur}
-              disabled={readOnly || serverStatus?.running}
-            />
-          </InlineField>
-
-          <InlineField
-            label="Auto-start"
-            description="Start the HTTP server automatically when Jean launches"
-          >
+        <InlineField
+          label="Enable HTTP server"
+          description="Start an HTTP + WebSocket server for browser access"
+        >
+          <div className="flex items-center gap-3">
             <Switch
-              checked={preferences?.http_server_auto_start ?? false}
-              onCheckedChange={checked => {
-                patchPreferences.mutate({ http_server_auto_start: checked })
-              }}
-              disabled={readOnly}
+              checked={serverStatus?.running ?? false}
+              onCheckedChange={handleToggleServer}
+              disabled={readOnly || isToggling}
             />
-          </InlineField>
-
-          <InlineField
-            label="Bind address"
-            description="Use localhost, 0.0.0.0, or a specific IP such as your Tailscale address"
-          >
-            <div className="flex flex-col gap-2">
-              <Input
-                type="text"
-                className="w-64 font-mono text-base md:text-xs"
-                value={bindHostInput}
-                onChange={e => setBindHostInput(e.target.value)}
-                onBlur={() => void handleBindHostBlur()}
-                disabled={readOnly || isToggling}
-                placeholder="127.0.0.1"
+            <div className="flex items-center gap-1.5">
+              <div
+                className={`h-2 w-2 rounded-full ${
+                  serverStatus?.running
+                    ? 'bg-success'
+                    : 'bg-muted-foreground/40'
+                }`}
               />
-              {!readOnly && bindHostOptions.length > 0 && (
-                <Select
-                  onValueChange={handleBindHostOptionSelect}
-                  value={selectedBindHostOption}
-                >
-                  <SelectTrigger className="w-64" disabled={isToggling}>
-                    <SelectValue placeholder="Use detected address" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {bindHostOptions.map(option => (
-                      <SelectItem key={option.host} value={option.host}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
+              <span className="text-xs text-muted-foreground">
+                {serverStatus?.running ? 'Running' : 'Stopped'}
+              </span>
             </div>
-          </InlineField>
-        </div>
+          </div>
+        </InlineField>
+
+        <InlineField
+          label="Port"
+          description="Port number for the HTTP server (1024-65535)"
+        >
+          <Input
+            type="number"
+            min={1024}
+            max={65535}
+            value={portInput}
+            onChange={e => setPortInput(e.target.value)}
+            onBlur={handlePortBlur}
+            disabled={readOnly || serverStatus?.running}
+          />
+        </InlineField>
+
+        <InlineField
+          label="Auto-start"
+          description="Start the HTTP server automatically when Jean launches"
+        >
+          <Switch
+            checked={preferences?.http_server_auto_start ?? false}
+            onCheckedChange={checked => {
+              patchPreferences.mutate({ http_server_auto_start: checked })
+            }}
+            disabled={readOnly}
+          />
+        </InlineField>
+
+        <InlineField
+          label="Bind address"
+          description="Use localhost, 0.0.0.0, or a specific IP such as your Tailscale address"
+        >
+          <div className="flex flex-col gap-2">
+            <Input
+              type="text"
+              className="font-mono text-base md:text-xs"
+              value={bindHostInput}
+              onChange={e => setBindHostInput(e.target.value)}
+              onBlur={() => void handleBindHostBlur()}
+              disabled={readOnly || isToggling}
+              placeholder="127.0.0.1"
+            />
+            {!readOnly && bindHostOptions.length > 0 && (
+              <Select
+                onValueChange={handleBindHostOptionSelect}
+                value={selectedBindHostOption}
+              >
+                <SelectTrigger disabled={isToggling}>
+                  <SelectValue placeholder="Use detected address" />
+                </SelectTrigger>
+                <SelectContent>
+                  {bindHostOptions.map(option => (
+                    <SelectItem key={option.host} value={option.host}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+        </InlineField>
       </SettingsSection>
 
       <SettingsSection
         title="Authentication"
         anchorId="pref-web-access-section-authentication"
       >
-        <div className="space-y-4">
-          <InlineField
-            label="Require access token"
-            description="Require token authentication for web access"
-          >
-            <Switch
-              checked={preferences?.http_server_token_required ?? true}
-              onCheckedChange={handleTokenRequiredChange}
-              disabled={readOnly || isToggling}
-            />
-          </InlineField>
+        <InlineField
+          label="Require access token"
+          description="Require token authentication for web access"
+        >
+          <Switch
+            checked={preferences?.http_server_token_required ?? true}
+            onCheckedChange={handleTokenRequiredChange}
+            disabled={readOnly || isToggling}
+          />
+        </InlineField>
 
-          {!tokenRequired && (
-            <div className="flex items-start gap-2">
-              <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" />
-              <div className="text-sm text-warning">
-                <strong>Security Warning:</strong> Anyone on your network can
-                access Jean without authentication. Only disable this on trusted
-                networks.
-              </div>
+        {!tokenRequired && (
+          <div className="flex items-start gap-2">
+            <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" />
+            <div className="text-sm text-warning">
+              <strong>Security Warning:</strong> Anyone on your network can
+              access Jean without authentication. Only disable this on trusted
+              networks.
             </div>
-          )}
+          </div>
+        )}
 
-          {tokenRequired && (
-            <InlineField
-              label="Access token"
-              description="Token required to connect via browser"
-            >
-              <div className="flex items-center gap-2">
-                <Input
-                  type={tokenVisible ? 'text' : 'password'}
-                  className="w-64 font-mono text-base md:text-xs"
-                  value={
-                    serverStatus?.token ?? preferences?.http_server_token ?? ''
-                  }
-                  readOnly
-                />
+        {tokenRequired && (
+          <InlineField
+            label="Access token"
+            description="Token required to connect via browser"
+            layout="stacked"
+          >
+            <div className="flex items-center gap-2">
+              <Input
+                type={tokenVisible ? 'text' : 'password'}
+                className="flex-1 font-mono text-base md:text-xs"
+                value={
+                  serverStatus?.token ?? preferences?.http_server_token ?? ''
+                }
+                readOnly
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setTokenVisible(!tokenVisible)}
+              >
+                {tokenVisible ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </Button>
+              <Button variant="ghost" size="icon" onClick={handleCopyToken}>
+                <Copy className="h-4 w-4" />
+              </Button>
+              {!readOnly && (
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => setTokenVisible(!tokenVisible)}
+                  onClick={handleRegenerateToken}
                 >
-                  {tokenVisible ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
+                  <RefreshCw className="h-4 w-4" />
                 </Button>
-                <Button variant="ghost" size="icon" onClick={handleCopyToken}>
-                  <Copy className="h-4 w-4" />
-                </Button>
-                {!readOnly && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleRegenerateToken}
-                  >
-                    <RefreshCw className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
-            </InlineField>
-          )}
+              )}
+            </div>
+          </InlineField>
+        )}
 
-          {serverStatus?.running && serverStatus?.port && (
-            <InlineField
-              label="Access URLs"
-              description="Open in a browser to access Jean"
-            >
-              <div className="flex flex-col gap-2">
-                {!isLoopbackBindHost(activeBindHost) && (
-                  <div className="flex items-start gap-2">
-                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                    <div className="text-xs text-muted-foreground">
-                      Browsers only treat{' '}
-                      <code className="text-foreground">https://</code> and{' '}
-                      <code className="text-foreground">http://localhost</code>{' '}
-                      as secure contexts. On plain HTTP over a Tailscale IP or
-                      MagicDNS name, clipboard copy and some other APIs can
-                      fail. Prefer{' '}
-                      <code className="text-foreground">tailscale serve</code>{' '}
-                      (or any reverse proxy with TLS) in front of Jean, and keep
-                      token auth enabled.
-                    </div>
+        {serverStatus?.running && serverStatus?.port && (
+          <InlineField
+            label="Access URLs"
+            description="Open in a browser to access Jean"
+            layout="stacked"
+          >
+            <div className="flex flex-col gap-2">
+              {!isLoopbackBindHost(activeBindHost) && (
+                <div className="flex items-start gap-2">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                  <div className="text-xs text-muted-foreground">
+                    Browsers only treat{' '}
+                    <code className="text-foreground">https://</code> and{' '}
+                    <code className="text-foreground">http://localhost</code> as
+                    secure contexts. On plain HTTP over a Tailscale IP or
+                    MagicDNS name, clipboard copy and some other APIs can fail.
+                    Prefer{' '}
+                    <code className="text-foreground">tailscale serve</code> (or
+                    any reverse proxy with TLS) in front of Jean, and keep token
+                    auth enabled.
                   </div>
-                )}
-                {showLocalhostUrl && (
-                  <div className="flex items-center gap-2">
-                    <Input
-                      type="text"
-                      className="w-64 font-mono text-base md:text-xs"
-                      value={`http://localhost:${serverStatus.port}`}
-                      readOnly
-                    />
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => {
-                            const base = `http://localhost:${serverStatus.port}`
-                            openExternal(
-                              tokenRequired && serverStatus.token
-                                ? `${base}?token=${encodeURIComponent(serverStatus.token)}`
-                                : base
-                            )
-                          }}
-                        >
-                          <ExternalLink className="h-4 w-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Open in browser</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() =>
-                            handleCopyUrl(
-                              `http://localhost:${serverStatus.port}`
-                            )
-                          }
-                        >
-                          <Copy className="h-4 w-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Copy URL</TooltipContent>
-                    </Tooltip>
-                  </div>
-                )}
+                </div>
+              )}
+              {showLocalhostUrl && (
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="text"
+                    className="flex-1 font-mono text-base md:text-xs"
+                    value={`http://localhost:${serverStatus.port}`}
+                    readOnly
+                  />
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => {
+                          const base = `http://localhost:${serverStatus.port}`
+                          openExternal(
+                            tokenRequired && serverStatus.token
+                              ? `${base}?token=${encodeURIComponent(serverStatus.token)}`
+                              : base
+                          )
+                        }}
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Open in browser</TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() =>
+                          handleCopyUrl(`http://localhost:${serverStatus.port}`)
+                        }
+                      >
+                        <Copy className="h-4 w-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Copy URL</TooltipContent>
+                  </Tooltip>
+                </div>
+              )}
 
-                {showBoundUrl && boundUrl && (
-                  <div className="flex items-center gap-2">
-                    <Input
-                      type="text"
-                      className="w-64 font-mono text-base md:text-xs"
-                      value={boundUrl}
-                      readOnly
-                    />
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => {
-                            const base = boundUrl
-                            openExternal(
-                              tokenRequired && serverStatus.token
-                                ? `${base}?token=${encodeURIComponent(serverStatus.token)}`
-                                : base
-                            )
-                          }}
-                        >
-                          <ExternalLink className="h-4 w-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Open in browser</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleCopyUrl(boundUrl)}
-                        >
-                          <Copy className="h-4 w-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Copy URL</TooltipContent>
-                    </Tooltip>
-                  </div>
-                )}
-              </div>
-            </InlineField>
-          )}
-        </div>
+              {showBoundUrl && boundUrl && (
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="text"
+                    className="flex-1 font-mono text-base md:text-xs"
+                    value={boundUrl}
+                    readOnly
+                  />
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => {
+                          const base = boundUrl
+                          openExternal(
+                            tokenRequired && serverStatus.token
+                              ? `${base}?token=${encodeURIComponent(serverStatus.token)}`
+                              : base
+                          )
+                        }}
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Open in browser</TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleCopyUrl(boundUrl)}
+                      >
+                        <Copy className="h-4 w-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Copy URL</TooltipContent>
+                  </Tooltip>
+                </div>
+              )}
+            </div>
+          </InlineField>
+        )}
       </SettingsSection>
     </div>
   )

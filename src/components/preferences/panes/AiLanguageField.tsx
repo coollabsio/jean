@@ -55,9 +55,8 @@ export const AiLanguageField: FC<{
       label="AI Language"
       description="Language for AI responses (e.g. French, 日本語)"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex w-full items-center gap-2">
         <Input
-          className="w-full sm:w-40"
           placeholder="Default"
           value={localValue}
           onChange={e => setLocalValue(e.target.value)}

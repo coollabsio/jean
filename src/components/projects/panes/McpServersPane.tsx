@@ -1,5 +1,5 @@
 import { SettingsSection } from '@/components/preferences/SettingsSection'
-import { useEffect, useMemo } from 'react'
+import { Fragment, useEffect, useMemo } from 'react'
 import {
   CheckCircle,
   Loader2,
@@ -223,7 +223,7 @@ export function McpServersPane({
   const showSectionHeaders = backendsWithServers.length > 1
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <SettingsSection
         title="MCP Servers"
         description={`Enabled by default for sessions in this project. ${overrideHint(
@@ -234,79 +234,77 @@ export function McpServersPane({
         )}`}
       >
         {mcpLoading ? (
-          <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
             Loading servers...
           </div>
         ) : mcpServers.length === 0 ? (
-          <div className="py-2 text-sm text-muted-foreground">
+          <div className="text-sm text-muted-foreground">
             No MCP servers found
           </div>
         ) : (
-          <div className="space-y-4">
-            {backendsWithServers.map(backend => (
-              <div key={backend} className="space-y-1">
-                {showSectionHeaders && (
-                  <div className="pt-1 text-xs font-medium text-muted-foreground">
-                    <BackendLabel backend={backend} />
-                  </div>
-                )}
-                {(grouped[backend] ?? []).map(server => (
-                  <div
-                    key={`${backend}-${server.name}`}
+          backendsWithServers.map(backend => (
+            <Fragment key={backend}>
+              {showSectionHeaders && (
+                <div className="text-xs font-medium text-muted-foreground">
+                  <BackendLabel backend={backend} />
+                </div>
+              )}
+              {(grouped[backend] ?? []).map(server => (
+                <div
+                  key={`${backend}-${server.name}`}
+                  className={cn(
+                    'flex flex-wrap items-center gap-3',
+                    server.disabled && 'opacity-50'
+                  )}
+                >
+                  <Checkbox
+                    id={`proj-mcp-${backend}-${server.name}`}
+                    checked={
+                      !server.disabled &&
+                      (isAutoLoadedMcpBackend(backend) ||
+                        selectedServersSet.has(mcpKey(backend, server.name)))
+                    }
+                    onCheckedChange={() => handleToggle(backend, server.name)}
+                    disabled={
+                      server.disabled || isAutoLoadedMcpBackend(backend)
+                    }
+                  />
+                  <Label
+                    htmlFor={`proj-mcp-${backend}-${server.name}`}
                     className={cn(
-                      'flex flex-wrap items-center gap-3 py-1',
-                      server.disabled && 'opacity-50'
+                      'min-w-0 flex-1 break-words text-sm',
+                      server.disabled ? 'cursor-default' : 'cursor-pointer'
                     )}
                   >
-                    <Checkbox
-                      id={`proj-mcp-${backend}-${server.name}`}
-                      checked={
-                        !server.disabled &&
-                        (isAutoLoadedMcpBackend(backend) ||
-                          selectedServersSet.has(mcpKey(backend, server.name)))
-                      }
-                      onCheckedChange={() => handleToggle(backend, server.name)}
-                      disabled={
-                        server.disabled || isAutoLoadedMcpBackend(backend)
-                      }
-                    />
-                    <Label
-                      htmlFor={`proj-mcp-${backend}-${server.name}`}
-                      className={cn(
-                        'min-w-0 flex-1 break-words text-sm',
-                        server.disabled ? 'cursor-default' : 'cursor-pointer'
-                      )}
-                    >
-                      {server.name}
-                    </Label>
-                    <HealthIndicator
-                      status={healthStatuses[mcpKey(backend, server.name)]}
-                      isChecking={isHealthChecking}
-                      backend={backend}
-                    />
-                    {!server.disabled &&
-                      healthStatuses[mcpKey(backend, server.name)] ===
-                        'needsAuthentication' && (
-                        <McpSignInButton
-                          backend={backend}
-                          serverName={server.name}
-                          worktreePath={projectPath}
-                          serverId={serverId}
-                        />
-                      )}
-                    <span className="text-xs text-muted-foreground">
-                      {server.disabled
-                        ? 'disabled'
-                        : isAutoLoadedMcpBackend(backend)
-                          ? 'automatic'
-                          : server.scope}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
+                    {server.name}
+                  </Label>
+                  <HealthIndicator
+                    status={healthStatuses[mcpKey(backend, server.name)]}
+                    isChecking={isHealthChecking}
+                    backend={backend}
+                  />
+                  {!server.disabled &&
+                    healthStatuses[mcpKey(backend, server.name)] ===
+                      'needsAuthentication' && (
+                      <McpSignInButton
+                        backend={backend}
+                        serverName={server.name}
+                        worktreePath={projectPath}
+                        serverId={serverId}
+                      />
+                    )}
+                  <span className="text-xs text-muted-foreground">
+                    {server.disabled
+                      ? 'disabled'
+                      : isAutoLoadedMcpBackend(backend)
+                        ? 'automatic'
+                        : server.scope}
+                  </span>
+                </div>
+              ))}
+            </Fragment>
+          ))
         )}
       </SettingsSection>
     </div>

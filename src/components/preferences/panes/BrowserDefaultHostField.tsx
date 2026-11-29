@@ -70,7 +70,7 @@ export const BrowserDefaultHostField: FC<{
         <Input
           id="browser-default-host"
           aria-label="Default preview hostname"
-          className="w-full font-mono text-base sm:w-64 md:text-sm"
+          className="font-mono text-base md:text-sm"
           placeholder="localhost"
           value={localValue}
           onChange={event => setLocalValue(event.target.value)}

@@ -40,7 +40,6 @@ export function BackendCliSourceSelect({
       <SelectTrigger
         aria-label={`${backendName} source`}
         title={value === 'jean' ? managedHint : pathHint}
-        className="w-full sm:w-80"
       >
         <SelectValue />
       </SelectTrigger>

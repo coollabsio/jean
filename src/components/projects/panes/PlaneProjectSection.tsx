@@ -105,7 +105,7 @@ export function PlaneProjectSection({ projectId }: { projectId: string }) {
               }
               disabled={projectsLoading || updatePlane.isPending}
             >
-              <SelectTrigger className="flex-1">
+              <SelectTrigger>
                 <SelectValue placeholder="All projects" />
               </SelectTrigger>
               <SelectContent>

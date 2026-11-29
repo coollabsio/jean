@@ -5,11 +5,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { Separator } from '@/components/ui/separator'
 import { openExternal } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 
-/** Titled group of extension rows (plugins, MCP servers). */
+/** Titled group of extension rows (plugins, MCP servers); a settings card row. */
 export function ExtensionGroup({
   id,
   title,
@@ -20,17 +19,14 @@ export function ExtensionGroup({
   children: React.ReactNode
 }) {
   return (
-    <section aria-labelledby={id} className="min-w-0 space-y-1">
-      <div className="flex items-center gap-2 px-2">
-        <h4
-          id={id}
-          className="shrink-0 text-xs font-medium text-muted-foreground"
-        >
-          {title}
-        </h4>
-        <Separator className="flex-1" />
+    <section aria-labelledby={id} className="min-w-0">
+      <h4 id={id} className="text-xs font-medium text-muted-foreground">
+        {title}
+      </h4>
+      {/* Full-bleed rows inside the settings card, one divider between each. */}
+      <div className="-mx-5 -mb-4 mt-3 divide-y divide-border/70 border-t border-border/70 *:px-5 *:py-3">
+        {children}
       </div>
-      <div>{children}</div>
     </section>
   )
 }
@@ -60,7 +56,7 @@ export function ExtensionRow({
   const [open, setOpen] = useState(false)
   return (
     <Collapsible id={anchorId} open={open} onOpenChange={setOpen}>
-      <div className="flex min-h-10 min-w-0 max-w-full flex-col gap-2 rounded-md px-2 py-1.5 hover:bg-muted/40 sm:flex-row sm:items-center">
+      <div className="flex min-h-8 min-w-0 max-w-full flex-col gap-2 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <CollapsibleTrigger className="flex min-w-0 w-full flex-1 items-center gap-2 overflow-hidden text-left">
             <ChevronRight
@@ -86,7 +82,7 @@ export function ExtensionRow({
           </span>
         )}
       </div>
-      <CollapsibleContent className="space-y-3 pb-3 pl-7 pr-2">
+      <CollapsibleContent className="space-y-3 pt-2 pl-5.5">
         {children}
       </CollapsibleContent>
     </Collapsible>
@@ -102,7 +98,7 @@ export function ExtensionDetail({
   children: React.ReactNode
 }) {
   return (
-    <div className="space-y-2 border-t pt-3">
+    <div className="space-y-2">
       <div className="text-xs font-medium text-foreground/80">{title}</div>
       {children}
     </div>

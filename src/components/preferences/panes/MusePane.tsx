@@ -69,7 +69,7 @@ export function MusePane() {
     openCliLoginModal('muse', status.data?.path ?? 'muse', [], 'login')
 
   return (
-    <div className="w-full space-y-8">
+    <div className="w-full space-y-10">
       <SettingsSection
         title="CLI"
         anchorId="pref-muse-section-cli"
@@ -156,7 +156,7 @@ export function MusePane() {
           </p>
         )}
         {installed && !auth.isLoading && !auth.data?.authenticated && (
-          <>
+          <div className="space-y-2">
             <CliAuthProblem
               timedOut={!!auth.data?.timedOut}
               error={auth.data?.error}
@@ -168,7 +168,7 @@ export function MusePane() {
               Sign in runs <code>muse login</code>. Setting{' '}
               <code>META_API_KEY</code> also works.
             </p>
-          </>
+          </div>
         )}
       </SettingsSection>
 
@@ -183,10 +183,7 @@ export function MusePane() {
               patch.mutate({ selected_muse_model: value as MuseModel })
             }
           >
-            <SelectTrigger
-              aria-label="Default model"
-              className="w-full sm:w-80"
-            >
+            <SelectTrigger aria-label="Default model">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

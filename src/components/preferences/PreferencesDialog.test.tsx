@@ -253,7 +253,7 @@ describe('PreferencesDialog', () => {
       within(desktopHeaderActions).getByPlaceholderText('Search settings...')
     await user.type(desktopSearchInput, 'provider')
 
-    const headerActions = dialog.querySelector<HTMLElement>('header .ml-auto')
+    const headerActions = dialog.querySelector<HTMLElement>('header div.ml-auto')
     if (!headerActions) {
       throw new Error('Expected header actions to be rendered')
     }
@@ -339,9 +339,9 @@ describe('PreferencesDialog', () => {
       'data-active',
       'true'
     )
-    const breadcrumb = screen.getByRole('navigation', { name: 'breadcrumb' })
-    expect(breadcrumb).toHaveTextContent('SettingsBackends')
-    expect(within(breadcrumb).queryByRole('button')).toBeNull()
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Backends' })
+    ).toBeInTheDocument()
   })
 
   it('shows Web Access but hides Keybindings in the mobile pane selector', async () => {
@@ -394,6 +394,9 @@ describe('PreferencesDialog', () => {
       render(<PreferencesDialog />)
 
       const dialog = screen.getByRole('dialog')
+      await user.click(
+        within(dialog).getByRole('button', { name: 'Search settings' })
+      )
       const mobileSearchInput = dialog.querySelector<HTMLInputElement>(
         'div.md\\:hidden input[placeholder="Search settings..."]'
       )

@@ -73,7 +73,7 @@ export function DevinMcpRows() {
           </Button>
         }
       >
-        <div className="space-y-1 pt-1">
+        <div className="space-y-1">
           <p className="text-xs text-muted-foreground">{preset.description}</p>
           <p className="text-xs text-muted-foreground">
             This service is separate from the local Devin chat backend. Nothing

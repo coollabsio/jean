@@ -232,7 +232,7 @@ export const AgentBrowserRow: React.FC = () => {
         )
       }
     >
-      <div className="space-y-1 pt-1">
+      <div className="space-y-1">
         <div className="text-2xs text-muted-foreground">
           Applies to:{' '}
           <span className="text-foreground/70">

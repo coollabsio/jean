@@ -94,7 +94,7 @@ export const IntegrationsPane: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <SettingsSection
         title="Linear"
         anchorId="pref-integrations-section-linear"

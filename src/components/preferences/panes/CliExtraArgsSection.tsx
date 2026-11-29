@@ -73,7 +73,7 @@ export function CliExtraArgsSection({ backend }: { backend: CliBackend }) {
           <Input
             id={inputId}
             aria-label={`Extra ${backend} CLI arguments`}
-            className="w-full font-mono text-base sm:w-80 md:text-sm"
+            className="font-mono text-base md:text-sm"
             placeholder={backend === 'opencode' ? '--pure' : '--flag value'}
             spellCheck={false}
             autoCapitalize="off"

@@ -412,418 +412,403 @@ export const AppearancePane: React.FC = () => {
   )
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <SettingsSection title="Theme" anchorId="pref-appearance-section-theme">
-        <div className="space-y-4">
-          <InlineField
-            label="Color theme"
-            description="Choose your preferred color scheme"
+        <InlineField
+          label="Color theme"
+          description="Choose your preferred color scheme"
+        >
+          <Select
+            value={theme}
+            onValueChange={handleThemeChange}
+            disabled={patchPreferences.isPending}
           >
+            <SelectTrigger>
+              <SelectValue placeholder="Select theme" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="light">Light</SelectItem>
+              <SelectItem value="dark">Dark</SelectItem>
+              <SelectItem value="system">System</SelectItem>
+            </SelectContent>
+          </Select>
+        </InlineField>
+
+        <InlineField
+          layout="stacked"
+          label="Custom theme"
+          description="Preset, or imported Jean, VS Code or T3 Code theme, that recolours light and dark mode"
+        >
+          <div className="flex flex-wrap items-center gap-2">
             <Select
-              value={theme}
-              onValueChange={handleThemeChange}
-              disabled={patchPreferences.isPending}
+              value={clientPreferences.custom_theme ?? NO_CUSTOM_THEME}
+              onValueChange={handleCustomThemeSelect}
             >
               <SelectTrigger className="w-full sm:w-80">
-                <SelectValue placeholder="Select theme" />
+                <SelectValue placeholder="None" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="light">Light</SelectItem>
-                <SelectItem value="dark">Dark</SelectItem>
-                <SelectItem value="system">System</SelectItem>
+                <SelectItem value={NO_CUSTOM_THEME}>None</SelectItem>
+                {clientPreferences.custom_themes.map(custom => (
+                  <SelectItem key={custom.id} value={custom.id}>
+                    {custom.name}
+                  </SelectItem>
+                ))}
+                {availablePresets.length > 0 && (
+                  <>
+                    <SelectSeparator />
+                    <SelectGroup>
+                      <SelectLabel>Presets</SelectLabel>
+                      {availablePresets.map(preset => (
+                        <SelectItem
+                          key={preset.name}
+                          value={`${PRESET_PREFIX}${preset.name}`}
+                        >
+                          {preset.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </>
+                )}
               </SelectContent>
             </Select>
-          </InlineField>
-
-          <InlineField
-            label="Custom theme"
-            description="Preset, or imported Jean, VS Code or T3 Code theme, that recolours light and dark mode"
-          >
-            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-              <Select
-                value={clientPreferences.custom_theme ?? NO_CUSTOM_THEME}
-                onValueChange={handleCustomThemeSelect}
-              >
-                <SelectTrigger className="w-full sm:w-80">
-                  <SelectValue placeholder="None" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_CUSTOM_THEME}>None</SelectItem>
-                  {clientPreferences.custom_themes.map(custom => (
-                    <SelectItem key={custom.id} value={custom.id}>
-                      {custom.name}
-                    </SelectItem>
-                  ))}
-                  {availablePresets.length > 0 && (
-                    <>
-                      <SelectSeparator />
-                      <SelectGroup>
-                        <SelectLabel>Presets</SelectLabel>
-                        {availablePresets.map(preset => (
-                          <SelectItem
-                            key={preset.name}
-                            value={`${PRESET_PREFIX}${preset.name}`}
-                          >
-                            {preset.name}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </>
-                  )}
-                </SelectContent>
-              </Select>
-              <input
-                ref={themeFileInputRef}
-                type="file"
-                accept="application/json,.json,.jsonc,.textClipping"
-                multiple
-                className="hidden"
-                onChange={async e => {
-                  const files = [...(e.target.files ?? [])]
-                  e.target.value = ''
-                  if (files.length === 0) return
-                  handleCustomThemeImport(
-                    await Promise.all(
-                      files.map(async file => ({
-                        fileName: file.name,
-                        text:
-                          (isClippingFilename(file.name)
-                            ? readClipping(
-                                new Uint8Array(await file.arrayBuffer())
-                              )
-                            : undefined) ?? (await file.text()),
-                      }))
-                    )
+            <input
+              ref={themeFileInputRef}
+              type="file"
+              accept="application/json,.json,.jsonc,.textClipping"
+              multiple
+              className="hidden"
+              onChange={async e => {
+                const files = [...(e.target.files ?? [])]
+                e.target.value = ''
+                if (files.length === 0) return
+                handleCustomThemeImport(
+                  await Promise.all(
+                    files.map(async file => ({
+                      fileName: file.name,
+                      text:
+                        (isClippingFilename(file.name)
+                          ? readClipping(
+                              new Uint8Array(await file.arrayBuffer())
+                            )
+                          : undefined) ?? (await file.text()),
+                    }))
                   )
-                }}
-              />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => themeFileInputRef.current?.click()}
-              >
-                Import
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void handleCustomThemePaste()}
-              >
-                Paste
-              </Button>
-              {clientPreferences.custom_theme && (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void handleCustomThemeExport()}
-                  >
-                    Export
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleCustomThemeRemove}
-                  >
-                    Remove
-                  </Button>
-                </>
-              )}
-            </div>
-          </InlineField>
-
-          <InlineField
-            label="Syntax theme (dark)"
-            description="Highlighting theme for code in dark mode"
-          >
-            <Select
-              value={preferences?.syntax_theme_dark ?? 'vitesse-black'}
-              onValueChange={value =>
-                handleSyntaxThemeChange(
-                  'syntax_theme_dark',
-                  value as SyntaxTheme
                 )
-              }
-              disabled={patchPreferences.isPending}
+              }}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => themeFileInputRef.current?.click()}
             >
-              <SelectTrigger className="w-full sm:w-80">
-                <SelectValue placeholder="Select theme" />
-              </SelectTrigger>
-              <SelectContent>
-                {syntaxThemeDarkOptions.map(option => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </InlineField>
+              Import
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void handleCustomThemePaste()}
+            >
+              Paste
+            </Button>
+            {clientPreferences.custom_theme && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleCustomThemeExport()}
+                >
+                  Export
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleCustomThemeRemove}
+                >
+                  Remove
+                </Button>
+              </>
+            )}
+          </div>
+        </InlineField>
 
-          <InlineField
-            label="Syntax theme (light)"
-            description="Highlighting theme for code in light mode"
+        <InlineField
+          label="Syntax theme (dark)"
+          description="Highlighting theme for code in dark mode"
+        >
+          <Select
+            value={preferences?.syntax_theme_dark ?? 'vitesse-black'}
+            onValueChange={value =>
+              handleSyntaxThemeChange('syntax_theme_dark', value as SyntaxTheme)
+            }
+            disabled={patchPreferences.isPending}
           >
-            <Select
-              value={preferences?.syntax_theme_light ?? 'github-light'}
-              onValueChange={value =>
-                handleSyntaxThemeChange(
-                  'syntax_theme_light',
-                  value as SyntaxTheme
-                )
-              }
-              disabled={patchPreferences.isPending}
-            >
-              <SelectTrigger className="w-full sm:w-80">
-                <SelectValue placeholder="Select theme" />
-              </SelectTrigger>
-              <SelectContent>
-                {syntaxThemeLightOptions.map(option => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </InlineField>
+            <SelectTrigger>
+              <SelectValue placeholder="Select theme" />
+            </SelectTrigger>
+            <SelectContent>
+              {syntaxThemeDarkOptions.map(option => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InlineField>
 
-          {isClientMacOS && (
-            <InlineField
-              label="Window transparency"
-              description="Translucent window with desktop blur"
-              help="Uses significant GPU and can soften text on external monitors."
-            >
-              <Switch
-                aria-label="Window transparency"
-                checked={preferences?.window_vibrancy ?? false}
-                onCheckedChange={handleVibrancyChange}
-                disabled={patchPreferences.isPending || isVibrancyPending}
-              />
-            </InlineField>
-          )}
+        <InlineField
+          label="Syntax theme (light)"
+          description="Highlighting theme for code in light mode"
+        >
+          <Select
+            value={preferences?.syntax_theme_light ?? 'github-light'}
+            onValueChange={value =>
+              handleSyntaxThemeChange(
+                'syntax_theme_light',
+                value as SyntaxTheme
+              )
+            }
+            disabled={patchPreferences.isPending}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select theme" />
+            </SelectTrigger>
+            <SelectContent>
+              {syntaxThemeLightOptions.map(option => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InlineField>
 
+        {isClientMacOS && (
           <InlineField
-            label="Finished session animation"
-            description="Bell animation on the finished-sessions badge in the title bar"
+            label="Window transparency"
+            description="Translucent window with desktop blur"
+            help="Uses significant GPU and can soften text on external monitors."
           >
             <Switch
-              aria-label="Finished session animation"
-              checked={preferences?.finished_session_animation_enabled ?? true}
-              onCheckedChange={checked =>
-                patchPreferences.mutate({
-                  finished_session_animation_enabled: checked,
-                })
-              }
-              disabled={patchPreferences.isPending}
+              aria-label="Window transparency"
+              checked={preferences?.window_vibrancy ?? false}
+              onCheckedChange={handleVibrancyChange}
+              disabled={patchPreferences.isPending || isVibrancyPending}
             />
           </InlineField>
+        )}
 
-          <InlineField
-            label="Terminal background"
-            description="Pick a background color for the terminal panel"
+        <InlineField
+          label="Finished session animation"
+          description="Bell animation on the finished-sessions badge in the title bar"
+        >
+          <Switch
+            aria-label="Finished session animation"
+            checked={preferences?.finished_session_animation_enabled ?? true}
+            onCheckedChange={checked =>
+              patchPreferences.mutate({
+                finished_session_animation_enabled: checked,
+              })
+            }
+            disabled={patchPreferences.isPending}
+          />
+        </InlineField>
+
+        <InlineField
+          label="Terminal background"
+          description="Pick a background color for the terminal panel"
+        >
+          <Select
+            value={terminalMode}
+            onValueChange={value =>
+              handleTerminalBackgroundModeChange(
+                value as TerminalBackgroundMode
+              )
+            }
+            disabled={patchPreferences.isPending}
           >
-            <Select
-              value={terminalMode}
-              onValueChange={value =>
-                handleTerminalBackgroundModeChange(
-                  value as TerminalBackgroundMode
-                )
-              }
-              disabled={patchPreferences.isPending}
-            >
-              <SelectTrigger className="w-full sm:w-80">
-                <SelectValue placeholder="Select" />
-              </SelectTrigger>
-              <SelectContent>
-                {terminalBackgroundOptions.map(option => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </InlineField>
+            <SelectTrigger>
+              <SelectValue placeholder="Select" />
+            </SelectTrigger>
+            <SelectContent>
+              {terminalBackgroundOptions.map(option => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InlineField>
 
-          {terminalMode === 'custom' && (
-            <InlineField
-              label="Custom terminal color"
-              description="Choose any color you like for the terminal background"
-            >
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  value={
-                    isValidHex(customColorValue) ? customColorValue : '#101010'
-                  }
-                  onChange={e => handleCustomColorPick(e.target.value)}
-                  className="h-9 w-12 cursor-pointer rounded border"
-                  aria-label="Pick terminal background color"
-                />
-                <Input
-                  value={customColorValue}
-                  onChange={e => handleCustomColorText(e.target.value)}
-                  onBlur={handleCustomColorBlur}
-                  placeholder="#101010"
-                  className="w-40 font-mono"
-                  spellCheck={false}
-                />
-              </div>
-            </InlineField>
-          )}
-        </div>
+        {terminalMode === 'custom' && (
+          <InlineField
+            label="Custom terminal color"
+            description="Choose any color you like for the terminal background"
+          >
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={
+                  isValidHex(customColorValue) ? customColorValue : '#101010'
+                }
+                onChange={e => handleCustomColorPick(e.target.value)}
+                className="h-9 w-12 cursor-pointer rounded border"
+                aria-label="Pick terminal background color"
+              />
+              <Input
+                value={customColorValue}
+                onChange={e => handleCustomColorText(e.target.value)}
+                onBlur={handleCustomColorBlur}
+                placeholder="#101010"
+                className="font-mono"
+                spellCheck={false}
+              />
+            </div>
+          </InlineField>
+        )}
       </SettingsSection>
 
       <SettingsSection title="Fonts" anchorId="pref-appearance-section-fonts">
-        <div className="space-y-4">
-          <InlineField label="UI font" description="Font for interface text">
-            <Select
-              value={preferences?.ui_font ?? 'geist'}
-              onValueChange={value =>
-                handleFontChange('ui_font', value as UIFont)
-              }
-              disabled={patchPreferences.isPending}
-            >
-              <SelectTrigger className="w-full sm:w-80">
-                <SelectValue placeholder="Select font" />
-              </SelectTrigger>
-              <SelectContent>
-                {uiFontOptions.map(option => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </InlineField>
-
-          <InlineField label="Chat font" description="Font for chat messages">
-            <Select
-              value={preferences?.chat_font ?? 'jetbrains-mono'}
-              onValueChange={value =>
-                handleFontChange('chat_font', value as ChatFont)
-              }
-              disabled={patchPreferences.isPending}
-            >
-              <SelectTrigger className="w-full sm:w-80">
-                <SelectValue placeholder="Select font" />
-              </SelectTrigger>
-              <SelectContent>
-                {chatFontOptions.map(option => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </InlineField>
-
-          <InlineField
-            label="Font weight"
-            description="Text weight for UI and chat"
-            help="Light softens emphasis for long reading, especially in dark mode."
+        <InlineField label="UI font" description="Font for interface text">
+          <Select
+            value={preferences?.ui_font ?? 'geist'}
+            onValueChange={value =>
+              handleFontChange('ui_font', value as UIFont)
+            }
+            disabled={patchPreferences.isPending}
           >
-            <Select
-              value={preferences?.font_weight ?? FONT_WEIGHT_DEFAULT}
-              onValueChange={value =>
-                handleFontWeightChange(value as FontWeight)
-              }
-              disabled={patchPreferences.isPending}
-            >
-              <SelectTrigger className="w-full sm:w-80">
-                <SelectValue placeholder="Select weight" />
-              </SelectTrigger>
-              <SelectContent>
-                {fontWeightOptions.map(option => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </InlineField>
-        </div>
+            <SelectTrigger>
+              <SelectValue placeholder="Select font" />
+            </SelectTrigger>
+            <SelectContent>
+              {uiFontOptions.map(option => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InlineField>
+
+        <InlineField label="Chat font" description="Font for chat messages">
+          <Select
+            value={preferences?.chat_font ?? 'jetbrains-mono'}
+            onValueChange={value =>
+              handleFontChange('chat_font', value as ChatFont)
+            }
+            disabled={patchPreferences.isPending}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select font" />
+            </SelectTrigger>
+            <SelectContent>
+              {chatFontOptions.map(option => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InlineField>
+
+        <InlineField
+          label="Font weight"
+          description="Text weight for UI and chat"
+          help="Light softens emphasis for long reading, especially in dark mode."
+        >
+          <Select
+            value={preferences?.font_weight ?? FONT_WEIGHT_DEFAULT}
+            onValueChange={value => handleFontWeightChange(value as FontWeight)}
+            disabled={patchPreferences.isPending}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select weight" />
+            </SelectTrigger>
+            <SelectContent>
+              {fontWeightOptions.map(option => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InlineField>
       </SettingsSection>
 
       <SettingsSection
         title="Scaling"
         anchorId="pref-appearance-section-scaling"
       >
-        <div className="space-y-5">
-          <ScalingField
-            label="UI font scaling"
-            description="Increase or decrease the size of the interface font"
-          >
-            <Slider
-              ticks={uiFontScaleTicks}
-              value={preferences?.ui_font_size ?? FONT_SIZE_DEFAULT}
-              onValueChange={value =>
-                handleFontSizeChange('ui_font_size', value)
-              }
-              disabled={patchPreferences.isPending}
-            />
-          </ScalingField>
+        <ScalingField
+          label="UI font scaling"
+          description="Increase or decrease the size of the interface font"
+        >
+          <Slider
+            ticks={uiFontScaleTicks}
+            value={preferences?.ui_font_size ?? FONT_SIZE_DEFAULT}
+            onValueChange={value => handleFontSizeChange('ui_font_size', value)}
+            disabled={patchPreferences.isPending}
+          />
+        </ScalingField>
 
-          <ScalingField
-            label="Chat font scaling"
-            description="Increase or decrease the size of the chat font"
-          >
-            <Slider
-              ticks={chatFontScaleTicks}
-              value={preferences?.chat_font_size ?? FONT_SIZE_DEFAULT}
-              onValueChange={value =>
-                handleFontSizeChange('chat_font_size', value)
-              }
-              disabled={patchPreferences.isPending}
-            />
-          </ScalingField>
-
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="sync-zoom-levels"
-              checked={syncZoomLevels}
-              onCheckedChange={handleSyncZoomLevelsChange}
-            />
-            <Label
-              htmlFor="sync-zoom-levels"
-              className="cursor-pointer text-sm"
-            >
-              Sync desktop and mobile scaling
-            </Label>
-          </div>
-
-          <ScalingField
-            label="Desktop zoom level"
-            description="Interface size on this device only"
-          >
-            <Slider
-              ticks={zoomLevelTicks}
-              value={desktopZoomValue}
-              onValueChange={setLocalDesktopZoom}
-              onValueCommit={value => handleZoomCommit('desktop', value)}
-            />
-            <p className="text-xs text-muted-foreground">
-              You can change the zoom level with {modKey} +/- and reset to the
-              default zoom with {modKey}+0. On external monitors, prefer 100%
-              for the sharpest text; non-100% zoom can look soft on 1× displays.
-            </p>
-          </ScalingField>
-
-          <ScalingField
-            label="Mobile zoom level"
-            description={
-              syncZoomLevels
-                ? 'Synced with the desktop zoom level'
-                : 'Adjust the interface size on this device (not shared with remote clients)'
+        <ScalingField
+          label="Chat font scaling"
+          description="Increase or decrease the size of the chat font"
+        >
+          <Slider
+            ticks={chatFontScaleTicks}
+            value={preferences?.chat_font_size ?? FONT_SIZE_DEFAULT}
+            onValueChange={value =>
+              handleFontSizeChange('chat_font_size', value)
             }
-          >
-            <Slider
-              ticks={zoomLevelTicks}
-              value={mobileZoomValue}
-              onValueChange={setLocalMobileZoom}
-              onValueCommit={value => handleZoomCommit('mobile', value)}
-              disabled={syncZoomLevels}
-            />
-          </ScalingField>
+            disabled={patchPreferences.isPending}
+          />
+        </ScalingField>
+
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="sync-zoom-levels"
+            checked={syncZoomLevels}
+            onCheckedChange={handleSyncZoomLevelsChange}
+          />
+          <Label htmlFor="sync-zoom-levels" className="cursor-pointer text-sm">
+            Sync desktop and mobile scaling
+          </Label>
         </div>
+
+        <ScalingField
+          label="Desktop zoom level"
+          description="Interface size on this device only"
+        >
+          <Slider
+            ticks={zoomLevelTicks}
+            value={desktopZoomValue}
+            onValueChange={setLocalDesktopZoom}
+            onValueCommit={value => handleZoomCommit('desktop', value)}
+          />
+          <p className="text-xs text-muted-foreground">
+            You can change the zoom level with {modKey} +/- and reset to the
+            default zoom with {modKey}+0. On external monitors, prefer 100% for
+            the sharpest text; non-100% zoom can look soft on 1× displays.
+          </p>
+        </ScalingField>
+
+        <ScalingField
+          label="Mobile zoom level"
+          description={
+            syncZoomLevels
+              ? 'Synced with the desktop zoom level'
+              : 'Adjust the interface size on this device (not shared with remote clients)'
+          }
+        >
+          <Slider
+            ticks={zoomLevelTicks}
+            value={mobileZoomValue}
+            onValueChange={setLocalMobileZoom}
+            onValueCommit={value => handleZoomCommit('mobile', value)}
+            disabled={syncZoomLevels}
+          />
+        </ScalingField>
       </SettingsSection>
     </div>
   )

@@ -63,7 +63,7 @@ describe('OpinionatedPane', () => {
     await screen.findByRole('button', { name: /Superpowers/i })
 
     const superpowersLabel = screen.getByText('Superpowers')
-    const superpowersRow = superpowersLabel.closest('.rounded-md')
+    const superpowersRow = superpowersLabel.closest('.min-h-8')
     if (!superpowersRow) throw new Error('Expected Superpowers row')
     const superpowersUninstall = within(
       superpowersRow as HTMLElement
@@ -87,7 +87,7 @@ describe('OpinionatedPane', () => {
     )
 
     await screen.findByRole('button', { name: /Superpowers/i })
-    const row = screen.getByText('Superpowers').closest('.rounded-md')
+    const row = screen.getByText('Superpowers').closest('.min-h-8')
     if (!row) throw new Error('Expected Superpowers row')
     await user.click(
       within(row as HTMLElement).getByRole('button', { name: /Uninstall/i })
@@ -144,7 +144,7 @@ describe('OpinionatedPane', () => {
     render(<OpinionatedPane />)
 
     const pstackLabel = await screen.findByText('pstack')
-    const pstackCard = pstackLabel.closest('.rounded-md')?.parentElement
+    const pstackCard = pstackLabel.closest('.min-h-8')?.parentElement
     if (!pstackCard) throw new Error('Expected pstack card')
 
     await userEvent.click(pstackLabel)
@@ -170,7 +170,7 @@ describe('OpinionatedPane', () => {
     render(<OpinionatedPane />)
 
     const tstackLabel = await screen.findByText('tstack')
-    const tstackCard = tstackLabel.closest('.rounded-md')?.parentElement
+    const tstackCard = tstackLabel.closest('.min-h-8')?.parentElement
     if (!tstackCard) throw new Error('Expected tstack card')
 
     await userEvent.click(tstackLabel)
@@ -196,7 +196,7 @@ describe('OpinionatedPane', () => {
     render(<OpinionatedPane />)
 
     const label = await screen.findByText('Security Audit')
-    const card = label.closest('.rounded-md')?.parentElement
+    const card = label.closest('.min-h-8')?.parentElement
     if (!card) throw new Error('Expected Security Audit card')
 
     await userEvent.click(label)
@@ -224,7 +224,7 @@ describe('OpinionatedPane', () => {
     await screen.findByRole('button', { name: /Superpowers/i })
 
     const superpowersLabel = screen.getByText('Superpowers')
-    const superpowersRow = superpowersLabel.closest('.rounded-md')
+    const superpowersRow = superpowersLabel.closest('.min-h-8')
     if (!superpowersRow) throw new Error('Expected Superpowers row')
 
     await userEvent.click(
@@ -249,7 +249,7 @@ describe('OpinionatedPane', () => {
     await screen.findByRole('button', { name: /Caveman/i })
 
     const cavemanLabel = screen.getByText('Caveman')
-    const cavemanHeader = cavemanLabel.closest('.rounded-md')
+    const cavemanHeader = cavemanLabel.closest('.min-h-8')
     if (!cavemanHeader) throw new Error('Expected Caveman card header')
 
     expect(
@@ -282,7 +282,7 @@ describe('OpinionatedPane', () => {
     render(<OpinionatedPane />)
 
     const pstackLabel = await screen.findByText('pstack')
-    const pstackHeader = pstackLabel.closest('.rounded-md')
+    const pstackHeader = pstackLabel.closest('.min-h-8')
     if (!pstackHeader) throw new Error('Expected pstack card header')
 
     await within(pstackHeader as HTMLElement).findByText('Partial')
@@ -345,8 +345,8 @@ describe('OpinionatedPane', () => {
 
     const superpowersLabel = await screen.findByText('Superpowers')
     const tstackLabel = screen.getByText('tstack')
-    const superpowersHeader = superpowersLabel.closest('.rounded-md')
-    const tstackHeader = tstackLabel.closest('.rounded-md')
+    const superpowersHeader = superpowersLabel.closest('.min-h-8')
+    const tstackHeader = tstackLabel.closest('.min-h-8')
     if (!superpowersHeader || !tstackHeader) {
       throw new Error('Expected plugin rows')
     }
@@ -409,7 +409,7 @@ describe('OpinionatedPane', () => {
     render(<OpinionatedPane />)
 
     const rtkLabel = await screen.findByText('RTK')
-    const rtkCard = rtkLabel.closest('.rounded-md')
+    const rtkCard = rtkLabel.closest('.min-h-8')
     if (!rtkCard) throw new Error('Expected RTK card')
 
     expect(

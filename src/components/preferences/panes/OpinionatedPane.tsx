@@ -20,7 +20,12 @@ import { copyToClipboard } from '@/lib/clipboard'
 import { isNewerVersion } from '@/lib/version-utils'
 import { toast } from 'sonner'
 import { SettingsSection } from '../SettingsSection'
-import { ExtensionGroup, ExtensionLink, ExtensionRow } from '../ExtensionRow'
+import {
+  ExtensionDetail,
+  ExtensionGroup,
+  ExtensionLink,
+  ExtensionRow,
+} from '../ExtensionRow'
 
 interface UsageStep {
   label?: string
@@ -498,7 +503,7 @@ function PluginCard({
         )
       }
     >
-      <div className="pt-1 space-y-1">
+      <div className="space-y-1">
         <div className="text-2xs text-muted-foreground">
           Applies to:{' '}
           <span className="text-foreground/70">
@@ -517,10 +522,7 @@ function PluginCard({
       </div>
 
       {plugin.scope === 'ai-backends' && status?.backends && (
-        <div className="border-t pt-3 space-y-2">
-          <div className="text-xs font-medium text-foreground/80">
-            Backend status
-          </div>
+        <ExtensionDetail title="Backend status">
           <div className="grid gap-1.5">
             {status.backends.map(backend => (
               <div
@@ -537,14 +539,11 @@ function PluginCard({
               </div>
             ))}
           </div>
-        </div>
+        </ExtensionDetail>
       )}
 
       {plugin.usage.length > 0 && (
-        <div className="border-t pt-3 space-y-2">
-          <div className="text-xs font-medium text-foreground/80">
-            How to use
-          </div>
+        <ExtensionDetail title="How to use">
           <ul className="space-y-1.5">
             {plugin.usage.map(step => (
               <li
@@ -559,7 +558,7 @@ function PluginCard({
               </li>
             ))}
           </ul>
-        </div>
+        </ExtensionDetail>
       )}
     </ExtensionRow>
   )
@@ -628,29 +627,27 @@ export const OpinionatedPane: React.FC = () => {
   })).filter(section => section.plugins.length > 0)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <SettingsSection
         title="Recommended Plugins"
         description="Curated tools that enhance your development workflow across Jean AI backends."
         anchorId="pref-opinionated-section-recommended-plugins"
       >
-        <div className="space-y-4">
-          {sections.map(section => (
-            <ExtensionGroup
-              key={section.scope}
-              id={`opinionated-plugins-${section.scope}`}
-              title={section.title}
-            >
-              {section.plugins.map(plugin => (
-                <PluginCard
-                  key={plugin.id}
-                  plugin={plugin}
-                  onInstalledChange={handleInstalledChange}
-                />
-              ))}
-            </ExtensionGroup>
-          ))}
-        </div>
+        {sections.map(section => (
+          <ExtensionGroup
+            key={section.scope}
+            id={`opinionated-plugins-${section.scope}`}
+            title={section.title}
+          >
+            {section.plugins.map(plugin => (
+              <PluginCard
+                key={plugin.id}
+                plugin={plugin}
+                onInstalledChange={handleInstalledChange}
+              />
+            ))}
+          </ExtensionGroup>
+        ))}
       </SettingsSection>
     </div>
   )

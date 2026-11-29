@@ -362,7 +362,7 @@ function AutoFixProviderSelect({
       }
       disabled={disabled}
     >
-      <SelectTrigger aria-label={`Choose ${label} provider`} className="w-full">
+      <SelectTrigger aria-label={`Choose ${label} provider`}>
         <SelectValue placeholder="Anthropic" />
       </SelectTrigger>
       <SelectContent>
@@ -716,7 +716,7 @@ export function AutoFixPane({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <SettingsSection
         title={
           <span className="inline-flex items-center gap-2">
@@ -755,7 +755,6 @@ export function AutoFixPane({ projectId }: { projectId: string }) {
               onChange={event =>
                 setNumber('interval_minutes', event.target.value)
               }
-              className="w-24"
             />
             <span className="text-sm text-muted-foreground">minutes</span>
           </div>
@@ -767,7 +766,6 @@ export function AutoFixPane({ projectId }: { projectId: string }) {
             min={1}
             value={settings.issue_limit}
             onChange={event => setNumber('issue_limit', event.target.value)}
-            className="w-24"
           />
         </InlineField>
         <InlineField
@@ -782,7 +780,6 @@ export function AutoFixPane({ projectId }: { projectId: string }) {
             onChange={event =>
               setNumber('max_parallel_worktrees', event.target.value)
             }
-            className="w-24"
           />
         </InlineField>
         <InlineField
@@ -790,7 +787,7 @@ export function AutoFixPane({ projectId }: { projectId: string }) {
           description="Blank includes all open issues"
           help="When set, Mr. Robot starts from issues with any of these labels. Exclusions apply afterwards."
         >
-          <div className="min-w-0 flex-1">
+          <div className="w-full min-w-0 sm:w-56">
             <GitHubLabelMultiSelect
               label="Included GitHub labels"
               labels={githubLabels}
@@ -807,7 +804,7 @@ export function AutoFixPane({ projectId }: { projectId: string }) {
           label="Excluded GitHub labels"
           description="Issues with any of these labels are skipped"
         >
-          <div className="min-w-0 flex-1">
+          <div className="w-full min-w-0 sm:w-56">
             <GitHubLabelMultiSelect
               label="Excluded GitHub labels"
               labels={githubLabels}
@@ -840,7 +837,7 @@ export function AutoFixPane({ projectId }: { projectId: string }) {
                 value={String(settings.active_hours_start ?? 20)}
                 onValueChange={value => setHour('active_hours_start', value)}
               >
-                <SelectTrigger aria-label="From" className="flex-1">
+                <SelectTrigger aria-label="From" className="sm:w-28!">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -856,7 +853,7 @@ export function AutoFixPane({ projectId }: { projectId: string }) {
                 value={String(settings.active_hours_end ?? 8)}
                 onValueChange={value => setHour('active_hours_end', value)}
               >
-                <SelectTrigger aria-label="To" className="flex-1">
+                <SelectTrigger aria-label="To" className="sm:w-28!">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -882,7 +879,7 @@ export function AutoFixPane({ projectId }: { projectId: string }) {
               label="Provider"
               description="Claude custom CLI profile"
             >
-              <div className="min-w-0 flex-1">
+              <div className="w-full min-w-0 sm:w-56">
                 <AutoFixProviderSelect
                   label="planning"
                   provider={settings.planning_provider}
@@ -910,7 +907,7 @@ export function AutoFixPane({ projectId }: { projectId: string }) {
             </InlineField>
           )}
         <InlineField label="Backend + model">
-          <div className="min-w-0 flex-1">
+          <div className="w-full min-w-0 sm:w-56">
             <AutoFixBackendModelPicker
               label="planning"
               backend={settings.planning_backend}
@@ -948,7 +945,7 @@ export function AutoFixPane({ projectId }: { projectId: string }) {
         </InlineField>
         {settings.yolo_backend === 'claude' && customCliProfiles.length > 0 && (
           <InlineField label="Provider" description="Claude custom CLI profile">
-            <div className="min-w-0 flex-1">
+            <div className="w-full min-w-0 sm:w-56">
               <AutoFixProviderSelect
                 label="Full access"
                 provider={settings.yolo_provider}
@@ -976,7 +973,7 @@ export function AutoFixPane({ projectId }: { projectId: string }) {
           </InlineField>
         )}
         <InlineField label="Backend + model">
-          <div className="min-w-0 flex-1">
+          <div className="w-full min-w-0 sm:w-56">
             <AutoFixBackendModelPicker
               label="Full access"
               backend={settings.yolo_backend}

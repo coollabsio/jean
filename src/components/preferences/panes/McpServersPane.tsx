@@ -3,7 +3,7 @@ import {
   EDITABLE_MCP_BACKENDS,
 } from '@/components/mcp/AddMcpEndpoint'
 import { RemoveMcpServerButton } from '@/components/mcp/RemoveMcpServerButton'
-import React, { useEffect, useMemo } from 'react'
+import React, { Fragment, useEffect, useMemo } from 'react'
 import {
   CheckCircle,
   Loader2,
@@ -12,7 +12,6 @@ import {
 } from '@/components/icons/reicon'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Tooltip,
@@ -243,7 +242,7 @@ export const McpServersPane: React.FC = () => {
   const showSectionHeaders = backendsWithServers.length > 1
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <SettingsSection
         title="Add MCP Server"
         description="Paste an endpoint to add it across your harnesses."
@@ -261,97 +260,92 @@ export const McpServersPane: React.FC = () => {
         anchorId="pref-mcp-section-default-servers"
       >
         {isLoading ? (
-          <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
             Loading MCP servers...
           </div>
         ) : !mcpServers || mcpServers.length === 0 ? (
-          <div className="py-4 text-sm text-muted-foreground">
+          <div className="text-sm text-muted-foreground">
             No MCP servers found across installed backends.
           </div>
         ) : (
-          <div className="space-y-4">
-            {backendsWithServers.map(backend => (
-              <div key={backend} className="space-y-0.5">
-                {showSectionHeaders && (
-                  <div className="flex items-center gap-2 pt-1">
-                    <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                      <BackendLabel backend={backend} />
-                    </span>
-                    <Separator className="flex-1" />
-                  </div>
-                )}
-                {(grouped[backend] ?? []).map(server => (
-                  <div
-                    key={`${backend}-${server.name}`}
+          backendsWithServers.map(backend => (
+            <Fragment key={backend}>
+              {showSectionHeaders && (
+                <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  <BackendLabel backend={backend} />
+                </div>
+              )}
+              {(grouped[backend] ?? []).map(server => (
+                <div
+                  key={`${backend}-${server.name}`}
+                  className={cn(
+                    'flex flex-wrap items-center gap-3',
+                    server.disabled && 'opacity-50'
+                  )}
+                >
+                  <Checkbox
+                    id={`mcp-${backend}-${server.name}`}
+                    checked={
+                      !server.disabled &&
+                      (isAutoLoadedMcpBackend(backend) ||
+                        enabledServersSet.has(mcpKey(backend, server.name)))
+                    }
+                    onCheckedChange={() => handleToggle(backend, server.name)}
+                    disabled={
+                      server.disabled || isAutoLoadedMcpBackend(backend)
+                    }
+                  />
+                  <Label
+                    htmlFor={`mcp-${backend}-${server.name}`}
                     className={cn(
-                      'flex flex-wrap items-center gap-3 py-1',
-                      server.disabled && 'opacity-50'
+                      'min-w-0 flex-1 break-words text-sm font-medium',
+                      server.disabled ? 'cursor-default' : 'cursor-pointer'
                     )}
                   >
-                    <Checkbox
-                      id={`mcp-${backend}-${server.name}`}
-                      checked={
-                        !server.disabled &&
-                        (isAutoLoadedMcpBackend(backend) ||
-                          enabledServersSet.has(mcpKey(backend, server.name)))
-                      }
-                      onCheckedChange={() => handleToggle(backend, server.name)}
-                      disabled={
-                        server.disabled || isAutoLoadedMcpBackend(backend)
-                      }
-                    />
-                    <Label
-                      htmlFor={`mcp-${backend}-${server.name}`}
-                      className={cn(
-                        'min-w-0 flex-1 break-words text-sm font-medium',
-                        server.disabled ? 'cursor-default' : 'cursor-pointer'
-                      )}
-                    >
-                      {server.name}
-                    </Label>
-                    {jeanMcpMode(server.name, server.config) && (
-                      <Badge variant="subtle" className="text-2xs uppercase">
-                        {jeanMcpMode(server.name, server.config)}
-                      </Badge>
+                    {server.name}
+                  </Label>
+                  {jeanMcpMode(server.name, server.config) && (
+                    <Badge variant="subtle" className="text-2xs uppercase">
+                      {jeanMcpMode(server.name, server.config)}
+                    </Badge>
+                  )}
+                  <HealthIndicator
+                    status={healthStatuses[mcpKey(backend, server.name)]}
+                    isChecking={isHealthChecking}
+                    backend={backend}
+                  />
+                  {!server.disabled &&
+                    healthStatuses[mcpKey(backend, server.name)] ===
+                      'needsAuthentication' && (
+                      <McpSignInButton
+                        backend={backend}
+                        serverName={server.name}
+                        worktreePath={activeWorktreePath}
+                        serverId={serverId}
+                      />
                     )}
-                    <HealthIndicator
-                      status={healthStatuses[mcpKey(backend, server.name)]}
-                      isChecking={isHealthChecking}
-                      backend={backend}
-                    />
-                    {!server.disabled &&
-                      healthStatuses[mcpKey(backend, server.name)] ===
-                        'needsAuthentication' && (
-                        <McpSignInButton
-                          backend={backend}
-                          serverName={server.name}
-                          worktreePath={activeWorktreePath}
-                          serverId={serverId}
-                        />
-                      )}
-                    <span className="text-xs text-muted-foreground">
-                      {server.disabled
-                        ? 'disabled'
-                        : isAutoLoadedMcpBackend(backend)
-                          ? 'automatic'
-                          : server.scope}
-                    </span>
-                    {server.scope === 'user' &&
-                      EDITABLE_MCP_BACKENDS.has(backend) &&
-                      !jeanMcpMode(server.name, server.config) && (
-                        <RemoveMcpServerButton
-                          backend={backend}
-                          serverName={server.name}
-                          serverId={serverId}
-                          onRemoved={checkHealth}
-                        />
-                      )}
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
+                  <span className="text-xs text-muted-foreground">
+                    {server.disabled
+                      ? 'disabled'
+                      : isAutoLoadedMcpBackend(backend)
+                        ? 'automatic'
+                        : server.scope}
+                  </span>
+                  {server.scope === 'user' &&
+                    EDITABLE_MCP_BACKENDS.has(backend) &&
+                    !jeanMcpMode(server.name, server.config) && (
+                      <RemoveMcpServerButton
+                        backend={backend}
+                        serverName={server.name}
+                        serverId={serverId}
+                        onRemoved={checkHealth}
+                      />
+                    )}
+                </div>
+              ))}
+            </Fragment>
+          ))
         )}
       </SettingsSection>
       <SettingsSection
@@ -359,15 +353,13 @@ export const McpServersPane: React.FC = () => {
         description="MCP servers that Jean manages or recommends for its AI backends."
         anchorId="pref-mcp-section-recommended"
       >
-        <div className="space-y-4">
-          <ExtensionGroup id="mcp-servers-managed" title="Managed by Jean">
-            <JeanMcpRow mcpServers={mcpServers ?? []} />
-            <AgentBrowserRow />
-          </ExtensionGroup>
-          <ExtensionGroup id="mcp-servers-manual" title="Manual setup">
-            <DevinMcpRows />
-          </ExtensionGroup>
-        </div>
+        <ExtensionGroup id="mcp-servers-managed" title="Managed by Jean">
+          <JeanMcpRow mcpServers={mcpServers ?? []} />
+          <AgentBrowserRow />
+        </ExtensionGroup>
+        <ExtensionGroup id="mcp-servers-manual" title="Manual setup">
+          <DevinMcpRows />
+        </ExtensionGroup>
       </SettingsSection>
     </div>
   )

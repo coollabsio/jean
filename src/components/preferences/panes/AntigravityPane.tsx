@@ -79,7 +79,7 @@ export function AntigravityPane() {
   const modelOptions = models.data ?? FALLBACK_MODELS
 
   return (
-    <div className="w-full space-y-8">
+    <div className="w-full space-y-10">
       <SettingsSection
         title="CLI"
         anchorId="pref-antigravity-section-cli"
@@ -104,6 +104,7 @@ export function AntigravityPane() {
           />
         </InlineField>
         <InlineField
+          layout="stacked"
           label={installed ? 'Version' : 'Status'}
           description={
             source === 'jean'
@@ -202,10 +203,7 @@ export function AntigravityPane() {
               })
             }
           >
-            <SelectTrigger
-              aria-label="Default model"
-              className="w-full sm:w-80"
-            >
+            <SelectTrigger aria-label="Default model">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

@@ -238,7 +238,7 @@ export function GeneralPane({
 
   return (
     <>
-      <div className="space-y-8">
+      <div className="space-y-10">
         <SettingsSection title="Project">
           <InlineField
             label="Name"
@@ -251,7 +251,7 @@ export function GeneralPane({
               onChange={e => setLocalName(e.target.value)}
               onBlur={handleCommitName}
               onKeyDown={blurOnEnter}
-              className="min-w-0 flex-1 text-base md:text-sm"
+              className="text-base md:text-sm"
             />
           </InlineField>
 
@@ -320,7 +320,7 @@ export function GeneralPane({
             description="New worktrees start from this branch"
           >
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
                 {branchesLoading ? (
                   <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -415,6 +415,7 @@ export function GeneralPane({
             label="Worktrees Location"
             description="Where new worktrees are created"
             htmlFor="project-worktrees-dir"
+            layout="stacked"
           >
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <Input
@@ -467,10 +468,7 @@ export function GeneralPane({
               value={project?.default_backend ?? 'global-default'}
               onValueChange={handleBackendChange}
             >
-              <SelectTrigger
-                id="project-default-backend"
-                className="w-full min-w-0 flex-1"
-              >
+              <SelectTrigger id="project-default-backend">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -512,10 +510,7 @@ export function GeneralPane({
                 value={project?.default_provider ?? 'global-default'}
                 onValueChange={handleProviderChange}
               >
-                <SelectTrigger
-                  id="project-default-provider"
-                  className="w-full min-w-0 flex-1"
-                >
+                <SelectTrigger id="project-default-provider">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

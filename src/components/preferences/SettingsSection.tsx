@@ -18,6 +18,10 @@ export interface SettingsSectionProps {
   children: React.ReactNode
 }
 
+/** The card pads and divides its direct children, so each child is one row. */
+const CARD_CLASS =
+  'min-w-0 divide-y divide-border/70 overflow-hidden rounded-xl border border-border/70 bg-card *:px-5 *:py-4 [&>*:empty]:hidden'
+
 export const SettingsSection: React.FC<SettingsSectionProps> = ({
   title,
   description,
@@ -29,9 +33,9 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
 }) => {
   const [open, setOpen] = useState(defaultOpen)
   const header = (
-    <div>
+    <div className="space-y-1 px-1">
       <div className="flex flex-wrap items-center gap-3">
-        <h3 className="text-base font-semibold tracking-tight text-foreground">
+        <h3 className="text-sm font-medium text-foreground">
           {collapsible ? (
             <CollapsibleTrigger className="inline-flex items-center gap-1.5 text-left">
               <ChevronRight
@@ -53,17 +57,17 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
         )}
       </div>
       {description && (
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+        <p className="text-xs text-muted-foreground">{description}</p>
       )}
     </div>
   )
-  const body = <div className="min-w-0 space-y-4">{children}</div>
+  const card = <div className={CARD_CLASS}>{children}</div>
 
   if (!collapsible) {
     return (
-      <section id={anchorId} className="min-w-0 space-y-4 not-first:border-t not-first:border-border/60 not-first:pt-6">
+      <section id={anchorId} className="min-w-0 space-y-3">
         {header}
-        {body}
+        {card}
       </section>
     )
   }
@@ -73,12 +77,12 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
       id={anchorId}
       open={open}
       onOpenChange={setOpen}
-      className="min-w-0 space-y-4 not-first:border-t not-first:border-border/60 not-first:pt-6"
+      className="min-w-0 space-y-3"
     >
       {header}
       {/* Mounted while closed so Settings search can find and open it. */}
       <CollapsibleContent forceMount hidden={!open}>
-        {body}
+        {card}
       </CollapsibleContent>
     </Collapsible>
   )

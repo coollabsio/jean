@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils'
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import {
   Settings,
@@ -14,15 +15,9 @@ import {
   Terminal,
   Server,
   Cpu,
+  Search,
   type LucideIcon,
 } from '@/components/icons/reicon'
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { ModalCloseButton } from '@/components/ui/modal-close-button'
 import {
@@ -201,6 +196,8 @@ export function PreferencesDialog() {
   const searchInputRef = useRef<HTMLInputElement>(null)
   const searchContainerRef = useRef<HTMLDivElement>(null)
   const mobileSearchContainerRef = useRef<HTMLDivElement>(null)
+  const mobileSearchInputRef = useRef<HTMLInputElement>(null)
+  const [mobileSearchShown, setMobileSearchShown] = useState(false)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const remoteConnections = useRemoteConnections()
   const serverSnapshots = useServerConnectionSnapshots()
@@ -678,41 +675,84 @@ export function PreferencesDialog() {
             <main className="flex flex-1 flex-col overflow-hidden">
               <header className="flex h-14 shrink-0 items-center gap-2">
                 <div className="flex flex-1 items-center gap-2 px-4">
-                  {/* Mobile pane selector */}
-                  <Select
-                    value={navigationIdForPane(activePane)}
-                    onValueChange={v =>
-                      handleNavigationSelect(v as NavigationId)
-                    }
-                  >
-                    <SelectTrigger className="md:hidden w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {mobileNavigationItems.map(item => (
-                        <SelectItem key={item.id} value={item.id}>
-                          {item.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <ModalCloseButton
-                    size="lg"
-                    className="md:hidden"
-                    onClick={() => handleOpenChange(false)}
-                  />
-                  <Breadcrumb className="hidden md:block">
-                    <BreadcrumbList>
-                      <BreadcrumbItem>Settings</BreadcrumbItem>
-                      <BreadcrumbSeparator />
-                      <BreadcrumbItem>
-                        <BreadcrumbPage>
-                          {navigationName(activePane)}
-                        </BreadcrumbPage>
-                      </BreadcrumbItem>
-                    </BreadcrumbList>
-                  </Breadcrumb>
-
+                  {/* Mobile: the pane menu is the page title; search replaces it when open */}
+                  {mobileSearchShown ? (
+                    <>
+                      <div className="min-w-0 flex-1 md:hidden">
+                        <PreferencesSearchBar
+                          variant="mobile"
+                          searchValue={searchValue}
+                          onSearchValueChange={setSearchValue}
+                          searchOpen={searchOpen}
+                          onSearchOpenChange={setSearchOpen}
+                          selectedId={effectiveSearchSelection}
+                          onSelectedIdChange={setSearchSelection}
+                          isSearching={isSearching}
+                          searchResults={searchResults}
+                          groupedResults={groupedResults}
+                          paneIconMap={paneIconMap}
+                          onResultSelect={entry => {
+                            handleSearchResultSelect(entry)
+                            setMobileSearchShown(false)
+                          }}
+                          inputRef={mobileSearchInputRef}
+                          containerRef={mobileSearchContainerRef}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        className="shrink-0 px-1 text-sm text-muted-foreground md:hidden"
+                        onClick={() => {
+                          setSearchValue('')
+                          setSearchOpen(false)
+                          setMobileSearchShown(false)
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <Select
+                        value={navigationIdForPane(activePane)}
+                        onValueChange={v =>
+                          handleNavigationSelect(v as NavigationId)
+                        }
+                      >
+                        <SelectTrigger
+                          aria-label="Settings page"
+                          className="md:hidden h-9 w-auto min-w-0 gap-1.5 border-0 bg-transparent px-1 text-lg font-medium shadow-none dark:bg-transparent"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {mobileNavigationItems.map(item => (
+                            <SelectItem key={item.id} value={item.id}>
+                              {item.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <button
+                        type="button"
+                        aria-label="Search settings"
+                        className="ml-auto inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
+                        onClick={() => {
+                          setMobileSearchShown(true)
+                          requestAnimationFrame(() =>
+                            mobileSearchInputRef.current?.focus()
+                          )
+                        }}
+                      >
+                        <Search className="size-4" />
+                      </button>
+                      <ModalCloseButton
+                        size="lg"
+                        className="md:hidden"
+                        onClick={() => handleOpenChange(false)}
+                      />
+                    </>
+                  )}
                   <div className="ml-auto hidden md:flex items-center gap-2">
                     <ModalCloseButton
                       className="relative z-10 shrink-0"
@@ -724,99 +764,104 @@ export function PreferencesDialog() {
 
               <div
                 ref={scrollContainerRef}
-                className="flex min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-4 py-6 sm:px-8 lg:px-12 lg:py-10 min-h-0 [&>div[id^=pref-pane]]:mx-auto [&>div[id^=pref-pane]]:w-full [&>div[id^=pref-pane]]:max-w-4xl"
+                className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 sm:px-8"
               >
-                <PreferencesSearchBar
-                  variant="mobile"
-                  searchValue={searchValue}
-                  onSearchValueChange={setSearchValue}
-                  searchOpen={searchOpen}
-                  onSearchOpenChange={setSearchOpen}
-                  selectedId={effectiveSearchSelection}
-                  onSelectedIdChange={setSearchSelection}
-                  isSearching={isSearching}
-                  searchResults={searchResults}
-                  groupedResults={groupedResults}
-                  paneIconMap={paneIconMap}
-                  onResultSelect={handleSearchResultSelect}
-                  containerRef={mobileSearchContainerRef}
-                />
+                <div
+                  className={cn(
+                    'mx-auto flex w-full flex-col gap-8 pt-2 pb-10 md:gap-10 md:py-10',
+                    activePane === 'magic-prompts'
+                      ? 'max-w-[1200px]'
+                      : 'max-w-[760px]'
+                  )}
+                >
+                  <h1 className="hidden text-[30px] leading-9 font-medium tracking-tight text-foreground md:block">
+                    {navigationName(activePane)}
+                  </h1>
 
-                {activePane === 'general' && (
-                  <div id="pref-pane-general" className="min-w-0 max-w-full">
-                    <GeneralPane />
-                  </div>
-                )}
-                {isBackendPane(activePane) && (
-                  <div id="pref-pane-backends" className="min-w-0 max-w-full">
-                    <BackendsPane
-                      backend={activePane}
-                      onBackendChange={handlePaneSelect}
-                    />
-                  </div>
-                )}
-                {activePane === 'appearance' && (
-                  <div id="pref-pane-appearance" className="min-w-0 max-w-full">
-                    <AppearancePane />
-                  </div>
-                )}
-                {activePane === 'keybindings' && (
-                  <div
-                    id="pref-pane-keybindings"
-                    className="min-w-0 max-w-full"
-                  >
-                    <KeybindingsPane searchTargetAction={searchTargetAction} />
-                  </div>
-                )}
-                {activePane === 'terminal' && (
-                  <div id="pref-pane-terminal" className="min-w-0 max-w-full">
-                    <TerminalPane />
-                  </div>
-                )}
-                {activePane === 'magic-prompts' && (
-                  <div
-                    id="pref-pane-magic-prompts"
-                    className="min-w-0 max-w-full"
-                  >
-                    <MagicPromptsPane
-                      searchTargetPromptKey={searchTargetPromptKey}
-                    />
-                  </div>
-                )}
-                {activePane === 'mcp-servers' && (
-                  <div
-                    id="pref-pane-mcp-servers"
-                    className="min-w-0 max-w-full"
-                  >
-                    <McpServersPane />
-                  </div>
-                )}
-                {activePane === 'usage' && (
-                  <div id="pref-pane-usage" className="min-w-0 max-w-full">
-                    <UsagePane />
-                  </div>
-                )}
-                {activePane === 'integrations' && (
-                  <div
-                    id="pref-pane-integrations"
-                    className="min-w-0 max-w-full"
-                  >
-                    <IntegrationsPane />
-                  </div>
-                )}
-                {activePane === 'opinionated' && (
-                  <div
-                    id="pref-pane-opinionated"
-                    className="min-w-0 max-w-full"
-                  >
-                    <OpinionatedPane />
-                  </div>
-                )}
-                {activePane === 'web-access' && (
-                  <div id="pref-pane-web-access" className="min-w-0 max-w-full">
-                    <WebAccessPane />
-                  </div>
-                )}
+                  {activePane === 'general' && (
+                    <div id="pref-pane-general" className="min-w-0 max-w-full">
+                      <GeneralPane />
+                    </div>
+                  )}
+                  {isBackendPane(activePane) && (
+                    <div id="pref-pane-backends" className="min-w-0 max-w-full">
+                      <BackendsPane
+                        backend={activePane}
+                        onBackendChange={handlePaneSelect}
+                      />
+                    </div>
+                  )}
+                  {activePane === 'appearance' && (
+                    <div
+                      id="pref-pane-appearance"
+                      className="min-w-0 max-w-full"
+                    >
+                      <AppearancePane />
+                    </div>
+                  )}
+                  {activePane === 'keybindings' && (
+                    <div
+                      id="pref-pane-keybindings"
+                      className="min-w-0 max-w-full"
+                    >
+                      <KeybindingsPane
+                        searchTargetAction={searchTargetAction}
+                      />
+                    </div>
+                  )}
+                  {activePane === 'terminal' && (
+                    <div id="pref-pane-terminal" className="min-w-0 max-w-full">
+                      <TerminalPane />
+                    </div>
+                  )}
+                  {activePane === 'magic-prompts' && (
+                    <div
+                      id="pref-pane-magic-prompts"
+                      className="min-w-0 max-w-full"
+                    >
+                      <MagicPromptsPane
+                        searchTargetPromptKey={searchTargetPromptKey}
+                      />
+                    </div>
+                  )}
+                  {activePane === 'mcp-servers' && (
+                    <div
+                      id="pref-pane-mcp-servers"
+                      className="min-w-0 max-w-full"
+                    >
+                      <McpServersPane />
+                    </div>
+                  )}
+                  {activePane === 'usage' && (
+                    <div id="pref-pane-usage" className="min-w-0 max-w-full">
+                      <UsagePane />
+                    </div>
+                  )}
+                  {activePane === 'integrations' && (
+                    <div
+                      id="pref-pane-integrations"
+                      className="min-w-0 max-w-full"
+                    >
+                      <IntegrationsPane />
+                    </div>
+                  )}
+                  {activePane === 'opinionated' && (
+                    <div
+                      id="pref-pane-opinionated"
+                      className="min-w-0 max-w-full"
+                    >
+                      <OpinionatedPane />
+                    </div>
+                  )}
+                  {activePane === 'web-access' && (
+                    <div
+                      id="pref-pane-web-access"
+                      className="min-w-0 max-w-full"
+                    >
+                      <WebAccessPane />
+                    </div>
+                  )}
+                </div>
               </div>
             </main>
           </SidebarProvider>

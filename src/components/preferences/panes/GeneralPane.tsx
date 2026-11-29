@@ -332,7 +332,7 @@ function AutoCompactSelect({
 }) {
   return (
     <Select value={value} onValueChange={onValueChange}>
-      <SelectTrigger className="w-full sm:w-80">
+      <SelectTrigger>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -1910,7 +1910,10 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
 
   return (
     <div
-      className={cn('space-y-6', backendPaneScopes.includes(scope) && 'w-full')}
+      className={cn(
+        'space-y-10',
+        backendPaneScopes.includes(scope) && 'w-full'
+      )}
     >
       {hasBackend() && scope === 'claude' && (
         <SettingsSection
@@ -2465,24 +2468,44 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
           title="Default model"
           anchorId="pref-claude-section-settings"
         >
-          <div className="space-y-4">
-            <InlineField
-              label="Model"
-              description={
-                defaultClaudeProvider
-                  ? `Routed via ${defaultClaudeProvider}`
-                  : undefined
-              }
+          <InlineField
+            label="Model"
+            description={
+              defaultClaudeProvider
+                ? `Routed via ${defaultClaudeProvider}`
+                : undefined
+            }
+          >
+            <Select
+              value={preferences?.selected_model ?? 'claude-opus-5-5'}
+              onValueChange={handleModelChange}
             >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {remoteClaudeModelOptions.map(option => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </InlineField>
+
+          {claudeReasoning?.type === 'thinking' && (
+            <InlineField label="Thinking">
               <Select
-                value={preferences?.selected_model ?? 'claude-opus-5-5'}
-                onValueChange={handleModelChange}
+                value={preferences?.thinking_level ?? claudeReasoning.default}
+                onValueChange={value =>
+                  handleThinkingLevelChange(value as ThinkingLevel)
+                }
               >
-                <SelectTrigger className="w-full sm:w-80">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {remoteClaudeModelOptions.map(option => (
+                  {selectedClaudeReasoningOptions.map(option => (
                     <SelectItem key={option.value} value={option.value}>
                       {option.label}
                     </SelectItem>
@@ -2490,97 +2513,75 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                 </SelectContent>
               </Select>
             </InlineField>
+          )}
 
-            {claudeReasoning?.type === 'thinking' && (
-              <InlineField label="Thinking">
-                <Select
-                  value={preferences?.thinking_level ?? claudeReasoning.default}
-                  onValueChange={value =>
-                    handleThinkingLevelChange(value as ThinkingLevel)
-                  }
-                >
-                  <SelectTrigger className="w-full sm:w-80">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {selectedClaudeReasoningOptions.map(option => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </InlineField>
-            )}
+          {claudeReasoning?.type === 'effort' && (
+            <InlineField label="Effort">
+              <Select
+                value={
+                  preferences?.default_effort_level ?? claudeReasoning.default
+                }
+                onValueChange={value =>
+                  handleEffortLevelChange(value as EffortLevel)
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {selectedClaudeReasoningOptions.map(option => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </InlineField>
+          )}
 
-            {claudeReasoning?.type === 'effort' && (
-              <InlineField label="Effort">
-                <Select
-                  value={
-                    preferences?.default_effort_level ?? claudeReasoning.default
-                  }
-                  onValueChange={value =>
-                    handleEffortLevelChange(value as EffortLevel)
-                  }
-                >
-                  <SelectTrigger className="w-full sm:w-80">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {selectedClaudeReasoningOptions.map(option => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </InlineField>
-            )}
-
-            <InlineField
-              label="Chrome browser integration"
-              description="Browser automation through the Chrome extension"
-            >
-              <Switch
-                checked={preferences?.chrome_enabled ?? true}
-                onCheckedChange={checked => {
-                  if (preferences) {
-                    patchPreferences.mutate({
-                      chrome_enabled: checked,
-                    })
-                  }
-                }}
-              />
-            </InlineField>
-            <InlineField
-              label="Steer running turn"
-              description="Send new prompts into the running turn"
-              help="Lands at the next tool call instead of queueing. macOS/Linux only; applies to new runs."
-            >
-              <Switch
-                checked={preferences?.claude_auto_steer_enabled ?? false}
-                onCheckedChange={handleClaudeAutoSteerToggle}
-              />
-            </InlineField>
-            <InlineField
-              label="Auto-compact window"
-              description="Context size that triggers auto-compaction"
-              help="Passed as --autocompact. Applies from the next message, also in running sessions. A CLAUDE_CODE_AUTO_COMPACT_WINDOW env var takes precedence."
-            >
-              <AutoCompactSelect
-                value={preferences?.claude_auto_compact_window ?? 'default'}
-                options={CLAUDE_AUTO_COMPACT_WINDOW_OPTIONS}
-                onValueChange={value => {
-                  if (preferences) {
-                    patchPreferences.mutate({
-                      claude_auto_compact_window:
-                        value === 'default' ? null : value,
-                    })
-                  }
-                }}
-              />
-            </InlineField>
-          </div>
+          <InlineField
+            label="Chrome browser integration"
+            description="Browser automation through the Chrome extension"
+          >
+            <Switch
+              checked={preferences?.chrome_enabled ?? true}
+              onCheckedChange={checked => {
+                if (preferences) {
+                  patchPreferences.mutate({
+                    chrome_enabled: checked,
+                  })
+                }
+              }}
+            />
+          </InlineField>
+          <InlineField
+            label="Steer running turn"
+            description="Send new prompts into the running turn"
+            help="Lands at the next tool call instead of queueing. macOS/Linux only; applies to new runs."
+          >
+            <Switch
+              checked={preferences?.claude_auto_steer_enabled ?? false}
+              onCheckedChange={handleClaudeAutoSteerToggle}
+            />
+          </InlineField>
+          <InlineField
+            label="Auto-compact window"
+            description="Context size that triggers auto-compaction"
+            help="Passed as --autocompact. Applies from the next message, also in running sessions. A CLAUDE_CODE_AUTO_COMPACT_WINDOW env var takes precedence."
+          >
+            <AutoCompactSelect
+              value={preferences?.claude_auto_compact_window ?? 'default'}
+              options={CLAUDE_AUTO_COMPACT_WINDOW_OPTIONS}
+              onValueChange={value => {
+                if (preferences) {
+                  patchPreferences.mutate({
+                    claude_auto_compact_window:
+                      value === 'default' ? null : value,
+                  })
+                }
+              }}
+            />
+          </InlineField>
         </SettingsSection>
       )}
 
@@ -2589,115 +2590,113 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
           title="Default model"
           anchorId="pref-codex-section-settings"
         >
-          <div className="space-y-4">
-            <InlineField label="Model">
-              <Select
-                value={preferences?.selected_codex_model ?? 'gpt-6.2-sol'}
-                onValueChange={handleCodexModelChange}
-              >
-                <SelectTrigger className="w-full sm:w-80">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {remoteCodexDefaultModelOptions.map(option => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </InlineField>
-
-            <InlineField label="Reasoning effort">
-              <Select
-                value={preferences?.default_codex_reasoning_effort ?? 'high'}
-                onValueChange={handleCodexReasoningChange}
-              >
-                <SelectTrigger className="w-full sm:w-80">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {selectedCodexReasoningOptions.map(option => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </InlineField>
-
-            <InlineField
-              label="Model verbosity"
-              description="How much text Codex writes while it works"
+          <InlineField label="Model">
+            <Select
+              value={preferences?.selected_codex_model ?? 'gpt-6.2-sol'}
+              onValueChange={handleCodexModelChange}
             >
-              <Select
-                value={preferences?.default_codex_model_verbosity ?? 'medium'}
-                onValueChange={handleCodexModelVerbosityChange}
-              >
-                <SelectTrigger className="w-full sm:w-80">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {codexModelVerbosityOptions.map(option => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </InlineField>
-
-            <InlineField
-              label="Goal execution mode"
-              description="Mode for Codex and Claude /goal runs"
-            >
-              <Select
-                value={preferences?.codex_goal_execution_mode ?? 'build'}
-                onValueChange={handleCodexGoalExecutionModeChange}
-              >
-                <SelectTrigger className="w-full sm:w-80">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="build">
-                    Auto-accept edits / legacy Build
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {remoteCodexDefaultModelOptions.map(option => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
                   </SelectItem>
-                  <SelectItem value="yolo">Full access</SelectItem>
-                </SelectContent>
-              </Select>
-            </InlineField>
+                ))}
+              </SelectContent>
+            </Select>
+          </InlineField>
 
-            <InlineField
-              label="Steer running turn"
-              description="Inject new prompts into the running turn instead of queueing"
+          <InlineField label="Reasoning effort">
+            <Select
+              value={preferences?.default_codex_reasoning_effort ?? 'high'}
+              onValueChange={handleCodexReasoningChange}
             >
-              <Switch
-                checked={preferences?.codex_auto_steer_enabled ?? false}
-                onCheckedChange={handleCodexAutoSteerToggle}
-              />
-            </InlineField>
-            <InlineField
-              label="Auto-compact limit"
-              description="Context size that triggers auto-compaction"
-              help="Sets model_auto_compact_token_limit for Jean's Codex threads. Applies from the next message. A value above the model's context window has no effect."
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {selectedCodexReasoningOptions.map(option => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </InlineField>
+
+          <InlineField
+            label="Model verbosity"
+            description="How much text Codex writes while it works"
+          >
+            <Select
+              value={preferences?.default_codex_model_verbosity ?? 'medium'}
+              onValueChange={handleCodexModelVerbosityChange}
             >
-              <AutoCompactSelect
-                value={
-                  preferences?.codex_auto_compact_token_limit?.toString() ??
-                  'default'
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {codexModelVerbosityOptions.map(option => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </InlineField>
+
+          <InlineField
+            label="Goal execution mode"
+            description="Mode for Codex and Claude /goal runs"
+          >
+            <Select
+              value={preferences?.codex_goal_execution_mode ?? 'build'}
+              onValueChange={handleCodexGoalExecutionModeChange}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="build">
+                  Auto-accept edits / legacy Build
+                </SelectItem>
+                <SelectItem value="yolo">Full access</SelectItem>
+              </SelectContent>
+            </Select>
+          </InlineField>
+
+          <InlineField
+            label="Steer running turn"
+            description="Inject new prompts into the running turn instead of queueing"
+          >
+            <Switch
+              checked={preferences?.codex_auto_steer_enabled ?? false}
+              onCheckedChange={handleCodexAutoSteerToggle}
+            />
+          </InlineField>
+          <InlineField
+            label="Auto-compact limit"
+            description="Context size that triggers auto-compaction"
+            help="Sets model_auto_compact_token_limit for Jean's Codex threads. Applies from the next message. A value above the model's context window has no effect."
+          >
+            <AutoCompactSelect
+              value={
+                preferences?.codex_auto_compact_token_limit?.toString() ??
+                'default'
+              }
+              options={CODEX_AUTO_COMPACT_TOKEN_LIMIT_OPTIONS}
+              onValueChange={value => {
+                if (preferences) {
+                  patchPreferences.mutate({
+                    codex_auto_compact_token_limit:
+                      value === 'default' ? null : Number(value),
+                  })
                 }
-                options={CODEX_AUTO_COMPACT_TOKEN_LIMIT_OPTIONS}
-                onValueChange={value => {
-                  if (preferences) {
-                    patchPreferences.mutate({
-                      codex_auto_compact_token_limit:
-                        value === 'default' ? null : Number(value),
-                    })
-                  }
-                }}
-              />
-            </InlineField>
-          </div>
+              }}
+            />
+          </InlineField>
         </SettingsSection>
       )}
 
@@ -2706,94 +2705,92 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
           title="Default model"
           anchorId="pref-opencode-section-settings"
         >
-          <div className="space-y-4">
-            <InlineField label="Model">
-              <Popover
-                open={openCodeModelPopoverOpen}
-                onOpenChange={setOpenCodeModelPopoverOpen}
-              >
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={openCodeModelPopoverOpen}
-                    aria-label="Select OpenCode model"
-                    className="w-80 max-w-full justify-between"
-                  >
-                    <span className="max-w-[16rem] truncate text-left">
-                      {selectedOpenCodeModelLabel}
-                    </span>
-                    {openCodeModelOptions.length > 1 && (
-                      <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                  align="start"
-                  className="w-[var(--radix-popover-trigger-width)] p-0"
+          <InlineField label="Model">
+            <Popover
+              open={openCodeModelPopoverOpen}
+              onOpenChange={setOpenCodeModelPopoverOpen}
+            >
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={openCodeModelPopoverOpen}
+                  aria-label="Select OpenCode model"
+                  className="w-full justify-between sm:w-56"
                 >
-                  <Command>
-                    <CommandInput placeholder="Search models..." />
-                    <CommandList onWheel={e => e.stopPropagation()}>
-                      <CommandEmpty>No models found.</CommandEmpty>
-                      <CommandGroup>
-                        {openCodeModelOptions.map(option => (
-                          <CommandItem
-                            key={option.value}
-                            value={`${option.label} ${option.value}`}
-                            onSelect={() => {
-                              handleOpenCodeModelChange(option.value)
-                              setOpenCodeModelPopoverOpen(false)
-                            }}
-                          >
-                            <span className="max-w-[18rem] truncate">
-                              {option.label}
-                            </span>
-                            <Check
-                              className={cn(
-                                'ml-auto h-4 w-4',
-                                selectedOpenCodeModel === option.value
-                                  ? 'opacity-100'
-                                  : 'opacity-0'
-                              )}
-                            />
-                          </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
-            </InlineField>
-            <InlineField
-              label="Steer running turn"
-              description="Inject new prompts into the running turn instead of queueing"
-            >
-              <Switch
-                checked={preferences?.opencode_auto_steer_enabled ?? false}
-                onCheckedChange={handleOpenCodeAutoSteerToggle}
-              />
-            </InlineField>
-            <InlineField
-              label="Auto-compact"
-              description="Compact the session when the context is full"
-              help="Sets compaction.auto through OPENCODE_CONFIG_CONTENT. Applies when Jean next starts the OpenCode server (after all OpenCode sessions are idle). Has no effect on an OpenCode server that Jean did not start."
-            >
-              <AutoCompactSelect
-                value={toAutoCompactToggleValue(
-                  preferences?.opencode_auto_compact
-                )}
-                options={autoCompactToggleOptions('OpenCode')}
-                onValueChange={value => {
-                  if (preferences) {
-                    patchPreferences.mutate({
-                      opencode_auto_compact: fromAutoCompactToggleValue(value),
-                    })
-                  }
-                }}
-              />
-            </InlineField>
-          </div>
+                  <span className="max-w-[16rem] truncate text-left">
+                    {selectedOpenCodeModelLabel}
+                  </span>
+                  {openCodeModelOptions.length > 1 && (
+                    <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className="w-[var(--radix-popover-trigger-width)] p-0"
+              >
+                <Command>
+                  <CommandInput placeholder="Search models..." />
+                  <CommandList onWheel={e => e.stopPropagation()}>
+                    <CommandEmpty>No models found.</CommandEmpty>
+                    <CommandGroup>
+                      {openCodeModelOptions.map(option => (
+                        <CommandItem
+                          key={option.value}
+                          value={`${option.label} ${option.value}`}
+                          onSelect={() => {
+                            handleOpenCodeModelChange(option.value)
+                            setOpenCodeModelPopoverOpen(false)
+                          }}
+                        >
+                          <span className="max-w-[18rem] truncate">
+                            {option.label}
+                          </span>
+                          <Check
+                            className={cn(
+                              'ml-auto h-4 w-4',
+                              selectedOpenCodeModel === option.value
+                                ? 'opacity-100'
+                                : 'opacity-0'
+                            )}
+                          />
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+          </InlineField>
+          <InlineField
+            label="Steer running turn"
+            description="Inject new prompts into the running turn instead of queueing"
+          >
+            <Switch
+              checked={preferences?.opencode_auto_steer_enabled ?? false}
+              onCheckedChange={handleOpenCodeAutoSteerToggle}
+            />
+          </InlineField>
+          <InlineField
+            label="Auto-compact"
+            description="Compact the session when the context is full"
+            help="Sets compaction.auto through OPENCODE_CONFIG_CONTENT. Applies when Jean next starts the OpenCode server (after all OpenCode sessions are idle). Has no effect on an OpenCode server that Jean did not start."
+          >
+            <AutoCompactSelect
+              value={toAutoCompactToggleValue(
+                preferences?.opencode_auto_compact
+              )}
+              options={autoCompactToggleOptions('OpenCode')}
+              onValueChange={value => {
+                if (preferences) {
+                  patchPreferences.mutate({
+                    opencode_auto_compact: fromAutoCompactToggleValue(value),
+                  })
+                }
+              }}
+            />
+          </InlineField>
         </SettingsSection>
       )}
 
@@ -2802,66 +2799,64 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
           title="Default model"
           anchorId="pref-cursor-section-settings"
         >
-          <div className="space-y-4">
-            <InlineField label="Model">
-              <Popover
-                open={cursorModelPopoverOpen}
-                onOpenChange={setCursorModelPopoverOpen}
-              >
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={cursorModelPopoverOpen}
-                    aria-label="Select Cursor model"
-                    className="w-80 max-w-full justify-between"
-                  >
-                    <span className="max-w-[16rem] truncate text-left">
-                      {selectedCursorModelLabel}
-                    </span>
-                    {cursorModelOptions.length > 1 && (
-                      <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                  align="start"
-                  className="w-[var(--radix-popover-trigger-width)] p-0"
+          <InlineField label="Model">
+            <Popover
+              open={cursorModelPopoverOpen}
+              onOpenChange={setCursorModelPopoverOpen}
+            >
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={cursorModelPopoverOpen}
+                  aria-label="Select Cursor model"
+                  className="w-full justify-between sm:w-56"
                 >
-                  <Command>
-                    <CommandInput placeholder="Search models..." />
-                    <CommandList onWheel={e => e.stopPropagation()}>
-                      <CommandEmpty>No models found.</CommandEmpty>
-                      <CommandGroup>
-                        {cursorModelOptions.map(option => (
-                          <CommandItem
-                            key={option.value}
-                            value={`${option.label} ${option.value}`}
-                            onSelect={() => {
-                              handleCursorModelChange(option.value)
-                              setCursorModelPopoverOpen(false)
-                            }}
-                          >
-                            <span className="max-w-[18rem] truncate">
-                              {option.label}
-                            </span>
-                            <Check
-                              className={cn(
-                                'ml-auto h-4 w-4',
-                                selectedCursorModel === option.value
-                                  ? 'opacity-100'
-                                  : 'opacity-0'
-                              )}
-                            />
-                          </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
-            </InlineField>
-          </div>
+                  <span className="max-w-[16rem] truncate text-left">
+                    {selectedCursorModelLabel}
+                  </span>
+                  {cursorModelOptions.length > 1 && (
+                    <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className="w-[var(--radix-popover-trigger-width)] p-0"
+              >
+                <Command>
+                  <CommandInput placeholder="Search models..." />
+                  <CommandList onWheel={e => e.stopPropagation()}>
+                    <CommandEmpty>No models found.</CommandEmpty>
+                    <CommandGroup>
+                      {cursorModelOptions.map(option => (
+                        <CommandItem
+                          key={option.value}
+                          value={`${option.label} ${option.value}`}
+                          onSelect={() => {
+                            handleCursorModelChange(option.value)
+                            setCursorModelPopoverOpen(false)
+                          }}
+                        >
+                          <span className="max-w-[18rem] truncate">
+                            {option.label}
+                          </span>
+                          <Check
+                            className={cn(
+                              'ml-auto h-4 w-4',
+                              selectedCursorModel === option.value
+                                ? 'opacity-100'
+                                : 'opacity-0'
+                            )}
+                          />
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+          </InlineField>
         </SettingsSection>
       )}
 
@@ -2870,107 +2865,105 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
           title="Default model"
           anchorId="pref-pi-section-settings"
         >
-          <div className="space-y-4">
-            <InlineField
-              label="Model"
-              description={
-                <>From the active PI provider. Use Relogin to change it.</>
-              }
+          <InlineField
+            label="Model"
+            description={
+              <>From the active PI provider. Use Relogin to change it.</>
+            }
+          >
+            <Popover
+              open={piModelPopoverOpen}
+              onOpenChange={setPiModelPopoverOpen}
             >
-              <Popover
-                open={piModelPopoverOpen}
-                onOpenChange={setPiModelPopoverOpen}
-              >
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={piModelPopoverOpen}
-                    aria-label="Select PI model"
-                    className="w-80 max-w-full justify-between"
-                  >
-                    <span className="max-w-[16rem] truncate text-left">
-                      {selectedPiModelLabel}
-                    </span>
-                    {piModelOptions.length > 1 && (
-                      <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                  align="start"
-                  className="w-[var(--radix-popover-trigger-width)] p-0"
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={piModelPopoverOpen}
+                  aria-label="Select PI model"
+                  className="w-full justify-between sm:w-56"
                 >
-                  <Command>
-                    <CommandInput placeholder="Search models..." />
-                    <CommandList onWheel={e => e.stopPropagation()}>
-                      <CommandEmpty>No models found.</CommandEmpty>
-                      <CommandGroup>
-                        {piModelOptions.map(option => (
-                          <CommandItem
-                            key={option.value}
-                            value={`${option.label} ${option.value}`}
-                            onSelect={() => {
-                              handlePiModelChange(option.value)
-                              setPiModelPopoverOpen(false)
-                            }}
-                          >
-                            <span className="max-w-[18rem] truncate">
-                              {option.label}
-                            </span>
-                            <Check
-                              className={cn(
-                                'ml-auto h-4 w-4',
-                                selectedPiModel === option.value
-                                  ? 'opacity-100'
-                                  : 'opacity-0'
-                              )}
-                            />
-                          </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
-            </InlineField>
-            <InlineField
-              label="Steer running turn"
-              description="Inject new prompts into the running turn instead of queueing"
-            >
-              <Switch
-                checked={preferences?.pi_auto_steer_enabled ?? false}
-                onCheckedChange={handlePiAutoSteerToggle}
-              />
-            </InlineField>
-            <InlineField
-              label="Auto-compact"
-              description="Compact the session when the context is nearly full"
-              help="Sent as set_auto_compaction before each message. PI saves the value in its global settings, so it also applies outside Jean. macOS and Linux only."
-            >
-              <AutoCompactSelect
-                value={toAutoCompactToggleValue(preferences?.pi_auto_compact)}
-                options={autoCompactToggleOptions('PI')}
-                onValueChange={value => {
-                  if (preferences) {
-                    patchPreferences.mutate({
-                      pi_auto_compact: fromAutoCompactToggleValue(value),
-                    })
-                  }
-                }}
-              />
-            </InlineField>
-            <InlineField
-              label="PI owns agent policy"
-              description="Keep PI's own tools, extensions, and instructions"
-              help="Jean only sends prompts and renders events. It does not inject a tool allowlist or system prompt."
-            >
-              <Switch
-                checked={preferences?.pi_agent_owns_policy ?? false}
-                onCheckedChange={handlePiAgentOwnsPolicyToggle}
-              />
-            </InlineField>
-          </div>
+                  <span className="max-w-[16rem] truncate text-left">
+                    {selectedPiModelLabel}
+                  </span>
+                  {piModelOptions.length > 1 && (
+                    <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className="w-[var(--radix-popover-trigger-width)] p-0"
+              >
+                <Command>
+                  <CommandInput placeholder="Search models..." />
+                  <CommandList onWheel={e => e.stopPropagation()}>
+                    <CommandEmpty>No models found.</CommandEmpty>
+                    <CommandGroup>
+                      {piModelOptions.map(option => (
+                        <CommandItem
+                          key={option.value}
+                          value={`${option.label} ${option.value}`}
+                          onSelect={() => {
+                            handlePiModelChange(option.value)
+                            setPiModelPopoverOpen(false)
+                          }}
+                        >
+                          <span className="max-w-[18rem] truncate">
+                            {option.label}
+                          </span>
+                          <Check
+                            className={cn(
+                              'ml-auto h-4 w-4',
+                              selectedPiModel === option.value
+                                ? 'opacity-100'
+                                : 'opacity-0'
+                            )}
+                          />
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+          </InlineField>
+          <InlineField
+            label="Steer running turn"
+            description="Inject new prompts into the running turn instead of queueing"
+          >
+            <Switch
+              checked={preferences?.pi_auto_steer_enabled ?? false}
+              onCheckedChange={handlePiAutoSteerToggle}
+            />
+          </InlineField>
+          <InlineField
+            label="Auto-compact"
+            description="Compact the session when the context is nearly full"
+            help="Sent as set_auto_compaction before each message. PI saves the value in its global settings, so it also applies outside Jean. macOS and Linux only."
+          >
+            <AutoCompactSelect
+              value={toAutoCompactToggleValue(preferences?.pi_auto_compact)}
+              options={autoCompactToggleOptions('PI')}
+              onValueChange={value => {
+                if (preferences) {
+                  patchPreferences.mutate({
+                    pi_auto_compact: fromAutoCompactToggleValue(value),
+                  })
+                }
+              }}
+            />
+          </InlineField>
+          <InlineField
+            label="PI owns agent policy"
+            description="Keep PI's own tools, extensions, and instructions"
+            help="Jean only sends prompts and renders events. It does not inject a tool allowlist or system prompt."
+          >
+            <Switch
+              checked={preferences?.pi_agent_owns_policy ?? false}
+              onCheckedChange={handlePiAgentOwnsPolicyToggle}
+            />
+          </InlineField>
         </SettingsSection>
       )}
 
@@ -2979,25 +2972,23 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
           title="Default model"
           anchorId="pref-commandcode-section-settings"
         >
-          <div className="space-y-4">
-            <InlineField label="Model">
-              <Select
-                value={selectedCommandCodeModel}
-                onValueChange={handleCommandCodeModelChange}
-              >
-                <SelectTrigger className="w-full sm:w-80">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {commandCodeModelOptions.map(option => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </InlineField>
-          </div>
+          <InlineField label="Model">
+            <Select
+              value={selectedCommandCodeModel}
+              onValueChange={handleCommandCodeModelChange}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {commandCodeModelOptions.map(option => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </InlineField>
         </SettingsSection>
       )}
 
@@ -3042,53 +3033,51 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
             title="Default model"
             anchorId="pref-grok-section-settings"
           >
-            <div className="space-y-4">
-              <InlineField label="Model">
-                <Select
-                  value={selectedGrokModel}
-                  onValueChange={value =>
-                    handleGrokModelChange(value as GrokModel)
-                  }
-                >
-                  <SelectTrigger className="w-80 max-w-full">
-                    <SelectValue>{selectedGrokModelLabel}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {grokModelOptions.map(option => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </InlineField>
-              <InlineField label="Reasoning effort">
-                <Select
-                  value={preferences?.default_grok_reasoning_effort ?? 'high'}
-                  onValueChange={handleGrokReasoningChange}
-                >
-                  <SelectTrigger className="w-80 max-w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {selectedGrokReasoningOptions.map(option => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </InlineField>
-              <InlineField
-                label="Steer running turn"
-                description="Inject new prompts into the running turn instead of queueing"
+            <InlineField label="Model">
+              <Select
+                value={selectedGrokModel}
+                onValueChange={value =>
+                  handleGrokModelChange(value as GrokModel)
+                }
               >
-                <Switch
-                  checked={preferences?.grok_auto_steer_enabled ?? false}
-                  onCheckedChange={handleGrokAutoSteerToggle}
-                />
-              </InlineField>
-            </div>
+                <SelectTrigger>
+                  <SelectValue>{selectedGrokModelLabel}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {grokModelOptions.map(option => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </InlineField>
+            <InlineField label="Reasoning effort">
+              <Select
+                value={preferences?.default_grok_reasoning_effort ?? 'high'}
+                onValueChange={handleGrokReasoningChange}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {selectedGrokReasoningOptions.map(option => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </InlineField>
+            <InlineField
+              label="Steer running turn"
+              description="Inject new prompts into the running turn instead of queueing"
+            >
+              <Switch
+                checked={preferences?.grok_auto_steer_enabled ?? false}
+                onCheckedChange={handleGrokAutoSteerToggle}
+              />
+            </InlineField>
           </SettingsSection>
         </>
       )}
@@ -3134,36 +3123,34 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
             title="Default model"
             anchorId="pref-kimi-section-settings"
           >
-            <div className="space-y-4">
-              <InlineField label="Model">
-                <Select
-                  value={selectedKimiModel}
-                  onValueChange={value =>
-                    handleKimiModelChange(value as KimiModel)
-                  }
-                >
-                  <SelectTrigger className="w-80 max-w-full">
-                    <SelectValue>{selectedKimiModelLabel}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {kimiModelOptions.map(option => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </InlineField>
-              <InlineField
-                label="Steer running turn"
-                description="Inject new prompts into the running turn instead of queueing"
+            <InlineField label="Model">
+              <Select
+                value={selectedKimiModel}
+                onValueChange={value =>
+                  handleKimiModelChange(value as KimiModel)
+                }
               >
-                <Switch
-                  checked={preferences?.kimi_auto_steer_enabled ?? false}
-                  onCheckedChange={handleKimiAutoSteerToggle}
-                />
-              </InlineField>
-            </div>
+                <SelectTrigger>
+                  <SelectValue>{selectedKimiModelLabel}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {kimiModelOptions.map(option => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </InlineField>
+            <InlineField
+              label="Steer running turn"
+              description="Inject new prompts into the running turn instead of queueing"
+            >
+              <Switch
+                checked={preferences?.kimi_auto_steer_enabled ?? false}
+                onCheckedChange={handleKimiAutoSteerToggle}
+              />
+            </InlineField>
           </SettingsSection>
         </>
       )}
@@ -3216,39 +3203,37 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
             title="Default model"
             anchorId="pref-devin-section-settings"
           >
-            <div className="space-y-4">
-              <InlineField
-                label="Model"
-                description="Devin CLI model for AI assistance"
+            <InlineField
+              label="Model"
+              description="Devin CLI model for AI assistance"
+            >
+              <Select
+                value={selectedDevinModel}
+                onValueChange={value =>
+                  handleDevinModelChange(value as DevinModel)
+                }
               >
-                <Select
-                  value={selectedDevinModel}
-                  onValueChange={value =>
-                    handleDevinModelChange(value as DevinModel)
-                  }
-                >
-                  <SelectTrigger className="w-80 max-w-full">
-                    <SelectValue>{selectedDevinModelLabel}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {devinModelOptions.map(option => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </InlineField>
-              <InlineField
-                label="Steer running turn"
-                description="Not supported yet; prompts queue while Devin works"
-              >
-                <Switch
-                  checked={preferences?.devin_auto_steer_enabled ?? false}
-                  onCheckedChange={handleDevinAutoSteerToggle}
-                />
-              </InlineField>
-            </div>
+                <SelectTrigger>
+                  <SelectValue>{selectedDevinModelLabel}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {devinModelOptions.map(option => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </InlineField>
+            <InlineField
+              label="Steer running turn"
+              description="Not supported yet; prompts queue while Devin works"
+            >
+              <Switch
+                checked={preferences?.devin_auto_steer_enabled ?? false}
+                onCheckedChange={handleDevinAutoSteerToggle}
+              />
+            </InlineField>
           </SettingsSection>
         </>
       )}
@@ -3258,164 +3243,86 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
           title="Defaults"
           anchorId="pref-general-section-defaults"
         >
-          <div className="space-y-4">
-            <InlineField
-              label="Default backend"
-              description="CLI and provider to use for new sessions"
+          <InlineField
+            label="Default backend"
+            description="CLI and provider to use for new sessions"
+          >
+            <Select
+              value={currentDefaultBackendChoice(effectiveBackend, preferences)}
+              onValueChange={handleBackendChange}
             >
-              <Select
-                value={currentDefaultBackendChoice(
-                  effectiveBackend,
-                  preferences
-                )}
-                onValueChange={handleBackendChange}
-              >
-                <SelectTrigger
-                  className="w-full sm:w-80"
-                  hideIcon={backendChoices.length <= 1}
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {backendChoices.map(choice => (
-                    <SelectItem key={choice.value} value={choice.value}>
-                      <span className="inline-flex items-center gap-1.5">
-                        <BackendLabel backend={choice.backend} />
-                        {choice.provider && (
-                          <span className="text-muted-foreground">
-                            · {choice.provider}
-                          </span>
-                        )}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </InlineField>
+              <SelectTrigger hideIcon={backendChoices.length <= 1}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {backendChoices.map(choice => (
+                  <SelectItem key={choice.value} value={choice.value}>
+                    <span className="inline-flex items-center gap-1.5">
+                      <BackendLabel backend={choice.backend} />
+                      {choice.provider && (
+                        <span className="text-muted-foreground">
+                          · {choice.provider}
+                        </span>
+                      )}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </InlineField>
 
-            <InlineField
-              label="Default permissions"
-              description="Permission policy for new sessions"
-              help="Plan mode is opt-in on each session, not a default."
+          <InlineField
+            label="Default permissions"
+            description="Permission policy for new sessions"
+            help="Plan mode is opt-in on each session, not a default."
+          >
+            <Select
+              value={preferences?.default_execution_mode ?? 'yolo'}
+              onValueChange={(value: ExecutionMode) => {
+                patchPreferences.mutate({ default_execution_mode: value })
+              }}
             >
-              <Select
-                value={preferences?.default_execution_mode ?? 'yolo'}
-                onValueChange={(value: ExecutionMode) => {
-                  patchPreferences.mutate({ default_execution_mode: value })
-                }}
-              >
-                <SelectTrigger className="w-full sm:w-80">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {preferences?.default_execution_mode === 'build' &&
-                    !getSupportedPermissionModes(
-                      preferences?.default_backend ?? 'claude'
-                    ).includes('build') && (
-                      <SelectItem value="build">Legacy Build</SelectItem>
-                    )}
-                  {getSupportedPermissionModes(
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {preferences?.default_execution_mode === 'build' &&
+                  !getSupportedPermissionModes(
                     preferences?.default_backend ?? 'claude'
-                  ).map(mode => (
-                    <SelectItem key={mode} value={mode}>
+                  ).includes('build') && (
+                    <SelectItem value="build">Legacy Build</SelectItem>
+                  )}
+                {getSupportedPermissionModes(
+                  preferences?.default_backend ?? 'claude'
+                ).map(mode => (
+                  <SelectItem key={mode} value={mode}>
+                    {
                       {
-                        {
-                          supervised: 'Supervised',
-                          build: 'Auto-accept edits',
-                          auto: 'Auto',
-                          yolo: 'Full access',
-                        }[mode]
-                      }
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </InlineField>
+                        supervised: 'Supervised',
+                        build: 'Auto-accept edits',
+                        auto: 'Auto',
+                        yolo: 'Full access',
+                      }[mode]
+                    }
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </InlineField>
 
-            <AiLanguageField preferences={preferences} />
+          <AiLanguageField preferences={preferences} />
 
-            {isNativeApp() && (
-              <InlineField
-                label="Editor"
-                description="App to open worktrees in"
-              >
-                <Select
-                  value={preferences?.editor ?? 'zed'}
-                  onValueChange={handleEditorChange}
-                >
-                  <SelectTrigger className="w-full sm:w-80">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {getEditorOptions().map(option => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </InlineField>
-            )}
-
-            {isNativeApp() && (
-              <InlineField
-                label="Terminal"
-                description="App to open terminals in"
-              >
-                <Select
-                  value={preferences?.terminal ?? 'terminal'}
-                  onValueChange={handleTerminalChange}
-                >
-                  <SelectTrigger className="w-full sm:w-80">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {getTerminalOptions().map(option => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </InlineField>
-            )}
-
-            {isNativeApp() && (
-              <InlineField
-                label="Open In"
-                description="Default app for Open button"
-              >
-                <Select
-                  value={preferences?.open_in ?? 'editor'}
-                  onValueChange={handleOpenInChange}
-                >
-                  <SelectTrigger className="w-full sm:w-80">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {openInDefaultOptions.map(option => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </InlineField>
-            )}
-
-            <InlineField
-              label="New Session"
-              description="Default action for CMD+T"
-            >
+          {isNativeApp() && (
+            <InlineField label="Editor" description="App to open worktrees in">
               <Select
-                value={preferences?.default_new_session_kind ?? 'chat'}
-                onValueChange={handleNewSessionKindChange}
+                value={preferences?.editor ?? 'zed'}
+                onValueChange={handleEditorChange}
               >
-                <SelectTrigger className="w-full sm:w-80">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {newSessionKindOptions.map(option => (
+                  {getEditorOptions().map(option => (
                     <SelectItem key={option.value} value={option.value}>
                       {option.label}
                     </SelectItem>
@@ -3423,7 +3330,74 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                 </SelectContent>
               </Select>
             </InlineField>
-          </div>
+          )}
+
+          {isNativeApp() && (
+            <InlineField
+              label="Terminal"
+              description="App to open terminals in"
+            >
+              <Select
+                value={preferences?.terminal ?? 'terminal'}
+                onValueChange={handleTerminalChange}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {getTerminalOptions().map(option => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </InlineField>
+          )}
+
+          {isNativeApp() && (
+            <InlineField
+              label="Open In"
+              description="Default app for Open button"
+            >
+              <Select
+                value={preferences?.open_in ?? 'editor'}
+                onValueChange={handleOpenInChange}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {openInDefaultOptions.map(option => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </InlineField>
+          )}
+
+          <InlineField
+            label="New Session"
+            description="Default action for CMD+T"
+          >
+            <Select
+              value={preferences?.default_new_session_kind ?? 'chat'}
+              onValueChange={handleNewSessionKindChange}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {newSessionKindOptions.map(option => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </InlineField>
         </SettingsSection>
       )}
 
@@ -3433,234 +3407,219 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
             title="Notifications"
             anchorId="pref-general-section-notifications"
           >
-            <div className="space-y-4">
-              {isNativeApp() && (
-                <InlineField
-                  label="Desktop notifications"
-                  description="Banner when a session needs you or finishes"
-                  help="Shown only while Jean is in the background."
+            {isNativeApp() && (
+              <InlineField
+                label="Desktop notifications"
+                description="Banner when a session needs you or finishes"
+                help="Shown only while Jean is in the background."
+              >
+                <Switch
+                  checked={preferences?.desktop_notifications_enabled ?? true}
+                  onCheckedChange={handleDesktopNotificationsEnabledChange}
+                />
+              </InlineField>
+            )}
+
+            <InlineField
+              label="Web access sounds"
+              description="Browser and mobile web access only"
+              help="Turn off to keep phone music playing."
+            >
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="web-access-sounds-enabled"
+                  checked={webAccessSoundsEnabled}
+                  onCheckedChange={handleWebAccessSoundsEnabledChange}
+                />
+                <Label
+                  htmlFor="web-access-sounds-enabled"
+                  className="cursor-pointer text-sm"
                 >
-                  <Switch
-                    checked={preferences?.desktop_notifications_enabled ?? true}
-                    onCheckedChange={handleDesktopNotificationsEnabledChange}
-                  />
-                </InlineField>
-              )}
+                  Play Jean sounds in web access
+                </Label>
+              </div>
+            </InlineField>
 
-              <InlineField
-                label="Web access sounds"
-                description="Browser and mobile web access only"
-                help="Turn off to keep phone music playing."
-              >
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    id="web-access-sounds-enabled"
-                    checked={webAccessSoundsEnabled}
-                    onCheckedChange={handleWebAccessSoundsEnabledChange}
-                  />
-                  <Label
-                    htmlFor="web-access-sounds-enabled"
-                    className="cursor-pointer text-sm"
-                  >
-                    Play Jean sounds in web access
-                  </Label>
-                </div>
-              </InlineField>
+            <InlineField
+              label="Waiting sound"
+              description="Play when session needs your input"
+            >
+              <div className="flex items-center gap-2">
+                <Select
+                  value={preferences?.waiting_sound ?? 'none'}
+                  onValueChange={handleWaitingSoundChange}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {notificationSoundOptions.map(option => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  disabled={
+                    !preferences?.waiting_sound ||
+                    preferences.waiting_sound === 'none' ||
+                    !soundsEnabledInCurrentView
+                  }
+                  onClick={() =>
+                    playNotificationSound(
+                      preferences?.waiting_sound ?? 'none',
+                      { webAccessSoundsEnabled }
+                    )
+                  }
+                >
+                  <Play className="h-4 w-4" />
+                </Button>
+              </div>
+            </InlineField>
 
-              <InlineField
-                label="Waiting sound"
-                description="Play when session needs your input"
-              >
-                <div className="flex items-center gap-2">
-                  <Select
-                    value={preferences?.waiting_sound ?? 'none'}
-                    onValueChange={handleWaitingSoundChange}
-                  >
-                    <SelectTrigger className="w-full sm:w-80">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {notificationSoundOptions.map(option => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    disabled={
-                      !preferences?.waiting_sound ||
-                      preferences.waiting_sound === 'none' ||
-                      !soundsEnabledInCurrentView
-                    }
-                    onClick={() =>
-                      playNotificationSound(
-                        preferences?.waiting_sound ?? 'none',
-                        { webAccessSoundsEnabled }
-                      )
-                    }
-                  >
-                    <Play className="h-4 w-4" />
-                  </Button>
-                </div>
-              </InlineField>
-
-              <InlineField
-                label="Review sound"
-                description="Play when session finishes"
-              >
-                <div className="flex items-center gap-2">
-                  <Select
-                    value={preferences?.review_sound ?? 'none'}
-                    onValueChange={handleReviewSoundChange}
-                  >
-                    <SelectTrigger className="w-full sm:w-80">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {notificationSoundOptions.map(option => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    disabled={
-                      !preferences?.review_sound ||
-                      preferences.review_sound === 'none' ||
-                      !soundsEnabledInCurrentView
-                    }
-                    onClick={() =>
-                      playNotificationSound(
-                        preferences?.review_sound ?? 'none',
-                        {
-                          webAccessSoundsEnabled,
-                        }
-                      )
-                    }
-                  >
-                    <Play className="h-4 w-4" />
-                  </Button>
-                </div>
-              </InlineField>
-            </div>
+            <InlineField
+              label="Review sound"
+              description="Play when session finishes"
+            >
+              <div className="flex items-center gap-2">
+                <Select
+                  value={preferences?.review_sound ?? 'none'}
+                  onValueChange={handleReviewSoundChange}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {notificationSoundOptions.map(option => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  disabled={
+                    !preferences?.review_sound ||
+                    preferences.review_sound === 'none' ||
+                    !soundsEnabledInCurrentView
+                  }
+                  onClick={() =>
+                    playNotificationSound(preferences?.review_sound ?? 'none', {
+                      webAccessSoundsEnabled,
+                    })
+                  }
+                >
+                  <Play className="h-4 w-4" />
+                </Button>
+              </div>
+            </InlineField>
           </SettingsSection>
 
           <SettingsSection title="Chat" anchorId="pref-general-section-chat">
-            <div className="space-y-4">
-              <InlineField
-                label="Show full file paths"
-                description="Show relative paths in file mention badges"
-              >
-                <Switch
-                  checked={preferences?.show_full_file_path ?? false}
-                  onCheckedChange={checked => {
-                    if (preferences) {
-                      patchPreferences.mutate({
-                        show_full_file_path: checked,
-                      })
-                    }
-                  }}
-                />
-              </InlineField>
-              <InlineField
-                label="Spellcheck"
-                description="Enable spellcheck in the chat input"
-              >
-                <Switch
-                  checked={preferences?.spellcheck_enabled ?? true}
-                  onCheckedChange={checked => {
-                    if (preferences) {
-                      patchPreferences.mutate({
-                        spellcheck_enabled: checked,
-                      })
-                    }
-                  }}
-                />
-              </InlineField>
-            </div>
+            <InlineField
+              label="Show full file paths"
+              description="Show relative paths in file mention badges"
+            >
+              <Switch
+                checked={preferences?.show_full_file_path ?? false}
+                onCheckedChange={checked => {
+                  if (preferences) {
+                    patchPreferences.mutate({
+                      show_full_file_path: checked,
+                    })
+                  }
+                }}
+              />
+            </InlineField>
+            <InlineField
+              label="Spellcheck"
+              description="Enable spellcheck in the chat input"
+            >
+              <Switch
+                checked={preferences?.spellcheck_enabled ?? true}
+                onCheckedChange={checked => {
+                  if (preferences) {
+                    patchPreferences.mutate({
+                      spellcheck_enabled: checked,
+                    })
+                  }
+                }}
+              />
+            </InlineField>
           </SettingsSection>
 
           <SettingsSection
             title="Auto-generate"
             anchorId="pref-general-section-auto-generate"
           >
-            <div className="space-y-4">
-              <InlineField
-                label="Branch names"
-                description="Generate branch names from your first message"
-              >
-                <Switch
-                  checked={preferences?.auto_branch_naming ?? true}
-                  onCheckedChange={handleAutoBranchNamingChange}
-                />
-              </InlineField>
-              <InlineField
-                label="Session names"
-                description="Generate session names from your first message"
-              >
-                <Switch
-                  checked={preferences?.auto_session_naming ?? true}
-                  onCheckedChange={handleAutoSessionNamingChange}
-                />
-              </InlineField>
-            </div>
+            <InlineField
+              label="Branch names"
+              description="Generate branch names from your first message"
+            >
+              <Switch
+                checked={preferences?.auto_branch_naming ?? true}
+                onCheckedChange={handleAutoBranchNamingChange}
+              />
+            </InlineField>
+            <InlineField
+              label="Session names"
+              description="Generate session names from your first message"
+            >
+              <Switch
+                checked={preferences?.auto_session_naming ?? true}
+                onCheckedChange={handleAutoSessionNamingChange}
+              />
+            </InlineField>
           </SettingsSection>
 
           <SettingsSection
             title="Worktrees"
             anchorId="pref-general-section-worktrees"
           >
-            <div className="space-y-4">
-              <InlineField
-                label="Auto-pull base branch"
-                description="Pull the latest changes before creating a new worktree"
-              >
-                <Switch
-                  checked={preferences?.auto_pull_base_branch ?? true}
-                  onCheckedChange={checked => {
-                    if (preferences) {
-                      patchPreferences.mutate({
-                        auto_pull_base_branch: checked,
-                      })
-                    }
-                  }}
-                />
-              </InlineField>
-
-              <InlineField
-                label="Delete worktree when PR is merged"
-                description="Remove the worktree after its linked pull request is merged"
-                help="Base sessions are kept: only the merged PR link is removed."
-              >
-                <Switch
-                  checked={
-                    preferences?.auto_delete_worktree_on_pr_merged ?? true
+            <InlineField
+              label="Auto-pull base branch"
+              description="Pull the latest changes before creating a new worktree"
+            >
+              <Switch
+                checked={preferences?.auto_pull_base_branch ?? true}
+                onCheckedChange={checked => {
+                  if (preferences) {
+                    patchPreferences.mutate({
+                      auto_pull_base_branch: checked,
+                    })
                   }
-                  onCheckedChange={checked => {
-                    if (preferences) {
-                      patchPreferences.mutate({
-                        auto_delete_worktree_on_pr_merged: checked,
-                      })
-                    }
-                  }}
-                />
-              </InlineField>
-            </div>
+                }}
+              />
+            </InlineField>
+
+            <InlineField
+              label="Delete worktree when PR is merged"
+              description="Remove the worktree after its linked pull request is merged"
+              help="Base sessions are kept: only the merged PR link is removed."
+            >
+              <Switch
+                checked={preferences?.auto_delete_worktree_on_pr_merged ?? true}
+                onCheckedChange={checked => {
+                  if (preferences) {
+                    patchPreferences.mutate({
+                      auto_delete_worktree_on_pr_merged: checked,
+                    })
+                  }
+                }}
+              />
+            </InlineField>
           </SettingsSection>
 
           <SettingsSection
             title="Browser"
             anchorId="pref-general-section-browser"
           >
-            <div className="space-y-4">
-              <BrowserDefaultHostField preferences={preferences} />
-            </div>
+            <BrowserDefaultHostField preferences={preferences} />
           </SettingsSection>
 
           {isWebAccessView && (
@@ -3707,6 +3666,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
 
             <InlineField
               label="Plan approval"
+              layout="stacked"
               description="Overrides when approving a plan"
               help="Backend, model, thinking, and effort used when you approve a plan with the selected permissions."
             >
@@ -3957,6 +3917,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
 
             <InlineField
               label="Full-access plan approval"
+              layout="stacked"
               description="Overrides when approving with Full access"
               help="Backend, model, thinking, and effort used when you approve a plan with Full access."
             >
@@ -4510,7 +4471,7 @@ const WslSettingsFields: FC<{
                   )
                 }}
               >
-                <SelectTrigger className="w-full sm:w-48">
+                <SelectTrigger>
                   <SelectValue placeholder="Select distro" />
                 </SelectTrigger>
                 <SelectContent>

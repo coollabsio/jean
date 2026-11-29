@@ -4,9 +4,16 @@ import { HelpTip } from '@/components/ui/help-tip'
 import { cn } from '@/lib/utils'
 
 /**
- * One settings row. `inline` puts the label column beside the control on
- * wider screens; `stacked` puts the control under the label.
+ * A row with the label left and the control right; `stacked` puts the control
+ * under the label. Below `sm`, inline controls also drop under the label,
+ * except a lone switch or checkbox, which stays on the label line.
  */
+const INLINE_ROW =
+  'flex-col sm:flex-row sm:items-center sm:gap-6 has-[>[data-slot=settings-control]>:is([data-slot=switch],[data-slot=checkbox]):only-child]:flex-row has-[>[data-slot=settings-control]>:is([data-slot=switch],[data-slot=checkbox]):only-child]:items-center'
+
+const INLINE_CONTROL =
+  'flex items-center gap-2 sm:shrink-0 sm:justify-end max-sm:[&_[data-slot=input]]:w-full max-sm:[&_[data-slot=select-trigger]]:w-full sm:[&_[data-slot=input]]:w-56 sm:[&_[data-slot=select-trigger]]:w-56 [&_[data-slot=input][type=number]]:w-24'
+
 export function InlineField({
   id,
   label,
@@ -33,20 +40,17 @@ export function InlineField({
     <div
       id={id}
       className={cn(
-        inline
-          ? 'flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4'
-          : 'space-y-2',
+        'flex min-w-0 gap-3',
+        inline ? INLINE_ROW : 'flex-col',
         className
       )}
     >
-      <div
-        className={cn(
-          'min-w-0 space-y-0.5',
-          inline && 'sm:w-56 sm:shrink-0 lg:w-72'
-        )}
-      >
+      <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex items-center gap-1.5">
-          <Label htmlFor={htmlFor} className="text-sm font-normal text-foreground">
+          <Label
+            htmlFor={htmlFor}
+            className="text-sm font-normal text-foreground"
+          >
             {label}
           </Label>
           {help && (
@@ -63,7 +67,14 @@ export function InlineField({
           </div>
         )}
       </div>
-      {children}
+      {children && (
+        <div
+          data-slot="settings-control"
+          className={cn('min-w-0', inline ? INLINE_CONTROL : 'space-y-2')}
+        >
+          {children}
+        </div>
+      )}
     </div>
   )
 }

@@ -146,7 +146,7 @@ export function BackendsPane({
   ]
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <div
         role="tablist"
         aria-label="Backends"
@@ -178,7 +178,7 @@ export function BackendsPane({
           </BackendTab>
         ))}
       </div>
-      <div id={`pref-pane-${backend}`} role="tabpanel" className="space-y-8">
+      <div id={`pref-pane-${backend}`} role="tabpanel" className="space-y-10">
         <BackendContent backend={backend} />
       </div>
     </div>

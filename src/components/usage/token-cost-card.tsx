@@ -35,7 +35,7 @@ function CostCell({ cost }: { cost: RowCost | null }) {
   )
 }
 
-const cell = 'px-2 py-1.5 text-right tabular-nums whitespace-nowrap'
+const cell = 'px-3 py-2 text-right tabular-nums whitespace-nowrap'
 
 /** Token totals, API-price cost and cache savings per backend + model. */
 export function TokenCostCard() {
@@ -49,7 +49,7 @@ export function TokenCostCard() {
 
   return (
     <section id="pref-usage-section-tokens" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <h3 className="flex items-center gap-2 text-sm font-medium text-foreground">
           <BarChart3 className="size-4 shrink-0" />
           Tokens &amp; cost
@@ -90,11 +90,11 @@ export function TokenCostCard() {
           No runs with token usage in this period.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-md border">
+        <div className="overflow-x-auto rounded-xl border border-border/70 bg-card">
           <table className="w-full min-w-[640px] text-xs">
             <thead className="bg-muted/50 text-muted-foreground">
               <tr>
-                <th className="px-2 py-1.5 text-left font-medium">Model</th>
+                <th className="px-3 py-2 text-left font-medium">Model</th>
                 <th className={`${cell} font-medium`}>Runs</th>
                 <th className={`${cell} font-medium`}>Input</th>
                 <th className={`${cell} font-medium`}>Output</th>
@@ -111,9 +111,9 @@ export function TokenCostCard() {
                 return (
                   <tr
                     key={`${row.backend}:${row.model ?? ''}`}
-                    className="border-t"
+                    className="border-t border-border/70"
                   >
-                    <td className="px-2 py-1.5">
+                    <td className="px-3 py-2">
                       <div className="flex min-w-0 items-center gap-1.5">
                         <Icon className="size-3.5 shrink-0" />
                         <BackendLabel
@@ -147,8 +147,8 @@ export function TokenCostCard() {
                   </tr>
                 )
               })}
-              <tr className="border-t bg-muted/30 font-medium">
-                <td className="px-2 py-1.5">Total</td>
+              <tr className="border-t border-border/70 bg-muted/30 font-medium">
+                <td className="px-3 py-2">Total</td>
                 <td className={cell}>
                   {rows.reduce((sum, row) => sum + row.runCount, 0)}
                 </td>
@@ -172,7 +172,7 @@ export function TokenCostCard() {
         </div>
       )}
 
-      <p className="text-2xs text-muted-foreground">
+      <p className="px-1 text-2xs text-muted-foreground">
         Estimated at API prices; subscription plans are billed differently.
         {totals.partial
           ? ' Models without a known price (—) are left out of the total.'

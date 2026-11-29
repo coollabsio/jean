@@ -1,13 +1,6 @@
 import { useState, useCallback } from 'react'
 import { Bot, Settings, Plug, FileJson, Cable } from '@/components/icons/reicon'
 import { ModalCloseButton } from '@/components/ui/modal-close-button'
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
 import { SettingsPage } from '@/components/preferences/SettingsPage'
 import {
   Select,
@@ -184,17 +177,6 @@ function ProjectSettingsDialogContent({
                 className="md:hidden"
                 onClick={() => handleOpenChange(false)}
               />
-              <Breadcrumb className="hidden md:block">
-                <BreadcrumbList>
-                  <BreadcrumbItem>
-                    {project?.name ?? 'Project Settings'}
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator />
-                  <BreadcrumbItem>
-                    <BreadcrumbPage>{getPaneTitle(activePane)}</BreadcrumbPage>
-                  </BreadcrumbItem>
-                </BreadcrumbList>
-              </Breadcrumb>
               <ModalCloseButton
                 className="hidden md:inline-flex ml-auto"
                 onClick={() => handleOpenChange(false)}
@@ -202,12 +184,15 @@ function ProjectSettingsDialogContent({
             </div>
           </header>
 
-          <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-6 sm:px-8 lg:px-12 lg:py-10 min-h-0">
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-8">
             {safeProjectId && projectPath && (
               <div
                 key={activePane}
-                className="mx-auto w-full min-w-0 max-w-4xl"
+                className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col gap-10 py-10"
               >
+                <h1 className="text-[30px] leading-9 font-medium tracking-tight text-foreground">
+                  {getPaneTitle(activePane)}
+                </h1>
                 {activePane === 'general' && (
                   <GeneralPane
                     projectId={safeProjectId}

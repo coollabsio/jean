@@ -1630,7 +1630,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     <div className="flex flex-col min-h-0 flex-1">
       <div
         data-testid="magic-prompts-bulk-controls"
-        className="mb-3 flex shrink-0 flex-wrap items-center gap-2"
+        className="mb-4 flex shrink-0 flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-card px-5 py-4"
       >
         <span className="text-xs text-muted-foreground">All prompts:</span>
         <Popover
@@ -1731,8 +1731,8 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
       </div>
 
       {/* Master-detail layout */}
-      <div className="flex flex-1 min-h-0 flex-col gap-3 md:flex-row md:gap-4">
-        <div className="md:hidden shrink-0">
+      <div className="flex flex-1 min-h-0 min-w-0 flex-col divide-y divide-border/70 overflow-hidden rounded-xl border border-border/70 bg-card md:flex-row md:divide-x md:divide-y-0">
+        <div className="md:hidden shrink-0 px-5 py-4">
           <Select
             value={selectedKey}
             onValueChange={value => setSelectedKey(value as keyof MagicPrompts)}
@@ -1757,7 +1757,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
         {/* Sidebar list */}
         <div
           data-testid="magic-prompts-sidebar"
-          className="hidden w-[260px] shrink-0 overflow-y-auto pr-1 md:block"
+          className="hidden w-[260px] shrink-0 overflow-y-auto px-3 py-4 md:block"
         >
           {PROMPT_SECTIONS.map((section, sectionIdx) => (
             <div key={section.label} className={sectionIdx > 0 ? 'mt-3' : ''}>
@@ -1795,7 +1795,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
         </div>
 
         {/* Detail panel */}
-        <div className="flex-1 flex flex-col min-h-0">
+        <div className="flex-1 flex flex-col min-h-0 min-w-0 px-5 py-4">
           {/* Header */}
           <div className="mb-2 shrink-0">
             <h3 className="text-sm font-medium">{selectedConfig.label}</h3>

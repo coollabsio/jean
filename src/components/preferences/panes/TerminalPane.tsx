@@ -14,14 +14,18 @@ import {
   type TerminalRenderer,
 } from '@/types/preferences'
 import { InlineField } from '../InlineField'
+import { SettingsSection } from '../SettingsSection'
 
 export const TerminalPane: React.FC = () => {
   const { data: preferences } = usePreferences()
   const patchPreferences = usePatchPreferences()
 
   return (
-    <div className="space-y-6">
-      <div id="pref-terminal-section-terminal" className="space-y-4">
+    <div className="space-y-10">
+      <SettingsSection
+        title="Terminal"
+        anchorId="pref-terminal-section-terminal"
+      >
         <InlineField
           label="Embedded terminal renderer"
           description="Applies to new terminal tabs"
@@ -35,7 +39,7 @@ export const TerminalPane: React.FC = () => {
             }}
             disabled={patchPreferences.isPending}
           >
-            <SelectTrigger className="w-full sm:w-80">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -60,7 +64,7 @@ export const TerminalPane: React.FC = () => {
             }}
             disabled={patchPreferences.isPending}
           >
-            <SelectTrigger className="w-full sm:w-80">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -75,6 +79,7 @@ export const TerminalPane: React.FC = () => {
 
         {(preferences?.terminal_font ?? 'jetbrains-mono') === 'custom' && (
           <InlineField
+            layout="stacked"
             label="Custom font family"
             description={
               'A CSS font-family value, e.g. "Fira Code Nerd Font", monospace'
@@ -116,7 +121,7 @@ export const TerminalPane: React.FC = () => {
             }}
             disabled={patchPreferences.isPending}
           >
-            <SelectTrigger className="w-full sm:w-80">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -128,7 +133,7 @@ export const TerminalPane: React.FC = () => {
             </SelectContent>
           </Select>
         </InlineField>
-      </div>
+      </SettingsSection>
     </div>
   )
 }

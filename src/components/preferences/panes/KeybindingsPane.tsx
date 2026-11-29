@@ -3,6 +3,7 @@ import { Label } from '@/components/ui/label'
 import { usePreferences, usePatchPreferences } from '@/services/preferences'
 import { cn } from '@/lib/utils'
 import { KeyRecorder } from '../KeyRecorder'
+import { SettingsSection } from '../SettingsSection'
 import {
   KEYBINDING_DEFINITIONS,
   DEFAULT_KEYBINDINGS,
@@ -163,9 +164,9 @@ export const KeybindingsPane: React.FC<KeybindingsPaneProps> = ({
   }, [searchTargetAction])
 
   return (
-    <div className="space-y-4">
-      <div id="pref-keybindings-section-keybindings" className="space-y-4">
-        <div className="grid gap-x-6 xl:grid-cols-2">
+    <div className="space-y-10">
+      <SettingsSection title="Keybindings">
+        <div id="pref-keybindings-section-keybindings" className="-mx-2 grid">
           {sortedBindings.map(def => (
             <KeybindingRow
               key={def.action}
@@ -181,7 +182,7 @@ export const KeybindingsPane: React.FC<KeybindingsPaneProps> = ({
             />
           ))}
         </div>
-      </div>
+      </SettingsSection>
     </div>
   )
 }

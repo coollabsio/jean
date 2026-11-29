@@ -199,6 +199,7 @@ export const ClaudeProvidersSection: React.FC = () => {
       />
 
       <InlineField
+        layout="stacked"
         label="Custom model IDs"
         description="Claude models released after this Jean build. They appear in the Claude model picker."
       >
@@ -223,7 +224,7 @@ export const ClaudeProvidersSection: React.FC = () => {
               })
             }
           >
-            <SelectTrigger className="w-full sm:w-80">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -273,7 +274,7 @@ export const CodexProvidersSection: React.FC = () => {
               })
             }
           >
-            <SelectTrigger className="w-full sm:w-80">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
