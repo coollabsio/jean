@@ -67,32 +67,3 @@ export function resolveStackedOnPr(
 
   return pr
 }
-
-interface WorktreeBranchBadgeContext {
-  displayBranch: string | undefined
-  worktreeName: string
-  defaultBranch?: string
-  stackedBaseBranch: string | null
-  prNumber?: number
-  securityAlertNumber?: number
-  advisoryGhsaId?: string
-}
-
-export function shouldShowWorktreeBranchBadge({
-  displayBranch,
-  worktreeName,
-  defaultBranch,
-  stackedBaseBranch,
-  prNumber,
-  securityAlertNumber,
-  advisoryGhsaId,
-}: WorktreeBranchBadgeContext): boolean {
-  return Boolean(
-    displayBranch &&
-    ((displayBranch !== worktreeName && displayBranch !== defaultBranch) ||
-      stackedBaseBranch ||
-      prNumber ||
-      securityAlertNumber ||
-      advisoryGhsaId)
-  )
-}

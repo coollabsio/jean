@@ -1,4 +1,3 @@
-import { WorkingWaveform } from '@/components/ui/status-indicator'
 import { Kbd } from '@/components/ui/kbd'
 import { createPortal } from 'react-dom'
 import {
@@ -21,7 +20,6 @@ import {
 } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge'
 import {
   Fragment,
-  memo,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -54,7 +52,6 @@ import {
   AlertCircle,
   CircleDot,
   Check,
-  GitMerge,
   GitPullRequestArrow,
   ShieldAlert,
   Code,
@@ -67,7 +64,6 @@ import {
   Terminal,
   Trash2,
   GripVertical,
-  Tag,
 } from '@/components/icons/reicon'
 import { Button, raisedToolbar } from '@/components/ui/button'
 import {
@@ -75,13 +71,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from '@/components/ui/context-menu'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -107,7 +96,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Spinner } from '@/components/ui/spinner'
-import { GitStatusBadges } from '@/components/ui/git-status-badges'
 import {
   useProjectBootstrap,
   useJeanConfig,
@@ -123,12 +111,7 @@ import {
   projectsQueryKeys,
   type PackageScript,
 } from '@/services/projects'
-import {
-  chatQueryKeys,
-  cancelChatMessage,
-  prefetchWorktreeDefaultSession,
-} from '@/services/chat'
-import { useHoverIntent } from '@/hooks/useHoverIntent'
+import { chatQueryKeys, cancelChatMessage } from '@/services/chat'
 import {
   useDependabotAlerts,
   useGitHubIssues,
@@ -138,7 +121,7 @@ import {
 } from '@/services/github'
 import { useGhCliAuth } from '@/services/gh-cli'
 import { providerLabels, useProjectGitProvider } from '@/services/git-provider'
-import { useGitStatus, useIsGitSyncing } from '@/services/git-status'
+import { fetchWorktreesStatus, useGitStatus } from '@/services/git-status'
 import { useChatStore } from '@/store/chat-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useUIStore } from '@/store/ui-store'
@@ -148,14 +131,8 @@ import { getEditorLabel, getTerminalLabel } from '@/types/preferences'
 import type { LabelData, Session, WorktreeSessions } from '@/types/chat'
 import { countUnreadFailedWorkflowRuns } from '@/components/shared/workflow-run-utils'
 import { SessionChatModal } from '@/components/chat/SessionChatModal'
-import {
-  getStackedBaseBranch,
-  resolveStackedOnPr,
-  shouldShowWorktreeBranchBadge,
-} from '@/components/chat/worktree-branch-badge'
 
 import { LabelModal } from '@/components/chat/LabelModal'
-import { getLabelTextColor } from '@/lib/label-colors'
 import {
   countWorktreesWithLabel,
   deleteLabelFromRegistry,
@@ -173,7 +150,6 @@ import {
   createSessionCardDataCache,
   groupCardsByStatus,
   flattenGroups,
-  isActionableWaitingStatus,
 } from '@/components/chat/session-card-utils'
 import {
   resolveActiveSessionId,
@@ -185,7 +161,6 @@ import { useCanvasStoreState } from '@/components/chat/hooks/useCanvasStoreState
 import {
   type WorktreeSortMode,
   compareWorktreesForCanvasSort,
-  getSessionActivityTimestamp,
   getWorktreeLastActivity,
 } from '@/components/projects/worktree-sort-utils'
 import { usePlanApproval } from '@/components/chat/hooks/usePlanApproval'
@@ -199,16 +174,7 @@ import { hasLinearAccess } from '@/services/linear'
 import { hasSentryAccess } from '@/services/sentry'
 import { hasPlaneAccess } from '@/services/plane'
 import { DEFAULT_KEYBINDINGS, formatShortcutDisplay } from '@/types/keybindings'
-import type { CheckStatus, PrDisplayStatus } from '@/types/pr-status'
-import { usePrStatus } from '@/services/pr-status'
-import { getPrStatusDisplay } from '@/components/chat/toolbar/toolbar-utils'
 import { ThreadDetailsButton } from '@/components/chat/toolbar/ThreadDetailsButton'
-import { openExternal } from '@/lib/platform'
-import {
-  getCheckStatusDisplay,
-  isStaleActivity,
-  toMilliseconds,
-} from './worktree-row-status'
 import { CloseWorktreeDialog } from '@/components/chat/CloseWorktreeDialog'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { hasBackendTransport } from '@/lib/environment'
@@ -230,10 +196,10 @@ import {
   type CanvasPredefinedFilterTabItem,
 } from './canvas-worktree-filters'
 import { MrRobotPanel, MrRobotProgress } from './MrRobotPanel'
-import { getWorktreeLabelContainerClassName } from './worktree-label-layout'
+import { CanvasWorktreeRow, getSessionMetrics } from './CanvasWorktreeRow'
+import { ListGroupHeader } from '@/components/worktree/compact-list'
 import {
   CANVAS_ROW_STATE_LABELS,
-  getCanvasRowAttention,
   getCanvasRowState,
   sortByCanvasRowState,
   type CanvasRowState,
@@ -250,8 +216,6 @@ const LinkedProjectsModal = lazyWithPreload(() =>
 )
 import type { DiffRequest } from '@/types/git-diff'
 import { toast } from 'sonner'
-import { fetchWorktreesStatus, performGitSync } from '@/services/git-status'
-import { pushNeedsRemotePicker, useRemotePicker } from '@/hooks/useRemotePicker'
 import {
   DRAG_SCOPE_CANVAS_WORKTREE_LIST,
   isWorktreeDragData,
@@ -292,33 +256,6 @@ interface WorktreeSection {
   worktree: Worktree
   cards: SessionCardData[]
   isPending?: boolean
-}
-
-function useCanvasRowVisibility() {
-  const elementRef = useRef<HTMLDivElement | null>(null)
-  const [isVisible, setIsVisible] = useState(true)
-
-  useEffect(() => {
-    const element = elementRef.current
-    if (!element || typeof IntersectionObserver === 'undefined') return
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        const nextIsVisible = entry?.isIntersecting ?? true
-        setIsVisible(previous =>
-          previous === nextIsVisible ? previous : nextIsVisible
-        )
-      },
-      // Keep nearby rows warm so keyboard navigation and short scrolls do not
-      // churn their subscriptions at the viewport edge.
-      { rootMargin: '600px 0px' }
-    )
-
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
-
-  return { elementRef, isVisible }
 }
 
 function canManuallyReorderWorktree(worktree: Worktree): boolean {
@@ -414,7 +351,7 @@ function SortableCanvasWorktreeSection({
       data-pdnd-worktree-id={section.worktree.id}
       data-pdnd-worktree-scope={DRAG_SCOPE_CANVAS_WORKTREE_LIST}
       className={cn(
-        'relative transition-opacity [content-visibility:auto] [contain-intrinsic-size:0_220px]',
+        'relative transition-opacity [content-visibility:auto] [contain-intrinsic-size:0_36px]',
         isDragging && 'opacity-40'
       )}
     >
@@ -423,7 +360,7 @@ function SortableCanvasWorktreeSection({
         <button
           ref={dragHandleRef}
           type="button"
-          className="absolute -left-5 top-2 z-10 flex h-7 w-5 cursor-grab items-center justify-center rounded text-muted-foreground/45 opacity-0 transition-opacity hover:bg-muted/70 hover:text-muted-foreground group-hover/canvas-list:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/50 active:cursor-grabbing"
+          className="absolute -left-4 top-1 z-10 flex h-7 w-4 cursor-grab items-center justify-center rounded text-muted-foreground/45 opacity-0 transition-opacity hover:bg-muted/70 hover:text-muted-foreground group-hover/canvas-list:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/50 active:cursor-grabbing"
           aria-label={`Reorder ${isBaseSession(section.worktree) ? 'Base Session' : section.worktree.name}`}
           onClick={event => event.stopPropagation()}
         >
@@ -457,37 +394,14 @@ export function getCanvasHighlight(
   }
 }
 
-interface CanvasLabelFilterTabItem extends PinnedWorktreeLabelTab {
-  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>
-}
-
 type CanvasFilterTabItem =
   | CanvasPredefinedFilterTabItem
-  | CanvasLabelFilterTabItem
+  | PinnedWorktreeLabelTab
 
 function isLabelFilterTabItem(
   tab: CanvasFilterTabItem
-): tab is CanvasLabelFilterTabItem {
+): tab is PinnedWorktreeLabelTab {
   return isLabelFilterTab(tab.value)
-}
-
-function formatRelativeTime(timestamp?: number): string | null {
-  if (!timestamp) return null
-  const diffMs = Date.now() - toMilliseconds(timestamp)
-  if (diffMs < 0) return 'just now'
-  const minuteMs = 60_000
-  const hourMs = 60 * minuteMs
-  const dayMs = 24 * hourMs
-  if (diffMs < hourMs) {
-    const minutes = Math.max(1, Math.floor(diffMs / minuteMs))
-    return `${minutes}m ago`
-  }
-  if (diffMs < dayMs) {
-    const hours = Math.floor(diffMs / hourMs)
-    return `${hours}h ago`
-  }
-  const days = Math.floor(diffMs / dayMs)
-  return `${days}d ago`
 }
 
 function getSectionRowState(section: WorktreeSection): CanvasRowState {
@@ -497,27 +411,6 @@ function getSectionRowState(section: WorktreeSection): CanvasRowState {
     runningCount,
     isPending: section.isPending,
   })
-}
-
-function getSessionMetrics(cards: SessionCardData[]) {
-  const waitingCount = cards.filter(c =>
-    isActionableWaitingStatus(c.status)
-  ).length
-  const runningCount = cards.filter(
-    c =>
-      c.status === 'planning' || c.status === 'vibing' || c.status === 'yoloing'
-  ).length
-  const latestActivityAt = cards.reduce(
-    (latest, card) =>
-      Math.max(latest, getSessionActivityTimestamp(card.session)),
-    0
-  )
-
-  return {
-    waitingCount,
-    runningCount,
-    latestActivityAt,
-  }
 }
 
 /**
@@ -543,593 +436,6 @@ function createStableSectionCardsCache(): (
     return cards
   }
 }
-
-const WorktreeSectionHeader = memo(function WorktreeSectionHeader({
-  worktree,
-  projectId,
-  defaultBranch,
-  openPRs,
-  cards,
-  showDetails = false,
-  compact = false,
-  isSelected,
-  rowIndex = 0,
-  onRowClick,
-  onDiffClick,
-  onSetLabels,
-  onResolveConflicts,
-  disableTextSelection = false,
-}: {
-  worktree: Worktree
-  projectId: string
-  defaultBranch: string
-  openPRs?: { number: number; headRefName: string }[]
-  cards?: SessionCardData[]
-  showDetails?: boolean
-  /** Mobile layout: one status icon, title, time and a muted meta line. */
-  compact?: boolean
-  isSelected?: boolean
-  rowIndex?: number
-  onRowClick?: (worktree: Worktree, rowIndex: number) => void
-  onDiffClick?: (request: DiffRequest) => void
-  onSetLabels?: (worktree: Worktree) => void
-  onResolveConflicts?: (worktree: Worktree) => void
-  disableTextSelection?: boolean
-}) {
-  const { elementRef: rowVisibilityRef, isVisible } = useCanvasRowVisibility()
-  const stackedBaseBranch = getStackedBaseBranch(
-    worktree.base_branch,
-    worktree.branch,
-    defaultBranch,
-    worktree.base_remote
-  )
-  const stackedOnPR = resolveStackedOnPr(
-    stackedBaseBranch,
-    openPRs,
-    defaultBranch
-  )
-  const isBase = isBaseSession(worktree)
-  const rowTitle = isBase ? 'Base Session' : worktree.name
-  const { data: gitStatus } = useGitStatus(isVisible ? worktree.id : null)
-  const isGitSyncing = useIsGitSyncing(worktree.id)
-
-  const behindCount =
-    gitStatus?.behind_count ?? worktree.cached_behind_count ?? 0
-  const unpushedCount =
-    gitStatus?.unpushed_count ?? worktree.cached_unpushed_count ?? 0
-
-  // Diff stats: only uncommitted changes (committed branch diff is hidden)
-  const diffAdded =
-    gitStatus?.uncommitted_added ?? worktree.cached_uncommitted_added ?? 0
-  const diffRemoved =
-    gitStatus?.uncommitted_removed ?? worktree.cached_uncommitted_removed ?? 0
-
-  const pickRemoteOrRun = useRemotePicker(worktree.path, {
-    worktreeId: worktree.id,
-  })
-
-  const runGitSync = useCallback(() => {
-    const runSync = async (remote?: string) => {
-      await performGitSync({
-        needsPull: behindCount > 0,
-        needsPush: unpushedCount > 0,
-        pull: {
-          worktreeId: worktree.id,
-          worktreePath: worktree.path,
-          baseBranch: worktree.base_branch ?? defaultBranch,
-          projectId,
-          remote: worktree.base_remote,
-          onMergeConflict: () => onResolveConflicts?.(worktree),
-        },
-        prNumber: worktree.pr_number,
-        pushRemote: remote,
-      })
-    }
-
-    if (unpushedCount > 0 && pushNeedsRemotePicker(worktree.pr_number)) {
-      pickRemoteOrRun(runSync)
-    } else {
-      void runSync()
-    }
-  }, [
-    behindCount,
-    unpushedCount,
-    worktree,
-    defaultBranch,
-    projectId,
-    onResolveConflicts,
-    pickRemoteOrRun,
-  ])
-
-  const handleSync = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation()
-      runGitSync()
-    },
-    [runGitSync]
-  )
-
-  const handleRowClick = useCallback(() => {
-    onRowClick?.(worktree, rowIndex)
-  }, [onRowClick, worktree, rowIndex])
-  const queryClient = useQueryClient()
-  const rowHover = useHoverIntent(() => {
-    void prefetchWorktreeDefaultSession(queryClient, worktree.id, worktree.path)
-  })
-
-  const handleSetLabels = useCallback(() => {
-    onSetLabels?.(worktree)
-  }, [onSetLabels, worktree])
-
-  const [labelsExpanded, setLabelsExpanded] = useState(false)
-  const toggleLabelsExpanded = useCallback((e: React.SyntheticEvent) => {
-    e.stopPropagation()
-    setLabelsExpanded(expanded => !expanded)
-  }, [])
-
-  const openDiff = useCallback(() => {
-    onDiffClick?.(getCanvasDiffRequest(worktree, defaultBranch, 'uncommitted'))
-  }, [onDiffClick, worktree, defaultBranch])
-
-  const handleDiffClick = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation()
-      openDiff()
-    },
-    [openDiff]
-  )
-
-  const sessionMetrics = useMemo(
-    () => (cards && cards.length > 0 ? getSessionMetrics(cards) : null),
-    [cards]
-  )
-
-  const uniqueSessionLabels = useMemo(() => {
-    if (!cards) return []
-    const seen = new Set<string>()
-    const result: LabelData[] = []
-    for (const card of cards) {
-      if (card.label && !seen.has(card.label.name)) {
-        seen.add(card.label.name)
-        result.push(card.label)
-      }
-    }
-    return result
-  }, [cards])
-
-  const lastActivity = formatRelativeTime(sessionMetrics?.latestActivityAt)
-  const displayBranch = gitStatus?.current_branch ?? worktree.branch
-  const showBranchBadge = shouldShowWorktreeBranchBadge({
-    displayBranch,
-    worktreeName: rowTitle,
-    defaultBranch,
-    stackedBaseBranch,
-    prNumber: worktree.pr_number,
-    securityAlertNumber: worktree.security_alert_number,
-    advisoryGhsaId: worktree.advisory_ghsa_id,
-  })
-  const worktreeLabels = getWorktreeLabels(worktree)
-  const waitingCount = sessionMetrics?.waitingCount ?? 0
-  const runningCount = sessionMetrics?.runningCount ?? 0
-  const isStale =
-    !isBase &&
-    runningCount === 0 &&
-    waitingCount === 0 &&
-    isStaleActivity([
-      sessionMetrics?.latestActivityAt,
-      worktree.last_opened_at,
-      worktree.created_at,
-    ])
-
-  const { data: prStatus } = usePrStatus(
-    compact && isVisible && worktree.pr_number ? worktree.id : null
-  )
-  const prDisplayStatus =
-    prStatus?.display_status ??
-    (worktree.cached_pr_status as PrDisplayStatus | undefined)
-  const prCheckStatus =
-    prStatus?.check_status ??
-    (worktree.cached_check_status as CheckStatus | undefined)
-  const prDisplay = prDisplayStatus ? getPrStatusDisplay(prDisplayStatus) : null
-  const prChecks = prCheckStatus ? getCheckStatusDisplay(prCheckStatus) : null
-  const attention = worktree.pr_number
-    ? getCanvasRowAttention({
-        checkStatus: prCheckStatus,
-        mergeable: prStatus?.mergeable,
-      })
-    : null
-  const compactLabels = [...worktreeLabels, ...uniqueSessionLabels]
-
-  const compactContent = compact && (
-    <div className="flex min-w-0 items-start gap-2.5">
-      <span className="flex h-lh w-3.5 shrink-0 items-center justify-center">
-        {waitingCount > 0 ? (
-          <span
-            role="img"
-            aria-label={`${waitingCount} waiting`}
-            className="size-2 rounded-full bg-warning"
-          />
-        ) : runningCount > 0 ? (
-          <WorkingWaveform label={`${runningCount} running`} />
-        ) : worktree.pr_number && prDisplay ? (
-          prDisplayStatus === 'merged' ? (
-            <GitMerge
-              aria-label={`PR ${prDisplay.label}`}
-              className={cn('size-3', prDisplay.className)}
-            />
-          ) : (
-            <GitPullRequestArrow
-              aria-label={`PR ${prDisplay.label}`}
-              className={cn('size-3', prDisplay.className)}
-            />
-          )
-        ) : (
-          <span className="size-1.5 rounded-full bg-muted-foreground/40" />
-        )}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 truncate">{rowTitle}</span>
-          {compactLabels.length > 0 && !labelsExpanded && (
-            <button
-              type="button"
-              aria-label={`Show labels: ${compactLabels.map(l => l.name).join(', ')}`}
-              aria-expanded={false}
-              title={compactLabels.map(l => l.name).join(', ')}
-              className="-m-1.5 flex shrink-0 items-center gap-1.5 p-1.5"
-              onClick={toggleLabelsExpanded}
-              onKeyDown={e => e.stopPropagation()}
-            >
-              {compactLabels.slice(0, 3).map(label => (
-                <span
-                  key={label.name}
-                  className="size-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: label.color }}
-                />
-              ))}
-              {compactLabels.length > 3 && (
-                <span className="text-2xs text-muted-foreground">
-                  +{compactLabels.length - 3}
-                </span>
-              )}
-            </button>
-          )}
-          <span className="ml-auto shrink-0 pl-2 text-xs tabular-nums text-muted-foreground">
-            {lastActivity}
-          </span>
-        </div>
-        {labelsExpanded && compactLabels.length > 0 && (
-          <button
-            type="button"
-            aria-label="Hide labels"
-            aria-expanded
-            className="flex flex-wrap items-center gap-1 py-0.5 text-left"
-            onClick={toggleLabelsExpanded}
-            onKeyDown={e => e.stopPropagation()}
-          >
-            {compactLabels.map(label => (
-              <span
-                key={label.name}
-                className="inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-medium"
-                style={{
-                  backgroundColor: label.color,
-                  color: getLabelTextColor(label.color),
-                }}
-              >
-                {label.name}
-              </span>
-            ))}
-          </button>
-        )}
-        {(displayBranch !== rowTitle && displayBranch && !isBase) ||
-        stackedBaseBranch ||
-        worktree.pr_number ||
-        worktree.security_alert_number ||
-        worktree.advisory_ghsa_id ? (
-          <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-            {displayBranch && displayBranch !== rowTitle && !isBase && (
-              <span className="min-w-0 truncate">{displayBranch}</span>
-            )}
-            {stackedBaseBranch && (
-              <span className="min-w-0 shrink truncate">
-                → {stackedBaseBranch}
-                {stackedOnPR && ` #${stackedOnPR.number}`}
-              </span>
-            )}
-            {worktree.pr_number && (
-              <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums">
-                #{worktree.pr_number}
-                {prCheckStatus === 'success' && (
-                  <Check
-                    aria-label="Checks passed"
-                    className="size-3 text-success"
-                  />
-                )}
-              </span>
-            )}
-            {(worktree.security_alert_number || worktree.advisory_ghsa_id) && (
-              <ShieldAlert
-                aria-label="Security alert"
-                className="size-3 shrink-0 text-warning"
-              />
-            )}
-            {attention && (
-              <span className="shrink-0 text-destructive">
-                {attention === 'conflicts' ? 'Conflicts' : 'Checks failing'}
-              </span>
-            )}
-          </div>
-        ) : null}
-      </div>
-    </div>
-  )
-
-  const row = (
-    <div
-      ref={rowVisibilityRef}
-      className={cn(
-        'group relative border border-transparent transition-colors',
-        showDetails
-          ? compact
-            ? 'mb-0.5 rounded-md px-3 py-1.5'
-            : 'mb-1 rounded-md px-3 py-2'
-          : 'mb-0.5 flex items-center gap-2',
-        onRowClick &&
-          (showDetails
-            ? 'cursor-pointer hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/50'
-            : 'cursor-pointer px-2 -mx-2 py-1 hover:bg-muted/50'),
-        isSelected && onRowClick && 'border-border/40 bg-muted/35',
-        compact &&
-          isStale &&
-          !isSelected &&
-          'opacity-55 hover:opacity-100 focus-within:opacity-100',
-        disableTextSelection && 'select-none'
-      )}
-      style={disableTextSelection ? { WebkitTouchCallout: 'none' } : undefined}
-      onClick={onRowClick ? handleRowClick : undefined}
-      onPointerEnter={onRowClick ? () => rowHover.start(undefined) : undefined}
-      onPointerLeave={onRowClick ? rowHover.cancel : undefined}
-      onKeyDown={e => {
-        if (!onRowClick) return
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          handleRowClick()
-        }
-      }}
-      role={onRowClick ? 'button' : undefined}
-      tabIndex={onRowClick ? 0 : undefined}
-      aria-label={onRowClick ? `Open ${rowTitle}` : undefined}
-    >
-      {showDetails && isSelected && onRowClick && (
-        <span className="absolute top-2 bottom-2 left-0 w-0.5 rounded-full bg-primary" />
-      )}
-
-      {compactContent || (
-        <div className={cn(showDetails ? 'flex flex-col gap-1.5' : 'contents')}>
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">
-            {waitingCount > 0 ? (
-              <span
-                role="img"
-                aria-label={`${waitingCount} waiting`}
-                className="size-2 shrink-0 rounded-full bg-warning"
-              />
-            ) : (
-              runningCount > 0 && (
-                <WorkingWaveform label={`${runningCount} running`} />
-              )
-            )}
-            <span className="flex min-w-0 flex-1 flex-col gap-1 font-medium sm:flex-row sm:items-center sm:gap-1.5">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="min-w-0 flex-1 truncate">{rowTitle}</span>
-                {showBranchBadge && (
-                  <span className="hidden items-center gap-1 rounded border border-border/50 px-1.5 py-0.5 text-2xs font-normal text-muted-foreground sm:inline-flex">
-                    {stackedBaseBranch && (
-                      <>
-                        <span className="max-w-32 truncate">
-                          {stackedBaseBranch}
-                        </span>
-                        {stackedOnPR && (
-                          <>
-                            <GitPullRequestArrow className="h-2.5 w-2.5" />#
-                            {stackedOnPR.number}
-                          </>
-                        )}
-                        <span className="text-border">←</span>
-                      </>
-                    )}
-                    <span className="max-w-40 truncate">{displayBranch}</span>
-                    {worktree.pr_number && (
-                      <>
-                        <span className="text-border">·</span>
-                        <span>#{worktree.pr_number}</span>
-                      </>
-                    )}
-                    {worktree.security_alert_number && (
-                      <>
-                        <span className="text-border">·</span>
-                        <ShieldAlert className="h-2.5 w-2.5 text-warning" />#
-                        {worktree.security_alert_number}
-                      </>
-                    )}
-                    {worktree.advisory_ghsa_id && (
-                      <>
-                        <span className="text-border">·</span>
-                        <ShieldAlert className="h-2.5 w-2.5 text-warning" />
-                        <span className="max-w-20 truncate">
-                          {worktree.advisory_ghsa_id}
-                        </span>
-                      </>
-                    )}
-                  </span>
-                )}
-                <span
-                  className="inline-flex items-center font-normal hover:bg-muted/50 rounded px-1.5 py-0.5"
-                  onClick={e => e.stopPropagation()}
-                >
-                  <GitStatusBadges
-                    behindCount={behindCount}
-                    unpushedCount={unpushedCount}
-                    diffAdded={diffAdded}
-                    diffRemoved={diffRemoved}
-                    isSyncing={isGitSyncing}
-                    onSync={handleSync}
-                    onDiffClick={handleDiffClick}
-                  />
-                </span>
-              </span>
-              {showBranchBadge && (
-                <span className="inline-flex max-w-full items-center gap-1 self-start rounded border border-border/50 px-1.5 py-0.5 text-2xs font-normal text-muted-foreground sm:hidden">
-                  {stackedBaseBranch && (
-                    <>
-                      <span className="max-w-32 truncate">
-                        {stackedBaseBranch}
-                      </span>
-                      {stackedOnPR && (
-                        <>
-                          <GitPullRequestArrow className="h-2.5 w-2.5 shrink-0" />
-                          #{stackedOnPR.number}
-                        </>
-                      )}
-                      <span className="shrink-0 text-border">←</span>
-                    </>
-                  )}
-                  <span className="max-w-full truncate">{displayBranch}</span>
-                  {worktree.pr_number && (
-                    <>
-                      <span className="text-border">·</span>
-                      <span>#{worktree.pr_number}</span>
-                    </>
-                  )}
-                  {worktree.security_alert_number && (
-                    <>
-                      <span className="text-border">·</span>
-                      <ShieldAlert className="h-2.5 w-2.5 shrink-0 text-warning" />
-                      #{worktree.security_alert_number}
-                    </>
-                  )}
-                  {worktree.advisory_ghsa_id && (
-                    <>
-                      <span className="text-border">·</span>
-                      <ShieldAlert className="h-2.5 w-2.5 shrink-0 text-warning" />
-                      <span className="max-w-20 truncate">
-                        {worktree.advisory_ghsa_id}
-                      </span>
-                    </>
-                  )}
-                </span>
-              )}
-            </span>
-            {worktreeLabels.length > 0 && (
-              <span className={getWorktreeLabelContainerClassName()}>
-                {worktreeLabels.slice(0, 3).map(label => (
-                  <span
-                    key={label.name}
-                    className="inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-medium"
-                    style={{
-                      backgroundColor: label.color,
-                      color: getLabelTextColor(label.color),
-                    }}
-                  >
-                    {label.name}
-                  </span>
-                ))}
-                {worktreeLabels.length > 3 && (
-                  <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-2xs font-medium text-muted-foreground">
-                    +{worktreeLabels.length - 3}
-                  </span>
-                )}
-              </span>
-            )}
-          </div>
-          {showDetails && sessionMetrics && (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-              {uniqueSessionLabels.map(label => (
-                <span
-                  key={label.name}
-                  className="rounded px-2 py-0.5 text-2xs font-medium"
-                  style={{
-                    backgroundColor: label.color,
-                    color: getLabelTextColor(label.color),
-                  }}
-                >
-                  {label.name}
-                </span>
-              ))}
-              {lastActivity && (
-                <span className="rounded px-2 py-0.5">{lastActivity}</span>
-              )}
-              {onRowClick && (
-                <span className="ml-auto hidden text-2xs opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 sm:inline-flex">
-                  Press Enter to open
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  )
-
-  // Compact rows move PR, diff and sync details into the long-press menu.
-  const showPrDetails = compact && !!worktree.pr_number
-  const showDiffDetails =
-    compact && !!onDiffClick && (diffAdded > 0 || diffRemoved > 0)
-  const showSyncDetails = compact && (behindCount > 0 || unpushedCount > 0)
-  const hasCompactDetails = showPrDetails || showDiffDetails || showSyncDetails
-
-  if (!onSetLabels && !hasCompactDetails) return row
-
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
-      <ContextMenuContent className={hasCompactDetails ? 'w-60' : 'w-44'}>
-        {showPrDetails && (
-          <ContextMenuItem
-            disabled={!worktree.pr_url}
-            onSelect={() => {
-              if (worktree.pr_url) void openExternal(worktree.pr_url)
-            }}
-          >
-            <GitPullRequestArrow className="mr-2 h-4 w-4" />
-            <span className="truncate">
-              PR #{worktree.pr_number}
-              {prDisplay && ` · ${prDisplay.label}`}
-              {prChecks && ` · ${prChecks.label}`}
-            </span>
-          </ContextMenuItem>
-        )}
-        {showDiffDetails && (
-          <ContextMenuItem onSelect={openDiff}>
-            <Code className="mr-2 h-4 w-4" />
-            View changes
-            <span className="ml-auto pl-2 text-xs tabular-nums">
-              <span className="text-success">+{diffAdded}</span>{' '}
-              <span className="text-destructive">-{diffRemoved}</span>
-            </span>
-          </ContextMenuItem>
-        )}
-        {showSyncDetails && (
-          <ContextMenuItem onSelect={runGitSync}>
-            <ArrowUpDown className="mr-2 h-4 w-4" />
-            Sync
-            <span className="ml-auto pl-2 text-xs tabular-nums text-muted-foreground">
-              {behindCount > 0 && `↓${behindCount}`}
-              {behindCount > 0 && unpushedCount > 0 && ' '}
-              {unpushedCount > 0 && `↑${unpushedCount}`}
-            </span>
-          </ContextMenuItem>
-        )}
-        {onSetLabels && hasCompactDetails && <ContextMenuSeparator />}
-        {onSetLabels && (
-          <ContextMenuItem onSelect={handleSetLabels}>
-            <Tag className="mr-2 h-4 w-4" />
-            Set labels
-          </ContextMenuItem>
-        )}
-      </ContextMenuContent>
-    </ContextMenu>
-  )
-})
 
 export function ProjectCanvasView({
   projectId,
@@ -1313,10 +619,7 @@ export function ProjectCanvasView({
   const canvasFilterTabs = useMemo<CanvasFilterTabItem[]>(
     () => [
       ...CANVAS_FILTER_TABS.filter(tab => !hiddenFilterTabs.has(tab.value)),
-      ...pinnedLabelTabs.map(tab => ({
-        ...tab,
-        icon: Tag,
-      })),
+      ...pinnedLabelTabs,
     ],
     [pinnedLabelTabs, hiddenFilterTabs]
   )
@@ -1679,6 +982,16 @@ export function ProjectCanvasView({
       ),
     [worktreeSections]
   )
+
+  const canvasRowStateCounts = useMemo(() => {
+    const counts: Record<CanvasRowState, number> = {
+      waiting: 0,
+      running: 0,
+      idle: 0,
+    }
+    for (const rowState of canvasRowStateById.values()) counts[rowState]++
+    return counts
+  }, [canvasRowStateById])
 
   const canvasDraggableIdSet = useMemo(
     () => new Set(canvasDraggableIds),
@@ -3813,122 +3126,52 @@ export function ProjectCanvasView({
             </div>
           )}
 
-          <div className="border-b border-border/20 bg-background/80 px-4 py-2">
+          <div className="border-b border-border/20 bg-background/80 px-2 py-1.5 md:px-4">
             <div
               role="tablist"
               aria-label="Worktree filters"
-              className="flex gap-1 overflow-x-auto"
+              className="flex items-center gap-0.5 overflow-x-auto scrollbar-hide"
             >
               {canvasFilterTabs.map(tab => {
-                const Icon = tab.icon
                 const isActive = activeFilterTab === tab.value
-                const isPinnedLabelTab = isLabelFilterTabItem(tab)
-                const count = isPinnedLabelTab
-                  ? tab.count
-                  : filterTabCounts[tab.value]
                 const settingsPane =
                   'settingsPane' in tab ? tab.settingsPane : undefined
-                const settingsPlacement =
-                  'settingsPlacement' in tab ? tab.settingsPlacement : undefined
                 const badge = 'badge' in tab ? tab.badge : undefined
-                if (settingsPane && settingsPlacement === 'inside') {
-                  return (
-                    <div
-                      key={tab.value}
-                      className={cn(
-                        'inline-flex shrink-0 items-center overflow-hidden rounded-md border text-xs font-medium transition-colors',
-                        isActive
-                          ? 'border-primary/30 bg-primary/10 text-primary'
-                          : 'border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground'
-                      )}
-                    >
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={isActive}
-                        className="inline-flex shrink-0 items-center gap-1.5 pl-3 py-1.5"
-                        onClick={() => handleFilterTabChange(tab.value)}
-                      >
-                        <Icon className="h-3.5 w-3.5" />
-                        <span>{tab.label}</span>
-                        {badge && (
-                          <span
-                            className={cn(
-                              'rounded border px-1 py-0 text-2xs uppercase leading-4 tracking-wide',
-                              isActive
-                                ? 'border-primary/30 text-primary'
-                                : 'border-muted-foreground/20 text-muted-foreground'
-                            )}
-                          >
-                            {badge}
-                          </span>
-                        )}
-                        <span
-                          className={cn(
-                            'rounded-md px-1.5 py-0.5 text-2xs leading-none',
-                            isActive
-                              ? 'bg-primary/15 text-primary'
-                              : 'bg-muted text-muted-foreground'
-                          )}
-                        >
-                          {count} {count === 1 ? 'worktree' : 'worktrees'}
-                        </span>
-                      </button>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <button
-                            type="button"
-                            aria-label={`Configure ${tab.label}`}
-                            className={cn(
-                              'mx-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors',
-                              isActive
-                                ? 'text-primary hover:bg-primary/15'
-                                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                            )}
-                            onClick={() =>
-                              useProjectsStore
-                                .getState()
-                                .openProjectSettings(projectId, settingsPane)
-                            }
-                          >
-                            <Settings className="h-3.5 w-3.5" />
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent>{`Configure ${tab.label}`}</TooltipContent>
-                      </Tooltip>
-                    </div>
-                  )
-                }
                 return (
-                  <div key={tab.value} className="inline-flex shrink-0 gap-0.5">
+                  <div
+                    key={tab.value}
+                    className="inline-flex shrink-0 items-center gap-0.5"
+                  >
                     <button
                       type="button"
                       role="tab"
                       aria-selected={isActive}
                       className={cn(
-                        'inline-flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors',
+                        'inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs transition-colors',
                         isActive
-                          ? 'border-primary/30 bg-primary/10 text-primary'
-                          : 'border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                          ? 'bg-muted text-foreground'
+                          : 'text-muted-foreground hover:bg-accent hover:text-foreground'
                       )}
                       onClick={() => handleFilterTabChange(tab.value)}
                     >
-                      <Icon
-                        className="h-3.5 w-3.5"
-                        style={
-                          isPinnedLabelTab ? { color: tab.color } : undefined
-                        }
-                      />
+                      {isLabelFilterTabItem(tab) ? (
+                        <span
+                          className="size-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: tab.color }}
+                        />
+                      ) : (
+                        <tab.icon className="size-3.5" />
+                      )}
                       <span>{tab.label}</span>
-                      <span
-                        className={cn(
-                          'rounded-md px-1.5 py-0.5 text-2xs leading-none',
-                          isActive
-                            ? 'bg-primary/15 text-primary'
-                            : 'bg-muted text-muted-foreground'
-                        )}
-                      >
-                        {count}
+                      {badge && (
+                        <span className="rounded border border-border px-1 text-2xs uppercase leading-4 tracking-wide text-muted-foreground">
+                          {badge}
+                        </span>
+                      )}
+                      <span className="tabular-nums text-muted-foreground">
+                        {isLabelFilterTabItem(tab)
+                          ? tab.count
+                          : filterTabCounts[tab.value]}
                       </span>
                     </button>
                     {settingsPane && (
@@ -3937,14 +3180,14 @@ export function ProjectCanvasView({
                           <button
                             type="button"
                             aria-label={`Configure ${tab.label}`}
-                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-transparent text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                            className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                             onClick={() =>
                               useProjectsStore
                                 .getState()
                                 .openProjectSettings(projectId, settingsPane)
                             }
                           >
-                            <Settings className="h-3.5 w-3.5" />
+                            <Settings className="size-3.5" />
                           </button>
                         </TooltipTrigger>
                         <TooltipContent>{`Configure ${tab.label}`}</TooltipContent>
@@ -3963,7 +3206,7 @@ export function ProjectCanvasView({
 
         {/* Canvas View */}
         <div
-          className={`flex-1 pb-16 ${worktreeSections.length === 0 && !searchQuery ? '' : 'pt-5 px-4'}`}
+          className={`flex-1 pb-16 ${worktreeSections.length === 0 && !searchQuery ? '' : 'px-2 pt-2 md:px-4'}`}
         >
           {worktreeSections.length === 0 ? (
             searchQuery ? (
@@ -3984,7 +3227,7 @@ export function ProjectCanvasView({
             )
           ) : (
             <div
-              className="group/canvas-list flex flex-col gap-1"
+              className="group/canvas-list flex flex-col"
               onDragOver={handleNativeCanvasDragOver}
               onDrop={handleNativeCanvasDrop}
               onDragEnd={handleNativeCanvasDragEnd}
@@ -3997,12 +3240,11 @@ export function ProjectCanvasView({
                     canvasRowStateById.get(section.worktree.id) ?? 'idle'
                   const groupHeader =
                     rowState !== previousRowState ? (
-                      <div
+                      <ListGroupHeader
                         key={`group-${rowState}`}
-                        className="px-3 pt-3 pb-1 text-2xs font-medium uppercase tracking-wide text-muted-foreground first:pt-0"
-                      >
-                        {CANVAS_ROW_STATE_LABELS[rowState]}
-                      </div>
+                        label={CANVAS_ROW_STATE_LABELS[rowState]}
+                        count={canvasRowStateCounts[rowState]}
+                      />
                     ) : null
                   previousRowState = rowState
                   const isReorderDisabled =
@@ -4065,13 +3307,12 @@ export function ProjectCanvasView({
                             cardRefs.current[currentIndex] = el
                           }}
                         >
-                          <WorktreeSectionHeader
+                          <CanvasWorktreeRow
                             worktree={section.worktree}
                             projectId={projectId}
                             defaultBranch={project.default_branch}
                             openPRs={openPRs}
                             cards={section.cards}
-                            showDetails={true}
                             compact={isMobile}
                             isSelected={selectedIndex === currentIndex}
                             rowIndex={currentIndex}

@@ -28,7 +28,6 @@ describe('canvas worktree filters', () => {
     const mrRobotTab = CANVAS_FILTER_TABS.find(tab => tab.value === 'auto_fix')
 
     expect(mrRobotTab?.settingsPane).toBe('auto-fix')
-    expect(mrRobotTab?.settingsPlacement).toBe('inside')
     expect(mrRobotTab?.badge).toBe('Beta')
   })
 

@@ -31,7 +31,6 @@ export interface CanvasPredefinedFilterTabItem {
   label: string
   icon: LucideIcon
   settingsPane?: string
-  settingsPlacement?: 'inside'
   badge?: string
 }
 
@@ -49,7 +48,6 @@ export const CANVAS_FILTER_TABS: CanvasPredefinedFilterTabItem[] = [
     label: 'Mr. Robot',
     icon: Bot,
     settingsPane: 'auto-fix',
-    settingsPlacement: 'inside',
     badge: 'Beta',
   },
 ]
