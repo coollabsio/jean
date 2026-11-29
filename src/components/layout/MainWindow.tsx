@@ -217,7 +217,10 @@ import { useProjectsStore } from '@/store/projects-store'
 import { useChatStore } from '@/store/chat-store'
 import { useMainWindowEventListeners } from '@/hooks/useMainWindowEventListeners'
 import { useGlobalInputSanitizer } from '@/hooks/useGlobalInputSanitizer'
-import { useCloseSessionOrWorktreeKeybinding } from '@/services/chat'
+import {
+  useCloseSessionOrWorktreeKeybinding,
+  useSession,
+} from '@/services/chat'
 import { useUIStatePersistence } from '@/hooks/useUIStatePersistence'
 import { useClientViewStatePersistence } from '@/hooks/useClientViewStatePersistence'
 import { useSessionStatePersistence } from '@/hooks/useSessionStatePersistence'
@@ -234,7 +237,7 @@ import {
   useCreateWorktreeKeybinding,
   useWorktreeEvents,
 } from '@/services/projects'
-import { isNativeApp } from '@/lib/environment'
+import { isNativeApp, isRemoteOnlyShell } from '@/lib/environment'
 import { isLinux, isWindows } from '@/lib/platform'
 
 // Left sidebar resize constraints (pixels)
@@ -295,6 +298,11 @@ export function MainWindow() {
   const viewingFilePath = useUIStore(state => state.viewingFilePath)
   const setViewingFilePath = useUIStore(state => state.setViewingFilePath)
   const activeWorktreeId = useChatStore(state => state.activeWorktreeId)
+  const activeWorktreePath = useChatStore(state => state.activeWorktreePath)
+  const activeSessionId = useChatStore(state => {
+    const worktreeId = state.activeWorktreeId
+    return worktreeId ? (state.activeSessionIds[worktreeId] ?? null) : null
+  })
   const selectedProjectId = useProjectsStore(state => state.selectedProjectId)
   const preferencesOpen = useUIStore(state => state.preferencesOpen)
   const commitModalOpen = useUIStore(state => state.commitModalOpen)
@@ -339,6 +347,7 @@ export function MainWindow() {
   )
 
   const isMobile = useIsMobile()
+  const nativeMobile = isRemoteOnlyShell()
   const isTouch = useIsTouchDevice()
   const canSwipeOpenSidebar =
     isMobile && !leftSidebarVisible && !sessionChatModalOpen
@@ -374,21 +383,45 @@ export function MainWindow() {
 
   // Fetch worktree data for polling initialization
   const { data: worktree } = useWorktree(selectedWorktreeId ?? null)
+  const chatIsForeground = Boolean(activeWorktreePath && activeWorktreeId)
+  const { data: foregroundWorktree } = useWorktree(
+    chatIsForeground ? activeWorktreeId : null
+  )
+  const { data: foregroundSession } = useSession(
+    chatIsForeground ? activeSessionId : null,
+    chatIsForeground ? activeWorktreeId : null,
+    chatIsForeground ? activeWorktreePath : null
+  )
   const { data: projects } = useProjects()
   const project = worktree
     ? projects?.find(p => p.id === worktree.project_id)
     : null
+  const titleWorktree = chatIsForeground
+    ? (foregroundWorktree ?? worktree)
+    : worktree
+  const titleProject = titleWorktree
+    ? projects?.find(item => item.id === titleWorktree.project_id)
+    : null
 
   // Project pages: project name on mobile, project › worktree on desktop.
+  // An open phone chat names the session, which is what the desktop title
+  // bar is naming when it shows the worktree.
   const windowTitle = useMemo(
     () =>
       resolveWindowTitle({
-        projectName: project?.name,
-        worktreeName: worktree?.name,
-        worktreeBranch: worktree?.branch,
+        projectName: titleProject?.name,
+        worktreeName: titleWorktree?.name,
+        worktreeBranch: titleWorktree?.branch,
+        sessionName: chatIsForeground ? foregroundSession?.name : null,
         isMobile,
       }),
-    [project, worktree, isMobile]
+    [
+      titleProject,
+      titleWorktree,
+      chatIsForeground,
+      foregroundSession?.name,
+      isMobile,
+    ]
   )
 
   // Compute polling info - null if no worktree or data not loaded.
@@ -608,10 +641,9 @@ export function MainWindow() {
         </div>
       )}
 
-      {/* Title Bar - semi-transparent overlay */}
-      {/* Desktop (native + web): the worktree header already shows
-          project/worktree details, and a window-centered title overlaps the
-          left sidebar. Web keeps the title in the browser tab (document.title). */}
+      {/* Title Bar. Desktop overlays a 32px bar and pads the content.
+          The phone shell keeps the bar in flow: only env(safe-area-inset-top)
+          above a 44px row, so the column below is not padded a second time. */}
       <TitleBar
         title={windowTitle}
         hideTitle={!isMobile}
@@ -622,7 +654,11 @@ export function MainWindow() {
               ? leftSidebarSize + 1 // sidebar + 1px resize handle
               : 0
         }
-        className="absolute top-0 left-0 right-0"
+        className={
+          nativeMobile
+            ? 'relative z-50 w-full shrink-0'
+            : 'absolute top-0 left-0 right-0'
+        }
       />
 
       {/* Dev Mode Banner */}
@@ -694,7 +730,13 @@ export function MainWindow() {
         )}
 
         {/* Main Content */}
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden pt-8">
+        <div
+          className={
+            nativeMobile
+              ? 'flex min-w-0 flex-1 flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]'
+              : 'flex min-w-0 flex-1 flex-col overflow-hidden pt-8'
+          }
+        >
           <div className="relative min-w-0 flex-1 overflow-hidden">
             <MainWindowContent
               sidebarSwipeContainerRef={

@@ -134,6 +134,7 @@ import {
   normalizeCodexQuestions,
 } from '@/types/chat'
 import { registerChatComposer } from '@/lib/chat-composer-metrics'
+import { isRemoteOnlyShell } from '@/lib/environment'
 import { cn } from '@/lib/utils'
 import { MermaidBlock } from '@/components/ui/markdown'
 import { lazyWithPreload, preloadWhenIdle } from '@/lib/lazy-preload'
@@ -3379,12 +3380,15 @@ const ChatWindowContent = memo(function ChatWindowContent({
                                     'ring-2 ring-primary ring-inset bg-primary/5'
                                 )}
                                 style={
-                                  !isMobile
-                                    ? undefined
-                                    : {
+                                  // The phone shell already pads the column by
+                                  // one safe-area inset. Web access does not,
+                                  // so the composer keeps that padding there.
+                                  isMobile && !isRemoteOnlyShell()
+                                    ? {
                                         paddingBottom:
                                           'var(--safe-area-bottom)',
                                       }
+                                    : undefined
                                 }
                               >
                                 {executionMode === 'plan' && (
@@ -3482,7 +3486,7 @@ const ChatWindowContent = memo(function ChatWindowContent({
                                   {/* Textarea section */}
                                   <div
                                     className={cn(
-                                      'px-4 pt-3 pb-2 md:px-6',
+                                      'px-4 pt-2 md:px-6 md:pt-3 md:pb-2',
                                       zenMode && 'min-w-0 flex-1'
                                     )}
                                   >

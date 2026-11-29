@@ -41,7 +41,7 @@ import {
 } from './servers/servers-view'
 import { useInstalledBackends } from '@/hooks/useInstalledBackends'
 import { scheduleIdleWork } from '@/lib/idle'
-import { isNativeApp } from '@/lib/environment'
+import { isNativeApp, isRemoteOnlyShell } from '@/lib/environment'
 import { useServerConnectionSnapshots } from '@/lib/server-connections'
 import {
   ALL_SERVERS,
@@ -133,7 +133,7 @@ export function ProjectsSidebar() {
     () => [...new Set(projects.map(projectServerId))],
     [projects]
   )
-  const showServerMenu = isNativeApp()
+  const showServerMenu = isNativeApp() || isRemoteOnlyShell()
   const showServerFilter = showServerMenu && serverIds.length > 1
   const visibleProjects = showServerFilter
     ? filterProjectsByServer(projects, serverFilter)
@@ -251,12 +251,14 @@ export function ProjectsSidebar() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <RemoteConnectionsDialog
-                open={connectionsOpen}
-                onOpenChange={setConnectionsOpen}
-                showTrigger={false}
-              />
             </div>
+          )}
+          {showServerMenu && (
+            <RemoteConnectionsDialog
+              open={connectionsOpen}
+              onOpenChange={setConnectionsOpen}
+              showTrigger={false}
+            />
           )}
           {isLoading ? (
             <div className="flex items-center justify-center p-4">

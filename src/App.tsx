@@ -21,6 +21,7 @@ import {
 import {
   isLocalBackend,
   isNativeApp,
+  isRemoteOnlyShell,
   setNativeOpenAllowed,
   setWebAccessServerName,
 } from '@/lib/environment'
@@ -113,7 +114,10 @@ import {
   getActiveRemoteConnection,
   getRemoteConnections,
   isConnectionSwitchPending,
+  LOCAL_CONNECTION_ID,
+  useActiveConnectionId,
 } from './lib/remote-connections'
+import { RemoteOnlyConnectScreen } from './components/remote/RemoteOnlyConnectScreen'
 import { RemoteConnectionRecovery } from './components/remote/RemoteConnectionRecovery'
 import { getStartupOnboardingAction } from './lib/startup-onboarding'
 import { dismissTransientUi } from './lib/dismiss-transient-ui'
@@ -154,7 +158,7 @@ function WsAuthErrorOverlay() {
   )
 }
 
-function App() {
+function AppShell() {
   useServerQuerySync()
   const webBackend = usesWebSocketBackend()
   const wsAuthError = useWsAuthError()
@@ -1648,6 +1652,21 @@ function App() {
       </ThemeProvider>
     </ErrorBoundary>
   )
+}
+
+function App() {
+  const activeConnectionId = useActiveConnectionId()
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    if (!isRemoteOnlyShell()) return
+    if (activeConnectionId === LOCAL_CONNECTION_ID) return
+    queryClient.clear()
+  }, [activeConnectionId, queryClient])
+
+  if (isRemoteOnlyShell() && activeConnectionId === LOCAL_CONNECTION_ID) {
+    return <RemoteOnlyConnectScreen />
+  }
+  return <AppShell />
 }
 
 export default App

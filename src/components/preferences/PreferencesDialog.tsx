@@ -579,7 +579,7 @@ export function PreferencesDialog() {
           aria-describedby={undefined}
           aria-modal={true}
           onEscapeKeyDown={handleDialogEscape}
-          className="flex h-[94dvh] max-h-[94dvh] w-[96vw] max-w-[96vw] flex-col gap-0 overflow-hidden p-0 sm:h-[94dvh] sm:max-h-[94dvh] sm:w-[96vw] sm:max-w-[96vw]"
+          className="flex h-[94dvh] max-h-[94dvh] w-[96vw] max-w-[96vw] flex-col gap-0 overflow-hidden p-0 sm:h-[94dvh] sm:max-h-[94dvh] sm:w-[96vw] sm:max-w-[96vw] max-sm:!inset-x-3 max-sm:!top-[env(safe-area-inset-top,0px)] max-sm:!bottom-auto max-sm:!m-0 max-sm:!h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] max-sm:!max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]"
         >
           <DialogTitle className="sr-only">Settings</DialogTitle>
           <SidebarProvider className="!min-h-0 !h-full flex-1 items-stretch overflow-hidden">
@@ -675,7 +675,7 @@ export function PreferencesDialog() {
               </SidebarContent>
             </Sidebar>
 
-            <main className="flex flex-1 flex-col overflow-hidden">
+            <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
               <header className="flex h-14 shrink-0 items-center gap-2">
                 <div className="flex flex-1 items-center gap-2 px-4">
                   {/* Mobile pane selector */}
@@ -724,7 +724,8 @@ export function PreferencesDialog() {
 
               <div
                 ref={scrollContainerRef}
-                className="flex min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-4 py-6 sm:px-8 lg:px-12 lg:py-10 min-h-0 [&>div[id^=pref-pane]]:mx-auto [&>div[id^=pref-pane]]:w-full [&>div[id^=pref-pane]]:max-w-4xl"
+                data-preferences-scroll
+                className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 pt-6 pb-10 sm:px-8 sm:pb-6 lg:px-12 lg:py-10 [&>div[id^=pref-pane]]:mx-auto [&>div[id^=pref-pane]]:w-full [&>div[id^=pref-pane]]:max-w-4xl"
               >
                 <PreferencesSearchBar
                   variant="mobile"

@@ -6,11 +6,13 @@ const {
   addRemoteConnection,
   addSshRemoteConnection,
   selectConnection,
+  markConnectionSwitch,
   fetchRemoteServerInfo,
   getLocalJeanVersion,
   warnRemoteVersionMismatch,
   invoke,
   isNativeApp,
+  isRemoteOnlyShell,
   listenLocal,
   setRemoteConnectionEnabled,
   setLocalDashboardEnabled,
@@ -19,6 +21,8 @@ const {
   addRemoteConnection: vi.fn(() => ({ id: 'remote-1' })),
   addSshRemoteConnection: vi.fn(() => ({ id: 'remote-1' })),
   selectConnection: vi.fn(),
+  markConnectionSwitch: vi.fn(),
+  isRemoteOnlyShell: vi.fn(() => false),
   fetchRemoteServerInfo: vi.fn(async () => ({
     ok: true,
     appVersion: '0.1.69',
@@ -48,7 +52,6 @@ vi.mock('@/lib/remote-connections', () => ({
   addSshRemoteConnection,
   getActiveConnectionId: () => 'local',
   removeRemoteConnection: vi.fn(),
-  markConnectionSwitch: vi.fn(),
   parseOptionalSshPort: (raw: string) => {
     const trimmed = raw.trim()
     if (!trimmed) return undefined
@@ -69,8 +72,10 @@ vi.mock('@/lib/remote-connections', () => ({
     }
   },
   selectConnection,
+  markConnectionSwitch,
   setRemoteConnectionEnabled,
   setLocalDashboardEnabled,
+  useActiveConnectionId: () => 'local',
   useLocalDashboardEnabled: () => true,
   updateRemoteConnection: vi.fn(),
   useRemoteConnections: () => remoteConnections,
@@ -94,6 +99,7 @@ vi.mock('@/lib/remote-version', () => ({
 
 vi.mock('@/lib/environment', () => ({
   isNativeApp: () => isNativeApp(),
+  isRemoteOnlyShell: () => isRemoteOnlyShell(),
 }))
 
 vi.mock('@/lib/transport', () => ({
@@ -111,6 +117,7 @@ describe('RemoteConnectionsDialog', () => {
     })
     warnRemoteVersionMismatch.mockReturnValue(false)
     isNativeApp.mockReturnValue(false)
+    isRemoteOnlyShell.mockReturnValue(false)
     remoteConnections.length = 0
   })
 
@@ -376,5 +383,58 @@ describe('RemoteConnectionsDialog', () => {
     expect(
       screen.getByRole('button', { name: 'Save & Connect' })
     ).toBeInTheDocument()
+  })
+
+  it('saves and selects a server on the remote-only shell', async () => {
+    isRemoteOnlyShell.mockReturnValue(true)
+    render(<RemoteConnectionsDialog open showTrigger={false} />)
+
+    expect(screen.queryByText('This computer')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Add remote' }))
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'One' },
+    })
+    fireEvent.change(screen.getByLabelText('Web Access URL'), {
+      target: { value: 'http://127.0.0.1:18761' },
+    })
+    fireEvent.change(screen.getByLabelText('Access token'), {
+      target: { value: 'token-one' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Connect' }))
+
+    await waitFor(() => {
+      expect(addRemoteConnection).toHaveBeenCalled()
+      expect(markConnectionSwitch).toHaveBeenCalled()
+      expect(selectConnection).toHaveBeenCalledWith('remote-1')
+    })
+  })
+
+  it('switches the active server from the saved list', () => {
+    isRemoteOnlyShell.mockReturnValue(true)
+    remoteConnections.push(
+      {
+        id: 'a',
+        name: 'One',
+        url: 'http://127.0.0.1:1',
+        token: 't1',
+        enabled: true,
+      },
+      {
+        id: 'b',
+        name: 'Two',
+        url: 'http://127.0.0.1:2',
+        token: 't2',
+        enabled: true,
+      }
+    )
+    render(<RemoteConnectionsDialog open showTrigger={false} />)
+
+    const connectButtons = screen.getAllByRole('button', { name: 'Connect' })
+    const second = connectButtons[1]
+    if (!second) throw new Error('expected a Connect button for the second server')
+    fireEvent.click(second)
+
+    expect(markConnectionSwitch).toHaveBeenCalled()
+    expect(selectConnection).toHaveBeenCalledWith('b')
   })
 })

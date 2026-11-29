@@ -96,7 +96,7 @@ export function MobileLeftSidebar({
           </SheetDescription>
         </SheetHeader>
         <SidebarWidthProvider value={width}>
-          <div className="h-full w-full overflow-hidden">
+          <div className="h-full w-full overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
             <Suspense fallback={null}>
               <LeftSideBar />
             </Suspense>

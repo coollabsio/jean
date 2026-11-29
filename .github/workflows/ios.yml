@@ -1,0 +1,75 @@
+name: iOS
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/ios.yml
+      - src-tauri/**
+      - src/**
+      - src-server/**
+      - jean-core/**
+      - scripts/ios-simulator-connect.sh
+      - scripts/ios-seed-demo.mjs
+      - package.json
+      - bun.lock
+      - docs/developer/ios.md
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: Simulator remote connect
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            ./src-tauri -> target
+            ./src-server -> target
+          shared-key: ios-simulator
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build jean-server
+        run: cargo build --manifest-path src-server/Cargo.toml
+
+      - name: Init iOS project
+        run: bunx tauri ios init --ci --skip-targets-install
+
+      - name: Build iOS simulator app
+        run: >
+          bunx tauri ios build --target aarch64-sim --debug --no-sign --ci
+          --config '{"build":{"beforeBuildCommand":"VITE_JEAN_MOBILE_REMOTE_ONLY=true VITE_JEAN_E2E=true bun run build"}}'
+
+      - name: Connect two jean-servers from the simulator
+        run: bash scripts/ios-simulator-connect.sh
+
+      - name: Upload connection proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-proof
+          path: ios-proof/
+          if-no-files-found: warn

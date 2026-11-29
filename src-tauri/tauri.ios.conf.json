@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeDevCommand": "VITE_JEAN_MOBILE_REMOTE_ONLY=true bun run dev",
+    "beforeBuildCommand": "VITE_JEAN_MOBILE_REMOTE_ONLY=true bun run build"
+  },
+  "app": {
+    "macOSPrivateApi": false,
+    "windows": [
+      {
+        "title": "Jean",
+        "resizable": true,
+        "fullscreen": false,
+        "decorations": true,
+        "minWidth": 320,
+        "minHeight": 480
+      }
+    ]
+  },
+  "bundle": {
+    "createUpdaterArtifacts": false,
+    "iOS": {
+      "minimumSystemVersion": "15.0"
+    }
+  }
+}

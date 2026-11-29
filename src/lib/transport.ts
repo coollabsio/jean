@@ -10,6 +10,7 @@ import { useSyncExternalStore } from 'react'
 import {
   isNativeApp,
   isNativeOpenAllowed,
+  isRemoteOnlyShell,
   setWebAccessEnabled,
   setWsConnected,
 } from './environment'
@@ -39,6 +40,7 @@ import { warnRemoteVersionMismatch } from './remote-version'
 export type WsAuthReason = 'signed-out' | 'rejected' | 'unreachable'
 
 export function usesWebSocketBackend(): boolean {
+  if (isRemoteOnlyShell()) return getActiveRemoteConnection() !== null
   return !isNativeApp() || getActiveRemoteConnection() !== null
 }
 
@@ -375,6 +377,18 @@ async function invokeCommand<T>(
     if (handler) return handler(args) as T
     console.warn(`[E2E] No mock for command: ${command}`)
     return null as T
+  }
+
+  if (isRemoteOnlyShell()) {
+    if (
+      LOCAL_SHELL_COMMANDS.has(command) ||
+      DESKTOP_ONLY_COMMANDS.has(command)
+    ) {
+      throw new Error(`${command} is not available on this device.`)
+    }
+    if (!getActiveRemoteConnection()) {
+      throw new Error('Connect to a Jean server first.')
+    }
   }
 
   if (isNativeApp() && args) {
@@ -1046,6 +1060,12 @@ export class WsTransport {
   }
 
   reconnect(): void {
+    if (isRemoteOnlyShell()) {
+      // A different Jean server has a different boot id. That is a switch,
+      // not a restart of the server this page was loaded from.
+      this.serverBootId = null
+      this.serverBuildId = null
+    }
     if (!this._connectEnabled) {
       this.enableConnect()
       return
@@ -1106,7 +1126,12 @@ export class WsTransport {
         } catch {
           // Non-JSON auth body: no build to compare.
         }
-        if (buildId && this.serverBuildId && buildId !== this.serverBuildId) {
+        if (
+          !isRemoteOnlyShell() &&
+          buildId &&
+          this.serverBuildId &&
+          buildId !== this.serverBuildId
+        ) {
           this.requireReload('Server serves a new web build')
           return
         }
@@ -1154,6 +1179,13 @@ export class WsTransport {
     }, WsTransport.CONNECT_TIMEOUT)
 
     this.ws.onopen = () => {
+      if (
+        !this.config &&
+        isRemoteOnlyShell() &&
+        typeof window !== 'undefined'
+      ) {
+        window.dispatchEvent(new Event('jean:remote-connected'))
+      }
       const reconnected = this._hasConnectedOnce
       this.openedAt = Date.now()
       this.clearConnectWatchdog()
@@ -1440,7 +1472,11 @@ export class WsTransport {
           ? msg.interval_ms * WsTransport.MISSED_HEARTBEATS_BEFORE_DEAD
           : LEGACY_INBOUND_TIMEOUT
       if (this.isWebAccess && msg.boot_id) {
-        if (this.serverBootId && this.serverBootId !== msg.boot_id) {
+        if (
+          !isRemoteOnlyShell() &&
+          this.serverBootId &&
+          this.serverBootId !== msg.boot_id
+        ) {
           this.requireReload('Server restarted')
         }
         this.serverBootId = msg.boot_id
@@ -1714,6 +1750,31 @@ export class WsTransport {
     }
   }
 
+  /** Drop the socket without scheduling a retry. The next reconnect opens the
+   * active remote, which may be a different server than the one just closed. */
+  closeForSwitch(): void {
+    this._connectEnabled = false
+    this.manualReconnectPending = false
+    this.clearConnectWatchdog()
+    this.stopLivenessTimer()
+    if (this.connectRetryTimer) clearTimeout(this.connectRetryTimer)
+    this.connectRetryTimer = null
+    this.authAbort?.abort()
+    const socket = this.ws
+    this.ws = null
+    if (socket) {
+      socket.onclose = null
+      socket.close()
+    }
+    for (const pending of this.pending.values()) {
+      clearTimeout(pending.timeout)
+      pending.reject(new Error('WebSocket disconnected'))
+    }
+    this.pending.clear()
+    this.queue = []
+    this.setConnected(false)
+  }
+
   dispose(): void {
     this._connectEnabled = false
     this.clearConnectWatchdog()
@@ -1788,6 +1849,15 @@ const wsTransport = new WsTransport()
 /** Existing selected-server transport used by the native multi-server manager. */
 export function getLegacyWsTransport(): WsTransport {
   return wsTransport
+}
+
+/** Close the selected-server socket and open the current active remote. */
+export function retargetLegacyTransport(): void {
+  if (!getActiveRemoteConnection()) {
+    wsTransport.closeForSwitch()
+    return
+  }
+  wsTransport.reconnect()
 }
 
 // ---------------------------------------------------------------------------

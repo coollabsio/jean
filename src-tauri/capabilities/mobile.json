@@ -1,0 +1,7 @@
+{
+  "identifier": "mobile-remote",
+  "description": "iOS and Android remote-only shell. No desktop plugins.",
+  "platforms": ["iOS", "android"],
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

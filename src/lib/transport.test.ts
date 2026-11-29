@@ -60,6 +60,7 @@ async function loadTransportModule() {
   vi.resetModules()
   vi.doMock('./environment', () => ({
     isNativeApp: () => false,
+    isRemoteOnlyShell: () => false,
     isNativeOpenAllowed: () => false,
     setWsConnected: setWsConnectedMock,
     setWebAccessEnabled: vi.fn(),
@@ -77,6 +78,7 @@ async function loadNativeTransportModule(
   vi.resetModules()
   vi.doMock('./environment', () => ({
     isNativeApp: () => true,
+    isRemoteOnlyShell: () => false,
     isNativeOpenAllowed: () => false,
     setWsConnected: setWsConnectedMock,
     setWebAccessEnabled: vi.fn(),
@@ -102,6 +104,7 @@ async function loadRemoteNativeTransportModule(
   const nativeOpenAllowed = options?.nativeOpenAllowed ?? false
   vi.doMock('./environment', () => ({
     isNativeApp: () => true,
+    isRemoteOnlyShell: () => false,
     isNativeOpenAllowed: () => nativeOpenAllowed,
     setWsConnected: setWsConnectedMock,
     setWebAccessEnabled: vi.fn(),

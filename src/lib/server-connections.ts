@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { isNativeApp } from './environment'
+import { isNativeApp, isRemoteOnlyShell } from './environment'
 import type { RemoteConnection } from './remote-connections'
 import { WsTransport } from './transport'
 import { decorateServerEvent } from './server-command-routing'
@@ -58,6 +58,7 @@ interface ManagedRemote {
   compatibility: 'unchecked' | 'legacy' | 'compatible' | 'incompatible'
   capabilities: ServerCapabilitiesEnvelope | null
   probing: boolean
+  generation: number
 }
 
 export interface ExistingServerAdapter {
@@ -83,7 +84,7 @@ function createRemoteAdapter(connection: RemoteConnection): ServerAdapter {
 }
 
 const defaultDependencies: ManagerDependencies = {
-  isNative: () => isNativeApp(),
+  isNative: () => isNativeApp() || isRemoteOnlyShell(),
   invokeLocal: invokeLocalCore,
   createRemote: createRemoteAdapter,
 }
@@ -138,10 +139,17 @@ export class ServerConnectionManager {
         compatibility: 'unchecked',
         capabilities: null,
         probing: false,
+        generation: 0,
       }
       managed.unsubscribe = adapter.subscribe(() => {
         // Events sent while the socket was down (chat:done, cache:invalidate)
         // are lost. Tell listeners so they can resync from the server.
+        if (!adapter.connected) {
+          managed.generation += 1
+          managed.compatibility = 'unchecked'
+          managed.capabilities = null
+          managed.probing = false
+        }
         const reconnected =
           adapter.connected &&
           !managed.wasConnected &&
@@ -324,10 +332,12 @@ export class ServerConnectionManager {
   ): Promise<void> {
     if (managed.probing || managed.compatibility !== 'unchecked') return
     managed.probing = true
+    const generation = managed.generation
     try {
       const value = (await managed.adapter.invoke(
         'get_server_capabilities'
       )) as Partial<ServerCapabilitiesEnvelope>
+      if (generation !== managed.generation) return
       if (
         !value ||
         typeof value !== 'object' ||
@@ -351,10 +361,11 @@ export class ServerConnectionManager {
             : 'incompatible'
       }
     } catch {
+      if (generation !== managed.generation) return
       // Servers before the capability contract continue through the legacy path.
       managed.compatibility = 'legacy'
     } finally {
-      managed.probing = false
+      if (generation === managed.generation) managed.probing = false
       if (this.remotes.get(serverId) === managed) this.rebuildSnapshot()
     }
   }
