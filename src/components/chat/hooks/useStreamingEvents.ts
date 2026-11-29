@@ -1790,6 +1790,8 @@ export default function useStreamingEvents({
         queryKey: chatQueryKeys.unreadSessionCount(),
       })
       queryClient.invalidateQueries({ queryKey: ['all-sessions'] })
+      // The sidebar Inbox reads status from its own cached session snapshot.
+      queryClient.invalidateQueries({ queryKey: ['recent-worktrees'] })
       // Invalidate individual session so cross-client viewers get the
       // complete conversation (user message + assistant response).
       queryClient.invalidateQueries({
@@ -1898,6 +1900,7 @@ export default function useStreamingEvents({
         queryKey: chatQueryKeys.unreadSessionCount(),
       })
       queryClient.invalidateQueries({ queryKey: ['all-sessions'] })
+      queryClient.invalidateQueries({ queryKey: ['recent-worktrees'] })
     })
 
     // Handle cancellation (stop button / shortcut). This fires as soon as the
@@ -2126,6 +2129,7 @@ export default function useStreamingEvents({
             queryKey: chatQueryKeys.unreadSessionCount(),
           })
           queryClient.invalidateQueries({ queryKey: ['all-sessions'] })
+          queryClient.invalidateQueries({ queryKey: ['recent-worktrees'] })
         }
 
         if (resolvedWorktreeId && wtPath) {
@@ -2460,6 +2464,7 @@ export default function useStreamingEvents({
       queryClient.invalidateQueries({
         queryKey: chatQueryKeys.unreadSessionCount(),
       })
+      queryClient.invalidateQueries({ queryKey: ['recent-worktrees'] })
     })
 
     // A provider backoff (rate limit, overload) can last minutes with no

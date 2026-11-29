@@ -370,6 +370,39 @@ describe('useStreamingEvents sending mode sync', () => {
   })
 })
 
+describe('useStreamingEvents sidebar Inbox refresh', () => {
+  beforeEach(() => {
+    setupListenMock()
+  })
+
+  it.each(['chat:done', 'chat:error'])(
+    'marks the cached Inbox rows stale on %s',
+    async eventName => {
+      const queryClient = createQueryClient()
+      const recentKey = ['recent-worktrees', 'project-1', 20, []]
+      queryClient.setQueryData(recentKey, {
+        items: [{ session: { id: 'session-1', last_run_status: 'running' } }],
+        total: 1,
+      })
+      renderHook(() => useStreamingEvents({ queryClient }), {
+        wrapper: createWrapper(queryClient),
+      })
+      await waitFor(() => expect(registeredListeners.has(eventName)).toBe(true))
+      expect(queryClient.getQueryState(recentKey)?.isInvalidated).toBe(false)
+
+      registeredListeners.get(eventName)?.({
+        payload: {
+          session_id: 'session-1',
+          worktree_id: 'worktree-1',
+          error: 'boom',
+        },
+      })
+
+      expect(queryClient.getQueryState(recentKey)?.isInvalidated).toBe(true)
+    }
+  )
+})
+
 describe('useStreamingEvents Codex MCP elicitation', () => {
   beforeEach(() => {
     setupListenMock()
