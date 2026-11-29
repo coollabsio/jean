@@ -20,7 +20,7 @@ For more information, take a look at [jean.build](https://jean.build).
 
 ## Screenshots
 
-<p align="center"><img src="screenshots/worktrees.webp" width="820" alt="Project view with worktrees, linked pull requests, diff stats and labels" /></p>
+<p align="center"><img src="screenshots/worktrees.webp" width="820" alt="Project view with the Inbox and Projects sidebar and grouped worktree rows with linked issues, PRs, diff stats and labels" /></p>
 
 <table>
 <tr>
@@ -34,6 +34,10 @@ For more information, take a look at [jean.build](https://jean.build).
 <tr>
 <td><img src="screenshots/magic-prompts.webp" width="400" alt="Magic Prompts settings with backend, model, reasoning and mode" /><br /><sub><b>Magic prompts</b></sub></td>
 <td><img src="screenshots/issues.webp" width="400" alt="New session dialog with open GitHub issues" /><br /><sub><b>Start from an issue, PR, Linear or Sentry</b></sub></td>
+</tr>
+<tr>
+<td><img src="screenshots/new-worktree.webp" width="400" alt="New session dialog with Base Session and New Worktree actions" /><br /><sub><b>New worktree or base session</b></sub></td>
+<td><img src="screenshots/github-panel.webp" width="400" alt="GitHub issue with description and comments in a side panel" /><br /><sub><b>Issues and PRs in a side panel</b></sub></td>
 </tr>
 </table>
 
