@@ -7,6 +7,7 @@ import {
 } from '@/components/ui/tooltip'
 import { formatRelative } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
+import { useIsMobile } from '@/hooks/use-mobile'
 
 /** Single-line list row used by every New Session tab. */
 export const compactRowClass = (
@@ -219,6 +220,27 @@ export function ListToolbar({
   refreshLabel: string
   children?: ReactNode
 }) {
+  const isMobile = useIsMobile()
+  const refreshButton = (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={isRefreshing}
+          aria-label={refreshLabel}
+          className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <RefreshCw
+            className={cn('size-3.5', isRefreshing && 'animate-spin')}
+          />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{refreshLabel}</TooltipContent>
+    </Tooltip>
+  )
+
+  // On mobile the search takes its own line, so refresh sits beside it there.
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-3 py-1.5">
       <div className="flex h-7 min-w-48 flex-1 basis-full items-center gap-1.5 text-muted-foreground sm:basis-0">
@@ -232,24 +254,10 @@ export function ListToolbar({
           onChange={e => setSearchQuery(e.target.value)}
           className="h-full min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground md:text-sm"
         />
+        {isMobile && refreshButton}
       </div>
       {children}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={isRefreshing}
-            aria-label={refreshLabel}
-            className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <RefreshCw
-              className={cn('size-3.5', isRefreshing && 'animate-spin')}
-            />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent>{refreshLabel}</TooltipContent>
-      </Tooltip>
+      {!isMobile && refreshButton}
     </div>
   )
 }
