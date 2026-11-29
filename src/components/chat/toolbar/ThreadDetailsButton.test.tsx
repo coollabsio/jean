@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type React from 'react'
 import { act } from '@testing-library/react'
 import { render, screen } from '@/test/test-utils'
-import { useTerminalStore } from '@/store/terminal-store'
 import { useUIStore } from '@/store/ui-store'
 import type * as PlatformModule from '@/lib/platform'
 import { ThreadDetailsButton } from './ThreadDetailsButton'
@@ -275,35 +274,6 @@ describe('ThreadDetailsButton', () => {
     })
 
     expect(await screen.findByText('MCP Servers')).toBeInTheDocument()
-  })
-
-  it('opens Scripts from the scripts shortcut and runs a script with the keyboard', async () => {
-    git.scripts = [
-      { name: 'dev', command: 'pnpm', args: ['run', 'dev'] },
-      { name: 'test', command: 'pnpm', args: ['run', 'test'] },
-    ]
-    const addTerminal = vi
-      .spyOn(useTerminalStore.getState(), 'addTerminal')
-      .mockReturnValue('term-1')
-    const user = userEvent.setup()
-    renderDetails()
-
-    // The shortcut is a key press, so the submenu takes keyboard focus.
-    await user.keyboard('{Shift>}{/Shift}')
-    act(() => useUIStore.getState().requestScriptsMenu())
-
-    expect(await screen.findByText('Open in')).toBeInTheDocument()
-    expect(
-      await screen.findByRole('menuitem', { name: 'dev' })
-    ).toBeInTheDocument()
-    expect(useUIStore.getState().scriptsMenuRequested).toBe(false)
-
-    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
-
-    expect(addTerminal).toHaveBeenCalledWith('wt-1', 'pnpm', 'test', {
-      commandArgs: ['run', 'test'],
-    })
-    addTerminal.mockRestore()
   })
 
   it('hides MCP Servers and community links on mobile', async () => {

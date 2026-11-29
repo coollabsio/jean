@@ -134,8 +134,8 @@ interface UIState {
   rightPanelTab: RightPanelTab
   /** Tabs open in the right panel, in display order */
   rightPanelOpenTabs: RightPanelTab[]
-  /** Set by the scripts shortcut; the thread details menu opens its Scripts submenu and clears it */
-  scriptsMenuRequested: boolean
+  /** Worktree whose package scripts modal is open (scripts shortcut) */
+  scriptsModalWorktreeId: string | null
   /** File browser width in pixels, persisted across sessions */
   fileBrowserSize: number
   /** Absolute path of file open in the global FileContentModal (null = closed) */
@@ -271,9 +271,8 @@ interface UIState {
   setLeftSidebarSwipe: (swipe: UIState['leftSidebarSwipe']) => void
   toggleFileBrowser: () => void
   setFileBrowserVisible: (visible: boolean) => void
-  /** Show the right panel and open its Scripts menu */
-  requestScriptsMenu: () => void
-  clearScriptsMenuRequest: () => void
+  /** Open or close the package scripts modal for a worktree */
+  setScriptsModalWorktreeId: (worktreeId: string | null) => void
   /** Show the right panel on this tab */
   openRightPanelTab: (tab: RightPanelTab) => void
   /** Remove a tab; hides the panel when it was the last one */
@@ -449,7 +448,7 @@ export const useUIStore = create<UIState>()(
       fileBrowserVisible: false,
       rightPanelTab: 'files',
       rightPanelOpenTabs: ['files'],
-      scriptsMenuRequested: false,
+      scriptsModalWorktreeId: null,
       fileBrowserSize: 400,
       viewingFilePath: null,
       rightSidebarVisible: false,
@@ -618,17 +617,14 @@ export const useUIStore = create<UIState>()(
           'setFileBrowserVisible'
         ),
 
-      requestScriptsMenu: () =>
-        set({ scriptsMenuRequested: true }, undefined, 'requestScriptsMenu'),
-
-      clearScriptsMenuRequest: () =>
+      setScriptsModalWorktreeId: worktreeId =>
         set(
           state =>
-            state.scriptsMenuRequested
-              ? { scriptsMenuRequested: false }
-              : state,
+            state.scriptsModalWorktreeId === worktreeId
+              ? state
+              : { scriptsModalWorktreeId: worktreeId },
           undefined,
-          'clearScriptsMenuRequest'
+          'setScriptsModalWorktreeId'
         ),
 
       openRightPanelTab: tab =>

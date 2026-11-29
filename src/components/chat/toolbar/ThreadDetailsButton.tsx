@@ -41,13 +41,8 @@ import { ScriptsSubmenu } from '@/components/open-in/ScriptsSubmenu'
 import { cn } from '@/lib/utils'
 import { useGitStatus } from '@/services/git-status'
 import { usePreferences } from '@/services/preferences'
-import {
-  usePackageScripts,
-  useProjects,
-  useWorktree,
-  type PackageScript,
-} from '@/services/projects'
-import { useTerminalStore } from '@/store/terminal-store'
+import { useProjects, useWorktree } from '@/services/projects'
+import { runPackageScript } from '@/lib/package-scripts'
 import { useUIStore } from '@/store/ui-store'
 import type { McpServerInfo, UsageData } from '@/types/chat'
 import type { PrDisplayStatus } from '@/types/pr-status'
@@ -189,15 +184,6 @@ interface ThreadDetailsButtonProps {
 const openDiff = (type: 'uncommitted' | 'branch') =>
   window.dispatchEvent(new CustomEvent('open-git-diff', { detail: { type } }))
 
-function runScript(worktreeId: string, script: PackageScript) {
-  useTerminalStore
-    .getState()
-    .addTerminal(worktreeId, script.command, script.name, {
-      commandArgs: script.args,
-    })
-  useTerminalStore.getState().setModalTerminalOpen(worktreeId, true)
-}
-
 function DiffCounts({ added, removed }: { added: number; removed: number }) {
   return (
     <span className="ml-auto pl-3 text-xs tabular-nums">
@@ -238,28 +224,6 @@ export function ThreadDetailsButton({
     : undefined
   const worktreePath = worktree?.path ?? null
   const showScripts = !isMobile && !project?.server && !!worktreePath
-  const { data: scripts = [], isLoading: scriptsLoading } = usePackageScripts(
-    showScripts ? worktreePath : null,
-    worktreeId ? { worktreeId } : null
-  )
-  const [scriptsOpen, setScriptsOpen] = useState(false)
-  const scriptsMenuRequested = useUIStore(state => state.scriptsMenuRequested)
-
-  // The open_scripts_menu shortcut opens this menu with Scripts expanded;
-  // arrow keys and Enter then pick a script. The worktree list instance
-  // (no worktree) leaves the request to the chat instance.
-  useEffect(() => {
-    if (!scriptsMenuRequested || !worktreeId || scriptsLoading) return
-    useUIStore.getState().clearScriptsMenuRequest()
-    if (showScripts && scripts.length > 0) {
-      setOpen(true)
-      setScriptsOpen(true)
-    }
-  }, [scriptsMenuRequested, worktreeId, scriptsLoading, showScripts, scripts])
-
-  useEffect(() => {
-    if (!open) setScriptsOpen(false)
-  }, [open])
 
   useEffect(() => {
     const handler = () => setOpen(prev => !prev)
@@ -434,9 +398,7 @@ export function ThreadDetailsButton({
                 projectId={project?.id}
                 owner={{ worktreeId }}
                 worktreePath={worktreePath}
-                onRun={script => runScript(worktreeId, script)}
-                open={scriptsOpen}
-                onOpenChange={setScriptsOpen}
+                onRun={script => runPackageScript(worktreeId, script)}
               />
             )}
           </>

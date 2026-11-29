@@ -866,12 +866,12 @@ function executeKeybindingAction(
       toggleBrowserKeybinding()
       break
     }
-    case 'open_scripts_menu':
+    case 'open_scripts_menu': {
       logger.debug('Keybinding: open_scripts_menu')
-      if (currentRightPanelWorktreeId()) {
-        useUIStore.getState().requestScriptsMenu()
-      }
+      const wid = currentRightPanelWorktreeId()
+      if (wid) useUIStore.getState().setScriptsModalWorktreeId(wid)
       break
+    }
     case 'open_provider_dropdown':
       logger.debug('Keybinding: open_provider_dropdown')
       window.dispatchEvent(new CustomEvent('open-provider-dropdown'))

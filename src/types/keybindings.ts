@@ -326,7 +326,7 @@ export const KEYBINDING_DEFINITIONS: KeybindingDefinition[] = [
   {
     action: 'open_scripts_menu',
     label: 'Run package script',
-    description: 'Open the package.json Scripts menu',
+    description: 'Open a modal to run a package.json script',
     default_shortcut: 'mod+shift+s',
     category: 'navigation',
   },
