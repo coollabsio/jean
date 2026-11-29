@@ -65,7 +65,7 @@ export function MobileFileBrowser({
           }
         }}
         // Full screen; the panel's X button closes it.
-        className="bg-sidebar text-sidebar-foreground h-dvh w-screen max-w-none gap-0 border-0 p-0 pt-[env(safe-area-inset-top)] sm:max-w-none"
+        className="bg-sidebar text-sidebar-foreground h-dvh w-screen max-w-none gap-0 border-0 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:max-w-none"
         data-testid="mobile-file-browser"
       >
         <SheetHeader className="sr-only">

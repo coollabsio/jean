@@ -76,10 +76,19 @@ xcrun simctl bootstatus "$udid" -b
 
 xcrun simctl install "$udid" "$app"
 
-seed='{"connections":[{"name":"One","url":"http://127.0.0.1:18761","token":"ios-token-one"},{"name":"Two","url":"http://127.0.0.1:18762","token":"ios-token-two"}],"active":"One","switchTo":"Two","switchAfterSecs":8}'
-
-SIMCTL_CHILD_JEAN_IOS_REMOTES="$seed" \
-  xcrun simctl launch "$udid" com.jean.desktop
+repo="$work/demo-repo"
+mkdir -p "$repo"
+git -C "$repo" init -b main
+git -C "$repo" config user.email "ios@jean.dev"
+git -C "$repo" config user.name "Jean iOS"
+printf 'hello from the simulator\n' >"$repo/README.md"
+git -C "$repo" add README.md
+git -C "$repo" commit -m "Initial commit"
+bun scripts/ios-seed-demo.mjs \
+  --home "$work/one" \
+  --repo "$repo" \
+  --url http://127.0.0.1:18761 \
+  --token ios-token-one
 
 wait_for() {
   local file="$1" pattern="$2" seconds="$3"
@@ -92,18 +101,68 @@ wait_for() {
   return 1
 }
 
-if ! wait_for "$work/one.log" "authenticated /ws connection" 90; then
-  echo "server one never accepted a websocket" >&2
-  cat "$work/one.log" >&2 || true
-  xcrun simctl io "$udid" screenshot "$work/shots/failed-before.png" || true
-  exit 1
-fi
+match_count() {
+  grep -c "$2" "$1" 2>/dev/null || true
+}
+
+wait_for_new() {
+  local file="$1" pattern="$2" before="$3" seconds="$4"
+  for _ in $(seq 1 "$seconds"); do
+    local count
+    count="$(match_count "$file" "$pattern")"
+    if [[ "$count" -gt "$before" ]]; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+base_seed='{"connections":[{"name":"One","url":"http://127.0.0.1:18761","token":"ios-token-one"},{"name":"Two","url":"http://127.0.0.1:18762","token":"ios-token-two"}],"active":"One"}'
+
+launch_view() {
+  local view="$1" extra="$2"
+  local seed before
+  seed="$(BASE="$base_seed" VIEW="$view" EXTRA="$extra" python3 - <<'PY'
+import json, os
+seed = json.loads(os.environ["BASE"])
+view = os.environ.get("VIEW") or ""
+if view:
+    seed["e2eView"] = view
+extra = os.environ.get("EXTRA") or ""
+if extra:
+    seed.update(json.loads(extra))
+print(json.dumps(seed, separators=(",", ":")))
+PY
+)"
+  xcrun simctl terminate "$udid" com.jean.desktop >/dev/null 2>&1 || true
+  before="$(match_count "$work/one.log" "authenticated /ws connection")"
+  BASE="$base_seed" VIEW="$view" EXTRA="$extra" \
+    SIMCTL_CHILD_JEAN_IOS_REMOTES="$seed" \
+    xcrun simctl launch "$udid" com.jean.desktop >/dev/null
+  if ! wait_for_new "$work/one.log" "authenticated /ws connection" "$before" 90; then
+    echo "server one never accepted a websocket for ${view:-switch}" >&2
+    cat "$work/one.log" >&2 || true
+    xcrun simctl io "$udid" screenshot "$work/shots/failed-${view:-switch}.png" || true
+    exit 1
+  fi
+  # The tour applies after the socket opens. Give the seeded views time to paint.
+  sleep 5
+}
+
+for view in welcome sidebar settings servers project chat right-panel; do
+  launch_view "$view" ""
+  xcrun simctl io "$udid" screenshot "$work/shots/${view}.png"
+done
+
+cp "$work/shots/welcome.png" "$work/shots/connected-one.png"
+
 if grep -q "authenticated /ws connection" "$work/two.log"; then
   echo "server two connected before the switch" >&2
   exit 1
 fi
 
-xcrun simctl io "$udid" screenshot "$work/shots/connected-one.png"
+launch_view "" '{"switchTo":"Two","switchAfterSecs":8}'
 
 if ! wait_for "$work/two.log" "authenticated /ws connection" 40; then
   echo "server two never accepted a websocket" >&2

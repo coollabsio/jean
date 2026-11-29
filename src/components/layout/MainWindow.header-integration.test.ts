@@ -27,12 +27,19 @@ describe('MainWindow header integration', () => {
     expect(windowSource).toContain('<TitleBar')
     expect(windowSource).not.toContain('{!nativeMobile && (')
     expect(windowSource).toContain(
-      'pt-[calc(env(safe-area-inset-top)+2.75rem)] pb-[env(safe-area-inset-bottom)]'
+      "'relative z-50 w-full shrink-0'"
+    )
+    expect(windowSource).toContain(
+      "'flex min-w-0 flex-1 flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]'"
+    )
+    expect(windowSource).not.toContain(
+      'pt-[calc(env(safe-area-inset-top)+2.75rem)]'
     )
     expect(windowSource).toContain(
       ": 'flex min-w-0 flex-1 flex-col overflow-hidden pt-8'"
     )
     expect(titleBar).toContain('pt-[env(safe-area-inset-top)]')
+    expect(titleBar).toContain("'h-11 max-h-11'")
     expect(titleBar).toContain('aria-label="Switch Jean server"')
     expect(titleBar).toContain("'Show Left Sidebar'")
     expect(titleBar).toContain('aria-label="Open Settings"')

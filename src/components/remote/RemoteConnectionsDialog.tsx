@@ -751,7 +751,10 @@ export function RemoteConnectionsDialog({
         </DialogTrigger>
       )}
       {/* Above RemoteConnectionRecovery (z-100) so Edit connection works while offline. */}
-      <DialogContent className="sm:max-w-md z-[110]" overlayClassName="z-[110]">
+      <DialogContent
+        className="z-[110] sm:max-w-md max-sm:!mt-[env(safe-area-inset-top,0px)] max-sm:!mb-[env(safe-area-inset-bottom,0px)] max-sm:!max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]"
+        overlayClassName="z-[110]"
+      >
         <DialogHeader>
           <DialogTitle>Connections</DialogTitle>
           <DialogDescription className="sr-only">

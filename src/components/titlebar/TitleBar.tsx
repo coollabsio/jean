@@ -115,7 +115,8 @@ export function TitleBar({
   return (
     <div
       className={cn(
-        phoneShell && 'pt-[env(safe-area-inset-top)]',
+        phoneShell &&
+          'border-b border-border/60 bg-background pt-[env(safe-area-inset-top)]',
         native && !phoneShell ? 'z-[60]' : 'z-50',
         className
       )}
@@ -124,8 +125,8 @@ export function TitleBar({
         {...(native && !phoneShell ? { 'data-tauri-drag-region': true } : {})}
         className={cn(
           'relative flex w-full shrink-0 items-center justify-between',
-          phoneShell ? 'min-h-11' : 'h-8',
-          'bg-transparent md:px-2'
+          phoneShell ? 'h-11 max-h-11' : 'h-8',
+          !phoneShell && 'bg-transparent md:px-2'
         )}
       >
         {/* Desktop: Jean logo in the left corner (macOS native uses this
@@ -269,7 +270,11 @@ export function TitleBar({
         ) : (
           // Flex centering, not translate(-50%): a half-pixel transform blurs the title text
           <div
-            className="pointer-events-none absolute inset-0 flex items-center justify-center pt-1"
+            className={
+              phoneShell
+                ? 'pointer-events-none absolute inset-0 flex items-center justify-center'
+                : 'pointer-events-none absolute inset-0 flex items-center justify-center pt-1'
+            }
             style={{ paddingLeft: contentInset }}
           >
             <div

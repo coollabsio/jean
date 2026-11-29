@@ -105,6 +105,10 @@ export async function bootstrapMobileRemotes(): Promise<void> {
     if (!seed) return
     applyMobileRemoteSeed(seed)
     scheduleMobileRemoteSwitch(seed)
+    if (import.meta.env.VITE_JEAN_E2E === 'true') {
+      const { installJeanE2ETour } = await import('./ios-e2e')
+      installJeanE2ETour(raw)
+    }
   } catch {
     // The command exists only in the Tauri shell.
   }

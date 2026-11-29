@@ -9,6 +9,7 @@ on:
       - src-server/**
       - jean-core/**
       - scripts/ios-simulator-connect.sh
+      - scripts/ios-seed-demo.mjs
       - package.json
       - bun.lock
       - docs/developer/ios.md
@@ -58,7 +59,9 @@ jobs:
         run: bunx tauri ios init --ci --skip-targets-install
 
       - name: Build iOS simulator app
-        run: bunx tauri ios build --target aarch64-sim --debug --no-sign --ci
+        run: >
+          bunx tauri ios build --target aarch64-sim --debug --no-sign --ci
+          --config '{"build":{"beforeBuildCommand":"VITE_JEAN_MOBILE_REMOTE_ONLY=true VITE_JEAN_E2E=true bun run build"}}'
 
       - name: Connect two jean-servers from the simulator
         run: bash scripts/ios-simulator-connect.sh

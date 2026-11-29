@@ -609,12 +609,9 @@ export function MainWindow() {
         </div>
       )}
 
-      {/* Title Bar - semi-transparent overlay */}
-      {/* Desktop (native + web): the worktree header already shows
-          project/worktree details, and a window-centered title overlaps the
-          left sidebar. Web keeps the title in the browser tab (document.title).
-          The Tauri phone shell keeps this same mobile header, padded below
-          the status bar. */}
+      {/* Title Bar. Desktop overlays a 32px bar and pads the content.
+          The phone shell keeps the bar in flow: only env(safe-area-inset-top)
+          above a 44px row, so the column below is not padded a second time. */}
       <TitleBar
         title={windowTitle}
         hideTitle={!isMobile}
@@ -625,7 +622,11 @@ export function MainWindow() {
               ? leftSidebarSize + 1 // sidebar + 1px resize handle
               : 0
         }
-        className="absolute top-0 left-0 right-0"
+        className={
+          nativeMobile
+            ? 'relative z-50 w-full shrink-0'
+            : 'absolute top-0 left-0 right-0'
+        }
       />
 
       {/* Dev Mode Banner */}
@@ -700,7 +701,7 @@ export function MainWindow() {
         <div
           className={
             nativeMobile
-              ? 'flex min-w-0 flex-1 flex-col overflow-hidden pt-[calc(env(safe-area-inset-top)+2.75rem)] pb-[env(safe-area-inset-bottom)]'
+              ? 'flex min-w-0 flex-1 flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]'
               : 'flex min-w-0 flex-1 flex-col overflow-hidden pt-8'
           }
         >
