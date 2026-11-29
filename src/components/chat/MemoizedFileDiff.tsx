@@ -173,6 +173,12 @@ export const MemoizedFileDiff = memo(
             </span>
           )}
           <div className="ml-auto flex items-center gap-2 shrink-0">
+            {enableLineSelectionProp && !isBinary && (
+              <span className="hidden items-center gap-1 text-xs text-muted-foreground/70 lg:flex">
+                <MessageSquarePlus className="h-3 w-3" />
+                Click line numbers to comment
+              </span>
+            )}
             {stats.additions > 0 && (
               <span className="text-success">+{stats.additions}</span>
             )}

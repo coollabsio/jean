@@ -20,6 +20,8 @@ export function createPierreEditor<LAnnotation = undefined>(
 export const PIERRE_UNSAFE_CSS = `
   pre { font-family: var(--font-family-mono) !important; font-size: calc(var(--ui-font-size) * 0.85) !important; line-height: var(--ui-line-height) !important; }
   * { user-select: text !important; -webkit-user-select: text !important; cursor: text !important; }
+  [data-interactive-line-numbers] [data-column-number] { cursor: pointer !important; }
+  [data-interactive-line-numbers] [data-column-number]:hover { color: var(--diffs-fg, currentColor); background-color: color-mix(in srgb, currentColor 12%, transparent); }
 `
 
 export function pierreThemePair(

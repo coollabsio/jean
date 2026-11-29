@@ -1549,26 +1549,14 @@ export function GitDiffModal({
           {activeDiffType !== 'commits' && activeDiffType !== 'checkpoints' && (
             <>
               {/* Comment bar - above sidebar and main content */}
-              {hasFiles && (
+              {hasFiles && showCommentInput && (
                 <div className="mt-2 shrink-0">
-                  {/* Hint when no selection */}
-                  {!selectedRange && comments.length === 0 && (
-                    <div className="flex items-center gap-2 px-3 h-10 text-muted-foreground">
-                      <MessageSquarePlus className="h-4 w-4 shrink-0" />
-                      <span className="text-sm">
-                        Click on line numbers to select code and add comments
-                      </span>
-                    </div>
-                  )}
-                  {/* Comment input bar */}
-                  {showCommentInput && (
-                    <CommentInputBar
-                      activeFileName={activeFileName}
-                      selectedRange={selectedRange}
-                      onAddComment={handleAddComment}
-                      onCancel={handleCancelComment}
-                    />
-                  )}
+                  <CommentInputBar
+                    activeFileName={activeFileName}
+                    selectedRange={selectedRange}
+                    onAddComment={handleAddComment}
+                    onCancel={handleCancelComment}
+                  />
                 </div>
               )}
 
