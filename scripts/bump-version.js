@@ -31,11 +31,19 @@ const newVersion = isExplicitVersion
 pkg.version = newVersion
 writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
 
-// Update tauri.conf.json
+// Update tauri.conf.json in place: JSON.stringify would reflow its
+// hand-formatted inline objects (e.g. the dmg block)
 const tauriConfPath = resolve(root, 'src-tauri/tauri.conf.json')
-const tauriConf = JSON.parse(readFileSync(tauriConfPath, 'utf-8'))
-tauriConf.version = newVersion
-writeFileSync(tauriConfPath, JSON.stringify(tauriConf, null, 2) + '\n')
+const tauriConfText = readFileSync(tauriConfPath, 'utf-8')
+const topLevelVersion = /^( {2}"version": )"[^"]*"/m
+if (!topLevelVersion.test(tauriConfText)) {
+  console.error(`No top-level "version" field in ${tauriConfPath}`)
+  process.exit(1)
+}
+writeFileSync(
+  tauriConfPath,
+  tauriConfText.replace(topLevelVersion, `$1"${newVersion}"`)
+)
 
 // Update Cargo.toml files (including jean-core so library fallbacks stay aligned)
 for (const cargoPath of [
