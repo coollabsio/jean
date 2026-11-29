@@ -84,11 +84,19 @@ git -C "$repo" config user.name "Jean iOS"
 printf 'hello from the simulator\n' >"$repo/README.md"
 git -C "$repo" add README.md
 git -C "$repo" commit -m "Initial commit"
-bun scripts/ios-seed-demo.mjs \
+if ! bun scripts/ios-seed-demo.mjs \
   --home "$work/one" \
   --repo "$repo" \
   --url http://127.0.0.1:18761 \
-  --token ios-token-one
+  --token ios-token-one; then
+  echo "seed failed once, retrying" >&2
+  sleep 2
+  bun scripts/ios-seed-demo.mjs \
+    --home "$work/one" \
+    --repo "$repo" \
+    --url http://127.0.0.1:18761 \
+    --token ios-token-one
+fi
 
 wait_for() {
   local file="$1" pattern="$2" seconds="$3"

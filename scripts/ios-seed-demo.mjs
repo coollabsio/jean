@@ -51,7 +51,7 @@ async function invoke(ws, command, commandArgs) {
     const timer = setTimeout(() => {
       ws.removeEventListener('message', onMessage)
       reject(new Error(`${command} timed out`))
-    }, 20000)
+    }, 45000)
     const onMessage = event => {
       let message
       try {
@@ -86,7 +86,17 @@ await new Promise((resolve, reject) => {
   })
 })
 
-const project = await invoke(ws, 'add_project', { path: repo })
+let project
+try {
+  project = await invoke(ws, 'add_project', { path: repo })
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error)
+  if (!message.includes('already exists')) throw error
+  const projects = await invoke(ws, 'list_projects', {})
+  project = Array.isArray(projects)
+    ? projects.find(item => item?.path === repo || item?.name === 'demo-repo')
+    : null
+}
 const projectId = project?.id
 if (!projectId) throw new Error('add_project returned no id')
 const worktrees = await invoke(ws, 'list_worktrees', { projectId })
