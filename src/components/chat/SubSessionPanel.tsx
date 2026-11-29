@@ -278,7 +278,9 @@ function SubSessionStripBody({
           />
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <ul className="flex max-h-[40vh] flex-col gap-1.5 overflow-y-auto px-2 pb-2">
+          {/* will-change-scroll: WebKit leaves rows of a scroll list inside an
+              animated Collapsible unpainted until the user scrolls it */}
+          <ul className="will-change-scroll flex max-h-[40vh] flex-col gap-1.5 overflow-y-auto px-2 pb-2">
             {cards.map(card => (
               <li key={card.session.id}>
                 <SubSessionRow card={card} onOpen={open} />
