@@ -2226,8 +2226,7 @@ ${resolveInstructions}`
                     shiftHeld &&
                     canCloseAfter &&
                     CLOSE_AFTER_OPTIONS.has(option.id) && (
-                      <span className="text-muted-foreground">
-                        {' '}
+                      <span className="block text-muted-foreground">
                         (and close)
                       </span>
                     )}
