@@ -5,11 +5,17 @@ import {
   TooltipTrigger,
   TooltipContent,
 } from '@/components/ui/tooltip'
-import { cn } from '@/lib/utils'
 import type { LinearIssue } from '@/types/linear'
 import { ItemSelectCheckbox } from './ItemSelectCheckbox'
 import { ContextLinkBadge } from './ContextLinkBadge'
 import type { ContextLinkMatch } from '@/hooks/useContextLinkUsage'
+import {
+  ROW_ACTION_BUTTON,
+  RowActions,
+  RowAge,
+  compactRowClass,
+  revealOnRowHover,
+} from './compact-list'
 
 export interface LinearIssueItemProps {
   issue: LinearIssue
@@ -56,13 +62,7 @@ export function LinearIssueItem({
     <div
       data-item-index={index}
       onMouseEnter={onMouseEnter}
-      className={cn(
-        'group w-full flex items-start gap-3 px-3 py-2.5 sm:py-2 text-left transition-colors',
-        'hover:bg-accent',
-        isSelected && 'bg-accent',
-        isChecked && !isSelected && 'bg-accent/50',
-        isCreating && 'opacity-50'
-      )}
+      className={compactRowClass(isSelected, isChecked, isCreating)}
     >
       {onCheckedChange && (
         <ItemSelectCheckbox
@@ -70,15 +70,16 @@ export function LinearIssueItem({
           disabled={isCreating}
           ariaLabel={`Select ${providerLabel} issue ${issue.identifier}`}
           onCheckedChange={onCheckedChange}
+          className={revealOnRowHover(isChecked || isSelected)}
         />
       )}
       {isCreating ? (
-        <Loader2 className="h-4 w-4 mt-0.5 animate-spin text-muted-foreground flex-shrink-0" />
+        <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
       ) : (
         <Tooltip>
           <TooltipTrigger asChild>
             <div
-              className="h-4 w-4 mt-0.5 flex-shrink-0 rounded-full border-2"
+              className="size-3.5 shrink-0 rounded-full border-2"
               style={{ borderColor: issue.state.color }}
             />
           </TooltipTrigger>
@@ -89,82 +90,58 @@ export function LinearIssueItem({
         type="button"
         onClick={e => onClick(e.metaKey || e.ctrlKey)}
         disabled={isCreating}
-        className="flex-1 min-w-0 text-left focus:outline-none disabled:cursor-not-allowed"
+        className="flex h-full min-w-0 flex-1 items-center gap-2 text-left focus:outline-none disabled:cursor-not-allowed"
       >
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground font-mono">
-            {issue.identifier}
+        <span className="shrink-0 font-mono text-xs text-muted-foreground">
+          {issue.identifier}
+        </span>
+        <span className="min-w-0 truncate font-medium" title={issue.title}>
+          {issue.title}
+        </span>
+        {isNewIssue(issue.createdAt) && (
+          <span className="shrink-0 rounded-full border border-success/20 bg-success/10 px-1.5 text-2xs font-medium leading-4 text-success">
+            New
           </span>
-          <span className="text-sm font-medium truncate">{issue.title}</span>
-          {isNewIssue(issue.createdAt) && (
-            <span className="shrink-0 rounded-full bg-success/10 px-1.5 py-0.5 text-2xs font-medium text-success border border-success/20">
-              New
-            </span>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-1 mt-1">
+        )}
+        <span className="hidden min-w-0 shrink items-center gap-1 overflow-hidden sm:flex">
           {issue.priority > 0 && (
-            <span className="px-1.5 py-0.5 text-xs rounded-full bg-muted text-muted-foreground">
+            <span className="shrink-0 rounded-full bg-muted px-1.5 text-2xs leading-4 text-muted-foreground">
               {issue.priorityLabel}
             </span>
           )}
           {issue.labels.slice(0, 3).map(label => (
             <span
               key={label.name}
-              className="px-1.5 py-0.5 text-xs rounded-full"
+              className="shrink-0 rounded-full px-1.5 text-2xs font-medium leading-4"
               style={{
-                backgroundColor: `${label.color}20`,
+                backgroundColor: `${label.color}26`,
                 color: label.color,
-                border: `1px solid ${label.color}40`,
+                border: `1px solid ${label.color}55`,
               }}
             >
               {label.name}
             </span>
           ))}
           {issue.labels.length > 3 && (
-            <span className="text-xs text-muted-foreground">
+            <span className="shrink-0 text-2xs text-muted-foreground">
               +{issue.labels.length - 3}
             </span>
           )}
-          {issue.assignee && (
-            <span className="text-xs text-muted-foreground ml-1">
-              {issue.assignee.displayName}
-            </span>
-          )}
-        </div>
+        </span>
+        <span className="flex-1" />
+        {issue.assignee && (
+          <span className="hidden w-32 shrink-0 truncate text-right text-xs text-muted-foreground/70 lg:inline">
+            {issue.assignee.displayName}
+          </span>
+        )}
       </button>
       <ContextLinkBadge
         matches={contextMatches}
         currentWorktreeId={currentWorktreeId}
       />
-      <div className="flex items-center gap-1 flex-shrink-0">
-        {onInvestigate && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={e => {
-                  e.stopPropagation()
-                  onInvestigate(e.metaKey || e.ctrlKey)
-                }}
-                disabled={isCreating}
-                aria-label="Investigate"
-                className="inline-flex h-6 w-6 items-center justify-center rounded px-1 text-foreground/80 transition-colors hover:bg-muted hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed"
-              >
-                {isCreating ? (
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                ) : (
-                  <Wand2 className="h-3 w-3 text-current" />
-                )}
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>
-              Investigate ({getModifierSymbol()}+M)
-            </TooltipContent>
-          </Tooltip>
-        )}
-        {onPreview && (
-          <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+      {(onInvestigate || onPreview) && (
+        <RowActions shown={isSelected}>
+          {onPreview && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
@@ -174,16 +151,38 @@ export function LinearIssueItem({
                     onPreview()
                   }}
                   aria-label="Preview"
-                  className="inline-flex h-6 w-6 items-center justify-center rounded px-1 text-foreground/80 transition-colors hover:bg-muted hover:text-foreground"
+                  className={ROW_ACTION_BUTTON}
                 >
-                  <Eye className="h-3 w-3" />
+                  <Eye className="size-3.5" />
                 </button>
               </TooltipTrigger>
               <TooltipContent>Preview ({getModifierSymbol()}+O)</TooltipContent>
             </Tooltip>
-          </div>
-        )}
-      </div>
+          )}
+          {onInvestigate && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={e => {
+                    e.stopPropagation()
+                    onInvestigate(e.metaKey || e.ctrlKey)
+                  }}
+                  disabled={isCreating}
+                  aria-label="Investigate"
+                  className={ROW_ACTION_BUTTON}
+                >
+                  <Wand2 className="size-3.5 text-current" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>
+                Investigate ({getModifierSymbol()}+M)
+              </TooltipContent>
+            </Tooltip>
+          )}
+        </RowActions>
+      )}
+      <RowAge date={issue.createdAt} />
     </div>
   )
 }

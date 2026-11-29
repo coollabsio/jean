@@ -267,7 +267,7 @@ export function LinearItemsTab({
           )}
 
         {!isLoading && error == null && filteredIssues.length > 0 && (
-          <div className="py-1">
+          <div className="px-2 py-1">
             {filteredIssues.map((issue, index) => (
               <LinearIssueItem
                 key={issue.id}

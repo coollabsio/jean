@@ -22,7 +22,10 @@ import {
   mergeWithSearchResults,
   prependExactMatch,
   parseItemNumber,
+  isNewIssue,
 } from '@/services/github'
+import type { GitHubIssue, GitHubPullRequest } from '@/types/github'
+import { groupByOrder } from '../group-by-order'
 import {
   useLinearIssues,
   useSearchLinearIssues,
@@ -53,6 +56,30 @@ import {
   worktreeBaseBranchOption,
   worktreeBranchRemoteCount,
 } from '@/lib/remote-worktree-sources'
+
+const ISSUE_GROUPS = [
+  { key: 'new', label: 'New' },
+  { key: 'open', label: 'Open' },
+  { key: 'closed', label: 'Closed' },
+] as const
+
+const PR_GROUPS = [
+  { key: 'open', label: 'Open' },
+  { key: 'draft', label: 'Draft' },
+  { key: 'merged', label: 'Merged' },
+  { key: 'closed', label: 'Closed' },
+] as const
+
+function issueGroupKey(issue: GitHubIssue) {
+  if (issue.state !== 'OPEN') return 'closed'
+  return isNewIssue(issue.created_at) ? 'new' : 'open'
+}
+
+function prGroupKey(pr: GitHubPullRequest) {
+  if (pr.state === 'MERGED') return 'merged'
+  if (pr.state !== 'OPEN') return 'closed'
+  return pr.isDraft ? 'draft' : 'open'
+}
 
 export function useNewWorktreeData(
   searchQuery: string,
@@ -133,7 +160,7 @@ export function useNewWorktreeData(
   )
 
   // Filtered issues. A numeric query returns every repository's match.
-  const filteredIssues = useMemo(() => {
+  const searchedIssueList = useMemo(() => {
     if (parseItemNumber(searchQuery) !== null) {
       return exactIssues ?? []
     }
@@ -150,7 +177,7 @@ export function useNewWorktreeData(
   }, [issues, searchQuery, searchedIssues, exactIssues, includeClosed])
 
   // Filtered PRs
-  const filteredPRs = useMemo(() => {
+  const searchedPRList = useMemo(() => {
     if (parseItemNumber(searchQuery) !== null) {
       return exactPRs ?? []
     }
@@ -165,6 +192,26 @@ export function useNewWorktreeData(
       exactPRs
     )
   }, [prs, searchQuery, searchedPRs, exactPRs, includeClosed])
+
+  // Without a query, issues and PRs are grouped by state. Keyboard navigation
+  // indexes `filteredIssues`/`filteredPRs`, so they hold the grouped order.
+  const hasQuery = searchQuery.trim() !== ''
+  const issueList = useMemo(
+    () =>
+      hasQuery
+        ? { items: searchedIssueList, groups: [] }
+        : groupByOrder(searchedIssueList, issueGroupKey, ISSUE_GROUPS),
+    [hasQuery, searchedIssueList]
+  )
+  const prList = useMemo(
+    () =>
+      hasQuery
+        ? { items: searchedPRList, groups: [] }
+        : groupByOrder(searchedPRList, prGroupKey, PR_GROUPS),
+    [hasQuery, searchedPRList]
+  )
+  const openIssueCount = issues?.filter(i => i.state === 'OPEN').length
+  const openPRCount = prs?.filter(p => p.state === 'OPEN').length
 
   const githubSourceItems = useMemo(
     () => [...(issues ?? []), ...(prs ?? [])],
@@ -409,7 +456,9 @@ export function useNewWorktreeData(
     jeanConfig,
 
     // Issues
-    filteredIssues,
+    filteredIssues: issueList.items,
+    issueGroups: issueList.groups,
+    openIssueCount,
     hasMultipleGitHubRemotes,
     primaryGitHubRemote: primaryGitHubRemoteName,
     showGitHubSource,
@@ -420,7 +469,9 @@ export function useNewWorktreeData(
     refetchIssues,
 
     // PRs
-    filteredPRs,
+    filteredPRs: prList.items,
+    prGroups: prList.groups,
+    openPRCount,
     isLoadingPRs,
     isRefetchingPRs,
     isSearchingPRs,

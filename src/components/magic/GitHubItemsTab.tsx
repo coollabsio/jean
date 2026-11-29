@@ -288,7 +288,7 @@ export function GitHubItemsTab({
           )}
 
         {!isLoading && !error && config.filteredItems.length > 0 && (
-          <div className="py-1">
+          <div className="px-2 py-1">
             {config.kind === 'issues'
               ? config.filteredItems.map((issue, index) => (
                   <IssueItem

@@ -58,8 +58,15 @@ vi.mock('./hooks/useNewWorktreeHandlers', () => ({
 vi.mock('./hooks/useNewWorktreeKeyboard', () => ({
   useNewWorktreeKeyboard: () => ({}),
 }))
-vi.mock('./GitHubIssuesTab', () => ({ GitHubIssuesTab: () => null }))
-vi.mock('./GitHubPRsTab', () => ({ GitHubPRsTab: () => null }))
+// The investigation picker renders inside the Issues/PRs tab toolbar.
+vi.mock('./GitHubIssuesTab', () => ({
+  GitHubIssuesTab: ({ toolbarEnd }: { toolbarEnd?: React.ReactNode }) =>
+    toolbarEnd,
+}))
+vi.mock('./GitHubPRsTab', () => ({
+  GitHubPRsTab: ({ toolbarEnd }: { toolbarEnd?: React.ReactNode }) =>
+    toolbarEnd,
+}))
 vi.mock('./QuickActionsTab', () => ({ QuickActionsTab: () => null }))
 
 beforeEach(() => {

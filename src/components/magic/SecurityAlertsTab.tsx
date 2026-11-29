@@ -302,7 +302,7 @@ export function SecurityAlertsTab({
         )}
 
         {!isAnyLoading && !combinedError && !hasNoItems && (
-          <div className="py-1">
+          <div className="px-2 py-1">
             {/* Dependabot alerts grouped by state */}
             {filteredAlerts.length > 0 && (
               <>

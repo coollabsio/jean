@@ -3,21 +3,24 @@ import {
   CheckCircle2,
   Loader2,
   MessagesSquare,
-  RefreshCw,
-  Search,
 } from '@/components/icons/reicon'
 import { isGhAuthError } from '@/services/github'
 import { GhAuthError } from '@/components/shared/GhAuthError'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Input } from '@/components/ui/input'
-import { Checkbox } from '@/components/ui/checkbox'
-import { formatRelative } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
 import {
   ContextLinkBadge,
   type GetContextLinkMatches,
 } from './ContextLinkBadge'
-import { githubRowClass } from './NewWorktreeItems'
+import {
+  AuthorAvatar,
+  ListToolbar,
+  OpenAllToggle,
+  RowAge,
+  RowNumber,
+  compactRowClass,
+  githubAvatarUrl,
+} from './compact-list'
 import type { GitHubDiscussion } from '@/types/github'
 
 interface GitHubDiscussionsTabProps {
@@ -72,48 +75,22 @@ export function GitHubDiscussionsTab({
 }: GitHubDiscussionsTabProps) {
   return (
     <div className="flex flex-col flex-1 min-h-0">
-      <div className="p-3 space-y-2 border-b border-border">
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              ref={searchInputRef}
-              type="text"
-              placeholder="Search by #number, title, category..."
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="pl-9 h-8 text-base md:text-sm"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={isRefetching}
-            aria-label="Refresh discussions"
-            className="flex items-center justify-center h-8 w-8 rounded-md border border-border hover:bg-accent disabled:opacity-50"
-          >
-            <RefreshCw
-              className={cn(
-                'h-4 w-4 text-muted-foreground',
-                isRefetching && 'animate-spin'
-              )}
-            />
-          </button>
-        </div>
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="include-closed-discussions"
-            checked={includeClosed}
-            onCheckedChange={checked => setIncludeClosed(checked === true)}
-          />
-          <label
-            htmlFor="include-closed-discussions"
-            className="text-xs text-muted-foreground cursor-pointer"
-          >
-            Include closed discussions
-          </label>
-        </div>
-      </div>
+      <ListToolbar
+        searchInputRef={searchInputRef}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        placeholder="Search by #number, title, category..."
+        onRefresh={onRefresh}
+        isRefreshing={isRefetching}
+        refreshLabel="Refresh discussions"
+      >
+        <OpenAllToggle
+          includeClosed={includeClosed}
+          setIncludeClosed={setIncludeClosed}
+          ariaLabel="Discussion state"
+          allTitle="Include closed discussions"
+        />
+      </ListToolbar>
 
       <ScrollArea className="flex-1">
         {isLoading && (
@@ -151,7 +128,7 @@ export function GitHubDiscussionsTab({
         )}
 
         {!isLoading && !error && discussions.length > 0 && (
-          <div>
+          <div className="px-2 py-1">
             {discussions.map((discussion, index) => {
               const isCreating = creatingFromNumber === discussion.number
               return (
@@ -177,7 +154,7 @@ export function GitHubDiscussionsTab({
                 type="button"
                 onClick={onLoadMore}
                 disabled={isLoadingMore}
-                className="flex w-full items-center justify-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+                className="flex h-8 w-full items-center justify-center gap-2 rounded-md px-3 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
               >
                 {isLoadingMore && (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -209,60 +186,53 @@ function DiscussionItem({
   onMouseEnter: () => void
   onClick: (background: boolean) => void
 }) {
-  const createdAt = Date.parse(discussion.createdAt)
+  const login = discussion.author?.login
   return (
     // react-doctor-disable-next-line react-doctor/no-static-element-interactions -- pointer mirror of useNewWorktreeKeyboard arrow/Enter list navigation
     <div
       data-item-index={index}
       onMouseEnter={onMouseEnter}
       onClick={e => !isCreating && onClick(e.metaKey || e.ctrlKey)}
-      className={githubRowClass(isSelected, false, isCreating)}
+      className={compactRowClass(isSelected, false, isCreating)}
     >
       {isCreating ? (
-        <Loader2 className="h-4 w-4 mt-0.5 animate-spin text-muted-foreground flex-shrink-0" />
+        <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
       ) : (
         <MessagesSquare
           className={cn(
-            'h-4 w-4 mt-0.5 flex-shrink-0',
+            'size-3.5 shrink-0',
             discussion.closed
               ? 'text-purple-600 dark:text-purple-400'
               : 'text-success'
           )}
         />
       )}
-      <div className="flex-1 min-w-0">
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-          <span className="min-w-0 text-sm font-semibold leading-5">
-            {discussion.title}
-          </span>
-          {discussion.category && (
-            <span className="shrink-0 rounded-full border border-border px-1.5 py-px text-2xs text-muted-foreground">
-              {discussion.category.name}
-            </span>
-          )}
-          {discussion.isAnswered && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-success/20 bg-success/10 px-1.5 py-px text-2xs font-medium text-success">
-              <CheckCircle2 className="h-3 w-3" />
-              Answered
-            </span>
-          )}
-        </div>
-        <div className="mt-0.5 text-xs text-muted-foreground truncate">
-          #{discussion.number}
-          {!Number.isNaN(createdAt) &&
-            ` opened ${formatRelative(createdAt / 1000)}`}
-          {discussion.author && (
-            <>
-              {' by '}
-              <span className="text-foreground/70">
-                {discussion.author.login}
-              </span>
-            </>
-          )}
-          {` · ${discussion.commentCount} ${discussion.commentCount === 1 ? 'comment' : 'comments'}`}
-        </div>
-      </div>
+      <RowNumber>#{discussion.number}</RowNumber>
+      {login && <AuthorAvatar login={login} src={githubAvatarUrl(login)} />}
+      <span className="min-w-0 truncate font-medium" title={discussion.title}>
+        {discussion.title}
+      </span>
+      {discussion.category && (
+        <span className="hidden shrink-0 rounded-full border border-border px-1.5 text-2xs leading-4 text-muted-foreground sm:inline">
+          {discussion.category.name}
+        </span>
+      )}
+      {discussion.isAnswered && (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-success/20 bg-success/10 px-1.5 text-2xs font-medium leading-4 text-success">
+          <CheckCircle2 className="size-3" />
+          Answered
+        </span>
+      )}
+      <span className="flex-1" />
       <ContextLinkBadge matches={contextMatches} />
+      <span
+        className="hidden w-10 shrink-0 items-center justify-end gap-0.5 text-xs tabular-nums text-muted-foreground sm:flex"
+        title={`${discussion.commentCount} ${discussion.commentCount === 1 ? 'comment' : 'comments'}`}
+      >
+        <MessagesSquare className="size-3" />
+        {discussion.commentCount}
+      </span>
+      <RowAge date={discussion.createdAt} />
     </div>
   )
 }

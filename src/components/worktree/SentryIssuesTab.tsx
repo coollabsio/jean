@@ -1,19 +1,13 @@
 import { useCallback } from 'react'
-import {
-  AlertCircle,
-  Loader2,
-  RefreshCw,
-  Search,
-} from '@/components/icons/reicon'
+import { AlertCircle, Loader2 } from '@/components/icons/reicon'
 import { isSentryAuthError } from '@/services/sentry'
 import { SentryAuthError } from '@/components/shared/SentryAuthError'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
 import { SentryIssueItem } from './SentryIssueItem'
 import { BulkInvestigateBar } from './BulkInvestigateBar'
 import { SelectAllControl } from './ItemSelectCheckbox'
 import { useMultiSelect } from './hooks/useMultiSelect'
+import { ListToolbar } from './compact-list'
 import type { SentryIssue } from '@/types/sentry'
 
 interface SentryIssuesTabProps {
@@ -70,43 +64,26 @@ export function SentryIssuesTab({
 
   return (
     <div className="flex flex-col flex-1 min-h-0">
-      <div className="p-3 space-y-2 border-b border-border">
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              ref={searchInputRef}
-              placeholder="Search unresolved Sentry issues..."
-              value={searchQuery}
-              onChange={event => setSearchQuery(event.target.value)}
-              className="pl-9 h-8 text-base md:text-sm"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={isRefetching}
-            aria-label="Refresh Sentry issues"
-            className="flex items-center justify-center h-8 w-8 rounded-md border border-border hover:bg-accent disabled:opacity-50"
-          >
-            <RefreshCw
-              className={cn('h-4 w-4', isRefetching && 'animate-spin')}
-            />
-          </button>
-        </div>
+      <ListToolbar
+        searchInputRef={searchInputRef}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        placeholder="Search unresolved Sentry issues..."
+        onRefresh={onRefresh}
+        isRefreshing={isRefetching}
+        refreshLabel="Refresh Sentry issues"
+      >
         {!isLoading && error == null && issues.length > 0 && (
-          <div className="flex items-center gap-2 flex-wrap">
-            <SelectAllControl
-              id="select-all-sentry"
-              allChecked={multi.allVisibleChecked}
-              someChecked={multi.someVisibleChecked}
-              onToggleAll={multi.toggleAllVisible}
-              ariaLabel="Select all visible Sentry issues"
-              showSeparator={false}
-            />
-          </div>
+          <SelectAllControl
+            id="select-all-sentry"
+            allChecked={multi.allVisibleChecked}
+            someChecked={multi.someVisibleChecked}
+            onToggleAll={multi.toggleAllVisible}
+            ariaLabel="Select all visible Sentry issues"
+            showSeparator={false}
+          />
         )}
-      </div>
+      </ListToolbar>
 
       <ScrollArea className="flex-1">
         {isLoading && (
@@ -133,7 +110,7 @@ export function SentryIssuesTab({
           </div>
         )}
         {!isLoading && !error && issues.length > 0 && (
-          <div className="py-1">
+          <div className="px-2 py-1">
             {issues.map((issue, index) => (
               <SentryIssueItem
                 key={issue.id}

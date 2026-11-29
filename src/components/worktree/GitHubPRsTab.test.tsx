@@ -101,10 +101,13 @@ describe('GitHubPRsTab GitLab wording + auth errors', () => {
   it('uses Merge Request wording for a gitlab provider', () => {
     renderTab({ provider: 'gitlab' })
 
-    // "MR" short form in the include-closed control.
     expect(
-      screen.getByText(/Include closed\/merged MRs/i)
+      screen.getByRole('button', { name: 'Refresh merge requests' })
     ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute(
+      'title',
+      'Include closed/merged MRs'
+    )
   })
 
   it('uses "merge requests" wording while loading for gitlab', () => {

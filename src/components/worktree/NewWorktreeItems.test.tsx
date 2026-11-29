@@ -121,7 +121,7 @@ describe('compact issue and PR rows', () => {
       />
     )
 
-    await user.click(screen.getByText(/#712 opened/))
+    await user.click(screen.getByText('#712'))
     expect(onClick).toHaveBeenCalledWith(false)
 
     onClick.mockClear()
@@ -159,13 +159,13 @@ describe('compact issue and PR rows', () => {
         onLabelClick={onLabelClick}
       />
     )
-    expect(screen.getByText(/#42 opened .* ago/)).toBeInTheDocument()
-    expect(screen.getByText('octocat')).toBeInTheDocument()
+    expect(screen.getByText('#42')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'octocat' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Triage' }))
     expect(onLabelClick).toHaveBeenCalledWith('Triage')
   })
 
-  it('shows PR labels and hides branch names', () => {
+  it('shows PR labels, number and head branch', () => {
     const pr = {
       number: 711,
       title: 'feat(web): sign-in screen',
@@ -192,8 +192,8 @@ describe('compact issue and PR rows', () => {
       />
     )
     expect(screen.getByRole('button', { name: 'Feature' })).toBeInTheDocument()
-    expect(screen.queryByText(/feat\/web-auth-screen/)).toBeNull()
-    expect(screen.getByText(/#711 opened .* ago/)).toBeInTheDocument()
+    expect(screen.getByText('feat/web-auth-screen')).toBeInTheDocument()
+    expect(screen.getByText('#711')).toBeInTheDocument()
   })
 })
 

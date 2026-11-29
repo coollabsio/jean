@@ -1,27 +1,15 @@
 import { useCallback, useMemo } from 'react'
-import {
-  Loader2,
-  Search,
-  RefreshCw,
-  AlertCircle,
-} from '@/components/icons/reicon'
+import { Loader2, AlertCircle } from '@/components/icons/reicon'
 import { isGhAuthError } from '@/services/github'
 import { GhAuthError } from '@/components/shared/GhAuthError'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Input } from '@/components/ui/input'
-import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from '@/components/ui/tooltip'
-import { cn } from '@/lib/utils'
 import { SecurityAlertItem, AdvisoryItem } from './NewWorktreeItems'
 import { BulkInvestigateBar } from './BulkInvestigateBar'
 import type { GetContextLinkMatches } from './ContextLinkBadge'
 import type { ContextLinkMatch } from '@/hooks/useContextLinkUsage'
 import { SelectAllControl } from './ItemSelectCheckbox'
 import { useMultiSelect } from './hooks/useMultiSelect'
+import { ListGroupHeader, ListToolbar, OpenAllToggle } from './compact-list'
 import type { DependabotAlert, RepositoryAdvisory } from '@/types/github'
 
 const ALERT_STATE_LABELS: Record<string, string> = {
@@ -36,17 +24,6 @@ const ADVISORY_STATE_LABELS: Record<string, string> = {
   triage: 'Triage',
   draft: 'Draft',
   closed: 'Closed',
-}
-
-const STATE_DOT_COLORS: Record<string, string> = {
-  open: 'bg-warning',
-  published: 'bg-warning',
-  fixed: 'bg-success',
-  closed: 'bg-muted-foreground',
-  dismissed: 'bg-muted-foreground',
-  auto_dismissed: 'bg-muted-foreground',
-  triage: 'bg-warning',
-  draft: 'bg-info',
 }
 
 export type SecuritySelection =
@@ -174,68 +151,32 @@ export function SecurityAlertsTab({
 
   return (
     <div className="flex flex-col flex-1 min-h-0">
-      <div className="p-3 space-y-2 border-b border-border">
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              ref={searchInputRef}
-              type="text"
-              placeholder="Search alerts by #number, package, CVE, or GHSA ID..."
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="pl-9 h-8 text-base md:text-sm"
-            />
-          </div>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={onRefresh}
-                disabled={isRefetching || isRefetchingAdvisories}
-                aria-label="Refresh security data"
-                className={cn(
-                  'flex items-center justify-center h-8 w-8 rounded-md border border-border',
-                  'hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring',
-                  'transition-colors',
-                  (isRefetching || isRefetchingAdvisories) &&
-                    'opacity-50 cursor-not-allowed'
-                )}
-              >
-                <RefreshCw
-                  className={cn(
-                    'h-4 w-4 text-muted-foreground',
-                    (isRefetching || isRefetchingAdvisories) && 'animate-spin'
-                  )}
-                />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>Refresh security data</TooltipContent>
-          </Tooltip>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Checkbox
-            id="include-resolved"
-            checked={includeClosed}
-            onCheckedChange={checked => setIncludeClosed(checked === true)}
+      <ListToolbar
+        searchInputRef={searchInputRef}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        placeholder="Search alerts by #number, package, CVE, or GHSA ID..."
+        onRefresh={onRefresh}
+        isRefreshing={isRefetching || isRefetchingAdvisories}
+        refreshLabel="Refresh security data"
+      >
+        <OpenAllToggle
+          includeClosed={includeClosed}
+          setIncludeClosed={setIncludeClosed}
+          ariaLabel="Alert state"
+          allTitle="Include resolved alerts"
+        />
+        {!isLoading && !isLoadingAdvisories && !error && hasItems && (
+          <SelectAllControl
+            id="select-all-security"
+            allChecked={multi.allVisibleChecked}
+            someChecked={multi.someVisibleChecked}
+            onToggleAll={multi.toggleAllVisible}
+            ariaLabel="Select all visible security items"
+            showSeparator={false}
           />
-          <label
-            htmlFor="include-resolved"
-            className="text-xs text-muted-foreground cursor-pointer"
-          >
-            Include resolved alerts
-          </label>
-          {!isLoading && !isLoadingAdvisories && !error && hasItems && (
-            <SelectAllControl
-              id="select-all-security"
-              allChecked={multi.allVisibleChecked}
-              someChecked={multi.someVisibleChecked}
-              onToggleAll={multi.toggleAllVisible}
-              ariaLabel="Select all visible security items"
-            />
-          )}
-        </div>
-      </div>
+        )}
+      </ListToolbar>
 
       <ScrollArea className="flex-1">
         {isLoading && isLoadingAdvisories && (
@@ -274,8 +215,8 @@ export function SecurityAlertsTab({
           )}
 
         {!isLoading && !error && alerts.length > 0 && (
-          <div className="py-1">
-            <div className="px-3 py-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+          <div className="px-2 py-1">
+            <div className="px-2 py-1.5 text-2xs font-medium uppercase tracking-wider text-muted-foreground">
               Dependabot Alerts
             </div>
             {alerts.map((alert, index) => {
@@ -285,17 +226,9 @@ export function SecurityAlertsTab({
               return (
                 <div key={alert.number}>
                   {showStateHeader && (
-                    <div className="flex items-center gap-1.5 px-3 py-1 mt-1 first:mt-0">
-                      <span
-                        className={cn(
-                          'h-1.5 w-1.5 rounded-full flex-shrink-0',
-                          STATE_DOT_COLORS[alert.state] ?? 'bg-muted-foreground'
-                        )}
-                      />
-                      <span className="text-2xs font-medium text-muted-foreground uppercase tracking-wider">
-                        {ALERT_STATE_LABELS[alert.state] ?? alert.state}
-                      </span>
-                    </div>
+                    <ListGroupHeader
+                      label={ALERT_STATE_LABELS[alert.state] ?? alert.state}
+                    />
                   )}
                   <SecurityAlertItem
                     alert={alert}
@@ -317,8 +250,8 @@ export function SecurityAlertsTab({
         )}
 
         {!isLoadingAdvisories && filteredAdvisories.length > 0 && (
-          <div className="py-1">
-            <div className="px-3 py-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+          <div className="px-2 py-1">
+            <div className="px-2 py-1.5 text-2xs font-medium uppercase tracking-wider text-muted-foreground">
               Repository Advisories
             </div>
             {filteredAdvisories.map((advisory, index) => {
@@ -330,19 +263,11 @@ export function SecurityAlertsTab({
               return (
                 <div key={advisory.ghsaId}>
                   {showStateHeader && (
-                    <div className="flex items-center gap-1.5 px-3 py-1 mt-1 first:mt-0">
-                      <span
-                        className={cn(
-                          'h-1.5 w-1.5 rounded-full flex-shrink-0',
-                          STATE_DOT_COLORS[advisory.state] ??
-                            'bg-muted-foreground'
-                        )}
-                      />
-                      <span className="text-2xs font-medium text-muted-foreground uppercase tracking-wider">
-                        {ADVISORY_STATE_LABELS[advisory.state] ??
-                          advisory.state}
-                      </span>
-                    </div>
+                    <ListGroupHeader
+                      label={
+                        ADVISORY_STATE_LABELS[advisory.state] ?? advisory.state
+                      }
+                    />
                   )}
                   <AdvisoryItem
                     advisory={advisory}

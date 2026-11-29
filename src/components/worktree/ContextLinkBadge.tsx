@@ -38,7 +38,7 @@ export function ContextLinkBadge({
   const content = (
     <>
       <Icon className="h-3 w-3 shrink-0 text-current" />
-      <span className="truncate">
+      <span className="hidden truncate sm:inline">
         In {contextLinkMatchLabel(first, currentWorktreeId)}
       </span>
       {extra > 0 && <span className="shrink-0">+{extra}</span>}

@@ -1,10 +1,12 @@
 import { Checkbox } from '@/components/ui/checkbox'
+import { cn } from '@/lib/utils'
 
 export interface ItemSelectCheckboxProps {
   checked: boolean
   disabled?: boolean
   ariaLabel: string
   onCheckedChange: (checked: boolean) => void
+  className?: string
 }
 
 /**
@@ -17,10 +19,14 @@ export function ItemSelectCheckbox({
   disabled,
   ariaLabel,
   onCheckedChange,
+  className,
 }: ItemSelectCheckboxProps) {
   return (
     <div
-      className="shrink-0 -ml-2 -mt-2 -mb-2 -mr-1 p-2 flex items-start"
+      className={cn(
+        'shrink-0 -ml-2 -mt-2 -mb-2 -mr-1 p-2 flex items-start',
+        className
+      )}
       onClick={e => e.stopPropagation()}
       onKeyDown={e => e.stopPropagation()}
     >
@@ -69,7 +75,7 @@ export function SelectAllControl({
       />
       <label
         htmlFor={id}
-        className="text-xs text-muted-foreground cursor-pointer"
+        className="hidden cursor-pointer pr-1 text-xs text-muted-foreground sm:inline"
       >
         {label}
       </label>
