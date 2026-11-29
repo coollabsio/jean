@@ -234,7 +234,7 @@ import {
   useCreateWorktreeKeybinding,
   useWorktreeEvents,
 } from '@/services/projects'
-import { isNativeApp } from '@/lib/environment'
+import { isNativeApp, isRemoteOnlyShell } from '@/lib/environment'
 import { isLinux, isWindows } from '@/lib/platform'
 
 // Left sidebar resize constraints (pixels)
@@ -339,6 +339,7 @@ export function MainWindow() {
   )
 
   const isMobile = useIsMobile()
+  const nativeMobile = isRemoteOnlyShell()
   const isTouch = useIsTouchDevice()
   const canSwipeOpenSidebar =
     isMobile && !leftSidebarVisible && !sessionChatModalOpen
@@ -611,19 +612,23 @@ export function MainWindow() {
       {/* Title Bar - semi-transparent overlay */}
       {/* Desktop (native + web): the worktree header already shows
           project/worktree details, and a window-centered title overlaps the
-          left sidebar. Web keeps the title in the browser tab (document.title). */}
-      <TitleBar
-        title={windowTitle}
-        hideTitle={!isMobile}
-        contentInset={
-          isMobile || !isInitialized
-            ? 0
-            : leftSidebarVisible
-              ? leftSidebarSize + 1 // sidebar + 1px resize handle
-              : 0
-        }
-        className="absolute top-0 left-0 right-0"
-      />
+          left sidebar. Web keeps the title in the browser tab (document.title).
+          The Tauri iOS/Android shell uses the phone layout with no title bar,
+          so the status bar and home indicator stay clear. */}
+      {!nativeMobile && (
+        <TitleBar
+          title={windowTitle}
+          hideTitle={!isMobile}
+          contentInset={
+            isMobile || !isInitialized
+              ? 0
+              : leftSidebarVisible
+                ? leftSidebarSize + 1 // sidebar + 1px resize handle
+                : 0
+          }
+          className="absolute top-0 left-0 right-0"
+        />
+      )}
 
       {/* Dev Mode Banner */}
       <DevModeBanner />
@@ -694,7 +699,13 @@ export function MainWindow() {
         )}
 
         {/* Main Content */}
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden pt-8">
+        <div
+          className={
+            nativeMobile
+              ? 'flex min-w-0 flex-1 flex-col overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
+              : 'flex min-w-0 flex-1 flex-col overflow-hidden pt-8'
+          }
+        >
           <div className="relative min-w-0 flex-1 overflow-hidden">
             <MainWindowContent
               sidebarSwipeContainerRef={

@@ -29,7 +29,7 @@ CI uses `--debug` because the release profile enables fat LTO. `--no-sign` skips
 
 ## Remote-only shell
 
-`isRemoteOnlyShell()` is true when `VITE_JEAN_MOBILE_REMOTE_ONLY=true`. On that build `isNativeApp()` is false, so the UI follows the Web Access path and does not call `dispatch_core_command`. Saved servers live in the same `localStorage` records as desktop (`src/lib/remote-connections.ts`). The connection dialog is `RemoteConnectionsDialog`.
+`isRemoteOnlyShell()` is true when `VITE_JEAN_MOBILE_REMOTE_ONLY=true`. On that build `isNativeApp()` is false, so the UI follows the Web Access phone layout and does not call `dispatch_core_command`. The desktop title bar is not rendered. The page uses `viewport-fit=cover` and pads the main column with `env(safe-area-inset-top)` and `env(safe-area-inset-bottom)`, so content stays below the status bar and above the home indicator. Saved servers live in the same `localStorage` records as desktop (`src/lib/remote-connections.ts`). The connection dialog is `RemoteConnectionsDialog`.
 
 Only the active server has a socket. `startNativeServerConnections` registers that socket with `ServerConnectionManager` and calls `retargetLegacyTransport()` when the active id, URL, or token changes. That closes the old `WsTransport` and opens the new one.
 

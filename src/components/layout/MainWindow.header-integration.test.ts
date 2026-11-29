@@ -10,7 +10,19 @@ describe('MainWindow header integration', () => {
       source.match(/className="h-full overflow-hidden bg-sidebar pt-8"/g)
     ).toHaveLength(2)
     expect(source).toContain(
-      'className="flex min-w-0 flex-1 flex-col overflow-hidden pt-8"'
+      "'flex min-w-0 flex-1 flex-col overflow-hidden pt-8'"
+    )
+  })
+
+  it('hides the desktop title bar on the native mobile shell', () => {
+    const source = readFileSync('src/components/layout/MainWindow.tsx', 'utf8')
+
+    expect(source).toContain('const nativeMobile = isRemoteOnlyShell()')
+    expect(source).toContain('{!nativeMobile && (')
+    expect(source).toContain('pt-[env(safe-area-inset-top)]')
+    expect(source).toContain('pb-[env(safe-area-inset-bottom)]')
+    expect(source).toContain(
+      ": 'flex min-w-0 flex-1 flex-col overflow-hidden pt-8'"
     )
   })
 
