@@ -14,15 +14,35 @@ describe('MainWindow header integration', () => {
     )
   })
 
-  it('hides the desktop title bar on the native mobile shell', () => {
-    const source = readFileSync('src/components/layout/MainWindow.tsx', 'utf8')
+  it('keeps the mobile header below the status bar on the native shell', () => {
+    const windowSource = readFileSync(
+      'src/components/layout/MainWindow.tsx',
+      'utf8'
+    )
+    const titleBar = readFileSync(
+      'src/components/titlebar/TitleBar.tsx',
+      'utf8'
+    )
 
-    expect(source).toContain('const nativeMobile = isRemoteOnlyShell()')
-    expect(source).toContain('{!nativeMobile && (')
-    expect(source).toContain('pt-[env(safe-area-inset-top)]')
-    expect(source).toContain('pb-[env(safe-area-inset-bottom)]')
-    expect(source).toContain(
+    expect(windowSource).toContain('<TitleBar')
+    expect(windowSource).not.toContain('{!nativeMobile && (')
+    expect(windowSource).toContain(
+      'pt-[calc(env(safe-area-inset-top)+2.75rem)] pb-[env(safe-area-inset-bottom)]'
+    )
+    expect(windowSource).toContain(
       ": 'flex min-w-0 flex-1 flex-col overflow-hidden pt-8'"
+    )
+    expect(titleBar).toContain('pt-[env(safe-area-inset-top)]')
+    expect(titleBar).toContain('aria-label="Switch Jean server"')
+    expect(titleBar).toContain("'Show Left Sidebar'")
+    expect(titleBar).toContain('aria-label="Open Settings"')
+    expect(titleBar).toContain("'Show right panel'")
+    expect(titleBar).toContain('size-11 min-h-11 min-w-11')
+    expect(titleBar).toContain(
+      "native && !phoneShell ? { 'data-tauri-drag-region': true }"
+    )
+    expect(titleBar).toContain(
+      '{native && !phoneShell && isClientLinux && <LinuxWindowControls />}'
     )
   })
 

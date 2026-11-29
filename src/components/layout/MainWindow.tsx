@@ -613,22 +613,20 @@ export function MainWindow() {
       {/* Desktop (native + web): the worktree header already shows
           project/worktree details, and a window-centered title overlaps the
           left sidebar. Web keeps the title in the browser tab (document.title).
-          The Tauri iOS/Android shell uses the phone layout with no title bar,
-          so the status bar and home indicator stay clear. */}
-      {!nativeMobile && (
-        <TitleBar
-          title={windowTitle}
-          hideTitle={!isMobile}
-          contentInset={
-            isMobile || !isInitialized
-              ? 0
-              : leftSidebarVisible
-                ? leftSidebarSize + 1 // sidebar + 1px resize handle
-                : 0
-          }
-          className="absolute top-0 left-0 right-0"
-        />
-      )}
+          The Tauri phone shell keeps this same mobile header, padded below
+          the status bar. */}
+      <TitleBar
+        title={windowTitle}
+        hideTitle={!isMobile}
+        contentInset={
+          isMobile || !isInitialized
+            ? 0
+            : leftSidebarVisible
+              ? leftSidebarSize + 1 // sidebar + 1px resize handle
+              : 0
+        }
+        className="absolute top-0 left-0 right-0"
+      />
 
       {/* Dev Mode Banner */}
       <DevModeBanner />
@@ -702,7 +700,7 @@ export function MainWindow() {
         <div
           className={
             nativeMobile
-              ? 'flex min-w-0 flex-1 flex-col overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
+              ? 'flex min-w-0 flex-1 flex-col overflow-hidden pt-[calc(env(safe-area-inset-top)+2.75rem)] pb-[env(safe-area-inset-bottom)]'
               : 'flex min-w-0 flex-1 flex-col overflow-hidden pt-8'
           }
         >
