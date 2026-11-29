@@ -21,6 +21,7 @@ export interface ClientViewState {
     show_status_text: boolean
   }
   pinned_recent_session_ids: string[]
+  snoozed_recent_sessions: Record<string, number>
   left_sidebar_visible: boolean
   left_sidebar_size: number
   file_browser_visible: boolean
@@ -51,6 +52,7 @@ export const defaultClientViewState: ClientViewState = {
     show_status_text: true,
   },
   pinned_recent_session_ids: [],
+  snoozed_recent_sessions: {},
   left_sidebar_visible: false,
   left_sidebar_size: 250,
   file_browser_visible: false,
@@ -190,6 +192,10 @@ function parseClientViewState(value: unknown): ClientViewState {
   assign(
     'pinned_recent_session_ids',
     stringArray(value.pinned_recent_session_ids)
+  )
+  assign(
+    'snoozed_recent_sessions',
+    recordOf(value.snoozed_recent_sessions, isNumber)
   )
 
   for (const key of [

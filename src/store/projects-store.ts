@@ -71,6 +71,8 @@ interface ProjectsUIState {
   inboxHasRows: boolean
   recentViewOptions: RecentViewOptions
   pinnedRecentSessionIds: string[]
+  /** Inbox sessions snoozed by hand: session ID → snooze time (Unix seconds). */
+  snoozedRecentSessions: Record<string, number>
 
   // Add project dialog state
   addProjectDialogOpen: boolean
@@ -168,6 +170,8 @@ interface ProjectsUIState {
   setProjectCanvasActiveFilter: (projectId: string, filter: string) => void
   setSidebarServerFilter: (serverId: string | null) => void
   setPinnedRecentSessionIds: (sessionIds: string[]) => void
+  /** Snooze an Inbox session until its next activity, or clear the snooze. */
+  setRecentSessionSnoozed: (sessionId: string, snoozed: boolean) => void
 }
 
 export const useProjectsStore = create<ProjectsUIState>()(
@@ -188,6 +192,7 @@ export const useProjectsStore = create<ProjectsUIState>()(
       inboxHasRows: false,
       recentViewOptions: DEFAULT_RECENT_VIEW_OPTIONS,
       pinnedRecentSessionIds: [],
+      snoozedRecentSessions: {},
       addProjectDialogOpen: false,
       addProjectParentFolderId: null,
       serverDialog: null,
@@ -489,6 +494,23 @@ export const useProjectsStore = create<ProjectsUIState>()(
               : { pinnedRecentSessionIds: sessionIds },
           undefined,
           'setPinnedRecentSessionIds'
+        ),
+
+      setRecentSessionSnoozed: (sessionId, snoozed) =>
+        set(
+          state => {
+            if (!snoozed && !(sessionId in state.snoozedRecentSessions))
+              return state
+            const { [sessionId]: _removed, ...rest } =
+              state.snoozedRecentSessions
+            return {
+              snoozedRecentSessions: snoozed
+                ? { ...rest, [sessionId]: Math.floor(Date.now() / 1000) }
+                : rest,
+            }
+          },
+          undefined,
+          'setRecentSessionSnoozed'
         ),
 
       // Folder expansion actions

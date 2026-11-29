@@ -42,6 +42,7 @@ export function captureClientViewState(): ClientViewState {
       show_status_text: projects.recentViewOptions.showStatusText,
     },
     pinned_recent_session_ids: projects.pinnedRecentSessionIds,
+    snoozed_recent_sessions: projects.snoozedRecentSessions,
     left_sidebar_visible: ui.leftSidebarVisible,
     left_sidebar_size: ui.leftSidebarSize,
     file_browser_visible: ui.fileBrowserVisible,
@@ -89,6 +90,7 @@ export function applyClientViewState(state: ClientViewState): void {
       showStatusText: state.recent_view_options.show_status_text,
     },
     pinnedRecentSessionIds: currentProjects.pinnedRecentSessionIds,
+    snoozedRecentSessions: state.snoozed_recent_sessions,
   })
   useUIStore.setState({
     leftSidebarVisible: state.left_sidebar_visible,
@@ -135,6 +137,7 @@ export function scopeClientViewStateResources(
     dashboard_worktree_collapse_overrides: scopeKeys(
       state.dashboard_worktree_collapse_overrides
     ),
+    snoozed_recent_sessions: scopeKeys(state.snoozed_recent_sessions),
     terminal_visible_by_worktree: scopeKeys(state.terminal_visible_by_worktree),
     terminal_panel_open: scopeKeys(state.terminal_panel_open),
     modal_terminal_open: scopeKeys(state.modal_terminal_open),

@@ -56,6 +56,7 @@ describe('client view state', () => {
         show_status_text: false,
       },
       pinned_recent_session_ids: ['server-a:session-1'],
+      snoozed_recent_sessions: { 'server-a:session-2': 1_700_000_000 },
       left_sidebar_visible: true,
       left_sidebar_size: 320,
       file_browser_visible: true,

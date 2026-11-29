@@ -2,10 +2,13 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 describe('RecentWorktreesList structure', () => {
-  const source = readFileSync(
+  // The row ⋯ menu lives in its own file but is part of the list.
+  const source = [
     'src/components/projects/RecentWorktreesList.tsx',
-    'utf8'
-  )
+    'src/components/projects/RecentSessionOptionsMenu.tsx',
+  ]
+    .map(file => readFileSync(file, 'utf8'))
+    .join('\n')
 
   it('loads ten rows first and adds older rows in pages of 25', () => {
     expect(source).toContain('const INITIAL_RECENT_LIMIT = 10')
@@ -122,16 +125,16 @@ describe('RecentWorktreesList structure', () => {
   it('pins sessions from the row options menu into a Pinned section', () => {
     expect(source).toContain('aria-label="Session options"')
     expect(source).toContain("{isPinned ? 'Unpin' : 'Pin to top'}")
-    expect(source).toContain('void setRecentSessionPinned(')
+    expect(source).toContain('void setRecentSessionPinned(queryClient,')
     expect(source).toContain('pinned.has(row.session.id)')
     expect(source).toContain("label: 'Pinned sessions'")
     // The old hover pin and divider are gone.
     expect(source).not.toContain('absolute -left-1.5 -top-1.5')
     expect(source).not.toContain('role="separator"')
     expect(source).not.toContain('firstUnpinnedSessionId')
-    // Close is not offered for server rows, matching the swipe action.
-    expect(source).toContain('{!isServer && (')
-    expect(source).toContain('enabled={isMobile && !isServer}')
+    // Close is offered for every row, server rows too, matching the swipe action.
+    expect(source).not.toContain('{!isServer && (')
+    expect(source).toContain('enabled={isMobile}')
   })
 
   it('opens a session from the full card without treating the options menu as an open action', () => {

@@ -32,13 +32,15 @@ const idle: InboxRowStatus = {
 function group(
   rows: RecentWorktreeItem[],
   statuses: Record<string, Partial<InboxRowStatus>> = {},
-  pinned: string[] = []
+  pinned: string[] = [],
+  snoozedAt: Record<string, number> = {}
 ) {
   const result = groupInboxRows(
     rows,
     new Set(pinned),
     r => ({ ...idle, ...statuses[r.session.id] }),
-    now
+    now,
+    snoozedAt
   )
   const ids = (part: RecentWorktreeItem[]) => part.map(r => r.session.id)
   return {
@@ -137,6 +139,34 @@ describe('groupInboxRows', () => {
       recent: [],
       snoozed: [],
       depth: { child: 1, grandchild: 2 },
+    })
+  })
+
+  it('keeps a hand-snoozed row snoozed until it has new activity', () => {
+    expect(
+      group(
+        [
+          row('snoozed-unread'),
+          row('woke', undefined, active + 10),
+          row('working'),
+          row('pinned'),
+        ],
+        { 'snoozed-unread': { isUnread: true }, working: { tone: 'working' } },
+        ['pinned'],
+        {
+          'snoozed-unread': active,
+          woke: active,
+          working: active,
+          pinned: active,
+        }
+      )
+    ).toEqual({
+      pinned: ['pinned'],
+      needsYou: [],
+      working: ['working'],
+      recent: ['woke'],
+      snoozed: ['snoozed-unread'],
+      depth: {},
     })
   })
 

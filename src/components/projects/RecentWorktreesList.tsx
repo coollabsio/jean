@@ -16,11 +16,8 @@ import {
   AlertTriangle,
   BellDot,
   ChevronRight,
-  MoreHorizontal,
   Plus,
   Server,
-  Thumbtack,
-  X,
 } from '@/components/icons/reicon'
 import { useIsMobile } from '@/hooks/use-mobile'
 import {
@@ -28,13 +25,6 @@ import {
   useModifierHintsVisible,
 } from '@/hooks/useModifierHintsVisible'
 import { Kbd } from '@/components/ui/kbd'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { WorkingWaveform } from '@/components/ui/status-indicator'
 import { cn } from '@/lib/utils'
 import { isNativeApp } from '@/lib/environment'
@@ -58,16 +48,16 @@ import {
   prefetchSession,
   useCloseSession,
   useCloseSessions,
+  useRenameSession,
 } from '@/services/chat'
 import { useHoverIntent } from '@/hooks/useHoverIntent'
 import { fetchRecentWorktrees, useDeleteWorktree } from '@/services/projects'
 import { invoke } from '@/lib/transport'
 import { SwipeActionRow } from '@/components/ui/swipe-action-row'
 import { CloseWorktreeDialog } from '@/components/chat/CloseWorktreeDialog'
-import {
-  setRecentSessionPinned,
-  useRecentSessionPins,
-} from '@/services/recent-session-pins'
+import { useRecentSessionPins } from '@/services/recent-session-pins'
+import { LabelModal } from '@/components/chat/LabelModal'
+import { RecentSessionOptionsMenu } from './RecentSessionOptionsMenu'
 import type { WorktreeSessions } from '@/types/chat'
 import {
   isBaseSession,
@@ -123,13 +113,25 @@ export type InboxBucket =
   | 'recent'
   | 'snoozed'
 
+/** A hand snooze lasts until the session has new activity. */
+export function isSnoozedByHand(
+  row: RecentWorktreeItem,
+  snoozedAt: Readonly<Record<string, number>>
+): boolean {
+  const at = snoozedAt[row.session.id]
+  return at !== undefined && at >= row.lastActivityAt
+}
+
 function inboxBucketOf(
   row: RecentWorktreeItem,
   pinned: ReadonlySet<string>,
   status: InboxRowStatus,
-  now: number
+  now: number,
+  snoozedAt: Readonly<Record<string, number>>
 ): InboxBucket {
   if (pinned.has(row.session.id)) return 'pinned'
+  if (status.tone !== 'working' && isSnoozedByHand(row, snoozedAt))
+    return 'snoozed'
   if (
     status.tone === 'waiting' ||
     status.tone === 'failed' ||
@@ -151,7 +153,8 @@ export function groupInboxRows(
   rows: RecentWorktreeItem[],
   pinned: ReadonlySet<string>,
   statusOf: (row: RecentWorktreeItem) => InboxRowStatus,
-  now = Date.now()
+  now = Date.now(),
+  snoozedAt: Readonly<Record<string, number>> = {}
 ): Record<InboxBucket, RecentWorktreeItem[]> & {
   depthById: Map<string, number>
 } {
@@ -163,7 +166,7 @@ export function groupInboxRows(
     snoozed: [],
   }
   for (const row of rows) {
-    buckets[inboxBucketOf(row, pinned, statusOf(row), now)].push(row)
+    buckets[inboxBucketOf(row, pinned, statusOf(row), now, snoozedAt)].push(row)
   }
   const depthById = new Map<string, number>()
   const nest = (part: RecentWorktreeItem[]) =>
@@ -201,6 +204,7 @@ export function RecentWorktreesList({
   )
   const namingSessionIds = useChatStore(state => state.namingSessionIds)
   const pinnedSessionIds = useRecentSessionPins(projects)
+  const snoozedAt = useProjectsStore(state => state.snoozedRecentSessions)
   const isCompact = useProjectsStore(
     state => state.sidebarDensity === 'compact'
   )
@@ -258,15 +262,21 @@ export function RecentWorktreesList({
   const pinned = useMemo(() => new Set(pinnedSessionIds), [pinnedSessionIds])
   const inbox = useMemo(
     () =>
-      groupInboxRows(rows, pinned, row => ({
-        tone: getRecentSessionStatus(row.session, {
-          sending: sendingSessionIds[row.session.id] ?? false,
-          waiting: waitingForInputSessionIds[row.session.id] ?? false,
-        }).tone,
-        hasPendingPlan: !!row.session.pending_plan_message_id,
-        isUnread: isUnreadSession(row.session),
-      })),
-    [pinned, rows, sendingSessionIds, waitingForInputSessionIds]
+      groupInboxRows(
+        rows,
+        pinned,
+        row => ({
+          tone: getRecentSessionStatus(row.session, {
+            sending: sendingSessionIds[row.session.id] ?? false,
+            waiting: waitingForInputSessionIds[row.session.id] ?? false,
+          }).tone,
+          hasPendingPlan: !!row.session.pending_plan_message_id,
+          isUnread: isUnreadSession(row.session),
+        }),
+        undefined,
+        snoozedAt
+      ),
+    [pinned, rows, sendingSessionIds, snoozedAt, waitingForInputSessionIds]
   )
   const { depthById } = inbox
   const snoozedRows = inbox.snoozed
@@ -439,6 +449,30 @@ export function RecentWorktreesList({
     [closeRow]
   )
 
+  const renameSession = useRenameSession()
+  const [renaming, setRenaming] = useState<{
+    sessionId: string
+    value: string
+  } | null>(null)
+  const submitRename = (row: RecentWorktreeItem) => {
+    const newName = renaming?.value.trim()
+    setRenaming(null)
+    if (!newName || newName === row.session.name) return
+    renameSession.mutate(
+      {
+        worktreeId: row.worktree.id,
+        worktreePath: row.worktree.path,
+        sessionId: row.session.id,
+        newName,
+      },
+      { onSuccess: refreshRecent }
+    )
+  }
+  const [labelSessionId, setLabelSessionId] = useState<string | null>(null)
+  const currentLabel = useChatStore(state =>
+    labelSessionId ? (state.sessionLabels[labelSessionId] ?? null) : null
+  )
+
   // next/previous_recent_session are matched in useMainWindowEventListeners,
   // which dispatches this event only while the Inbox shows rows.
   // Effect Event: reads the latest rows/selection without re-subscribing the
@@ -538,56 +572,24 @@ export function RecentWorktreesList({
       ? 'pr-7'
       : 'group-hover:pr-7 group-has-[:focus-visible]:pr-7 group-has-[[data-row-menu][data-state=open]]:pr-7'
     const optionsMenu = (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            data-row-menu=""
-            aria-label="Session options"
-            className={cn(
-              'absolute z-10 flex size-6 items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:bg-accent data-[state=open]:text-foreground data-[state=open]:opacity-100',
-              isCompact ? 'right-1 top-1' : 'right-1.5 top-2',
-              isMobile
-                ? 'opacity-60'
-                : 'opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100'
-            )}
-            onClick={event => event.stopPropagation()}
-          >
-            <MoreHorizontal className="size-3.5" />
-          </button>
-        </DropdownMenuTrigger>
-        {/* React bubbles portal events to the row, which would open it */}
-        <DropdownMenuContent
-          align="end"
-          className="w-44"
-          onClick={event => event.stopPropagation()}
-        >
-          <DropdownMenuItem
-            onSelect={() =>
-              void setRecentSessionPinned(
-                queryClient,
-                row.session.id,
-                !isPinned
-              )
-            }
-          >
-            <Thumbtack weight={isPinned ? 'Filled' : 'Outline'} />
-            {isPinned ? 'Unpin' : 'Pin to top'}
-          </DropdownMenuItem>
-          {!isServer && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => void requestCloseRow(row)}
-              >
-                <X />
-                Close session
-              </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <RecentSessionOptionsMenu
+        row={row}
+        isPinned={isPinned}
+        isWorking={isWorking}
+        isSnoozedByHand={isSnoozedByHand(row, snoozedAt)}
+        triggerClassName={cn(
+          'absolute z-10 flex size-6 items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:bg-accent data-[state=open]:text-foreground data-[state=open]:opacity-100',
+          isCompact ? 'right-1 top-1' : 'right-1.5 top-2',
+          isMobile
+            ? 'opacity-60'
+            : 'opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100'
+        )}
+        onRename={() =>
+          setRenaming({ sessionId: row.session.id, value: row.session.name })
+        }
+        onLabel={() => setLabelSessionId(row.session.id)}
+        onClose={() => void requestCloseRow(row)}
+      />
     )
     const compactStatus = isWorking ? (
       <WorkingWaveform />
@@ -679,6 +681,31 @@ export function RecentWorktreesList({
         </span>
       </>
     )
+    if (renaming?.sessionId === row.session.id) {
+      return (
+        <li key={row.session.id} className="px-0.5">
+          <input
+            // react-doctor-disable-next-line jsx-a11y/no-autofocus -- the user just chose Rename
+            autoFocus
+            aria-label="Rename session"
+            value={renaming.value}
+            onChange={event =>
+              setRenaming({
+                sessionId: row.session.id,
+                value: event.target.value,
+              })
+            }
+            onFocus={event => event.currentTarget.select()}
+            onBlur={() => submitRename(row)}
+            onKeyDown={event => {
+              if (event.key === 'Enter') event.currentTarget.blur()
+              if (event.key === 'Escape') setRenaming(null)
+            }}
+            className="h-8 w-full rounded-md border border-ring bg-background px-2.5 text-[13px] text-foreground outline-none"
+          />
+        </li>
+      )
+    }
     return (
       <li
         key={row.session.id}
@@ -692,7 +719,7 @@ export function RecentWorktreesList({
         )}
       >
         <SwipeActionRow
-          enabled={isMobile && !isServer}
+          enabled={isMobile}
           actionLabel="Close"
           onAction={() => void requestCloseRow(row)}
         >
@@ -854,6 +881,12 @@ export function RecentWorktreesList({
           )}
         </div>
       </div>
+      <LabelModal
+        isOpen={!!labelSessionId}
+        onClose={() => setLabelSessionId(null)}
+        sessionId={labelSessionId}
+        currentLabel={currentLabel}
+      />
       <CloseWorktreeDialog
         open={!!closeTarget}
         onOpenChange={open => {
