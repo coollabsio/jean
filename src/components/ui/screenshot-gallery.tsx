@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden'
-import { ChevronLeft, ChevronRight } from '@/components/icons/reicon'
+import { ChevronLeft, ChevronRight, Columns2 } from '@/components/icons/reicon'
 import {
   DialogContent,
   DialogDescription,
@@ -11,9 +11,6 @@ import { cn } from '@/lib/utils'
 import { useImageSrc } from './use-image-src'
 import { ZoomableImage } from './zoomable-image'
 import { usePreviewStore } from '@/store/preview-store'
-
-/** Thumbnails shown inline; the last one shows "+N" for the rest. */
-const MAX_TILES = 3
 
 /**
  * Image paths of a ```screenshots fenced block: one path or URL per line.
@@ -162,6 +159,13 @@ function ScreenshotGalleryContent({
   )
 }
 
+/** Cards behind the front screenshot, fanned out like a deck. */
+const BACK_CARD_CLASSES = [
+  'rotate-[4deg] brightness-95 group-hover:rotate-[7deg]',
+  'rotate-[8deg] brightness-90 group-hover:rotate-[13deg]',
+]
+
+/** Screenshots as a stacked deck; a click opens the full gallery. */
 export function ScreenshotGallery({
   paths,
   serverId,
@@ -169,56 +173,62 @@ export function ScreenshotGallery({
   paths: string[]
   serverId?: string
 }) {
-  const tiles = paths.slice(0, MAX_TILES)
-  const hidden = paths.length - tiles.length
+  const [front, ...rest] = paths
+  if (!front) return null
+  const backCards = rest.slice(0, BACK_CARD_CLASSES.length)
 
   return (
-    <div
-      className={cn(
-        'my-4 grid gap-2',
-        tiles.length === 1 && 'max-w-md grid-cols-1',
-        tiles.length === 2 && 'grid-cols-2',
-        tiles.length >= 3 && 'grid-cols-3'
-      )}
-    >
-      {tiles.map((path, index) => {
-        const moreCount = index === tiles.length - 1 ? hidden : 0
-        return (
-          <button
-            // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- tiles are a fixed slice of the message; paths may repeat
-            key={`${index}-${path}`}
-            type="button"
-            onClick={() =>
-              usePreviewStore
-                .getState()
-                .openPreview(
-                  <ScreenshotGalleryContent
-                    paths={paths}
-                    serverId={serverId}
-                    initialIndex={index}
-                  />
-                )
-            }
-            aria-label={
-              moreCount > 0
-                ? `Open screenshots (${moreCount} more)`
-                : `Open ${fileName(path)}`
-            }
-            className="group relative aspect-[16/10] cursor-pointer overflow-hidden rounded-xl border border-border/60 bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Screenshot
-              path={path}
-              serverId={serverId}
-              className="size-full object-cover object-top transition-transform group-hover:scale-[1.02]"
-            />
-            {moreCount > 0 && (
-              <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-2xl font-semibold text-white sm:text-3xl">
-                +{moreCount}
-              </span>
-            )}
-          </button>
-        )
-      })}
+    <div className="my-4 flex flex-col items-start gap-3">
+      <button
+        type="button"
+        onClick={() =>
+          usePreviewStore
+            .getState()
+            .openPreview(
+              <ScreenshotGalleryContent
+                paths={paths}
+                serverId={serverId}
+                initialIndex={0}
+              />
+            )
+        }
+        aria-label={
+          paths.length > 1
+            ? `Open ${paths.length} screenshots`
+            : `Open ${fileName(front)}`
+        }
+        className="group relative mr-16 mb-4 cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {backCards
+          .map((path, index) => (
+            <div
+              // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- cards are a fixed slice of the message; paths may repeat
+              key={`${index}-${path}`}
+              className={cn(
+                'absolute inset-0 origin-bottom-left overflow-hidden rounded-2xl border border-border/60 bg-muted shadow-md transition-transform duration-200 ease-out',
+                BACK_CARD_CLASSES[index]
+              )}
+            >
+              <Screenshot
+                path={path}
+                serverId={serverId}
+                className="size-full object-cover object-left-top"
+              />
+            </div>
+          ))
+          .reverse()}
+        <div className="relative overflow-hidden rounded-2xl border border-border/60 bg-muted shadow-lg transition-transform duration-200 ease-out group-hover:-translate-y-0.5">
+          <Screenshot
+            path={front}
+            serverId={serverId}
+            className="block max-h-80 min-h-40 w-auto min-w-40 max-w-[min(28rem,70vw)] object-contain"
+          />
+        </div>
+      </button>
+      <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <Columns2 className="size-4" />
+        {paths.length} {paths.length === 1 ? 'image' : 'images'}
+      </span>
     </div>
   )
 }
