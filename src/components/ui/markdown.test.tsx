@@ -554,7 +554,7 @@ describe('Markdown', () => {
     }
   )
 
-  it('renders a screenshots block as a gallery with a +N tile and lightbox', async () => {
+  it('renders a screenshots block as a card stack that opens a gallery', async () => {
     mockReadImage.mockReset()
     mockReadImage.mockImplementation(
       async (_server: unknown, _cmd: string, { path }: { path: string }) => ({
@@ -578,12 +578,9 @@ describe('Markdown', () => {
         <PreviewDialogHost />
       </>
     )
-    expect(screen.getByRole('button', { name: 'Open a.png' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Open b.png' })).toBeTruthy()
-    const more = screen.getByRole('button', {
-      name: 'Open screenshots (2 more)',
-    })
-    expect(more).toHaveTextContent('+2')
+    const stack = screen.getByRole('button', { name: 'Open 5 screenshots' })
+    expect(screen.getByText('5 images')).toBeTruthy()
+    // Only the front card and two back cards load
     expect(mockReadImage).toHaveBeenCalledWith('remote-1', 'read_file_base64', {
       path: '/tmp/c.png',
     })
@@ -593,15 +590,15 @@ describe('Markdown', () => {
       { path: '/tmp/d.png' }
     )
 
-    fireEvent.click(more)
-    expect(await screen.findByText('3 / 5 · c.png')).toBeTruthy()
+    fireEvent.click(stack)
+    expect(await screen.findByText('1 / 5')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Next screenshot' }))
-    expect(screen.getByText('4 / 5 · d.png')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Next screenshot' }))
+    expect(screen.getByText('2 / 5')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Previous screenshot' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Previous screenshot' }))
+    expect(screen.getByText('5 / 5')).toBeTruthy()
     const last = await screen.findByAltText('e.png')
     expect(last.getAttribute('src')).toBe('https://x.dev/e.png')
-    fireEvent.click(screen.getByRole('button', { name: 'Next screenshot' }))
-    expect(screen.getByText('1 / 5 · a.png')).toBeTruthy()
   })
 
   it('does not display the previous server image after switching sessions', async () => {

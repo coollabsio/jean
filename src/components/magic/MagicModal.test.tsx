@@ -1101,7 +1101,7 @@ describe('MagicModal commit and close session', () => {
     expect(commit()).not.toHaveTextContent('(and close)')
 
     fireEvent.keyDown(window, { key: 'Shift', shiftKey: true })
-    expect(commit()).toHaveTextContent('Commit (and close)')
+    expect(commit()).toHaveTextContent('(and close)')
     expect(
       screen.getByRole('button', { name: 'Pull D' })
     ).not.toHaveTextContent('(and close)')

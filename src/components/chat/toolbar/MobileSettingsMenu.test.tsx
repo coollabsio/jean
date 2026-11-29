@@ -10,6 +10,7 @@ import {
 } from './MobileSettingsMenu'
 import * as platform from '@/lib/platform'
 import { useTerminalStore } from '@/store/terminal-store'
+import { useGitHubItemPanelStore } from '@/store/github-item-panel-store'
 import type * as ProjectsService from '@/services/projects'
 import type * as GitHubService from '@/services/github'
 
@@ -29,6 +30,15 @@ const { usePortsMock, useWorktreeMock, preferenceState } = vi.hoisted(() => {
       project_id: 'project-1',
       base_branch: 'main',
       serverId: undefined as string | undefined,
+    } as {
+      id: string
+      path: string
+      branch: string
+      project_id: string
+      base_branch: string
+      serverId: string | undefined
+      pr_number?: number
+      pr_url?: string
     },
   }))
   const preferenceState = {
@@ -517,8 +527,20 @@ describe('MobileSettingsMenu', () => {
     expect(screen.getByLabelText('Fast mode')).toBeInTheDocument()
   })
 
-  it('renders worktree PR row when prUrl + prNumber set; click opens externally', async () => {
+  it('renders worktree PR row when prUrl + prNumber set; click opens the side panel', async () => {
     const user = userEvent.setup()
+    useWorktreeMock.mockReturnValue({
+      data: {
+        id: 'worktree-1',
+        path: '/repo/worktree',
+        branch: 'feature',
+        project_id: 'project-1',
+        base_branch: 'main',
+        serverId: undefined,
+        pr_number: 9999,
+        pr_url: 'https://github.com/owner/repo/pull/9999',
+      },
+    })
     const openSpy = vi
       .spyOn(platform, 'openExternal')
       .mockImplementation(() => {
@@ -546,9 +568,17 @@ describe('MobileSettingsMenu', () => {
     expect(prRow?.querySelector('svg')).toBeInTheDocument()
 
     await user.click(screen.getByText('PR #9999'))
-    expect(openSpy).toHaveBeenCalledWith(
-      'https://github.com/owner/repo/pull/9999'
-    )
+    expect(useGitHubItemPanelStore.getState()).toMatchObject({
+      open: true,
+      item: {
+        projectPath: '/repo/worktree',
+        projectId: 'project-1',
+        type: 'pr',
+        number: 9999,
+        repo: 'owner/repo',
+      },
+    })
+    expect(openSpy).not.toHaveBeenCalled()
 
     openSpy.mockRestore()
   })

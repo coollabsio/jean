@@ -113,17 +113,18 @@ describe('MessageItem', () => {
       />
     )
 
-    const first = screen.getByRole('button', { name: 'Open a.png' })
-    const second = screen.getByRole('button', { name: 'Open b.png' })
+    // a.png repeats, so the one gallery holds two screenshots
+    const gallery = screen.getByRole('button', { name: 'Open 2 screenshots' })
     expect(
-      screen.getAllByRole('button', { name: /^Open .*\.png$/ })
-    ).toHaveLength(2)
+      screen.getAllByRole('button', {
+        name: /^Open (\d+ screenshots|.*\.png)$/,
+      })
+    ).toHaveLength(1)
+    expect(screen.getByText('2 images')).toBeTruthy()
     const recapEnd = screen.getByText('All done.')
     expect(
-      recapEnd.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy()
-    expect(
-      first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING
+      recapEnd.compareDocumentPosition(gallery) &
+        Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
   })
 

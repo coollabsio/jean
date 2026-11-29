@@ -4,6 +4,7 @@ import type React from 'react'
 import { act } from '@testing-library/react'
 import { render, screen } from '@/test/test-utils'
 import { useUIStore } from '@/store/ui-store'
+import { useGitHubItemPanelStore } from '@/store/github-item-panel-store'
 import type * as PlatformModule from '@/lib/platform'
 import { ThreadDetailsButton } from './ThreadDetailsButton'
 
@@ -73,6 +74,8 @@ vi.mock('@/services/projects', () => ({
           path: '/repo',
           session_type: 'worktree',
           branch: 'feature-x',
+          pr_number: 42,
+          pr_url: 'https://github.com/o/r/pull/42',
         }
       : undefined,
   }),
@@ -158,7 +161,7 @@ describe('ThreadDetailsButton', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the linked PR with its status and opens it on click', async () => {
+  it('shows the linked PR with its status and opens it in the side panel', async () => {
     const user = userEvent.setup()
     renderDetails({
       prUrl: 'https://github.com/o/r/pull/42',
@@ -171,9 +174,17 @@ describe('ThreadDetailsButton', () => {
     expect(pr).toHaveTextContent('Merged')
 
     await user.click(pr)
-    expect(platform.openExternal).toHaveBeenCalledWith(
-      'https://github.com/o/r/pull/42'
-    )
+    expect(useGitHubItemPanelStore.getState()).toMatchObject({
+      open: true,
+      item: {
+        projectPath: '/repo',
+        projectId: 'project-1',
+        type: 'pr',
+        number: 42,
+        repo: 'o/r',
+      },
+    })
+    expect(platform.openExternal).not.toHaveBeenCalled()
   })
 
   it('hides the PR row when no PR is linked', async () => {
