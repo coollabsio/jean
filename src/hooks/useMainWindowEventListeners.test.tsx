@@ -300,7 +300,7 @@ describe('useMainWindowEventListeners terminal shortcuts', () => {
     })
   })
 
-  it('shows an MCP-started run in the active worktree modal', () => {
+  it('registers an MCP-started run without opening the modal terminal', () => {
     useUIStore.setState({
       sessionChatModalOpen: true,
       sessionChatModalWorktreeId: 'worktree-1',
@@ -314,7 +314,7 @@ describe('useMainWindowEventListeners terminal shortcuts', () => {
 
     const state = useTerminalStore.getState()
     expect(state.terminals['worktree-1']?.[0]?.id).toBe('run-from-mcp')
-    expect(state.modalTerminalOpen['worktree-1']).toBe(true)
+    expect(state.modalTerminalOpen['worktree-1']).toBeFalsy()
   })
 
   it('maps Option+Cmd arrow shortcuts to medium chat scroll actions', () => {

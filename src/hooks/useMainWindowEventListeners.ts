@@ -62,20 +62,9 @@ interface RunEnvironmentStartedEvent {
 export function handleRunEnvironmentStarted(
   payload: RunEnvironmentStartedEvent
 ): void {
-  const terminalStore = useTerminalStore.getState()
-  terminalStore.registerStartedRun(
-    payload.worktreeId,
-    payload.terminalId,
-    payload.command
-  )
-
-  const uiState = useUIStore.getState()
-  if (
-    uiState.sessionChatModalOpen &&
-    uiState.sessionChatModalWorktreeId === payload.worktreeId
-  ) {
-    terminalStore.setModalTerminalOpen(payload.worktreeId, true)
-  }
+  useTerminalStore
+    .getState()
+    .registerStartedRun(payload.worktreeId, payload.terminalId, payload.command)
 }
 
 export function shouldLetPlanDialogHandleAction(
