@@ -1527,7 +1527,7 @@ export const ChatInput = memo(function ChatInput({
         onPaste={handlePaste}
         disabled={false}
         className={cn(
-          'min-h-[40px] w-full resize-none overflow-x-hidden overflow-y-auto border-0 dark:bg-transparent p-0 font-mono text-base max-md:placeholder:text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm',
+          'min-h-6 w-full resize-none overflow-x-hidden overflow-y-auto border-0 dark:bg-transparent p-0 font-mono text-base max-md:placeholder:text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:min-h-[40px] md:text-sm',
           zenMode ? 'h-12 max-h-12' : 'max-h-[30vh]'
         )}
         rows={1}

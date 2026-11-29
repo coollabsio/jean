@@ -39,12 +39,12 @@ describe('MainWindow header integration', () => {
       ": 'flex min-w-0 flex-1 flex-col overflow-hidden pt-8'"
     )
     expect(titleBar).toContain('pt-[env(safe-area-inset-top)]')
-    expect(titleBar).toContain("'h-11 max-h-11'")
     expect(titleBar).toContain('aria-label="Switch Jean server"')
     expect(titleBar).toContain("'Show Left Sidebar'")
     expect(titleBar).toContain('aria-label="Open Settings"')
     expect(titleBar).toContain("'Show right panel'")
-    expect(titleBar).toContain('size-11 min-h-11 min-w-11')
+    expect(titleBar).toContain('before:-inset-2.5')
+    expect(titleBar).not.toContain('size-11 min-h-11 min-w-11')
     expect(titleBar).toContain(
       "native && !phoneShell ? { 'data-tauri-drag-region': true }"
     )

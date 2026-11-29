@@ -165,6 +165,11 @@ done
 
 cp "$work/shots/welcome.png" "$work/shots/connected-one.png"
 
+# Same device width as the app shots. Safari loads web access against server one.
+xcrun simctl openurl "$udid" "http://127.0.0.1:18761/?token=ios-token-one"
+sleep 8
+xcrun simctl io "$udid" screenshot "$work/shots/web-access.png"
+
 if grep -q "authenticated /ws connection" "$work/two.log"; then
   echo "server two connected before the switch" >&2
   exit 1

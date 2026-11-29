@@ -94,8 +94,10 @@ export function TitleBar({
   const noDrag = phoneShell
     ? undefined
     : ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties)
+  // Same icon-xs size and gap as web access on a phone. The before box
+  // grows the hit target to 44px without spreading the icons apart.
   const iconButtonClass = phoneShell
-    ? 'size-11 min-h-11 min-w-11 rounded-md text-foreground/70 hover:text-foreground'
+    ? 'relative rounded-md text-foreground/70 hover:text-foreground before:absolute before:-inset-2.5 before:content-[""]'
     : 'rounded-none text-foreground/70 hover:text-foreground'
   const serverLabel = resolveHeaderServerLabel(
     selectedProjectId,
@@ -125,7 +127,7 @@ export function TitleBar({
         {...(native && !phoneShell ? { 'data-tauri-drag-region': true } : {})}
         className={cn(
           'relative flex w-full shrink-0 items-center justify-between',
-          phoneShell ? 'h-11 max-h-11' : 'h-8',
+          'h-8',
           !phoneShell && 'bg-transparent md:px-2'
         )}
       >
@@ -158,7 +160,7 @@ export function TitleBar({
                   ? 'mac-titlebar-actions'
                   : isMobile
                     ? phoneShell
-                      ? 'pl-1'
+                      ? 'pl-2'
                       : 'pl-2 pt-1'
                     : 'pl-9 pt-1' // Start after the 36px logo
               )}
@@ -213,7 +215,7 @@ export function TitleBar({
                   type="button"
                   variant="ghost"
                   aria-label="Switch Jean server"
-                  className="h-11 min-h-11 max-w-[34vw] px-2 text-xs"
+                  className="relative h-6 max-w-[34vw] px-1.5 text-sm font-medium before:absolute before:-inset-2.5 before:content-['']"
                   onClick={() => setServersOpen(true)}
                 >
                   <span className="truncate">{activeServerName}</span>
