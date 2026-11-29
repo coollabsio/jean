@@ -658,6 +658,13 @@ body:not(.native-app) kbd:not([data-web-visible]) {
   kbd {
     display: none !important;
   }
+
+  /* Phone screens have curved corners that cut off the modal edges, so a
+     border shows only in part. Remove it on all modals. */
+  [data-slot='dialog-content'],
+  [data-slot='alert-dialog-content'] {
+    border-width: 0 !important;
+  }
 }
 
 /* Mobile: dropdown menus open as bottom sheets (see ui/dropdown-menu.tsx).
