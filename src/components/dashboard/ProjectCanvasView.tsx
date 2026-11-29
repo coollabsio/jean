@@ -3227,7 +3227,12 @@ export function ProjectCanvasView({
             )
           ) : (
             <div
-              className="group/canvas-list flex flex-col"
+              className={cn(
+                'group/canvas-list flex flex-col',
+                // Keep row columns aligned, but drop a column when no row uses it.
+                '[&:not(:has([data-row-slot=git]:not(:empty)))_[data-row-slot=git]]:hidden',
+                '[&:not(:has([data-row-slot=age]:not(:empty)))_[data-row-slot=age]]:hidden'
+              )}
               onDragOver={handleNativeCanvasDragOver}
               onDrop={handleNativeCanvasDrop}
               onDragEnd={handleNativeCanvasDragEnd}

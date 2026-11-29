@@ -482,6 +482,7 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
           )}
           {/* react-doctor-disable-next-line react-doctor/no-static-element-interactions -- keeps diff/sync clicks from opening the row */}
           <span
+            data-row-slot="git"
             className="flex w-28 shrink-0 justify-end text-xs"
             onClick={e => e.stopPropagation()}
           >
@@ -497,11 +498,9 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
           </span>
         </>
       )}
-      {lastActivityDate ? (
-        <RowAge date={lastActivityDate} />
-      ) : (
-        <span className="w-8 shrink-0" />
-      )}
+      <span data-row-slot="age" className="flex w-8 shrink-0 justify-end">
+        {lastActivityDate && <RowAge date={lastActivityDate} />}
+      </span>
     </div>
   )
 
