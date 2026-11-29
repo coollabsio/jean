@@ -1,11 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden'
-import { ChevronLeft, ChevronRight, Columns2 } from '@/components/icons/reicon'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Columns2,
+  XIcon,
+} from '@/components/icons/reicon'
 import {
   DialogContent,
   DialogDescription,
   DialogTitle,
-  PREVIEW_DIALOG_CONTENT_CLASS,
 } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { useImageSrc } from './use-image-src'
@@ -76,7 +80,14 @@ function Screenshot({
   )
 }
 
-/** Preview dialog content; arrow keys step through the screenshots. */
+/** Overlay button on the open screenshot; on hover devices it shows on hover. */
+const OVERLAY_BUTTON_CLASS =
+  'absolute flex size-9 items-center justify-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/80 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100'
+
+/**
+ * Preview dialog content: only the screenshot. Close, previous/next and the
+ * counter sit on the image; arrow keys step through the screenshots.
+ */
 function ScreenshotGalleryContent({
   paths,
   serverId,
@@ -90,33 +101,54 @@ function ScreenshotGalleryContent({
     openIndex: initialIndex,
     direction: 0,
   })
+  const hasMany = paths.length > 1
   const step = (delta: 1 | -1) =>
     setSlide(({ openIndex: index }) => ({
       openIndex: (index + delta + paths.length) % paths.length,
       direction: delta,
     }))
 
+  // Window capture phase: arrows work whatever has focus, and do not reach
+  // the app keyboard navigation behind the dialog.
+  useEffect(() => {
+    if (!hasMany) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      event.preventDefault()
+      event.stopPropagation()
+      setSlide(({ openIndex: index }) => {
+        const delta = event.key === 'ArrowLeft' ? -1 : 1
+        return {
+          openIndex: (index + delta + paths.length) % paths.length,
+          direction: delta,
+        }
+      })
+    }
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => window.removeEventListener('keydown', handleKeyDown, true)
+  }, [hasMany, paths.length])
+
+  const close = () => usePreviewStore.getState().closePreview()
+
   return (
     <DialogContent
-      className={cn(
-        PREVIEW_DIALOG_CONTENT_CLASS,
-        'sm:max-h-[90vh] sm:!top-[5vh] sm:!bottom-auto'
-      )}
-      onKeyDown={event => {
-        if (event.key === 'ArrowLeft') step(-1)
-        if (event.key === 'ArrowRight') step(1)
+      showCloseButton={false}
+      overlayClassName="bg-black/80"
+      className="!h-dvh !w-screen !max-w-none !max-h-none items-center justify-center !rounded-none border-0 bg-transparent p-0 shadow-none sm:p-8"
+      onClick={event => {
+        if (event.target === event.currentTarget) close()
       }}
     >
       <VisuallyHidden>
         <DialogTitle>Screenshots</DialogTitle>
         <DialogDescription>Screenshot gallery</DialogDescription>
       </VisuallyHidden>
-      <div className="flex h-full flex-col items-center justify-center gap-3 overflow-hidden px-4 pt-[calc(env(safe-area-inset-top)+3rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:p-0">
+      <div className="group relative max-h-full max-w-full">
         <ZoomableImage
           key={`${openIndex}-${paths[openIndex]}`}
-          onSwipe={paths.length > 1 ? step : undefined}
+          onSwipe={hasMany ? step : undefined}
           className={cn(
-            'min-h-0 w-full flex-1 sm:flex-none',
+            'rounded-lg',
             direction !== 0 && 'animate-in fade-in-0 duration-200 ease-out',
             direction === 1 && 'slide-in-from-right',
             direction === -1 && 'slide-in-from-left'
@@ -125,35 +157,46 @@ function ScreenshotGalleryContent({
           <Screenshot
             path={paths[openIndex] ?? ''}
             serverId={serverId}
-            className="max-h-[calc(90vh-6rem)] min-h-40 max-w-full rounded-md object-contain"
+            className="max-h-[calc(100dvh-4rem)] min-h-40 max-w-[calc(100vw-2rem)] rounded-lg object-contain shadow-2xl sm:max-w-[calc(100vw-4rem)]"
           />
         </ZoomableImage>
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          {paths.length > 1 && (
+        <button
+          type="button"
+          onClick={close}
+          aria-label="Close"
+          className={cn(OVERLAY_BUTTON_CLASS, 'top-3 right-3')}
+        >
+          <XIcon className="size-4" />
+        </button>
+        {hasMany && (
+          <>
             <button
               type="button"
               onClick={() => step(-1)}
               aria-label="Previous screenshot"
-              className="rounded-md p-1.5 hover:bg-muted hover:text-foreground"
+              className={cn(
+                OVERLAY_BUTTON_CLASS,
+                'top-1/2 left-3 -translate-y-1/2'
+              )}
             >
-              <ChevronLeft className="size-4" />
+              <ChevronLeft className="size-5" />
             </button>
-          )}
-          <span className="max-w-[60vw] truncate">
-            {paths.length > 1 && `${openIndex + 1} / ${paths.length} · `}
-            {fileName(paths[openIndex] ?? '')}
-          </span>
-          {paths.length > 1 && (
             <button
               type="button"
               onClick={() => step(1)}
               aria-label="Next screenshot"
-              className="rounded-md p-1.5 hover:bg-muted hover:text-foreground"
+              className={cn(
+                OVERLAY_BUTTON_CLASS,
+                'top-1/2 right-3 -translate-y-1/2'
+              )}
             >
-              <ChevronRight className="size-4" />
+              <ChevronRight className="size-5" />
             </button>
-          )}
-        </div>
+            <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-2.5 py-1 text-xs text-white tabular-nums opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+              {openIndex + 1} / {paths.length}
+            </span>
+          </>
+        )}
       </div>
     </DialogContent>
   )
