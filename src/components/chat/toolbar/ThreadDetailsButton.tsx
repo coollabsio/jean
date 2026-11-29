@@ -42,6 +42,7 @@ import { cn } from '@/lib/utils'
 import { useGitStatus } from '@/services/git-status'
 import { usePreferences } from '@/services/preferences'
 import { useProjects, useWorktree } from '@/services/projects'
+import { openWorktreePr } from '@/store/github-item-panel-store'
 import { runPackageScript } from '@/lib/package-scripts'
 import { useUIStore } from '@/store/ui-store'
 import type { McpServerInfo, UsageData } from '@/types/chat'
@@ -343,7 +344,11 @@ export function ThreadDetailsButton({
               </DropdownMenuItem>
             )}
             {prUrl && prNumber && (
-              <DropdownMenuItem onClick={() => openExternal(prUrl)}>
+              <DropdownMenuItem
+                onClick={() =>
+                  worktree ? openWorktreePr(worktree) : openExternal(prUrl)
+                }
+              >
                 {prDisplayStatus === 'merged' ? (
                   <GitMerge
                     className={cn(

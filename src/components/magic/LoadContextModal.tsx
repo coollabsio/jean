@@ -31,7 +31,7 @@ import { parseServerResourceKey } from '@/lib/server-resource'
 import { useGhLogin } from '@/hooks/useGhLogin'
 import { useGlabLogin } from '@/hooks/useGlabLogin'
 import { useProjectGitProvider, providerLabels } from '@/services/git-provider'
-import { IssuePreviewModal } from '@/components/worktree/IssuePreviewModal'
+import { GitHubItemPanel } from '@/components/github/GitHubItemPanel'
 import { githubQueryKeys } from '@/services/github'
 import { linearQueryKeys } from '@/services/linear'
 import { GitHubItemsTab } from './GitHubItemsTab'
@@ -659,7 +659,7 @@ export function LoadContextModal({
             handlers.viewingContext.type === 'pr') &&
           handlers.viewingContext.number &&
           worktreePath && (
-            <IssuePreviewModal
+            <GitHubItemPanel
               open={true}
               onOpenChange={open => {
                 if (!open) handlers.setViewingContext(null)

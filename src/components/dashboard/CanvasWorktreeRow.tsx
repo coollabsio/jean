@@ -44,7 +44,11 @@ import { useHoverIntent } from '@/hooks/useHoverIntent'
 import { pushNeedsRemotePicker, useRemotePicker } from '@/hooks/useRemotePicker'
 import { getLabelTextColor } from '@/lib/label-colors'
 import { getWorktreeLabels } from '@/lib/worktree-labels'
-import { openExternal } from '@/lib/platform'
+import {
+  openWorktreePr,
+  useGitHubItemPanelStore,
+  type GitHubItemRef,
+} from '@/store/github-item-panel-store'
 import { cn } from '@/lib/utils'
 import { isBaseSession, type Worktree } from '@/types/projects'
 import type { LabelData } from '@/types/chat'
@@ -108,21 +112,50 @@ export function getSessionMetrics(cards: SessionCardData[]) {
   return { waitingCount, runningCount, latestActivityAt, latestCard }
 }
 
+const CHIP_CLASS =
+  'inline-flex h-5 max-w-40 shrink-0 items-center gap-1 rounded-full border border-border bg-muted/40 px-2 text-2xs tabular-nums text-muted-foreground'
+
 function Chip({
   title,
+  onClick,
   children,
 }: {
   title?: string
+  /** Makes the chip a button that does not open the row */
+  onClick?: () => void
   children: React.ReactNode
 }) {
+  if (onClick)
+    return (
+      <button
+        type="button"
+        title={title}
+        className={cn(CHIP_CLASS, 'hover:bg-muted hover:text-foreground')}
+        onClick={e => {
+          e.stopPropagation()
+          onClick()
+        }}
+        onKeyDown={e => e.stopPropagation()}
+      >
+        {children}
+      </button>
+    )
   return (
-    <span
-      title={title}
-      className="inline-flex h-5 max-w-40 shrink-0 items-center gap-1 rounded-full border border-border bg-muted/40 px-2 text-2xs tabular-nums text-muted-foreground"
-    >
+    <span title={title} className={CHIP_CLASS}>
       {children}
     </span>
   )
+}
+
+function openWorktreeGitHubItem(
+  worktree: Worktree,
+  item: Pick<GitHubItemRef, 'type' | 'number' | 'ghsaId'>
+) {
+  useGitHubItemPanelStore.getState().openItem({
+    projectPath: worktree.path,
+    projectId: worktree.project_id,
+    ...item,
+  })
 }
 
 export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
@@ -438,7 +471,7 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
       ) : (
         <>
           {worktree.pr_number ? (
-            <Chip title={prSummary}>
+            <Chip title={prSummary} onClick={() => openWorktreePr(worktree)}>
               <PrIcon
                 className={cn(
                   'size-3 shrink-0',
@@ -449,20 +482,45 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
             </Chip>
           ) : (
             worktree.issue_number && (
-              <Chip title={`Issue #${worktree.issue_number}`}>
+              <Chip
+                title={`Issue #${worktree.issue_number}`}
+                onClick={() =>
+                  openWorktreeGitHubItem(worktree, {
+                    type: 'issue',
+                    number: worktree.issue_number ?? 0,
+                  })
+                }
+              >
                 <CircleDot className="size-3 shrink-0 text-success" />#
                 {worktree.issue_number}
               </Chip>
             )
           )}
           {worktree.security_alert_number && (
-            <Chip title={`Security alert #${worktree.security_alert_number}`}>
+            <Chip
+              title={`Security alert #${worktree.security_alert_number}`}
+              onClick={() =>
+                openWorktreeGitHubItem(worktree, {
+                  type: 'security',
+                  number: worktree.security_alert_number ?? 0,
+                })
+              }
+            >
               <ShieldAlert className="size-3 shrink-0 text-warning" />#
               {worktree.security_alert_number}
             </Chip>
           )}
           {worktree.advisory_ghsa_id && (
-            <Chip title={worktree.advisory_ghsa_id}>
+            <Chip
+              title={worktree.advisory_ghsa_id}
+              onClick={() =>
+                openWorktreeGitHubItem(worktree, {
+                  type: 'advisory',
+                  number: 0,
+                  ghsaId: worktree.advisory_ghsa_id,
+                })
+              }
+            >
               <ShieldAlert className="size-3 shrink-0 text-warning" />
               <span className="truncate">{worktree.advisory_ghsa_id}</span>
             </Chip>
@@ -521,7 +579,7 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
           <ContextMenuItem
             disabled={!worktree.pr_url}
             onSelect={() => {
-              if (worktree.pr_url) void openExternal(worktree.pr_url)
+              openWorktreePr(worktree)
             }}
           >
             <GitPullRequestArrow className="mr-2 h-4 w-4" />

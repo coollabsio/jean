@@ -56,8 +56,8 @@ vi.mock('@/hooks/useContextLinkUsage', async importOriginal => ({
   openContextLinkMatch: linkUsage.open,
 }))
 
-vi.mock('@/components/worktree/IssuePreviewModal', () => ({
-  IssuePreviewModal: ({ type, number }: { type: string; number: number }) => (
+vi.mock('@/components/github/GitHubItemPanel', () => ({
+  GitHubItemPanel: ({ type, number }: { type: string; number: number }) => (
     <div role="dialog">
       Preview {type} {number}
     </div>

@@ -62,7 +62,7 @@ import { usePackageScripts, type PackageScript } from '@/services/projects'
 import { useGitHubPRs } from '@/services/github'
 import { usePrStatus } from '@/services/pr-status'
 import type { PrDisplayStatus } from '@/types/pr-status'
-import { openExternal } from '@/lib/platform'
+import { openWorktreePr } from '@/store/github-item-panel-store'
 import { getPrStatusDisplay } from './toolbar/toolbar-utils'
 import {
   useGitStatus,
@@ -187,7 +187,6 @@ function useOffScreenWaiting(
 function HeaderPrLink({ worktree }: { worktree: Worktree }) {
   const { data: prStatus } = usePrStatus(worktree.id)
   if (!worktree.pr_url || !worktree.pr_number) return null
-  const prUrl = worktree.pr_url
   const status =
     prStatus?.display_status ??
     (worktree.cached_pr_status as PrDisplayStatus | undefined)
@@ -198,7 +197,7 @@ function HeaderPrLink({ worktree }: { worktree: Worktree }) {
       <TooltipTrigger asChild>
         <button
           type="button"
-          onClick={() => void openExternal(prUrl)}
+          onClick={() => openWorktreePr(worktree)}
           className={cn(
             'inline-flex shrink-0 cursor-pointer items-center text-xs font-medium leading-none transition-opacity hover:opacity-70',
             display?.className ?? 'text-muted-foreground'

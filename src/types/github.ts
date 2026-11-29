@@ -115,10 +115,37 @@ export interface GitHubReviewComment {
   isResolved?: boolean
 }
 
+/** Requested reviewer: a user (`login`) or a team (`name`). */
+export interface GitHubReviewRequest {
+  login?: string | null
+  name?: string | null
+}
+
+/**
+ * One `statusCheckRollup` entry. A CheckRun has name/status/conclusion/detailsUrl;
+ * a StatusContext has context/state/targetUrl.
+ */
+export interface GitHubStatusCheck {
+  name?: string | null
+  workflowName?: string | null
+  status?: string | null
+  conclusion?: string | null
+  detailsUrl?: string | null
+  context?: string | null
+  state?: string | null
+  targetUrl?: string | null
+}
+
 export interface GitHubPullRequestDetail extends GitHubPullRequest {
   url: string
   comments: GitHubComment[]
   reviews: GitHubReview[]
+  additions?: number
+  deletions?: number
+  /** `APPROVED`, `CHANGES_REQUESTED`, `REVIEW_REQUIRED`, or empty */
+  reviewDecision?: string
+  reviewRequests?: GitHubReviewRequest[]
+  statusCheckRollup?: GitHubStatusCheck[]
 }
 
 /**

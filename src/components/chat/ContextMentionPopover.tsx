@@ -38,8 +38,8 @@ import { BOTTOM_UP_LIST_CLASS } from './mention-list'
 import { isLinearAuthError } from '@/services/linear'
 import {
   ADVISORY_STATE_COLORS,
-  IssuePreviewModal,
-} from '@/components/worktree/IssuePreviewModal'
+  GitHubItemPanel,
+} from '@/components/github/GitHubItemPanel'
 import { ContextLinkBadge } from '@/components/worktree/ContextLinkBadge'
 import { BulkInvestigateBar } from '@/components/worktree/BulkInvestigateBar'
 import { ItemSelectCheckbox } from '@/components/worktree/ItemSelectCheckbox'
@@ -864,7 +864,7 @@ export function ContextMentionPopover({
         )}
       </PopoverContent>
       {projectPath && previewTarget && (
-        <IssuePreviewModal
+        <GitHubItemPanel
           open
           onOpenChange={isOpen => {
             if (!isOpen) setPreviewTarget(null)

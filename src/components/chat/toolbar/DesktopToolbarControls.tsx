@@ -56,6 +56,8 @@ import type { SentryIssueContext } from '@/types/sentry'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 import type { PrDisplayStatus } from '@/types/pr-status'
 import { openExternal } from '@/lib/platform'
+import { useWorktree } from '@/services/projects'
+import { openWorktreePr } from '@/store/github-item-panel-store'
 import {
   hostedRepoWebUrl,
   issueWebUrl,
@@ -219,6 +221,7 @@ export function DesktopToolbarControls({
   handleViewSentry,
   handleViewSavedContext,
 }: DesktopToolbarControlsProps) {
+  const { data: worktree } = useWorktree(worktreeId)
   const { data: gitProviderInfo } = useProjectGitProvider(activeWorktreePath, {
     worktreeId,
   })
@@ -829,7 +832,9 @@ export function DesktopToolbarControls({
           <TooltipTrigger asChild>
             <button
               type="button"
-              onClick={() => void openExternal(prUrl)}
+              onClick={() =>
+                worktree ? openWorktreePr(worktree) : void openExternal(prUrl)
+              }
               className={cn(
                 'hidden @xl:flex h-8 items-center gap-1.5 px-3 text-xs font-medium transition-colors select-none hover:bg-muted/80 hover:text-foreground',
                 displayStatus

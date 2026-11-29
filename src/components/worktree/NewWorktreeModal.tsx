@@ -41,7 +41,7 @@ import { BranchesTab } from './BranchesTab'
 import { LinearIssuesTab } from './LinearIssuesTab'
 import { SentryIssuesTab } from './SentryIssuesTab'
 import { GitHubDiscussionsTab } from './GitHubDiscussionsTab'
-import { IssuePreviewModal } from './IssuePreviewModal'
+import { GitHubItemPanel } from '@/components/github/GitHubItemPanel'
 
 export function NewWorktreeModal() {
   const selectedProjectId = useProjectsStore(state => state.selectedProjectId)
@@ -667,7 +667,7 @@ function NewWorktreeModalContent() {
         </DialogContent>
       </Dialog>
       {previewItem && data.selectedProject && (
-        <IssuePreviewModal
+        <GitHubItemPanel
           open={!!previewItem}
           onOpenChange={open => {
             if (!open) {

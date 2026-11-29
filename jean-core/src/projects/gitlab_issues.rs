@@ -590,6 +590,11 @@ pub async fn get_mr_detail(
         comments,
         // GitLab review approvals don't map onto GitHub's review model; omit for now.
         reviews: Vec::new(),
+        additions: 0,
+        deletions: 0,
+        review_decision: String::new(),
+        review_requests: Vec::new(),
+        status_check_rollup: Vec::new(),
     })
 }
 

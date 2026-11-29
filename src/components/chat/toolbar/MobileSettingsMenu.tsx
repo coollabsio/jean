@@ -78,6 +78,7 @@ import { PlaneIcon } from '@/components/icons/PlaneIcon'
 import type { SentryIssueContext } from '@/types/sentry'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 import { openExternal, preOpenWindow } from '@/lib/platform'
+import { openWorktreePr } from '@/store/github-item-panel-store'
 import { copyToClipboard } from '@/lib/clipboard'
 import { invoke } from '@/lib/transport'
 import { isNativeApp } from '@/lib/environment'
@@ -1184,7 +1185,8 @@ export function MobileSettingsMenu({
                 <DropdownMenuItem
                   onSelect={() => {
                     setMenuOpen(false)
-                    openExternal(prUrl)
+                    if (worktree) openWorktreePr(worktree)
+                    else openExternal(prUrl)
                   }}
                 >
                   {prDisplayStatus === 'merged' ? (
