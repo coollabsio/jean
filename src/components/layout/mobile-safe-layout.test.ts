@@ -19,7 +19,7 @@ describe('phone layout fixes shared with web access', () => {
       'utf8'
     )
     expect(source).toContain(
-      'max-sm:!bottom-[env(safe-area-inset-bottom,0px)]'
+      'max-sm:!h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]'
     )
     expect(source).toContain('data-preferences-scroll')
     expect(source).toContain('overflow-y-auto overscroll-y-contain')

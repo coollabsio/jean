@@ -579,7 +579,7 @@ export function PreferencesDialog() {
           aria-describedby={undefined}
           aria-modal={true}
           onEscapeKeyDown={handleDialogEscape}
-          className="flex h-[94dvh] max-h-[94dvh] w-[96vw] max-w-[96vw] flex-col gap-0 overflow-hidden p-0 sm:h-[94dvh] sm:max-h-[94dvh] sm:w-[96vw] sm:max-w-[96vw] max-sm:!inset-x-3 max-sm:!top-[env(safe-area-inset-top,0px)] max-sm:!bottom-[env(safe-area-inset-bottom,0px)] max-sm:!m-0 max-sm:!h-auto max-sm:!max-h-none"
+          className="flex h-[94dvh] max-h-[94dvh] w-[96vw] max-w-[96vw] flex-col gap-0 overflow-hidden p-0 sm:h-[94dvh] sm:max-h-[94dvh] sm:w-[96vw] sm:max-w-[96vw] max-sm:!inset-x-3 max-sm:!top-[env(safe-area-inset-top,0px)] max-sm:!bottom-auto max-sm:!m-0 max-sm:!h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] max-sm:!max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]"
         >
           <DialogTitle className="sr-only">Settings</DialogTitle>
           <SidebarProvider className="!min-h-0 !h-full flex-1 items-stretch overflow-hidden">
