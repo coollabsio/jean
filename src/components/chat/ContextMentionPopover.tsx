@@ -176,6 +176,8 @@ export interface ContextMentionPopoverHandle {
   moveUp: () => void
   moveDown: () => void
   selectCurrent: (investigate?: boolean) => void
+  /** Toggles the highlighted row's checkbox; returns false when it has none. */
+  toggleCurrent: () => boolean
   /**
    * Investigates the checked items; returns false when none are checked.
    * Mod+Enter starts one session per item; Mod+Shift+Enter (`oneSession`)
@@ -442,6 +444,20 @@ export function ContextMentionPopover({
     [checkedItems.size, handleInvestigateChecked, onInvestigateInNewSession]
   )
 
+  const toggleCurrent = useCallback(() => {
+    const item = flatItems[clampedSelectedIndex]
+    if (!item || !onInvestigateInNewSession || !isInvestigableContextItem(item))
+      return false
+    toggleChecked(item, !checkedItems.has(item.id))
+    return true
+  }, [
+    checkedItems,
+    clampedSelectedIndex,
+    flatItems,
+    onInvestigateInNewSession,
+    toggleChecked,
+  ])
+
   const moveUp = useCallback(
     () =>
       setSelectedIndex(i => Math.min(i + 1, Math.max(0, flatItems.length - 1))),
@@ -454,9 +470,10 @@ export function ContextMentionPopover({
 
   // Keys while focus is inside the menu but not in a text field (for example
   // after a checkbox click). Capture phase: row checkboxes stop propagation.
+  // Shift+Space toggles in text fields too, where plain Space types.
   const handleMenuKeyDownCapture = (event: React.KeyboardEvent) => {
-    if (isTextInput(event.target)) return
-    const item = flatItems[clampedSelectedIndex]
+    const isShiftSpace = event.key === ' ' && event.shiftKey
+    if (isTextInput(event.target) && !isShiftSpace) return
     switch (event.key) {
       case 'ArrowUp':
         moveUp()
@@ -465,8 +482,7 @@ export function ContextMentionPopover({
         moveDown()
         break
       case ' ':
-        if (!item || !isCheckable(item)) return
-        toggleChecked(item, !checkedItems.has(item.id))
+        if (!toggleCurrent()) return
         break
       case 'Enter':
         if (!(event.metaKey || event.ctrlKey)) return
@@ -489,6 +505,7 @@ export function ContextMentionPopover({
         const item = flatItems[clampedSelectedIndex]
         if (item) handleSelect(item, investigate)
       },
+      toggleCurrent,
       investigateChecked,
     }),
     [
@@ -498,6 +515,7 @@ export function ContextMentionPopover({
       investigateChecked,
       moveDown,
       moveUp,
+      toggleCurrent,
     ]
   )
 
@@ -548,6 +566,11 @@ export function ContextMentionPopover({
             Context links
           </span>
           <div className="flex items-center gap-1">
+            {showKeyboardHints && onInvestigateInNewSession && (
+              <span className="mr-1 flex items-center gap-1 text-2xs text-muted-foreground">
+                <Kbd>Shift+Space</Kbd> select
+              </span>
+            )}
             <Tooltip>
               <TooltipTrigger asChild>
                 <button

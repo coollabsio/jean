@@ -2,9 +2,11 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@/test/test-utils'
 import { render as renderWithoutProviders } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createRef } from 'react'
 import {
   ContextMentionPopover,
   getInvestigateLabels,
+  type ContextMentionPopoverHandle,
 } from './ContextMentionPopover'
 import type { ContextMentionItem } from './hooks/useContextMentionData'
 import type { GitHubIssue } from '@/types/github'
@@ -733,6 +735,42 @@ describe('ContextMentionPopover', () => {
       true
     )
     expect(onSelectContext).not.toHaveBeenCalled()
+  })
+
+  it('toggles the highlighted row with Shift+Space from text fields', () => {
+    const handleRef = createRef<ContextMentionPopoverHandle>()
+    render(
+      <ContextMentionPopover
+        projectPath="/tmp/repo"
+        projectId="project-1"
+        open
+        onOpenChange={vi.fn()}
+        onSelectContext={vi.fn()}
+        onInvestigateInNewSession={vi.fn()}
+        searchQuery=""
+        anchorPosition={{ top: 0, left: 0 }}
+        handleRef={handleRef}
+      />
+    )
+
+    const issueCheckbox = screen.getByRole('checkbox', { name: 'Select #123' })
+    const prCheckbox = screen.getByRole('checkbox', { name: 'Select PR #45' })
+
+    // Chat textarea path: the parent calls the handle
+    act(() => {
+      expect(handleRef.current?.toggleCurrent()).toBe(true)
+    })
+    expect(issueCheckbox).toBeChecked()
+
+    // Search field path: Shift+Space toggles, plain Space types
+    const search = screen.getByRole('combobox')
+    fireEvent.keyDown(search, { key: 'ArrowUp' })
+    fireEvent.keyDown(search, { key: ' ' })
+    expect(prCheckbox).not.toBeChecked()
+    fireEvent.keyDown(search, { key: ' ', shiftKey: true })
+    expect(prCheckbox).toBeChecked()
+    fireEvent.keyDown(search, { key: ' ', shiftKey: true })
+    expect(prCheckbox).not.toBeChecked()
   })
 
   it('investigates checked items in one session with Mod+Shift+Enter', () => {

@@ -633,6 +633,16 @@ export const ChatInput = memo(function ChatInput({
             setContextMentionOpen(false)
             setContextMentionQuery('')
             return
+          case ' ':
+            // Shift+Space checks the highlighted row for multi-select
+            if (
+              e.shiftKey &&
+              contextMentionHandleRef.current?.toggleCurrent()
+            ) {
+              e.preventDefault()
+              return
+            }
+            break
         }
       }
 
