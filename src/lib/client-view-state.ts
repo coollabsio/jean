@@ -16,6 +16,7 @@ export interface ClientViewState {
   dashboard_worktree_collapse_overrides: Record<string, boolean>
   sidebar_server_filter: string | null
   sidebar_density: SidebarDensity
+  sidebar_section_collapsed: Record<string, boolean>
   recent_view_options: {
     show_snoozed: boolean
     show_status_text: boolean
@@ -47,6 +48,7 @@ export const defaultClientViewState: ClientViewState = {
   dashboard_worktree_collapse_overrides: {},
   sidebar_server_filter: null,
   sidebar_density: 'compact',
+  sidebar_section_collapsed: {},
   recent_view_options: {
     show_snoozed: true,
     show_status_text: true,
@@ -179,6 +181,10 @@ function parseClientViewState(value: unknown): ClientViewState {
   )
     assign('sidebar_server_filter', value.sidebar_server_filter)
   assign('sidebar_density', parseSidebarDensity(value.sidebar_density))
+  assign(
+    'sidebar_section_collapsed',
+    recordOf(value.sidebar_section_collapsed, isBoolean)
+  )
   if (isRecord(value.recent_view_options)) {
     const options = value.recent_view_options
     const defaults = defaultClientViewState.recent_view_options

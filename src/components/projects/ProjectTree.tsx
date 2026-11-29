@@ -398,9 +398,16 @@ export function ProjectTree({
   const [overFolderId, setOverFolderId] = useState<string | null>(null)
   const [isOverRoot, setIsOverRoot] = useState(false)
   const [insertBeforeId, setInsertBeforeId] = useState<string | null>(null)
-  const [foldersSectionCollapsed, setFoldersSectionCollapsed] = useState(false)
-  const [collapsedProjectSectionIds, setCollapsedProjectSectionIds] = useState(
-    () => new Set<string>()
+  const sidebarSectionCollapsed = useProjectsStore(
+    state => state.sidebarSectionCollapsed
+  )
+  const setSidebarSectionCollapsed = useProjectsStore(
+    state => state.setSidebarSectionCollapsed
+  )
+  const foldersSectionCollapsed = sidebarSectionCollapsed.folders ?? false
+  const setFoldersSectionCollapsed = useCallback(
+    (collapsed: boolean) => setSidebarSectionCollapsed('folders', collapsed),
+    [setSidebarSectionCollapsed]
   )
   const [offerNewFolder, setOfferNewFolder] = useState(false)
   const foldersSectionRef = useRef<HTMLDivElement>(null)
@@ -456,16 +463,9 @@ export function ProjectTree({
     )
   }, [])
   const setProjectSectionCollapsed = useCallback(
-    (sectionId: string, collapsed: boolean) => {
-      setCollapsedProjectSectionIds(current => {
-        if (current.has(sectionId) === collapsed) return current
-        const next = new Set(current)
-        if (collapsed) next.add(sectionId)
-        else next.delete(sectionId)
-        return next
-      })
-    },
-    []
+    (sectionId: string, collapsed: boolean) =>
+      setSidebarSectionCollapsed(`projects:${sectionId}`, collapsed),
+    [setSidebarSectionCollapsed]
   )
   const clearDragState = useCallback(() => {
     setActiveId(null)
@@ -831,7 +831,7 @@ export function ProjectTree({
                 <button
                   type="button"
                   className={SECTION_TOGGLE_CLASS}
-                  onClick={() => setFoldersSectionCollapsed(value => !value)}
+                  onClick={() => setFoldersSectionCollapsed(showFolders)}
                   aria-label={showFolders ? 'Hide folders' : 'Show folders'}
                   aria-expanded={showFolders}
                 >
@@ -862,7 +862,7 @@ export function ProjectTree({
         )}
         {projectSections.map(section => {
           const sectionProjectIds = section.projects.map(item => item.id)
-          const showSection = !collapsedProjectSectionIds.has(section.id)
+          const showSection = !sidebarSectionCollapsed[`projects:${section.id}`]
 
           return (
             <div key={section.id}>

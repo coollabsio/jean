@@ -215,7 +215,10 @@ export function RecentWorktreesList({
     state => state.recentViewOptions.showStatusText
   )
   const [limit, setLimit] = useState(INITIAL_RECENT_LIMIT)
-  const [snoozedExpanded, setSnoozedExpanded] = useState(false)
+  // Snoozed starts collapsed
+  const snoozedExpanded = useProjectsStore(
+    state => state.sidebarSectionCollapsed.snoozed === false
+  )
   const shortcutsEnabled = isNativeApp() && !isMobile
   const showShortcutHints = useModifierHintsVisible(
     isModOnlyHeld,
@@ -237,7 +240,6 @@ export function RecentWorktreesList({
   if (prevProjectKey !== projectKey) {
     setPrevProjectKey(projectKey)
     setLimit(INITIAL_RECENT_LIMIT)
-    setSnoozedExpanded(false)
   }
 
   const query = useQuery({
@@ -822,12 +824,7 @@ export function RecentWorktreesList({
           if (section.rows.length === 0) return null
           return (
             <section key={section.label} className="pt-1 pb-2">
-              <div className={staticHeaderClassName}>
-                {section.title}
-                <span className="ml-auto font-normal tabular-nums">
-                  {section.rows.length}
-                </span>
-              </div>
+              <div className={staticHeaderClassName}>{section.title}</div>
               <ul aria-label={section.label} className={listClassName}>
                 {section.rows.map((row, index) =>
                   renderRow(row, offset + index)
@@ -849,7 +846,9 @@ export function RecentWorktreesList({
                 className={`${shelfHeaderClassName} text-2xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
                 onClick={() => {
                   if (!snoozedExpanded && snoozedRows.length === 0) loadMore()
-                  setSnoozedExpanded(value => !value)
+                  useProjectsStore
+                    .getState()
+                    .setSidebarSectionCollapsed('snoozed', snoozedExpanded)
                 }}
               >
                 <ChevronRight

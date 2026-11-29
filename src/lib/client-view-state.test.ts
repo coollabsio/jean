@@ -51,6 +51,12 @@ describe('client view state', () => {
       },
       sidebar_server_filter: 'server-a',
       sidebar_density: 'detailed' as const,
+      sidebar_section_collapsed: {
+        folders: true,
+        'projects:all': true,
+        servers: false,
+        snoozed: false,
+      },
       recent_view_options: {
         show_snoozed: false,
         show_status_text: false,

@@ -54,7 +54,9 @@ export function ServersList({ servers }: ServersListProps) {
   const removeServer = useRemoveServerProject()
   const [removing, setRemoving] = useState<Project | null>(null)
   const [settingUp, setSettingUp] = useState<Project | null>(null)
-  const [collapsed, setCollapsed] = useState(false)
+  const collapsed = useProjectsStore(
+    state => state.sidebarSectionCollapsed.servers ?? false
+  )
 
   const handleOpen = useCallback(
     (project: Project) => {
@@ -85,7 +87,11 @@ export function ServersList({ servers }: ServersListProps) {
             <button
               type="button"
               className={SECTION_TOGGLE_CLASS}
-              onClick={() => setCollapsed(value => !value)}
+              onClick={() =>
+                useProjectsStore
+                  .getState()
+                  .setSidebarSectionCollapsed('servers', !collapsed)
+              }
               aria-label={showServers ? 'Hide servers' : 'Show servers'}
               aria-expanded={showServers}
             >

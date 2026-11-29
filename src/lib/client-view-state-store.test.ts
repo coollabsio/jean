@@ -116,3 +116,21 @@ describe('client view state store bridge', () => {
     })
   })
 })
+
+describe('sidebar section collapse state', () => {
+  it('saves and restores collapsed sidebar sections', () => {
+    useProjectsStore.setState({ sidebarSectionCollapsed: {} })
+    const { setSidebarSectionCollapsed } = useProjectsStore.getState()
+    setSidebarSectionCollapsed('folders', true)
+    setSidebarSectionCollapsed('snoozed', false)
+
+    const saved = captureClientViewState()
+    useProjectsStore.setState({ sidebarSectionCollapsed: {} })
+    applyClientViewState(saved)
+
+    expect(useProjectsStore.getState().sidebarSectionCollapsed).toEqual({
+      folders: true,
+      snoozed: false,
+    })
+  })
+})

@@ -67,6 +67,8 @@ interface ProjectsUIState {
   projectCanvasActiveFilters: Record<string, string>
   sidebarServerFilter: string | null
   sidebarDensity: SidebarDensity
+  // Left sidebar section headers (Folders, Projects, Servers, Snoozed): true=collapsed
+  sidebarSectionCollapsed: Record<string, boolean>
   // Inbox rows reachable by Cmd/Ctrl+1-9 and Cmd/Ctrl+Shift+Arrow
   inboxHasRows: boolean
   recentViewOptions: RecentViewOptions
@@ -133,6 +135,7 @@ interface ProjectsUIState {
   setFoldersExpanded: (ids: readonly string[], expanded: boolean) => void
   setProjectsExpanded: (ids: readonly string[], expanded: boolean) => void
   setWorktreesExpanded: (ids: readonly string[], expanded: boolean) => void
+  setSidebarSectionCollapsed: (id: string, collapsed: boolean) => void
 
   setAddProjectDialogOpen: (
     open: boolean,
@@ -189,6 +192,7 @@ export const useProjectsStore = create<ProjectsUIState>()(
       projectCanvasActiveFilters: {},
       sidebarServerFilter: null,
       sidebarDensity: 'compact',
+      sidebarSectionCollapsed: {},
       inboxHasRows: false,
       recentViewOptions: DEFAULT_RECENT_VIEW_OPTIONS,
       pinnedRecentSessionIds: [],
@@ -628,6 +632,21 @@ export const useProjectsStore = create<ProjectsUIState>()(
           },
           undefined,
           'setWorktreesExpanded'
+        ),
+
+      setSidebarSectionCollapsed: (id, collapsed) =>
+        set(
+          state =>
+            state.sidebarSectionCollapsed[id] === collapsed
+              ? state
+              : {
+                  sidebarSectionCollapsed: {
+                    ...state.sidebarSectionCollapsed,
+                    [id]: collapsed,
+                  },
+                },
+          undefined,
+          'setSidebarSectionCollapsed'
         ),
 
       // Dialog actions

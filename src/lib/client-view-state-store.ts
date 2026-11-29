@@ -37,6 +37,7 @@ export function captureClientViewState(): ClientViewState {
       projects.dashboardWorktreeCollapseOverrides,
     sidebar_server_filter: projects.sidebarServerFilter,
     sidebar_density: projects.sidebarDensity,
+    sidebar_section_collapsed: projects.sidebarSectionCollapsed,
     recent_view_options: {
       show_snoozed: projects.recentViewOptions.showSnoozed,
       show_status_text: projects.recentViewOptions.showStatusText,
@@ -85,6 +86,7 @@ export function applyClientViewState(state: ClientViewState): void {
       state.dashboard_worktree_collapse_overrides,
     sidebarServerFilter: state.sidebar_server_filter,
     sidebarDensity: state.sidebar_density,
+    sidebarSectionCollapsed: state.sidebar_section_collapsed,
     recentViewOptions: {
       showSnoozed: state.recent_view_options.show_snoozed,
       showStatusText: state.recent_view_options.show_status_text,
