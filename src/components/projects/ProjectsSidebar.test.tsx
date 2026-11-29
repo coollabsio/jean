@@ -101,6 +101,22 @@ describe('ProjectsSidebar header, footer and folder creation', () => {
     await user.click(screen.getByRole('button', { name: 'Search' }))
 
     expect(useUIStore.getState().commandPaletteOpen).toBe(true)
+    expect(useUIStore.getState().leftSidebarVisible).toBe(true)
+  })
+
+  it('closes the mobile drawer when Search opens the command palette', async () => {
+    const user = userEvent.setup()
+    const width = window.innerWidth
+    window.innerWidth = 400
+    try {
+      render(<ProjectsSidebar />)
+      await user.click(screen.getByRole('button', { name: 'Search' }))
+    } finally {
+      window.innerWidth = width
+    }
+
+    expect(useUIStore.getState().commandPaletteOpen).toBe(true)
+    expect(useUIStore.getState().leftSidebarVisible).toBe(false)
   })
 
   it('opens the New Worktree modal on the PR tab once a project is selected', async () => {

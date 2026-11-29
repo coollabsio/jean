@@ -124,7 +124,10 @@ export function SidebarHeader({
           type="button"
           aria-label="Search"
           className={iconButtonClassName}
-          onClick={() => useUIStore.getState().setCommandPaletteOpen(true)}
+          onClick={() => {
+            closeLeftSidebarOnMobile()
+            useUIStore.getState().setCommandPaletteOpen(true)
+          }}
         >
           <Search className="size-4" />
         </button>
