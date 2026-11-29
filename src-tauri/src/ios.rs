@@ -21,6 +21,7 @@ pub fn run() {
 
 #[cfg(target_os = "ios")]
 fn clear_webview_safe_area_insets(app: &tauri::App) {
+    use tauri::Manager;
     for (_label, window) in app.webview_windows() {
         let _ = window.with_webview(|webview| unsafe {
             set_content_inset_adjustment_never(webview.inner());
