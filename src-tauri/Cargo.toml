@@ -86,3 +86,6 @@ incremental = true       # Reuse compilation across local rebuilds
 
 [dev-dependencies]
 tempfile = "3.23.0"
+
+[patch.crates-io]
+swift-rs = { path = "patches/swift-rs" }

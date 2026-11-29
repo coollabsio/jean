@@ -2,7 +2,7 @@
 
 The iOS app is the same React UI as desktop, built as a Tauri v2 iOS shell. It does not run Jean core. It connects to a jean-server or a desktop Web Access host with the same saved-server list the desktop app uses.
 
-You need a Mac with Xcode, the Rust iOS simulator target, and Bun. Xcode 27 requires iOS 15.0 as the minimum deployment target (`bundle.iOS.minimumSystemVersion` in `src-tauri/tauri.ios.conf.json`).
+You need a Mac with Xcode, the Rust iOS simulator target, and Bun. Xcode 27 requires iOS 15.0 as the minimum deployment target (`bundle.iOS.minimumSystemVersion` in `src-tauri/tauri.ios.conf.json`). Building the iOS shell on Xcode 27 also needs the vendored `swift-rs` patch in `src-tauri/patches/swift-rs` (upstream 1.0.7 still uses `--arch`, which compiles against the macOS SDK). Install the Rust `llvm-tools` component so the patch can globalize `@_cdecl` symbols.
 
 ## Run it
 
