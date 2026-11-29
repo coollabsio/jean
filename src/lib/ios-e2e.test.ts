@@ -9,6 +9,9 @@ describe('iOS simulator tour gate', () => {
     expect(jeanE2EEnabled('true')).toBe(true)
     expect(jeanE2EViewFromSeed(seed, false)).toBeNull()
     expect(jeanE2EViewFromSeed(seed, true)).toBe('settings')
+    expect(jeanE2EViewFromSeed({ e2eView: 'settings-scrolled' }, true)).toBe(
+      'settings-scrolled'
+    )
     expect(jeanE2EViewFromSeed({ e2eView: 'not-a-view' }, true)).toBeNull()
     expect(jeanE2EViewFromSeed({ connections: [] }, true)).toBeNull()
   })

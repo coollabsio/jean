@@ -3597,15 +3597,15 @@ export function ProjectCanvasView({
   )
 
   return (
-    <div className="relative flex h-full flex-col">
+    <div className="relative flex h-full min-w-0 flex-col">
       {threadDetailsSlot &&
         createPortal(
           <ThreadDetailsButton worktreeId={null} />,
           threadDetailsSlot
         )}
-      <div className="flex-1 flex flex-col overflow-auto">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
         {/* Header and filters - sticky together over content */}
-        <div className="sticky top-0 z-10 bg-background/60 backdrop-blur-md">
+        <div className="sticky top-0 z-10 min-w-0 bg-background/60 backdrop-blur-md">
           {projectMenuSlot &&
           titleBarNameSlot &&
           titleBarActionsSlot &&
@@ -3813,11 +3813,11 @@ export function ProjectCanvasView({
             </div>
           )}
 
-          <div className="border-b border-border/20 bg-background/80 px-4 py-2">
+          <div className="min-w-0 border-b border-border/20 bg-background/80 py-2">
             <div
               role="tablist"
               aria-label="Worktree filters"
-              className="flex gap-1 overflow-x-auto"
+              className="flex w-full min-w-0 gap-1 overflow-x-auto px-4 touch-pan-x [scrollbar-width:none]"
             >
               {canvasFilterTabs.map(tab => {
                 const Icon = tab.icon

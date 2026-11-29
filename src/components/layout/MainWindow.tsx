@@ -217,7 +217,10 @@ import { useProjectsStore } from '@/store/projects-store'
 import { useChatStore } from '@/store/chat-store'
 import { useMainWindowEventListeners } from '@/hooks/useMainWindowEventListeners'
 import { useGlobalInputSanitizer } from '@/hooks/useGlobalInputSanitizer'
-import { useCloseSessionOrWorktreeKeybinding } from '@/services/chat'
+import {
+  useCloseSessionOrWorktreeKeybinding,
+  useSession,
+} from '@/services/chat'
 import { useUIStatePersistence } from '@/hooks/useUIStatePersistence'
 import { useClientViewStatePersistence } from '@/hooks/useClientViewStatePersistence'
 import { useSessionStatePersistence } from '@/hooks/useSessionStatePersistence'
@@ -295,6 +298,11 @@ export function MainWindow() {
   const viewingFilePath = useUIStore(state => state.viewingFilePath)
   const setViewingFilePath = useUIStore(state => state.setViewingFilePath)
   const activeWorktreeId = useChatStore(state => state.activeWorktreeId)
+  const activeWorktreePath = useChatStore(state => state.activeWorktreePath)
+  const activeSessionId = useChatStore(state => {
+    const worktreeId = state.activeWorktreeId
+    return worktreeId ? (state.activeSessionIds[worktreeId] ?? null) : null
+  })
   const selectedProjectId = useProjectsStore(state => state.selectedProjectId)
   const preferencesOpen = useUIStore(state => state.preferencesOpen)
   const commitModalOpen = useUIStore(state => state.commitModalOpen)
@@ -375,21 +383,45 @@ export function MainWindow() {
 
   // Fetch worktree data for polling initialization
   const { data: worktree } = useWorktree(selectedWorktreeId ?? null)
+  const chatIsForeground = Boolean(activeWorktreePath && activeWorktreeId)
+  const { data: foregroundWorktree } = useWorktree(
+    chatIsForeground ? activeWorktreeId : null
+  )
+  const { data: foregroundSession } = useSession(
+    chatIsForeground ? activeSessionId : null,
+    chatIsForeground ? activeWorktreeId : null,
+    chatIsForeground ? activeWorktreePath : null
+  )
   const { data: projects } = useProjects()
   const project = worktree
     ? projects?.find(p => p.id === worktree.project_id)
     : null
+  const titleWorktree = chatIsForeground
+    ? (foregroundWorktree ?? worktree)
+    : worktree
+  const titleProject = titleWorktree
+    ? projects?.find(item => item.id === titleWorktree.project_id)
+    : null
 
   // Project pages: project name on mobile, project › worktree on desktop.
+  // An open phone chat names the session, which is what the desktop title
+  // bar is naming when it shows the worktree.
   const windowTitle = useMemo(
     () =>
       resolveWindowTitle({
-        projectName: project?.name,
-        worktreeName: worktree?.name,
-        worktreeBranch: worktree?.branch,
+        projectName: titleProject?.name,
+        worktreeName: titleWorktree?.name,
+        worktreeBranch: titleWorktree?.branch,
+        sessionName: chatIsForeground ? foregroundSession?.name : null,
         isMobile,
       }),
-    [project, worktree, isMobile]
+    [
+      titleProject,
+      titleWorktree,
+      chatIsForeground,
+      foregroundSession?.name,
+      isMobile,
+    ]
   )
 
   // Compute polling info - null if no worktree or data not loaded.

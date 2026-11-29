@@ -150,7 +150,7 @@ PY
   sleep 7
 }
 
-for view in welcome sidebar settings servers project chat right-panel; do
+for view in welcome sidebar settings settings-scrolled servers project chat right-panel; do
   launch_view "$view" ""
   xcrun simctl io "$udid" screenshot "$work/shots/${view}.png"
 done

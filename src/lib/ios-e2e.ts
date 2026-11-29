@@ -7,6 +7,7 @@ const VIEWS = [
   'welcome',
   'sidebar',
   'settings',
+  'settings-scrolled',
   'servers',
   'project',
   'chat',
@@ -120,8 +121,14 @@ export async function applyJeanE2EView(view: JeanE2EView): Promise<void> {
   resetChrome()
   if (view === 'sidebar') {
     useUIStore.getState().setLeftSidebarVisible(true)
-  } else if (view === 'settings') {
+  } else if (view === 'settings' || view === 'settings-scrolled') {
     useUIStore.getState().setPreferencesOpen(true)
+    if (view === 'settings-scrolled') {
+      window.setTimeout(() => {
+        const node = document.querySelector('[data-preferences-scroll]')
+        if (node instanceof HTMLElement) node.scrollTop = node.scrollHeight
+      }, 50)
+    }
   } else if (view === 'servers') {
     window.dispatchEvent(new CustomEvent('open-remote-connections'))
   } else if (view === 'project') {
