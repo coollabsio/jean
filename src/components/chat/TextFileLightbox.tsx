@@ -9,6 +9,7 @@ import {
   DialogTitle,
   PREVIEW_DIALOG_BODY_CLASS,
   PREVIEW_DIALOG_CONTENT_CLASS,
+  PREVIEW_DIALOG_FOOTER_BUTTON_CLASS,
   PREVIEW_DIALOG_FOOTER_CLASS,
   PREVIEW_DIALOG_HEADER_CLASS,
 } from '@/components/ui/dialog'
@@ -126,7 +127,7 @@ function TextFileLightboxContent({
               <button
                 type="button"
                 onClick={handleCopy}
-                className="min-h-10 sm:min-h-0 px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors flex items-center gap-1.5 text-xs"
+                className={PREVIEW_DIALOG_FOOTER_BUTTON_CLASS}
               >
                 <Copy className="h-3.5 w-3.5" />
                 Copy

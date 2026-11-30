@@ -226,6 +226,14 @@ export const PREVIEW_DIALOG_BODY_CLASS =
 export const PREVIEW_DIALOG_FOOTER_CLASS =
   'shrink-0 flex items-center gap-1 border-t border-border/50 px-2 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] sm:px-0 sm:pb-0'
 
+/** Preview dialog footer action: quiet text button with an icon. */
+export const PREVIEW_DIALOG_FOOTER_BUTTON_CLASS =
+  'min-h-10 sm:min-h-0 px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors flex items-center gap-1.5 text-xs disabled:pointer-events-none disabled:opacity-50'
+
+/** Preview dialog footer primary action (for example Save). */
+export const PREVIEW_DIALOG_FOOTER_PRIMARY_BUTTON_CLASS =
+  'min-h-10 sm:min-h-0 px-3 py-1.5 rounded-md text-primary-foreground bg-primary hover:bg-primary/90 transition-colors flex items-center gap-1.5 text-xs disabled:pointer-events-none disabled:opacity-50'
+
 export {
   Dialog,
   DialogClose,

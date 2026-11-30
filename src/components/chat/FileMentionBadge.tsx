@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react'
-import { FileIcon, FolderIcon, Loader2 } from '@/components/icons/reicon'
+import { Copy, FileIcon, FolderIcon, Loader2 } from '@/components/icons/reicon'
 import { invokeForOptionalServer } from '@/lib/transport'
 import {
   Dialog,
@@ -8,12 +8,16 @@ import {
   DialogTitle,
   PREVIEW_DIALOG_BODY_CLASS,
   PREVIEW_DIALOG_CONTENT_CLASS,
+  PREVIEW_DIALOG_FOOTER_BUTTON_CLASS,
+  PREVIEW_DIALOG_FOOTER_CLASS,
   PREVIEW_DIALOG_HEADER_CLASS,
 } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Markdown } from '@/components/ui/markdown'
 import { MessageThreadContextMenu } from './message-thread-context-menu'
 import { cn } from '@/lib/utils'
+import { copyToClipboard } from '@/lib/clipboard'
+import { toast } from 'sonner'
 import { getExtension, getExtensionColor } from '@/lib/file-colors'
 import { getFilename } from '@/lib/path-utils'
 import { usePreferences } from '@/services/preferences'
@@ -169,7 +173,8 @@ export function FileMentionBadge({
           <ScrollArea
             className={cn(
               PREVIEW_DIALOG_BODY_CLASS,
-              'pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:h-[calc(85vh-6rem)]'
+              !content &&
+                'pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:h-[calc(85vh-6rem)]'
             )}
           >
             {isLoading ? (
@@ -197,6 +202,21 @@ export function FileMentionBadge({
               </pre>
             )}
           </ScrollArea>
+          {content && (
+            <div className={PREVIEW_DIALOG_FOOTER_CLASS}>
+              <button
+                type="button"
+                onClick={() => {
+                  copyToClipboard(content)
+                  toast.success('Copied to clipboard')
+                }}
+                className={PREVIEW_DIALOG_FOOTER_BUTTON_CLASS}
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Copy
+              </button>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </>

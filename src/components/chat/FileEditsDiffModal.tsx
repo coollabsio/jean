@@ -4,7 +4,9 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  PREVIEW_DIALOG_CONTENT_CLASS,
 } from '@/components/ui/dialog'
+import { cn } from '@/lib/utils'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { getFilename } from '@/lib/path-utils'
 import { InlineFileDiff } from './InlineFileDiff'
@@ -36,8 +38,10 @@ export function FileEditsDiffModal({
 
   return (
     <Dialog open={!!filePath} onOpenChange={open => !open && onClose()}>
-      <DialogContent className="!w-screen !h-dvh !max-w-screen !max-h-none !rounded-none p-0 sm:!w-[calc(100vw-4rem)] sm:!max-w-[calc(100vw-4rem)] sm:!h-fit sm:max-h-[85vh] sm:!rounded-lg sm:p-4 bg-background/95 backdrop-blur-sm">
-        <div className="flex flex-col gap-1 px-4 pt-4 pr-14 sm:px-0 sm:pt-0 sm:pr-8">
+      <DialogContent
+        className={cn(PREVIEW_DIALOG_CONTENT_CLASS, 'backdrop-blur-sm')}
+      >
+        <div className="flex shrink-0 min-w-0 flex-col gap-1 border-b px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 pr-14 sm:border-b-0 sm:p-0 sm:pr-8">
           <DialogTitle>
             <div className="flex items-center gap-2">
               <FileText className="h-4 w-4 shrink-0" />
@@ -57,7 +61,7 @@ export function FileEditsDiffModal({
           Diff of edits applied to {filename ?? 'the selected file'}.
         </DialogDescription>
 
-        <ScrollArea className="h-[calc(100dvh-7rem)] sm:h-auto sm:max-h-[calc(85vh-6rem)] mt-2 px-4 pb-4 sm:px-0 sm:pb-0">
+        <ScrollArea className="min-h-0 flex-1 sm:flex-none sm:h-auto sm:max-h-[calc(85vh-6rem)] px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:mt-2 sm:px-0 sm:pt-0 sm:pb-0">
           {edits.length === 0 || !filePath ? (
             <div className="rounded border border-border/30 px-3 py-4 text-xs text-muted-foreground/70 italic text-center">
               No diff available
