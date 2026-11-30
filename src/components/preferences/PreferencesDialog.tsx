@@ -576,7 +576,7 @@ export function PreferencesDialog() {
           aria-describedby={undefined}
           aria-modal={true}
           onEscapeKeyDown={handleDialogEscape}
-          className="flex h-[94dvh] max-h-[94dvh] w-[96vw] max-w-[96vw] flex-col gap-0 overflow-hidden p-0 sm:h-[94dvh] sm:max-h-[94dvh] sm:w-[96vw] sm:max-w-[96vw]"
+          className="flex h-dvh max-h-dvh w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:h-[94dvh] sm:max-h-[94dvh] sm:w-[96vw] sm:max-w-[96vw] sm:rounded-lg sm:border"
         >
           <DialogTitle className="sr-only">Settings</DialogTitle>
           <SidebarProvider className="!min-h-0 !h-full flex-1 items-stretch overflow-hidden">
@@ -673,7 +673,7 @@ export function PreferencesDialog() {
             </Sidebar>
 
             <main className="flex flex-1 flex-col overflow-hidden">
-              <header className="flex h-14 shrink-0 items-center gap-2">
+              <header className="box-content flex h-14 shrink-0 items-center gap-2 pt-[env(safe-area-inset-top)] sm:pt-0">
                 <div className="flex flex-1 items-center gap-2 px-4">
                   {/* Mobile: the pane menu is the page title; search replaces it when open */}
                   {mobileSearchShown ? (
@@ -768,7 +768,7 @@ export function PreferencesDialog() {
               >
                 <div
                   className={cn(
-                    'mx-auto flex w-full flex-col gap-8 pt-2 pb-10 md:gap-10 md:py-10',
+                    'mx-auto flex w-full flex-col gap-8 pt-2 pb-[calc(env(safe-area-inset-bottom)+2.5rem)] sm:pb-10 md:gap-10 md:py-10',
                     activePane === 'magic-prompts'
                       ? 'max-w-[1200px]'
                       : 'max-w-[760px]'
