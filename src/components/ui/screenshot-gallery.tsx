@@ -133,8 +133,9 @@ function ScreenshotGalleryContent({
   return (
     <DialogContent
       showCloseButton={false}
-      overlayClassName="bg-black/80"
-      className="!h-dvh !w-screen !max-w-none !max-h-none items-center justify-center !rounded-none border-0 bg-transparent p-0 shadow-none sm:p-8"
+      // z-[90]: above the mobile right panel sheet (z-[80]), like the file viewer
+      overlayClassName="z-[90] bg-black/80"
+      className="z-[90] !h-dvh !w-screen !max-w-none !max-h-none items-center justify-center !rounded-none border-0 bg-transparent p-0 shadow-none sm:p-8"
       onClick={event => {
         if (event.target === event.currentTarget) close()
       }}
