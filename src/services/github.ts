@@ -1,4 +1,9 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { invoke } from '@/lib/transport'
 import { logger } from '@/lib/logger'
 import type {
@@ -320,6 +325,34 @@ export function useGitHubIssue(
     enabled: !!projectPath && !!issueNumber,
     staleTime: 1000 * 60 * 5, // 5 minutes
     gcTime: 1000 * 60 * 15, // 15 minutes
+  })
+}
+
+interface AddGitHubCommentArgs {
+  projectPath: string
+  projectId: string | null | undefined
+  kind: 'issue' | 'pr'
+  number: number
+  body: string
+  repo?: string
+}
+
+/** Comment on an issue or PR as the `gh` user, then refetch the item. */
+export function useAddGitHubComment() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ repo, ...args }: AddGitHubCommentArgs) =>
+      invoke<null>('add_github_comment', {
+        ...args,
+        ...(repo ? { repo } : {}),
+      }),
+    onSuccess: (_, { kind, projectPath, number, repo }) =>
+      queryClient.invalidateQueries({
+        queryKey:
+          kind === 'issue'
+            ? githubQueryKeys.issue(projectPath, number, repo)
+            : githubQueryKeys.pr(projectPath, number, repo),
+      }),
   })
 }
 

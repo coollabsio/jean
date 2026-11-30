@@ -202,6 +202,19 @@ function ScreenshotGalleryContent({
   )
 }
 
+/** Show images full screen; arrow keys step through them. */
+export function openImageGallery(paths: string[], serverId?: string) {
+  usePreviewStore
+    .getState()
+    .openPreview(
+      <ScreenshotGalleryContent
+        paths={paths}
+        serverId={serverId}
+        initialIndex={0}
+      />
+    )
+}
+
 /** Cards behind the front screenshot, fanned out like a deck. */
 const BACK_CARD_CLASSES = [
   'rotate-[4deg] brightness-95 group-hover:rotate-[7deg]',
@@ -224,17 +237,7 @@ export function ScreenshotGallery({
     <div className="my-4 flex flex-col items-start gap-3">
       <button
         type="button"
-        onClick={() =>
-          usePreviewStore
-            .getState()
-            .openPreview(
-              <ScreenshotGalleryContent
-                paths={paths}
-                serverId={serverId}
-                initialIndex={0}
-              />
-            )
-        }
+        onClick={() => openImageGallery(paths, serverId)}
         aria-label={
           paths.length > 1
             ? `Open ${paths.length} screenshots`

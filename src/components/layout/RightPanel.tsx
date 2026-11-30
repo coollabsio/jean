@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import {
   TITLEBAR_RIGHT_PANEL_SLOT_ID,
@@ -131,10 +132,12 @@ export function RightPanel() {
     ? projects.find(p => p.id === worktree.project_id)
     : undefined
   const isServer = !!project?.server
-  const githubItem = useGitHubItemPanelStore(state =>
+  const openedItem = useGitHubItemPanelStore(state =>
     worktreeId ? state.items[worktreeId] : undefined
   )
   const attachedItems = useAttachedGitHubItems(worktreeId)
+  // A worktree with an attached issue/PR always shows it, even if none was opened
+  const githubItem = openedItem ?? attachedItems[0]
   const { data: gitProviderInfo } = useProjectGitProvider(worktreePath, {
     projectId: worktree?.project_id,
   })
@@ -153,14 +156,31 @@ export function RightPanel() {
     label: githubItemLabel(githubItem, prShort),
     icon: GITHUB_ITEM_ICONS[githubItem.type],
   }
-  const tabs = openTabs.flatMap<PanelTab>(id =>
-    id === 'github'
-      ? githubTab
-        ? [githubTab]
-        : []
-      : available.filter(t => t.id === id)
-  )
+  // The GitHub tab is pinned first and cannot be closed
+  const tabs: PanelTab[] = [
+    ...(githubTab ? [githubTab] : []),
+    ...openTabs.flatMap(id => available.filter(t => t.id === id)),
+  ]
   const activeTab = tabs.some(t => t.id === tab) ? tab : (tabs[0]?.id ?? null)
+
+  // Show the item each time the panel opens or moves to another worktree
+  const hasGitHubTab = !!githubTab
+  const autoSelectedFor = useRef<string | null>(null)
+  useEffect(() => {
+    if (!hasGitHubTab || !worktreeId) return
+    if (autoSelectedFor.current === worktreeId) return
+    autoSelectedFor.current = worktreeId
+    useUIStore.getState().openRightPanelTab('github')
+  }, [hasGitHubTab, worktreeId])
+
+  const closeTab = (id: RightPanelTab) => {
+    const ui = useUIStore.getState()
+    ui.closeRightPanelTab(id)
+    // Closing the last other tab must not hide the pinned GitHub tab
+    if (hasGitHubTab && !useUIStore.getState().fileBrowserVisible) {
+      ui.openRightPanelTab('github')
+    }
+  }
 
   const addTabMenu = (
     <DropdownMenu>
@@ -248,19 +268,24 @@ export function RightPanel() {
                 aria-selected={activeTab === id}
                 data-testid={`right-panel-tab-${id}`}
                 onClick={() => selectTab(id, worktreeId)}
-                className="flex h-full items-center gap-1.5 pl-2 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className={cn(
+                  'flex h-full items-center gap-1.5 pl-2 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                  id === 'github' && 'pr-2'
+                )}
               >
                 <Icon className="size-3.5" />
                 {label}
               </button>
-              <button
-                type="button"
-                aria-label={`Close ${label} tab`}
-                onClick={() => useUIStore.getState().closeRightPanelTab(id)}
-                className="ml-0.5 mr-1 flex size-4 items-center justify-center rounded opacity-60 hover:bg-accent-foreground/10 hover:opacity-100 [@media(pointer:fine)]:opacity-0 [@media(pointer:fine)]:group-hover/tab:opacity-60 focus-visible:opacity-100"
-              >
-                <X className="size-3" />
-              </button>
+              {id !== 'github' && (
+                <button
+                  type="button"
+                  aria-label={`Close ${label} tab`}
+                  onClick={() => closeTab(id)}
+                  className="ml-0.5 mr-1 flex size-4 items-center justify-center rounded opacity-60 hover:bg-accent-foreground/10 hover:opacity-100 [@media(pointer:fine)]:opacity-0 [@media(pointer:fine)]:group-hover/tab:opacity-60 focus-visible:opacity-100"
+                >
+                  <X className="size-3" />
+                </button>
+              )}
             </div>
           ))}
           {!titleBarSlot && addTabMenu}

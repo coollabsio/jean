@@ -1004,6 +1004,23 @@ pub async fn dispatch_command(
                     .await?;
             to_value(result)
         }
+        "add_github_comment" => {
+            let project_path: String = field(&args, "projectPath", "project_path")?;
+            let kind: String = from_field(&args, "kind")?;
+            let number: u32 = from_field(&args, "number")?;
+            let body: String = from_field(&args, "body")?;
+            let repo: Option<String> = from_field_opt(&args, "repo")?;
+            crate::projects::add_github_comment(
+                app.clone(),
+                project_path,
+                kind,
+                number,
+                body,
+                repo,
+            )
+            .await?;
+            Ok(Value::Null)
+        }
         "list_github_prs" => {
             let project_path: String = field(&args, "projectPath", "project_path")?;
             let state: Option<String> = from_field_opt(&args, "state")?;

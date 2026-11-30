@@ -28,6 +28,9 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Markdown } from '@/components/ui/markdown'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { toast } from 'sonner'
 import { MessageThreadContextMenu } from '@/components/chat/message-thread-context-menu'
 import {
   Tooltip,
@@ -39,6 +42,7 @@ import { openExternal } from '@/lib/platform'
 import { formatRelative } from '@/lib/relative-time'
 import { providerLabels, useProjectGitProvider } from '@/services/git-provider'
 import {
+  useAddGitHubComment,
   useGitHubIssue,
   useGitHubPR,
   useDependabotAlert,
@@ -641,6 +645,67 @@ function IssueContent({
   )
 }
 
+/** Reply box at the end of an issue or PR. Posts as the `gh` user. */
+function CommentForm({
+  projectPath,
+  projectId,
+  kind,
+  number,
+  repo,
+}: {
+  projectPath: string
+  projectId: string | null | undefined
+  kind: 'issue' | 'pr'
+  number: number
+  repo?: string
+}) {
+  const [body, setBody] = useState('')
+  const addComment = useAddGitHubComment()
+  const canSend = body.trim().length > 0 && !addComment.isPending
+
+  const send = () => {
+    if (!canSend) return
+    addComment.mutate(
+      { projectPath, projectId, kind, number, body, repo },
+      {
+        onSuccess: () => setBody(''),
+        onError: error => toast.error(`Failed to comment: ${error}`),
+      }
+    )
+  }
+
+  return (
+    <section>
+      <SectionHeader>Add a comment</SectionHeader>
+      <div className="space-y-2">
+        <Textarea
+          value={body}
+          onChange={e => setBody(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault()
+              send()
+            }
+          }}
+          placeholder="Write a comment (Markdown)"
+          aria-label="Comment"
+          data-mod-enter-submit
+          className="min-h-24 text-sm"
+          disabled={addComment.isPending}
+        />
+        <div className="flex justify-end">
+          <Button size="sm" onClick={send} disabled={!canSend}>
+            {addComment.isPending && (
+              <Loader2 className="size-3.5 animate-spin" />
+            )}
+            Comment
+          </Button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 const TYPE_LABELS: Record<GitHubItemType, string> = {
   issue: 'Issue',
   pr: 'Pull Request',
@@ -837,6 +902,19 @@ export function GitHubItemView({
               github={github}
             />
           )}
+
+          {github &&
+            ((type === 'issue' && issueQuery.data) ||
+              (type === 'pr' && prQuery.data)) && (
+              <CommentForm
+                key={`${type}:${repo ?? ''}#${number}`}
+                projectPath={projectPath}
+                projectId={projectId}
+                kind={type}
+                number={number}
+                repo={repo}
+              />
+            )}
 
           {!isLoading &&
             !error &&

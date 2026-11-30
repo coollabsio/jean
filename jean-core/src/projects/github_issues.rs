@@ -754,6 +754,68 @@ pub async fn get_github_issue(
     Ok(issue)
 }
 
+/// Post a comment on a GitHub issue or pull request as the `gh` user.
+///
+/// `kind` is `issue` or `pr`. The body goes through stdin (`--body-file -`),
+/// so long comments do not hit the argument size limit.
+pub async fn add_github_comment(
+    app: AppHandle,
+    project_path: String,
+    kind: String,
+    number: u32,
+    body: String,
+    repo: Option<String>,
+) -> Result<(), String> {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let subcommand = match kind.as_str() {
+        "issue" => "issue",
+        "pr" => "pr",
+        _ => return Err(format!("Cannot comment on item type '{kind}'")),
+    };
+    if body.trim().is_empty() {
+        return Err("Comment is empty".to_string());
+    }
+    if is_gitlab_project(&project_path) {
+        return Err("Commenting is only supported for GitHub projects".to_string());
+    }
+
+    let gh = resolve_gh_binary(&app);
+    let mut command = gh_command(&gh, &project_path);
+    command.args([
+        subcommand,
+        "comment",
+        &number.to_string(),
+        "--body-file",
+        "-",
+    ]);
+    apply_repo_flag(&mut command, repo.as_deref());
+    let mut child = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Failed to run gh {subcommand} comment: {e}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(body.as_bytes())
+            .map_err(|e| format!("Failed to send comment to gh: {e}"))?;
+    }
+    let output = child
+        .wait_with_output()
+        .map_err(|e| format!("Failed to run gh {subcommand} comment: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        if is_gh_cli_auth_error(&stderr) {
+            return Err("GitHub CLI not authenticated. Run 'gh auth login' first.".to_string());
+        }
+        return Err(format!("gh {subcommand} comment failed: {stderr}"));
+    }
+    Ok(())
+}
+
 /// Generate a slug from an issue title for branch naming
 /// e.g., "Fix the login bug" -> "fix-the-login-bug"
 pub fn slugify_issue_title(title: &str) -> String {
@@ -3970,8 +4032,14 @@ mod tests {
         assert_eq!(pr.review_decision, "");
         assert_eq!(pr.review_requests[0].login.as_deref(), Some("bob"));
         assert_eq!(pr.review_requests[1].name.as_deref(), Some("core"));
-        assert_eq!(pr.status_check_rollup[0].conclusion.as_deref(), Some("SUCCESS"));
-        assert_eq!(pr.status_check_rollup[1].context.as_deref(), Some("ci/legacy"));
+        assert_eq!(
+            pr.status_check_rollup[0].conclusion.as_deref(),
+            Some("SUCCESS")
+        );
+        assert_eq!(
+            pr.status_check_rollup[1].context.as_deref(),
+            Some("ci/legacy")
+        );
 
         let json = r#"{"number":7,"title":"t","state":"OPEN","headRefName":"a","baseRefName":"main","isDraft":false,"createdAt":"x","author":{"login":"me"},"statusCheckRollup":null,"reviewRequests":null}"#;
         let pr: GitHubPullRequestDetail = serde_json::from_str(json).unwrap();

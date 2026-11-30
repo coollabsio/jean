@@ -4,6 +4,7 @@ import { Markdown, headingBefore } from './markdown'
 import { PreviewDialogHost } from './preview-dialog-host'
 import { useChatStore } from '@/store/chat-store'
 import { useUIStore } from '@/store/ui-store'
+import { usePreviewStore } from '@/store/preview-store'
 
 const { mockSetRow, mockReadImage } = vi.hoisted(() => ({
   mockSetRow: vi.fn(),
@@ -599,6 +600,27 @@ describe('Markdown', () => {
     expect(screen.getByText('5 / 5')).toBeTruthy()
     const last = await screen.findByAltText('e.png')
     expect(last.getAttribute('src')).toBe('https://x.dev/e.png')
+  })
+
+  it('opens content images full screen but keeps small icons inline', async () => {
+    act(() => usePreviewStore.getState().closePreview())
+    render(
+      <>
+        <Markdown>
+          {
+            'Icon <img src="https://x.dev/icon.svg" width="16" height="16" alt="icon">\n\n<img src="https://x.dev/shot.png" width="1330" height="708" alt="Shot">'
+          }
+        </Markdown>
+        <PreviewDialogHost />
+      </>
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Open image: icon' })
+    ).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open image: Shot' }))
+    const preview = await screen.findByAltText('shot.png')
+    expect(preview.getAttribute('src')).toBe('https://x.dev/shot.png')
   })
 
   it('does not display the previous server image after switching sessions', async () => {

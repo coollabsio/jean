@@ -41,7 +41,11 @@ import { parseServerResourceKey } from '@/lib/server-resource'
 import { lazyWithPreload } from '@/lib/lazy-preload'
 import { tableToMarkdown, setTableRowInPrompt } from '@/lib/table-rows-prompt'
 import { useImageSrc } from './use-image-src'
-import { ScreenshotGallery, parseScreenshotPaths } from './screenshot-gallery'
+import {
+  ScreenshotGallery,
+  openImageGallery,
+  parseScreenshotPaths,
+} from './screenshot-gallery'
 
 export const MermaidBlock = lazyWithPreload(() =>
   import('./mermaid-block').then(module => ({ default: module.MermaidBlock }))
@@ -247,28 +251,44 @@ function MarkdownImage({
     : undefined
   const imageSrc = useImageSrc(src, serverId)
 
-  // Raw HTML images with an explicit size are inline icons (for example the
-  // CodeRabbit severity and <summary> icons). Keep them on the text line.
-  if (width || height) {
-    return (
-      <img
-        src={imageSrc}
-        alt={alt || ''}
-        width={width}
-        height={height}
-        className="inline-block align-text-bottom max-w-full"
-      />
-    )
-  }
-
-  return (
+  // Raw HTML images with an explicit size stay on the text line. Small ones
+  // are icons (for example the CodeRabbit severity and <summary> icons).
+  const sized = Boolean(width || height)
+  const sizes = [Number(width), Number(height)].filter(size => size > 0)
+  const isIcon = sizes.length > 0 && Math.max(...sizes) <= ICON_MAX_PX
+  const image = (
     <img
       src={imageSrc}
       alt={alt || ''}
-      className="max-w-full h-auto rounded-md my-4"
+      width={width}
+      height={height}
+      className={cn(
+        sized ? 'inline-block align-text-bottom max-w-full' : 'my-4 rounded-md',
+        !isIcon && 'max-w-full h-auto'
+      )}
     />
   )
+  if (isIcon || !src) return image
+
+  return (
+    <button
+      type="button"
+      aria-label={alt ? `Open image: ${alt}` : 'Open image'}
+      onClick={e => {
+        // Images inside links open the preview, not the link
+        e.preventDefault()
+        e.stopPropagation()
+        openImageGallery([src], serverId)
+      }}
+      className="max-w-full cursor-zoom-in rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {image}
+    </button>
+  )
 }
+
+/** Largest sized raw HTML image that still counts as an inline icon */
+const ICON_MAX_PX = 64
 
 /**
  * Prepend leading cells into a row by cloning the tr element. Each leading

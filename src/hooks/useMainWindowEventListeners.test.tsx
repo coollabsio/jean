@@ -59,6 +59,22 @@ describe('shouldLetChatInputHandleAction', () => {
     )
   })
 
+  it('lets Cmd/Ctrl+Enter reach other fields that send with it', () => {
+    const input = document.createElement('textarea')
+    input.setAttribute('data-mod-enter-submit', '')
+
+    expect(shouldLetChatInputHandleAction('approve_plan', input, false)).toBe(
+      true
+    )
+    expect(
+      shouldLetChatInputHandleAction(
+        'approve_plan',
+        document.createElement('textarea'),
+        false
+      )
+    ).toBe(false)
+  })
+
   it('keeps plan approval handling when the plan dialog is open', () => {
     const input = document.createElement('textarea')
     input.setAttribute('data-chat-input', '')

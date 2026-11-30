@@ -115,7 +115,8 @@ export function shouldLetChatInputHandleAction(
     action === 'approve_plan' &&
     !planDialogOpen &&
     target instanceof Element &&
-    target.closest('[data-chat-input]') !== null
+    // Other fields that send on Cmd/Ctrl+Enter (e.g. GitHub comments) opt in
+    target.closest('[data-chat-input], [data-mod-enter-submit]') !== null
   )
 }
 
