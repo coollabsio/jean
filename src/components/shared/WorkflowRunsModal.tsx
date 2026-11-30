@@ -15,6 +15,7 @@ import {
   Loader2,
   Wand2,
   RefreshCw,
+  X,
 } from '@/components/icons/reicon'
 import {
   Tooltip,
@@ -23,12 +24,16 @@ import {
 } from '@/components/ui/tooltip'
 import {
   Dialog,
+  DialogClose,
   DialogContent,
-  DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { ModalCloseButton } from '@/components/ui/modal-close-button'
+import {
+  compactRowClass,
+  ROW_ACTION_BUTTON,
+  RowAge,
+} from '@/components/worktree/compact-list'
+import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { invoke } from '@/lib/transport'
 import { useUIStore } from '@/store/ui-store'
@@ -66,19 +71,6 @@ import {
   resolveOpenWorkflowWorktree,
 } from './workflow-run-utils'
 
-function timeAgo(dateString: string): string {
-  const seconds = Math.floor(
-    (Date.now() - new Date(dateString).getTime()) / 1000
-  )
-  if (seconds < 60) return 'just now'
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes}m ago`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.floor(hours / 24)
-  return `${days}d ago`
-}
-
 /** Extract the numeric run ID from a GitHub Actions URL */
 function extractRunId(url: string): string {
   const match = url.match(/\/runs\/(\d+)/)
@@ -103,6 +95,9 @@ function RunStatusIcon({ run }: { run: WorkflowRun }) {
   }
 }
 
+const HEADER_ICON_BUTTON =
+  'inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
+
 interface WorkflowGroup {
   workflowName: string
   totalCount: number
@@ -121,30 +116,27 @@ const SidebarItem = forwardRef<
     onClick: () => void
   }
 >(({ label, count, latestStatus, isSelected, isFocused, onClick }, ref) => {
-  const countBg =
+  const countColor =
     latestStatus === 'success'
-      ? 'bg-success/10 text-success'
+      ? 'text-success'
       : latestStatus === 'failure'
-        ? 'bg-destructive/10 text-destructive'
-        : 'bg-muted text-muted-foreground'
+        ? 'text-destructive'
+        : 'text-muted-foreground'
 
   return (
     <button
       type="button"
       ref={ref}
       onClick={onClick}
-      className={`w-full text-left rounded-md px-2.5 py-1.5 text-sm transition-colors hover:bg-accent ${isSelected || isFocused ? 'bg-accent font-medium' : ''}`}
+      className={cn(
+        'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-left text-sm transition-colors hover:bg-accent/60 sm:h-8 sm:w-full',
+        (isSelected || isFocused) && 'bg-accent'
+      )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="truncate">{label}</span>
-        <div className="flex items-center gap-1 shrink-0">
-          <span
-            className={`rounded px-1 py-0.5 text-2xs font-medium ${countBg}`}
-          >
-            {count}
-          </span>
-        </div>
-      </div>
+      <span className="truncate sm:flex-1">{label}</span>
+      <span className={cn('shrink-0 text-xs tabular-nums', countColor)}>
+        {count}
+      </span>
     </button>
   )
 })
@@ -208,7 +200,6 @@ export function WorkflowRunsModal() {
   const [focusedIndex, setFocusedIndex] = useState(0)
   const [focusedPane, setFocusedPane] = useState<'sidebar' | 'list'>('sidebar')
   const [sidebarFocusedIndex, setSidebarFocusedIndex] = useState(0)
-  const listRef = useRef<HTMLDivElement>(null)
   const sidebarRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<(HTMLDivElement | null)[]>([])
   const sidebarItemRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -314,13 +305,6 @@ export function WorkflowRunsModal() {
     scrollFocusedItemIntoView,
     scrollSidebarItemIntoView,
   ])
-
-  const title = useMemo(() => {
-    if (workflowRunsModalBranch) {
-      return `Workflow Runs — ${workflowRunsModalBranch}`
-    }
-    return 'Workflow Runs'
-  }, [workflowRunsModalBranch])
 
   const handleOpenChange = useCallback(
     (open: boolean) => {
@@ -762,32 +746,38 @@ export function WorkflowRunsModal() {
     <Dialog open={workflowRunsModalOpen} onOpenChange={handleOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="h-[80vh] w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] overflow-hidden flex flex-col sm:max-w-5xl"
+        className="!w-screen !h-dvh !max-w-screen !max-h-none !rounded-none gap-0 p-0 sm:!w-[calc(100vw-4rem)] sm:!max-w-[calc(100vw-4rem)] sm:!h-[85vh] sm:!rounded-lg flex flex-col overflow-hidden"
       >
-        <DialogHeader>
-          <div className="flex items-center gap-2">
-            <DialogTitle>{title}</DialogTitle>
-            <div className="ml-auto flex items-center gap-1">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="shrink-0 p-0"
-                    onClick={handleRefresh}
-                    disabled={isFetching}
-                  >
-                    <RefreshCw
-                      className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`}
-                    />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Refresh</TooltipContent>
-              </Tooltip>
-              <ModalCloseButton onClick={() => handleOpenChange(false)} />
-            </div>
-          </div>
-        </DialogHeader>
+        <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
+          <DialogTitle className="min-w-0 flex-1 truncate text-sm font-medium">
+            Workflow runs
+            {workflowRunsModalBranch && (
+              <span className="text-muted-foreground">
+                {' '}
+                · {workflowRunsModalBranch}
+              </span>
+            )}
+          </DialogTitle>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={handleRefresh}
+                disabled={isFetching}
+                aria-label="Refresh workflow runs"
+                className={HEADER_ICON_BUTTON}
+              >
+                <RefreshCw
+                  className={cn('size-3.5', isFetching && 'animate-spin')}
+                />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>Refresh</TooltipContent>
+          </Tooltip>
+          <DialogClose aria-label="Close" className={HEADER_ICON_BUTTON}>
+            <X className="size-3.5" />
+          </DialogClose>
+        </div>
 
         {isLoading ? (
           <div className="flex items-center justify-center py-8">
@@ -804,120 +794,110 @@ export function WorkflowRunsModal() {
             aria-label="Workflow runs"
             tabIndex={0}
             onKeyDown={handleKeyDown}
-            className="flex min-h-0 flex-1 flex-col gap-3 outline-none sm:flex-row sm:gap-4"
+            className="flex min-h-0 flex-1 flex-col outline-none sm:flex-row"
           >
-            {/* Sidebar */}
-            <ScrollArea className="w-full max-h-[30vh] shrink-0 sm:max-h-none sm:w-80">
-              <div className="space-y-0.5 pr-2 sm:pr-3">
-                {sidebarItems.map((workflowName, idx) => {
-                  const group = workflowName
-                    ? groups.find(g => g.workflowName === workflowName)
-                    : null
+            {/* Workflow filter: chip row on mobile, side column on desktop */}
+            <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-2 py-1.5 sm:w-64 sm:flex-col sm:gap-0 sm:overflow-x-hidden sm:overflow-y-auto sm:border-r sm:border-b-0 sm:py-1">
+              {sidebarItems.map((workflowName, idx) => {
+                const group = workflowName
+                  ? groups.find(g => g.workflowName === workflowName)
+                  : null
+                return (
+                  <SidebarItem
+                    key={workflowName ?? '__all__'}
+                    ref={el => {
+                      sidebarItemRefs.current[idx] = el
+                    }}
+                    label={workflowName ?? 'All'}
+                    count={group ? group.totalCount : runs.length}
+                    latestStatus={
+                      group
+                        ? group.latestStatus
+                        : (result?.failedCount ?? 0) > 0
+                          ? 'failure'
+                          : runs.length > 0
+                            ? 'success'
+                            : 'pending'
+                    }
+                    isSelected={selectedWorkflow === workflowName}
+                    isFocused={
+                      focusedPane === 'sidebar' && sidebarFocusedIndex === idx
+                    }
+                    onClick={() => {
+                      setSelectedWorkflow(workflowName)
+                      setSidebarFocusedIndex(idx)
+                      scrollSidebarItemIntoView(idx)
+                      setFocusedIndex(0)
+                      scrollFocusedItemIntoView(0)
+                    }}
+                  />
+                )
+              })}
+            </div>
+
+            {/* Run list */}
+            <ScrollArea className="min-h-0 min-w-0 flex-1">
+              <div className="px-2 py-1">
+                {displayedRuns.map((run, index) => {
+                  const isSelected =
+                    focusedPane === 'list' && index === focusedIndex
                   return (
-                    <SidebarItem
-                      key={workflowName ?? '__all__'}
+                    // react-doctor-disable-next-line react-doctor/no-static-element-interactions, react-doctor/click-events-have-key-events -- pointer mirror of the modal's arrow/Enter keyboard navigation over focusedIndex
+                    <div
+                      key={run.databaseId}
                       ref={el => {
-                        sidebarItemRefs.current[idx] = el
+                        itemRefs.current[index] = el
                       }}
-                      label={workflowName ?? 'All'}
-                      count={group ? group.totalCount : runs.length}
-                      latestStatus={
-                        group
-                          ? group.latestStatus
-                          : (result?.failedCount ?? 0) > 0
-                            ? 'failure'
-                            : runs.length > 0
-                              ? 'success'
-                              : 'pending'
-                      }
-                      isSelected={selectedWorkflow === workflowName}
-                      isFocused={
-                        focusedPane === 'sidebar' && sidebarFocusedIndex === idx
-                      }
-                      onClick={() => {
-                        setSelectedWorkflow(workflowName)
-                        setSidebarFocusedIndex(idx)
-                        scrollSidebarItemIntoView(idx)
-                        setFocusedIndex(0)
-                        scrollFocusedItemIntoView(0)
+                      className={compactRowClass(isSelected, false, false)}
+                      onClick={() => handleRunClick(run.url)}
+                      onMouseEnter={() => {
+                        setFocusedIndex(index)
+                        setFocusedPane('list')
                       }}
-                    />
+                    >
+                      <RunStatusIcon run={run} />
+                      <span className="min-w-0 max-w-[40%] shrink-0 truncate font-medium">
+                        {run.workflowName}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                        {run.displayTitle}
+                      </span>
+                      <span className="max-w-32 shrink-0 truncate rounded bg-muted px-1 py-0.5 text-2xs text-muted-foreground max-sm:hidden">
+                        {run.headBranch}
+                      </span>
+                      {unreadOnOpen.has(run.databaseId) && (
+                        <span className="shrink-0 rounded bg-info/15 px-1 py-0.5 text-2xs font-medium text-info">
+                          New
+                        </span>
+                      )}
+                      {isFailedWorkflowRun(run) ? (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label="Investigate this failure"
+                              onClick={e => {
+                                e.stopPropagation()
+                                handleInvestigate(run)
+                              }}
+                              className={ROW_ACTION_BUTTON}
+                            >
+                              <Wand2 className="size-3.5" />
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            Investigate this failure (M)
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        <span aria-hidden className="size-6 shrink-0" />
+                      )}
+                      <RowAge date={run.createdAt} />
+                    </div>
                   )
                 })}
               </div>
             </ScrollArea>
-
-            {/* Run list */}
-            <div
-              ref={listRef}
-              className="flex-1 min-h-0 min-w-0 overflow-y-auto outline-none"
-            >
-              <div className="space-y-1 pb-2">
-                {displayedRuns.map((run, index) => (
-                  // react-doctor-disable-next-line react-doctor/no-static-element-interactions, react-doctor/click-events-have-key-events -- pointer mirror of the modal's arrow/Enter keyboard navigation over focusedIndex
-                  <div
-                    key={run.databaseId}
-                    ref={el => {
-                      itemRefs.current[index] = el
-                    }}
-                    className={`group relative flex cursor-pointer items-center rounded-md px-2 py-2 transition-colors hover:bg-accent ${focusedPane === 'list' && index === focusedIndex ? 'bg-accent' : ''}`}
-                    onClick={() => handleRunClick(run.url)}
-                    onMouseEnter={() => {
-                      setFocusedIndex(index)
-                      setFocusedPane('list')
-                    }}
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                      <RunStatusIcon run={run} />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <span className="min-w-0 truncate text-sm font-medium">
-                            {run.workflowName}
-                          </span>
-                          <span className="shrink-0 rounded bg-muted px-1 py-0.5 text-2xs text-muted-foreground">
-                            {run.headBranch}
-                          </span>
-                          {unreadOnOpen.has(run.databaseId) && (
-                            <span className="shrink-0 rounded bg-info/15 px-1 py-0.5 text-2xs font-medium text-info">
-                              New
-                            </span>
-                          )}
-                          {isFailedWorkflowRun(run) && (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <button
-                                  type="button"
-                                  onClick={e => {
-                                    e.stopPropagation()
-                                    handleInvestigate(run)
-                                  }}
-                                  className="shrink-0 inline-flex items-center gap-0.5 rounded bg-primary px-1 py-0.5 text-2xs text-primary-foreground transition-colors hover:bg-primary/80"
-                                >
-                                  <Wand2 className="h-3 w-3" />
-                                  <span>M</span>
-                                </button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                Investigate this failure
-                              </TooltipContent>
-                            </Tooltip>
-                          )}
-                        </div>
-                        <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                          <span className="min-w-0 truncate">
-                            {run.displayTitle}
-                          </span>
-                          <span className="shrink-0">·</span>
-                          <span className="shrink-0">
-                            {timeAgo(run.createdAt)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
           </div>
         )}
       </DialogContent>
