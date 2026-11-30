@@ -177,7 +177,7 @@ export function UpdatesIndicator({
         {variant === 'pill' ? (
           <button
             type="button"
-            className="flex h-6 shrink-0 items-center gap-1 rounded-full bg-primary/15 px-2 text-2xs font-medium text-primary transition-colors hover:bg-primary/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="flex h-6 shrink-0 items-center gap-1 rounded-full bg-primary/15 px-2 text-2xs font-medium text-foreground transition-colors hover:bg-primary/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             aria-label={`${label} available`}
           >
             {busy ? (

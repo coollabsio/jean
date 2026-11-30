@@ -118,11 +118,21 @@ A file with a numeric `version`, an `appearance` (`light` or `dark`) and a
 | Surfaces | `card`, `card-foreground`, `popover`, `popover-foreground`                                                                                                        |
 | Actions  | `primary`, `primary-foreground`, `secondary`, `secondary-foreground`, `accent`, `accent-foreground`                                                               |
 | Muted    | `muted`, `muted-foreground`                                                                                                                                       |
-| Status   | `destructive`, `warning`, `warning-foreground`, `success`, `success-foreground`, `info`, `info-foreground`                                                        |
+| Status   | `destructive`, `destructive-foreground`, `warning`, `warning-foreground`, `success`, `success-foreground`, `info`, `info-foreground`, `merged`                    |
 | Lines    | `border`, `input`, `ring`                                                                                                                                         |
 | Charts   | `chart-1`, `chart-2`, `chart-3`, `chart-4`, `chart-5`                                                                                                             |
 | Sidebar  | `sidebar`, `sidebar-foreground`, `sidebar-primary`, `sidebar-primary-foreground`, `sidebar-accent`, `sidebar-accent-foreground`, `sidebar-border`, `sidebar-ring` |
 | Toasts   | `toast-background`, `toast-border`                                                                                                                                |
+
+`merged` is the purple state colour for merged pull requests, closed issues and
+Linear items.
+
+## Contrast
+
+Jean checks the active theme against WCAG 2 contrast. Text tokens need 4.5:1
+on the surfaces they are drawn on. Status colours need 3:1 on selected rows,
+and `ring` needs 3:1. When a pair fails, Jean makes the text colour lighter or
+darker until it passes. Your theme file does not change.
 
 ## What a theme doesn't cover
 

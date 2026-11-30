@@ -224,7 +224,7 @@ export function TerminalExtraKeysBar({
                 'active:scale-95 transition-colors touch-manipulation select-none',
                 'hover:bg-muted hover:text-foreground',
                 isActive &&
-                  'border-primary/60 bg-primary/20 text-primary hover:bg-primary/25'
+                  'border-primary/60 bg-primary/20 text-foreground hover:bg-primary/25'
               )}
               onClick={() => handleKey(action)}
             >

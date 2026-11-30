@@ -108,7 +108,7 @@ function TodoItem({ todo }: TodoItemProps) {
         ) : todo.status === 'in_progress' ? (
           <Loader2 className="h-4 w-4 animate-spin text-primary" />
         ) : (
-          <Circle className="h-4 w-4 text-muted-foreground/50" />
+          <Circle className="h-4 w-4 text-muted-foreground" />
         )}
       </span>
       <span

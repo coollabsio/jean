@@ -17,6 +17,8 @@ export const THEME_COLOUR_TOKENS = [
   'accent',
   'accent-foreground',
   'destructive',
+  'destructive-foreground',
+  'merged',
   'warning',
   'warning-foreground',
   'success',

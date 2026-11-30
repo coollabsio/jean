@@ -344,7 +344,7 @@ export function AskUserQuestion({
                             {isSelected ? (
                               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
                             ) : (
-                              <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/60" />
+                              <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                             )}
                             <div className="flex flex-1 flex-col items-start">
                               <span

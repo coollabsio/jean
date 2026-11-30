@@ -1,4 +1,5 @@
 import { getModifierSymbol } from '@/lib/platform'
+import { labelPillStyle } from '@/lib/label-colors'
 import {
   GitBranch,
   GitBranchPlus,
@@ -114,11 +115,7 @@ function LabelPills({
             onLabelClick?.(label.name)
           }}
           className="shrink-0 rounded-full px-1.5 text-2xs font-medium leading-4"
-          style={{
-            backgroundColor: `#${label.color}26`,
-            color: `#${label.color}`,
-            border: `1px solid #${label.color}55`,
-          }}
+          style={labelPillStyle(label.color)}
         >
           {label.name}
         </button>
@@ -229,9 +226,7 @@ export function IssueItem({
         <CircleDot
           className={cn(
             'size-3.5 shrink-0',
-            issue.state === 'OPEN'
-              ? 'text-success'
-              : 'text-purple-600 dark:text-purple-400'
+            issue.state === 'OPEN' ? 'text-success' : 'text-merged'
           )}
         />
       )}
@@ -337,7 +332,7 @@ export function PRItem({
               : pr.state === 'OPEN'
                 ? 'text-success'
                 : pr.state === 'MERGED'
-                  ? 'text-purple-600 dark:text-purple-400'
+                  ? 'text-merged'
                   : 'text-destructive'
           )}
         />

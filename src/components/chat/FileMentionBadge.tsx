@@ -127,7 +127,7 @@ export function FileMentionBadge({
             )}
           >
             {isDirectory ? (
-              <FolderIcon className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+              <FolderIcon className="h-3.5 w-3.5 shrink-0 text-info" />
             ) : (
               <FileIcon
                 className={cn(
@@ -155,7 +155,7 @@ export function FileMentionBadge({
         <DialogContent className={PREVIEW_DIALOG_CONTENT_CLASS}>
           <DialogTitle className={PREVIEW_DIALOG_HEADER_CLASS}>
             {isDirectory ? (
-              <FolderIcon className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
+              <FolderIcon className="h-4 w-4 shrink-0 text-info" />
             ) : (
               <FileIcon
                 className={cn('h-4 w-4 shrink-0', getExtensionColor(extension))}

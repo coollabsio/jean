@@ -26,6 +26,8 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-merged: var(--merged);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-success: var(--success);
@@ -84,10 +86,12 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: oklch(0.52 0 0); /* >= 4.5:1 on muted/accent */
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: #ffffff;
+  --merged: #9333ea; /* purple-600: merged PRs, closed issues, Linear */
   /* Status colors use -700 shades so text stays readable on white (>= 4.5:1) */
   --warning: #c2410c; /* orange-700: vivid, not brown */
   --warning-foreground: #ffffff;
@@ -137,7 +141,9 @@
   --muted-foreground: #a1a1a1; /* gray text */
   --accent: #282828; /* coolgray-400 */
   --accent-foreground: #fafafa;
-  --destructive: #dc2626; /* error red */
+  --destructive: #ef4444; /* red-500: >= 4.5:1 as text on dark surfaces */
+  --destructive-foreground: #101010;
+  --merged: #c084fc; /* purple-400 */
   --warning: #f59e0b; /* amber: distinct from the yellow primary */
   --warning-foreground: #101010;
   --success: #22c55e; /* green */

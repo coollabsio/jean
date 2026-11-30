@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useState, useRef } from 'react'
 import { ThemeProviderContext, type Theme } from '@/lib/theme-context'
 import { applyThemeColours } from '@/lib/custom-themes'
+import { applyContrastFixes } from '@/lib/theme-contrast'
 import { useClientPreferences } from '@/hooks/useClientPreferences'
 import { usePreferences } from '@/services/preferences'
 
@@ -48,7 +49,10 @@ export function ThemeProvider({
     const applyTheme = (resolvedTheme: 'light' | 'dark') => {
       root.classList.remove('light', 'dark')
       root.classList.add(resolvedTheme)
-      applyThemeColours(root.style, customTheme?.[resolvedTheme])
+      const colours = customTheme?.[resolvedTheme]
+      applyThemeColours(root.style, colours)
+      // Imported themes often pair text and surface colours that fail WCAG.
+      if (colours) applyContrastFixes(root)
     }
 
     if (theme === 'system') {

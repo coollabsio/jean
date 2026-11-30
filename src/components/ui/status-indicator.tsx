@@ -142,7 +142,7 @@ export function StatusIndicator({
             ? 'text-info forced-colors:text-[Highlight]'
             : status === 'cancelled'
               ? 'text-muted-foreground forced-colors:text-[GrayText]'
-              : 'text-muted-foreground/50 forced-colors:text-[GrayText]'
+              : 'text-muted-foreground forced-colors:text-[GrayText]'
 
   // Ring shape already uses border + transparent fill; others fill with currentColor
   const fillClass = resolvedShape === 'ring' ? '' : 'bg-current'

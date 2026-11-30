@@ -89,12 +89,7 @@ export function ReasoningLevelDropdown({
         className={cn(TRIGGER_CLASS, triggerClassName)}
       >
         {!hideIcon && (
-          <Brain
-            className={cn(
-              'h-3.5 w-3.5',
-              active && 'text-purple-600 dark:text-purple-400'
-            )}
-          />
+          <Brain className={cn('h-3.5 w-3.5', active && 'text-merged')} />
         )}
         {showLabel && label && (
           <span className="text-muted-foreground">{label}</span>

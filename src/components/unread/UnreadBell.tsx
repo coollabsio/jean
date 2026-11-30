@@ -588,15 +588,15 @@ export function UnreadBell({ title, hideTitle }: UnreadBellProps) {
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-2xs font-medium uppercase tracking-wider text-muted-foreground/50 shrink-0">
+                      <span className="text-2xs font-medium uppercase tracking-wider text-muted-foreground shrink-0">
                         {item.projectName}
                       </span>
                       {item.serverName && (
-                        <span className="truncate text-2xs text-muted-foreground/50">
+                        <span className="truncate text-2xs text-muted-foreground">
                           · {item.serverName}
                         </span>
                       )}
-                      <span className="text-2xs text-muted-foreground/40 shrink-0 ml-auto">
+                      <span className="text-2xs text-muted-foreground shrink-0 ml-auto">
                         {formatRelativeTime(item.session.updated_at)}
                       </span>
                       {showDesktopKeyboardAffordances &&

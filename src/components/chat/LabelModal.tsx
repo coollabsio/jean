@@ -434,7 +434,7 @@ export function LabelModal({
                       focusedIndex === i
                         ? 'bg-accent text-accent-foreground'
                         : isSelected
-                          ? 'bg-primary/10 text-primary'
+                          ? 'bg-primary/10 text-foreground'
                           : 'hover:bg-accent/50'
                     }`}
                     onClick={() =>

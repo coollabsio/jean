@@ -1008,7 +1008,7 @@ export function ReviewCommentsDialog() {
                                 <span className="text-muted-foreground/70 shrink-0">
                                   @{comment.author.login}
                                 </span>
-                                <span className="inline-flex items-center gap-1 text-muted-foreground/60 shrink-0">
+                                <span className="inline-flex items-center gap-1 text-muted-foreground shrink-0">
                                   <CalendarClock className="size-3" />
                                   {date}
                                 </span>
@@ -1154,7 +1154,7 @@ export function ReviewCommentsDialog() {
                                 {item.kind === 'review' && (
                                   <ReviewStateBadge state={item.data.state} />
                                 )}
-                                <span className="inline-flex items-center gap-1 text-muted-foreground/60 text-2xs">
+                                <span className="inline-flex items-center gap-1 text-muted-foreground text-2xs">
                                   <CalendarClock className="size-3" />
                                   {date}
                                 </span>

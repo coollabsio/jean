@@ -734,9 +734,7 @@ export function MobileSettingsMenu({
       title: 'Linear Issues',
       items: loadedLinearContexts.map(ctx => ({
         key: ctx.identifier,
-        icon: (
-          <LinearIcon className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" />
-        ),
+        icon: <LinearIcon className="h-4 w-4 shrink-0 text-merged" />,
         label: `${ctx.identifier} ${ctx.title}`,
         onView: () => handleViewLinear(ctx),
         externalUrl: ctx.url,
@@ -746,9 +744,7 @@ export function MobileSettingsMenu({
       title: 'Plane Work Items',
       items: loadedPlaneContexts.map(ctx => ({
         key: ctx.identifier,
-        icon: (
-          <PlaneIcon className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
-        ),
+        icon: <PlaneIcon className="h-4 w-4 shrink-0 text-info" />,
         label: `${ctx.identifier} ${ctx.title}`,
         onView: () => handleViewPlane?.(ctx),
         externalUrl: ctx.url,

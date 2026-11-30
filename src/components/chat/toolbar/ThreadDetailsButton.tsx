@@ -137,14 +137,14 @@ export function buildThreadContextItems(
       key: `linear-${ctx.identifier}`,
       label: `${ctx.identifier} ${ctx.title}`,
       Icon: LinearIcon,
-      iconClassName: 'text-violet-600 dark:text-violet-400',
+      iconClassName: 'text-merged',
       onSelect: () => s.onViewLinear(ctx),
     })),
     ...(s.plane ?? []).map(ctx => ({
       key: `plane-${ctx.identifier}`,
       label: `${ctx.identifier} ${ctx.title}`,
       Icon: PlaneIcon,
-      iconClassName: 'text-sky-600 dark:text-sky-400',
+      iconClassName: 'text-info',
       onSelect: () => s.onViewPlane?.(ctx),
     })),
     ...s.sentry.map(ctx => ({

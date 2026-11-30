@@ -34,6 +34,8 @@ function expand(p: Palette): ThemeColours {
     accent: p.raised,
     'accent-foreground': p.foreground,
     destructive: p.red,
+    'destructive-foreground': p.background,
+    merged: p.purple,
     warning: p.orange,
     'warning-foreground': p.background,
     success: p.green,

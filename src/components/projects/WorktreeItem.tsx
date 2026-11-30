@@ -239,7 +239,7 @@ const WorktreeSessionList = memo(function WorktreeSessionList({
                   className="h-1.5 w-1.5 shrink-0"
                 />
                 <span>{group.title}</span>
-                <span className="text-muted-foreground/60">
+                <span className="text-muted-foreground">
                   {group.rows.filter(row => !row.hidden).length}
                 </span>
               </div>

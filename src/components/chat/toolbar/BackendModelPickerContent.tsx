@@ -847,12 +847,7 @@ function SidebarBackends({
                 {showHint && (
                   <span
                     aria-hidden
-                    className={cn(
-                      'text-2xs leading-none tabular-nums',
-                      isActive
-                        ? 'text-muted-foreground'
-                        : 'text-muted-foreground/60'
-                    )}
+                    className="text-2xs leading-none tabular-nums text-muted-foreground"
                   >
                     {modKey}
                     {index + 1}

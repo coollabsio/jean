@@ -812,7 +812,7 @@ function InstallPhases({ progress }: { progress: InstallProgress }) {
                 {state === 'active' && <Spinner className="size-3.5" />}
                 {state === 'done' && <Check className="size-4 text-success" />}
                 {state === 'skipped' && (
-                  <Check className="size-4 text-muted-foreground/60" />
+                  <Check className="size-4 text-muted-foreground" />
                 )}
                 {state === 'failed' && (
                   <X className="size-4 text-destructive" />

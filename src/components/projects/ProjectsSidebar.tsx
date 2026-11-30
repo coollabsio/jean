@@ -298,7 +298,7 @@ export function ProjectsSidebar() {
                   onNewFolder={handleNewFolder}
                 >
                   <div className="flex flex-1 items-center justify-center px-2 py-6">
-                    <span className="truncate text-sm text-muted-foreground/50">
+                    <span className="truncate text-sm text-muted-foreground">
                       No projects found
                     </span>
                   </div>

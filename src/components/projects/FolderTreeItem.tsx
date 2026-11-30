@@ -123,8 +123,8 @@ export function FolderTreeItem({
         <div
           className={cn(
             'group flex cursor-pointer items-center gap-1 px-5 py-1.5 transition-colors duration-150',
-            'text-[13px] font-medium text-muted-foreground/70 hover:bg-accent/50 hover:text-muted-foreground',
-            isDropTarget && 'bg-primary/10 text-primary'
+            'text-[13px] font-medium text-muted-foreground hover:bg-accent/50 hover:text-foreground',
+            isDropTarget && 'bg-primary/10 text-foreground'
           )}
           style={{ paddingLeft: `${20 + depth * 12}px` }}
           onClick={handleClick}

@@ -490,7 +490,7 @@ const CompactActivityRow = memo(function CompactActivityRow({
         </CollapsibleContent>
       </div>
       {(groupTiming != null || hasCancelledMessage) && (
-        <div className="mt-1 flex min-h-4 items-center gap-2 text-xs leading-4 text-muted-foreground/40">
+        <div className="mt-1 flex min-h-4 items-center gap-2 text-xs leading-4 text-muted-foreground">
           {groupTiming != null ? (
             <span className="tabular-nums font-mono">
               <MessageTiming
@@ -498,14 +498,14 @@ const CompactActivityRow = memo(function CompactActivityRow({
                 timestamp={groupTiming.timestamp}
               >
                 {hasCancelledMessage && (
-                  <span className="ml-2 font-sans italic text-muted-foreground/50">
+                  <span className="ml-2 font-sans italic text-muted-foreground">
                     (cancelled)
                   </span>
                 )}
               </MessageTiming>
             </span>
           ) : (
-            <span className="italic text-muted-foreground/50">(cancelled)</span>
+            <span className="italic text-muted-foreground">(cancelled)</span>
           )}
         </div>
       )}
@@ -671,7 +671,7 @@ function CompactQuestionMessage({
       )}
       {showsSecretList && <SecretListCard sessionId={sessionId} />}
       {durationMs != null && durationMs > 0 && (
-        <span className="mt-1 block min-h-4 text-xs leading-4 text-muted-foreground/40 tabular-nums font-mono">
+        <span className="mt-1 block min-h-4 text-xs leading-4 text-muted-foreground tabular-nums font-mono">
           <MessageTiming
             durationMs={durationMs}
             timestamp={message.timestamp}

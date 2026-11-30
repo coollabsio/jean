@@ -170,7 +170,7 @@ export function RemotePickerModal() {
                       e.stopPropagation()
                       handleRemoveRemote(i)
                     }}
-                    className="mr-3 inline-flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground/60 hover:bg-destructive/10 hover:text-destructive focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="mr-3 inline-flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus:outline-none focus:ring-2 focus:ring-ring"
                   >
                     <Delete className="h-3.5 w-3.5" />
                   </button>

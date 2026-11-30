@@ -511,7 +511,7 @@ export function QuickActionsTab({
               type="button"
               onClick={onBaseSession}
               disabled={isCreating}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs text-muted-foreground/40 hover:text-foreground hover:bg-accent cursor-pointer transition-colors disabled:opacity-50"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer transition-colors disabled:opacity-50"
             >
               <GitBranch className="h-4 w-4" />
               <span>
@@ -525,7 +525,7 @@ export function QuickActionsTab({
               type="button"
               onClick={() => setMultiModelOpen(true)}
               disabled={isCreating}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs text-muted-foreground/40 hover:text-foreground hover:bg-accent cursor-pointer transition-colors disabled:opacity-50"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer transition-colors disabled:opacity-50"
             >
               <Layers className="h-4 w-4" />
               <span>Prompt multiple models</span>
@@ -539,7 +539,7 @@ export function QuickActionsTab({
                 <button
                   type="button"
                   onClick={handleRunClick}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs text-muted-foreground/40 hover:text-foreground hover:bg-accent cursor-pointer transition-colors"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer transition-colors"
                 >
                   <Settings className="h-4 w-4" />
                   <span>Configure jean.json</span>

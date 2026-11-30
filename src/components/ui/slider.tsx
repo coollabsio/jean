@@ -82,10 +82,10 @@ function Slider({
         )}
         {...props}
       >
-        <SliderPrimitive.Track className="bg-muted relative h-1.5 w-full grow overflow-hidden rounded-full">
+        <SliderPrimitive.Track className="bg-muted-foreground/30 relative h-1.5 w-full grow overflow-hidden rounded-full">
           <SliderPrimitive.Range className="bg-primary absolute h-full" />
         </SliderPrimitive.Track>
-        <SliderPrimitive.Thumb className="border-primary/50 bg-background focus-visible:ring-ring/50 block size-4 rounded-full border shadow-sm transition-colors focus-visible:ring-[3px] focus-visible:outline-none disabled:pointer-events-none" />
+        <SliderPrimitive.Thumb className="border-primary bg-background focus-visible:ring-ring/50 block size-4 rounded-full border-2 shadow-sm transition-colors focus-visible:ring-[3px] focus-visible:outline-none disabled:pointer-events-none" />
       </SliderPrimitive.Root>
       <div className="relative flex w-full justify-between px-[7px]">
         {ticks.map(tick => (

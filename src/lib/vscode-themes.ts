@@ -5,6 +5,7 @@ import {
   type ThemeColours,
 } from './custom-themes'
 import { convertT3Skin, isT3Skin } from './t3-skins'
+import { luminance } from './theme-contrast'
 
 type Mode = 'light' | 'dark'
 
@@ -50,6 +51,7 @@ const VSCODE_COLOUR_MAP: Partial<Record<ThemeColourToken, readonly string[]>> =
       'foreground',
     ],
     destructive: ['editorError.foreground', 'errorForeground'],
+    merged: ['terminal.ansiMagenta'],
     warning: ['editorWarning.foreground', 'terminal.ansiYellow'],
     success: ['terminal.ansiGreen', 'gitDecoration.addedResourceForeground'],
     info: ['editorInfo.foreground', 'terminal.ansiBlue'],
@@ -125,15 +127,6 @@ function flatten({ rgb, alpha }: { rgb: Rgb; alpha: number }, base: Rgb) {
       .map(c => c.toString(16).padStart(2, '0'))
       .join('')
   )
-}
-
-/** WCAG relative luminance, 0 (black) to 1 (white). */
-function luminance(rgb: Rgb): number {
-  const [r = 0, g = 0, b = 0] = rgb.map(c => {
-    const s = c / 255
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
 /** A VS Code colour theme file has a `colors` object. */

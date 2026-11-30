@@ -249,7 +249,7 @@ export function MobileToolbarMenu({
                                 'h-4 w-4',
                                 isFavorite
                                   ? 'fill-warning text-warning'
-                                  : 'text-muted-foreground/40'
+                                  : 'text-muted-foreground'
                               )}
                             />
                           </button>

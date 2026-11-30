@@ -687,7 +687,7 @@ export function DesktopToolbarControls({
                       key={ctx.identifier}
                       onClick={() => handleViewLinear(ctx)}
                     >
-                      <LinearIcon className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                      <LinearIcon className="h-4 w-4 text-merged" />
                       <span className="truncate">
                         {ctx.identifier} {ctx.title}
                       </span>
@@ -727,7 +727,7 @@ export function DesktopToolbarControls({
                       key={ctx.identifier}
                       onClick={() => handleViewPlane?.(ctx)}
                     >
-                      <PlaneIcon className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                      <PlaneIcon className="h-4 w-4 text-info" />
                       <span className="truncate">
                         {ctx.identifier} {ctx.title}
                       </span>

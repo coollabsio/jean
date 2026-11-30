@@ -1660,7 +1660,7 @@ export function GitDiffModal({
                             {displayNameMap.get(selectedFile.key) ??
                               getFilename(selectedFile.fileName)}
                           </span>
-                          <span className="text-muted-foreground/60">
+                          <span className="text-muted-foreground">
                             {selectedFileIndex + 1}/{filteredFiles.length}
                           </span>
                           <ChevronsUpDown className="h-3 w-3 ml-auto shrink-0" />

@@ -69,7 +69,7 @@ export function FileEditsDiffModal({
                   key={`${edit.oldString.length}:${edit.newString.length}:${edit.oldString.slice(0, 96)}→${edit.newString.slice(0, 96)}`}
                 >
                   {edits.length > 1 && (
-                    <div className="text-[0.625rem] uppercase tracking-wide text-muted-foreground/60 mb-1">
+                    <div className="text-[0.625rem] uppercase tracking-wide text-muted-foreground mb-1">
                       Edit {idx + 1}
                     </div>
                   )}

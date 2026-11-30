@@ -353,7 +353,7 @@ export function SlashPopover({
                           {isCommand ? (
                             <Terminal className="h-4 w-4 shrink-0 text-muted-foreground" />
                           ) : (
-                            <Wand2 className="h-4 w-4 shrink-0 text-purple-600 dark:text-purple-400" />
+                            <Wand2 className="h-4 w-4 shrink-0 text-merged" />
                           )}
                           <div className="flex flex-col min-w-0">
                             <span className="truncate text-sm font-medium">

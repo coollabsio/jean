@@ -20,7 +20,7 @@ export const StreamingStatusBar = memo(function StreamingStatusBar({
   if (!isSending) return null
 
   return (
-    <div className="mt-1 inline-flex min-h-4 items-center text-xs text-muted-foreground/40 tabular-nums font-mono select-none">
+    <div className="mt-1 inline-flex min-h-4 items-center text-xs text-muted-foreground tabular-nums font-mono select-none">
       <span className="leading-none">{elapsed ?? '0s'}</span>
     </div>
   )

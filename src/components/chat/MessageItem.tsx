@@ -518,7 +518,7 @@ export const MessageItem = memo(function MessageItem({
     message.role === 'assistant' && durationMs != null && durationMs > 0 ? (
       <span
         className={cn(
-          'mt-1 flex min-h-4 items-center gap-2 text-xs leading-4 text-muted-foreground/40 tabular-nums',
+          'mt-1 flex min-h-4 items-center gap-2 text-xs leading-4 text-muted-foreground tabular-nums',
           ASSISTANT_HOVER_REVEAL
         )}
       >
@@ -1033,7 +1033,7 @@ export const MessageItem = memo(function MessageItem({
       )}
 
       {message.cancelled && !hideCancelledIndicator && (
-        <span className="text-xs text-muted-foreground/50 italic">
+        <span className="text-xs text-muted-foreground italic">
           (cancelled)
         </span>
       )}

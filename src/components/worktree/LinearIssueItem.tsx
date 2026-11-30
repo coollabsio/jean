@@ -1,4 +1,5 @@
 import { Loader2, Wand2, Eye } from '@/components/icons/reicon'
+import { labelPillStyle } from '@/lib/label-colors'
 import { getModifierSymbol } from '@/lib/platform'
 import {
   Tooltip,
@@ -113,11 +114,7 @@ export function LinearIssueItem({
             <span
               key={label.name}
               className="shrink-0 rounded-full px-1.5 text-2xs font-medium leading-4"
-              style={{
-                backgroundColor: `${label.color}26`,
-                color: label.color,
-                border: `1px solid ${label.color}55`,
-              }}
+              style={labelPillStyle(label.color)}
             >
               {label.name}
             </span>

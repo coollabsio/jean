@@ -201,9 +201,7 @@ function DiscussionItem({
         <MessagesSquare
           className={cn(
             'size-3.5 shrink-0',
-            discussion.closed
-              ? 'text-purple-600 dark:text-purple-400'
-              : 'text-success'
+            discussion.closed ? 'text-merged' : 'text-success'
           )}
         />
       )}

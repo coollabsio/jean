@@ -328,7 +328,7 @@ export function FileMentionPopover({
                       className={cn(
                         'flex max-w-[11rem] shrink-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors',
                         isActiveScope
-                          ? 'border-primary/55 bg-primary/15 text-primary shadow-sm'
+                          ? 'border-primary/55 bg-primary/15 text-foreground shadow-sm'
                           : 'border-transparent bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground'
                       )}
                     >

@@ -137,7 +137,7 @@ export const ToolCallsDisplay = memo(function ToolCallsDisplay({
             {otherTools.length === 1 ? '' : 's'} used
           </button>
           {expanded && (
-            <div className="ml-4 mt-1 max-w-xl space-y-1 text-xs text-muted-foreground/60">
+            <div className="ml-4 mt-1 max-w-xl space-y-1 text-xs text-muted-foreground">
               {otherTools.map(tool => (
                 <div key={tool.id}>
                   <span className="font-medium">{tool.name}</span>
@@ -159,7 +159,7 @@ export const ToolCallsDisplay = memo(function ToolCallsDisplay({
                     tool.name !== 'Read' &&
                     !isPlaceholderToolOutput(tool.output) && (
                       <div className="mt-1 overflow-x-auto">
-                        <div className="text-[0.625rem] text-muted-foreground/50 mb-0.5">
+                        <div className="text-[0.625rem] text-muted-foreground mb-0.5">
                           Output:
                         </div>
                         <pre className="max-h-40 max-w-full overflow-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-1.5 text-[0.625rem] font-mono leading-tight text-foreground/80">

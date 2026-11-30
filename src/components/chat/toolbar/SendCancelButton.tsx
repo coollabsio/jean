@@ -46,7 +46,7 @@ export function SendCancelButton({
             type="button"
             onClick={onCancel}
             className={cn(
-              'flex h-8 items-center justify-center gap-1.5 px-3 text-xs font-medium bg-destructive text-white hover:bg-destructive/90 [--btn-edge:color-mix(in_oklab,var(--destructive)_55%,black)]',
+              'flex h-8 items-center justify-center gap-1.5 px-3 text-xs font-medium bg-destructive text-destructive-foreground hover:bg-destructive/90 [--btn-edge:color-mix(in_oklab,var(--destructive)_55%,black)]',
               raised
             )}
           >

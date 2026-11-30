@@ -127,7 +127,7 @@ export function SwipeActionRow({
               setOffset(0)
               onAction()
             }}
-            className="absolute inset-y-0 left-full flex items-center justify-end bg-destructive pr-5 text-sm font-medium text-white"
+            className="absolute inset-y-0 left-full flex items-center justify-end bg-destructive pr-5 text-sm font-medium text-destructive-foreground"
             style={{ width: Math.max(ACTION_WIDTH, -offset) }}
           >
             {actionLabel}

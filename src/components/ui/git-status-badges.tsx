@@ -99,7 +99,7 @@ export function GitStatusBadges({
               disabled={isSyncing}
               aria-busy={isSyncing}
               aria-label={syncLabel}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded bg-violet-500/10 px-1 py-0.5 text-[11px] font-medium text-violet-600 dark:text-violet-400 transition-colors hover:bg-violet-500/20 disabled:cursor-default"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded bg-merged/10 px-1 py-0.5 text-[11px] font-medium text-merged transition-colors hover:bg-merged/20 disabled:cursor-default"
             >
               {/* Icon only; the action and counts are in the tooltip */}
               {isSyncing ? (

@@ -85,10 +85,10 @@ export function ContextViewerDialog({
                 <ShieldAlert className="h-4 w-4 text-warning" />
               )}
               {viewingContext.type === 'linear' && (
-                <LinearIcon className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                <LinearIcon className="h-4 w-4 text-merged" />
               )}
               {viewingContext.type === 'plane' && (
-                <PlaneIcon className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                <PlaneIcon className="h-4 w-4 text-info" />
               )}
               {viewingContext.type === 'sentry' && (
                 <Sentry className="h-4 w-4 text-warning" />

@@ -45,7 +45,7 @@ export function CopyIconButton({
           size="icon-xs"
           aria-label={label}
           onClick={onClick}
-          className="text-muted-foreground/40 hover:text-muted-foreground"
+          className="text-muted-foreground hover:text-foreground"
         >
           <Copy className="size-3.5" />
         </Button>

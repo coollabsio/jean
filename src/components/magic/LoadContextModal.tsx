@@ -691,9 +691,9 @@ export function LoadContextModal({
                     ) : handlers.viewingContext.type === 'advisory' ? (
                       <ShieldAlert className="h-4 w-4 text-warning" />
                     ) : handlers.viewingContext.type === 'linear' ? (
-                      <LinearIcon className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                      <LinearIcon className="h-4 w-4 text-merged" />
                     ) : handlers.viewingContext.type === 'plane' ? (
-                      <PlaneIcon className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                      <PlaneIcon className="h-4 w-4 text-info" />
                     ) : handlers.viewingContext.type === 'sentry' ? (
                       <Sentry className="h-4 w-4 text-warning" />
                     ) : (

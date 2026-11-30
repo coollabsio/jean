@@ -2829,7 +2829,7 @@ const ChatWindowContent = memo(function ChatWindowContent({
                                 activeWorktreeId &&
                                 activeWorktreePath &&
                                 activeSessionId && (
-                                  <div className="text-[0.625rem] text-muted-foreground/50 bg-muted/30 rounded font-mono">
+                                  <div className="text-[0.625rem] text-muted-foreground bg-muted/30 rounded font-mono">
                                     <SessionDebugPanel
                                       worktreeId={activeWorktreeId}
                                       worktreePath={activeWorktreePath}

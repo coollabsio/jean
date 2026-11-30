@@ -170,7 +170,7 @@ export const QueuedPromptsPanel = memo(function QueuedPromptsPanel({
             {isPaused && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span className="rounded bg-amber-500/10 px-1.5 py-0.5 text-2xs text-amber-600 dark:text-amber-400">
+                  <span className="rounded bg-warning/10 px-1.5 py-0.5 text-2xs text-warning">
                     Paused
                   </span>
                 </TooltipTrigger>
@@ -213,7 +213,7 @@ export const QueuedPromptsPanel = memo(function QueuedPromptsPanel({
                     isSelected && 'group-focus-within/list:bg-muted/60'
                   )}
                 >
-                  <span className="shrink-0 text-muted-foreground/60 tabular-nums">
+                  <span className="shrink-0 text-muted-foreground tabular-nums">
                     #{index + 1}
                   </span>
                   <span
@@ -287,7 +287,7 @@ export const QueuedPromptsPanel = memo(function QueuedPromptsPanel({
                                 e.stopPropagation()
                                 onRemove(sessionId, msg.id)
                               }}
-                              className="rounded p-0.5 text-muted-foreground hover:bg-destructive hover:text-white transition-colors"
+                              className="rounded p-0.5 text-muted-foreground hover:bg-destructive hover:text-destructive-foreground transition-colors"
                             >
                               <X className="h-3.5 w-3.5" />
                             </button>
