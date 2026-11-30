@@ -151,3 +151,9 @@
 ## Size dialog bodies for macOS WebKit
 
 - `DialogContent` and `AlertDialogContent` are `flex flex-col h-fit`. Inside a dialog without a fixed height, give the scroll body `min-h-0 flex-auto`, never `flex-1`: macOS WebKit collapses a `flex-1` (basis 0%) body to zero height, so the dialog shows only its header (issues #952, #972). `flex-1` is safe only when the dialog has an explicit height (for example `h-[85vh]`).
+
+## Measure before you fix performance
+
+- Reproduce and time a slow path (browser probe or WS bench against a server) before you change code; revert fixes that an A/B does not prove.
+- Every Tauri and WebSocket command already runs on the blocking pool (`dispatch_command_off_runtime`). Blocking calls inside async commands do not starve other commands.
+- Load on-demand UI with `lazyWithPreload`. Plain `React.lazy` suspends on first render even when the chunk is loaded, and React holds the reveal for about 300 ms.

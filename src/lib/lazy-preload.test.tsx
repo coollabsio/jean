@@ -1,3 +1,5 @@
+import { Suspense } from 'react'
+import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { lazyWithPreload, preloadWhenIdle } from './lazy-preload'
 
@@ -56,5 +58,48 @@ describe('lazyWithPreload', () => {
     expect(Component.preload()).toBe(first)
     await first
     expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('renders a preloaded component without suspending', async () => {
+    const Component = lazyWithPreload(async () => ({
+      default: () => <p>loaded</p>,
+    }))
+    await Component.preload()
+
+    render(
+      <Suspense fallback={<p>fallback</p>}>
+        <Component />
+      </Suspense>
+    )
+
+    expect(screen.getByText('loaded')).toBeInTheDocument()
+    expect(screen.queryByText('fallback')).not.toBeInTheDocument()
+  })
+
+  it('keeps its instance when the chunk finishes after the first render', async () => {
+    interface Mod {
+      default: () => React.ReactNode
+    }
+    let resolveChunk: ((mod: Mod) => void) | undefined
+    const Component = lazyWithPreload(
+      () => new Promise<Mod>(resolve => (resolveChunk = resolve))
+    )
+
+    const view = render(
+      <Suspense fallback={<p>fallback</p>}>
+        <Component />
+      </Suspense>
+    )
+    expect(screen.getByText('fallback')).toBeInTheDocument()
+
+    await act(async () => resolveChunk?.({ default: () => <p>loaded</p> }))
+    expect(await screen.findByText('loaded')).toBeInTheDocument()
+    const node = screen.getByText('loaded')
+    view.rerender(
+      <Suspense fallback={<p>fallback</p>}>
+        <Component />
+      </Suspense>
+    )
+    expect(screen.getByText('loaded')).toBe(node)
   })
 })

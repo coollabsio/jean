@@ -1,4 +1,10 @@
-import { lazy, type ComponentType } from 'react'
+import {
+  createElement,
+  lazy,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+} from 'react'
 import { scheduleIdleWork } from './idle'
 
 type Loader = () => Promise<unknown>
@@ -6,18 +12,36 @@ type Loader = () => Promise<unknown>
 /**
  * React.lazy with a `preload()` that fetches the chunk before first render.
  * Preload and render share one import promise; a failed load is retried.
+ *
+ * Once the chunk is loaded, new instances render it directly. React.lazy
+ * suspends on its first render even for a resolved import, and React then
+ * holds the reveal for about 300 ms, so every first open of a preloaded
+ * dialog waited for nothing.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function lazyWithPreload<T extends ComponentType<any>>(
   load: () => Promise<{ default: T }>
 ) {
+  let loaded: T | undefined
   let pending: Promise<{ default: T }> | undefined
   const preload = () =>
-    (pending ??= load().catch((error: unknown) => {
-      pending = undefined
-      throw error
-    }))
-  return Object.assign(lazy(preload), { preload })
+    (pending ??= load().then(
+      mod => {
+        loaded = mod.default
+        return mod
+      },
+      (error: unknown) => {
+        pending = undefined
+        throw error
+      }
+    ))
+  const Lazy = lazy(preload)
+  function Preloaded(props: ComponentProps<T>) {
+    // Fixed per instance: switching type after mount would remount the tree.
+    const [{ Component }] = useState(() => ({ Component: loaded ?? Lazy }))
+    return createElement(Component as ComponentType<ComponentProps<T>>, props)
+  }
+  return Object.assign(Preloaded, { preload })
 }
 
 /**
