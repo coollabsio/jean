@@ -47,7 +47,7 @@ export function SegmentedControl<T extends string>({
             className={cn(
               'flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors sm:flex-none sm:shrink-0 sm:px-3',
               value === segment.value
-                ? 'bg-background text-foreground shadow-sm ring-1 ring-muted-foreground'
+                ? 'bg-background text-foreground shadow-sm ring-1 ring-ring'
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >
