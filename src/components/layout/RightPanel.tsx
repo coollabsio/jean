@@ -327,7 +327,7 @@ export function RightPanel() {
               worktreeId={worktreeId}
               worktreePath={worktreePath}
               isWorktreeActive
-              hideControls
+              variant="panel"
             />
           </div>
         )}

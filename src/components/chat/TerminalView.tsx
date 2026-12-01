@@ -45,8 +45,11 @@ interface TerminalViewProps {
   isCollapsed?: boolean
   isWorktreeActive?: boolean
   onExpand?: () => void
-  /** Hide minimize and close-all buttons (for use in drawer) */
-  hideControls?: boolean
+  /**
+   * `panel`: secondary tab bar under the right panel tabs (compact underline
+   * tabs, no top gap, no minimize/close-all buttons).
+   */
+  variant?: 'default' | 'panel'
 }
 
 /** Individual terminal tab content */
@@ -255,8 +258,9 @@ export function TerminalView({
   isCollapsed = false,
   isWorktreeActive = true,
   onExpand,
-  hideControls = false,
+  variant = 'default',
 }: TerminalViewProps) {
+  const isPanel = variant === 'panel'
   const allTerminals = useTerminalStore(
     state => state.terminals[worktreeId] ?? EMPTY_TERMINALS
   )
@@ -527,7 +531,7 @@ export function TerminalView({
         <div
           className={cn(
             'flex items-stretch border-b border-border/20',
-            MODAL_TERMINAL_SECONDARY_ROW_CLASS
+            isPanel ? 'h-8 px-1' : MODAL_TERMINAL_SECONDARY_ROW_CLASS
           )}
         >
           <div
@@ -559,10 +563,21 @@ export function TerminalView({
                     e => void handleCloseTerminal(e, terminal.id)
                   )}
                   className={cn(
-                    'group flex shrink-0 items-center gap-1.5 border-r border-border/20 px-3 py-1.5 text-xs transition-colors cursor-pointer',
-                    isActive
-                      ? 'bg-muted text-foreground'
-                      : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+                    'group flex shrink-0 items-center gap-1.5 text-xs transition-colors cursor-pointer',
+                    isPanel
+                      ? // Underline tab: the active tab's 2px border meets the row's bottom border
+                        cn(
+                          'h-full border-b-2 px-2',
+                          isActive
+                            ? 'border-foreground/70 text-foreground'
+                            : 'border-transparent text-muted-foreground hover:text-foreground'
+                        )
+                      : cn(
+                          'border-r border-border/20 px-3 py-1.5',
+                          isActive
+                            ? 'bg-muted text-foreground'
+                            : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                        ),
                     draggedTerminalId === terminal.id && 'opacity-60'
                   )}
                 >
@@ -604,7 +619,10 @@ export function TerminalView({
           <button
             type="button"
             onClick={handleAddTerminal}
-            className="flex shrink-0 items-center px-2 text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+            className={cn(
+              'flex shrink-0 items-center px-2 text-muted-foreground transition-colors hover:text-foreground',
+              !isPanel && 'hover:bg-muted/50'
+            )}
             aria-label="New terminal"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -613,7 +631,7 @@ export function TerminalView({
           {/* Spacer */}
           <div className="flex-1" />
 
-          {!hideControls && (
+          {!isPanel && (
             <>
               {/* Minimize button */}
               <button
