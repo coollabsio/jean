@@ -26,9 +26,9 @@ describe('RecentWorktreesList structure', () => {
   })
 
   it('keeps keyboard order equal to the Inbox visual order', () => {
-    // Visual order: Pinned, Needs you, Working, Recent, then the Snoozed shelf.
+    // Visual order: Pinned, Needs you, Recent, Working, then the Snoozed shelf.
     expect(source).toMatch(
-      /\.\.\.inbox\.pinned,\s+\.\.\.inbox\.needsYou,\s+\.\.\.inbox\.working,\s+\.\.\.inbox\.recent,\s+\.\.\.visibleSnoozedRows,/
+      /\.\.\.inbox\.pinned,\s+\.\.\.inbox\.needsYou,\s+\.\.\.inbox\.recent,\s+\.\.\.inbox\.working,\s+\.\.\.visibleSnoozedRows,/
     )
     expect(source).toContain('setInboxHasRows(hasKeyboardRows)')
   })
