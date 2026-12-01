@@ -15,9 +15,13 @@ pub struct PluginStatus {
     pub unsupported_reason: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub backends: Option<Vec<BackendPluginStatus>>,
-    /// Newest upstream release, when Jean can check it (RTK only).
+    /// Newest upstream release, when Jean can check it (RTK, pstack, Caveman).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub latest_version: Option<String>,
+    /// Installed release of a versioned skill pack (pstack, Caveman). For
+    /// these packs `version` lists the covered backends instead.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub installed_version: Option<String>,
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq)]
@@ -37,6 +41,13 @@ const PSTACK_REPO_URL: &str = "https://github.com/michael-denyer/pstack-claude";
 const PSTACK_MARKETPLACE: &str = "michael-denyer/pstack-claude";
 // Claude and Codex both name the plugin `pstack` in the `pstack-claude` marketplace.
 const PSTACK_PLUGIN: &str = "pstack@pstack-claude";
+const PSTACK_MARKETPLACE_NAME: &str = "pstack-claude";
+const PSTACK_LATEST_MANIFEST_URL: &str =
+    "https://raw.githubusercontent.com/michael-denyer/pstack-claude/main/.claude-plugin/marketplace.json";
+const CAVEMAN_PLUGIN: &str = "caveman@caveman";
+const CAVEMAN_MARKETPLACE_NAME: &str = "caveman";
+const CAVEMAN_LATEST_MANIFEST_URL: &str =
+    "https://raw.githubusercontent.com/JuliusBrussee/caveman/main/.claude-plugin/plugin.json";
 // Theo's everyday skill pack (MIT). Skills are copied as-is; there is no
 // Claude/Codex marketplace plugin. Skill folders are named full-send, council,
 // and so on — not "tstack" — so status uses a marker skill, not a name match.
@@ -182,6 +193,7 @@ async fn check_rtk_status(app: &AppHandle) -> Result<PluginStatus, String> {
                 unsupported_reason,
                 backends: None,
                 latest_version,
+                installed_version: None,
             })
         }
         _ => Ok(PluginStatus {
@@ -191,6 +203,7 @@ async fn check_rtk_status(app: &AppHandle) -> Result<PluginStatus, String> {
             unsupported_reason,
             backends: None,
             latest_version: None,
+            installed_version: None,
         }),
     }
 }
@@ -212,13 +225,17 @@ async fn check_caveman_status(app: &AppHandle) -> Result<PluginStatus, String> {
         Some(covered_backends.join(", "))
     };
 
+    let (installed_version, latest_version) =
+        plugin_versions(&home, "caveman", !covered_backends.is_empty()).await;
+
     Ok(PluginStatus {
         installed,
         version,
         install_supported: true,
         unsupported_reason: None,
         backends: Some(statuses),
-        latest_version: None,
+        latest_version,
+        installed_version,
     })
 }
 
@@ -381,6 +398,140 @@ async fn fetch_rtk_latest_version() -> Option<String> {
         .await
         .ok()?;
     extract_version(&release.tag_name)
+}
+
+/// Installed and newest upstream release of a versioned skill pack.
+/// Skips the network check when no backend has the pack.
+async fn plugin_versions(
+    home: &Path,
+    plugin_id: &str,
+    any_installed: bool,
+) -> (Option<String>, Option<String>) {
+    if !any_installed {
+        return (None, None);
+    }
+    let installed = installed_plugin_version(home, plugin_id);
+    let latest = match installed {
+        Some(_) => fetch_latest_plugin_version(plugin_id).await,
+        None => None,
+    };
+    (installed, latest)
+}
+
+/// Claude's plugin registry first, then the Codex plugin cache, then the
+/// version Jean recorded at install (skills-only backends have no registry).
+fn installed_plugin_version(home: &Path, plugin_id: &str) -> Option<String> {
+    claude_plugin_version(home, plugin_id)
+        .or_else(|| match plugin_id {
+            "pstack" => codex_plugin_cache_version(home, PSTACK_MARKETPLACE_NAME, "pstack"),
+            _ => None,
+        })
+        .or_else(|| {
+            std::fs::read_to_string(plugin_version_marker_path(home, plugin_id))
+                .ok()
+                .and_then(|value| extract_version(&value))
+        })
+}
+
+fn claude_plugin_version(home: &Path, plugin_id: &str) -> Option<String> {
+    let path = home
+        .join(".claude")
+        .join("plugins")
+        .join("installed_plugins.json");
+    let json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
+    let plugins = json.get("plugins")?;
+    claude_plugin_keys(plugin_id).iter().find_map(|key| {
+        plugins
+            .get(key)?
+            .as_array()?
+            .iter()
+            .find_map(|entry| entry.get("version")?.as_str().and_then(extract_version))
+    })
+}
+
+/// Codex keeps one cache dir per installed version:
+/// `~/.codex/plugins/cache/<marketplace>/<plugin>/<version>`.
+fn codex_plugin_cache_version(home: &Path, marketplace: &str, plugin: &str) -> Option<String> {
+    let dir = home
+        .join(".codex")
+        .join("plugins")
+        .join("cache")
+        .join(marketplace)
+        .join(plugin);
+    std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| extract_version(&entry.file_name().to_string_lossy()))
+        .max_by_key(|version| version_key(version))
+}
+
+fn version_key(version: &str) -> Vec<u64> {
+    version
+        .split('.')
+        .map(|part| part.parse().unwrap_or(0))
+        .collect()
+}
+
+fn plugin_version_marker_path(home: &Path, plugin_id: &str) -> PathBuf {
+    home.join(".jean")
+        .join("opinionated")
+        .join(format!("{plugin_id}-version.txt"))
+}
+
+/// Best effort: a failed write only hides the update hint for skills-only backends.
+fn write_plugin_version_marker(home: &Path, plugin_id: &str, version: Option<&str>) {
+    let Some(version) = version else {
+        return;
+    };
+    let path = plugin_version_marker_path(home, plugin_id);
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(path, version);
+}
+
+/// Best effort: a network or rate-limit failure only hides the update hint.
+async fn fetch_latest_plugin_version(plugin_id: &str) -> Option<String> {
+    let url = match plugin_id {
+        "pstack" => PSTACK_LATEST_MANIFEST_URL,
+        "caveman" => CAVEMAN_LATEST_MANIFEST_URL,
+        _ => return None,
+    };
+    let client = reqwest::Client::builder()
+        .user_agent("Jean-App/1.0")
+        .timeout(std::time::Duration::from_secs(5))
+        .build()
+        .ok()?;
+    let manifest: serde_json::Value = client
+        .get(url)
+        .send()
+        .await
+        .ok()?
+        .error_for_status()
+        .ok()?
+        .json()
+        .await
+        .ok()?;
+    plugin_manifest_version(&manifest, plugin_id)
+}
+
+/// Reads the version from a Claude `plugin.json` (top-level `version`) or a
+/// `marketplace.json` (the `plugins[]` entry named `plugin_name`).
+fn plugin_manifest_version(manifest: &serde_json::Value, plugin_name: &str) -> Option<String> {
+    manifest
+        .get("plugins")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|plugins| {
+            plugins.iter().find(|plugin| {
+                plugin.get("name").and_then(serde_json::Value::as_str) == Some(plugin_name)
+            })
+        })
+        .and_then(|plugin| plugin.get("version"))
+        .or_else(|| manifest.get("version"))
+        .and_then(serde_json::Value::as_str)
+        .and_then(extract_version)
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -706,6 +857,7 @@ fn command_output_detail(output: &std::process::Output) -> String {
 }
 
 async fn install_caveman(app: &AppHandle) -> Result<String, String> {
+    let latest_version = fetch_latest_plugin_version("caveman").await;
     let detected_backends = detected_jean_backends(app);
     let backends = installable_jean_backends()
         .iter()
@@ -780,6 +932,19 @@ async fn install_caveman(app: &AppHandle) -> Result<String, String> {
         Some(Err(e)) => Err(format!("Failed to run Caveman installer: {e}")),
         _ => {
             let home = dirs::home_dir().ok_or("Cannot determine home directory")?;
+            // The installer skips an installed Claude plugin, so update it here.
+            if detected_backends.contains(&"claude")
+                && claude_plugin_version(&home, "caveman").is_some()
+            {
+                update_marketplace_plugin(
+                    &crate::claude_cli::resolve_cli_binary(app),
+                    &CLAUDE_PLUGIN_CLI,
+                    CAVEMAN_MARKETPLACE_NAME,
+                    CAVEMAN_PLUGIN,
+                )
+                .await?;
+            }
+            write_plugin_version_marker(&home, "caveman", latest_version.as_deref());
             let backends_for_global = backends.clone();
             let global_result = tokio::task::spawn_blocking(move || {
                 mirror_caveman_to_jean_global_backends(&home, &backends_for_global)
@@ -851,6 +1016,7 @@ async fn check_superpowers_status(app: &AppHandle) -> Result<PluginStatus, Strin
         unsupported_reason: None,
         backends: Some(statuses),
         latest_version: None,
+        installed_version: None,
     })
 }
 
@@ -863,13 +1029,17 @@ async fn check_pstack_status(app: &AppHandle) -> Result<PluginStatus, String> {
         .map(|backend| backend.id.as_str())
         .collect::<Vec<_>>();
 
+    let (installed_version, latest_version) =
+        plugin_versions(&home, "pstack", !covered_backends.is_empty()).await;
+
     Ok(PluginStatus {
         installed: status_installed(&covered_backends, &detected_jean_backends(app)),
         version: (!covered_backends.is_empty()).then(|| covered_backends.join(", ")),
         install_supported: true,
         unsupported_reason: None,
         backends: Some(statuses),
-        latest_version: None,
+        latest_version,
+        installed_version,
     })
 }
 
@@ -900,6 +1070,7 @@ async fn check_copied_skill_pack_status(
         unsupported_reason: None,
         backends: Some(statuses),
         latest_version: None,
+        installed_version: None,
     })
 }
 
@@ -1001,7 +1172,7 @@ fn claude_plugin_keys(plugin_id: &str) -> Vec<String> {
             "superpowers@superpowers".to_string(),
             "superpowers@superpowers-dev".to_string(),
         ],
-        "caveman" => vec!["caveman@caveman".to_string()],
+        "caveman" => vec![CAVEMAN_PLUGIN.to_string()],
         "pstack" => vec![PSTACK_PLUGIN.to_string()],
         _ => Vec::new(),
     }
@@ -2114,9 +2285,9 @@ async fn install_superpowers(app: &AppHandle) -> Result<String, String> {
     if detected_backends.contains(&"claude")
         && install_marketplace_plugin(
             crate::claude_cli::resolve_cli_binary(app),
-            "Claude",
+            &CLAUDE_PLUGIN_CLI,
             "obra/superpowers",
-            "install",
+            "claude-plugins-official",
             superpowers_claude_plugin_target(),
             &mut warnings,
         )
@@ -2228,24 +2399,82 @@ async fn install_superpowers(app: &AppHandle) -> Result<String, String> {
     Ok(message)
 }
 
-/// Runs `<cli> plugin marketplace add <marketplace>` then
-/// `<cli> plugin <install_verb> <plugin>`. Claude uses `install`, Codex `add`.
+/// Plugin subcommands differ per CLI.
+struct PluginCli {
+    label: &'static str,
+    install_verb: &'static str,
+    /// Refreshes a cached marketplace snapshot so a new release is visible.
+    marketplace_refresh_verb: &'static str,
+    /// Moves an installed plugin to the newest release; `install` alone keeps
+    /// the installed version.
+    update_verb: Option<&'static str>,
+}
+
+const CLAUDE_PLUGIN_CLI: PluginCli = PluginCli {
+    label: "Claude",
+    install_verb: "install",
+    marketplace_refresh_verb: "update",
+    update_verb: Some("update"),
+};
+
+// `codex plugin add` installs the newest release of the refreshed snapshot.
+const CODEX_PLUGIN_CLI: PluginCli = PluginCli {
+    label: "Codex",
+    install_verb: "add",
+    marketplace_refresh_verb: "upgrade",
+    update_verb: None,
+};
+
+async fn run_plugin_cli(
+    binary_path: &Path,
+    args: Vec<&'static str>,
+) -> Result<std::io::Result<std::process::Output>, String> {
+    let binary_path = binary_path.to_path_buf();
+    tokio::task::spawn_blocking(move || silent_command(&binary_path).args(args).output())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Refreshes the marketplace snapshot, then updates the installed plugin.
+/// Best effort: a failure only leaves the installed version in place.
+async fn update_marketplace_plugin(
+    binary_path: &Path,
+    cli: &PluginCli,
+    marketplace_name: &'static str,
+    plugin: &'static str,
+) -> Result<(), String> {
+    let _ = run_plugin_cli(
+        binary_path,
+        vec![
+            "plugin",
+            "marketplace",
+            cli.marketplace_refresh_verb,
+            marketplace_name,
+        ],
+    )
+    .await?;
+    if let Some(update_verb) = cli.update_verb {
+        let _ = run_plugin_cli(binary_path, vec!["plugin", update_verb, plugin]).await?;
+    }
+    Ok(())
+}
+
+/// Adds the marketplace, refreshes it, installs the plugin, and updates it
+/// when it was already installed.
 async fn install_marketplace_plugin(
     binary_path: PathBuf,
-    label: &'static str,
+    cli: &PluginCli,
     marketplace: &'static str,
-    install_verb: &'static str,
+    marketplace_name: &'static str,
     plugin: &'static str,
     warnings: &mut Vec<String>,
 ) -> Result<bool, String> {
-    let bin = binary_path.clone();
-    let add_result = tokio::task::spawn_blocking(move || {
-        silent_command(&bin)
-            .args(["plugin", "marketplace", "add", marketplace])
-            .output()
-    })
-    .await
-    .map_err(|e| e.to_string())?;
+    let label = cli.label;
+    let add_result = run_plugin_cli(
+        &binary_path,
+        vec!["plugin", "marketplace", "add", marketplace],
+    )
+    .await?;
 
     match add_result {
         Ok(output) if !output.status.success() => {
@@ -2256,16 +2485,28 @@ async fn install_marketplace_plugin(
         _ => {}
     }
 
-    let install_result = tokio::task::spawn_blocking(move || {
-        silent_command(&binary_path)
-            .args(["plugin", install_verb, plugin])
-            .output()
-    })
-    .await
-    .map_err(|e| e.to_string())?;
+    // `marketplace add` keeps an existing snapshot, so refresh it first.
+    let _ = run_plugin_cli(
+        &binary_path,
+        vec![
+            "plugin",
+            "marketplace",
+            cli.marketplace_refresh_verb,
+            marketplace_name,
+        ],
+    )
+    .await?;
+
+    let install_result =
+        run_plugin_cli(&binary_path, vec!["plugin", cli.install_verb, plugin]).await?;
 
     match install_result {
-        Ok(output) if output.status.success() => Ok(true),
+        Ok(output) if output.status.success() => {
+            if let Some(update_verb) = cli.update_verb {
+                let _ = run_plugin_cli(&binary_path, vec!["plugin", update_verb, plugin]).await?;
+            }
+            Ok(true)
+        }
         Ok(output) => {
             let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
             warnings.push(format!("{label} plugin install failed: {stderr}"));
@@ -2280,6 +2521,7 @@ async fn install_marketplace_plugin(
 
 async fn install_pstack(app: &AppHandle) -> Result<String, String> {
     let home = dirs::home_dir().ok_or("Cannot determine home directory")?;
+    let latest_version = fetch_latest_plugin_version("pstack").await;
     let skills_dir = tokio::task::spawn_blocking(clone_pstack_skills_dir)
         .await
         .map_err(|e| e.to_string())??;
@@ -2304,9 +2546,9 @@ async fn install_pstack(app: &AppHandle) -> Result<String, String> {
     if detected.contains(&"claude")
         && install_marketplace_plugin(
             crate::claude_cli::resolve_cli_binary(app),
-            "Claude",
+            &CLAUDE_PLUGIN_CLI,
             PSTACK_MARKETPLACE,
-            "install",
+            PSTACK_MARKETPLACE_NAME,
             PSTACK_PLUGIN,
             &mut warnings,
         )
@@ -2321,9 +2563,9 @@ async fn install_pstack(app: &AppHandle) -> Result<String, String> {
     ) {
         if install_marketplace_plugin(
             codex,
-            "Codex",
+            &CODEX_PLUGIN_CLI,
             PSTACK_MARKETPLACE,
-            "add",
+            PSTACK_MARKETPLACE_NAME,
             PSTACK_PLUGIN,
             &mut warnings,
         )
@@ -2368,6 +2610,7 @@ async fn install_pstack(app: &AppHandle) -> Result<String, String> {
     if installed.is_empty() {
         return Err(format!("Failed to install pstack: {}", warnings.join("; ")));
     }
+    write_plugin_version_marker(&home, "pstack", latest_version.as_deref());
     let mut message = format!(
         "pstack installed for Jean backends: {}",
         installed.join(", ")
@@ -2799,6 +3042,63 @@ fn extract_version(s: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_plugin_version_from_marketplace_and_plugin_manifests() {
+        let marketplace = serde_json::json!({
+            "name": "pstack-claude",
+            "plugins": [
+                { "name": "other", "version": "9.9.9" },
+                { "name": "pstack", "version": "0.9.162" }
+            ]
+        });
+        assert_eq!(
+            plugin_manifest_version(&marketplace, "pstack").as_deref(),
+            Some("0.9.162")
+        );
+        let plugin = serde_json::json!({ "name": "caveman", "version": "5.1.0" });
+        assert_eq!(
+            plugin_manifest_version(&plugin, "caveman").as_deref(),
+            Some("5.1.0")
+        );
+    }
+
+    #[test]
+    fn installed_plugin_version_prefers_claude_then_codex_cache_then_marker() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let home = temp.path();
+        assert_eq!(installed_plugin_version(home, "pstack"), None);
+
+        write_plugin_version_marker(home, "pstack", Some("0.9.1"));
+        assert_eq!(
+            installed_plugin_version(home, "pstack").as_deref(),
+            Some("0.9.1")
+        );
+
+        let cache = home.join(".codex/plugins/cache/pstack-claude/pstack");
+        std::fs::create_dir_all(cache.join("0.9.84")).expect("cache dir");
+        std::fs::create_dir_all(cache.join("0.9.162")).expect("cache dir");
+        assert_eq!(
+            installed_plugin_version(home, "pstack").as_deref(),
+            Some("0.9.162")
+        );
+
+        let registry = home.join(".claude/plugins/installed_plugins.json");
+        std::fs::create_dir_all(registry.parent().unwrap()).expect("claude dir");
+        std::fs::write(
+            &registry,
+            r#"{"plugins":{"pstack@pstack-claude":[{"scope":"user","version":"0.9.100"}],"caveman@caveman":[{"version":"5.0.0"}]}}"#,
+        )
+        .expect("registry");
+        assert_eq!(
+            installed_plugin_version(home, "pstack").as_deref(),
+            Some("0.9.100")
+        );
+        assert_eq!(
+            installed_plugin_version(home, "caveman").as_deref(),
+            Some("5.0.0")
+        );
+    }
 
     #[test]
     fn copies_the_complete_pstack_skill_pack_to_a_backend() {
