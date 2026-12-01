@@ -1,5 +1,10 @@
-import { renderHook, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { ClientPreferences } from '@/types/client-preferences'
+import {
+  clearClientPreferencesForTests,
+  updateClientPreferences,
+} from '@/lib/client-preferences'
 
 let mockPreferences:
   | {
@@ -11,11 +16,13 @@ let mockPreferences:
     }
   | undefined
 
-vi.mock('@/services/preferences', () => ({
-  usePreferences: () => ({ data: mockPreferences }),
-}))
-
 import { useFontSettings } from './use-font-settings'
+
+function renderFontSettings() {
+  clearClientPreferencesForTests()
+  updateClientPreferences(mockPreferences as Partial<ClientPreferences>)
+  return renderHook(() => useFontSettings())
+}
 
 function clearFontCssVars() {
   const root = document.documentElement
@@ -48,10 +55,11 @@ describe('useFontSettings', () => {
 
   afterEach(() => {
     clearFontCssVars()
+    clearClientPreferencesForTests()
   })
 
   it('stores app font sizes in rem so web zoom can reflow layout', async () => {
-    renderHook(() => useFontSettings())
+    renderFontSettings()
 
     await waitFor(() => {
       expect(
@@ -68,7 +76,7 @@ describe('useFontSettings', () => {
       ...(mockPreferences ?? {}),
       font_weight: 'light',
     }
-    renderHook(() => useFontSettings())
+    renderFontSettings()
 
     await waitFor(() => {
       expect(
@@ -92,7 +100,7 @@ describe('useFontSettings', () => {
       ...(mockPreferences ?? {}),
       font_weight: 'medium',
     }
-    renderHook(() => useFontSettings())
+    renderFontSettings()
 
     await waitFor(() => {
       expect(
@@ -112,7 +120,7 @@ describe('useFontSettings', () => {
       ...(mockPreferences ?? {}),
       font_weight: 'extra-bold',
     }
-    renderHook(() => useFontSettings())
+    renderFontSettings()
 
     await waitFor(() => {
       expect(
@@ -123,5 +131,25 @@ describe('useFontSettings', () => {
       document.documentElement.style.getPropertyValue('--font-weight-medium')
     ).toBe('500')
     expect(document.documentElement.dataset.fontWeight).toBe('normal')
+  })
+
+  it('applies a new font size when client preferences change', async () => {
+    renderFontSettings()
+    await waitFor(() => {
+      expect(
+        document.documentElement.style.getPropertyValue('--ui-font-size')
+      ).toBe('0.875rem')
+    })
+
+    act(() => {
+      updateClientPreferences({ ui_font_size: 20, chat_font_size: 12 })
+    })
+
+    expect(
+      document.documentElement.style.getPropertyValue('--ui-font-size')
+    ).toBe('1.25rem')
+    expect(
+      document.documentElement.style.getPropertyValue('--chat-font-size')
+    ).toBe('0.75rem')
   })
 })

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { usePreferences } from '@/services/preferences'
+import { useClientPreferences } from '@/hooks/useClientPreferences'
 import type { UIFont, ChatFont, FontWeight } from '@/types/preferences'
 import { FONT_SIZE_DEFAULT, FONT_WEIGHT_DEFAULT } from '@/types/preferences'
 
@@ -100,23 +100,20 @@ function applyFontSettings(
 }
 
 export function useFontSettings() {
-  const { data: preferences } = usePreferences()
+  // Font settings are per-device client preferences. Read them from the client
+  // store, not the preferences query: Settings may target a remote server,
+  // which patches a different query cache than the one this hook would read.
+  const { preferences } = useClientPreferences()
+  const { ui_font_size, chat_font_size, ui_font, chat_font, font_weight } =
+    preferences
 
-  // Apply on mount with defaults
   useEffect(() => {
-    applyFontSettings()
-  }, [])
-
-  // Apply when preferences change
-  useEffect(() => {
-    if (preferences) {
-      applyFontSettings(
-        preferences.ui_font_size,
-        preferences.chat_font_size,
-        preferences.ui_font,
-        preferences.chat_font,
-        preferences.font_weight
-      )
-    }
-  }, [preferences])
+    applyFontSettings(
+      ui_font_size,
+      chat_font_size,
+      ui_font,
+      chat_font,
+      font_weight
+    )
+  }, [ui_font_size, chat_font_size, ui_font, chat_font, font_weight])
 }
