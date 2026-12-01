@@ -169,13 +169,19 @@ export function RightPanel() {
         ? 'github'
         : (tabs[0]?.id ?? null)
 
-  // Show the item each time the panel opens or moves to another worktree
+  // Show the item each time the panel opens or moves to another worktree,
+  // but keep the tab the panel was opened on (e.g. terminal via ⌘`)
   const autoSelectedFor = useRef<string | null>(null)
+  const mountWorktreeId = useRef(worktreeId)
   useEffect(() => {
     if (!hasGitHubTab || !worktreeId) return
     if (autoSelectedFor.current === worktreeId) return
     autoSelectedFor.current = worktreeId
-    useUIStore.getState().openRightPanelTab('github')
+    const ui = useUIStore.getState()
+    if (worktreeId === mountWorktreeId.current && ui.rightPanelOpenedOnTab) {
+      return
+    }
+    ui.openRightPanelTab('github')
   }, [hasGitHubTab, worktreeId])
 
   const closeTab = (id: RightPanelTab) => {

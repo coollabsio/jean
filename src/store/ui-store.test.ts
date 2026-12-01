@@ -442,6 +442,19 @@ describe('right panel tabs', () => {
     expect(state.rightPanelOpenTabs).toEqual(['files', 'terminal'])
   })
 
+  it('records whether the panel opened on a requested tab', () => {
+    useUIStore.getState().openRightPanelTab('terminal')
+    expect(useUIStore.getState().rightPanelOpenedOnTab).toBe(true)
+
+    useUIStore.getState().setFileBrowserVisible(false)
+    useUIStore.getState().toggleFileBrowser()
+    expect(useUIStore.getState().rightPanelOpenedOnTab).toBe(false)
+
+    // Switching tabs in an open panel is not an open on a tab
+    useUIStore.getState().openRightPanelTab('files')
+    expect(useUIStore.getState().rightPanelOpenedOnTab).toBe(false)
+  })
+
   it('selects the neighbor when the active tab closes', () => {
     useUIStore.setState({
       fileBrowserVisible: true,
