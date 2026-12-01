@@ -126,6 +126,10 @@ fn validate_string_input(input: &str, max_len: usize, field_name: &str) -> Resul
     Ok(())
 }
 
+fn default_theme() -> String {
+    "system".to_string()
+}
+
 fn validate_theme(theme: &str) -> Result<(), String> {
     match theme {
         "light" | "dark" | "system" => Ok(()),
@@ -181,6 +185,7 @@ fn is_wsl_available() -> bool {
 // Only contains settings that should be persisted to disk
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppPreferences {
+    #[serde(default = "default_theme")]
     pub theme: String,
     #[serde(default = "default_model")]
     pub selected_model: String, // Claude model: claude-fable-5-2, claude-opus-4-8[1m], claude-opus-4-8, haiku
@@ -1012,6 +1017,18 @@ mod tests {
         validate_headless_security, AppPreferences, MagicPrompts,
     };
     use serde_json::json;
+
+    #[test]
+    fn preferences_missing_theme_use_system_default() {
+        let mut value = serde_json::to_value(AppPreferences::default()).unwrap();
+        value.as_object_mut().unwrap().remove("theme");
+        value["selected_model"] = json!("custom-model");
+
+        let preferences: AppPreferences = serde_json::from_value(value).unwrap();
+
+        assert_eq!(preferences.theme, "system");
+        assert_eq!(preferences.selected_model, "custom-model");
+    }
 
     #[test]
     fn cli_source_auto_selection_only_applies_before_a_source_is_saved() {
@@ -3555,7 +3572,7 @@ impl MagicPrompts {
 impl Default for AppPreferences {
     fn default() -> Self {
         Self {
-            theme: "system".to_string(),
+            theme: default_theme(),
             selected_model: default_model(),
             thinking_level: default_thinking_level(),
             terminal: default_terminal(),
