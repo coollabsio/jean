@@ -8,12 +8,16 @@ import {
 } from './useContextLinkUsage'
 
 const mockInvoke = vi.hoisted(() => vi.fn())
+const mockData = vi.hoisted(() => ({
+  worktrees: undefined as unknown[] | undefined,
+  sessions: undefined as unknown[] | undefined,
+}))
 
 vi.mock('@/lib/transport', () => ({ invoke: mockInvoke }))
 
 vi.mock('@/services/projects', () => ({
   useWorktrees: () => ({
-    data: [
+    data: mockData.worktrees ?? [
       { id: 'wt-a', name: 'fix-login', path: '/wt/a', issue_number: 12 },
       { id: 'wt-b', name: 'feature', path: '/wt/b' },
       {
@@ -30,7 +34,7 @@ vi.mock('@/services/projects', () => ({
 vi.mock('@/services/chat', () => ({
   useAllSessions: () => ({
     data: {
-      entries: [
+      entries: mockData.sessions ?? [
         {
           project_id: 'p1',
           worktree_id: 'wt-a',
@@ -157,5 +161,56 @@ describe('useContextLinkUsage', () => {
       'Chat'
     )
     expect(contextLinkMatchLabel(match)).toBe('feature › Chat')
+  })
+
+  it('finds sessions of a remote-server project with scoped ids', async () => {
+    // Remote worktrees are scoped; session lists and usage refs stay raw
+    mockData.worktrees = [{ id: 'srv:wt-r', name: 'main', path: '/wt/r' }]
+    mockData.sessions = [
+      {
+        serverId: 'srv',
+        project_id: 'p1',
+        worktree_id: 'wt-r',
+        sessions: [{ id: 's-r1', name: 'Investigate #50' }],
+      },
+      {
+        project_id: 'p1',
+        worktree_id: 'wt-r',
+        sessions: [{ id: 's-local', name: 'Other server' }],
+      },
+    ]
+    mockInvoke.mockResolvedValue({
+      issues: { '50': ['s-r1'], '51': ['s-local'] },
+      prs: {},
+      security: {},
+      advisories: {},
+      linear: {},
+    })
+
+    const { result } = renderHook(
+      () =>
+        useContextLinkUsage({
+          enabled: true,
+          projectId: 'srv:p1',
+          projectPath: '/repo',
+        }),
+      { wrapper }
+    )
+
+    await waitFor(() =>
+      expect(result.current.getMatches({ type: 'issue', id: 50 })).toEqual([
+        {
+          worktreeId: 'srv:wt-r',
+          worktreeName: 'main',
+          worktreePath: '/wt/r',
+          sessionId: 'srv:s-r1',
+          sessionName: 'Investigate #50',
+        },
+      ])
+    )
+    // Sessions of another server with the same raw ids do not match
+    expect(result.current.getMatches({ type: 'issue', id: 51 })).toEqual([])
+    mockData.worktrees = undefined
+    mockData.sessions = undefined
   })
 })
