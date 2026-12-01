@@ -1,6 +1,6 @@
 [package]
 name = "jean"
-version = "1.0.19"
+version = "1.0.20"
 description = "Jean - AI Assistant"
 authors = ["Andras Bacsai"]
 edition = "2021"
