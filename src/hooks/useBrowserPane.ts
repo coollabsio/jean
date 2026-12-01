@@ -238,6 +238,13 @@ export function useBrowserEvents(): void {
 
         const requestedUrl = tab.requestedUrl ?? null
 
+        // A new tab's blank placeholder loaded as asked — not a failure.
+        if (requestedUrl && isBlankTabUrl(requestedUrl)) {
+          s.setTabError(tabId, null)
+          s.setRequestedUrl(tabId, null)
+          return
+        }
+
         if (requestedUrl) {
           // WebKit redirected the failed nav to about:blank — the only
           // reliable explicit failure signal we get from on_page_load.

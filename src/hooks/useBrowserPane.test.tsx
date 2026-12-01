@@ -227,6 +227,39 @@ describe('useBrowserEvents new window', () => {
         .map(tab => tab.url)
     ).toEqual(['https://example.com', 'https://example.com/from-blank'])
   })
+
+  it('does not show an error when a new blank tab loads', () => {
+    const blank = blankTabUrl()
+    const tabId = useBrowserStore.getState().addTab('worktree-1')
+    useBrowserStore.getState().setRequestedUrl(tabId, blank)
+    renderHook(() => useBrowserEvents())
+
+    handlers.get('browser:loaded')?.({
+      payload: { tabId, url: 'data:text/html,%3C!DOCTYPE%20html%3E' },
+    })
+
+    const tab = useBrowserStore.getState().getTabs('worktree-1')[0]
+    expect(tab?.error).toBeNull()
+    expect(tab?.requestedUrl).toBeNull()
+  })
+
+  it('shows an error when a real page falls back to a blank page', () => {
+    const tabId = useBrowserStore
+      .getState()
+      .addTab('worktree-1', 'https://example.invalid')
+    useBrowserStore
+      .getState()
+      .setRequestedUrl(tabId, 'https://example.invalid')
+    renderHook(() => useBrowserEvents())
+
+    handlers.get('browser:loaded')?.({
+      payload: { tabId, url: 'about:blank' },
+    })
+
+    expect(
+      useBrowserStore.getState().getTabs('worktree-1')[0]?.error
+    ).toContain("Couldn't load https://example.invalid")
+  })
 })
 
 describe('useAnyBlockingModalOpen port menu', () => {
