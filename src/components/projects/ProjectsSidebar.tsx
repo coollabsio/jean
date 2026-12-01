@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
-  ChevronDown,
+  ChevronsUpDown,
   Settings2,
 } from '@/components/icons/reicon'
 import { useSidebarWidth } from '@/components/layout/SidebarWidthContext'
@@ -201,7 +201,7 @@ export function ProjectsSidebar() {
                     <span className="min-w-0 flex-1 truncate text-left">
                       {selectedServerLabel}
                     </span>
-                    <ChevronDown className="size-3.5 opacity-50" />
+                    <ChevronsUpDown className="size-3.5 opacity-50" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
