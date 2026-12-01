@@ -228,7 +228,9 @@ export function RightPanel() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       {titleBarSlot && createPortal(addTabMenu, titleBarSlot)}
-      <div className="flex h-9 shrink-0 items-center gap-0.5 border-b border-border/20 px-1">
+      {/* h-10: same height as the chat session tabs and the canvas filter
+          row so their bottom borders line up */}
+      <div className="flex h-10 shrink-0 items-center gap-0.5 border-b border-border/20 px-1">
         <div
           role="tablist"
           aria-label="Right panel"

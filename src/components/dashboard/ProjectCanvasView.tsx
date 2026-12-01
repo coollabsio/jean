@@ -3133,11 +3133,13 @@ export function ProjectCanvasView({
             </div>
           )}
 
-          <div className="border-b border-border/20 bg-background/80 px-2 py-1.5 md:px-4">
+          {/* Same height as the chat session tabs and the right panel header
+              so their bottom borders line up */}
+          <div className="flex h-10 items-center border-b border-border/20 bg-background/80 px-2 md:px-4">
             <div
               role="tablist"
               aria-label="Worktree filters"
-              className="flex items-center gap-0.5 overflow-x-auto scrollbar-hide"
+              className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto scrollbar-hide"
             >
               {canvasFilterTabs.map(tab => {
                 const isActive = activeFilterTab === tab.value
