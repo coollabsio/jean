@@ -3555,7 +3555,7 @@ impl MagicPrompts {
 impl Default for AppPreferences {
     fn default() -> Self {
         Self {
-            theme: "system".to_string(),
+            theme: "dark".to_string(),
             selected_model: default_model(),
             thinking_level: default_thinking_level(),
             terminal: default_terminal(),

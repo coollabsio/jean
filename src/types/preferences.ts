@@ -2806,7 +2806,7 @@ export function getEditorLabel(editor: EditorApp | undefined): string {
 }
 
 export const defaultPreferences: AppPreferences = {
-  theme: 'system',
+  theme: 'dark',
   selected_model: 'claude-opus-5-5',
   thinking_level: 'ultrathink',
   default_effort_level: 'high',
