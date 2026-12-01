@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -77,6 +78,9 @@ export function AntigravityPane() {
   const signIn = () =>
     openCliLoginModal('antigravity', status.data?.path ?? 'agy', [], 'login')
   const modelOptions = models.data ?? FALLBACK_MODELS
+  const selectedModel =
+    preferences?.selected_antigravity_model ?? 'antigravity/auto'
+  const selectedModelId = selectedModel.replace(/^antigravity\//, '')
 
   return (
     <div className="w-full space-y-10">
@@ -207,6 +211,9 @@ export function AntigravityPane() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
+              {!modelOptions.some(model => model.id === selectedModelId) && (
+                <SelectItem value={selectedModel}>{selectedModelId}</SelectItem>
+              )}
               {modelOptions.map(model => (
                 <SelectItem key={model.id} value={`antigravity/${model.id}`}>
                   {model.label}
@@ -214,6 +221,26 @@ export function AntigravityPane() {
               ))}
             </SelectContent>
           </Select>
+        </InlineField>
+        <InlineField
+          label="Custom model"
+          description="Enter an Antigravity model ID and leave the field to save it."
+        >
+          <Input
+            key={selectedModel}
+            aria-label="Custom model"
+            defaultValue={selectedModelId}
+            onBlur={event => {
+              const model = event.currentTarget.value
+                .trim()
+                .replace(/^antigravity\//, '')
+              if (model && `antigravity/${model}` !== selectedModel) {
+                patch.mutate({
+                  selected_antigravity_model: `antigravity/${model}`,
+                })
+              }
+            }}
+          />
         </InlineField>
       </SettingsSection>
     </div>
