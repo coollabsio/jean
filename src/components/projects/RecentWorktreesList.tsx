@@ -289,8 +289,8 @@ export function RecentWorktreesList({
     () => [
       ...inbox.pinned,
       ...inbox.needsYou,
-      ...inbox.working,
       ...inbox.recent,
+      ...inbox.working,
       ...visibleSnoozedRows,
     ],
     [inbox, visibleSnoozedRows]
@@ -786,12 +786,12 @@ export function RecentWorktreesList({
       label: 'Sessions that need you',
       title: 'Needs you',
     },
-    { rows: inbox.working, label: 'Working sessions', title: 'Working' },
     {
       rows: inbox.recent,
       label: 'Recent sessions',
       title: 'Recent',
     },
+    { rows: inbox.working, label: 'Working sessions', title: 'Working' },
   ]
   // Shortcut index of the first row in each section.
   let sectionOffset = 0
