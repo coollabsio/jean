@@ -28,6 +28,9 @@ export function ItemSelectCheckbox({
         className
       )}
       onClick={e => e.stopPropagation()}
+      // Keep focus in the search field so arrows and Shift+Space keep working
+      // after a mouse click on the checkbox.
+      onMouseDown={e => e.preventDefault()}
       onKeyDown={e => e.stopPropagation()}
     >
       <Checkbox
