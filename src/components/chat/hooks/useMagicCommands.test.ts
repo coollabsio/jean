@@ -121,23 +121,4 @@ describe('useMagicCommands review comments batch', () => {
       }
     )
   })
-
-  it('passes pending separate review comment prompts and plan mode', () => {
-    useChatStore.getState().setPendingMagicCommand({
-      command: 'review-comments',
-      prompts: ['pending one', 'pending two'],
-      executionMode: 'plan',
-      override: { backend: 'codex', model: 'gpt-6.1-sol' },
-    })
-
-    const handlers = renderUseMagicCommands()
-
-    expect(handlers.handleReviewComments).toHaveBeenCalledWith(
-      ['pending one', 'pending two'],
-      {
-        executionMode: 'plan',
-        override: { backend: 'codex', model: 'gpt-6.1-sol' },
-      }
-    )
-  })
 })

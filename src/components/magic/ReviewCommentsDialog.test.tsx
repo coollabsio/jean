@@ -19,7 +19,9 @@ const mocks = vi.hoisted(() => {
       reviewCommentsMode = mode
     },
     getReviewCommentsMode: () => reviewCommentsMode,
-    setPendingMagicCommand: vi.fn(),
+    activeWorktreePath: '/repo/worktree' as string | null,
+    createSession: vi.fn(),
+    sendMessage: vi.fn(),
     invokeMock: vi.fn(),
   }
 })
@@ -42,8 +44,16 @@ vi.mock('@/store/projects-store', () => ({
 vi.mock('@/store/chat-store', () => ({
   useChatStore: {
     getState: () => ({
-      activeWorktreePath: '/repo/worktree',
-      setPendingMagicCommand: mocks.setPendingMagicCommand,
+      activeWorktreePath: mocks.activeWorktreePath,
+      registerWorktreePath: vi.fn(),
+      setSelectedBackend: vi.fn(),
+      setSelectedModel: vi.fn(),
+      setSelectedProvider: vi.fn(),
+      setExecutionMode: vi.fn(),
+      setExecutingMode: vi.fn(),
+      setLastSentMessage: vi.fn(),
+      setError: vi.fn(),
+      setEnabledMcpServers: vi.fn(),
     }),
   },
 }))
@@ -91,6 +101,20 @@ vi.mock('@/services/preferences', () => ({
 }))
 
 vi.mock('@/lib/transport', () => ({ invoke: mocks.invokeMock }))
+
+vi.mock('@/services/chat', () => ({
+  useCreateSession: () => ({ mutateAsync: mocks.createSession }),
+  useSendMessage: () => ({ mutate: mocks.sendMessage }),
+}))
+
+vi.mock('@/services/mcp', () => ({
+  resolveMcpConfigForSend: () =>
+    Promise.resolve({ mcpConfig: undefined, enabledServers: [] }),
+}))
+
+vi.mock('@/lib/magic-prompt-session', () => ({
+  openMagicPromptInTerminal: () => Promise.resolve(null),
+}))
 
 const inlineComments = [
   {
@@ -140,6 +164,11 @@ describe('ReviewCommentsDialog', () => {
     vi.clearAllMocks()
     mocks.resetReviewCommentsModalOpen()
     mocks.setReviewCommentsMode('yolo')
+    mocks.activeWorktreePath = '/repo/worktree'
+    let sessionCount = 0
+    mocks.createSession.mockImplementation(() =>
+      Promise.resolve({ id: `session-${++sessionCount}` })
+    )
     mocks.invokeMock.mockImplementation(
       (command: string, _args: Record<string, unknown>) => {
         if (command === 'get_pr_review_comments') {
@@ -317,6 +346,48 @@ describe('ReviewCommentsDialog', () => {
       })
     } finally {
       window.removeEventListener('magic-command', magicCommand)
+    }
+  })
+
+  it('starts sessions in the background from the worktree list without opening the worktree', async () => {
+    const user = userEvent.setup()
+    const magicCommand = vi.fn()
+    const openSessionModal = vi.fn()
+    window.addEventListener('magic-command', magicCommand)
+    window.addEventListener('open-session-modal', openSessionModal)
+    mocks.activeWorktreePath = null
+    mocks.setReviewCommentsMode('plan')
+
+    try {
+      render(<ReviewCommentsDialog />)
+      await screen.findByRole('button', { name: /send to chat/i })
+
+      await user.keyboard('{Meta>}{Enter}{/Meta}')
+
+      await waitFor(() => {
+        expect(mocks.sendMessage).toHaveBeenCalledTimes(2)
+      })
+      expect(mocks.createSession).toHaveBeenCalledTimes(2)
+      expect(mocks.createSession).toHaveBeenCalledWith({
+        worktreeId: 'wt-1',
+        worktreePath: '/repo/worktree',
+      })
+      const sends = mocks.sendMessage.mock.calls.map(call => call[0])
+      expect(sends.map(send => send.sessionId)).toEqual([
+        'session-1',
+        'session-2',
+      ])
+      expect(sends[0]).toMatchObject({
+        worktreeId: 'wt-1',
+        executionMode: 'plan',
+      })
+      expect(sends[0].message).toContain('Please fix this')
+      expect(sends[1].message).toContain('Second comment body')
+      expect(openSessionModal).not.toHaveBeenCalled()
+      expect(magicCommand).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener('magic-command', magicCommand)
+      window.removeEventListener('open-session-modal', openSessionModal)
     }
   })
 

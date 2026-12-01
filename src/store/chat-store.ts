@@ -541,18 +541,10 @@ interface ChatUIState {
   // Pending magic command to execute when ChatWindow mounts (from canvas navigation)
   pendingMagicCommand: {
     command: string
-    prompt?: string
-    prompts?: string[]
-    executionMode?: ExecutionMode
-    override?: { backend: CliBackend; model: string }
   } | null
   setPendingMagicCommand: (
     cmd: {
       command: string
-      prompt?: string
-      prompts?: string[]
-      executionMode?: ExecutionMode
-      override?: { backend: CliBackend; model: string }
     } | null
   ) => void
 
