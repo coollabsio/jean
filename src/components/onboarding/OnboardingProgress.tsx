@@ -1,54 +1,44 @@
+import { ChevronRight } from '@/components/icons/reicon'
 import { cn } from '@/lib/utils'
 
 interface OnboardingProgressProps {
   labels: readonly string[]
-  /** Index of the active segment. */
+  /** Index of the active step. */
   current: number
 }
 
-/** Thin segmented bar with labels at the top of the onboarding dialog. */
+/** Compact step breadcrumb shown in the onboarding dialog header. */
 export function OnboardingProgress({
   labels,
   current,
 }: OnboardingProgressProps) {
   return (
-    <ol
-      className="grid gap-2"
-      style={{
-        gridTemplateColumns: `repeat(${labels.length}, minmax(0, 1fr))`,
-      }}
-    >
-      {labels.map((label, index) => {
-        const state =
-          index < current ? 'done' : index === current ? 'active' : 'pending'
-        return (
-          <li
-            key={label}
-            aria-current={state === 'active' ? 'step' : undefined}
-            className="space-y-1.5"
-          >
-            <div
-              className={cn(
-                'h-1 rounded-full transition-colors duration-300 motion-reduce:transition-none',
-                state === 'active' && 'bg-primary',
-                state === 'done' && 'bg-primary/60',
-                state === 'pending' && 'bg-muted'
-              )}
+    <ol className="flex shrink-0 items-center gap-1 text-xs">
+      {labels.map((label, index) => (
+        <li
+          key={label}
+          aria-current={index === current ? 'step' : undefined}
+          className="flex items-center gap-1"
+        >
+          {index > 0 && (
+            <ChevronRight
+              aria-hidden
+              className="size-3 text-muted-foreground/50"
             />
-            <span
-              className={cn(
-                'block text-2xs',
-                state === 'pending'
-                  ? 'text-muted-foreground/70'
-                  : 'text-muted-foreground',
-                state === 'active' && 'font-medium text-foreground'
-              )}
-            >
-              {label}
-            </span>
-          </li>
-        )
-      })}
+          )}
+          <span
+            className={cn(
+              index === current
+                ? 'font-medium text-foreground'
+                : index < current
+                  ? 'text-muted-foreground'
+                  : 'text-muted-foreground/60'
+            )}
+          >
+            {label}
+          </span>
+        </li>
+      ))}
     </ol>
   )
 }

@@ -1,5 +1,5 @@
-import { Button } from '@/components/ui/button'
 import { FolderPlus, Sparkles } from '@/components/icons/reicon'
+import { ActionRow } from './ActionRow'
 import { cliLabel, type CliType } from './cli-setup-flows'
 
 interface SuccessStepProps {
@@ -16,26 +16,27 @@ export function SuccessStep({
   onTour,
 }: SuccessStepProps) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {readyClis.length > 0 && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Ready: {readyClis.map(cliLabel).join(', ')}
         </p>
       )}
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Button className="flex-1" onClick={onAddProject} disabled={busy}>
-          <FolderPlus className="mr-2 size-4" />
-          Add a project
-        </Button>
-        <Button
-          className="flex-1"
-          variant="outline"
+      <div className="space-y-0.5">
+        <ActionRow
+          icon={FolderPlus}
+          title="Add a project"
+          hint="Open a git repository"
+          onClick={onAddProject}
+          disabled={busy}
+        />
+        <ActionRow
+          icon={Sparkles}
+          title="Take the tour"
+          hint="See the main features"
           onClick={onTour}
           disabled={busy}
-        >
-          <Sparkles className="mr-2 size-4" />
-          Take the tour
-        </Button>
+        />
       </div>
     </div>
   )
