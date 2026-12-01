@@ -749,6 +749,13 @@ html:not([data-mod-held]) [data-mod-hint] {
   display: none !important;
 }
 
+/* Mod+1-9 switches terminal tabs only while a terminal has focus. Elsewhere
+   the same keys open Inbox rows or session tabs, so hide the terminal hints. */
+[data-terminal-tabs]:not(:has([data-terminal-emulator]:focus-within))
+  [data-terminal-tab-hint] {
+  display: none !important;
+}
+
 /* Send button while ⌘/Ctrl is held: Mod+Enter sends in the background. */
 .send-background-label {
   display: none;

@@ -504,7 +504,7 @@ export function TerminalView({
 
   return (
     <>
-      <div className="flex h-full flex-col bg-background">
+      <div data-terminal-tabs className="flex h-full flex-col bg-background">
         {/* Tab bar - fixed height for consistency */}
         <div
           className={cn(
@@ -558,7 +558,11 @@ export function TerminalView({
                   >
                     {terminal.label}
                   </button>
-                  {shortcutLabel && <Kbd modHint>{shortcutLabel}</Kbd>}
+                  {shortcutLabel && (
+                    <Kbd modHint data-terminal-tab-hint>
+                      {shortcutLabel}
+                    </Kbd>
+                  )}
                   {/* Close button: revealed on hover, dimmed on the active tab */}
                   <button
                     type="button"
