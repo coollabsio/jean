@@ -87,6 +87,17 @@ describe('AntigravityPane', () => {
     authData = { authenticated: true }
   })
 
+  it('saves a custom model absent from the CLI list', () => {
+    render(<AntigravityPane />)
+    const input = screen.getByRole('textbox', { name: 'Custom model' })
+    fireEvent.change(input, { target: { value: 'gemini-future' } })
+    fireEvent.blur(input)
+
+    expect(patchMutate).toHaveBeenCalledWith({
+      selected_antigravity_model: 'antigravity/gemini-future',
+    })
+  })
+
   it('shows Jean-managed and system PATH sources', async () => {
     const user = userEvent.setup()
     render(<AntigravityPane />)

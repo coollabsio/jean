@@ -4,7 +4,16 @@ import {
   buildNativeResumeArgs,
   getNativeTerminalResumeLaunch,
   hasLegacyNativeResumeArgs,
+  NATIVE_CLI_YOLO_ARGS,
 } from './native-cli-session'
+
+it('uses Antigravity permission flags for native full access', () => {
+  expect(NATIVE_CLI_YOLO_ARGS.antigravity).toEqual([
+    '--mode',
+    'accept-edits',
+    '--dangerously-skip-permissions',
+  ])
+})
 
 const session = (overrides: Partial<Session>): Session =>
   ({
