@@ -32,6 +32,13 @@ export const useGitHubItemPanelStore = create<GitHubItemPanelState>()(set => ({
   },
 }))
 
+/** Identity of an item; ignores `repo` so a worktree link matches its context. */
+export function githubItemKey(
+  item: Pick<GitHubItemRef, 'type' | 'number' | 'ghsaId'>
+) {
+  return `${item.type}:${item.ghsaId ?? item.number}`
+}
+
 /** Short tab label, e.g. `PR #12`, `Issue #5` or the GHSA id. */
 export function githubItemLabel(
   item: Pick<GitHubItemRef, 'type' | 'number' | 'ghsaId'>,

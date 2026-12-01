@@ -19,8 +19,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -46,6 +44,7 @@ import { useBrowserStore } from '@/store/browser-store'
 import { useProjects, useWorktree } from '@/services/projects'
 import { providerLabels, useProjectGitProvider } from '@/services/git-provider'
 import {
+  githubItemKey,
   githubItemLabel,
   useGitHubItemPanelStore,
   type GitHubItemType,
@@ -136,8 +135,15 @@ export function RightPanel() {
     worktreeId ? state.items[worktreeId] : undefined
   )
   const attachedItems = useAttachedGitHubItems(worktreeId)
+  // Every attached item gets its own tab, plus an opened item that is not attached
+  const githubItems =
+    openedItem &&
+    !attachedItems.some(i => githubItemKey(i) === githubItemKey(openedItem))
+      ? [...attachedItems, openedItem]
+      : attachedItems
   // A worktree with an attached issue/PR always shows it, even if none was opened
-  const githubItem = openedItem ?? attachedItems[0]
+  const githubItem = openedItem ?? githubItems[0]
+  const githubItemSelectedKey = githubItem ? githubItemKey(githubItem) : null
   const { data: gitProviderInfo } = useProjectGitProvider(worktreePath, {
     projectId: worktree?.project_id,
   })
@@ -151,20 +157,19 @@ export function RightPanel() {
     if (t.id === 'terminal') return !isServer
     return true
   })
-  const githubTab = githubItem && {
-    id: 'github' as const,
-    label: githubItemLabel(githubItem, prShort),
-    icon: GITHUB_ITEM_ICONS[githubItem.type],
-  }
-  // The GitHub tab is pinned first and cannot be closed
-  const tabs: PanelTab[] = [
-    ...(githubTab ? [githubTab] : []),
-    ...openTabs.flatMap(id => available.filter(t => t.id === id)),
-  ]
-  const activeTab = tabs.some(t => t.id === tab) ? tab : (tabs[0]?.id ?? null)
+  // GitHub tabs are pinned first and cannot be closed
+  const tabs: PanelTab[] = openTabs.flatMap(id =>
+    available.filter(t => t.id === id)
+  )
+  const hasGitHubTab = githubItems.length > 0
+  const activeTab =
+    (tab === 'github' && hasGitHubTab) || tabs.some(t => t.id === tab)
+      ? tab
+      : hasGitHubTab
+        ? 'github'
+        : (tabs[0]?.id ?? null)
 
   // Show the item each time the panel opens or moves to another worktree
-  const hasGitHubTab = !!githubTab
   const autoSelectedFor = useRef<string | null>(null)
   useEffect(() => {
     if (!hasGitHubTab || !worktreeId) return
@@ -217,31 +222,6 @@ export function RightPanel() {
             <DropdownMenuShortcut>{shortcut}</DropdownMenuShortcut>
           </DropdownMenuItem>
         ))}
-        {attachedItems.length > 0 && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-xs text-muted-foreground">
-              Attached
-            </DropdownMenuLabel>
-            {attachedItems.map(item => {
-              const Icon = GITHUB_ITEM_ICONS[item.type]
-              return (
-                <DropdownMenuItem
-                  key={`${item.type}:${item.ghsaId ?? item.number}`}
-                  onSelect={() =>
-                    worktreeId &&
-                    useGitHubItemPanelStore
-                      .getState()
-                      .openItem(worktreeId, item)
-                  }
-                >
-                  <Icon className="size-4" />
-                  {githubItemLabel(item, prShort)}
-                </DropdownMenuItem>
-              )
-            })}
-          </>
-        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -254,6 +234,32 @@ export function RightPanel() {
           aria-label="Right panel"
           className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto scrollbar-hide"
         >
+          {githubItems.map(item => {
+            const key = githubItemKey(item)
+            const Icon = GITHUB_ITEM_ICONS[item.type]
+            const selected =
+              activeTab === 'github' && key === githubItemSelectedKey
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                data-testid={`right-panel-tab-github-${key}`}
+                onClick={() =>
+                  worktreeId &&
+                  useGitHubItemPanelStore.getState().openItem(worktreeId, item)
+                }
+                className={cn(
+                  'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                  selected && 'bg-muted text-foreground'
+                )}
+              >
+                <Icon className="size-3.5" />
+                {githubItemLabel(item, prShort)}
+              </button>
+            )
+          })}
           {tabs.map(({ id, label, icon: Icon }) => (
             <div
               key={id}
@@ -268,24 +274,19 @@ export function RightPanel() {
                 aria-selected={activeTab === id}
                 data-testid={`right-panel-tab-${id}`}
                 onClick={() => selectTab(id, worktreeId)}
-                className={cn(
-                  'flex h-full items-center gap-1.5 pl-2 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-                  id === 'github' && 'pr-2'
-                )}
+                className="flex h-full items-center gap-1.5 pl-2 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 <Icon className="size-3.5" />
                 {label}
               </button>
-              {id !== 'github' && (
-                <button
-                  type="button"
-                  aria-label={`Close ${label} tab`}
-                  onClick={() => closeTab(id)}
-                  className="ml-0.5 mr-1 flex size-4 items-center justify-center rounded opacity-60 hover:bg-accent-foreground/10 hover:opacity-100 [@media(pointer:fine)]:opacity-0 [@media(pointer:fine)]:group-hover/tab:opacity-60 focus-visible:opacity-100"
-                >
-                  <X className="size-3" />
-                </button>
-              )}
+              <button
+                type="button"
+                aria-label={`Close ${label} tab`}
+                onClick={() => closeTab(id)}
+                className="ml-0.5 mr-1 flex size-4 items-center justify-center rounded opacity-60 hover:bg-accent-foreground/10 hover:opacity-100 [@media(pointer:fine)]:opacity-0 [@media(pointer:fine)]:group-hover/tab:opacity-60 focus-visible:opacity-100"
+              >
+                <X className="size-3" />
+              </button>
             </div>
           ))}
           {!titleBarSlot && addTabMenu}

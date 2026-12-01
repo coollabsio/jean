@@ -8,6 +8,7 @@ import {
 import { useWorktree } from '@/services/projects'
 import { useChatStore } from '@/store/chat-store'
 import {
+  githubItemKey,
   repoFromGitHubUrl,
   type GitHubItemRef,
 } from '@/store/github-item-panel-store'
@@ -34,8 +35,7 @@ export function useAttachedGitHubItems(
     const items: GitHubItemRef[] = []
     const seen = new Set<string>()
     const add = (item: Omit<GitHubItemRef, 'projectPath' | 'projectId'>) => {
-      // The worktree's own link has no repo, so match on type and id only
-      const key = `${item.type}:${item.ghsaId ?? item.number}`
+      const key = githubItemKey(item)
       if (seen.has(key)) return
       seen.add(key)
       items.push({ ...base, ...item })
