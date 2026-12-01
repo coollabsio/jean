@@ -1190,6 +1190,13 @@ fn legacy_execution_mode() -> Option<String> {
 }
 
 impl Session {
+    /// Latest real activity, matching `getSessionActivityTimestamp` in the
+    /// frontend. `None` for a session that was only created.
+    pub fn activity_at(&self) -> Option<u64> {
+        self.last_message_at
+            .or((self.updated_at > self.created_at).then_some(self.updated_at))
+    }
+
     /// Retain the Build policy when switching to Plan, including IPC/MCP callers.
     pub fn set_execution_policy(&mut self, mode: Option<String>) {
         let permission = mode.as_deref().filter(|mode| *mode != "plan").or_else(|| {
@@ -1517,6 +1524,10 @@ pub struct WorktreeIndex {
     /// Prevents re-triggering on app restart
     #[serde(default)]
     pub branch_naming_completed: bool,
+    /// Latest activity of sessions deleted from this worktree. Deleting a
+    /// session must not move the worktree's last activity back in time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deleted_session_activity_at: Option<u64>,
 }
 
 impl Default for WorktreeIndex {
@@ -1535,6 +1546,7 @@ impl Default for WorktreeIndex {
             }],
             version: 1,
             branch_naming_completed: false,
+            deleted_session_activity_at: None,
         }
     }
 }
@@ -1550,6 +1562,7 @@ impl WorktreeIndex {
             sessions: vec![],
             version: 1,
             branch_naming_completed: true,
+            deleted_session_activity_at: None,
         }
     }
 
@@ -1569,6 +1582,7 @@ impl WorktreeIndex {
             }],
             version: 1,
             branch_naming_completed: false,
+            deleted_session_activity_at: None,
         }
     }
 
@@ -1875,6 +1889,10 @@ pub struct WorktreeSessions {
     /// Whether branch naming has been attempted for this worktree
     #[serde(default)]
     pub branch_naming_completed: bool,
+    /// Latest activity of sessions deleted from this worktree. Deleting a
+    /// session must not move the worktree's last activity back in time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deleted_session_activity_at: Option<u64>,
 }
 
 impl Default for WorktreeSessions {
@@ -1888,6 +1906,7 @@ impl Default for WorktreeSessions {
             default_model: None,
             version: 1,
             branch_naming_completed: false,
+            deleted_session_activity_at: None,
         }
     }
 }
@@ -2803,6 +2822,28 @@ impl SessionMetadata {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn session_activity_at_ignores_untouched_sessions() {
+        let mut session = Session::default_session();
+        assert_eq!(session.activity_at(), None);
+        session.updated_at = session.created_at + 5;
+        assert_eq!(session.activity_at(), Some(session.created_at + 5));
+        session.last_message_at = Some(42);
+        assert_eq!(session.activity_at(), Some(42));
+    }
+
+    #[test]
+    fn worktree_index_keeps_deleted_session_activity() {
+        let mut index = WorktreeIndex::new_empty("wt".to_string());
+        assert!(!serde_json::to_string(&index)
+            .unwrap()
+            .contains("deleted_session_activity_at"));
+        index.deleted_session_activity_at = Some(42);
+        let json = serde_json::to_string(&index).unwrap();
+        let loaded: WorktreeIndex = serde_json::from_str(&json).unwrap();
+        assert_eq!(loaded.deleted_session_activity_at, Some(42));
+    }
 
     fn run_state_fixture(status: RunStatus) -> SessionMetadata {
         let mut metadata = SessionMetadata::new(

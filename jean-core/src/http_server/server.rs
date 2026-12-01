@@ -807,6 +807,7 @@ async fn init_handler(Query(params): Query<WsAuth>, State(state): State<AppState
                                     default_model: None,
                                     version: 2,
                                     branch_naming_completed: false,
+                                    deleted_session_activity_at: None,
                                 });
                                 (worktree_id, sessions)
                             }

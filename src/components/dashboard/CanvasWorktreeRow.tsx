@@ -164,6 +164,7 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
   defaultBranch,
   openPRs,
   cards,
+  deletedSessionActivityAt = 0,
   compact = false,
   isSelected,
   rowIndex = 0,
@@ -179,6 +180,8 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
   defaultBranch: string
   openPRs?: { number: number; headRefName: string }[]
   cards?: SessionCardData[]
+  /** Latest activity of deleted sessions; keeps the row age after a delete */
+  deletedSessionActivityAt?: number
   /** Mobile layout: taller rows, label dots, no branch or chips. */
   compact?: boolean
   isSelected?: boolean
@@ -314,7 +317,10 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
     return result
   }, [cards])
 
-  const latestActivityAt = sessionMetrics?.latestActivityAt ?? 0
+  const latestActivityAt = Math.max(
+    sessionMetrics?.latestActivityAt ?? 0,
+    deletedSessionActivityAt
+  )
   const lastActivityDate =
     latestActivityAt > 0
       ? new Date(toMilliseconds(latestActivityAt)).toISOString()

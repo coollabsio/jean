@@ -523,6 +523,8 @@ export interface WorktreeSessions {
   version: number
   /** Whether branch naming has been attempted for this worktree */
   branch_naming_completed?: boolean
+  /** Latest activity of deleted sessions, so deleting one keeps the worktree's last activity */
+  deleted_session_activity_at?: number
 }
 
 /**

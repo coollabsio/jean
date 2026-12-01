@@ -1032,6 +1032,7 @@ pub fn load_sessions(
         default_model: None,
         version: index.version,
         branch_naming_completed: index.branch_naming_completed,
+        deleted_session_activity_at: index.deleted_session_activity_at,
     })
 }
 
@@ -1168,6 +1169,7 @@ where
         default_model: None,
         version: index.version,
         branch_naming_completed: index.branch_naming_completed,
+        deleted_session_activity_at: index.deleted_session_activity_at,
     };
 
     // Apply mutation
@@ -1176,6 +1178,7 @@ where
     // Save changes back to index while still holding the same lock.
     index.active_session_id = sessions.active_session_id.clone();
     index.branch_naming_completed = sessions.branch_naming_completed;
+    index.deleted_session_activity_at = sessions.deleted_session_activity_at;
 
     // Update index entries and track which sessions need metadata updates
     let mut session_ids_in_use: std::collections::HashSet<String> =
@@ -1698,6 +1701,7 @@ mod tests {
             sessions: vec![moved_entry.clone(), remaining_entry.clone()],
             version: 1,
             branch_naming_completed: true,
+            deleted_session_activity_at: None,
         };
         let target_existing = SessionIndexEntry {
             id: "target-existing".to_string(),
@@ -1713,6 +1717,7 @@ mod tests {
             sessions: vec![target_existing],
             version: 1,
             branch_naming_completed: true,
+            deleted_session_activity_at: None,
         };
         let mut metadata = SessionMetadata::new(
             moved_entry.id.clone(),
@@ -1756,6 +1761,7 @@ mod tests {
             sessions: vec![entry.clone()],
             version: 1,
             branch_naming_completed: true,
+            deleted_session_activity_at: None,
         };
         let target = WorktreeIndex {
             worktree_id: "target".to_string(),
@@ -1763,6 +1769,7 @@ mod tests {
             sessions: vec![entry],
             version: 1,
             branch_naming_completed: true,
+            deleted_session_activity_at: None,
         };
         let metadata = SessionMetadata::new(
             "session-1".to_string(),

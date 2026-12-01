@@ -255,6 +255,7 @@ const WORKTREE_SORT_OPTIONS: { value: WorktreeSortMode; label: string }[] = [
 interface WorktreeSection {
   worktree: Worktree
   cards: SessionCardData[]
+  deletedSessionActivityAt?: number
   isPending?: boolean
 }
 
@@ -700,6 +701,7 @@ export function ProjectCanvasView({
       {
         sessions: Session[]
         activeSessionId: string | null
+        deletedSessionActivityAt: number
         isLoading: boolean
       }
     >()
@@ -709,6 +711,8 @@ export function ProjectCanvasView({
         map.set(worktreeId, {
           sessions: query.data?.sessions ?? [],
           activeSessionId: query.data?.active_session_id ?? null,
+          deletedSessionActivityAt:
+            query.data?.deleted_session_activity_at ?? 0,
           isLoading: query.isLoading,
         })
       }
@@ -892,9 +896,11 @@ export function ProjectCanvasView({
 
       // Re-order by status group so flat array matches visual group order
       const grouped = flattenGroups(groupCardsByStatus(cards))
+      const deletedSessionActivityAt =
+        sessionData?.deletedSessionActivityAt ?? 0
       const latestActivityAt = getWorktreeLastActivity(
         filteredSessions,
-        worktree.created_at,
+        Math.max(worktree.created_at, deletedSessionActivityAt),
         storeState.sendingSessionIds
       )
 
@@ -908,6 +914,7 @@ export function ProjectCanvasView({
         readySections.push({
           worktree,
           cards: stableSectionCards(worktree.id, grouped),
+          deletedSessionActivityAt,
         })
       }
     }
@@ -3318,6 +3325,9 @@ export function ProjectCanvasView({
                             defaultBranch={project.default_branch}
                             openPRs={openPRs}
                             cards={section.cards}
+                            deletedSessionActivityAt={
+                              section.deletedSessionActivityAt
+                            }
                             compact={isMobile}
                             isSelected={selectedIndex === currentIndex}
                             rowIndex={currentIndex}
