@@ -16,6 +16,7 @@ import { useUIStore } from '@/store/ui-store'
 import {
   disposeTerminal,
   disposePanelWorktreeTerminals,
+  hasInstance,
 } from '@/lib/terminal-instances'
 import {
   AlertDialog,
@@ -56,6 +57,7 @@ const TerminalTabContent = memo(function TerminalTabContent({
   isActive,
   isCollapsed = false,
   isWorktreeActive = true,
+  focusExistingOnMount = true,
 }: {
   terminal: TerminalInstance
   worktreeId: string
@@ -63,6 +65,9 @@ const TerminalTabContent = memo(function TerminalTabContent({
   isActive: boolean
   isCollapsed?: boolean
   isWorktreeActive?: boolean
+  /** False: a remount that re-attaches an existing terminal (e.g. a worktree
+   * or project switch) does not take focus from the main view. */
+  focusExistingOnMount?: boolean
 }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -86,6 +91,8 @@ const TerminalTabContent = memo(function TerminalTabContent({
   })
   const initialized = useRef(false)
   const canAttach = isActive && !isCollapsed && isWorktreeActive
+  const [isNewTerminal] = useState(() => !hasInstance(terminal.id))
+  const isMounted = useRef(false)
 
   useEffect(() => {
     if (containerRef.current && !initialized.current && canAttach) {
@@ -118,16 +125,27 @@ const TerminalTabContent = memo(function TerminalTabContent({
     }
   }, [fit, canAttach])
 
-  // Fit and focus when becoming active, expanding from collapsed, or worktree becomes visible
+  // Fit when attached. Focus on user actions (new terminal, tab switch,
+  // expand), but not when a mount only re-attaches an existing terminal.
   useEffect(() => {
     if (canAttach && initialized.current) {
+      const shouldFocus =
+        isMounted.current || isNewTerminal || focusExistingOnMount
       // Use requestAnimationFrame to ensure container has proper dimensions after expanding
       requestAnimationFrame(() => {
         fit()
-        focus()
+        if (shouldFocus) focus()
       })
     }
-  }, [canAttach, fit, focus])
+  }, [canAttach, fit, focus, isNewTerminal, focusExistingOnMount])
+
+  // Declared after the focus effect so its mount run still sees false.
+  useEffect(() => {
+    isMounted.current = true
+    return () => {
+      isMounted.current = false
+    }
+  }, [])
 
   // Soft keyboard open/close changes our padding → re-fit the emulator.
   useEffect(() => {
@@ -628,6 +646,7 @@ export function TerminalView({
               worktreePath={worktreePath}
               isActive={terminal.id === activeTerminalId}
               isWorktreeActive={isWorktreeActive}
+              focusExistingOnMount={false}
             />
           ))}
         </div>

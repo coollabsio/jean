@@ -5,13 +5,15 @@ import { useUIStore } from '@/store/ui-store'
 import { invoke } from '@/lib/transport'
 import { SingleTerminalView, TerminalView } from './TerminalView'
 
-const { mockInvoke, initTerminal, fit, focus, isNativeApp } = vi.hoisted(() => ({
-  mockInvoke: vi.fn(),
-  initTerminal: vi.fn().mockResolvedValue(undefined),
-  fit: vi.fn(),
-  focus: vi.fn(),
-  isNativeApp: vi.fn(() => false),
-}))
+const { mockInvoke, initTerminal, fit, focus, isNativeApp, hasInstance } =
+  vi.hoisted(() => ({
+    hasInstance: vi.fn((_id: string) => false),
+    mockInvoke: vi.fn(),
+    initTerminal: vi.fn().mockResolvedValue(undefined),
+    fit: vi.fn(),
+    focus: vi.fn(),
+    isNativeApp: vi.fn(() => false),
+  }))
 
 vi.mock('@/lib/transport', () => ({
   invoke: mockInvoke,
@@ -42,6 +44,7 @@ vi.mock('@/lib/terminal-instances', () => ({
   disposePanelWorktreeTerminals: vi.fn(),
   writeTerminalInput: vi.fn(),
   focusTerminal: vi.fn(),
+  hasInstance: (id: string) => hasInstance(id),
 }))
 
 class ResizeObserverMock {
@@ -487,5 +490,75 @@ describe('TerminalView tab middle-click', () => {
     })
     const remaining = useTerminalStore.getState().terminals['worktree-1'] ?? []
     expect(remaining.some(t => t.id === 'terminal-1')).toBe(true)
+  })
+})
+
+describe('TerminalView focus on mount', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    hasInstance.mockReturnValue(false)
+    mockInvoke.mockResolvedValue(undefined)
+    setupBrowserMocks()
+    useUIStore.setState({ uiStateInitialized: true })
+    useTerminalStore.setState({
+      terminals: {
+        'worktree-1': [
+          {
+            id: 'terminal-1',
+            worktreeId: 'worktree-1',
+            command: 'bash',
+            commandArgs: [],
+            label: 'Terminal 1',
+            kind: 'panel',
+          },
+          {
+            id: 'terminal-2',
+            worktreeId: 'worktree-1',
+            command: 'bash',
+            commandArgs: [],
+            label: 'Terminal 2',
+            kind: 'panel',
+          },
+        ],
+      },
+      activeTerminalIds: { 'worktree-1': 'terminal-1' },
+      runningTerminals: new Set(),
+      failedTerminals: new Set(),
+      terminalVisible: true,
+      terminalPanelOpen: { 'worktree-1': true },
+      modalTerminalOpen: {},
+    })
+  })
+
+  const renderView = () =>
+    render(
+      <TerminalView worktreeId="worktree-1" worktreePath="/tmp/worktree-1" />
+    )
+
+  it('focuses a new terminal on mount', async () => {
+    renderView()
+
+    await waitFor(() => expect(fit).toHaveBeenCalled())
+    expect(focus).toHaveBeenCalled()
+  })
+
+  it('regression: does not steal focus when a worktree switch re-attaches an existing terminal', async () => {
+    hasInstance.mockReturnValue(true)
+    renderView()
+
+    await waitFor(() => expect(fit).toHaveBeenCalled())
+    expect(focus).not.toHaveBeenCalled()
+  })
+
+  it('focuses an existing terminal when the user switches tabs', async () => {
+    hasInstance.mockReturnValue(true)
+    renderView()
+    await waitFor(() => expect(fit).toHaveBeenCalled())
+
+    act(() => {
+      useTerminalStore.getState().setActiveTerminal('worktree-1', 'terminal-2')
+    })
+
+    await waitFor(() => expect(focus).toHaveBeenCalled())
   })
 })
