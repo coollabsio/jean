@@ -2,6 +2,9 @@ import type { ExternalToast } from 'sonner'
 import { toast } from 'sonner'
 import { useChatStore } from '@/store/chat-store'
 import { toastActionLabel } from '@/lib/toast-action-label'
+import { queryClient } from '@/lib/query-client'
+import { chatQueryKeys } from '@/services/chat'
+import type { WorktreeSessions } from '@/types/chat'
 
 export interface CloseSessionTarget {
   worktreeId: string
@@ -30,11 +33,24 @@ export function isSessionBusyForClose(sessionId: string): boolean {
   )
 }
 
+/**
+ * The store can keep a stale active session ID for a worktree that has no
+ * sessions now. Only a session in the cached session list can be closed.
+ */
+function isListedSession(worktreeId: string, sessionId: string): boolean {
+  return queryClient
+    .getQueriesData<WorktreeSessions>({
+      queryKey: chatQueryKeys.sessions(worktreeId),
+    })
+    .some(([, data]) => data?.sessions?.some(s => s.id === sessionId))
+}
+
 function completeTarget(
   target: Partial<CloseSessionTarget> | null | undefined
 ): CloseSessionTarget | null {
   const { worktreeId, worktreePath, sessionId } = target ?? {}
   if (!worktreeId || !worktreePath || !sessionId) return null
+  if (!isListedSession(worktreeId, sessionId)) return null
   return { worktreeId, worktreePath, sessionId }
 }
 

@@ -10,6 +10,8 @@ import {
 } from '@/test/test-utils'
 import { MagicModal } from './MagicModal'
 import type { CliBackend } from '@/types/preferences'
+import { queryClient } from '@/lib/query-client'
+import { chatQueryKeys } from '@/services/chat'
 
 const mocks = vi.hoisted(() => {
   const worktree = {
@@ -1059,6 +1061,12 @@ describe('MagicModal commit and close session', () => {
     mocks.activeSessionIds = { 'wt-1': 's-1' }
     mocks.selectedWorktreeId = 'wt-1'
     mocks.worktree.pr_number = null
+    queryClient.setQueryData(chatQueryKeys.sessions('wt-1'), {
+      worktree_id: 'wt-1',
+      sessions: [{ id: 's-1' }],
+      active_session_id: 's-1',
+      version: 1,
+    })
     mocks.startCommitJob.mockImplementation(
       async (
         _params: unknown,
@@ -1074,6 +1082,7 @@ describe('MagicModal commit and close session', () => {
   afterEach(() => {
     mocks.activeWorktreePath = null
     mocks.activeSessionIds = {}
+    queryClient.clear()
   })
 
   it('Shift+C commits, then closes the session on screen', async () => {
