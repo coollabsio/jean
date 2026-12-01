@@ -6,7 +6,7 @@
 
 ## Overview
 
-This repository is a template with sensible defaults for building Tauri React apps.
+Jean is a Tauri v2 + React desktop app (with web access and mobile views) for running AI coding agents (Claude, Codex, Cursor, OpenCode, Pi, and others) in parallel, each in its own git worktree. Shared Rust logic lives in `jean-core/`; the Tauri shell is `src-tauri/`.
 
 ## Core Rules
 
@@ -23,23 +23,17 @@ If you need to check some codex app-server related things, use "codex app-server
 
 ### Development Practices
 
-**CRITICAL:** Follow these strictly:
+1. **Follow Established Patterns**: Use patterns from this file and `docs/developer`
+2. **Test Coverage**: Write tests for business logic
+3. **Quality Gates**: Run `bun run check:all` after significant changes
+4. **Dev Server**: You may start the dev server (`bun run tauri dev`) when needed
+5. **No Unsolicited Commits**: Only when explicitly requested
+6. **Documentation**: Update relevant `docs/developer/` files for new patterns
+7. **Removing files**: Use `rm -f`
 
-1. **Read Before Editing**: Always read files first to understand context
-2. **Follow Established Patterns**: Use patterns from this file and `docs/developer`
-3. **Senior Architect Mindset**: Consider performance, maintainability, testability
-4. **Batch Operations**: Use multiple tool calls in single responses
-5. **Match Code Style**: Follow existing formatting and patterns
-6. **Test Coverage**: Write comprehensive tests for business logic
-7. **Quality Gates**: Run `bun run check:all` after significant changes
-8. **Dev Server**: You may start the dev server (`bun run tauri dev`) when needed
-9. **No Unsolicited Commits**: Only when explicitly requested
-10. **Documentation**: Update relevant `docs/developer/` files for new patterns
-11. **Removing files**: Always use `rm -f`
+Use Tauri v2 docs only (the app is on Tauri 2). Use inline format args in Rust: `format!("{variable}")`
 
-**CRITICAL:** Use Tauri v2 docs only. Always use modern Rust formatting: `format!("{variable}")`
-
-## Architecture Patterns (CRITICAL)
+## Architecture Patterns
 
 ### State Management Onion
 
@@ -49,7 +43,7 @@ useState (component) → Zustand (global UI) → TanStack Query (persistent data
 
 **Decision**: Is data needed across components? → Does it persist between sessions?
 
-### Performance Pattern (CRITICAL)
+### Performance Pattern
 
 ```typescript
 // ✅ GOOD: Use getState() to avoid render cascades
@@ -96,7 +90,7 @@ const handleAction = useCallback(() => {
 - Used for: Data passed between frontend and Tauri commands (e.g., `IssueContext`, `PullRequestContext`)
 - Add `#[serde(rename_all = "camelCase")]` to Rust struct
 - TypeScript uses standard camelCase (e.g., `headRefName`, `baseRefName`)
-- See `src-tauri/src/projects/github_issues.rs` for examples
+- See `jean-core/src/projects/github_issues.rs` for examples
 
 **Common error:** `invalid args for command: missing field 'field_name'`
 
@@ -108,7 +102,7 @@ const handleAction = useCallback(() => {
 Session-specific UI state (e.g., answered questions, fixed review findings) must be persisted via the existing Tauri backend system, not Zustand middleware:
 
 1. **Add fields to** `src/types/ui-state.ts` (TypeScript interface, use `snake_case`)
-2. **Add fields to** `src-tauri/src/lib.rs` (Rust `UIState` struct with `#[serde(default)]`)
+2. **Add fields to** `jean-core/src/lib.rs` (Rust `UIState` struct with `#[serde(default)]`)
 3. **Update** `src/hooks/useUIStatePersistence.ts`:
    - Extract state in `getCurrentUIState()` (map camelCase store → snake_case UIState, convert Sets to arrays)
    - Restore state in initialization effect (map snake_case UIState → camelCase store, convert arrays back to Sets)
@@ -190,7 +184,7 @@ To diagnose unnecessary re-renders, temporarily install [why-did-you-render](htt
 
 #### PI CLI JSON Output Format
 
-**Read this before changing PI chat parsing** (`src-tauri/src/chat/pi.rs`).
+**Read this before changing PI chat parsing** (`jean-core/src/chat/pi.rs`).
 
 Interactive Jean chat runs PI through Jean's detached PI RPC host on Unix/macOS:
 Jean launches itself with `--jean-pi-rpc-host`; that host owns a `pi --mode rpc`
@@ -286,9 +280,9 @@ When `claude_auto_steer_enabled` is on (Unix only, CLI must list `--replay-user-
 **Usage in this codebase:**
 
 - Context summarization: `execute_summarization_claude()` uses `--json-schema` to get `{summary, slug}`
-  - Schema constant: `CONTEXT_SUMMARY_SCHEMA` in `src-tauri/src/chat/commands.rs`
+  - Schema constant: `CONTEXT_SUMMARY_SCHEMA` in `jean-core/src/chat/commands.rs`
 - PR content generation: `generate_pr_content()` uses `--json-schema` to get `{title, body}`
-  - Schema constant: `PR_CONTENT_SCHEMA` in `src-tauri/src/projects/commands.rs`
+  - Schema constant: `PR_CONTENT_SCHEMA` in `jean-core/src/projects/commands.rs`
   - Tauri command: `create_pr_with_ai_content` - creates PR with AI-generated title/body
 
 #### Background Operations with Toast Notifications
@@ -417,7 +411,7 @@ Keyboard-only affordances are native-desktop only by default:
 
 #### Image Processing on Paste/Drop
 
-Images pasted or dropped into chat are processed before saving (`process_image()` in `src-tauri/src/chat/commands.rs`):
+Images pasted or dropped into chat are processed before saving (`process_image()` in `jean-core/src/chat/commands.rs`):
 
 - **Resize**: Max 1568px on longest side (Claude's internal limit — anything larger gets downscaled by Claude anyway, wasting bandwidth). Images below 200px on any edge may degrade Claude's vision performance.
 - **Compress**: Opaque PNGs → JPEG at 85% quality (typically 5-10x smaller). PNGs with transparency stay PNG.
@@ -428,11 +422,12 @@ Images pasted or dropped into chat are processed before saving (`process_image()
 
 #### Adding a New Claude Model
 
-Three files need updating when adding a new model option:
+Two files need updating when adding a new model option:
 
 1. **`src/types/preferences.ts`** — Add to `ClaudeModel` type union and `modelOptions` array (full labels like "Claude Fable 5.2" or "Claude Sonnet 4.6"). Current first-party Claude Code model IDs use API-style names such as `claude-fable-5-2`, `claude-opus-4-8[1m]`, and `claude-sonnet-4-6[1m]`; legacy/provider aliases may still use `opus`, `sonnet`, or `haiku`.
-2. **`src/store/chat-store.ts`** — Add to duplicated `ClaudeModel` type union (line ~27)
-3. **`src/components/chat/ChatToolbar.tsx`** — Add to `MODEL_OPTIONS` array (short labels like "Sonnet 4.6")
+2. **`src/components/chat/toolbar/toolbar-options.ts`** — Add to `MODEL_OPTIONS` array (short labels like "Sonnet 4.6")
+
+`src/store/chat-store.ts` re-exports `ClaudeModel` from `src/types/preferences.ts`; no change needed there.
 
 No Rust changes needed — model is stored as `String` in `AppPreferences` and passed directly to `--model` CLI flag.
 
@@ -451,7 +446,7 @@ When adding a backend like Claude, Codex, OpenCode, Cursor, Pi, Command Code, or
 
 **Backend identity and preferences:**
 
-- [ ] Add backend enum/type in Rust (`src-tauri/src/chat/types.rs`) and TypeScript (`src/types/chat.ts`, `src/types/preferences.ts`)
+- [ ] Add backend enum/type in Rust (`jean-core/src/chat/types.rs`) and TypeScript (`src/types/chat.ts`, `src/types/preferences.ts`)
 - [ ] Add backend label/icon/model options (`src/components/ui/backend-label.tsx`, `src/components/icons/`, `ChatToolbar.tsx`)
 - [ ] Add persisted preferences for default backend, selected model, reasoning/effort, source (`jean` vs `path`) when applicable
 - [ ] Add project-level `default_backend` support and build/yolo backend/model/effort overrides
@@ -459,7 +454,7 @@ When adding a backend like Claude, Codex, OpenCode, Cursor, Pi, Command Code, or
 
 **Install, status, auth, and login:**
 
-- [ ] Add CLI module (`src-tauri/src/<backend>_cli/`) with config/status/auth/install/update commands as needed
+- [ ] Add CLI module (`jean-core/src/<backend>_cli/`) with config/status/auth/install/update commands as needed
 - [ ] Avoid binary-name ambiguity; support canonical binary and documented aliases when applicable (e.g. `cmd`, `command-code`)
 - [ ] For npm-distributed CLIs, decide PATH-only vs Jean-managed npm install/update/uninstall before adding Settings controls
 - [ ] Detect whether backend is installed before checking auth
@@ -471,18 +466,18 @@ When adding a backend like Claude, Codex, OpenCode, Cursor, Pi, Command Code, or
 - [ ] Re-fetch auth status after login/relogin
 - [ ] Include backend auth readiness in onboarding; do not mark backend ready unless installed and authenticated
 - [ ] Support both Jean-managed binary and system PATH binary login flows
-- [ ] Register every status/auth/login command in both `src-tauri/src/lib.rs` and `src-tauri/src/http_server/dispatch.rs`
+- [ ] Register every status/auth/login command in both `src-tauri/src/lib.rs` and `jean-core/src/http_server/dispatch.rs`
 - [ ] Add tests/mocks for authenticated, unauthenticated, not installed, login failure, and `jean` vs `path` source
 
 **Main chat execution:**
 
-- [ ] Create execution module (`src-tauri/src/chat/<backend>.rs`) and export it from `chat/mod.rs`
+- [ ] Create execution module (`jean-core/src/chat/<backend>.rs`) and export it from `chat/mod.rs`
 - [ ] Return the common response shape: content, backend resume id, tool calls, content blocks, cancelled flag, usage, and error state if needed
-- [ ] Route backend in `src-tauri/src/chat/commands.rs` send-message match
+- [ ] Route backend in `jean-core/src/chat/commands.rs` send-message match
 - [ ] Store backend resume id on Rust/TS `Session` and persist/restore it
 - [ ] Map backend streaming to common events: `chat:chunk`, `chat:tool-use`, `chat:tool-result`, `chat:tool-block`, `chat:thinking`, `chat:done`, `chat:error`, `chat:cancelled`
 - [ ] Preserve ordered `ContentBlock[]`, normalize tool call IDs/names, and attach outputs to matching tool calls
-- [ ] Add cancellation support in `src-tauri/src/chat/registry.rs` (process kill, interrupt request, or cancel flag)
+- [ ] Add cancellation support in `jean-core/src/chat/registry.rs` (process kill, interrupt request, or cancel flag)
 - [ ] Update run logs, incomplete-run recovery, synthetic plan injection, and session resume behavior
 
 **System prompts, modes, and context:**
@@ -523,9 +518,9 @@ When adding a backend like Claude, Codex, OpenCode, Cursor, Pi, Command Code, or
 
 Projects have an optional `worktrees_dir: Option<String>` field that overrides the default `~/jean` base directory for worktree creation.
 
-- **Rust**: `Project.worktrees_dir` in `src-tauri/src/projects/types.rs`
+- **Rust**: `Project.worktrees_dir` in `jean-core/src/projects/types.rs`
 - **TypeScript**: `Project.worktrees_dir` in `src/types/projects.ts`
-- **Path resolution**: `get_project_worktrees_dir(name, custom_base_dir)` in `src-tauri/src/projects/storage.rs`
+- **Path resolution**: `get_project_worktrees_dir(name, custom_base_dir)` in `jean-core/src/projects/storage.rs`
   - When `Some(dir)` → `<dir>/<project-name>/<worktree-name>`
   - When `None` → `~/jean/<project-name>/<worktree-name>`
   - The `<project-name>` subdirectory is always appended to prevent collisions when multiple projects share the same custom base dir
@@ -539,7 +534,7 @@ Projects have an optional `worktrees_dir: Option<String>` field that overrides t
 **Two places to register every command:**
 
 1. **`src-tauri/src/lib.rs`** — `tauri::generate_handler![...]` (native Tauri IPC)
-2. **`src-tauri/src/http_server/dispatch.rs`** — `dispatch_command()` match arms (WebSocket transport)
+2. **`jean-core/src/http_server/dispatch.rs`** — `dispatch_command()` match arms (WebSocket transport)
 
 **Dispatch pattern:**
 
