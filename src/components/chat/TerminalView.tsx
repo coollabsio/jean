@@ -533,7 +533,9 @@ export function TerminalView({
           <div
             role="tablist"
             aria-label="Terminals"
-            className="flex min-w-0 items-center overflow-x-auto"
+            // Hidden scrollbars: the ⌘ hints make tabs larger while the key
+            // is held, which would otherwise flash scrollbars.
+            className="flex min-w-0 items-center overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {terminals.map((terminal, index) => {
               const isActive = terminal.id === activeTerminalId
