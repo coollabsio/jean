@@ -122,7 +122,7 @@ export function SecurityAlertsTab({
       : advisoryKey(item.advisory.ghsaId)
   }, [])
 
-  const multi = useMultiSelect(selectableItems, getKey)
+  const multi = useMultiSelect(selectableItems, getKey, selectedIndex)
   const matchesByKey = useMemo(() => {
     const map = new Map<string, ContextLinkMatch[]>()
     if (!getContextMatches) return map
@@ -150,7 +150,7 @@ export function SecurityAlertsTab({
   const hasItems = alerts.length > 0 || filteredAdvisories.length > 0
 
   return (
-    <div className="flex flex-col flex-1 min-h-0">
+    <div className="flex flex-col flex-1 min-h-0" onKeyDown={multi.onKeyDown}>
       <ListToolbar
         searchInputRef={searchInputRef}
         searchQuery={searchQuery}

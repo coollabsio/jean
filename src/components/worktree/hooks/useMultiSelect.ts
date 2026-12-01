@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+} from 'react'
 
 /**
  * Multi-select state for New Session list tabs.
@@ -6,7 +12,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
  */
 export function useMultiSelect<T, K extends string | number>(
   items: T[],
-  getKey: (item: T) => K
+  getKey: (item: T) => K,
+  /** Highlighted row; Shift+Space toggles its checkbox */
+  activeIndex?: number
 ) {
   const [checkedKeys, setCheckedKeys] = useState<Set<K>>(() => new Set())
 
@@ -61,14 +69,33 @@ export function useMultiSelect<T, K extends string | number>(
     [visibleKeys]
   )
 
+  // Shift+Space toggles the highlighted row, also from the search field
+  // where plain Space types (same as the # context popover).
+  const onKeyDown = useCallback(
+    (e: KeyboardEvent) => {
+      if (e.key !== ' ' || !e.shiftKey) return
+      if (e.metaKey || e.ctrlKey || e.altKey || e.nativeEvent.isComposing)
+        return
+      const item = activeIndex === undefined ? undefined : items[activeIndex]
+      if (item === undefined) return
+      e.preventDefault()
+      const key = getKey(item)
+      setCheckedKeys(prev => {
+        const next = new Set(prev)
+        if (next.has(key)) next.delete(key)
+        else next.add(key)
+        return next
+      })
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- getKey is expected to be stable
+    [items, activeIndex]
+  )
+
   const clear = useCallback(() => {
     setCheckedKeys(new Set())
   }, [])
 
-  const isChecked = useCallback(
-    (key: K) => checkedKeys.has(key),
-    [checkedKeys]
-  )
+  const isChecked = useCallback((key: K) => checkedKeys.has(key), [checkedKeys])
 
   const selectedItems = useMemo(
     () => items.filter(item => checkedKeys.has(getKey(item))),
@@ -86,5 +113,6 @@ export function useMultiSelect<T, K extends string | number>(
     clear,
     isChecked,
     selectedItems,
+    onKeyDown,
   }
 }

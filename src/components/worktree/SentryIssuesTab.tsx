@@ -49,7 +49,7 @@ export function SentryIssuesTab({
   isBulkInvestigating = false,
   searchInputRef,
 }: SentryIssuesTabProps) {
-  const multi = useMultiSelect(issues, getSentryKey)
+  const multi = useMultiSelect(issues, getSentryKey, selectedIndex)
   const errorMessage = error instanceof Error ? error.message : String(error)
   const idColumnChars = issues.reduce(
     (longest, issue) => Math.max(longest, issue.shortId.length),
@@ -63,7 +63,7 @@ export function SentryIssuesTab({
   }, [onBulkInvestigateIssues, multi])
 
   return (
-    <div className="flex flex-col flex-1 min-h-0">
+    <div className="flex flex-col flex-1 min-h-0" onKeyDown={multi.onKeyDown}>
       <ListToolbar
         searchInputRef={searchInputRef}
         searchQuery={searchQuery}

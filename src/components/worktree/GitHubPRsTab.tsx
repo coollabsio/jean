@@ -104,7 +104,7 @@ export function GitHubPRsTab({
 }: GitHubPRsTabProps) {
   const labels = providerLabels(provider)
   const prPluralLower = `${labels.pullRequest.toLowerCase()}s`
-  const multi = useMultiSelect(prs, getPRKey)
+  const multi = useMultiSelect(prs, getPRKey, selectedIndex)
   const matchesByNumber = useMemo(
     () =>
       new Map(
@@ -140,7 +140,7 @@ export function GitHubPRsTab({
   }
 
   return (
-    <div className="flex flex-col flex-1 min-h-0">
+    <div className="flex flex-col flex-1 min-h-0" onKeyDown={multi.onKeyDown}>
       <ListToolbar
         searchInputRef={searchInputRef}
         searchQuery={searchQuery}

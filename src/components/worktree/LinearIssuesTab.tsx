@@ -60,7 +60,7 @@ export function LinearIssuesTab({
   getContextMatches,
 }: LinearIssuesTabProps) {
   const { label, noun, isAuthError, AuthError } = WORK_ITEM_PROVIDERS[provider]
-  const multi = useMultiSelect(issues, getLinearKey)
+  const multi = useMultiSelect(issues, getLinearKey, selectedIndex)
   const matchesById = useMemo(
     () =>
       new Map(
@@ -86,7 +86,7 @@ export function LinearIssuesTab({
   }, [onBulkInvestigateIssues, multi])
 
   return (
-    <div className="flex flex-col flex-1 min-h-0">
+    <div className="flex flex-col flex-1 min-h-0" onKeyDown={multi.onKeyDown}>
       <ListToolbar
         searchInputRef={searchInputRef}
         searchQuery={searchQuery}
