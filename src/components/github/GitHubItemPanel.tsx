@@ -16,6 +16,7 @@ import {
   Loader2,
   MessageSquare,
   MinusCircle,
+  RefreshCw,
   ShieldAlert,
   Tag,
   Users,
@@ -777,7 +778,7 @@ export function GitHubItemView({
         : type === 'advisory'
           ? advisoryQuery
           : securityQuery
-  const { isLoading, error } = activeQuery
+  const { isLoading, isFetching, error, refetch } = activeQuery
 
   const typeLabel = type === 'pr' ? forgeLabels.pullRequest : TYPE_LABELS[type]
 
@@ -841,6 +842,22 @@ export function GitHubItemView({
             {typeLabel} details
           </SheetDescription>
         )}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
+              aria-label="Refresh"
+            >
+              <RefreshCw
+                className={cn('size-4', isFetching && 'animate-spin')}
+              />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>Refresh</TooltipContent>
+        </Tooltip>
         {headerUrl && (
           <Tooltip>
             <TooltipTrigger asChild>
