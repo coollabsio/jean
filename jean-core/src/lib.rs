@@ -2468,6 +2468,7 @@ Investigate the loaded security {advisoryWord} ({advisoryRefs})
    - Confirm that the fix does not introduce regressions
 8. Open a pull request with neutral wording:
    - Rename the branch to a general name that does not reveal the vulnerability (for example `fix/input-validation`); if the old branch is already pushed, push the new name and delete the old remote branch
+   - Rename the worktree in Jean to the same general name with the Jean MCP `rename_worktree` tool, so the Jean UI does not show the old name (Jean picks up the new git branch by itself)
    - Keep the commit messages, PR title, PR body, code comments, and test names as general as possible (for example "Improve input validation"); do not mention the GHSA ID, CVE, exploit steps, or attack details
    - Commit, push, and open the PR
 9. Update the advisory:
