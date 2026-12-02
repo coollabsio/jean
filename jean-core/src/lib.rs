@@ -180,6 +180,8 @@ fn is_wsl_available() -> bool {
 // Preferences data structure
 // Only contains settings that should be persisted to disk
 #[derive(Debug, Clone, Serialize, Deserialize)]
+// Missing keys fall back to `Default` so a partial file still loads (issue #979).
+#[serde(default)]
 pub struct AppPreferences {
     pub theme: String,
     #[serde(default = "default_model")]
@@ -1073,6 +1075,22 @@ mod tests {
         assert_eq!(value["browser_default_host"], json!("dev.example.com"));
         assert_eq!(value["jean_mcp_enabled"], json!(true));
         assert!(value.get("theme").is_none());
+    }
+
+    #[test]
+    fn partial_preferences_file_uses_defaults_for_missing_keys() {
+        // Issue #979: a hand-written file with only some keys must load.
+        for json in [r#"{"auto_update_ai_backends": false}"#, "{}"] {
+            let prefs: AppPreferences = serde_json::from_str(json).unwrap();
+            assert_eq!(prefs.theme, AppPreferences::default().theme);
+            assert_eq!(
+                prefs.claude_cli_source,
+                AppPreferences::default().claude_cli_source
+            );
+        }
+        let prefs: AppPreferences =
+            serde_json::from_str(r#"{"auto_update_ai_backends": false}"#).unwrap();
+        assert!(!prefs.auto_update_ai_backends);
     }
 
     #[test]
