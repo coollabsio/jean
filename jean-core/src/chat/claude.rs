@@ -1815,6 +1815,10 @@ pub fn tail_claude_output(
     let mut api_error: Option<String> = None;
     // `--resume` with an unknown session id ("No conversation found ...").
     let mut session_not_found = false;
+    // A `result` with `is_error: false` was seen: the CLI finished the turn.
+    // Plain stderr lines (warnings) then do not fail it, even when the turn
+    // has no assistant text, e.g. `/compact` (#977).
+    let mut result_succeeded = false;
 
     // Track Monitor tool_use_ids that are currently armed along with their
     // arm-time and declared timeout_ms. Claude CLI keeps the stream open
@@ -2522,6 +2526,7 @@ pub fn tail_claude_output(
                         // A later successful turn (e.g. Monitor wake-up or CLI
                         // retry) supersedes an earlier error.
                         api_error = None;
+                        result_succeeded = true;
                         if full_content.is_empty() {
                             if let Some(result) = msg.get("result").and_then(|v| v.as_str()) {
                                 full_content = result.to_string();
@@ -3020,6 +3025,11 @@ pub fn tail_claude_output(
                 error,
             },
         );
+    } else if !error_lines.is_empty() && result_succeeded {
+        log::debug!(
+            "Ignoring CLI stderr for successful session {session_id}: {}",
+            error_lines.join("\n")
+        );
     } else if !error_lines.is_empty() && full_content.is_empty() {
         error_emitted = true;
         let error_text = error_lines.join("\n");
@@ -3284,6 +3294,35 @@ mod tests {
         );
         let response = tail_fixture("noresult", fixture, None);
         assert!(response.cancelled);
+    }
+
+    #[test]
+    fn stderr_warning_does_not_fail_successful_turn_without_text() {
+        // `/compact`: no assistant text, a stderr warning, a successful result (#977).
+        let fixture = concat!(
+            "Warning: claude.ai MCP servers blocked by enterprise policy: claude.ai X\n",
+            r#"{"type":"system","subtype":"init","session_id":"s1"}"#,
+            "\n",
+            r#"{"type":"result","subtype":"success","is_error":false,"result":"","session_id":"s1"}"#,
+            "\n"
+        );
+        let response = tail_fixture("compact-warning", fixture, None);
+        assert!(!response.error_emitted);
+        assert!(!response.cancelled);
+        assert_eq!(response.session_id, "s1");
+    }
+
+    #[test]
+    fn stderr_without_result_still_fails_turn() {
+        let fixture = concat!(
+            "Error: something broke\n",
+            r#"{"type":"system","subtype":"init","session_id":"s1"}"#,
+            "\n",
+            r#"{"type":"jean_claude_host_exit","code":1}"#,
+            "\n"
+        );
+        let response = tail_fixture("stderr-noresult", fixture, None);
+        assert!(response.error_emitted);
     }
 
     #[test]
