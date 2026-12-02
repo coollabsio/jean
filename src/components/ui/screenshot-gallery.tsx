@@ -102,6 +102,9 @@ function ScreenshotGalleryContent({
     direction: 0,
   })
   const hasMany = paths.length > 1
+  // This component stays mounted after close (for the close animation and
+  // until the next preview), so the arrow listener must follow `open`.
+  const open = usePreviewStore(state => state.open)
   const step = (delta: 1 | -1) =>
     setSlide(({ openIndex: index }) => ({
       openIndex: (index + delta + paths.length) % paths.length,
@@ -111,7 +114,7 @@ function ScreenshotGalleryContent({
   // Window capture phase: arrows work whatever has focus, and do not reach
   // the app keyboard navigation behind the dialog.
   useEffect(() => {
-    if (!hasMany) return
+    if (!open || !hasMany) return
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
       event.preventDefault()
@@ -126,7 +129,7 @@ function ScreenshotGalleryContent({
     }
     window.addEventListener('keydown', handleKeyDown, true)
     return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [hasMany, paths.length])
+  }, [open, hasMany, paths.length])
 
   const close = () => usePreviewStore.getState().closePreview()
 
