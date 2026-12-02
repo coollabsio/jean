@@ -254,8 +254,11 @@ If you add the same repository to both services, both can change its files.
 | `--allow-unsafe-no-token` | `JEAN_ALLOW_UNSAFE_NO_TOKEN=1` | off                                    |
 | `--allow-native-open`     | `JEAN_ALLOW_NATIVE_OPEN=1`     | off (auto-on under WSL)                |
 | n/a                       | `JEAN_ALLOWED_ORIGINS`         | same-origin only                       |
+| n/a                       | `RUST_LOG`                     | `info` (logs go to stderr)             |
 
 By default a token is required (using `--token`, `JEAN_TOKEN`, or an auto-generated one); pass `--no-token` to disable it. `--token` and `--no-token` are mutually exclusive. Jean rejects `--no-token` with `--host 0.0.0.0` or `--host ::` unless `--allow-unsafe-no-token` is also set.
+
+The server writes logs to stderr. Set `RUST_LOG` to change the level, for example `RUST_LOG=debug` or `RUST_LOG=jean_core::chat=debug`. Under systemd, read the logs with `journalctl --user -u <unit>` (or `journalctl -u <unit>` for a system unit). Under Docker, use `docker logs`.
 
 ### Native open actions (editor / file manager / terminal)
 

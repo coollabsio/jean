@@ -6004,6 +6004,22 @@ async fn wait_for_shutdown_signal() -> Result<(), String> {
         .map_err(|error| format!("Failed to listen for Ctrl-C: {error}"))
 }
 
+/// Headless mode has no Tauri log plugin, so `log::*!` calls go nowhere
+/// without this (issue #980). Same defaults as the desktop app; `RUST_LOG`
+/// overrides them. Write errors are ignored, so a closed stderr is safe.
+fn init_headless_logger() {
+    let default_level = if cfg!(debug_assertions) {
+        log::LevelFilter::Debug
+    } else {
+        log::LevelFilter::Info
+    };
+    let _ = env_logger::Builder::new()
+        .filter_level(default_level)
+        .filter_module("reqwest", log::LevelFilter::Warn)
+        .parse_default_env()
+        .try_init();
+}
+
 /// Run the standalone Axum adapter until it receives a shutdown signal.
 pub async fn run_server() -> Result<(), String> {
     // Host modes (MCP stdio, PI RPC, Grok/Kimi ACP, Muse MSP) return before the rest of
@@ -6034,6 +6050,7 @@ pub async fn run_server() -> Result<(), String> {
         chat::muse::run_muse_msp_host_from_args()?;
         return Ok(());
     }
+    init_headless_logger();
     async_runtime::set(tokio::runtime::Handle::current());
     #[cfg(target_os = "linux")]
     platform::fix_linux_path();
