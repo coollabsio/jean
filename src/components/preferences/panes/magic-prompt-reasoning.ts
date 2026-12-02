@@ -19,7 +19,7 @@ const BACKEND_EFFORT_FALLBACK = {
     { value: 'xhigh', label: 'Extra high', description: 'Extra deep' },
   ],
 }
-// Antigravity CLI only accepts --effort low|medium|high; Adaptive omits the flag.
+// Antigravity CLI accepts --effort low|medium|high|xhigh|max; Adaptive omits the flag.
 const ANTIGRAVITY_EFFORT_FALLBACK = {
   type: 'effort' as const,
   default: 'adaptive',
@@ -32,6 +32,8 @@ const ANTIGRAVITY_EFFORT_FALLBACK = {
     { value: 'low', label: 'Low', description: 'Light' },
     { value: 'medium', label: 'Medium', description: 'Moderate' },
     { value: 'high', label: 'High', description: 'Deep' },
+    { value: 'xhigh', label: 'xHigh', description: 'Extra high' },
+    { value: 'max', label: 'Max', description: 'No limits' },
   ],
 }
 const MUSE_EFFORT_FALLBACK = {

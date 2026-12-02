@@ -8260,6 +8260,7 @@ fn execute_summarization_claude(
             model_str,
             Some(CONTEXT_SUMMARY_SCHEMA),
             working_dir,
+            reasoning_effort,
         )?;
         return serde_json::from_str(&json_str)
             .map_err(|e| format!("Failed to parse Antigravity summarization response: {e}"));

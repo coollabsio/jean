@@ -1771,6 +1771,7 @@ fn generate_checkpoint_restore_json(
             model_str,
             Some(CHECKPOINT_RESTORE_SCHEMA),
             working_dir,
+            reasoning_effort,
         )?;
         return Ok(json_str);
     }

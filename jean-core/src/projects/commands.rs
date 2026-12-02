@@ -8933,6 +8933,7 @@ fn generate_pr_content_from_inputs(
             model_str,
             Some(PR_CONTENT_SCHEMA),
             Some(std::path::Path::new(repo_path)),
+            reasoning_effort,
         )?;
         let mut response: PrContentResponse = serde_json::from_str(&json_str)
             .map_err(|error| format!("Failed to parse Antigravity PR content: {error}"))?;
@@ -9770,6 +9771,7 @@ fn generate_commit_message_once(
             model_str,
             Some(COMMIT_MESSAGE_SCHEMA),
             working_dir,
+            reasoning_effort,
         )?;
         return serde_json::from_str(&json_str)
             .map_err(|error| format!("Failed to parse Antigravity commit message: {error}"));
@@ -10605,6 +10607,7 @@ fn generate_review(
             model_str,
             Some(REVIEW_SCHEMA),
             review_working_dir,
+            reasoning_effort,
         )?;
         let response = serde_json::from_str(&json_str)
             .map_err(|error| format!("Failed to parse Antigravity review: {error}"))?;
@@ -12263,6 +12266,7 @@ fn generate_release_notes_content(
             model_str,
             Some(RELEASE_NOTES_SCHEMA),
             Some(std::path::Path::new(project_path)),
+            reasoning_effort,
         )?;
         let mut response: ReleaseNotesResponse = serde_json::from_str(&json_str)
             .map_err(|error| format!("Failed to parse Antigravity release notes: {error}"))?;

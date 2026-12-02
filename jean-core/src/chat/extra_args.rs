@@ -144,19 +144,17 @@ fn reserved_flags(backend: &Backend) -> &'static [&'static str] {
             "--continue",
             "--cloud",
         ],
+        // From `agy --help` (agy 1.5.22).
         Backend::Antigravity => &[
             "-p",
+            "--print",
             "--prompt",
-            "-o",
             "--output-format",
-            "-y",
-            "--yolo",
-            "--approval-mode",
-            "-r",
-            "--resume",
             "--mode",
             "--sandbox",
             "--dangerously-skip-permissions",
+            "-r",
+            "--resume",
             "--conversation",
             "--json-schema",
         ],
@@ -466,5 +464,17 @@ mod tests {
         assert!(build_extra_args(None, &[], &Backend::Cursor)
             .unwrap()
             .is_empty());
+    }
+
+    #[test]
+    fn antigravity_drops_resume_aliases_and_print() {
+        // `-r` and `--resume` alias `--conversation` in agy 1.5.x; a user value
+        // would fight the conversation id that Jean passes.
+        let kept = filter_extra_args(
+            strings(&["-r", "abc", "--resume=x", "--print", "--add-dir", "/p"]),
+            &[],
+            &Backend::Antigravity,
+        );
+        assert_eq!(kept, strings(&["--add-dir", "/p"]));
     }
 }

@@ -25,13 +25,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { useUIStore } from '@/store/ui-store'
 
-const FALLBACK_MODELS = [
-  { id: 'auto', label: 'Auto' },
-  { id: 'gemini-3.6-flash-high', label: 'Gemini 3.6 Flash (High)' },
-  { id: 'gemini-3.6-flash-medium', label: 'Gemini 3.6 Flash (Medium)' },
-  { id: 'gemini-3.5-flash-medium', label: 'Gemini 3.5 Flash (Medium)' },
-  { id: 'gemini-3.1-pro-high', label: 'Gemini 3.1 Pro (High)' },
-]
+const FALLBACK_MODELS = [{ id: 'auto', label: 'Auto' }]
 
 export function AntigravityPane() {
   const status = useAntigravityCliStatus()

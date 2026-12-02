@@ -93,6 +93,11 @@ fn antigravity_model(model: Option<&str>) -> Option<&str> {
         .filter(|value| !value.is_empty() && *value != "default" && *value != "auto")
 }
 
+/// `agy --effort` values (agy 1.5.x). Other levels, such as Adaptive, omit the flag.
+fn antigravity_effort(effort: Option<&str>) -> Option<&str> {
+    effort.filter(|value| matches!(*value, "low" | "medium" | "high" | "xhigh" | "max"))
+}
+
 fn mode_args(mode: Option<&str>) -> &'static [&'static str] {
     match mode.unwrap_or("build") {
         "yolo" => &["--mode", "accept-edits", "--dangerously-skip-permissions"],
@@ -522,10 +527,7 @@ pub fn execute_antigravity(
     if let Some(model) = antigravity_model(options.model) {
         args.extend(["--model".to_string(), model.to_string()]);
     }
-    if let Some(effort) = options
-        .effort_level
-        .filter(|value| matches!(*value, "low" | "medium" | "high"))
-    {
+    if let Some(effort) = antigravity_effort(options.effort_level) {
         args.extend(["--effort".to_string(), effort.to_string()]);
     }
     let extra =
@@ -751,6 +753,7 @@ pub fn execute_one_shot_antigravity(
     model: &str,
     json_schema: Option<&str>,
     working_dir: Option<&Path>,
+    effort_level: Option<&str>,
 ) -> Result<String, String> {
     let binary = crate::antigravity_cli::resolve_cli_binary(app);
     if !crate::antigravity_cli::binary_exists(&binary) {
@@ -764,6 +767,9 @@ pub fn execute_one_shot_antigravity(
     }
     if let Some(model) = antigravity_model(Some(model)) {
         command.args(["--model", model]);
+    }
+    if let Some(effort) = antigravity_effort(effort_level) {
+        command.args(["--effort", effort]);
     }
     super::extra_args::apply_extra_args(app, &super::types::Backend::Antigravity, &mut command)?;
     let output = command
@@ -834,6 +840,16 @@ mod tests {
             Some("gemini-3.1-pro-high")
         );
         assert_eq!(antigravity_model(Some("antigravity/auto")), None);
+    }
+
+    #[test]
+    fn effort_passes_every_agy_level_and_omits_adaptive() {
+        for level in ["low", "medium", "high", "xhigh", "max"] {
+            assert_eq!(antigravity_effort(Some(level)), Some(level));
+        }
+        assert_eq!(antigravity_effort(Some("adaptive")), None);
+        assert_eq!(antigravity_effort(Some("ultracode")), None);
+        assert_eq!(antigravity_effort(None), None);
     }
 
     #[test]

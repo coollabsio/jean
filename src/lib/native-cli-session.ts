@@ -202,6 +202,7 @@ export const NATIVE_CLI_YOLO_ARGS: Partial<Record<CliBackend, string[]>> = {
   grok: ['--always-approve', '--sandbox', 'off'],
   kimi: ['--yolo'],
   devin: ['--permission-mode', 'dangerous'],
-  antigravity: ['--approval-mode', 'yolo'],
+  // https://continuumcode.ai/guides/antigravity-cli/
+  antigravity: ['--mode', 'accept-edits', '--dangerously-skip-permissions'],
   muse: ['--yolo'],
 }

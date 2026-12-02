@@ -331,13 +331,14 @@ describe('DesktopToolbarControls', () => {
     })
     await openPicker()
 
-    for (const name of ['Adaptive/Default', 'Low', 'Medium', 'High']) {
+    for (const name of ['Adaptive/Default', 'Low', 'Medium', 'xHigh', 'Max']) {
       expect(
         screen.getByRole('radio', { name: new RegExp(name, 'i') })
       ).toBeInTheDocument()
     }
+    expect(screen.getByRole('radio', { name: /^High/i })).toBeInTheDocument()
     expect(screen.queryByText('Megathink')).not.toBeInTheDocument()
-    expect(screen.queryByText('xHigh')).not.toBeInTheDocument()
+    expect(screen.queryByText('Ultracode')).not.toBeInTheDocument()
   })
 
   it('offers exactly the Muse reasoning efforts and applies the chosen one', async () => {

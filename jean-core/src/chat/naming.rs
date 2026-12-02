@@ -388,6 +388,7 @@ fn generate_names(app: &AppHandle, request: &NamingRequest) -> Result<NamingOutp
             &request.model,
             Some(NAMING_SCHEMA),
             Some(std::path::Path::new(&request.worktree_path)),
+            request.reasoning_effort.as_deref(),
         )?;
         let json = extract_json_object(&text)
             .ok_or_else(|| "No JSON object found in Antigravity naming response".to_string())?;
