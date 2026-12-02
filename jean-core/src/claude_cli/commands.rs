@@ -1536,7 +1536,38 @@ fn claude_usage_request(client: &reqwest::Client, access_token: &str) -> reqwest
         .header("anthropic-beta", "oauth-2025-04-20")
 }
 
+/// A window whose reset time has passed has an unknown usage. Claude also stops
+/// sending a window it no longer enforces (e.g. `five_hour`), so a cached copy
+/// would otherwise stay visible with "resets now".
+fn drop_expired_windows(mut snapshot: ClaudeUsageSnapshot, now_secs: u64) -> ClaudeUsageSnapshot {
+    for window in [
+        &mut snapshot.session,
+        &mut snapshot.weekly,
+        &mut snapshot.sonnet_weekly,
+    ] {
+        if window
+            .as_ref()
+            .and_then(|w| w.resets_at)
+            .is_some_and(|resets_at| resets_at <= now_secs)
+        {
+            *window = None;
+        }
+    }
+    snapshot
+}
+
 pub(crate) async fn get_claude_usage_with_source(
+    request_source: &'static str,
+) -> Result<ClaudeUsageSnapshot, String> {
+    let snapshot = fetch_claude_usage_snapshot(request_source).await?;
+    let now_secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    Ok(drop_expired_windows(snapshot, now_secs))
+}
+
+async fn fetch_claude_usage_snapshot(
     request_source: &'static str,
 ) -> Result<ClaudeUsageSnapshot, String> {
     // Serialize usage fetches so token refresh cannot run concurrently from UI + background.
@@ -1953,6 +1984,30 @@ mod tests {
         assert!((session.used_percent - 33.0).abs() < 1e-9);
         assert_eq!(session.resets_at, Some(1790348400));
         assert!(rate_limit_window(windows, "seven_day_sonnet").is_none());
+    }
+
+    #[test]
+    fn drop_expired_windows_hides_windows_past_their_reset() {
+        let window = |resets_at| {
+            Some(ClaudeUsageWindowSnapshot {
+                used_percent: 36.0,
+                resets_at,
+            })
+        };
+        let snapshot = ClaudeUsageSnapshot {
+            plan_type: None,
+            plan_tier: None,
+            session: window(Some(1_000)),
+            weekly: window(Some(2_000)),
+            sonnet_weekly: window(None),
+            extra_usage_spent: None,
+            extra_usage_limit: None,
+            fetched_at: 0,
+        };
+        let result = drop_expired_windows(snapshot, 1_000);
+        assert!(result.session.is_none());
+        assert_eq!(result.weekly, window(Some(2_000)));
+        assert_eq!(result.sonnet_weekly, window(None));
     }
 
     #[test]
