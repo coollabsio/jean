@@ -64,7 +64,11 @@ pub async fn start_terminal(
                 command,
                 command_args.unwrap_or_default(),
             );
-            let args = if signal.is_some() || had_args {
+            let codex_override = super::attention::is_codex_command(command)
+                .then(|| crate::jean_mcp_config::codex_session_config_override(session_id))
+                .flatten();
+            let args = codex_jean_mcp_session_args(codex_override, args);
+            let args = if signal.is_some() || had_args || !args.is_empty() {
                 Some(args)
             } else {
                 None
@@ -104,6 +108,23 @@ pub async fn start_terminal(
         );
     }
     Ok(())
+}
+
+/// Codex starts MCP servers with a fixed env, so a native Codex session sets
+/// the real Jean session on the global Jean MCP entry (as chat threads do).
+fn codex_jean_mcp_session_args(
+    session_override: Option<(String, Value)>,
+    args: Vec<String>,
+) -> Vec<String> {
+    let Some((key, value)) = session_override else {
+        return args;
+    };
+    if args.iter().any(|arg| arg.starts_with(&format!("{key}="))) {
+        return args;
+    }
+    let mut augmented = vec!["-c".to_string(), format!("{key}={value}")];
+    augmented.extend(args);
+    augmented
 }
 
 /// Prepare context-only command args for an embedded backend terminal session.
@@ -560,6 +581,33 @@ fn extract_port(addr: &str) -> Option<u16> {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn codex_terminal_gets_jean_mcp_session_override_once() {
+        let key = "mcp_servers.jean.env.JEAN_MCP_SESSION".to_string();
+        let args = codex_jean_mcp_session_args(
+            Some((key.clone(), Value::from("sess-1"))),
+            vec!["resume".to_string(), "thread".to_string()],
+        );
+        assert_eq!(
+            args,
+            [
+                "-c",
+                "mcp_servers.jean.env.JEAN_MCP_SESSION=\"sess-1\"",
+                "resume",
+                "thread"
+            ]
+        );
+        // A user override wins; no Jean MCP entry means no change.
+        assert_eq!(
+            codex_jean_mcp_session_args(Some((key, Value::from("x"))), args.clone()),
+            args
+        );
+        assert_eq!(
+            codex_jean_mcp_session_args(None, vec!["a".to_string()]),
+            ["a"]
+        );
+    }
 
     #[test]
     fn package_scripts_are_read_in_package_json_order() {

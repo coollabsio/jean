@@ -16,6 +16,7 @@ use serde_json::{json, Value};
 use crate::jean_mcp_core::{
     handle_protocol_message, jsonrpc_error, ToolCallRequest, CLAUDE_PERMISSION_PROMPT_TOOL,
     JEAN_MCP_DEPTH_ENV, JEAN_MCP_SESSION_ENV, JEAN_MCP_SOCKET_ENV, JEAN_MCP_TOKEN_ENV,
+    JEAN_SESSION_ID_ENV,
 };
 
 /// Default wait for a parent response.
@@ -77,8 +78,25 @@ fn parent_connection() -> Result<(String, String, String), String> {
         std::env::var(JEAN_MCP_SOCKET_ENV).map_err(|_| format!("Missing {JEAN_MCP_SOCKET_ENV}"))?;
     let token =
         std::env::var(JEAN_MCP_TOKEN_ENV).map_err(|_| format!("Missing {JEAN_MCP_TOKEN_ENV}"))?;
-    let source = std::env::var(JEAN_MCP_SESSION_ENV).unwrap_or_else(|_| "anon".to_string());
+    let source = calling_session(
+        std::env::var(JEAN_MCP_SESSION_ENV).ok(),
+        std::env::var(JEAN_SESSION_ID_ENV).ok(),
+    );
     Ok((socket, token, source))
+}
+
+/// The persistent (global) Jean MCP config carries only a `manual-*` label. A
+/// native CLI session that Jean starts in a terminal inherits the real session
+/// id through the environment, so prefer it there.
+fn calling_session(configured: Option<String>, inherited: Option<String>) -> String {
+    let configured = configured.filter(|s| !s.is_empty());
+    let is_label = configured
+        .as_deref()
+        .is_none_or(|s| s == "anon" || s.starts_with("manual-"));
+    match inherited.filter(|s| !s.trim().is_empty()) {
+        Some(session_id) if is_label => session_id,
+        _ => configured.unwrap_or_else(|| "anon".to_string()),
+    }
 }
 
 fn proxy_tool_call(tool_call: ToolCallRequest) -> Result<Value, String> {
@@ -233,7 +251,20 @@ mod tests {
     use serde_json::json;
     use std::io::{self, Write};
 
-    use super::{block_on_isolated, parent_error_message, serve};
+    use super::{block_on_isolated, calling_session, parent_error_message, serve};
+
+    #[test]
+    fn calling_session_prefers_inherited_session_over_manual_label() {
+        let s = |v: &str| Some(v.to_string());
+        assert_eq!(calling_session(s("manual-prod"), s("sess-1")), "sess-1");
+        assert_eq!(calling_session(s("manual-dev"), s("sess-1")), "sess-1");
+        assert_eq!(calling_session(None, s("sess-1")), "sess-1");
+        // A real session from a Jean-spawned chat config always wins.
+        assert_eq!(calling_session(s("chat-sess"), s("other")), "chat-sess");
+        assert_eq!(calling_session(s("manual-prod"), None), "manual-prod");
+        assert_eq!(calling_session(s("manual-prod"), s(" ")), "manual-prod");
+        assert_eq!(calling_session(None, None), "anon");
+    }
 
     async fn sleep_then(value: u32) -> u32 {
         tokio::time::sleep(std::time::Duration::from_millis(1)).await;

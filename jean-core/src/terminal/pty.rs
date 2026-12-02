@@ -316,6 +316,11 @@ pub fn spawn_terminal(
     #[cfg(unix)]
     apply_terminal_locale_env(&mut cmd);
     cmd.env("JEAN_WORKTREE_PATH", &worktree_path);
+    // Native CLI sessions: the Jean MCP server uses this to find its session
+    // (current project/worktree) when its global config has only a manual label.
+    if let Some(session_id) = &session_id {
+        cmd.env(crate::jean_mcp_core::JEAN_SESSION_ID_ENV, session_id);
+    }
 
     // Spawn the shell
     let child = pair.slave.spawn_command(cmd).map_err(|e| {

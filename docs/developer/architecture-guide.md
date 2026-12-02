@@ -438,6 +438,13 @@ Additional systems (no dedicated docs yet):
 - **Agent integrations** - Jean MCP is a mandatory runtime service. Startup
   always enables the Jean MCP socket and repairs the supported CLI config
   entries. Legacy `jean_mcp_enabled: false` values are migrated to `true`.
+  These global entries carry only a `manual-dev`/`manual-prod` session label.
+  Native CLI sessions (terminal sessions with a `session_id`) get the real
+  session: the PTY sets `JEAN_SESSION_ID`, and the stdio helper uses it in place
+  of a manual label (`calling_session` in `jean_mcp_stdio.rs`). Codex does not
+  pass the parent env to MCP servers, so a native Codex terminal also gets
+  `-c mcp_servers.<name>.env.JEAN_MCP_SESSION=…` (`start_terminal`). Then
+  `get_current_context` and `create_worktree` work as in chat sessions (#981).
   Agent Browser is on by default through `agent_browser_enabled` (default
   `true`; a saved `false` stays off), Settings → MCP Servers → Agent Browser). When it is on, startup installs
   Agent Browser plus Chrome for Testing when they are missing and repairs its
