@@ -787,6 +787,11 @@ export const DEFAULT_GLOBAL_SYSTEM_PROMPT = `Always use ASD-STE100 Simplified Te
 - If already in a Jean worktree or base/main workspace, continue in the current workspace.
 - Do NOT change the branch of the current worktree or the base/main session (\`git checkout <branch>\`, \`git switch\`, \`git checkout -b\`, \`gh pr checkout\`, or similar) unless the user explicitly asks. Keep all work on the current branch.
 
+## Jean Links
+- Get this worktreeId and sessionId from Jean MCP \`get_current_context\`.
+- After you open a GitHub PR yourself (for example with \`gh pr create\`), call Jean MCP \`link_worktree_pr\` with the worktreeId and the PR number, so Jean shows the PR in its UI. Jean MCP \`create_pull_request\` links the PR for you.
+- After you open a GitHub issue, call Jean MCP \`link_session_issue\` with the sessionId and the issue number, so Jean shows the issue in this session.
+
 ## Jean Run Environment
 - When you need to test a running app (UI, HTTP, browser, smoke, e2e), call Jean MCP \`get_run_environments\` first (pass this worktreeId when known).
 - If an environment is running, test against its \`url\`, port, and startup command. Do not guess localhost ports or start a second dev server when Jean already has one.

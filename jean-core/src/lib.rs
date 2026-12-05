@@ -1002,7 +1002,7 @@ mod tests {
     use super::{
         default_global_system_prompt, default_global_system_prompt_with_legacy_ui_verification,
         default_global_system_prompt_without_branch_rule,
-        default_global_system_prompt_without_secrets,
+        default_global_system_prompt_without_links, default_global_system_prompt_without_secrets,
         default_global_system_prompt_without_security, default_model,
         default_parallel_execution_prompt, effective_global_system_prompt,
         is_legacy_default_global_system_prompt,
@@ -1305,6 +1305,21 @@ mod tests {
             effective_global_system_prompt(Some(&previous)),
             default_global_system_prompt()
         );
+        let custom = format!("{previous}\nExtra user rule.");
+        assert!(!is_legacy_default_global_system_prompt(&custom));
+    }
+
+    #[test]
+    fn default_prompt_before_links_section_migrates() {
+        let current = default_global_system_prompt();
+        assert!(current.contains("`link_session_issue`"));
+        let previous = default_global_system_prompt_without_links();
+        assert!(!previous.contains("## Jean Links"));
+        assert!(
+            previous.contains("Keep all work on the current branch.\n\n## Jean Run Environment")
+        );
+        assert!(is_legacy_default_global_system_prompt(&previous));
+        assert_eq!(effective_global_system_prompt(Some(&previous)), current);
         let custom = format!("{previous}\nExtra user rule.");
         assert!(!is_legacy_default_global_system_prompt(&custom));
     }
@@ -2850,6 +2865,11 @@ fn default_global_system_prompt() -> String {
 - If already in a Jean worktree or base/main workspace, continue in the current workspace.
 - Do NOT change the branch of the current worktree or the base/main session (`git checkout <branch>`, `git switch`, `git checkout -b`, `gh pr checkout`, or similar) unless the user explicitly asks. Keep all work on the current branch.
 
+## Jean Links
+- Get this worktreeId and sessionId from Jean MCP `get_current_context`.
+- After you open a GitHub PR yourself (for example with `gh pr create`), call Jean MCP `link_worktree_pr` with the worktreeId and the PR number, so Jean shows the PR in its UI. Jean MCP `create_pull_request` links the PR for you.
+- After you open a GitHub issue, call Jean MCP `link_session_issue` with the sessionId and the issue number, so Jean shows the issue in this session.
+
 ## Jean Run Environment
 - When you need to test a running app (UI, HTTP, browser, smoke, e2e), call Jean MCP `get_run_environments` first (pass this worktreeId when known).
 - If an environment is running, test against its `url`, port, and startup command. Do not guess localhost ports or start a second dev server when Jean already has one.
@@ -2983,6 +3003,7 @@ const UI_VERIFICATION_RULES_END: &str =
     "use the Agent Browser. Check only the changed area, not the full app.\n";
 
 const SECRETS_SECTION_START: &str = "## Jean Secrets\n";
+const LINKS_SECTION_START: &str = "## Jean Links\n";
 const SECURITY_SECTION_START: &str = "## Security\n";
 
 /// Removes the section that starts with `start` up to the next blank line.
@@ -3002,6 +3023,11 @@ fn default_global_system_prompt_without_security() -> String {
         PREVIOUS_DEFAULT_GLOBAL_SYSTEM_PROMPT,
         SECURITY_SECTION_START,
     )
+}
+
+/// The default global prompt before the Jean Links section was added.
+fn default_global_system_prompt_without_links() -> String {
+    without_section(&default_global_system_prompt(), LINKS_SECTION_START)
 }
 
 /// The default global prompt before the Jean Secrets section was added.
@@ -3040,6 +3066,7 @@ pub(crate) fn is_legacy_default_global_system_prompt(prompt: &str) -> bool {
         || normalized.trim() == default_global_system_prompt_without_security().trim()
         || normalized.trim() == default_global_system_prompt_without_secrets().trim()
         || normalized.trim() == default_global_system_prompt_with_legacy_ui_verification().trim()
+        || normalized.trim() == default_global_system_prompt_without_links().trim()
     {
         return true;
     }

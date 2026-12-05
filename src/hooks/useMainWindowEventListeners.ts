@@ -285,6 +285,10 @@ export function applyCacheInvalidationKeys(
         queryClient.invalidateQueries({
           queryKey: ['saved-contexts'],
         })
+        // Issue contexts linked to a session (MCP `link_session_issue`).
+        queryClient.invalidateQueries({
+          queryKey: ['github', 'loaded-contexts'],
+        })
         break
       case 'secret-request':
         queryClient.invalidateQueries({ queryKey: ['secret-request'] })

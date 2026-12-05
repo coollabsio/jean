@@ -42,6 +42,7 @@ const RATE_LIMITED_TOOLS: &[&str] = &[
     "delete_worktree",
     "import_worktree",
     "init_project",
+    "link_session_issue",
     "link_worktree_pr",
     "merge_pull_request",
     "move_session",
@@ -334,6 +335,7 @@ fn tool_registry_ship_loop() -> Value {
         {"name":"push_worktree","description":"Push the current branch for a worktree (same path as Jean UI push). Optionally pass prNumber for PR-aware push.","inputSchema":{"type":"object","properties":{"worktreeId":{"type":"string"},"remote":{"type":"string","description":"Optional git remote name."},"prNumber":{"type":"integer","minimum":1,"description":"Optional PR number for PR-aware push."}},"required":["worktreeId"],"additionalProperties":false}},
         {"name":"detect_open_pr","description":"Detect whether the worktree's current branch already has an open GitHub PR. Returns the PR (number, url, title) or null when none exists. Call before create_pull_request to avoid duplicates.","inputSchema":{"type":"object","properties":{"worktreeId":{"type":"string"}},"required":["worktreeId"],"additionalProperties":false}},
         {"name":"link_worktree_pr","description":"Validate and link an existing GitHub PR to a Jean worktree by exact PR number. Jean resolves the repository from worktreeId and persists the PR number and URL.","inputSchema":{"type":"object","properties":{"worktreeId":{"type":"string"},"prNumber":{"type":"integer","minimum":1}},"required":["worktreeId","prNumber"],"additionalProperties":false}},
+        {"name":"link_session_issue","description":"Link an existing GitHub issue to a Jean session by exact issue number. Jean resolves the repository from sessionId and shows the issue as a loaded context in that session.","inputSchema":{"type":"object","properties":{"sessionId":{"type":"string"},"issueNumber":{"type":"integer","minimum":1}},"required":["sessionId","issueNumber"],"additionalProperties":false}},
         {"name":"unlink_worktree_pr","description":"Remove the persisted GitHub PR link from a Jean worktree. This does not close or modify the PR on GitHub.","inputSchema":{"type":"object","properties":{"worktreeId":{"type":"string"}},"required":["worktreeId"],"additionalProperties":false}},
         {"name":"create_pull_request","description":"Create a GitHub PR for the worktree with AI-generated title/body (same path as Jean UI Open PR). Stages and commits uncommitted changes when needed, pushes the branch, and opens the PR against the project default branch. Returns prNumber, prUrl, title, existing. Prefer detect_open_pr first when unsure.","inputSchema":{"type":"object","properties":{"worktreeId":{"type":"string"},"sessionId":{"type":"string","description":"Optional Jean session id for context when generating PR content."},"customPrompt":{"type":"string","description":"Optional override for the PR-content magic prompt."},"model":{"type":"string"},"reasoningEffort":{"type":"string"}},"required":["worktreeId"],"additionalProperties":false}},
         {"name":"merge_pull_request","description":"Merge the open GitHub PR for the worktree's current branch using gh (same path as Jean UI merge). Uses the repo-allowed merge method (prefers squash). Fails if there is no open mergeable PR.","inputSchema":{"type":"object","properties":{"worktreeId":{"type":"string"}},"required":["worktreeId"],"additionalProperties":false}},
@@ -1573,6 +1575,34 @@ async fn run_tool(
             )
             .await
             .map_err(ToolError::internal)
+        }
+        "link_session_issue" => {
+            let session_id = require_str(&args, "sessionId")?;
+            let issue_number = args
+                .get("issueNumber")
+                .or_else(|| args.get("issue_number"))
+                .and_then(Value::as_u64)
+                .and_then(|number| u32::try_from(number).ok())
+                .filter(|number| *number > 0)
+                .ok_or_else(|| ToolError::invalid_params("missing or invalid 'issueNumber'"))?;
+            let (worktree_id, _) = resolve_session_worktree(app, &session_id)?;
+            ensure_mcp_worktree_not_archived(app, &worktree_id)?;
+            let (_, _, project_path) = resolve_worktree_project(app, &worktree_id)?;
+            let result = dispatch_command(
+                app,
+                "load_issue_context",
+                json!({
+                    "sessionId": session_id,
+                    "issueNumber": issue_number,
+                    "projectPath": project_path,
+                }),
+            )
+            .await
+            .map_err(ToolError::internal)?;
+            if let Err(e) = app.emit_all("cache:invalidate", &json!({ "keys": ["contexts"] })) {
+                log::warn!("Failed to emit cache:invalidate: {e}");
+            }
+            Ok(result)
         }
         "unlink_worktree_pr" => {
             let worktree_id = require_str(&args, "worktreeId")?;
