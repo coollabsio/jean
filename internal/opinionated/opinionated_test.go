@@ -305,7 +305,7 @@ func TestUninstallPstackRemovesOnlyThePstackClaudePlugin(t *testing.T) {
 	if installed != want {
 		t.Fatalf("installed_plugins.json =\n%s\nwant\n%s", installed, want)
 	}
-	// serde_json writes keys sorted, without HTML escaping.
+	// Keys come out sorted, without HTML escaping.
 	settings := readFile(t, filepath.Join(home, ".claude/settings.json"))
 	wantSettings := "{\n  \"apiKeyHelper\": \"a<b\",\n  \"enabledPlugins\": {\n    \"superpowers@claude-plugins-official\": true\n  },\n  \"theme\": \"dark\"\n}\n"
 	if settings != wantSettings {

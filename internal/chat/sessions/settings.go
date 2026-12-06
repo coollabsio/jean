@@ -16,12 +16,11 @@ import (
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
-// Session settings and UI state from jean-core/src/chat/commands.rs.
+// Session settings and UI state.
 
 // UpdateSessionStateArgs are update_session_state's arguments. A nil field
-// is not changed. Most "Option<Option<T>>" fields in Rust go through
-// field_opt, which reads null as absent, so null leaves them unchanged too;
-// only StatusOverride and Label tell null (clear) from absent.
+// is not changed. Most fields read null as absent, so null leaves them
+// unchanged too; only StatusOverride and Label tell null (clear) from absent.
 type UpdateSessionStateArgs struct {
 	WorktreeID   string `json:"worktreeId"`
 	WorktreePath string `json:"worktreePath"`
@@ -67,8 +66,8 @@ type Optional[T any] struct {
 	Value *T
 }
 
-// rawOptional captures a field's raw JSON so the command can report Rust's
-// own parse errors for statusOverride and label.
+// rawOptional captures a field's raw JSON so the command can report its own
+// parse errors for statusOverride and label.
 type rawOptional struct {
 	set bool
 	raw json.RawMessage
@@ -136,7 +135,7 @@ var statusOverrides = map[string]bool{"idle": true, "review": true, "completed":
 // change; a session that is already gone is skipped without error. A new
 // permission mode is broadcast to every client. Emits the sessions
 // invalidation, the single one for session state mutations (the dispatch
-// arm emits another). Rust: update_session_state.
+// arm emits another).
 func UpdateSessionState(rt *core.Runtime, a UpdateSessionStateArgs) error {
 	if a.SelectedPermissionMode != nil && !permissionPolicies[*a.SelectedPermissionMode] {
 		return fmt.Errorf("Unsupported permission policy: %s", *a.SelectedPermissionMode)
@@ -237,7 +236,6 @@ func setIf[T any](dst *T, v *T) {
 
 // BroadcastSessionSetting tells every client that a session setting
 // (model, thinking level, execution mode, ...) changed, for live sync.
-// Rust: broadcast_session_setting.
 func BroadcastSessionSetting(rt *core.Runtime, sessionID, key, value string) error {
 	log.Printf("broadcast_session_setting: session=%s key=%s value=%s", sessionID, key, value)
 	return rt.Emit("session:setting-changed", map[string]string{"session_id": sessionID, "key": key, "value": value})
@@ -256,7 +254,7 @@ func withSession(rt *core.Runtime, worktreeID, sessionID string, f func(*model.S
 }
 
 // SetSessionModel selects a session's model. The backend resume id stays:
-// the CLIs resume with the new model. Rust: set_session_model.
+// the CLIs resume with the new model.
 func SetSessionModel(rt *core.Runtime, worktreeID, sessionID, model_ string) error {
 	return withSession(rt, worktreeID, sessionID, func(s *model.Session) error {
 		s.SelectedModel = &model_
@@ -264,7 +262,7 @@ func SetSessionModel(rt *core.Runtime, worktreeID, sessionID, model_ string) err
 	})
 }
 
-// SetSessionThinkingLevel. Rust: set_session_thinking_level.
+// SetSessionThinkingLevel sets a session's thinking level.
 func SetSessionThinkingLevel(rt *core.Runtime, worktreeID, sessionID string, level model.ThinkingLevel) error {
 	return withSession(rt, worktreeID, sessionID, func(s *model.Session) error {
 		s.SelectedThinkingLevel = &level
@@ -272,7 +270,7 @@ func SetSessionThinkingLevel(rt *core.Runtime, worktreeID, sessionID string, lev
 	})
 }
 
-// SetSessionEffortLevel. Rust: set_session_effort_level.
+// SetSessionEffortLevel sets a session's effort level.
 func SetSessionEffortLevel(rt *core.Runtime, worktreeID, sessionID string, level model.EffortLevel) error {
 	return withSession(rt, worktreeID, sessionID, func(s *model.Session) error {
 		s.SelectedEffortLevel = &level
@@ -280,8 +278,7 @@ func SetSessionEffortLevel(rt *core.Runtime, worktreeID, sessionID string, level
 	})
 }
 
-// SetSessionProvider selects a custom CLI profile; nil clears it. Rust:
-// set_session_provider.
+// SetSessionProvider selects a custom CLI profile; nil clears it.
 func SetSessionProvider(rt *core.Runtime, worktreeID, sessionID string, provider *string) error {
 	return withSession(rt, worktreeID, sessionID, func(s *model.Session) error {
 		s.SelectedProvider = clonePtr(provider)
@@ -290,7 +287,7 @@ func SetSessionProvider(rt *core.Runtime, worktreeID, sessionID string, provider
 }
 
 // SetSessionBackend switches a session's backend; an unknown name is
-// Claude. Rust: set_session_backend.
+// Claude.
 func SetSessionBackend(rt *core.Runtime, worktreeID, sessionID, name string) error {
 	b, _ := backendByExactName(name)
 	return withSession(rt, worktreeID, sessionID, func(s *model.Session) error {
@@ -300,7 +297,7 @@ func SetSessionBackend(rt *core.Runtime, worktreeID, sessionID, name string) err
 }
 
 // SetSessionDevinConfig saves an advertised Devin control for the next
-// turn. Rust: set_session_devin_config.
+// turn.
 func SetSessionDevinConfig(rt *core.Runtime, worktreeID, sessionID, configID, value string) error {
 	if registry.ActivelyManagedSessions()[sessionID] {
 		return errors.New("Wait for the Devin turn to finish before changing configuration")
@@ -311,7 +308,7 @@ func SetSessionDevinConfig(rt *core.Runtime, worktreeID, sessionID, configID, va
 }
 
 // SetSessionDevinLocation picks local or cloud before a Devin session
-// starts. Rust: set_session_devin_location.
+// starts.
 func SetSessionDevinLocation(rt *core.Runtime, worktreeID, sessionID string, location model.DevinLocation) error {
 	if registry.ActivelyManagedSessions()[sessionID] {
 		return errors.New("Wait for the Devin turn to finish before changing location")
@@ -322,7 +319,7 @@ func SetSessionDevinLocation(rt *core.Runtime, worktreeID, sessionID string, loc
 }
 
 // DefaultModelForBackend is the preferences model of a backend, nil when it
-// is blank. Rust: default_model_for_backend.
+// is blank.
 func DefaultModelForBackend(b model.Backend, prefs *preferences.AppPreferences) *string {
 	if prefs == nil {
 		return nil
@@ -348,7 +345,7 @@ func DefaultModelForBackend(b model.Backend, prefs *preferences.AppPreferences) 
 
 // ResolveDefaultModelForBackend is the model a new session inherits: the
 // preferences model, which Codex checks against the CLI account (with the
-// default Codex provider). Rust: resolve_default_model_for_backend.
+// default Codex provider).
 func ResolveDefaultModelForBackend(ctx context.Context, rt *core.Runtime, b model.Backend, prefs *preferences.AppPreferences) *string {
 	preferred := DefaultModelForBackend(b, prefs)
 	if b != model.BackendCodex {

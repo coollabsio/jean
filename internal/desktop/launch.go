@@ -374,7 +374,7 @@ func openWorktreeInEditor(worktreePath, editor string) error {
 	if editor == "" {
 		editor = "zed"
 	}
-	// Opening a missing jean.json seeds the template, as the Rust app did.
+	// Opening a missing jean.json seeds the template.
 	if strings.HasSuffix(worktreePath, "jean.json") && !platform.Exists(worktreePath) {
 		_ = os.WriteFile(worktreePath, []byte(jeanJSONTemplate), 0o644)
 	}

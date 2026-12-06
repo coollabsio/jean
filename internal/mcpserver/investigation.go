@@ -17,8 +17,7 @@ import (
 )
 
 // Background investigations: a worktree session that gets an investigation
-// prompt queued with the Magic Prompts settings. Rust: the investigation
-// half of jean_mcp_core.rs.
+// prompt queued with the Magic Prompts settings.
 
 // InvestigationKind is what an investigation looks at.
 type InvestigationKind int
@@ -31,7 +30,7 @@ const (
 )
 
 // BackgroundInvestigationRequest is start_background_investigation's
-// arguments. nil pointers are Rust's None.
+// arguments. A nil pointer means the argument is absent.
 type BackgroundInvestigationRequest struct {
 	WorktreeID              string
 	WorktreePath            string
@@ -110,11 +109,10 @@ func init() {
 
 // StartBackgroundInvestigation picks (or creates) the worktree session,
 // sets its model, backend, provider and execution mode, and queues the
-// investigation prompt. The queue drain sends it. Rust:
-// start_background_investigation_impl.
+// investigation prompt. The queue drain sends it.
 func StartBackgroundInvestigation(ctx context.Context, rt *core.Runtime, req BackgroundInvestigationRequest) (BackgroundInvestigationResult, error) {
-	// Rust does not check the worktree id here; an unknown id would get a
-	// fresh session index.
+	// Check the worktree id first: an unknown id would otherwise get a fresh
+	// session index.
 	if _, err := resolveWorktree(rt, req.WorktreeID); err != nil {
 		return BackgroundInvestigationResult{}, err
 	}
@@ -202,7 +200,6 @@ func withKey(base map[string]any, key string, value any) map[string]any {
 	return out
 }
 
-// setSessionExecutionMode: Rust chat::set_session_execution_mode.
 func setSessionExecutionMode(rt *core.Runtime, worktreeID, sessionID, mode string) error {
 	switch mode {
 	case "plan", "build", "yolo", "supervised", "auto":
@@ -273,24 +270,23 @@ After the fix, verify it: add or update tests for the changed behavior and run t
 </yolo_investigation_fix>`
 
 // ApplyYoloInvestigationFixDirective strips anti-fix wording and appends an
-// unconditional fix-after-investigation directive when mode is yolo. Rust:
-// apply_yolo_investigation_fix_directive.
+// unconditional fix-after-investigation directive when mode is yolo.
 func ApplyYoloInvestigationFixDirective(message, mode string) string {
 	if mode != "yolo" || strings.Contains(message, yoloInvestigationFixMarker) {
 		return message
 	}
 	cleaned := stripInvestigationAntiFixLines(message)
-	return strings.TrimRightFunc(cleaned, isRustWhitespace) + "\n\n" + yoloInvestigationFixAppend + "\n"
+	return strings.TrimRightFunc(cleaned, isWhitespaceChar) + "\n\n" + yoloInvestigationFixAppend + "\n"
 }
 
 func stripInvestigationAntiFixLines(prompt string) string {
 	var out strings.Builder
 	prevBlank := false
-	for _, line := range rustLines(prompt) {
+	for _, line := range splitLines(prompt) {
 		if shouldStripLineForYoloFix(line) {
 			continue
 		}
-		blank := strings.TrimFunc(line, isRustWhitespace) == ""
+		blank := strings.TrimFunc(line, isWhitespaceChar) == ""
 		if blank && prevBlank {
 			continue
 		}
@@ -303,9 +299,9 @@ func stripInvestigationAntiFixLines(prompt string) string {
 	return out.String()
 }
 
-// rustLines is str::lines: split on '\n', drop one trailing '\r' per line,
+// splitLines is str::lines: split on '\n', drop one trailing '\r' per line,
 // and no empty last line after a final '\n'.
-func rustLines(s string) []string {
+func splitLines(s string) []string {
 	if s == "" {
 		return nil
 	}
@@ -316,7 +312,7 @@ func rustLines(s string) []string {
 	return lines
 }
 
-func isRustWhitespace(r rune) bool {
+func isWhitespaceChar(r rune) bool {
 	switch r {
 	case ' ', '\t', '\n', '\v', '\f', '\r', 0x85, 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000:
 		return true
@@ -325,15 +321,15 @@ func isRustWhitespace(r rune) bool {
 }
 
 func shouldStripLineForYoloFix(line string) bool {
-	trimmed := strings.TrimFunc(line, isRustWhitespace)
+	trimmed := strings.TrimFunc(line, isWhitespaceChar)
 	if trimmed == "" {
 		return false
 	}
 	body := strings.TrimLeft(trimmed, "0123456789")
 	body = strings.TrimLeft(body, ".")
-	body = strings.TrimLeftFunc(body, isRustWhitespace)
+	body = strings.TrimLeftFunc(body, isWhitespaceChar)
 	body = strings.TrimLeft(body, "-*")
-	body = strings.TrimLeftFunc(body, isRustWhitespace)
+	body = strings.TrimLeftFunc(body, isWhitespaceChar)
 	lower := asciiLower(body)
 	has := strings.Contains
 
@@ -369,8 +365,7 @@ func asciiLower(s string) string {
 }
 
 // startAutoinvestigating waits for a worktree that create_worktree started
-// and queues its investigation with the Magic Prompts settings. Rust:
-// start_autoinvestigating.
+// and queues its investigation with the Magic Prompts settings.
 func startAutoinvestigating(c *call, pendingWorktree any, kind InvestigationKind) (any, error) {
 	worktreeID, err := requireValueStr(pendingWorktree, "id")
 	if err != nil {
@@ -425,7 +420,6 @@ func startAutoinvestigating(c *call, pendingWorktree any, kind InvestigationKind
 
 // resolveStoredParallelExecutionPrompt: unset is the default, blank is off.
 // preferences.Load already turned the legacy built-in prompt into unset.
-// Rust: resolve_stored_parallel_execution_prompt.
 func resolveStoredParallelExecutionPrompt(stored *string) *string {
 	if stored == nil {
 		def := preferences.DefaultParallelExecutionPrompt()
@@ -521,7 +515,7 @@ func resolveInvestigationSelection(rt *core.Runtime, prefs preferences.AppPrefer
 }
 
 // projectDefaultBackend is the default backend of the worktree's project,
-// "" when unset (Rust: None).
+// "" when unset.
 func projectDefaultBackend(rt *core.Runtime, worktreeID string) string {
 	if worktreeID == "" {
 		return ""
@@ -543,8 +537,7 @@ func projectDefaultBackend(rt *core.Runtime, worktreeID string) string {
 
 // BuildInvestigationPrompt fills the investigation template of kind (the
 // user's Magic Prompt, else the default) with the worktree's reference.
-// worktree is a worktree as JSON (snake_case or camelCase keys). Rust:
-// build_investigation_prompt.
+// worktree is a worktree as JSON (snake_case or camelCase keys).
 func BuildInvestigationPrompt(prefs preferences.AppPreferences, worktree any, kind InvestigationKind) string {
 	template := func(custom *string, def string) string {
 		if custom != nil && strings.TrimSpace(*custom) != "" {

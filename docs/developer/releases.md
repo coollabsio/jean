@@ -47,7 +47,7 @@ Scripts:
 `bun run mygo:build` runs `go tool mygo build` with `MYGO_LDFLAGS='-X github.com/coollabsio/jean/internal/jeanmcp.BuildMode=prod'`. MyGo reads `mygo.json` (name `Jean`, identifier `com.jean.desktop`, `main: ./cmd/jean`). It:
 
 1. Runs `buildCommand` (`bun run build`), which builds the frontend into `dist/`.
-2. Compiles `cmd/jean` with the frontend embedded. The build is pure Go (no cgo), so one machine can compile for all platforms.
+2. Compiles `cmd/jean`. The root package `jean` (`webdist.go`) embeds `dist/`, and `internal/desktop` serves it in the window (`mygo.SetFrontend`) and through Web Access. `mygo.json` has no `frontendDist`, so MyGo does not embed a second copy. The build is pure Go (no cgo), so one machine can compile for all platforms.
 3. Packages the app in `build/<os>-<arch>/`.
 4. Signs what it can. With updates configured, it also writes signed update archives and per-platform manifests.
 

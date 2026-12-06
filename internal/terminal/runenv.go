@@ -273,7 +273,7 @@ func assembleRunEnvironments(
 	return runEnvironmentsResult{Environments: environments}
 }
 
-// compareOptional orders like Rust's Option<String>: None first.
+// compareOptional orders nil before any string.
 func compareOptional(a, b *string) int {
 	switch {
 	case a == nil && b == nil:

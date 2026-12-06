@@ -26,7 +26,7 @@ func TestCreateFolderNamesAndNesting(t *testing.T) {
 		t.Fatalf("%+v %+v %+v", a, b, c)
 	}
 	if ev := h.takeEvents(); len(ev) != 0 {
-		t.Fatalf("Rust create_folder emits nothing: %v", ev)
+		t.Fatalf("create_folder must emit nothing: %v", ev)
 	}
 
 	l2 := h.folder("L2", a.ID)

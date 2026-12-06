@@ -1,4 +1,4 @@
-// Package secrets ports jean-core/src/chat/secrets.rs: secrets the user enters
+// Package secrets stores the secrets the user enters
 // on a request_secret card (Jean MCP).
 //
 // The value never enters chat history, run logs, events, or model context. It

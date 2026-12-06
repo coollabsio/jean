@@ -16,8 +16,7 @@ import (
 	"github.com/coollabsio/jean/internal/opencodeserver"
 )
 
-// Helpers the 1.x (opencode.rs) and 2.x (opencode_v2/) paths share. Rust
-// keeps them in opencode.rs and opencode_v2 imports them.
+// Helpers the 1.x and 2.x paths share.
 
 // serverSeam reaches the shared server. Tests swap it to point at an
 // httptest server; it is atomic because aborts read it from background
@@ -40,8 +39,7 @@ func acquireServer(rt *core.Runtime) (opencodeserver.Server, error) {
 func releaseServer(rt *core.Runtime)               { servers.Load().release(rt) }
 func currentServer() (opencodeserver.Server, bool) { return servers.Load().current() }
 
-// turnRequest is one chat turn. "" means Rust's None. Rust:
-// execute_opencode_http's arguments and opencode_v2::TurnRequest.
+// turnRequest is one chat turn. "" means unset.
 type turnRequest struct {
 	SessionID  string
 	WorktreeID string
@@ -57,7 +55,7 @@ type turnRequest struct {
 	SystemPrompt    string
 }
 
-// mode is the execution mode with Rust's unwrap_or("build").
+// mode is the execution mode, "build" when unset.
 func (r turnRequest) mode() string {
 	if r.ExecutionMode == "" {
 		return "build"
@@ -65,7 +63,7 @@ func (r turnRequest) mode() string {
 	return r.ExecutionMode
 }
 
-// response is the result of a turn. Rust: OpenCodeResponse.
+// response is the result of a turn.
 type response struct {
 	Content       string
 	SessionID     string
@@ -183,8 +181,7 @@ func renameKey(input map[string]any, from, to string) {
 
 // normalizeTool maps an OpenCode tool name and its parameter keys to the
 // Claude CLI conventions the frontend renders (read → Read, filePath →
-// file_path). input is changed in place; nil is allowed. Rust:
-// normalize_opencode_tool.
+// file_path). input is changed in place; nil is allowed.
 func normalizeTool(name string, input map[string]any) string {
 	// 2.x names the file parameter `path` and the shell tool `shell`.
 	switch name {
@@ -234,8 +231,7 @@ func normalizeTool(name string, input map[string]any) string {
 
 // parseProviderModel splits "provider/model". The Jean "opencode/" prefix is
 // stripped only when the rest still has a '/': "opencode/ollama/Qwen" is
-// ollama's Qwen, "opencode/gpt-5.5" is opencode's gpt-5.5. Rust:
-// parse_provider_model.
+// ollama's Qwen, "opencode/gpt-5.5" is opencode's gpt-5.5.
 func parseProviderModel(m string) (provider, modelID string, ok bool) {
 	raw := strings.TrimSpace(m)
 	if raw == "" {
@@ -256,8 +252,8 @@ func parseProviderModel(m string) (provider, modelID string, ok bool) {
 	return provider, modelID, true
 }
 
-// permissionRule is a 1.x permission rule. Rust builds them with json!, so
-// the keys serialize sorted: action, pattern, permission.
+// permissionRule is a 1.x permission rule. The keys serialize sorted:
+// action, pattern, permission.
 type permissionRule struct {
 	Action     string `json:"action"`
 	Pattern    string `json:"pattern"`
@@ -267,7 +263,7 @@ type permissionRule struct {
 // permissionRulesForMode is Jean's ruleset for an execution mode, nil for an
 // unknown mode. Every set is sent explicitly, so a resumed Full access
 // session cannot keep permissive rules after the user picks a stricter
-// policy. Rust: permission_rules_for_mode.
+// policy.
 func permissionRulesForMode(mode string) []permissionRule {
 	switch mode {
 	case "yolo":
@@ -323,8 +319,7 @@ func variantForEffort(effort string) string {
 }
 
 // effortForLevel maps the session effort level to OpenCode's reasoning
-// effort; "" omits it so the model picks its depth. Rust: the effort match
-// in the OpenCode arm of send_chat_message.
+// effort; "" omits it so the model picks its depth.
 func effortForLevel(level *model.EffortLevel) string {
 	if level == nil {
 		return ""
@@ -364,7 +359,7 @@ var (
 
 // prepareParts builds the OpenCode message parts from a prompt: image
 // annotations become base64 file parts, skill and pasted-text annotations
-// are inlined. The text part comes first. Rust: prepare_opencode_parts.
+// are inlined. The text part comes first.
 func prepareParts(prompt string) []map[string]any {
 	cleaned := prompt
 	var images []map[string]any
@@ -435,8 +430,8 @@ func prepareParts(prompt string) []map[string]any {
 	return append(parts, images...)
 }
 
-// fileStem is Rust Path::file_stem: the file name without its last
-// extension, where a leading dot does not start an extension.
+// fileStem is the file name without its last extension, where a leading
+// dot does not start an extension.
 func fileStem(path string) string {
 	base := filepath.Base(path)
 	if base == "." || base == string(filepath.Separator) {
@@ -475,7 +470,7 @@ func textContent(blocks []model.ContentBlock) string {
 // shouldAutoApprove reports whether Jean answers OpenCode permission prompts
 // itself: the turn runs in yolo mode, or the session's selected mode is
 // yolo. Mirrors Codex auto-accept, so yolo never stalls on an
-// external_directory ask. Rust: should_auto_approve_opencode_permissions.
+// external_directory ask.
 func shouldAutoApprove(rt *core.Runtime, sessionID, turnMode string) bool {
 	if turnMode == "yolo" {
 		return true

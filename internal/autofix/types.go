@@ -1,6 +1,6 @@
 package autofix
 
-// JSON shapes from jean-core/src/auto_fix/types.rs (all rename_all camelCase).
+// JSON shapes of the auto-fix commands and events (camelCase keys).
 
 // stoppedEvent is the "auto-fix:stopped" payload.
 type stoppedEvent struct {

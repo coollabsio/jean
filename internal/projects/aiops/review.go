@@ -21,8 +21,6 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// AI-Powered Code Review section of projects/commands.rs.
-
 func init() {
 	core.CommandRequired("run_review_with_ai", []string{"worktree_path"}, runReviewWithAICmd)
 	core.CommandRequired("cancel_review_with_ai", []string{"review_run_id"}, cancelReviewWithAI)
@@ -140,7 +138,7 @@ type ReviewFinding struct {
 	Suggestion       *string `json:"suggestion"`
 }
 
-// requireFields reports serde's "missing field" for the first absent key.
+// requireFields reports "missing field `key`" for the first absent key.
 func requireFields(data []byte, keys ...string) error {
 	var present map[string]json.RawMessage
 	if err := json.Unmarshal(data, &present); err != nil {
@@ -184,7 +182,7 @@ func (r *ReviewResponse) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// normalize makes absent lists encode as [] like Rust's Vec defaults.
+// normalize makes absent lists encode as [], not null.
 func (r *ReviewResponse) normalize() {
 	for _, list := range []*[]string{&r.ReleaseNotes, &r.LookedCorrect, &r.SuggestedOrder} {
 		if *list == nil {
@@ -196,7 +194,8 @@ func (r *ReviewResponse) normalize() {
 	}
 }
 
-// withinRoot reports whether path is root or inside it (Path::starts_with).
+// withinRoot reports whether path is root or inside it, compared by whole
+// path components.
 func withinRoot(path, root string) bool {
 	return path == root || strings.HasPrefix(path, strings.TrimSuffix(root, string(filepath.Separator))+string(filepath.Separator))
 }
@@ -240,7 +239,7 @@ func validateReviewResponse(response *ReviewResponse, workingDir string) (*Revie
 		if err != nil {
 			return nil, fmt.Errorf("Failed to read %s: %v", f.File, err)
 		}
-		lineCount := uint32(max(len(rustLines(string(content))), 1))
+		lineCount := uint32(max(len(splitLines(string(content))), 1))
 		// The schema uses 0 when a finding has no specific line.
 		if *f.Line > lineCount {
 			return nil, fmt.Errorf("Review finding line %d is outside %s (0-%d)", *f.Line, f.File, lineCount)
@@ -261,7 +260,7 @@ func reviewBackendAllowsRepositoryInvestigation(b model.Backend) bool {
 }
 
 // reviewExecutionDirectory returns the directory the review backend runs
-// in and a cleanup func. Rust: ReviewExecutionDirectory.
+// in and a cleanup func.
 func reviewExecutionDirectory(b model.Backend, workingDir string) (string, func(), error) {
 	if reviewBackendAllowsRepositoryInvestigation(b) {
 		return workingDir, func() {}, nil
@@ -278,9 +277,9 @@ func reviewExecutionDirectory(b model.Backend, workingDir string) (string, func(
 // =============================================================================
 
 // reviewRun is one cancellable review (AI one-shot, Codex review or
-// CodeRabbit CLI) keyed by review_run_id. Rust keeps the child PID and
-// kills it; here the run's context is cancelled, which stops the one-shot or
-// kills the CLI (exec.CommandContext), so every backend can be cancelled.
+// CodeRabbit CLI) keyed by review_run_id. Cancelling the run's context stops
+// the one-shot or kills the CLI (exec.CommandContext), so every backend can
+// be cancelled.
 type reviewRun struct {
 	cancel    context.CancelFunc
 	cancelled bool
@@ -347,7 +346,7 @@ type reviewRequest struct {
 }
 
 // generateReview runs the review prompt on the magic-prompt backend and
-// validates the findings against the worktree. Rust: generate_review.
+// validates the findings against the worktree.
 func generateReview(ctx context.Context, rt *core.Runtime, req reviewRequest) (*ReviewResponse, error) {
 	modelName := req.model
 	if modelName == "" {
@@ -391,8 +390,8 @@ func generateReview(ctx context.Context, rt *core.Runtime, req reviewRequest) (*
 	return validateReviewResponse(&response, req.workingDir)
 }
 
-// reviewParseErrorPrefix is the per-backend parse error of generate_review.
-// Backends without their own branch there run through the Claude CLI.
+// reviewParseErrorPrefix is the review parse error prefix for backend b.
+// Other backends get the Claude CLI's "Failed to parse review response".
 func reviewParseErrorPrefix(b model.Backend) string {
 	switch b {
 	case model.BackendOpencode, model.BackendCodex, model.BackendCursor, model.BackendPi, model.BackendGrok:
@@ -422,8 +421,8 @@ type runReviewArgs struct {
 }
 
 func runReviewWithAICmd(ctx context.Context, rt *core.Runtime, a runReviewArgs) (*ReviewResponse, error) {
-	// Like Rust, the review outlives a client that goes away; only
-	// cancel_review_with_ai stops it.
+	// The review outlives a client that goes away; only cancel_review_with_ai
+	// stops it.
 	return runReviewWithAI(context.WithoutCancel(ctx), rt, a)
 }
 
@@ -496,7 +495,7 @@ func runReviewWithAIRegistered(ctx context.Context, rt *core.Runtime, a runRevie
 	}
 	var untracked []string
 	if r.ok {
-		untracked = rustLines(r.stdout)
+		untracked = splitLines(r.stdout)
 	}
 	untrackedContent := readUntrackedFiles(path, untracked)
 

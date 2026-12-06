@@ -18,11 +18,11 @@ type launch struct {
 	env  []string
 }
 
-// jeanSessionIDEnv is jean_mcp_core::JEAN_SESSION_ID_ENV: the Jean MCP server
-// reads it to find the session of a native CLI running in a terminal.
+// jeanSessionIDEnv is the environment variable the Jean MCP server reads to
+// find the session of a native CLI running in a terminal.
 const jeanSessionIDEnv = "JEAN_SESSION_ID"
 
-// effectivePTYSize normalizes cols/rows before the PTY opens (pty.rs).
+// effectivePTYSize normalizes cols/rows before the PTY opens.
 // Degenerate sizes (< 2) become 80x24. Command PTYs floor at 80x24 so TUI
 // CLIs get a usable viewport even when the frontend fit ran during a dialog
 // zoom-in (issue #624).

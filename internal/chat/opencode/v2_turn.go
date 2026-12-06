@@ -9,7 +9,7 @@ import (
 
 // Folds OpenCode 2.x /api/event events into one Jean turn. Pure: no I/O.
 // The executor feeds every event of the server through apply and acts on
-// the returned emits. Rust: opencode_v2/turn.rs.
+// the returned emits.
 
 type v2EmitKind int
 

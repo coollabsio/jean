@@ -17,7 +17,7 @@ import (
 
 // ClientSession is the Session a client sees: the metadata plus the name of
 // the session that delegated to it (one extra metadata read, only for
-// delegated sessions). Rust: client_session.
+// delegated sessions).
 func ClientSession(rt *core.Runtime, metadata *model.SessionMetadata) model.Session {
 	session := metadata.ToSession()
 	if link := session.DelegatedBy; link != nil {
@@ -58,8 +58,7 @@ func sessionFromIndexEntry(rt *core.Runtime, worktreeID string, entry *model.Ses
 }
 
 // LoadSessions loads a worktree's sessions: the index plus each session's
-// metadata. Rust: load_sessions (and load_sessions_by_id); the unused
-// worktree_path parameter is dropped.
+// metadata.
 func LoadSessions(rt *core.Runtime, worktreeID string) (model.WorktreeSessions, error) {
 	index, err := LoadIndex(rt, worktreeID)
 	if err != nil {
@@ -92,7 +91,7 @@ func worktreeSessions(index *model.WorktreeIndex, sessions []model.Session) mode
 // index and the metadata of every session f changed, all under the index
 // lock. Unchanged sessions are not written back: every write fsyncs, and
 // rewriting every session of a large worktree made each mutation take about
-// a second. Rust: with_sessions_mut (worktree_path parameter dropped).
+// a second.
 func WithSessionsMut(rt *core.Runtime, worktreeID string, f func(*model.WorktreeSessions) error) error {
 	ilock := indexLock(worktreeID)
 	ilock.Lock()
@@ -106,8 +105,8 @@ func WithSessionsMut(rt *core.Runtime, worktreeID string, f func(*model.Worktree
 	original := map[string][]byte{}
 	for i := range index.Sessions {
 		entry := &index.Sessions[i]
-		// Read without the metadata lock, as in Rust: files are replaced
-		// atomically, and the write-back below takes the lock.
+		// Read without the metadata lock: files are replaced atomically,
+		// and the write-back below takes the lock.
 		metadata, err := loadMetadataLocked(rt, entry.ID)
 		if err != nil {
 			return err
@@ -223,7 +222,7 @@ func moveSessionBetweenIndexes(source, target *model.WorktreeIndex, metadata *mo
 }
 
 // MoveSession moves a session to another worktree without changing its
-// identity or data files. Rust: move_session.
+// identity or data files.
 func MoveSession(rt *core.Runtime, sourceWorktreeID, targetWorktreeID, sessionID string) error {
 	if sourceWorktreeID == targetWorktreeID {
 		return errors.New("Source and target worktrees are the same")
@@ -275,7 +274,7 @@ func MoveSession(rt *core.Runtime, sourceWorktreeID, targetWorktreeID, sessionID
 // RestoreBaseSessions brings back the sessions an older Jean preserved in
 // base-{project_id}.json when it closed a base session: the index moves to
 // the new worktree, the sessions' metadata follows, and the preserved file is
-// deleted. nil when there is nothing to restore. Rust: restore_base_sessions.
+// deleted. nil when there is nothing to restore.
 func RestoreBaseSessions(rt *core.Runtime, projectID, newWorktreeID string) (*model.WorktreeIndex, error) {
 	lock := indexLock(newWorktreeID)
 	lock.Lock()

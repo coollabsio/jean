@@ -10,9 +10,9 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// Dispatch arms of the session commands in jean-core/src/http_server/dispatch.rs.
-// Each arm's cache invalidation is here; the invalidations Rust emits inside
-// the command bodies are in the exported functions.
+// Session command registrations. Each command's cache invalidation is here;
+// the invalidations emitted inside the command bodies are in the exported
+// functions.
 
 func init() {
 	core.CommandRequired("get_sessions", []string{"worktree_id", "worktree_path"}, func(_ context.Context, rt *core.Runtime, a struct {
@@ -107,7 +107,7 @@ func init() {
 		return nil, SetSessionsLastOpenedBulk(rt, a.SessionIDs)
 	})
 
-	// Session settings. thinking/effort level emit nothing in Rust either:
+	// Session settings. thinking/effort level emit nothing:
 	// the frontend broadcasts them with broadcast_session_setting.
 	settingCommand("set_session_model", []string{"model"}, func(rt *core.Runtime, a sessionArgs, raw settingArgs) error {
 		return SetSessionModel(rt, a.WorktreeID, a.SessionID, raw.Model)
@@ -201,7 +201,7 @@ func (a mcpArgs) backend() string {
 
 // settingCommand registers a set_session_* command. Its arguments are the
 // session triple plus the setting's own fields (value), decoded only after
-// the required check so a missing value fails with Rust's "Missing field".
+// the required check so a missing value fails with "Missing field".
 func settingCommand(name string, value []string, fn func(*core.Runtime, sessionArgs, settingArgs) error, invalidate bool) {
 	required := append([]string{"worktree_id", "worktree_path", "session_id"}, value...)
 	core.CommandRequired(name, required, func(_ context.Context, rt *core.Runtime, a struct {
@@ -218,8 +218,8 @@ func settingCommand(name string, value []string, fn func(*core.Runtime, sessionA
 	})
 }
 
-// compact encodes a result like serde_json (no HTML or U+2028 escaping), so
-// session payloads match the Rust bytes.
+// compact encodes a result without HTML or U+2028 escaping, so session
+// payloads keep the bytes earlier Jean versions sent.
 func compact[T any](v T, err error) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
@@ -232,8 +232,8 @@ func compact[T any](v T, err error) (json.RawMessage, error) {
 }
 
 // validSessionID reports whether a session id stays inside sessions/data
-// when it is joined into a path. Rust joins the raw id (get_session_dir), so
-// "../x" there creates and reads directories outside the data dir. Commands
+// when it is joined into a path. An unchecked id such as "../x" would
+// create and read directories outside the data dir. Commands
 // treat an invalid id like an unknown session.
 func validSessionID(id string) bool {
 	return id != "" && id != "." && id != ".." && !strings.ContainsAny(id, "/\\\x00")

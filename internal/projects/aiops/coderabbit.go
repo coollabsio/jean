@@ -40,7 +40,7 @@ func mapCoderabbitSeverity(severity string) string {
 // 80 characters.
 func coderabbitTitle(instructions string) string {
 	first := "CodeRabbit finding"
-	for _, line := range rustLines(instructions) {
+	for _, line := range splitLines(instructions) {
 		if strings.TrimSpace(line) != "" {
 			first = line
 			break
@@ -66,14 +66,14 @@ func decodeJSONValue(s string) (any, bool) {
 	if dec.Decode(&v) != nil {
 		return nil, false
 	}
-	// Like serde_json::from_str, only whitespace may follow the value.
+	// Only whitespace may follow the value.
 	if _, err := dec.Token(); err == nil {
 		return nil, false
 	}
 	return v, true
 }
 
-// stringField is value.get(key).and_then(as_str) over the first key present.
+// stringField reads the first key present; it is a string or absent.
 func stringField(obj map[string]any, keys ...string) (string, bool) {
 	for _, k := range keys {
 		if v, ok := obj[k]; ok {
@@ -123,7 +123,7 @@ func coderabbitSuggestion(obj map[string]any) *string {
 func parseCoderabbitReviewOutput(output string) (*ReviewResponse, error) {
 	findings := []ReviewFinding{}
 	var errs []string
-	for _, line := range rustLines(output) {
+	for _, line := range splitLines(output) {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
@@ -228,7 +228,7 @@ func normalizeCoderabbitErrorMessage(message string) string {
 
 func nonJSONCoderabbitFailureLines(output string) []string {
 	var out []string
-	for _, line := range rustLines(output) {
+	for _, line := range splitLines(output) {
 		line = strings.TrimSpace(line)
 		if line == "" || line == "[error] stopping cli" {
 			continue
@@ -244,7 +244,7 @@ func nonJSONCoderabbitFailureLines(output string) []string {
 // formatCoderabbitReviewFailure prefers the first structured error event
 // (stderr first), else the non-JSON output lines.
 func formatCoderabbitReviewFailure(exitStatus, stderr, stdout string) string {
-	for _, line := range append(rustLines(stderr), rustLines(stdout)...) {
+	for _, line := range append(splitLines(stderr), splitLines(stdout)...) {
 		if v, ok := parseCoderabbitJSONLine(line); ok {
 			if message, ok := coderabbitEventMessage(v); ok {
 				return normalizeCoderabbitErrorMessage(message)

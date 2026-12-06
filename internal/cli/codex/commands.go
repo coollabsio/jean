@@ -10,9 +10,8 @@ import (
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
-// The arms of the "Codex CLI" group in jean-core/src/http_server/dispatch.rs
-// that call crate::codex_cli. The other arms of that group (secrets, Codex
-// approvals, goals) belong to the chat module.
+// Codex CLI commands. The other Codex commands (secrets, approvals, goals)
+// belong to the chat module.
 func init() {
 	preferences.RegisterCLISourceDetector("codex_cli_source", ShouldAutoUseSystem)
 
@@ -53,8 +52,8 @@ func init() {
 	})
 }
 
-// stringField reads a string argument like dispatch.rs from_field (required)
-// or from_field_opt (optional: absent or null is nil).
+// stringField reads a string argument. A required one must be present; an
+// optional one is nil when absent or null.
 func stringField(raw json.RawMessage, name string, required bool) (*string, error) {
 	var args map[string]json.RawMessage
 	_ = json.Unmarshal(raw, &args)

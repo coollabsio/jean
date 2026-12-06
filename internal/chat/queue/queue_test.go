@@ -286,7 +286,7 @@ func TestQueueCommandsValidateArguments(t *testing.T) {
 }
 
 // A prompt pushed while the drain loop is finishing (queue seen empty, loop
-// not yet gone) is still sent. Rust strands it until the next run ends.
+// not yet gone) is still sent, not stranded until the next run ends.
 func TestPushDuringDrainExitIsNotStranded(t *testing.T) {
 	e := newEnv(t)
 	sender.reset(t, nil)

@@ -11,17 +11,17 @@ import (
 	"strings"
 )
 
-// Value is serde_json::Value, kept as JSON text in the form serde_json writes
-// it: object keys sorted (Jean builds serde_json without preserve_order),
-// numbers in Rust's format, strings with serde_json's escapes.
+// Value is any JSON value, kept as JSON text in the canonical form earlier
+// Jean versions wrote: object keys sorted, numbers re-printed in canonical
+// form, strings with minimal escapes.
 //
-// nil means absent, which is Rust's None for an Option<Value> field. A JSON
-// null is the four bytes `null`, which is Some(Value::Null).
+// nil means absent (an unset optional field). A JSON null is the four bytes
+// `null`, a value that is present.
 type Value []byte
 
-// NewValue converts v to a Value, like serde_json::to_value. Give Rust f64
-// fields the type F64: a Go float64 holding a whole number encodes as an
-// integer (1, where Rust writes 1.0).
+// NewValue converts v to a Value. Give float fields the type F64: a Go
+// float64 holding a whole number encodes as an integer (1, where F64
+// writes 1.0).
 func NewValue(v any) (Value, error) {
 	data, err := marshalNoEscape(v)
 	if err != nil {
@@ -103,13 +103,13 @@ func writeCanonical(buf *bytes.Buffer, v any) error {
 	case bool:
 		buf.WriteString(strconv.FormatBool(x))
 	case json.Number:
-		n, err := rustNumber(string(x))
+		n, err := canonicalNumber(string(x))
 		if err != nil {
 			return err
 		}
 		buf.WriteString(n)
 	case string:
-		writeRustString(buf, x)
+		writeJSONString(buf, x)
 	case []any:
 		buf.WriteByte('[')
 		for i, e := range x {
@@ -132,7 +132,7 @@ func writeCanonical(buf *bytes.Buffer, v any) error {
 			if i > 0 {
 				buf.WriteByte(',')
 			}
-			writeRustString(buf, k)
+			writeJSONString(buf, k)
 			buf.WriteByte(':')
 			if err := writeCanonical(buf, x[k]); err != nil {
 				return err
@@ -145,9 +145,9 @@ func writeCanonical(buf *bytes.Buffer, v any) error {
 	return nil
 }
 
-// rustNumber re-prints a JSON number the way serde_json stores and writes
-// it: u64 if it fits, i64 if negative and it fits, else f64.
-func rustNumber(s string) (string, error) {
+// canonicalNumber re-prints a JSON number in canonical form: u64 if it fits, i64
+// if negative and it fits, else f64.
+func canonicalNumber(s string) (string, error) {
 	if !strings.ContainsAny(s, ".eE") {
 		if s[0] != '-' {
 			if u, err := strconv.ParseUint(s, 10, 64); err == nil {
@@ -155,7 +155,7 @@ func rustNumber(s string) (string, error) {
 			}
 		} else if i, err := strconv.ParseInt(s, 10, 64); err == nil {
 			if i == 0 {
-				return "-0.0", nil // serde_json parses -0 as the float -0.0
+				return "-0.0", nil // -0 is the float -0.0
 			}
 			return strconv.FormatInt(i, 10), nil
 		}
@@ -167,17 +167,17 @@ func rustNumber(s string) (string, error) {
 	return formatF64(f), nil
 }
 
-// F64 is a Rust f64. It encodes like serde_json: 1.0, not Go's 1.
+// F64 is a float64 that always encodes as a float: 1.0, not Go's 1.
 type F64 float64
 
-// MarshalJSON writes the number in Rust's format; NaN and infinities are null.
+// MarshalJSON writes the number with formatF64; NaN and infinities are null.
 func (f F64) MarshalJSON() ([]byte, error) {
 	return []byte(formatF64(float64(f))), nil
 }
 
-// formatF64 is ryu's format_finite as serde_json uses it: the shortest digits
-// that round-trip, in decimal notation for exponents -5 < kk <= 16 and in
-// scientific notation (1e+20, 1.5e-7) otherwise.
+// formatF64 writes the shortest digits that round-trip, in decimal notation
+// for exponents -5 < kk <= 16 and in scientific notation (1e+20, 1.5e-7)
+// otherwise.
 func formatF64(f float64) string {
 	if math.IsNaN(f) || math.IsInf(f, 0) {
 		return "null"
@@ -222,10 +222,10 @@ func exponent(e int) string {
 	return "e+" + strconv.Itoa(e)
 }
 
-// writeRustString writes s with serde_json's escapes: quote, backslash, the
+// writeJSONString writes s with the minimal escapes: quote, backslash, the
 // short forms \b \f \n \r \t, \u00XX for other control bytes, and nothing
 // else (no HTML or U+2028 escapes).
-func writeRustString(buf *bytes.Buffer, s string) {
+func writeJSONString(buf *bytes.Buffer, s string) {
 	const hex = "0123456789abcdef"
 	buf.WriteByte('"')
 	start := 0

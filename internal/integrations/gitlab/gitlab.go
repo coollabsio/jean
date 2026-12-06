@@ -15,8 +15,8 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Port of jean-core/src/projects/gitlab_issues.rs: GitLab issues and merge
-// requests through `glab api` (raw REST, whose field names are stable across
+// GitLab issues and merge requests through `glab api` (raw REST, whose field
+// names are stable across
 // glab versions). These are not commands: the GitHub issue / PR commands call
 // them when a project resolves to GitLab, and results map into the
 // integrations/github types so the UI is provider-agnostic.
@@ -94,7 +94,7 @@ type glIssueStatistics struct {
 }
 
 // Mappers to the github types. They return empty, never nil, slices so lists
-// encode as [] like a Rust Vec.
+// encode as [], not null.
 
 // mapState maps GitLab's lowercase states to the uppercase form the frontend
 // compares against.
@@ -203,8 +203,8 @@ func stateOrOpen(state *string) string {
 	return *state
 }
 
-// getJSON runs a GET and decodes stdout into T, with Rust's parse error
-// prefix (what names the payload, as in "Failed to parse glab issues").
+// getJSON runs a GET and decodes stdout into T. A decode error is prefixed
+// "Failed to parse <what>" (as in "Failed to parse glab issues").
 func getJSON[T any](ctx context.Context, rt *core.Runtime, projectPath, endpoint, what string) (T, error) {
 	var v T
 	stdout, err := glabAPI(ctx, rt, projectPath, "GET", endpoint)
@@ -429,8 +429,8 @@ func loadNotes(ctx context.Context, rt *core.Runtime, projectPath, enc, kind str
 	return mapNotesToComments(notes)
 }
 
-// Merge-request write path (create / merge / detect). Rust returns tuples
-// here; MRBrief and CreatedMR name their fields.
+// Merge-request write path (create / merge / detect). MRBrief and CreatedMR
+// name the returned fields.
 
 // MRBrief is a merge request's iid, web URL, and title.
 type MRBrief struct {
@@ -690,7 +690,8 @@ func MergeMR(ctx context.Context, rt *core.Runtime, projectPath string, mrNumber
 	return nil
 }
 
-// MRStatusRaw is the merge request status pr_status builds a PrStatus from.
+// MRStatusRaw is the merge request status that PR status polling builds a
+// PRStatus from.
 type MRStatusRaw struct {
 	State          string
 	IsDraft        bool

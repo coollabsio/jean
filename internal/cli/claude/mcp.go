@@ -76,8 +76,7 @@ func ParseExternalServers(listOutput string) []mcp.ExternalServer {
 // MCPServers lists Claude MCP servers for worktreePath ("" for none), with
 // precedence local (~/.claude.json projects[path]) > project
 // (<path>/.mcp.json) > user (~/.claude.json), then cached claude.ai and
-// plugin servers. Names and configs come out in sorted key order, as the
-// Rust serde_json maps did.
+// plugin servers. Names and configs come out in sorted key order.
 func MCPServers(worktreePath string) []mcp.ServerInfo {
 	servers := []mcp.ServerInfo{}
 	seen := map[string]bool{}
@@ -163,7 +162,7 @@ func sortedKeys[V any](m map[string]V) []string {
 }
 
 // canonicalJSON re-encodes raw with sorted object keys and the original
-// number literals, matching serde_json::Value without preserve_order.
+// number literals.
 func canonicalJSON(raw json.RawMessage) json.RawMessage {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()

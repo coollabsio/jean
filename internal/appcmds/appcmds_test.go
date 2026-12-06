@@ -34,7 +34,7 @@ func dispatch(t *testing.T, rt *core.Runtime, cmd, args string) (string, error) 
 func TestGreetAndAppDataDir(t *testing.T) {
 	rt := newRuntime(t)
 	got, err := dispatch(t, rt, "greet", `{"name":"Jean"}`)
-	if err != nil || got != `"Hello, Jean! You've been greeted from Rust!"` {
+	if err != nil || got != `"Hello, Jean! You've been greeted from Go!"` {
 		t.Fatalf("greet = %s, %v", got, err)
 	}
 	if _, err := dispatch(t, rt, "greet", `{}`); err == nil || err.Error() != "Missing field: name" {
@@ -56,7 +56,7 @@ func TestEmergencyDataRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// serde_json::to_string_pretty of a Value: sorted keys, two spaces, no HTML escaping.
+	// Sorted keys, two spaces, no HTML escaping.
 	wantFile := "{\n  \"a\": \"<x>\",\n  \"b\": [\n    1,\n    2.50\n  ]\n}"
 	if string(file) != wantFile {
 		t.Fatalf("file = %q, want %q", file, wantFile)
@@ -82,7 +82,7 @@ func TestEmergencyDataErrors(t *testing.T) {
 			t.Errorf("%s %s: err = %v, want %q", c.cmd, c.args, err, c.want)
 		}
 	}
-	// Rust decodes an explicit null as Value::Null.
+	// An explicit null is valid data.
 	if _, err := dispatch(t, rt, "save_emergency_data", `{"filename":"n","data":null}`); err != nil {
 		t.Fatal(err)
 	}

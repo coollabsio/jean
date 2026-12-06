@@ -28,9 +28,8 @@ func cliBinaryPath(rt *core.Runtime) string {
 	return filepath.Join(cliDir(rt), "node_modules", ".bin", CLIBinaryName)
 }
 
-// ResolveBinary mirrors pi_cli::resolve_cli_binary: PATH when pi_cli_source
-// is "path" and pi is found, the WSL distro's pi in WSL mode, else the
-// Jean-managed launcher.
+// ResolveBinary returns pi from PATH when pi_cli_source is "path" and pi is
+// found, the WSL distro's pi in WSL mode, else the Jean-managed launcher.
 func ResolveBinary(rt *core.Runtime) string {
 	if usePathSource(rt) {
 		if path, ok := findInPath(); ok {
@@ -51,8 +50,8 @@ func ResolveBinary(rt *core.Runtime) string {
 	return cliBinaryPath(rt)
 }
 
-// usePathSource reads pi_cli_source straight from preferences.json, as Rust
-// does, so resolving a binary never runs preference migrations.
+// usePathSource reads pi_cli_source straight from preferences.json, so
+// resolving a binary never runs preference migrations.
 func usePathSource(rt *core.Runtime) bool {
 	data, err := os.ReadFile(filepath.Join(rt.DataDir, "preferences.json"))
 	if err != nil {

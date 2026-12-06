@@ -43,7 +43,7 @@ type zoomArgs struct {
 	Factor float64 `json:"factor"`
 }
 
-// windowSetZoom replaces Tauri's webview.setZoom: the page's zoom factor.
+// windowSetZoom sets the page's zoom factor.
 func windowSetZoom(ctx context.Context, _ *core.Runtime, a zoomArgs) (any, error) {
 	if !positive(a.Factor) {
 		return nil, fmt.Errorf("invalid zoom factor: %v", a.Factor)
@@ -58,7 +58,7 @@ type closeGuardArgs struct {
 	Enabled bool `json:"enabled"`
 }
 
-// windowSetCloseGuard replaces Tauri's onCloseRequested: while enabled, a
+// windowSetCloseGuard turns the close guard on or off: while enabled, a
 // close of the main window becomes a window:close-requested event.
 func windowSetCloseGuard(_ context.Context, _ *core.Runtime, a closeGuardArgs) (any, error) {
 	if c := mainCtl.Load(); c != nil {
@@ -67,8 +67,7 @@ func windowSetCloseGuard(_ context.Context, _ *core.Runtime, a closeGuardArgs) (
 	return nil, nil
 }
 
-// windowDestroy closes the window without asking the close guard, as
-// Tauri's destroy() did.
+// windowDestroy closes the window without asking the close guard.
 func windowDestroy(ctx context.Context, _ *core.Runtime, _ struct{}) (any, error) {
 	if w := target(ctx); w != nil {
 		w.Destroy()

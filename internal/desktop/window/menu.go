@@ -6,9 +6,8 @@ import (
 	"github.com/egoist/mygo"
 )
 
-// InstallMenu sets the macOS menu bar of src-tauri's create_app_menu. Its
-// custom items send the page the menu-* events Tauri's on_menu_event did.
-// Linux and Windows keep MyGo's default, no menu bar, as Tauri had none.
+// InstallMenu sets Jean's macOS menu bar. Its custom items send the page
+// menu-* events. Linux and Windows keep MyGo's default, no menu bar.
 // It replaces MyGo's default macOS menu, whose View and Window menus would
 // take Jean's own shortcuts (Cmd+M, Cmd+=, Cmd+0).
 func InstallMenu() {

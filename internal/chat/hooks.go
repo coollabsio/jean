@@ -17,8 +17,7 @@ import (
 )
 
 // The hooks the chat orchestrator installs in lower packages, and the
-// startup pass. Rust: lib.rs setup (startup_scan::start,
-// start_auth_failure_listener) and the direct calls those packages made.
+// startup pass.
 
 func init() {
 	terminal.SetTerminalContextBuilder(terminalContextContent)
@@ -33,7 +32,7 @@ func init() {
 // startStartupScan runs one background pass over session metadata: restore
 // wakeups, recover and resume runs, report delegated runs. Run-state readers
 // wait for it; the claim is taken here, before the pass starts, so they
-// never read an unloaded index. Rust: startup_scan::start.
+// never read an unloaded index.
 func startStartupScan(rt *core.Runtime) {
 	claim := store.RunStateIndexFor(rt).ClaimLoad()
 	go runStartupScan(rt, claim)
@@ -72,7 +71,7 @@ func runStartupScan(rt *core.Runtime, claim *store.LoadClaim) {
 // initChat is the chat side of /api/init, built on the session reads.
 type initChat struct{}
 
-// StartupScanFinished waits for the startup pass (startup_scan::finished).
+// StartupScanFinished waits for the startup pass.
 func (initChat) StartupScanFinished(ctx context.Context, rt *core.Runtime) error {
 	done := make(chan error, 1)
 	go func() {

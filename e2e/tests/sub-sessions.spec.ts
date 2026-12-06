@@ -1,14 +1,17 @@
-import { test, expect, activateWorktree } from '../fixtures/backend-mock'
+import {
+  test,
+  expect,
+  activateWorktree,
+  sessionTabs as tabNames,
+  waitForAppReady,
+} from '../fixtures/backend-mock'
 import type { Page } from '@playwright/test'
 
 async function openFixture(page: Page, fixture: string) {
   await page.goto(`/?fixture=${fixture}`)
-  await expect(page.getByText('Test Project')).toBeVisible({ timeout: 5000 })
+  await waitForAppReady(page)
   await activateWorktree(page, 'fuzzy-tiger')
 }
-
-const tabNames = (page: Page) =>
-  page.locator('[role="tablist"][aria-label="Sessions"] [role="tab"]')
 
 test.describe('Sub-sessions', () => {
   test('tabs show sub-sessions right after their lead', async ({

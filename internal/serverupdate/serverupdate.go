@@ -23,6 +23,7 @@ import (
 	"github.com/coollabsio/jean/internal/appcmds"
 	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/jeanmcp"
 )
 
 const userAgent = "jean-server-updater"
@@ -113,6 +114,13 @@ func init() {
 // Headless hosts read server-latest.json; desktop hosts read the desktop
 // latest.json so web clients show the same badge as the native shell.
 func CheckServerUpdate(ctx context.Context) (ServerUpdateStatus, error) {
+	if reason := devBuildRefusal(); reason != "" {
+		channel := ChannelDesktop
+		if isHeadlessHost() {
+			channel = ChannelServer
+		}
+		return ServerUpdateStatus{CurrentVersion: appcmds.AppVersion(), Reason: &reason, Channel: channel}, nil
+	}
 	if isHeadlessHost() {
 		return checkHeadlessServerUpdate(ctx)
 	}
@@ -191,6 +199,9 @@ func checkDesktopHostUpdate(ctx context.Context) (ServerUpdateStatus, error) {
 // schedules a restart. Desktop hosts instead ask the native shell to run its
 // updater. Only ever called by a user action.
 func ApplyServerUpdate(ctx context.Context, rt *core.Runtime) (ServerUpdateApplyResult, error) {
+	if reason := devBuildRefusal(); reason != "" {
+		return ServerUpdateApplyResult{}, errors.New(reason)
+	}
 	if !isHeadlessHost() {
 		return applyDesktopHostUpdate(ctx, rt)
 	}
@@ -276,6 +287,21 @@ func applyDesktopHostUpdate(ctx context.Context, rt *core.Runtime) (ServerUpdate
 	}, nil
 }
 
+// devBuildRefusal explains why a build that is not a release never updates
+// itself, or returns "" for a release build. A local build (dev BuildMode)
+// has its own MCP name and data dir; a release binary in its place would
+// use the release ones and fight the user's release install.
+func devBuildRefusal() string {
+	if jeanmcp.CurrentMode() == jeanmcp.ModeProd {
+		return ""
+	}
+	product := "This Jean"
+	if isHeadlessHost() {
+		product = "This jean-server"
+	}
+	return product + " is a development build, not a release, so it does not update itself. Rebuild it from source to update it."
+}
+
 func refuseWhileSessionsRun(product string) error {
 	running := registry.RunningSessions()
 	if len(running) == 0 {
@@ -352,7 +378,7 @@ func get(ctx context.Context, url string, timeout time.Duration, failure string)
 	return body, nil
 }
 
-// statusDisplay formats a status like Rust's http::StatusCode Display.
+// statusDisplay formats a status as "404 Not Found".
 func statusDisplay(code int) string {
 	text := http.StatusText(code)
 	if text == "" {
@@ -534,7 +560,7 @@ func versionParts(v string) []uint64 {
 	parts := strings.Split(main, ".")
 	out := make([]uint64, len(parts))
 	for i, p := range parts {
-		// Rust's parse::<u32>().unwrap_or(0); ParseUint returns the max value on overflow.
+		// A part that is not a u32 counts as 0; ParseUint returns the max value on overflow.
 		if n, err := strconv.ParseUint(p, 10, 32); err == nil {
 			out[i] = n
 		}

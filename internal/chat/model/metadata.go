@@ -10,7 +10,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// NewSessionMetadata is SessionMetadata::new, created now.
+// NewSessionMetadata returns metadata for a session created now.
 func NewSessionMetadata(sessionID, worktreeID, sessionName string, order uint32) SessionMetadata {
 	return SessionMetadata{
 		ID:         sessionID,
@@ -336,8 +336,8 @@ func (m *SessionMetadata) UpdateFromSession(s *Session) {
 
 // RunStateSignature hashes everything a client's running and waiting
 // indicators depend on. Equal signatures need no version bump. The value is
-// only compared within one process (Rust uses SipHash; this is FNV-1a), so
-// it never has to match the Rust number.
+// only compared within one process (FNV-1a), so it never has to be stable
+// across versions.
 func (m *SessionMetadata) RunStateSignature() uint64 {
 	h := fnv.New64a()
 	var buf [8]byte

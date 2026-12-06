@@ -11,8 +11,6 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Port of jean-core/src/commandcode_cli/config.rs.
-
 // CLIDirName is the directory under the app data dir that holds Jean's npm
 // install of Command Code.
 const CLIDirName = "commandcode-cli"

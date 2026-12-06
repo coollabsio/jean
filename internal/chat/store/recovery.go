@@ -95,7 +95,7 @@ func optU32(p *uint32) any {
 
 // FinishOrphanedRuns settles the stale Running and Resumable runs of a
 // session with no managed process (orphaned by a Jean crash): runs with a
-// result line complete, the rest are cancelled. Rust: finish_orphaned_runs.
+// result line complete, the rest are cancelled.
 func FinishOrphanedRuns(rt *core.Runtime, sessionID string) (bool, error) {
 	metadata, err := LoadMetadata(rt, sessionID)
 	if err != nil || metadata == nil {
@@ -132,7 +132,7 @@ func FinishOrphanedRuns(rt *core.Runtime, sessionID string) (bool, error) {
 // MarkRunningRunCancelled cancels the session's Running runs at once, when
 // the user cancels. The placeholder assistant id "pending-{run_id}" keeps
 // the run from reading as undo-send until the run writer's own cancel writes
-// the real id (or none). Rust: mark_running_run_cancelled.
+// the real id (or none).
 func MarkRunningRunCancelled(rt *core.Runtime, sessionID string) error {
 	metadata, err := LoadMetadata(rt, sessionID)
 	if err != nil || metadata == nil {
@@ -158,7 +158,7 @@ func MarkRunningRunCancelled(rt *core.Runtime, sessionID string) error {
 
 // PersistPartialCancelledContent appends to the latest cancelled run's log
 // whatever the frontend showed that the log is missing, so partial output
-// survives a reload. Rust: persist_partial_cancelled_content.
+// survives a reload.
 func PersistPartialCancelledContent(rt *core.Runtime, sessionID, content string, toolCalls []model.ToolCall, blocks []model.ContentBlock) error {
 	metadata, err := LoadMetadata(rt, sessionID)
 	if err != nil {
@@ -337,7 +337,6 @@ func missingCancelledContentLines(existingLines []string, content string, toolCa
 }
 
 // RecoveredRun is a run that startup recovery settled or found resumable.
-// Rust: run_log::RecoveredRun.
 type RecoveredRun struct {
 	SessionID   string `json:"session_id"`
 	WorktreeID  string `json:"worktree_id"`
@@ -353,7 +352,7 @@ type RecoveredRun struct {
 
 // RecoverIncompleteRuns repairs the runs a crash left unfinished and finds
 // the ones whose detached process still runs, across the sessions the
-// run-state index marks unfinished. Blocking. Rust: recover_incomplete_runs.
+// run-state index marks unfinished. Blocking.
 func RecoverIncompleteRuns(rt *core.Runtime) ([]RecoveredRun, error) {
 	unfinishedIDs, err := UnfinishedSessionIDs(rt)
 	if err != nil {
@@ -366,7 +365,6 @@ func RecoverIncompleteRuns(rt *core.Runtime) ([]RecoveredRun, error) {
 // Idempotent. Sessions the registry manages are skipped, and the check is
 // repeated under the metadata lock: a resume tail that finished between an
 // unlocked read and the write would otherwise be overwritten as crashed.
-// Rust: recover_incomplete_runs_for.
 func RecoverIncompleteRunsFor(rt *core.Runtime, sessionIDs []string) []RecoveredRun {
 	var recovered []RecoveredRun
 	for _, sessionID := range sessionIDs {
@@ -489,7 +487,7 @@ func repairSessionRuns(rt *core.Runtime, sessionID string, m *model.SessionMetad
 
 // HasIncompleteOpencodeTurns reports an unfinished OpenCode 2.x turn in any
 // session; while one exists, Jean keeps the OpenCode server running across a
-// restart. Rust: has_incomplete_opencode_turns.
+// restart.
 func HasIncompleteOpencodeTurns(rt *core.Runtime) bool {
 	ids, err := UnfinishedSessionIDs(rt)
 	if err != nil {
@@ -530,17 +528,16 @@ func openRunLog(rt *core.Runtime, sessionID, runID string) (*os.File, int64, boo
 
 // tailLines reads the lines of the last tailWindow bytes (the first may be
 // partial).
-func tailLines(file *os.File, size int64) []rustLine {
+func tailLines(file *os.File, size int64) []logLine {
 	if _, err := file.Seek(-min(size, tailWindow), io.SeekEnd); err != nil {
 		_, _ = file.Seek(0, io.SeekStart)
 	}
-	lines, _ := readRustLines(file, 0)
+	lines, _ := readLogLines(file, 0)
 	return lines
 }
 
-// mapWhileOK is Rust's lines().map_while(Result::ok): it stops at the first
-// line that is not valid UTF-8.
-func mapWhileOK(lines []rustLine) []string {
+// mapWhileOK returns the lines up to the first one that is not valid UTF-8.
+func mapWhileOK(lines []logLine) []string {
 	var out []string
 	for _, l := range lines {
 		if !l.ok {
@@ -554,7 +551,7 @@ func mapWhileOK(lines []rustLine) []string {
 // JSONLHasResultLine reports whether a run's log ends with a successful
 // "type":"result" line, i.e. the CLI completed rather than crashed.
 // Host-backed Claude runs also need the host exit marker: a pending steer
-// can start another turn after a result. Rust: jsonl_has_result_line.
+// can start another turn after a result.
 func JSONLHasResultLine(rt *core.Runtime, sessionID, runID string) bool {
 	file, size, ok := openRunLog(rt, sessionID, runID)
 	if !ok {
@@ -563,7 +560,7 @@ func JSONLHasResultLine(rt *core.Runtime, sessionID, runID string) bool {
 	defer file.Close()
 	// The host writes its start marker right after the _run_meta header.
 	hostBacked := false
-	head, _ := readRustLines(file, 2)
+	head, _ := readLogLines(file, 2)
 	for _, line := range mapWhileOK(head) {
 		if ClaudeHostMarkerType(line) == ClaudeHostStartType {
 			hostBacked = true
@@ -585,7 +582,7 @@ func jsonlTailShowsCompletion(lines []string, hostBacked bool) bool {
 			hostExited = true
 			continue
 		}
-		// Compact serde_json output has no space after ':'.
+		// Compact JSON has no space after ':'.
 		if strings.Contains(line, `"type":"error"`) {
 			hasError = true
 		}
@@ -597,7 +594,7 @@ func jsonlTailShowsCompletion(lines []string, hostBacked bool) bool {
 }
 
 // JSONLHasCancelledResultLine reports a run log that ends in a Grok/Kimi
-// cancel marker rather than success. Rust: jsonl_has_cancelled_result_line.
+// cancel marker rather than success.
 func JSONLHasCancelledResultLine(rt *core.Runtime, sessionID, runID string) bool {
 	file, size, ok := openRunLog(rt, sessionID, runID)
 	if !ok {
@@ -619,7 +616,7 @@ func JSONLHasCancelledResultLine(rt *core.Runtime, sessionID, runID string) bool
 }
 
 // JSONLLineIsCancelledResult reports a result line marked cancelled, compact
-// or pretty. Rust: jsonl_line_is_cancelled_result.
+// or pretty.
 func JSONLLineIsCancelledResult(line string) bool {
 	if !strings.Contains(line, `"type":"result"`) && !strings.Contains(line, `"type": "result"`) {
 		return false
@@ -630,7 +627,7 @@ func JSONLLineIsCancelledResult(line string) bool {
 
 // ExtractSessionIDFromJSONL is the provider session id of a run: the last
 // non-empty "session_id" in the last 8 KiB of its log, ignoring Jean's own
-// header. Rust: extract_session_id_from_jsonl.
+// header.
 func ExtractSessionIDFromJSONL(rt *core.Runtime, sessionID, runID string) *string {
 	file, size, ok := openRunLog(rt, sessionID, runID)
 	if !ok {
@@ -654,8 +651,7 @@ func lastBackendSessionID(lines []string) *string {
 	return last
 }
 
-// FindIncompleteRuns returns the session's Running runs. Rust:
-// find_incomplete_runs.
+// FindIncompleteRuns returns the session's Running runs.
 func FindIncompleteRuns(rt *core.Runtime, sessionID string) ([]model.RunEntry, error) {
 	metadata, err := LoadMetadata(rt, sessionID)
 	if err != nil || metadata == nil {
@@ -670,8 +666,7 @@ func FindIncompleteRuns(rt *core.Runtime, sessionID string) ([]model.RunEntry, e
 	return out, nil
 }
 
-// MarkRunAsCrashed marks one run crashed and recovered. Rust:
-// mark_run_as_crashed.
+// MarkRunAsCrashed marks one run crashed and recovered.
 func MarkRunAsCrashed(rt *core.Runtime, sessionID, runID string) error {
 	metadata, err := LoadMetadata(rt, sessionID)
 	if err != nil {

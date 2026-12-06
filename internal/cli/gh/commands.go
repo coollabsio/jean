@@ -1,8 +1,5 @@
 package gh
 
-// Port of jean-core/src/gh_cli/commands.rs and the gh dispatch arms in
-// jean-core/src/http_server/dispatch.rs.
-
 import (
 	"archive/tar"
 	"archive/zip"
@@ -132,7 +129,7 @@ func versionField(out string) (string, bool) {
 	return fields[2], true
 }
 
-// CheckInstalled mirrors check_gh_cli_installed.
+// CheckInstalled reports whether gh is installed, and its version.
 func CheckInstalled(rt *core.Runtime) Status {
 	binary := ResolveBinary(rt)
 	if wsl := platform.GetWSLConfig(); wsl.Enabled {
@@ -167,8 +164,8 @@ func CheckInstalled(rt *core.Runtime) Status {
 	return Status{Installed: true, Version: version, Path: &binary}
 }
 
-// AvailableVersions mirrors get_available_gh_versions: the last five
-// releases with assets, falling back to the disk cache, then fallbackVersion.
+// AvailableVersions returns the last five releases with assets, falling back
+// to the disk cache, then fallbackVersion.
 func AvailableVersions(ctx context.Context, rt *core.Runtime) []ReleaseInfo {
 	versions, err := fetchVersions(ctx, rt)
 	if err == nil && len(versions) > 0 {
@@ -234,8 +231,7 @@ func fetchVersions(ctx context.Context, rt *core.Runtime) ([]ReleaseInfo, error)
 	return versions, nil
 }
 
-// VersionExists mirrors check_gh_cli_version_exists: whether release
-// v<version> exists and has assets.
+// VersionExists reports whether release v<version> exists and has assets.
 func VersionExists(ctx context.Context, rt *core.Runtime, version string) (bool, error) {
 	version = strings.TrimLeft(strings.TrimSpace(version), "v")
 	if version == "" {
@@ -259,7 +255,7 @@ func VersionExists(ctx context.Context, rt *core.Runtime, version string) (bool,
 	return len(release.Assets) > 0, nil
 }
 
-// ResolveGitHubAPIToken mirrors resolve_github_api_token: GH_TOKEN or
+// ResolveGitHubAPIToken returns GH_TOKEN or
 // GITHUB_TOKEN, else `gh auth token` from the resolved (or Jean-managed)
 // binary, else from gh on PATH.
 func ResolveGitHubAPIToken(rt *core.Runtime) (string, bool) {
@@ -386,8 +382,8 @@ func runningSessionsError() error {
 	return fmt.Errorf("Cannot install GitHub CLI while %d %s running. Please stop all active sessions first.", count, verb)
 }
 
-// Install mirrors install_gh_cli: download gh from GitHub releases into
-// <app data>/gh-cli (or the WSL distro), verify it runs, and expose it.
+// Install downloads gh from GitHub releases into <app data>/gh-cli (or the
+// WSL distro), verifies it runs, and exposes it.
 func Install(ctx context.Context, rt *core.Runtime, requested *string) error {
 	if err := runningSessionsError(); err != nil {
 		return err
@@ -513,7 +509,7 @@ func verifyBinary(binaryPath string) error {
 	return fmt.Errorf("GitHub CLI binary verification failed: %s", detail)
 }
 
-// Uninstall mirrors uninstall_gh_cli. It is idempotent.
+// Uninstall removes the Jean-managed gh. It is idempotent.
 func Uninstall(rt *core.Runtime) error {
 	dir := CLIDir(rt)
 	if _, err := os.Stat(dir); err != nil {
@@ -526,9 +522,8 @@ func Uninstall(rt *core.Runtime) error {
 	return nil
 }
 
-// latestVersion mirrors fetch_latest_gh_version: the latest release (an
-// unauthenticated request, as in Rust), else the first cached stable
-// version, else fallbackVersion.
+// latestVersion returns the latest release (an unauthenticated request),
+// else the first cached stable version, else fallbackVersion.
 func latestVersion(ctx context.Context, rt *core.Runtime) string {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, releasesAPI+"/latest", nil)
 	if err == nil {
@@ -554,8 +549,8 @@ func latestVersion(ctx context.Context, rt *core.Runtime) string {
 	return fallbackVersion
 }
 
-// enclosedName mirrors zip's enclosed_name: the entry name, or false when
-// it is absolute or escapes the archive root.
+// enclosedName returns the zip entry name, or false when it is absolute or
+// escapes the archive root.
 func enclosedName(name string) (string, bool) {
 	if strings.Contains(name, "\x00") || strings.HasPrefix(name, "/") || filepath.IsAbs(name) {
 		return "", false
@@ -631,7 +626,7 @@ func extractFromTarGz(archive []byte) ([]byte, error) {
 	return nil, errors.New("Binary 'gh' not found inside gh tar.gz archive")
 }
 
-// CheckAuth mirrors check_gh_cli_auth (`gh auth status --active`).
+// CheckAuth reports whether gh is logged in (`gh auth status --active`).
 func CheckAuth(rt *core.Runtime) (AuthStatus, error) {
 	binary := ResolveBinary(rt)
 	wsl := platform.GetWSLConfig()
@@ -656,8 +651,7 @@ func CheckAuth(rt *core.Runtime) (AuthStatus, error) {
 	return AuthStatus{Error: &detail}, nil
 }
 
-// DetectInPath mirrors detect_gh_in_path: gh on PATH, skipping the
-// Jean-managed binary.
+// DetectInPath finds gh on PATH, skipping the Jean-managed binary.
 func DetectInPath(rt *core.Runtime) PathDetection {
 	jeanManaged, err := filepath.EvalSymlinks(ManagedBinaryPath(rt))
 	if err != nil {

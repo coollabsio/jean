@@ -22,9 +22,8 @@ import (
 
 // The Codex review runs `codex exec` itself instead of the Codex one-shot:
 // it needs the read-only sandbox and the repository as working directory.
-// Rust: execute_codex_review.
 
-// buildCodexReviewArgs is build_codex_review_args.
+// buildCodexReviewArgs builds the `codex exec` arguments of a review.
 func buildCodexReviewArgs(actualModel string, fast bool, schemaFile, workingDir string) []string {
 	args := []string{
 		"exec", "--json", "--model", actualModel, "--sandbox", "read-only",
@@ -43,7 +42,7 @@ func buildCodexReviewArgs(actualModel string, fast bool, schemaFile, workingDir 
 }
 
 // commandWithContext rebuilds cmd as an exec.CommandContext so cancelling
-// ctx kills the process (Rust kills the registered PID).
+// ctx kills the process.
 func commandWithContext(ctx context.Context, cmd *exec.Cmd) *exec.Cmd {
 	c := exec.CommandContext(ctx, cmd.Path, cmd.Args[1:]...)
 	c.Dir, c.Env, c.SysProcAttr = cmd.Dir, cmd.Env, cmd.SysProcAttr
@@ -60,8 +59,8 @@ func executeCodexReview(ctx context.Context, rt *core.Runtime, prompt, modelName
 	if !platform.ResolvedCLIExists(cliPath) {
 		return "", errors.New("Codex CLI not installed")
 	}
-	// Rust names the file by process id only; a per-run name keeps two
-	// parallel reviews from sharing (and deleting) one schema file.
+	// A per-run name keeps two parallel reviews from sharing (and deleting)
+	// one schema file.
 	schemaFile := filepath.Join(os.TempDir(), fmt.Sprintf("jean-codex-review-schema-%d-%s.json", os.Getpid(), core.NewUUID()))
 	if err := os.WriteFile(schemaFile, []byte(reviewSchema), 0o644); err != nil {
 		return "", fmt.Errorf("Failed to write schema file: %v", err)
@@ -93,7 +92,7 @@ func executeCodexReview(ctx context.Context, rt *core.Runtime, prompt, modelName
 // output, else the last agent message when it is JSON.
 func extractCodexReviewStructuredOutput(output string) (string, error) {
 	var lastAgentMessage *string
-	for _, line := range rustLines(output) {
+	for _, line := range splitLines(output) {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue

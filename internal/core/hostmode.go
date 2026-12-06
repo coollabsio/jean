@@ -3,8 +3,8 @@ package core
 import "sync"
 
 // A host mode is a helper process that Jean starts by relaunching its own
-// binary with a marker flag (for example "--jean-pi-rpc-host"), as the Rust
-// binaries did. The helper must run before any window or server starts.
+// binary with a marker flag (for example "--jean-pi-rpc-host"). The helper must
+// run before any window or server starts.
 var (
 	hostModesMu sync.Mutex
 	hostModes   = map[string]func(args []string) error{}

@@ -1,5 +1,5 @@
 // Package sshtunnel runs Jean-managed SSH local forwards to a loopback-only
-// remote jean-server (Rust: src-tauri/src/ssh_tunnel/).
+// remote jean-server.
 //
 // Desktop profiles choose a direct Web Access URL or this tunnel. The tunnel
 // is `ssh -N -L 127.0.0.1:<local>:127.0.0.1:<jean-port>`. Password auth is out

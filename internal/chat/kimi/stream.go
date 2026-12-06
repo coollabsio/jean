@@ -17,7 +17,7 @@ import (
 // Kimi Code speaks ACP (JSON-RPC over stdio). This file holds the pure
 // parts: stream items, host markers, plan injection, prompt blocks.
 
-// streamItem is Rust KimiStreamItem: one session/update Jean shows.
+// streamItem is one session/update Jean shows.
 type streamItem struct {
 	kind   itemKind
 	text   string // itemText, itemThinking
@@ -36,7 +36,7 @@ const (
 	itemToolResult
 )
 
-// kimiResponse is Rust KimiResponse.
+// kimiResponse accumulates one Kimi turn.
 type kimiResponse struct {
 	Content       string
 	SessionID     string
@@ -203,8 +203,7 @@ func usageFromResult(value any) *model.UsageData {
 }
 
 // mergeHostLine applies a host marker line (session, result, error) to
-// response. It reports true for the result marker that ends the run. Rust:
-// merge_kimi_host_line.
+// response. It reports true for the result marker that ends the run.
 func mergeHostLine(response *kimiResponse, value any) (bool, error) {
 	switch get(value, "type") {
 	case "session":
@@ -266,7 +265,7 @@ func setToolOutput(response *kimiResponse, item streamItem) {
 }
 
 // injectSyntheticPlan adds Jean's ExitPlanMode tool with the plan text when
-// a plan-mode turn has content and no plan tool. Rust: inject_synthetic_plan.
+// a plan-mode turn has content and no plan tool.
 func injectSyntheticPlan(response *kimiResponse) (model.ToolCall, bool) {
 	if strings.TrimSpace(response.Content) == "" {
 		return model.ToolCall{}, false
@@ -287,7 +286,7 @@ func injectSyntheticPlan(response *kimiResponse) (model.ToolCall, bool) {
 }
 
 // promptBlocks is the ACP prompt of a message: its text without the image
-// markers, then each attached image inline. Rust: prompt_blocks.
+// markers, then each attached image inline.
 func promptBlocks(message string) ([]any, error) {
 	imagePaths := store.ExtractImagePaths(message)
 	cleaned := message
@@ -322,8 +321,8 @@ func preparedMessage(message, systemPrompt string) string {
 	return "<system_instructions>\n" + prompt + "\n</system_instructions>\n\n" + message
 }
 
-// serializeHostCommand is one host socket command line. message "" is None
-// (Rust callers never send an empty prompt).
+// serializeHostCommand is one host socket command line. A nil message is
+// left out.
 func serializeHostCommand(commandType string, message *string) string {
 	value := map[string]any{"type": commandType}
 	if message != nil {
@@ -332,7 +331,7 @@ func serializeHostCommand(commandType string, message *string) string {
 	return jsonText(value) + "\n"
 }
 
-// --- JSON helpers over decoded serde_json-like values ---
+// --- JSON helpers over decoded JSON values ---
 
 // decodeLine parses one JSON value with json.Number numbers; ok is false
 // for invalid JSON.
@@ -349,8 +348,8 @@ func decodeLine(line string) (any, bool) {
 	return value, true
 }
 
-// field is Rust's value.get(key) (or a pointer step): the value and whether
-// key exists, a JSON null included.
+// field returns the value of key and whether key exists, a JSON null
+// included.
 func field(value any, key string) (any, bool) {
 	object, ok := value.(map[string]any)
 	if !ok {
@@ -384,7 +383,7 @@ func asI64(value any) (int64, bool) {
 	return i, err == nil
 }
 
-// toValue converts decoded JSON to a model.Value (serde_json canonical form).
+// toValue converts decoded JSON to a model.Value (compact, sorted keys).
 func toValue(value any) model.Value {
 	v, err := model.NewValue(value)
 	if err != nil {
@@ -393,7 +392,7 @@ func toValue(value any) model.Value {
 	return v
 }
 
-// jsonText is serde_json's Display of a value: compact, sorted keys.
+// jsonText is a value as compact JSON with sorted keys.
 func jsonText(value any) string {
 	return string(bytes.TrimSpace(toValue(value)))
 }

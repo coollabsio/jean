@@ -10,12 +10,11 @@ import (
 )
 
 // ACP messages are decoded into generic JSON trees (map[string]any, []any,
-// json.Number), the shape of Rust's serde_json::Value. The helpers below
-// mirror the Value accessors devin.rs uses: get/pointer return nil for a
-// missing key or a non-object, as Value indexing returns Null.
+// json.Number). In the helpers below, get/pointer return nil for a missing
+// key or a non-object.
 
 // parseJSON decodes one JSON document. ok is false for invalid JSON or
-// trailing data, as serde_json::from_str rejects both.
+// trailing data.
 func parseJSON(text string) (any, bool) {
 	dec := json.NewDecoder(bytes.NewReader([]byte(text)))
 	dec.UseNumber()
@@ -44,8 +43,8 @@ func get(v any, key string) any {
 	return field
 }
 
-// getFirst returns the first present key: Rust's
-// value.get(a).or_else(|| value.get(b)). A present null counts.
+// getFirst returns the value of the first present key. A present null
+// counts.
 func getFirst(v any, keys ...string) (any, bool) {
 	for _, key := range keys {
 		if field, ok := lookup(v, key); ok {
@@ -55,7 +54,7 @@ func getFirst(v any, keys ...string) (any, bool) {
 	return nil, false
 }
 
-// pointer follows object keys, like Value::pointer on objects.
+// pointer follows object keys.
 func pointer(v any, keys ...string) any {
 	for _, key := range keys {
 		v = get(v, key)
@@ -104,7 +103,7 @@ func asUint64(v any) uint64 {
 	return u
 }
 
-// encode writes v as serde_json does: keys sorted, Rust number format. v is
+// encode writes v as compact JSON with sorted keys. v is
 // a tree from parseJSON or built from maps, slices, strings, and numbers,
 // which always encodes.
 func encode(v any) string {

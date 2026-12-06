@@ -11,11 +11,11 @@ import (
 // projects, or Jean MCP; the backend maps the result to its CLI or API
 // (effort names, flags, add-dirs, provider profiles).
 //
-// A "" string means Rust's None unless a field says otherwise.
+// A "" string means unset unless a field says otherwise.
 type TurnRequest struct {
 	SessionID  string
 	WorktreeID string
-	// WorkingDir is the checkout the agent runs in (Rust context.worktree_path).
+	// WorkingDir is the checkout the agent runs in.
 	WorkingDir string
 	RunID      string
 	// InputFile holds the prompt as a stream-json user line
@@ -40,8 +40,7 @@ type TurnRequest struct {
 	ExecutionMode string
 	ThinkingLevel *model.ThinkingLevel
 	// Effort is the session's effort level. Each backend maps it to its own
-	// scale (Rust did this in the commands.rs arms: codex_reasoning_effort,
-	// the OpenCode and Grok tables, pi_thinking_level, ...).
+	// scale.
 	Effort *model.EffortLevel
 	// SystemPrompt is the complete system prompt for this backend, loaded
 	// context included where the backend embeds it, "" for none. The
@@ -55,11 +54,11 @@ type TurnRequest struct {
 	// CustomProfileName is the Claude CLI profile, or the Codex custom
 	// provider profile (preferences custom_codex_providers) by name.
 	CustomProfileName string
-	// MCPConfig is the MCP config JSON with Jean MCP merged in
-	// (jean_mcp::merge_into_mcp_config). Set for Claude, Grok, Cursor, and
+	// MCPConfig is the MCP config JSON with Jean MCP merged in. Set for
+	// Claude, Grok, Cursor, and
 	// local Devin; the other backends get the frontend's config unchanged.
 	MCPConfig string
-	// JeanMCPEntry is the Jean MCP server entry (jean_mcp::build_jean_mcp_entry).
+	// JeanMCPEntry is the Jean MCP server entry.
 	// Muse passes it in session/start config.mcpServers. nil for the others.
 	JeanMCPEntry json.RawMessage
 	// AllowedTools is the frontend's allowed-tools list (Claude only). The
@@ -68,8 +67,8 @@ type TurnRequest struct {
 	ChromeEnabled bool // Claude only: --chrome
 	Devin         DevinOptions
 	// OnPID persists the pid of the spawned process on the run entry right
-	// after spawn, before tailing, so crash recovery finds it (Rust
-	// pid_callback). Backends with a process call it once; nil is allowed.
+	// after spawn, before tailing, so crash recovery finds it. Backends with
+	// a process call it once; nil is allowed.
 	OnPID func(pid int)
 }
 
@@ -81,8 +80,8 @@ type DevinOptions struct {
 	ConfigOverrides map[string]string
 }
 
-// TurnResult is what a finished turn hands back to send_chat_message (Rust
-// UnifiedResponse). The backend fills every field it knows; the orchestrator
+// TurnResult is what a finished turn hands back to send_chat_message. The
+// backend fills every field it knows; the orchestrator
 // persists it, finishes the run log, and emits chat:done for Claude, Codex,
 // and Devin.
 type TurnResult struct {
@@ -94,10 +93,9 @@ type TurnResult struct {
 	ContentBlocks []model.ContentBlock
 	Cancelled     bool
 	// WaitingForPlan is true when the turn ended with a plan that waits for
-	// approval. Each backend applies its own rule (Rust computed it in the
-	// arms: Claude plan mode with content and no pending plan tool call,
-	// OpenCode plan mode with content, Codex and Command Code from the
-	// provider).
+	// approval. Each backend applies its own rule (Claude: plan mode with
+	// content and no pending plan tool call; OpenCode: plan mode with
+	// content; Codex and Command Code: from the provider).
 	WaitingForPlan bool
 	// ErrorEmitted is true when the backend already emitted chat:error for
 	// this turn.
@@ -136,7 +134,7 @@ type ResumeRequest struct {
 	// OutputFile is the run log JSONL (<session dir>/<run id>.jsonl).
 	OutputFile string
 	// Done must be called exactly once when the resumed run ends, on every
-	// exit (Rust delegation::ReportRunEnd guard). Never nil.
+	// exit. Never nil.
 	Done func()
 }
 

@@ -16,10 +16,7 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Dispatch arms of the "Git Operations (additional)" group in
-// jean-core/src/http_server/dispatch.rs: local merge of a worktree into its
-// base branch, and conflict detection. Bodies from projects/commands.rs and
-// the merge helpers in projects/git.rs.
+// Local merge of a worktree into its base branch, and conflict detection.
 
 func init() {
 	core.CommandRequired("merge_worktree_to_base", []string{"worktree_id", "merge_type"}, mergeWorktreeToBase)
@@ -28,15 +25,13 @@ func init() {
 }
 
 // GenerateMergeCommitMessage writes the commit message for the changes
-// merge_worktree_to_base auto-commits before it merges (Rust builds
-// COMMIT_MESSAGE_PROMPT from the staged diff and runs the commit-message magic
-// prompt). The changes are staged when it runs. The AI package installs it;
+// merge_worktree_to_base auto-commits before it merges. The changes are
+// staged when it runs. The AI package installs it;
 // when nil or failing, the commit uses "Auto-commit before merge".
 var GenerateMergeCommitMessage func(rt *core.Runtime, worktreePath, worktreeID string) (string, error)
 
-// CancelWorktreeProcesses stops the chat runs of a worktree
-// (chat::registry::cancel_processes_for_worktree). The chat package installs
-// it; nil means no runs to stop.
+// CancelWorktreeProcesses stops the chat runs of a worktree. The chat package
+// installs it; nil means no runs to stop.
 var CancelWorktreeProcesses func(rt *core.Runtime, worktreeID string)
 
 // MergeWorktreeResponse is the result of merge_worktree_to_base.
@@ -68,8 +63,7 @@ func mergeWorktreeToBase(_ context.Context, rt *core.Runtime, a gopMergeArgs) (*
 	switch a.MergeType {
 	case MergeMerge, MergeSquash, MergeRebase:
 	default:
-		// dispatch.rs `field` falls back to the snake key when the camel value
-		// does not parse, so an unknown variant reports the snake key missing.
+		// An unknown variant reports the snake_case key as missing.
 		return nil, errors.New("Missing field: merge_type")
 	}
 	data, err := LoadProjectsData(rt)
@@ -156,7 +150,7 @@ func gopAutoCommit(rt *core.Runtime, worktreePath, worktreeID string) error {
 	return nil
 }
 
-// gopCreateCommit is create_git_commit: commit staged changes, return HEAD.
+// gopCreateCommit commits staged changes and returns HEAD.
 func gopCreateCommit(repoPath, message string) (string, error) {
 	r, err := runGit(repoPath, "commit", "-m", message)
 	if err != nil {
@@ -172,7 +166,7 @@ func gopCreateCommit(repoPath, message string) (string, error) {
 	return strings.TrimSpace(hash.stdout), nil
 }
 
-// gopSelectTargetBranch is select_target_branch: linked PR base, then the
+// gopSelectTargetBranch picks the linked PR base, then the
 // worktree's base branch, then the project default. Blank values count as missing.
 func gopSelectTargetBranch(linkedPRBase, worktreeBase, projectDefault string) string {
 	for _, branch := range []string{linkedPRBase, worktreeBase} {
@@ -183,7 +177,7 @@ func gopSelectTargetBranch(linkedPRBase, worktreeBase, projectDefault string) st
 	return projectDefault
 }
 
-// gopMergeResult is git::MergeResult. Exactly one outcome is set: err
+// gopMergeResult is the outcome of a merge. Exactly one is set: err
 // (Error), conflicts non-nil (Conflict), or otherwise Success.
 type gopMergeResult struct {
 	commitHash   string
@@ -317,7 +311,7 @@ func gopConflictState(dir string) gopMergeResult {
 }
 
 // gopUnmergedFiles is `git diff --name-only --diff-filter=U`, never nil.
-// Like Rust it reads stdout whatever the exit status.
+// It reads stdout whatever the exit status.
 func gopUnmergedFiles(dir string) ([]string, error) {
 	r, err := runGit(dir, "diff", "--name-only", "--diff-filter=U")
 	if err != nil {
@@ -411,7 +405,7 @@ func fetchAndMergeBase(_ context.Context, rt *core.Runtime, a worktreeIDArgs) (*
 }
 
 // =============================================================================
-// Worktree and branch removal (git::remove_worktree, git::delete_branch)
+// Worktree and branch removal
 // =============================================================================
 
 // gopIsMainWorktree reports whether worktreePath is the repo's main working tree.

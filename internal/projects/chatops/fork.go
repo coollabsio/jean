@@ -20,7 +20,7 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// fork_session_to_worktree (commands.rs): a new worktree at the source
+// fork_session_to_worktree: a new worktree at the source
 // worktree's HEAD with its uncommitted and untracked files, holding a copy
 // of one chat session (run logs included) whose backend resume ids and
 // pending runtime state are cleared. Runs synchronously; a failure after the
@@ -46,7 +46,7 @@ func fkForkSessionCmd(_ context.Context, rt *core.Runtime, a fkArgs) (fkResponse
 	if err != nil {
 		return fkResponse{}, err
 	}
-	rt.EmitCacheInvalidation("projects", "sessions", "session") // dispatch.rs
+	rt.EmitCacheInvalidation("projects", "sessions", "session")
 	return resp, nil
 }
 
@@ -198,9 +198,9 @@ func fkPopulate(rt *core.Runtime, sourcePath string, sourceSession model.Session
 	return fkResponse{Worktree: worktree, Session: forked}, nil
 }
 
-// fkSaveRecord appends the worktree after the project's last one. Rust saves
-// the projects data it loaded before the git work; reloading under
-// recordsMu keeps worktrees created meanwhile.
+// fkSaveRecord appends the worktree after the project's last one. It reloads
+// the projects data under recordsMu, so worktrees created during the git work
+// are kept.
 func fkSaveRecord(rt *core.Runtime, w projects.Worktree) (projects.Worktree, error) {
 	recordsMu.Lock()
 	defer recordsMu.Unlock()
@@ -220,7 +220,8 @@ func fkSaveRecord(rt *core.Runtime, w projects.Worktree) (projects.Worktree, err
 // Session copy
 // =============================================================================
 
-// fkForkedSessionName is forked_session_name.
+// fkForkedSessionName is "Fork of <name>", or "Forked Session" for a blank
+// name. A name that is already a fork is kept.
 func fkForkedSessionName(sourceName string) string {
 	trimmed := strings.TrimSpace(sourceName)
 	switch {
@@ -233,9 +234,9 @@ func fkForkedSessionName(sourceName string) string {
 	}
 }
 
-// fkClearSessionRuntimeState is clear_session_runtime_state: resume ids,
-// pending requests, queued messages and last-run state do not carry over.
-// Rust leaves devin_session_id and antigravity_session_id; so does this.
+// fkClearSessionRuntimeState clears what must not carry over to a fork:
+// resume ids, pending requests, queued messages and last-run state. It
+// leaves devin_session_id and antigravity_session_id.
 func fkClearSessionRuntimeState(s *model.Session) {
 	s.ClaudeSessionID = nil
 	s.CodexThreadID = nil
@@ -268,8 +269,8 @@ func fkClearSessionRuntimeState(s *model.Session) {
 	s.LastRunStartedAt = nil
 }
 
-// fkPrepareForkedSession is prepare_forked_session (its unused worktree id
-// parameter dropped).
+// fkPrepareForkedSession copies source as a new session with a new id and
+// name and no runtime state.
 func fkPrepareForkedSession(source model.Session, order uint32, createdAt uint64) model.Session {
 	forked := source
 	forked.ID = core.NewUUID()
@@ -284,7 +285,7 @@ func fkPrepareForkedSession(source model.Session, order uint32, createdAt uint64
 	return forked
 }
 
-// fkPrepareForkedMetadata is prepare_forked_metadata: the source metadata
+// fkPrepareForkedMetadata returns the source metadata
 // (runs included) under the forked session's identity, or new metadata.
 func fkPrepareForkedMetadata(source *model.SessionMetadata, forked *model.Session, worktreeID string) model.SessionMetadata {
 	var m model.SessionMetadata
@@ -331,9 +332,9 @@ func fkPrepareForkedMetadata(source *model.SessionMetadata, forked *model.Sessio
 
 // fkCopySessionRunFiles copies the regular files of the source session's
 // data directory (run logs, inputs) to the forked session's, except the
-// metadata file. Rust copies that too; it carries the source session's id,
-// so the fork's next metadata write (with_sessions_mut) overwrote the source
-// session with the fork's name and cleared resume ids.
+// metadata file. That file carries the source session's id, so the fork's
+// next metadata write would overwrite the source session with the fork's
+// name and clear its resume ids.
 func fkCopySessionRunFiles(rt *core.Runtime, sourceSessionID, targetSessionID string) error {
 	sourceDir, err := store.SessionDir(rt, sourceSessionID) // created if missing
 	if err != nil {
@@ -362,7 +363,7 @@ func fkCopySessionRunFiles(rt *core.Runtime, sourceSessionID, targetSessionID st
 	return nil
 }
 
-// fkCopyFile copies content and permission bits, like std::fs::copy.
+// fkCopyFile copies content and permission bits.
 func fkCopyFile(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
@@ -406,8 +407,8 @@ func fkCopyDirtyWorktreeState(sourcePath, targetPath string) error {
 	return fkCopyUntrackedFiles(sourcePath, targetPath)
 }
 
-// fkCopyUntrackedFiles copies untracked, non-ignored files. Like Rust,
-// symlinks to files are copied as their content and other entries skipped.
+// fkCopyUntrackedFiles copies untracked, non-ignored files. Symlinks to
+// files are copied as their content and other entries skipped.
 func fkCopyUntrackedFiles(sourcePath, targetPath string) error {
 	output, err := fkGitOutput(sourcePath, "ls-files", "--others", "--exclude-standard", "-z")
 	if err != nil {
@@ -437,7 +438,7 @@ func fkCopyUntrackedFiles(sourcePath, targetPath string) error {
 	return nil
 }
 
-// fkGitOutput is git_output_bytes: git's stdout, or an error with its stderr.
+// fkGitOutput returns git's stdout, or an error with its stderr.
 func fkGitOutput(dir string, args ...string) ([]byte, error) {
 	cmd := platform.SilentCommand("git", args...)
 	cmd.Dir = dir
@@ -449,7 +450,7 @@ func fkGitOutput(dir string, args ...string) ([]byte, error) {
 	return stdout.Bytes(), nil
 }
 
-// fkRunGitWithInput is run_git_with_input: git with input on stdin.
+// fkRunGitWithInput runs git with input on stdin.
 func fkRunGitWithInput(dir string, input []byte, args ...string) error {
 	cmd := platform.SilentCommand("git", args...)
 	cmd.Dir = dir
@@ -459,7 +460,7 @@ func fkRunGitWithInput(dir string, input []byte, args ...string) error {
 	return fkGitError(cmd.Run(), args, stderr.Bytes())
 }
 
-// fkGitError formats a git run's failure like commands.rs.
+// fkGitError formats a git run's failure.
 func fkGitError(runErr error, args []string, stderr []byte) error {
 	if runErr == nil {
 		return nil

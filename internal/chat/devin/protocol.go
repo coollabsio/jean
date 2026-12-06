@@ -13,7 +13,7 @@ import (
 	"unicode/utf8"
 )
 
-// ACP v1 session and prompt helpers. Rust: devin_protocol.rs. See
+// ACP v1 session and prompt helpers. See
 // https://agentclientprotocol.com/protocol/v1/session-setup.
 
 const (
@@ -368,7 +368,7 @@ func cloudReferencePaths(message, cwd string) ([]string, error) {
 	return paths, nil
 }
 
-// joinPath is Rust's Path::join: an absolute path replaces base, and nothing
+// joinPath joins path to base: an absolute path replaces base, and nothing
 // is cleaned.
 func joinPath(base, path string) string {
 	if filepath.IsAbs(path) || base == "" {

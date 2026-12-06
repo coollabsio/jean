@@ -12,7 +12,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// OneShotRequest is one prompt with no chat session. "" means Rust's None.
+// OneShotRequest is one prompt with no chat session. "" means unset.
 type OneShotRequest struct {
 	Prompt string
 	Model  string
@@ -26,8 +26,7 @@ type OneShotRequest struct {
 	// Effort is the caller's reasoning effort string ("low", "medium",
 	// "high", ...). Backends without an effort option ignore it.
 	Effort string
-	// CustomProfileName is the Claude CLI profile
-	// (claude::apply_custom_profile_settings / apply_custom_profile_env).
+	// CustomProfileName is the Claude CLI custom provider profile.
 	CustomProfileName string
 	// ExecutionMode is passed to backends that need one; Command Code
 	// naming uses "plan".
@@ -52,9 +51,8 @@ type ClaudeOneShotOptions struct {
 }
 
 // RunOneShot runs req on backend b, or on Claude when b has no one-shot
-// support. Rust has the same fallthrough: every magic-prompt dispatcher
-// ends in a Claude CLI spawn, and resolve_magic_prompt_backend maps Devin
-// to Claude.
+// support. ResolveMagicPromptBackend maps Devin to Claude for the same
+// reason.
 func RunOneShot(ctx context.Context, rt *core.Runtime, b model.Backend, req OneShotRequest) (string, error) {
 	shot, err := Capability[OneShotter](b)
 	var unsupported *UnsupportedError
@@ -70,8 +68,7 @@ func RunOneShot(ctx context.Context, rt *core.Runtime, b model.Backend, req OneS
 // ResolveMagicPromptBackend picks the backend of a magic-prompt one-shot:
 // the per-operation backend from preferences (magicBackend, "" for none),
 // else the project default, else the global default, else Claude. Devin
-// resolves to Claude: it has no one-shot path. Rust:
-// resolve_magic_prompt_backend.
+// resolves to Claude: it has no one-shot path.
 func ResolveMagicPromptBackend(rt *core.Runtime, magicBackend string, worktreeID *string) model.Backend {
 	switch magicBackend {
 	case "opencode":
@@ -104,8 +101,7 @@ func ResolveMagicPromptBackend(rt *core.Runtime, magicBackend string, worktreeID
 // ExtractJSONObject returns the JSON reply in text: the whole trimmed text
 // when it parses, else the span from the first '{' to the last '}' when
 // that parses. label names the backend in the error ("Muse", "Kimi").
-// Rust: muse::extract_json_object (also used by OpenCode 2.x) and the
-// identical kimi::extract_json_object.
+// Muse, Kimi, and OpenCode 2.x use it.
 func ExtractJSONObject(text, label string) (string, error) {
 	trimmed := strings.TrimSpace(text)
 	if json.Valid([]byte(trimmed)) {
@@ -117,8 +113,7 @@ func ExtractJSONObject(text, label string) (string, error) {
 		return "", fmt.Errorf("No JSON object found in %s response", label)
 	}
 	if end < start {
-		// Rust slices trimmed[start..=end] here and panics; report it as
-		// no object instead.
+		// A '}' before the first '{' is no object.
 		return "", fmt.Errorf("No JSON object found in %s response", label)
 	}
 	candidate := trimmed[start : end+1]

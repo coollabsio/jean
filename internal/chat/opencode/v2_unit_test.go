@@ -9,7 +9,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/model"
 )
 
-// Ports of the Rust unit tests in opencode_v2/*.rs.
+// Unit tests for the 2.x client, stream, turn, and steer helpers.
 
 func mustJSON(t *testing.T, s string) any {
 	t.Helper()
@@ -143,7 +143,7 @@ func TestV2ModelCarriesProviderAndVariant(t *testing.T) {
 	}
 }
 
-// turn.rs tests
+// turn tests
 
 func tev(t *testing.T, kind, data string) any {
 	t.Helper()

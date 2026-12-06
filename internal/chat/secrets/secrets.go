@@ -42,7 +42,7 @@ const (
 	RetentionDay     Retention = "day"
 )
 
-// UnmarshalJSON accepts only the two serde variants.
+// UnmarshalJSON accepts only "forever" and "day".
 func (r *Retention) UnmarshalJSON(data []byte) error {
 	var s string
 	if err := json.Unmarshal(data, &s); err != nil {
@@ -79,7 +79,7 @@ type SecretEntry struct {
 	SavedAt uint64 `json:"savedAt"`
 }
 
-// entryFile decodes a <stem>.json file like serde: label, sessionId,
+// entryFile decodes a <stem>.json file: label, sessionId,
 // toolCallId, retention and savedAt are required; projectId and projectName
 // are the pre-scope aliases of ownerId and ownerName.
 type entryFile struct {
@@ -94,7 +94,7 @@ type entryFile struct {
 	SavedAt     *uint64    `json:"savedAt"`
 }
 
-// fileMu serializes writes and deletes in this process. Rust has none: two
+// fileMu serializes writes and deletes in this process. Without it two
 // concurrent saves of one card could delete each other's .partial file and
 // rename a half-written one into place.
 var fileMu sync.Mutex
@@ -102,7 +102,7 @@ var fileMu sync.Mutex
 // Dir is <app_data>/secrets.
 func Dir(rt *core.Runtime) string { return filepath.Join(rt.DataDir, "secrets") }
 
-// namespaceOID is uuid::Uuid::NAMESPACE_OID.
+// namespaceOID is the RFC 4122 OID namespace UUID.
 var namespaceOID = [16]byte{0x6b, 0xa7, 0xb8, 0x12, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8}
 
 // fileStem is the stable file stem of one request_secret call: the simple
@@ -118,8 +118,8 @@ func fileStem(sessionID, toolCallID string) string {
 	return hex.EncodeToString(sum)
 }
 
-// validID reports whether id has the shape of a file stem (Rust: 32 ASCII
-// hex digits), so it can never name a path outside the secrets dir.
+// validID reports whether id has the shape of a file stem (32 ASCII hex
+// digits), so it can never name a path outside the secrets dir.
 func validID(id string) bool {
 	if len(id) != 32 {
 		return false
@@ -174,7 +174,7 @@ func sessionOwner(rt *core.Runtime, sessionID string) (string, string, error) {
 }
 
 // SaveSecretRequest saves the secret of a request_secret card and returns its
-// file path. Rust: save_secret_request.
+// file path.
 func SaveSecretRequest(rt *core.Runtime, sessionID, toolCallID, label, secret string, retention Retention) (SavedSecret, error) {
 	ownerID, ownerName, err := sessionOwner(rt, sessionID)
 	if err != nil {
@@ -218,7 +218,6 @@ func truncateChars(s string, n int) string {
 
 // ListSecrets lists saved secrets, newest first: labels and ids, never
 // values or paths. Only the session owner's secrets unless allOwners.
-// Rust: list_secrets.
 func ListSecrets(rt *core.Runtime, sessionID string, allOwners bool) ([]SecretEntry, error) {
 	dir := Dir(rt)
 	fileMu.Lock()
@@ -253,7 +252,7 @@ func ListSecrets(rt *core.Runtime, sessionID string, allOwners bool) ([]SecretEn
 }
 
 // GetSecret is the saved secret of the session owner with this label (newest
-// wins); the Jean MCP get_secret tool. Rust: get_secret.
+// wins); the Jean MCP get_secret tool.
 func GetSecret(rt *core.Runtime, sessionID, label string) (SavedSecret, error) {
 	ownerID, _, err := sessionOwner(rt, sessionID)
 	if err != nil {
@@ -290,8 +289,7 @@ func findByLabel(dir, ownerID, label string) (SavedSecret, error) {
 	return SavedSecret{}, fmt.Errorf("No saved secret with that label in this project. Saved labels: %s. Or ask the user with request_secret.", strings.Join(labels, ", "))
 }
 
-// DeleteSecret deletes a saved secret by its list_secrets id. Rust:
-// delete_secret.
+// DeleteSecret deletes a saved secret by its list_secrets id.
 func DeleteSecret(rt *core.Runtime, id string) error {
 	if !validID(id) {
 		return errors.New("Invalid secret id")
@@ -302,13 +300,13 @@ func DeleteSecret(rt *core.Runtime, id string) error {
 }
 
 // SecretRequestStatus is the saved secret of a request_secret card, or nil
-// when its file is gone. Rust: secret_request_status.
+// when its file is gone.
 func SecretRequestStatus(rt *core.Runtime, sessionID, toolCallID string) *SavedSecret {
 	return findSaved(Dir(rt), fileStem(sessionID, toolCallID))
 }
 
 // ForgetSecretRequest deletes the saved secret of a request_secret card; a
-// no-op when it is gone. Rust: forget_secret_request.
+// no-op when it is gone.
 func ForgetSecretRequest(rt *core.Runtime, sessionID, toolCallID string) error {
 	fileMu.Lock()
 	defer fileMu.Unlock()
@@ -316,14 +314,14 @@ func ForgetSecretRequest(rt *core.Runtime, sessionID, toolCallID string) error {
 }
 
 // SweepExpiredSecrets deletes expired 24-hour secrets. Runs at startup,
-// hourly, and on save. Rust: sweep_expired_secrets.
+// hourly, and on save.
 func SweepExpiredSecrets(rt *core.Runtime) {
 	fileMu.Lock()
 	defer fileMu.Unlock()
 	sweepExpired(Dir(rt))
 }
 
-// ioErr drops the path from a Go file error, as Rust's io::Error shows none.
+// ioErr drops the path from a file error.
 func ioErr(err error) error {
 	var pe *fs.PathError
 	if errors.As(err, &pe) {

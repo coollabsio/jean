@@ -16,10 +16,10 @@ const ClaudeCompactionSummaryPrefix = "This session is being continued from a pr
 // IsClaudeCompactionSummaryText reports whether text is a Claude compaction
 // summary (leading whitespace ignored).
 func IsClaudeCompactionSummaryText(text string) bool {
-	return strings.HasPrefix(trimStartRust(text), ClaudeCompactionSummaryPrefix)
+	return strings.HasPrefix(trimStartSpace(text), ClaudeCompactionSummaryPrefix)
 }
 
-// NewClaudeContext is ClaudeContext::new.
+// NewClaudeContext returns the context for worktreePath.
 func NewClaudeContext(worktreePath string) ClaudeContext {
 	return ClaudeContext{WorktreePath: worktreePath}
 }
@@ -41,8 +41,8 @@ func (u UsageData) UsageTotals() SessionUsageTotals {
 	}
 }
 
-// NewSession is Session::new: a fresh UUID, both timestamps now, and Full
-// access (yolo) as execution and permission mode.
+// NewSession returns a session with a fresh UUID, both timestamps now, and
+// Full access (yolo) as execution and permission mode.
 func NewSession(name string, order uint32, backend Backend) Session {
 	now := core.NowSecs()
 	return Session{
@@ -57,7 +57,7 @@ func NewSession(name string, order uint32, backend Backend) Session {
 	}
 }
 
-// DefaultSession is Session::default_session: "Session 1" on Claude.
+// DefaultSession is "Session 1" on Claude.
 func DefaultSession() Session {
 	return NewSession("Session 1", 0, BackendClaude)
 }
@@ -192,7 +192,7 @@ func hasReviewUnreadActivity(isReviewing bool, reviewResults Value) bool {
 	return !running && (isReviewing || !reviewResults.IsNull())
 }
 
-// UnreadSummaryFromSession is SessionUnreadSummary::from_session.
+// UnreadSummaryFromSession returns the unread summary of s.
 func UnreadSummaryFromSession(s *Session) SessionUnreadSummary {
 	finished := s.LastRunStatus != nil && (*s.LastRunStatus == RunCompleted || *s.LastRunStatus == RunCancelled || *s.LastRunStatus == RunCrashed)
 	pendingApproval := len(s.PendingPermissionDenials) > 0 ||
@@ -218,7 +218,7 @@ func (u SessionUnreadSummary) IsUnread() bool {
 	return u.LastOpenedAt == nil || *u.LastOpenedAt == 0 || *u.LastOpenedAt < u.UpdatedAt
 }
 
-// IndexEntryFromSession is SessionIndexEntry::from_session.
+// IndexEntryFromSession returns the index entry of s.
 func IndexEntryFromSession(s *Session) SessionIndexEntry {
 	count := uint32(0)
 	if s.MessageCount != nil {
@@ -235,7 +235,7 @@ func IndexEntryFromSession(s *Session) SessionIndexEntry {
 	}
 }
 
-// DefaultWorktreeIndex is WorktreeIndex::default: one "Session 1" entry.
+// DefaultWorktreeIndex is an index with one "Session 1" entry.
 func DefaultWorktreeIndex() WorktreeIndex {
 	return NewWorktreeIndex("")
 }
@@ -277,7 +277,7 @@ func (w *WorktreeIndex) NextSessionNumber() uint32 {
 	return uint32(len(w.Sessions)) + 1
 }
 
-// DefaultWorktreeSessions is WorktreeSessions::default: one default session.
+// DefaultWorktreeSessions holds one default session.
 func DefaultWorktreeSessions() WorktreeSessions {
 	s := DefaultSession()
 	return WorktreeSessions{Sessions: []Session{s}, ActiveSessionID: core.Ptr(s.ID), Version: 1}
@@ -298,7 +298,7 @@ func (w *WorktreeSessions) NextSessionNumber() uint32 {
 	return uint32(len(w.Sessions)) + 1
 }
 
-// Rust clones are deep. These keep Go copies from sharing collections.
+// Clones are deep. These keep copies from sharing collections.
 
 func clonePtr[T any](p *T) *T {
 	if p == nil {

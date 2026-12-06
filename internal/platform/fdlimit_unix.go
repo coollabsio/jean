@@ -18,8 +18,7 @@ import (
 // Go's runtime already raises its own soft limit at startup, but restores the
 // original limit in every child it starts unless the program calls
 // syscall.Setrlimit. So this always calls Setrlimit, even when the limit is
-// already high enough, so that children inherit the raised limit as they did
-// under Rust.
+// already high enough, so that children inherit the raised limit.
 func RaiseFDLimit() {
 	var rlim syscall.Rlimit
 	if err := syscall.Getrlimit(syscall.RLIMIT_NOFILE, &rlim); err != nil {

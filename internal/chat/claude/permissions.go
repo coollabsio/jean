@@ -43,7 +43,7 @@ var (
 var runCheckInterval = 2 * time.Second
 
 // activeRun returns the execution mode ("" for none) and worktree of the
-// session's running or resumable run. Rust: claude_permissions::active_run.
+// session's running or resumable run.
 func activeRun(rt *core.Runtime, sessionID string) (mode, worktreeID string, ok bool) {
 	metadata, err := store.LoadMetadata(rt, sessionID)
 	if err != nil || metadata == nil {
@@ -62,8 +62,7 @@ func activeRun(rt *core.Runtime, sessionID string) (mode, worktreeID string, ok 
 }
 
 // AskPermission shows the approval card and waits for the user's answer. It
-// returns false when the user denies or the run stops first. Rust:
-// claude_permissions::ask_user.
+// returns false when the user denies or the run stops first.
 func (claudeBackend) AskPermission(ctx context.Context, rt *core.Runtime, sessionID, worktreeID, toolName, toolUseID string, input json.RawMessage) bool {
 	rpcID := nextRPCID.Add(1)
 	answer := make(chan bool, 1)
@@ -118,7 +117,6 @@ wait:
 }
 
 // respondPermission answers a pending live permission request of a session.
-// Rust: claude_permissions::respond.
 func respondPermission(sessionID string, rpcID uint64, approved bool) error {
 	permMu.Lock()
 	p, ok := pending[rpcID]

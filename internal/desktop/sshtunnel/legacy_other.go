@@ -7,8 +7,8 @@ import (
 	"syscall"
 )
 
-// macOS: the Rust keyring entries already use MyGo's service and account.
-// Linux: Rust kept tokens in secrets.json only.
+// macOS: entries from earlier Jean versions already use MyGo's service and
+// account. Linux: earlier versions kept tokens in secrets.json only.
 func legacyKeyringGet(string) (string, bool) { return "", false }
 func legacyKeyringDelete(string)             {}
 

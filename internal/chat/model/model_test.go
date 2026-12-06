@@ -67,7 +67,7 @@ func TestToSessionDoesNotShareCollections(t *testing.T) {
 	}
 }
 
-func TestNewValueSortsKeysLikeSerde(t *testing.T) {
+func TestNewValueSortsKeys(t *testing.T) {
 	v, err := NewValue(struct {
 		Zeta  string `json:"zeta"`
 		Alpha F64    `json:"alpha"`

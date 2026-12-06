@@ -24,8 +24,8 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Port of jean-core/src/projects/plane_issues.rs: Plane (https://plane.so)
-// work items through the Plane REST API v1, which Plane Cloud and self-hosted
+// Plane (https://plane.so) work items through the Plane REST API v1, which
+// Plane Cloud and self-hosted
 // Plane both serve. Work item JSON has the shape of a Linear issue, so the
 // frontend shares the issue list UI between both providers.
 
@@ -83,7 +83,7 @@ type WorkItemDetail struct {
 	Comments []Comment `json:"comments"`
 }
 
-// MarshalJSON writes missing lists as [] (Rust's serde(default) Vec).
+// MarshalJSON writes missing lists as [], not null.
 func (d WorkItemDetail) MarshalJSON() ([]byte, error) {
 	type plain WorkItemDetail
 	p := plain(d)
@@ -244,8 +244,7 @@ func setEscapedPath(u *url.URL, escaped string) {
 }
 
 // joinSegments appends percent-encoded path segments and a trailing slash,
-// which Plane requires (rust-url pop_if_empty().extend(segments).push("")).
-// Like rust-url, "." and ".." segments are skipped.
+// which Plane requires. "." and ".." segments are skipped.
 func joinSegments(base *url.URL, segments ...string) *url.URL {
 	p := strings.TrimSuffix(base.EscapedPath(), "/")
 	for _, s := range segments {
@@ -273,8 +272,7 @@ func WorkItemWebURL(base *url.URL, workspace, identifier string) string {
 	return strings.TrimSuffix(joinSegments(&web, workspace, "browse", identifier).String(), "/")
 }
 
-// GenerateBranchName mirrors generate_branch_name_from_plane_work_item:
-// "plane-<identifier lowercased>-<title slug>".
+// GenerateBranchName returns "plane-<identifier lowercased>-<title slug>".
 func GenerateBranchName(identifier, title string) string {
 	return fmt.Sprintf("plane-%s-%s", strings.ToLower(identifier), github.SlugifyIssueTitle(title))
 }
@@ -360,7 +358,7 @@ func clientFor(rt *core.Runtime, projectID string) (*client, projects.Project, e
 }
 
 // =============================================================================
-// Response parsing (serde_json::Value access)
+// Response parsing
 // =============================================================================
 
 func field(v any, key string) (any, bool) {
@@ -401,7 +399,7 @@ var (
 )
 
 // htmlToText converts Plane rich-text HTML to plain text. Entities are decoded
-// one after another, &amp; last, as the Rust replace chain does.
+// one after another, &amp; last.
 func htmlToText(html string) string {
 	text := htmlBreakRe.ReplaceAllString(html, "\n")
 	text = htmlTagRe.ReplaceAllString(text, "")

@@ -31,7 +31,7 @@ jobs:
 
       - name: gofmt
         run: |
-          unformatted="$(gofmt -l cmd internal)"
+          unformatted="$(gofmt -l cmd internal webdist.go)"
           if [ -n "$unformatted" ]; then
             echo "Run gofmt -w on:"
             echo "$unformatted"
@@ -83,6 +83,8 @@ jobs:
         run: |
           ls -la build/linux-amd64
           test -x build/linux-amd64/jean
+          # The window and Web Access serve the frontend embedded in the binary.
+          grep -q '<div id="root"' build/linux-amd64/jean
           ls build/linux-amd64/*.deb build/linux-amd64/*.rpm build/linux-amd64/*.tar.gz
 
   frontend:

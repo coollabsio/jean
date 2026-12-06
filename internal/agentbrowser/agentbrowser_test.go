@@ -176,7 +176,7 @@ func TestInstallJSONServerUpsertsAndRemoveKeepsUserEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(path)
-	// serde_json output: sorted keys, two-space indent, 1.0 kept, no escaping.
+	// Sorted keys, two-space indent, 1.0 kept, no escaping.
 	if !strings.Contains(string(data), `"name": "café <b>"`) || !strings.Contains(string(data), `"n": 1.0`) ||
 		!strings.HasPrefix(string(data), "{\n  \"mcpServers\": {\n    \"agent-browser\": {\n      \"args\": [\n") {
 		t.Fatalf("not serde_json pretty output:\n%s", data)
@@ -299,7 +299,7 @@ func TestComparesAgentBrowserVersions(t *testing.T) {
 		{"1.0.0", "0.99.9", true},
 		{"0.8.0", "agent-browser 0.8.0", false},
 		{"0.7.9", "0.8.0", false},
-		{"1..9", "1.0", false}, // parsing stops at the empty part, like Rust
+		{"1..9", "1.0", false}, // parsing stops at the empty part
 		{"0.9", "", false},
 	}
 	for _, c := range cases {
@@ -565,7 +565,7 @@ func TestInstallAndRemoveMCPCommands(t *testing.T) {
 		t.Fatalf("events = %v", env.events)
 	}
 
-	// Devin is not in Rust's removal list, so only four configs change.
+	// RemoveMCP does not touch Devin's config, so only four configs change.
 	var removed []InstallResult
 	env.dispatch(t, "remove_agent_browser_mcp", `{}`, &removed)
 	var backends []string

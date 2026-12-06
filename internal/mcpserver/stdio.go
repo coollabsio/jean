@@ -16,8 +16,7 @@ import (
 
 // The stdio MCP helper. A coding agent launches Jean with StdioArg as an MCP
 // server; this process answers initialize/tools/list itself and forwards
-// each tools/call to the running Jean over the local socket. Rust:
-// jean_mcp_stdio.rs.
+// each tools/call to the running Jean over the local socket.
 
 const (
 	// responseTimeout is the default wait for the parent's answer.

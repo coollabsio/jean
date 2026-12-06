@@ -24,8 +24,8 @@ type scannedKey struct {
 // fingerprintSHA256 matches OpenSSH's "SHA256:<unpadded base64>".
 func fingerprintSHA256(publicKey string) (string, error) {
 	trimmed := strings.TrimSpace(publicKey)
-	// Go's decoder skips \r and \n; Rust's rejects them. A newline in a key
-	// would also split the known_hosts line it is written to.
+	// Go's decoder skips \r and \n; reject them, as a newline in a key would
+	// split the known_hosts line it is written to.
 	if strings.ContainsAny(trimmed, "\r\n") {
 		return "", errors.New("Host key is not valid base64.")
 	}

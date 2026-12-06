@@ -22,8 +22,6 @@ func must(t *testing.T, err error) {
 
 func ptr[T any](v T) *T { return &v }
 
-// Ports of the Rust build_snippet tests.
-
 func TestSnippetMarksBothCutsAndKeepsTheMatch(t *testing.T) {
 	content := strings.Repeat("a", 200) + " NEEDLE " + strings.Repeat("b", 200)
 	snippet, ok := BuildSnippet(content, "needle")
@@ -54,7 +52,7 @@ func TestSnippetSurvivesMultiByteText(t *testing.T) {
 	if !ok || !strings.Contains(snippet, "needle") {
 		t.Fatalf("snippet = %q", snippet)
 	}
-	// Lowercasing that grows the char count must not panic (Rust would).
+	// Lowercasing that grows the char count must not panic.
 	if _, ok := BuildSnippet(strings.Repeat("İ", 200)+"needle", "needle"); !ok {
 		t.Fatal("no match after expanding lowercase")
 	}

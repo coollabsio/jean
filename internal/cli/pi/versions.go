@@ -15,7 +15,7 @@ import (
 var registryURL = "https://registry.npmjs.org/%40earendil-works%2Fpi-coding-agent"
 
 // fetchRegistryVersions returns the keys of the registry document's
-// "versions" object, sorted like serde_json's BTreeMap.
+// "versions" object, sorted.
 func fetchRegistryVersions(ctx context.Context) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()

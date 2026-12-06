@@ -18,7 +18,7 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Project and worktree tools. Rust: the matching run_tool arms.
+// Project and worktree tools.
 
 const defaultLabelColor = "#eab308"
 
@@ -187,7 +187,6 @@ func deletionStartedResult(worktreeID, action string) map[string]any {
 	return map[string]any{"worktreeId": worktreeID, "action": action, "started": true}
 }
 
-// getProjectContext: Rust get_project_context.
 func getProjectContext(rt *core.Runtime, projectID string) (any, error) {
 	data, err := loadProjects(rt)
 	if err != nil {
@@ -433,9 +432,8 @@ func createWorktree(c *call) (any, error) {
 	return startAutoinvestigating(c, worktree, kind)
 }
 
-// firstTrimmed is args.get(a).or_else(|| args.get(b)).as_str() trimmed,
-// "" when blank. A present non-string first key hides the second, as in
-// Rust.
+// firstTrimmed is the trimmed string at key, else at alt, "" when blank or
+// not a string. A present non-string key hides alt.
 func firstTrimmed(a args, key, alt string) string {
 	v, ok := a[key]
 	if !ok {
@@ -493,8 +491,7 @@ func parseLinearIssueNumber(identifier string) (int64, bool) {
 }
 
 // resolveNonConflictingWorktreeName adds a random suffix to requested when
-// its folder, worktree name or branch already exists. Rust:
-// resolve_non_conflicting_worktree_name.
+// its folder, worktree name or branch already exists.
 func resolveNonConflictingWorktreeName(rt *core.Runtime, projectID, requested string) (string, error) {
 	data, err := loadProjects(rt)
 	if err != nil {
@@ -525,12 +522,10 @@ func resolveNonConflictingWorktreeName(rt *core.Runtime, projectID, requested st
 	return resolved, nil
 }
 
-// gitBranchExists: Rust projects::git::branch_exists.
 func gitBranchExists(repoPath, branch string) bool {
 	return platform.WSLAwareCommand("git", repoPath, "rev-parse", "--verify", "refs/heads/"+branch).Run() == nil
 }
 
-// uniqueSuffixName: Rust projects::generate_unique_suffix_name.
 func uniqueSuffixName(name, projectPath, projectID string, data *projects.ProjectsData) string {
 	const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 	for {
@@ -689,7 +684,7 @@ func validateLabelColor(color, fieldName string) error {
 	return invalidParams("%s must be a hex color like #eab308", fieldName)
 }
 
-// asciiEqualFold is Rust's eq_ignore_ascii_case.
+// asciiEqualFold compares a and b ignoring ASCII case only.
 func asciiEqualFold(a, b string) bool {
 	if len(a) != len(b) {
 		return false

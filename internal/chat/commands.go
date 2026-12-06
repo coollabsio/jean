@@ -15,8 +15,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// The chat-send commands and their dispatch arms (jean-core
-// http_server/dispatch.rs), including the arms' cache invalidations.
+// The chat-send commands, including their cache invalidations.
 
 func init() {
 	backend.SetSender(sendChatMessage)
@@ -103,8 +102,7 @@ type sessionArgs struct {
 	SessionID    string `json:"sessionId"`
 }
 
-// sendArgs are send_chat_message's arguments. Rust:
-// dispatch.rs send_chat_message_from_args.
+// sendArgs are send_chat_message's arguments.
 type sendArgs struct {
 	SessionID               string             `json:"sessionId"`
 	WorktreeID              string             `json:"worktreeId"`
@@ -288,7 +286,7 @@ func saveCancelledMessage(rt *core.Runtime, sessionID, content string, toolCalls
 	return store.PersistPartialCancelledContent(rt, sessionID, content, toolCalls, blocks)
 }
 
-// compact encodes a result like serde_json (no HTML escaping).
+// compact encodes a result as JSON without HTML escaping.
 func compact[T any](v T, err error) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
@@ -300,8 +298,8 @@ func compact[T any](v T, err error) (json.RawMessage, error) {
 	return data, nil
 }
 
-// validSessionID: the id is joined into sessions/data/<id>. Rust joins the
-// raw id, so "../x" there reaches (and clear_session_history deletes)
+// validSessionID: the id is joined into sessions/data/<id>, so an id such
+// as "../x" would reach (and clear_session_history would delete)
 // directories outside the data dir.
 func validSessionID(id string) bool {
 	return id != "" && id != "." && id != ".." && !strings.ContainsAny(id, "/\\\x00")

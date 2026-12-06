@@ -33,8 +33,8 @@ func init() {
 		HasVisibleArtifacts: transcript.RunLogHasVisibleAssistantArtifacts,
 	})
 	projects.CodexSkillsList = codexSkillsList
-	// Rust lib.rs runs the orphan cleanup on a blocking thread at startup and
-	// shutdown_server on exit.
+	// Clean up an orphaned server at startup, off the startup path, and shut
+	// the server down on exit.
 	core.OnStart(func(rt *core.Runtime) { go server.CleanupOrphanedServer(rt) })
 	core.OnStop(func(*core.Runtime) { server.ShutdownServer() })
 }

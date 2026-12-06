@@ -63,7 +63,7 @@ func (p *serverProcess) alive() bool {
 	}
 }
 
-// manager owns the shared server. Rust keeps the same state in statics.
+// manager owns the shared server.
 type manager struct {
 	hostname      string
 	port          int

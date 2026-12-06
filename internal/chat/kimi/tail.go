@@ -13,7 +13,7 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Tail timeouts (Rust: 120 s before any output, 2 s after the host died).
+// Tail timeouts: before any output, and after the host died.
 var (
 	startupTimeout     = 120 * time.Second
 	deadProcessTimeout = 2 * time.Second
@@ -58,7 +58,7 @@ func (e *kimiEvents) item(item streamItem) {
 }
 
 // tailOutput follows the host's run log until the result marker, an error
-// marker, or the host's death. Rust: tail_kimi_output.
+// marker, or the host's death.
 func tailOutput(rt *core.Runtime, sessionID, worktreeID, outputFile string, pid int) (*kimiResponse, error) {
 	tailer, err := proc.NewTailerFromStart(outputFile)
 	if err != nil {
@@ -135,7 +135,7 @@ func tailOutput(rt *core.Runtime, sessionID, worktreeID, outputFile string, pid 
 }
 
 // parseRunToMessage rebuilds a Kimi run's assistant message from its run
-// log. Rust: parse_kimi_run_to_message.
+// log.
 func parseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, error) {
 	response := &kimiResponse{}
 	for _, line := range lines {
@@ -180,7 +180,7 @@ func parseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, 
 }
 
 // finishResponse adds the plan tool in plan mode and emits chat:done unless
-// the turn was cancelled. Rust: finish_kimi_response.
+// the turn was cancelled.
 func finishResponse(rt *core.Runtime, sessionID, worktreeID, executionMode string, response *kimiResponse) *kimiResponse {
 	if response.Cancelled {
 		return response

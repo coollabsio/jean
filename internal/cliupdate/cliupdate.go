@@ -18,8 +18,7 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Output is the run_cli_path_update result (snake_case, like Rust's
-// CliPathUpdateOutput). ExitCode is null when the process died from a signal.
+// Output is the run_cli_path_update result (snake_case JSON). ExitCode is null when the process died from a signal.
 type Output struct {
 	Success  bool   `json:"success"`
 	Stdout   string `json:"stdout"`
@@ -66,10 +65,10 @@ func init() {
 // npm-installed CLIs over as .cmd shims (issue #675); anything else keeps
 // its extension, so rm.cmd or npm.ps1 never match an updater.
 func allowlistKey(command string) string {
-	name := filepath.Base(command) // per-OS separators, like Rust's Path::file_name
+	name := filepath.Base(command) // per-OS separators
 	ext := filepath.Ext(name)
 	if ext == name {
-		return name // ".cmd" alone has no extension in Rust's Path::extension
+		return name // a bare ".cmd" is a name, not an extension
 	}
 	for _, launcher := range []string{".exe", ".cmd", ".bat"} {
 		if strings.EqualFold(ext, launcher) {
@@ -81,7 +80,7 @@ func allowlistKey(command string) string {
 
 // RunCLIPathUpdate runs a CLI update command silently and returns its output.
 // command must be an allowlisted package manager or self-updating CLI, and no
-// chat session may be running. Mirrors run_cli_path_update.
+// chat session may be running. It backs the run_cli_path_update command.
 func RunCLIPathUpdate(ctx context.Context, command string, args []string, cliType string) (Output, error) {
 	if !slices.Contains(allowedCLITypes, cliType) {
 		return Output{}, fmt.Errorf("Unknown CLI type: %s", cliType)

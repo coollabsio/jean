@@ -163,7 +163,7 @@ func dispatch(t *testing.T, rt *core.Runtime, name string, args any) (json.RawMe
 func TestListIssuesFiltersByTeamAndShapesJSON(t *testing.T) {
 	f := newFakeLinear(t)
 	f.graphql = func(string, map[string]any) (int, string) {
-		// The second node lacks required fields and is dropped, like Rust's filter_map.
+		// The second node lacks required fields and is dropped.
 		return 200, `{"data":{"issues":{"nodes":[` + issueNode + `,{"id":"broken"}]}}}`
 	}
 	rt := newRuntime(t, jeanProject())

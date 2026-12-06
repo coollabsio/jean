@@ -18,9 +18,8 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// grokBackend runs Grok CLI turns over ACP. Rust: chat/grok.rs and the Grok
-// arms of send_chat_message, resume_session, steer_grok_turn, and the
-// one-shot dispatchers.
+// grokBackend runs Grok CLI turns over ACP: chat turns, resume, steering,
+// and one-shots.
 type grokBackend struct{}
 
 var (
@@ -50,7 +49,7 @@ type turn struct {
 }
 
 // effortFlag maps Jean's effort to Grok's --reasoning-effort; "" omits it
-// so Grok picks the depth. Rust: the grok_effort table in send_chat_message.
+// so Grok picks the depth.
 func effortFlag(effort *model.EffortLevel) string {
 	if effort == nil {
 		return ""
@@ -73,7 +72,7 @@ func effortFlag(effort *model.EffortLevel) string {
 	}
 }
 
-// Run is execute_grok.
+// Run runs one Grok turn.
 func (grokBackend) Run(_ context.Context, rt *core.Runtime, req *backend.TurnRequest) (*backend.TurnResult, error) {
 	cliPath := grokcli.ResolveBinary(rt)
 	if !grokcli.BinaryExists(cliPath) {
@@ -141,8 +140,8 @@ func mcpServers(mcpConfig string) []any {
 	return servers
 }
 
-// executeDetached runs the turn through the session's detached host. Rust:
-// the cfg(unix) half of execute_grok.
+// executeDetached runs the turn through the session's detached host (every
+// OS but Windows).
 func executeDetached(rt *core.Runtime, t turn) (*grokResponse, int, error) {
 	runID := backend.RunIDFromOutputFile(t.OutputFile)
 	pid, socket, err := prepareHost(rt, hostOptions{
@@ -197,7 +196,7 @@ func executeDetached(rt *core.Runtime, t turn) (*grokResponse, int, error) {
 }
 
 // abortHost cancels the running turn through its host and keeps the warm
-// host alive. Rust: try_abort_grok_acp_host (false on Windows).
+// host alive. It returns false on Windows.
 func abortHost(rt *core.Runtime, sessionID, runID string) bool {
 	if !detachedHosts {
 		return false
@@ -210,13 +209,13 @@ func abortHost(rt *core.Runtime, sessionID, runID string) bool {
 	return true
 }
 
-// OneShot is execute_one_shot_grok.
+// OneShot runs one headless Grok prompt.
 func (grokBackend) OneShot(ctx context.Context, rt *core.Runtime, req backend.OneShotRequest) (string, error) {
 	return executeOneShotGrok(ctx, rt, req)
 }
 
 // Steer injects text into the session's running Grok turn, records it in
-// the run log, and emits chat:steered. Rust: steer_text_into_grok_turn.
+// the run log, and emits chat:steered.
 func (grokBackend) Steer(_ context.Context, rt *core.Runtime, req backend.SteerRequest) error {
 	metadata, err := store.LoadMetadata(rt, req.SessionID)
 	if err != nil {
@@ -253,14 +252,14 @@ func (grokBackend) Steer(_ context.Context, rt *core.Runtime, req backend.SteerR
 
 // injectInterjection sends text to the running turn: through the host
 // socket when there is one, else over the in-process connection. Grok
-// takes it at its next safe point. Rust: inject_grok_interjection.
+// takes it at its next safe point.
 func injectInterjection(rt *core.Runtime, sessionID string, run *model.RunEntry, text string) error {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return fmt.Errorf("Cannot steer empty message into Grok turn")
 	}
-	// Rust checks registry::is_process_running; the run's pid is the
-	// process registered for it.
+	// The turn is running when the run's pid is the process registered for
+	// the session.
 	if run.PID == nil || !registry.IsProcessRegistered(sessionID, int(*run.PID)) {
 		return fmt.Errorf("No active Grok turn for session: %s", sessionID)
 	}
@@ -292,8 +291,7 @@ func injectInterjection(rt *core.Runtime, sessionID string, run *model.RunEntry,
 	return nil
 }
 
-// Resume re-attaches to a Grok run whose detached host outlived Jean. Rust:
-// the Grok branch of resume_session.
+// Resume re-attaches to a Grok run whose detached host outlived Jean.
 func (grokBackend) Resume(_ context.Context, rt *core.Runtime, req backend.ResumeRequest) (backend.ResumeOutcome, error) {
 	if req.Run.PID == nil {
 		return backend.ResumeSkipped, nil

@@ -4,7 +4,6 @@ package preferences
 
 import "encoding/json"
 
-// AppPreferences mirrors the Rust struct of the same name.
 type AppPreferences struct {
 	Theme                           string                      `json:"theme"`
 	SelectedModel                   string                      `json:"selected_model"`
@@ -152,7 +151,7 @@ type AppPreferences struct {
 	BrowserDefaultHost              *string                     `json:"browser_default_host,omitempty"`
 }
 
-// defaultAppPreferences is Rust's AppPreferences::default().
+// defaultAppPreferences returns the default AppPreferences.
 func defaultAppPreferences() AppPreferences {
 	return AppPreferences{
 		Theme:                           "dark",
@@ -302,8 +301,8 @@ func defaultAppPreferences() AppPreferences {
 	}
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "AppPreferences")
 	if err != nil {
@@ -604,7 +603,6 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// CustomCliProfile mirrors the Rust struct of the same name.
 type CustomCliProfile struct {
 	Name             string `json:"name"`
 	SettingsJSON     string `json:"settings_json"`
@@ -612,8 +610,8 @@ type CustomCliProfile struct {
 	SupportsThinking *bool  `json:"supports_thinking"`
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *CustomCliProfile) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "CustomCliProfile")
 	if err != nil {
@@ -632,7 +630,6 @@ func (x *CustomCliProfile) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// CodexProviderProfile mirrors the Rust struct of the same name.
 type CodexProviderProfile struct {
 	Name       string  `json:"name"`
 	ProviderID string  `json:"provider_id"`
@@ -641,8 +638,8 @@ type CodexProviderProfile struct {
 	WireAPI    *string `json:"wire_api,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *CodexProviderProfile) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "CodexProviderProfile")
 	if err != nil {
@@ -660,7 +657,6 @@ func (x *CodexProviderProfile) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// PiProviderProfile mirrors the Rust struct of the same name.
 type PiProviderProfile struct {
 	Name      string            `json:"name"`
 	BaseURL   string            `json:"base_url"`
@@ -669,8 +665,8 @@ type PiProviderProfile struct {
 	Models    []PiProviderModel `json:"models"`
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *PiProviderProfile) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "PiProviderProfile")
 	if err != nil {
@@ -689,14 +685,13 @@ func (x *PiProviderProfile) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// PiProviderModel mirrors the Rust struct of the same name.
 type PiProviderModel struct {
 	ID   string  `json:"id"`
 	Name *string `json:"name,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *PiProviderModel) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "PiProviderModel")
 	if err != nil {
@@ -711,7 +706,6 @@ func (x *PiProviderModel) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// MagicPrompts mirrors the Rust struct of the same name.
 type MagicPrompts struct {
 	InvestigateIssue         *string `json:"investigate_issue"`
 	InvestigatePR            *string `json:"investigate_pr"`
@@ -736,7 +730,7 @@ type MagicPrompts struct {
 	PreReleaseReview         *string `json:"pre_release_review"`
 }
 
-// defaultMagicPrompts is Rust's MagicPrompts::default().
+// defaultMagicPrompts returns the default MagicPrompts.
 func defaultMagicPrompts() MagicPrompts {
 	return MagicPrompts{
 		InvestigateIssue:         nil,
@@ -763,8 +757,8 @@ func defaultMagicPrompts() MagicPrompts {
 	}
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *MagicPrompts) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "MagicPrompts")
 	if err != nil {
@@ -818,7 +812,6 @@ func (x *MagicPrompts) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// MagicPromptModels mirrors the Rust struct of the same name.
 type MagicPromptModels struct {
 	InvestigateIssueModel         string `json:"investigate_issue_model"`
 	InvestigatePRModel            string `json:"investigate_pr_model"`
@@ -838,7 +831,7 @@ type MagicPromptModels struct {
 	ReviewCommentsModel           string `json:"review_comments_model"`
 }
 
-// defaultMagicPromptModels is Rust's MagicPromptModels::default().
+// defaultMagicPromptModels returns the default MagicPromptModels.
 func defaultMagicPromptModels() MagicPromptModels {
 	return MagicPromptModels{
 		InvestigateIssueModel:         "claude-opus-5-5",
@@ -860,8 +853,8 @@ func defaultMagicPromptModels() MagicPromptModels {
 	}
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *MagicPromptModels) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "MagicPromptModels")
 	if err != nil {
@@ -905,7 +898,6 @@ func (x *MagicPromptModels) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// MagicCodeReviewConfig mirrors the Rust struct of the same name.
 type MagicCodeReviewConfig struct {
 	Backend         string  `json:"backend"`
 	Model           string  `json:"model"`
@@ -913,8 +905,8 @@ type MagicCodeReviewConfig struct {
 	FixMode         string  `json:"fix_mode"`
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *MagicCodeReviewConfig) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "MagicCodeReviewConfig")
 	if err != nil {
@@ -932,7 +924,6 @@ func (x *MagicCodeReviewConfig) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// MagicPromptProviders mirrors the Rust struct of the same name.
 type MagicPromptProviders struct {
 	InvestigateIssueProvider         *string `json:"investigate_issue_provider"`
 	InvestigatePRProvider            *string `json:"investigate_pr_provider"`
@@ -952,7 +943,7 @@ type MagicPromptProviders struct {
 	ReviewCommentsProvider           *string `json:"review_comments_provider"`
 }
 
-// defaultMagicPromptProviders is Rust's MagicPromptProviders::default().
+// defaultMagicPromptProviders returns the default MagicPromptProviders.
 func defaultMagicPromptProviders() MagicPromptProviders {
 	return MagicPromptProviders{
 		InvestigateIssueProvider:         nil,
@@ -974,8 +965,8 @@ func defaultMagicPromptProviders() MagicPromptProviders {
 	}
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *MagicPromptProviders) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "MagicPromptProviders")
 	if err != nil {
@@ -1019,7 +1010,6 @@ func (x *MagicPromptProviders) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// MagicPromptBackends mirrors the Rust struct of the same name.
 type MagicPromptBackends struct {
 	InvestigateIssueBackend         *string `json:"investigate_issue_backend"`
 	InvestigatePRBackend            *string `json:"investigate_pr_backend"`
@@ -1039,7 +1029,7 @@ type MagicPromptBackends struct {
 	ReviewCommentsBackend           *string `json:"review_comments_backend"`
 }
 
-// defaultMagicPromptBackends is Rust's MagicPromptBackends::default().
+// defaultMagicPromptBackends returns the default MagicPromptBackends.
 func defaultMagicPromptBackends() MagicPromptBackends {
 	return MagicPromptBackends{
 		InvestigateIssueBackend:         nil,
@@ -1061,8 +1051,8 @@ func defaultMagicPromptBackends() MagicPromptBackends {
 	}
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *MagicPromptBackends) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "MagicPromptBackends")
 	if err != nil {
@@ -1106,7 +1096,6 @@ func (x *MagicPromptBackends) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// MagicPromptReasoningEfforts mirrors the Rust struct of the same name.
 type MagicPromptReasoningEfforts struct {
 	InvestigateIssueEffort         *string `json:"investigate_issue_effort"`
 	InvestigatePREffort            *string `json:"investigate_pr_effort"`
@@ -1126,7 +1115,7 @@ type MagicPromptReasoningEfforts struct {
 	ReviewCommentsEffort           *string `json:"review_comments_effort"`
 }
 
-// defaultMagicPromptReasoningEfforts is Rust's MagicPromptReasoningEfforts::default().
+// defaultMagicPromptReasoningEfforts returns the default MagicPromptReasoningEfforts.
 func defaultMagicPromptReasoningEfforts() MagicPromptReasoningEfforts {
 	return MagicPromptReasoningEfforts{
 		InvestigateIssueEffort:         nil,
@@ -1148,8 +1137,8 @@ func defaultMagicPromptReasoningEfforts() MagicPromptReasoningEfforts {
 	}
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *MagicPromptReasoningEfforts) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "MagicPromptReasoningEfforts")
 	if err != nil {
@@ -1193,7 +1182,6 @@ func (x *MagicPromptReasoningEfforts) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// MagicPromptModes mirrors the Rust struct of the same name.
 type MagicPromptModes struct {
 	InvestigateIssueMode         string `json:"investigate_issue_mode"`
 	InvestigatePRMode            string `json:"investigate_pr_mode"`
@@ -1208,7 +1196,7 @@ type MagicPromptModes struct {
 	ResolveConflictsMode         string `json:"resolve_conflicts_mode"`
 }
 
-// defaultMagicPromptModes is Rust's MagicPromptModes::default().
+// defaultMagicPromptModes returns the default MagicPromptModes.
 func defaultMagicPromptModes() MagicPromptModes {
 	return MagicPromptModes{
 		InvestigateIssueMode:         "plan",
@@ -1225,8 +1213,8 @@ func defaultMagicPromptModes() MagicPromptModes {
 	}
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *MagicPromptModes) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "MagicPromptModes")
 	if err != nil {
@@ -1260,7 +1248,6 @@ func (x *MagicPromptModes) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// UIState mirrors the Rust struct of the same name.
 type UIState struct {
 	ActiveWorktreeID                   *string                                `json:"active_worktree_id"`
 	ActiveWorktreePath                 *string                                `json:"active_worktree_path"`
@@ -1304,7 +1291,7 @@ type UIState struct {
 	Version                            uint32                                 `json:"version"`
 }
 
-// defaultUIState is Rust's UIState::default().
+// defaultUIState returns the default UIState.
 func defaultUIState() UIState {
 	return UIState{
 		ActiveWorktreeID:                   nil,
@@ -1350,8 +1337,8 @@ func defaultUIState() UIState {
 	}
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *UIState) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "UIState")
 	if err != nil {
@@ -1443,15 +1430,14 @@ func (x *UIState) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// AutoResumeEntry mirrors the Rust struct of the same name.
 type AutoResumeEntry struct {
 	SessionID  string          `json:"session_id"`
 	ResumeAtMs *float64        `json:"resume_at_ms"`
 	SendArgs   json.RawMessage `json:"send_args"`
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *AutoResumeEntry) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "AutoResumeEntry")
 	if err != nil {
@@ -1467,14 +1453,13 @@ func (x *AutoResumeEntry) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// LastOpenedEntry mirrors the Rust struct of the same name.
 type LastOpenedEntry struct {
 	WorktreeID string `json:"worktree_id"`
 	SessionID  string `json:"session_id"`
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *LastOpenedEntry) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "LastOpenedEntry")
 	if err != nil {
@@ -1487,7 +1472,6 @@ func (x *LastOpenedEntry) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// TerminalInstancePersisted mirrors the Rust struct of the same name.
 type TerminalInstancePersisted struct {
 	ID          string    `json:"id"`
 	Command     *string   `json:"command"`
@@ -1497,8 +1481,8 @@ type TerminalInstancePersisted struct {
 	SessionID   *string   `json:"session_id"`
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *TerminalInstancePersisted) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "TerminalInstancePersisted")
 	if err != nil {
@@ -1520,15 +1504,14 @@ func (x *TerminalInstancePersisted) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// BrowserTabPersisted mirrors the Rust struct of the same name.
 type BrowserTabPersisted struct {
 	ID    string  `json:"id"`
 	URL   string  `json:"url"`
 	Title *string `json:"title"`
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *BrowserTabPersisted) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "BrowserTabPersisted")
 	if err != nil {
@@ -1544,15 +1527,14 @@ func (x *BrowserTabPersisted) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// PendingImageDraft mirrors the Rust struct of the same name.
 type PendingImageDraft struct {
 	ID       string `json:"id"`
 	Path     string `json:"path"`
 	Filename string `json:"filename"`
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *PendingImageDraft) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "PendingImageDraft")
 	if err != nil {
@@ -1566,7 +1548,6 @@ func (x *PendingImageDraft) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// PendingTextFileDraft mirrors the Rust struct of the same name.
 type PendingTextFileDraft struct {
 	ID        string                 `json:"id"`
 	Path      string                 `json:"path"`
@@ -1576,8 +1557,8 @@ type PendingTextFileDraft struct {
 	TableRows *PendingTableRowsDraft `json:"table_rows,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *PendingTextFileDraft) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "PendingTextFileDraft")
 	if err != nil {
@@ -1597,15 +1578,14 @@ func (x *PendingTextFileDraft) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// PendingTableRowsDraft mirrors the Rust struct of the same name.
 type PendingTableRowsDraft struct {
 	TableKey string            `json:"table_key"`
 	Rows     []uint32          `json:"rows"`
 	Notes    map[uint32]string `json:"notes,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *PendingTableRowsDraft) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "PendingTableRowsDraft")
 	if err != nil {
@@ -1621,7 +1601,6 @@ func (x *PendingTableRowsDraft) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// PendingFileDraft mirrors the Rust struct of the same name.
 type PendingFileDraft struct {
 	ID                string  `json:"id"`
 	RelativePath      string  `json:"relative_path"`
@@ -1633,8 +1612,8 @@ type PendingFileDraft struct {
 	Attached          bool    `json:"attached,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *PendingFileDraft) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "PendingFileDraft")
 	if err != nil {
@@ -1658,15 +1637,14 @@ func (x *PendingFileDraft) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// PendingSkillDraft mirrors the Rust struct of the same name.
 type PendingSkillDraft struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Path string `json:"path"`
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *PendingSkillDraft) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "PendingSkillDraft")
 	if err != nil {
@@ -1680,13 +1658,12 @@ func (x *PendingSkillDraft) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// ProjectCanvasSettings mirrors the Rust struct of the same name.
 type ProjectCanvasSettings struct {
 	WorktreeSortMode *string     `json:"worktree_sort_mode"`
 	PinnedLabels     []LabelData `json:"pinned_labels,omitempty"`
 }
 
-// defaultProjectCanvasSettings is Rust's ProjectCanvasSettings::default().
+// defaultProjectCanvasSettings returns the default ProjectCanvasSettings.
 func defaultProjectCanvasSettings() ProjectCanvasSettings {
 	return ProjectCanvasSettings{
 		WorktreeSortMode: nil,
@@ -1694,8 +1671,8 @@ func defaultProjectCanvasSettings() ProjectCanvasSettings {
 	}
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *ProjectCanvasSettings) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "ProjectCanvasSettings")
 	if err != nil {
@@ -1711,15 +1688,14 @@ func (x *ProjectCanvasSettings) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// LabelData mirrors the Rust struct of the same name.
 type LabelData struct {
 	Name   string `json:"name"`
 	Color  string `json:"color"`
 	Pinned bool   `json:"pinned,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: missing keys take the field default,
-// required keys and null for non-Option fields are errors, unknown keys are dropped.
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
 func (x *LabelData) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "LabelData")
 	if err != nil {

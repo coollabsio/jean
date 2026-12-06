@@ -22,13 +22,13 @@ import (
 
 const savedContextsMetadataFile = "session-context-metadata.json"
 
-// metadataMu serializes writers of session-context-metadata.json
-// (Rust SAVED_CONTEXTS_LOCK). Commands here also hold it across their
+// metadataMu serializes writers of session-context-metadata.json.
+// Commands here also hold it across their
 // read-modify-write so two renames cannot drop each other's change.
 var metadataMu sync.Mutex
 
 // LoadSavedContextsMetadata reads session-context-metadata.json. A missing
-// or corrupt file reads as empty, as in Rust.
+// or corrupt file reads as empty.
 func LoadSavedContextsMetadata(rt *core.Runtime) model.SavedContextsMetadata {
 	empty := model.SavedContextsMetadata{Names: map[string]string{}, Sessions: map[string]string{}}
 	dir, err := SavedContextsDir(rt)
@@ -84,7 +84,7 @@ func updateMetadata(rt *core.Runtime, fn func(*model.SavedContextsMetadata) bool
 // lowercased), turns everything else into "-" and collapses dash runs.
 func sanitizeForFilename(s string) string {
 	mapped := strings.Map(func(r rune) rune {
-		if isRustAlphanumeric(r) || r == '-' {
+		if isAlphanumericChar(r) || r == '-' {
 			if r < utf8.RuneSelf {
 				return unicode.ToLower(r)
 			}
@@ -95,8 +95,9 @@ func sanitizeForFilename(s string) string {
 	return strings.Join(strings.FieldsFunc(mapped, func(r rune) bool { return r == '-' }), "-")
 }
 
-// isRustAlphanumeric is Rust's char::is_alphanumeric: Alphabetic or Numeric.
-func isRustAlphanumeric(r rune) bool {
+// isAlphanumericChar reports a Unicode letter, number, or other alphabetic
+// rune.
+func isAlphanumericChar(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.Is(unicode.Other_Alphabetic, r)
 }
 
@@ -104,7 +105,7 @@ func isRustAlphanumeric(r rune) bool {
 // SavedContext. It skips session-attached copies ("{uuid}-context-{slug}.md")
 // and files it cannot stat.
 func parseContextFilename(path string) (model.SavedContext, bool) {
-	filename, ok := rustFileName(path)
+	filename, ok := pathFileName(path)
 	if !ok || !strings.HasSuffix(filename, ".md") {
 		return model.SavedContext{}, false
 	}
@@ -131,7 +132,7 @@ func parseContextFilename(path string) (model.SavedContext, bool) {
 	}
 	parts := strings.Split(nameWithoutExt, "-")
 	for i, p := range parts {
-		if ts, ok := parseRustU64(p); ok && len(p) == 10 {
+		if ts, ok := parseU64(p); ok && len(p) == 10 {
 			ctx.ProjectName = strings.Join(parts[:i], "-")
 			ctx.Slug = strings.Join(parts[i+1:], "-")
 			ctx.CreatedAt = ts
@@ -141,8 +142,8 @@ func parseContextFilename(path string) (model.SavedContext, bool) {
 	return ctx, true
 }
 
-// parseRustU64 is Rust's str::parse::<u64>, which also accepts a leading "+".
-func parseRustU64(s string) (uint64, bool) {
+// parseU64 parses a decimal uint64; a leading "+" is accepted.
+func parseU64(s string) (uint64, bool) {
 	if len(s) > 1 && s[0] == '+' {
 		s = s[1:]
 	}
@@ -167,7 +168,7 @@ func listSavedContextsCmd(_ context.Context, rt *core.Runtime, _ struct{}) (*mod
 	contexts := []model.SavedContext{}
 	for _, entry := range entries {
 		path := filepath.Join(dir, entry.Name())
-		if rustExtension(path) != "md" {
+		if pathExtension(path) != "md" {
 			continue
 		}
 		ctx, ok := parseContextFilename(path)
@@ -187,7 +188,7 @@ func listSavedContextsCmd(_ context.Context, rt *core.Runtime, _ struct{}) (*mod
 }
 
 type saveContextFileArgs struct {
-	// WorktreePath is what dispatch.rs passes as the project name.
+	// WorktreePath is used as the project name.
 	WorktreePath string `json:"worktreePath"`
 	Slug         string `json:"slug"`
 	Content      string `json:"content"`
@@ -220,7 +221,7 @@ func SaveContextFile(rt *core.Runtime, projectName, slug, content string) (*mode
 var errInvalidContextPath = errors.New("Invalid context file path")
 
 // checkInContextsDir resolves symlinks on both sides and requires the file to
-// sit inside the session-context directory, like Rust's canonicalize + starts_with.
+// sit inside the session-context directory, comparing whole path components.
 func checkInContextsDir(rt *core.Runtime, path string) error {
 	dir, err := SavedContextsDir(rt)
 	if err != nil {
@@ -277,7 +278,7 @@ func deleteContextFile(rt *core.Runtime, path string) error {
 	if err := removeFile(path); err != nil {
 		return fmt.Errorf("Failed to delete context file: %w", err)
 	}
-	if filename, ok := rustFileName(path); ok {
+	if filename, ok := pathFileName(path); ok {
 		err := updateMetadata(rt, func(m *model.SavedContextsMetadata) bool {
 			_, changed := m.Names[filename]
 			delete(m.Names, filename)
@@ -307,7 +308,7 @@ func renameSavedContextCmd(_ context.Context, rt *core.Runtime, a renameSavedCon
 	if err != nil {
 		return nil, err
 	}
-	if !platform.Exists(rustJoin(dir, a.Filename)) {
+	if !platform.Exists(joinPath(dir, a.Filename)) {
 		return nil, fmt.Errorf("Context file not found: %s", a.Filename)
 	}
 	name := strings.TrimSpace(a.NewName)

@@ -11,8 +11,8 @@ import (
 	"github.com/coollabsio/jean/internal/chat/mcp"
 )
 
-// Port of jean-core/src/devin_cli/mcp.rs. Local overrides take priority over
-// project and user config.
+// Devin MCP servers. Local overrides take priority over project and user
+// config.
 // https://docs.devin.ai/cli/extensibility/mcp/configuration
 
 // MCPServers lists the Devin MCP servers for a worktree ("" for none).
@@ -69,7 +69,7 @@ func discoverMCP(worktree, userDir string) []mcp.ServerInfo {
 		if json.Unmarshal(data, &file) != nil {
 			continue
 		}
-		// serde_json without preserve_order iterates keys sorted.
+		// Sorted, so servers are listed in a stable order.
 		names := make([]string, 0, len(file.MCPServers))
 		for name := range file.MCPServers {
 			names = append(names, name)
@@ -96,7 +96,7 @@ func discoverMCP(worktree, userDir string) []mcp.ServerInfo {
 }
 
 // normalizeObject decodes a JSON object with numbers kept verbatim, so the
-// re-encoded config has Rust's sorted keys without changing values.
+// re-encoded config has sorted keys without changing values.
 func normalizeObject(raw json.RawMessage) (map[string]any, bool) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()

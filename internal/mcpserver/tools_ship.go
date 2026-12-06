@@ -6,7 +6,7 @@ import (
 )
 
 // Worktree diff, ship-loop, run-environment, current-context and secret
-// tools. Rust: the matching run_tool arms.
+// tools.
 
 const (
 	defaultMCPDiffMaxBytes = 60_000

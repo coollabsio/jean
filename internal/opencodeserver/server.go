@@ -28,7 +28,7 @@ func (a API) String() string {
 	return fmt.Sprintf("API(%d)", int(a))
 }
 
-// Username is the HTTP Basic user of a 2.x server (Rust SERVER_USERNAME).
+// Username is the HTTP Basic user of a 2.x server.
 const Username = "opencode"
 
 // Server is a running OpenCode server that Jean can talk to.
@@ -99,10 +99,10 @@ func init() {
 		return servers.status(), nil
 	})
 
-	// Rust runs the orphan cleanup on a blocking thread after startup.
+	// The orphan cleanup runs off the startup path.
 	core.OnStart(func(rt *core.Runtime) { go servers.cleanupOrphaned(rt) })
 	core.OnStop(func(rt *core.Runtime) {
-		// Rust shutdown_runtime: !chat::has_running_sessions().
+		// Keep the server while a chat runs (see the package doc).
 		if len(registry.RunningSessions()) > 0 {
 			return
 		}

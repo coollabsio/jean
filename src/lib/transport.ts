@@ -110,16 +110,17 @@ export function setAppDataDir(dir: string): void {
 /**
  * Convert a filesystem path to a URL loadable by the webview.
  *
- * The desktop window loads local files through the `asset` protocol (the Go
- * side still needs its handler, see docs/go-rewrite/PLAN.md). In browser
- * mode, converts to /api/files/ URLs served by the HTTP server.
+ * The desktop window loads local images through the `asset` scheme
+ * (internal/desktop/window/asset.go), which WebView2 serves at
+ * http://asset.localhost on Windows. In browser mode, converts to
+ * /api/files/ URLs served by the HTTP server.
  */
-function convertFileSrc(filePath: string, protocol = 'asset'): string {
+function convertFileSrc(filePath: string): string {
   if (!usesWebSocketBackend()) {
     const path = encodeURIComponent(filePath)
     return isServerWindows()
-      ? `https://${protocol}.localhost/${path}`
-      : `${protocol}://localhost/${path}`
+      ? `http://asset.localhost/${path}`
+      : `asset://localhost/${path}`
   }
 
   // Browser mode: convert server filesystem path to /api/files/ URL

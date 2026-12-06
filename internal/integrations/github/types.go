@@ -1,20 +1,19 @@
 package github
 
-// Types from jean-core/src/projects/github_issues.rs. They use Pattern B
-// (camelCase JSON) except where Rust has no rename_all.
+// GitHub issue and PR types. They use Pattern B (camelCase JSON).
 
-// Label is a GitHub issue label (Rust GitHubLabel).
+// Label is a GitHub issue label.
 type Label struct {
 	Name  string `json:"name"`
 	Color string `json:"color"`
 }
 
-// Author is a GitHub user (Rust GitHubAuthor).
+// Author is a GitHub user.
 type Author struct {
 	Login string `json:"login"`
 }
 
-// Issue is one entry of `gh issue list` (Rust GitHubIssue).
+// Issue is one entry of `gh issue list`.
 type Issue struct {
 	Number    uint32  `json:"number"`
 	Title     string  `json:"title"`
@@ -29,14 +28,14 @@ type Issue struct {
 	Remote string `json:"remote,omitempty"`
 }
 
-// Comment is an issue or PR comment (Rust GitHubComment).
+// Comment is an issue or PR comment.
 type Comment struct {
 	Body      string `json:"body"`
 	Author    Author `json:"author"`
 	CreatedAt string `json:"createdAt"`
 }
 
-// IssueDetail is `gh issue view` with comments (Rust GitHubIssueDetail).
+// IssueDetail is `gh issue view` with comments.
 type IssueDetail struct {
 	Number    uint32    `json:"number"`
 	Title     string    `json:"title"`
@@ -49,14 +48,13 @@ type IssueDetail struct {
 	Comments  []Comment `json:"comments"`
 }
 
-// IssueListResult is list_github_issues' result (Rust GitHubIssueListResult).
+// IssueListResult is the result of ListIssues.
 type IssueListResult struct {
 	Issues     []Issue `json:"issues"`
 	TotalCount uint32  `json:"totalCount"`
 }
 
-// IssueContext is an issue passed into worktree creation. Rust has no
-// rename_all here, so the fields are single words.
+// IssueContext is an issue passed into worktree creation.
 type IssueContext struct {
 	Number   uint32    `json:"number"`
 	Title    string    `json:"title"`
@@ -75,7 +73,7 @@ type LoadedIssueContext struct {
 	RepoName     string `json:"repoName"`
 }
 
-// PullRequest is one entry of `gh pr list` (Rust GitHubPullRequest).
+// PullRequest is one entry of `gh pr list`.
 type PullRequest struct {
 	Number      uint32  `json:"number"`
 	Title       string  `json:"title"`
@@ -91,7 +89,7 @@ type PullRequest struct {
 	Remote      string  `json:"remote,omitempty"`
 }
 
-// Review is a PR review (Rust GitHubReview).
+// Review is a PR review.
 type Review struct {
 	Body        string  `json:"body"`
 	State       string  `json:"state"`
@@ -99,7 +97,7 @@ type Review struct {
 	SubmittedAt *string `json:"submittedAt"`
 }
 
-// ReviewComment is an inline review comment (Rust GitHubReviewComment).
+// ReviewComment is an inline review comment.
 type ReviewComment struct {
 	Author     Author  `json:"author"`
 	Body       string  `json:"body"`
@@ -112,8 +110,7 @@ type ReviewComment struct {
 	IsResolved bool    `json:"isResolved"`
 }
 
-// PullRequestDetail is `gh pr view` with comments, reviews and checks
-// (Rust GitHubPullRequestDetail).
+// PullRequestDetail is `gh pr view` with comments, reviews and checks.
 type PullRequestDetail struct {
 	Number      uint32    `json:"number"`
 	Title       string    `json:"title"`
@@ -261,8 +258,7 @@ type LoadedAdvisoryContext struct {
 	RepoName  string `json:"repoName"`
 }
 
-// nonNil returns s, or an empty slice for nil, so it encodes as [] like a
-// Rust Vec.
+// nonNil returns s, or an empty slice for nil, so it encodes as [], not null.
 func nonNil[T any](s []T) []T {
 	if s == nil {
 		return []T{}

@@ -24,12 +24,12 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// MCP server discovery and health from jean-core/src/chat/commands.rs.
-// backend "" (None) and unknown names are Claude; worktreePath "" is None.
+// MCP server discovery and health. backend "" and unknown names are Claude;
+// worktreePath "" means none.
 
 // GetMCPServers lists a backend's configured MCP servers plus the cached
 // servers only its CLI knows (connectors, plugins, apps). The cache is
-// refreshed in the background when stale. Rust: get_mcp_servers.
+// refreshed in the background when stale.
 func GetMCPServers(_ context.Context, rt *core.Runtime, backend, worktreePath string) []mcp.ServerInfo {
 	var servers []mcp.ServerInfo
 	switch backend {
@@ -67,7 +67,7 @@ func GetMCPServers(_ context.Context, rt *core.Runtime, backend, worktreePath st
 // (`claude mcp list`, `codex mcp list --json` plus the app-server,
 // `opencode mcp list`, `cursor-agent mcp list`, `grok mcp doctor --json`).
 // Backends without a health command report configured servers as unknown
-// or disabled. Rust: check_mcp_health.
+// or disabled.
 func CheckMCPHealth(ctx context.Context, rt *core.Runtime, backend, worktreePath string) (mcp.HealthResult, error) {
 	var statuses map[string]mcp.HealthStatus
 	var err error
@@ -169,7 +169,7 @@ func codexMCPHealth(ctx context.Context, rt *core.Runtime, worktreePath string) 
 
 // parseMCPListOutput parses `claude mcp list` lines,
 // `name: target (Type) - Status`. Names such as `plugin:tools:search`
-// contain ':' themselves. Rust: parse_mcp_list_output.
+// contain ':' themselves.
 func parseMCPListOutput(output string) map[string]mcp.HealthStatus {
 	statuses := map[string]mcp.HealthStatus{}
 	for _, line := range strings.Split(output, "\n") {
@@ -206,7 +206,7 @@ func parseMCPListOutput(output string) map[string]mcp.HealthStatus {
 }
 
 // parseCodexMCPListJSON parses `codex mcp list --json`, an array of
-// {name, enabled, status, auth_status}. Rust: parse_codex_mcp_list_json.
+// {name, enabled, status, auth_status}.
 func parseCodexMCPListJSON(output string) map[string]mcp.HealthStatus {
 	var items []any
 	if err := json.Unmarshal([]byte(output), &items); err != nil {

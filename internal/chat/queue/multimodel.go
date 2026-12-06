@@ -15,8 +15,7 @@ import (
 // "Prompt multiple models": start_prompt_on_models creates one worktree per
 // target and runs sendPromptToNewWorktree for each in the background. The
 // session commands belong to internal/chat/sessions, a sibling slice, so
-// this calls them through the command registry. Rust:
-// multi_model_prompt.rs send_prompt_to_new_worktree.
+// this calls them through the command registry.
 
 var (
 	worktreeReadyTimeout = 180 * time.Second
@@ -157,8 +156,8 @@ func sendPromptToNewWorktree(ctx context.Context, rt *core.Runtime, worktreeID, 
 	return nil
 }
 
-// setSessionExecutionMode is chat::set_session_execution_mode, which Rust
-// calls directly (it is not a command).
+// setSessionExecutionMode stores the session's execution mode. It is not a
+// command.
 func setSessionExecutionMode(rt *core.Runtime, worktreeID, sessionID, mode string) error {
 	switch mode {
 	case "plan", "build", "yolo", "supervised", "auto":

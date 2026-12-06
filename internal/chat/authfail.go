@@ -13,7 +13,7 @@ import (
 // Backends report failures only as chat:error events, from many places, so a
 // listener records auth failures here and the send path withdraws the prompt
 // (back to the composer, out of history) instead of keeping a failed attempt:
-// the user must log in and resend anyway. Rust: chat/auth_failure.rs.
+// the user must log in and resend anyway.
 
 var (
 	authFailedMu       sync.Mutex

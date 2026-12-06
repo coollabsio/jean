@@ -1,11 +1,10 @@
 // Package window owns Jean's main desktop window: its options, the events the
 // page needs about it, the close guard, the macOS menu, and the window and
-// webview commands. It replaces src-tauri's tauri.conf.json window, the
-// traffic_lights.rs and set_window_vibrancy commands, and the
-// platform/linux_webkit.rs and windows_webview.rs helpers.
+// webview commands, including traffic lights, vibrancy, and the Linux
+// WebKitGTK and Windows web view workarounds.
 //
 // Window events go to the page only (Broadcast), never to WebSocket clients:
-// Tauri emitted them through the app handle, not the core event sink.
+// they bypass the core event sink.
 package window
 
 import (
@@ -21,8 +20,8 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// Page-only events. Names keep the Tauri ones where the frontend listened to
-// a Tauri event (menu-*); the rest replace Tauri window listeners.
+// Page-only events about the main window. The macOS menu sends its own
+// menu-* events (InstallMenu).
 const (
 	EventCloseRequested   = "window:close-requested"
 	EventMaximizedChanged = "window:maximized-changed"
@@ -38,7 +37,7 @@ type envelope struct {
 	Payload json.RawMessage `json:"payload"`
 }
 
-// Broadcast sends one event to the desktop page, as Tauri's app.emit did.
+// Broadcast sends one event to the desktop page.
 func Broadcast(event string, payload json.RawMessage) {
 	if err := jeanEvent.Broadcast(envelope{Event: event, Payload: payload}); err != nil {
 		log.Printf("window: broadcast %s: %v", event, err)
@@ -54,14 +53,13 @@ func broadcastValue(event string, payload any) {
 	Broadcast(event, data)
 }
 
-// Options are the main window's options, from src-tauri/tauri.conf.json:
-// 1000x700 minimum (Tauri grew its 800x600 default to it), centered, state
-// remembered (tauri-plugin-window-state).
+// Options are the main window's options: 1000x700 minimum, centered, state
+// remembered (StateKey).
 //
 //   - macOS: overlay title bar with hidden title (traffic lights over the page).
 //   - Linux: no decorations; the page draws LinuxWindowControls and MyGo
 //     resizes from the window edges.
-//   - Windows: native frame, as Tauri's Overlay style is macOS-only.
+//   - Windows: native frame.
 func Options() mygo.WindowOptions {
 	return optionsFor(runtime.GOOS)
 }
@@ -109,8 +107,8 @@ func (c *controller) maximizedNow(maximized bool) {
 	}
 }
 
-// scaleNow reports the scale of the display the window is on. Tauri's
-// onScaleChanged fired when the window moved to a display of another scale.
+// scaleNow reports the scale of the display the window is on. The page gets
+// EventScaleChanged only when the scale differs from the last one.
 func (c *controller) scaleNow(scale float64) {
 	if scale <= 0 {
 		return
@@ -191,8 +189,8 @@ func target(ctx context.Context) *mygo.Window {
 	return mainWindow.Load()
 }
 
-// applySavedVibrancy applies the window_vibrancy preference at startup, as
-// src-tauri's setup did. The default is off so text stays sharp.
+// applySavedVibrancy applies the window_vibrancy preference at startup. The
+// default is off so text stays sharp.
 func applySavedVibrancy(rt *core.Runtime, win *mygo.Window) {
 	raw, err := core.Dispatch(context.Background(), rt, "load_preferences", nil)
 	if err != nil {
@@ -210,7 +208,7 @@ func applySavedVibrancy(rt *core.Runtime, win *mygo.Window) {
 }
 
 // setVibrancy puts the sidebar material behind the page on macOS; other
-// platforms keep an opaque window, as in Rust.
+// platforms keep an opaque window.
 func setVibrancy(win *mygo.Window, enabled bool) {
 	if runtime.GOOS != "darwin" || win == nil {
 		return
@@ -230,7 +228,7 @@ const (
 	recoveryRelaunch
 )
 
-// processGoneRecovery mirrors windows_webview.rs process_failed_recovery
+// processGoneRecovery picks the recovery when a web view process fails
 // (issue #575): a dead browser process needs a new Jean, a dead or hung
 // renderer a reload.
 func processGoneRecovery(reason string) recovery {

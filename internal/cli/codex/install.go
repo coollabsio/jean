@@ -57,7 +57,7 @@ func runCommand(cmd *exec.Cmd) (stdout, stderr string, ok bool, err error) {
 	return out.String(), errOut.String(), runErr == nil, nil
 }
 
-// exitStatusText formats an exit like Rust's ExitStatus Display.
+// exitStatusText formats an exit as "exit status: <code>".
 func exitStatusText(cmd *exec.Cmd) string {
 	if cmd.ProcessState == nil {
 		return "unknown"
@@ -69,7 +69,7 @@ func exitStatusText(cmd *exec.Cmd) string {
 }
 
 // download fetches url. what names the download in errors; readErr prefixes
-// a body read failure, as in each Rust call site.
+// a body read failure.
 func download(ctx context.Context, rawURL, what, readErr string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
@@ -146,8 +146,8 @@ func readZipFile(f *zip.File) ([]byte, error) {
 	return io.ReadAll(rc)
 }
 
-// enclosedBaseName mirrors the zip crate's enclosed_name()+file_name(): the
-// base name, or false for names that are absolute or escape the archive root.
+// enclosedBaseName returns the base name of a zip entry, or false for names
+// that are absolute or escape the archive root.
 func enclosedBaseName(name string) (string, bool) {
 	if strings.ContainsRune(name, 0) || strings.HasPrefix(name, "/") {
 		return "", false

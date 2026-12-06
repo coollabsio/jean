@@ -6,7 +6,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// Dispatch arms of the "Sentry Issues" group in jean-core/src/http_server/dispatch.rs.
+// Sentry issue commands.
 
 func init() {
 	core.CommandRequired("test_sentry_auth_token", []string{"auth_token"}, func(ctx context.Context, _ *core.Runtime, a tokenArgs) ([]ProjectMapping, error) {

@@ -24,8 +24,8 @@ import (
 
 const socketTransportSupported = true
 
-// socketConnectTimeout bounds the dial and WebSocket handshake. Rust has no
-// bound; a hung handshake would hold the server lock forever.
+// socketConnectTimeout bounds the dial and WebSocket handshake. Without a
+// bound, a hung handshake would hold the server lock forever.
 const socketConnectTimeout = 30 * time.Second
 
 // socketTransport talks WebSocket over the Unix socket of a detached server.

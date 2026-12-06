@@ -234,7 +234,7 @@ func escapeTOMLString(value string) string {
 }
 
 // RuntimeMCPEntry is the per-run MCP entry, the same server as the installed
-// one (Rust runtime_mcp_entry). Devin adds it to its session config.
+// one. Devin adds it to its session config.
 func RuntimeMCPEntry(rt *core.Runtime) map[string]any {
 	return buildEntry(rt).claudeServer()
 }
@@ -367,8 +367,8 @@ func importLegacyProfile(rt *core.Runtime) error {
 	return nil
 }
 
-// Startup is the agent-browser part of Rust's start_runtime_services. It
-// blocks (npm and Chromium downloads); run it in a goroutine after the Jean
+// Startup prunes old screenshots and installs or removes the agent-browser
+// MCP entries to match enabled. It blocks (npm and Chromium downloads); run it in a goroutine after the Jean
 // MCP config install, because both edit the same CLI config files.
 func Startup(rt *core.Runtime, enabled bool) {
 	if pruned := pruneOldScreenshots(rt); pruned > 0 {

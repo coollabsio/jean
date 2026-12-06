@@ -18,8 +18,8 @@ import (
 // escapes, a control character, non-ASCII.
 const tricky = "a<b>&c\u2028d\u2029\"e\\f\n\t\a é 🎉"
 
-// readGolden returns testdata/events.golden (recorded from the Rust structs,
-// now a plain fixture) by case name.
+// readGolden returns testdata/events.golden (the payloads earlier Jean
+// versions sent) by case name.
 func readGolden(t *testing.T) map[string]string {
 	t.Helper()
 	f, err := os.Open("testdata/events.golden")
@@ -53,7 +53,7 @@ func toolInput(t *testing.T) model.Value {
 	return v
 }
 
-func TestEventPayloadsMatchRustBytes(t *testing.T) {
+func TestEventPayloadsMatchGolden(t *testing.T) {
 	const s, w = "sess-1", "wt-1"
 	payloads := map[string]any{
 		"chunk":              ChunkEvent{SessionID: s, WorktreeID: w, Content: tricky, RunID: ptr("run-1")},
@@ -88,7 +88,7 @@ func TestEventPayloadsMatchRustBytes(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		if string(got) != want {
-			t.Errorf("%s:\n go:   %s\n rust: %s", name, got, want)
+			t.Errorf("%s:\n go:   %s\n want: %s", name, got, want)
 		}
 	}
 	for name := range payloads {
@@ -133,9 +133,9 @@ func decodeJSON(t *testing.T, data []byte) any {
 	return v
 }
 
-// The emitter sends each event under its Rust name with the payload a client
-// would decode from the Rust app.
-func TestEventsEmitRustNamesAndPayloads(t *testing.T) {
+// The emitter sends each event under the name and with the payload clients
+// already decode.
+func TestEventsEmitNamesAndPayloads(t *testing.T) {
 	rt, events := recordEvents(t)
 	e := NewEvents(rt, "sess-1", "wt-1")
 	e.Chunk(tricky, "run-1")

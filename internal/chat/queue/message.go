@@ -13,9 +13,8 @@ import (
 )
 
 // A queued message is the frontend's QueuedMessage object, kept as opaque
-// JSON (model.Value) in SessionMetadata.queued_messages. This file reads it
-// the way Rust reads a serde_json::Value: a field of the wrong type counts as
-// absent.
+// JSON (model.Value) in SessionMetadata.queued_messages. In this file a field
+// of the wrong type counts as absent.
 
 const (
 	imageOnlyDefaultPrompt = "Please check this image and tell me what is wrong."
@@ -59,7 +58,7 @@ func getArr(v any, key string) []any {
 	return arr
 }
 
-// jsonString is a trimmed, non-empty string field. Rust: json_string.
+// jsonString is a trimmed, non-empty string field.
 func jsonString(obj map[string]any, key string) *string {
 	s, ok := getStr(obj, key)
 	if s = strings.TrimSpace(s); !ok || s == "" {
@@ -120,7 +119,7 @@ func pathRef(key, format string) func(item any) (string, error) {
 }
 
 // buildWithRefs is the prompt text with the attachment markers the frontend
-// writes. Rust: build_queued_message_with_refs.
+// writes.
 func buildWithRefs(obj map[string]any) (string, error) {
 	message, _ := getStr(obj, "message")
 
@@ -175,8 +174,7 @@ func buildWithRefs(obj map[string]any) (string, error) {
 
 // isSteerableFor reports whether the message may go into b's live turn: it
 // was queued with b selected and without noSteer. A missing backend is the
-// Claude default of the frontend, which never steers. Rust:
-// queued_message_is_steerable_for_backend.
+// Claude default of the frontend, which never steers.
 func isSteerableFor(obj map[string]any, b model.Backend) bool {
 	selected, _ := getStr(obj, "backend")
 	noSteer, _ := getBool(obj, "noSteer")
@@ -209,8 +207,7 @@ func decodeEnum[T any](obj map[string]any, key string) (*T, error) {
 }
 
 // sendRequest turns a queued message into send_chat_message arguments. The
-// settings the message does not carry come from preferences. Rust:
-// queued_message_to_send_request.
+// settings the message does not carry come from preferences.
 func sendRequest(rt *core.Runtime, queued model.Value) (backend.SendRequest, error) {
 	obj := object(queued)
 	message, err := buildWithRefs(obj)
@@ -307,7 +304,7 @@ func isCustomProvider(prefs preferences.AppPreferences, provider string) bool {
 
 // storedParallelExecutionPrompt resolves the stored magic prompt: unset is
 // the default, blank turns it off. preferences.Read already replaced the
-// legacy default with unset. Rust: resolve_stored_parallel_execution_prompt.
+// legacy default with unset.
 func storedParallelExecutionPrompt(stored *string) *string {
 	if stored == nil {
 		p := preferences.DefaultParallelExecutionPrompt()

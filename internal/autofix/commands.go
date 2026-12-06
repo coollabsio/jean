@@ -10,7 +10,7 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Commands from the Mr. Robot arms of jean-core/src/http_server/dispatch.rs.
+// Mr. Robot commands.
 
 func init() {
 	register("get_auto_fix_status", getStatus)
@@ -21,9 +21,8 @@ func init() {
 	core.OnStop(stop)
 }
 
-// register adds a command whose only argument is the project id. Like Rust's
-// field(), an absent, null or non-string id fails with "Missing field:
-// project_id" (the snake_case retry is the error it reports).
+// register adds a command whose only argument is the project id. An absent,
+// null or non-string id fails with "Missing field: project_id".
 func register[R any](name string, fn func(ctx context.Context, rt *core.Runtime, projectID string) (R, error)) {
 	core.Register(name, func(ctx context.Context, rt *core.Runtime, raw json.RawMessage) (any, error) {
 		var args struct {

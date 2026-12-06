@@ -21,7 +21,7 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Grok subscription usage (get_grok_usage) from the official consumer OAuth
+// Grok subscription usage from the official consumer OAuth
 // endpoints the Grok CLI uses. API-key auth has no subscription quota.
 
 // Endpoints are vars so tests can point them at a local server.
@@ -38,20 +38,20 @@ const (
 	fallbackGrokClientVersion = "0.2.103"
 )
 
-// UsageWindowSnapshot mirrors GrokUsageWindowSnapshot.
+// UsageWindowSnapshot is the usage of one window.
 type UsageWindowSnapshot struct {
 	UsedPercent        float64 `json:"usedPercent"`
 	ResetsAt           *uint64 `json:"resetsAt"`
 	LimitWindowSeconds *uint64 `json:"limitWindowSeconds"`
 }
 
-// ProductUsageSnapshot mirrors GrokProductUsageSnapshot.
+// ProductUsageSnapshot is the usage of one Grok product.
 type ProductUsageSnapshot struct {
 	Product     string  `json:"product"`
 	UsedPercent float64 `json:"usedPercent"`
 }
 
-// UsageSnapshot mirrors GrokUsageSnapshot. Weekly is the overall credit
+// UsageSnapshot is the Grok account usage. Weekly is the overall credit
 // usage; Session is the Grok Build product usage.
 type UsageSnapshot struct {
 	PlanType          *string                `json:"planType"`
@@ -85,7 +85,7 @@ type authCredentials struct {
 
 func currentUnixSecs() uint64 { return uint64(max(time.Now().Unix(), 0)) }
 
-// usageCachePath is ~/.cache/jean/usage-cache/grok.json (Rust dirs::cache_dir).
+// usageCachePath is <cache dir>/jean/usage-cache/grok.json.
 func usageCachePath() (string, bool) {
 	base, err := os.UserCacheDir()
 	if err != nil {
@@ -128,7 +128,8 @@ func saveCachedUsage(snapshot UsageSnapshot, nowSecs uint64) {
 	}
 }
 
-// prettyJSON serializes like serde_json::to_string_pretty.
+// prettyJSON serializes with a two-space indent, no HTML escaping, and no
+// trailing newline.
 func prettyJSON(v any) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -140,7 +141,7 @@ func prettyJSON(v any) ([]byte, error) {
 	return bytes.TrimRight(buf.Bytes(), "\n"), nil
 }
 
-// parseRFC3339Secs is the lenient RFC3339 parser from the Rust port:
+// parseRFC3339Secs is a lenient RFC3339 parser:
 // YYYY-MM-DDTHH:MM:SS[.frac][Z|±HH:MM] to unix seconds.
 func parseRFC3339Secs(value string) (int64, bool) {
 	date, rest, ok := strings.Cut(strings.TrimSpace(value), "T")
@@ -234,7 +235,8 @@ func trimmedString(v any, ok bool) (string, bool) {
 	return s, ok && s != ""
 }
 
-// accessTokenOf mirrors `entry.get("key").or_else(|| entry.get("access_token"))`.
+// accessTokenOf reads "key", else "access_token". The first key present
+// decides.
 func accessTokenOf(entry any) (string, bool) {
 	return asString(firstPresent(entry, "key", "access_token"))
 }
@@ -358,7 +360,7 @@ func persistRefreshedToken(creds authCredentials, accessToken, refreshToken stri
 	}
 }
 
-// statusText formats a status code like reqwest's StatusCode Display.
+// statusText formats a status as "<code> <reason>" ("404 Not Found").
 func statusText(code int) string {
 	reason := http.StatusText(code)
 	if reason == "" {
@@ -470,7 +472,7 @@ func optionalJSON(client *http.Client, req *http.Request) any {
 	return value
 }
 
-// GetUsage mirrors get_grok_usage: Grok Build subscription usage for the
+// GetUsage returns the Grok Build subscription usage for the
 // account in ~/.grok/auth.json, cached for five minutes.
 func GetUsage(ctx context.Context, rt *core.Runtime) (UsageSnapshot, error) {
 	nowSecs := currentUnixSecs()

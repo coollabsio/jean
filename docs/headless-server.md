@@ -58,15 +58,10 @@ flow, then verifies `git`, `node`, and `npm` versions.
 
 ## Start locally
 
-The server serves the browser UI from a `dist/` directory. It looks for
-`dist/` in this order:
-
-1. `JEAN_DIST_DIR`
-2. `<resource dir>/dist`, where the resource dir is `JEAN_RESOURCE_DIR` or the directory of the binary
-3. `dist` in the current directory
-4. `dist` next to the binary
-
-Build the frontend, then start the server from the repository root:
+The server serves the browser UI embedded in its binary. `go build` embeds
+the `dist/` directory of the checkout, so build the frontend first. Without
+it, the server answers 404 for the UI. Then start the server from the
+repository root:
 
 ```bash
 bun install
@@ -85,8 +80,14 @@ go build -o jean-server ./cmd/jean-server
 ./jean-server --host 0.0.0.0 --port 3456 --token "$JEAN_TOKEN"
 ```
 
-Keep `dist/` next to the binary, or set `JEAN_DIST_DIR`. Run `bun run build`
-again when frontend code changes.
+The binary needs no files next to it. Build it again after you run
+`bun run build`, or set `JEAN_DIST_DIR` to a built `dist/` directory to serve
+it from disk instead (for frontend development). A `JEAN_DIST_DIR` without
+`index.html` is ignored.
+
+Self-update (the title-bar update control) works only on release builds.
+A local build refuses to replace itself with a release binary. Rebuild it
+from source to update it.
 
 ## Install on a server (release binary + systemd)
 

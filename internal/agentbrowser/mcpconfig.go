@@ -136,8 +136,8 @@ func findOpencodeConfigPath(home string) (string, bool) {
 	return "", false
 }
 
-// ensureMuseSettingsFile is jean_mcp_config::ensure_muse_settings_file: Muse
-// needs a schema_version before it accepts the file.
+// ensureMuseSettingsFile writes {"schema_version": 1} to an empty or missing
+// Muse settings file: Muse needs a schema_version before it accepts the file.
 func ensureMuseSettingsFile(path string) error {
 	target, err := platform.ResolveWriteTarget(path)
 	if err != nil {
@@ -172,7 +172,7 @@ func readOptional(path string) (string, error) {
 }
 
 // parseJSONTree parses JSONC text into Go values (numbers kept in
-// serde_json's form), for re-encoding with model.MarshalPretty.
+// model.Value's canonical form), for re-encoding with model.MarshalPretty.
 func parseJSONTree(content, path string) (any, error) {
 	v, err := model.RawValue([]byte(stripJSONCComments(content)))
 	if err != nil {
@@ -391,9 +391,8 @@ func containsValue(list []any, s any) bool {
 	return false
 }
 
-// stripJSONCComments removes // and /* */ comments outside strings. Unlike
-// Rust's strip_jsonc_comments_simple it keeps non-ASCII text intact (Rust
-// pushed each UTF-8 byte as a Latin-1 char).
+// stripJSONCComments removes // and /* */ comments outside strings and keeps
+// non-ASCII text intact.
 func stripJSONCComments(input string) string {
 	var out strings.Builder
 	out.Grow(len(input))

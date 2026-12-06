@@ -17,15 +17,12 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// defaultOneShotMaxTurns is --max-turns when the caller sets none (PR,
-// commit, release notes and checkpoint restores in Rust).
+// defaultOneShotMaxTurns is --max-turns when the caller sets none.
 const defaultOneShotMaxTurns = 3
 
 // OneShot runs one prompt through `claude --print` with stream-json in and
 // out and returns the reply: the structured output when the run produced one
-// (--json-schema), else the assistant text. Rust: every Claude CLI one-shot
-// spawn (execute_summarization_claude, naming::generate_names, projects
-// claude_one_shot_args callers, checkpoints' Claude arm).
+// (--json-schema), else the assistant text.
 func (claudeBackend) OneShot(ctx context.Context, rt *core.Runtime, req backend.OneShotRequest) (string, error) {
 	cliPath := claudecli.ResolveBinary(rt)
 	if _, err := os.Stat(cliPath); err != nil {
@@ -110,7 +107,7 @@ func oneShotArgs(rt *core.Runtime, req backend.OneShotRequest) ([]string, error)
 // extractStructuredOutput returns the --json-schema output of Claude
 // stream-json: the final result's structured_output, else the LAST
 // StructuredOutput tool_use input (Claude may retry the tool after a schema
-// validation failure). Rust: extract_claude_structured_output.
+// validation failure).
 func extractStructuredOutput(output string) (model.Value, bool) {
 	var fromResult, lastTool any
 	haveResult, haveTool := false, false
@@ -240,7 +237,6 @@ func truncateErrorContext(v string) string {
 }
 
 // formatCLIFailure is the error of a one-shot run that exited non-zero.
-// Rust: projects::format_claude_cli_failure.
 func formatCLIFailure(stderr, stdout string) string {
 	if msg, ok := claudeStreamError(stdout); ok {
 		return "Claude CLI failed: " + msg

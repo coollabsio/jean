@@ -1,6 +1,5 @@
 // Package proc holds the process and stream helpers every chat backend
-// shares. It ports jean-core/src/chat/coalesce.rs (ChunkCoalescer,
-// FlushBeforeRead), detached.rs (detached spawns, host executable), tail.rs
-// (NdjsonTailer, poll intervals), extra_args.rs (user CLI flags per backend)
-// and jean_mcp::child_depth_env.
+// shares: chunk coalescing, detached spawns and the host executable, run-log
+// tailing and poll intervals, user CLI flags per backend, and the Jean MCP
+// depth of child processes.
 package proc

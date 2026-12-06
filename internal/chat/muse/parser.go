@@ -274,7 +274,7 @@ func (p *streamParser) applyDelta(params any) []streamItem {
 // Folding stream items into a response and emitting UI events
 // ---------------------------------------------------------------------------
 
-// response is what one Muse turn produced (Rust MuseResponse).
+// response is what one Muse turn produced.
 type response struct {
 	content   string
 	sessionID string
@@ -483,7 +483,6 @@ func parseLines(lines []string) (response, error) {
 }
 
 // parseRunToMessage rebuilds a run's assistant message from its run log.
-// Rust: parse_muse_run_to_message.
 func parseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, error) {
 	r, err := parseLines(lines)
 	if err != nil {

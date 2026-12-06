@@ -12,7 +12,7 @@ import (
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
-// Protocol constants. Rust: jean_mcp_core.rs.
+// Protocol constants.
 const (
 	MCPProtocolVersion = "2024-11-05"
 	// StdioArg launches Jean as the stdio MCP helper that coding agents run.
@@ -37,7 +37,7 @@ const (
 	codeInternal      = -32000
 )
 
-// toolError is a tool failure with its JSON-RPC code. Rust: ToolError.
+// toolError is a tool failure with its JSON-RPC code.
 type toolError struct {
 	Code    int
 	Message string
@@ -54,7 +54,7 @@ func internalErr(format string, a ...any) *toolError {
 }
 
 // asToolError maps any error to a toolError. Plain errors are internal
-// errors, as Rust's map_err(ToolError::internal) on every dispatch.
+// errors.
 func asToolError(err error) *toolError {
 	var te *toolError
 	if errors.As(err, &te) {
@@ -85,7 +85,7 @@ func NextDepth() uint32 {
 var toolsJSON []byte
 
 // toolRegistry is every tool Jean advertises, decoded fresh on each call so
-// callers can not share mutable state. Rust: tool_registry().
+// callers can not share mutable state.
 func toolRegistry() []any {
 	var tools []any
 	if err := decodeJSON(toolsJSON, &tools); err != nil {
@@ -126,7 +126,7 @@ func extractToolCall(params map[string]json.RawMessage) (toolCallRequest, *toolE
 }
 
 // handleProtocolMessage answers one MCP JSON-RPC message. It returns nil for
-// notifications. callTool runs a tools/call. Rust: handle_protocol_message.
+// notifications. callTool runs a tools/call.
 func handleProtocolMessage(body map[string]json.RawMessage, callTool func(toolCallRequest) (any, error)) any {
 	id := body["id"]
 	var method string
@@ -177,8 +177,7 @@ func jsonrpcError(id json.RawMessage, code int, message string) map[string]any {
 	}
 }
 
-// decodeJSON decodes keeping numbers exact (json.Number), as serde_json
-// Value does.
+// decodeJSON decodes keeping numbers exact (json.Number).
 func decodeJSON(data []byte, v any) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
@@ -186,7 +185,7 @@ func decodeJSON(data []byte, v any) error {
 }
 
 // decodeObject parses one JSON value. A value that is valid JSON but not an
-// object reads as an empty object, as serde_json Value::get returns None.
+// object reads as an empty object.
 func decodeObject(data []byte) (map[string]json.RawMessage, error) {
 	var raw json.RawMessage
 	if err := decodeJSON(data, &raw); err != nil {
@@ -199,9 +198,8 @@ func decodeObject(data []byte) (map[string]json.RawMessage, error) {
 	return body, nil
 }
 
-// canonical re-encodes v the way a serde_json Value prints: object keys
-// sorted (Rust has no preserve_order), no HTML escaping. indent "" is
-// compact (to_string), "  " pretty (to_string_pretty).
+// canonical re-encodes v with object keys sorted and no HTML escaping.
+// indent "" is compact, "  " pretty.
 func canonical(v any, indent string) ([]byte, error) {
 	data, err := json.Marshal(v)
 	if err != nil {

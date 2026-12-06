@@ -17,8 +17,7 @@ import (
 // Context files a new worktree starts with. create_worktree,
 // create_worktree_from_existing_branch and checkout_pr write the contexts
 // they were given to <data>/git-context and reference them from the worktree
-// id (the background-thread blocks of those commands in commands.rs). Every
-// failure is logged and skipped, as in Rust: a missing context file must not
+// id. Every failure is logged and skipped: a missing context file must not
 // fail worktree creation.
 
 // worktreeContexts are the optional contexts of a worktree creation request.
@@ -34,7 +33,7 @@ type worktreeContexts struct {
 	Plane      *plane.WorkItemDetail        `json:"planeContext"`
 }
 
-// write writes every context present, in Rust's order: issue, PR, security,
+// write writes every context present, in this order: issue, PR, security,
 // advisory, Linear, Plane, Sentry, discussion.
 func (c worktreeContexts) write(rt *core.Runtime, projectPath, projectName, worktreeID string) {
 	if c.Issue != nil {
@@ -69,8 +68,7 @@ func (c worktreeContexts) write(rt *core.Runtime, projectPath, projectName, work
 // reference with addRef. label names the context in log lines.
 func writeContextFile(rt *core.Runtime, name, content, label string, addRef func() error) {
 	// The name embeds client-supplied ids (Sentry id, GHSA id, Linear
-	// identifier). Rust joins them unchecked; refuse anything that would
-	// leave the context directory.
+	// identifier). Refuse anything that would leave the context directory.
 	if strings.ContainsAny(name, `/\`) || name == ".." || filepath.Base(name) != name {
 		log.Printf("Background: Refusing %s context file name %q", label, name)
 		return

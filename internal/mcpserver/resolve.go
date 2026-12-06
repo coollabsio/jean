@@ -9,8 +9,7 @@ import (
 
 // These resolve the ids an MCP client passes. Every tool that takes a
 // projectId, worktreeId or sessionId goes through one of them, so a client
-// can only reach records Jean knows about. Rust: resolve_* in
-// jean_mcp_core.rs.
+// can only reach records Jean knows about.
 
 func loadProjects(rt *core.Runtime) (*projects.ProjectsData, error) {
 	data, err := projects.LoadProjectsData(rt)
@@ -32,7 +31,6 @@ func resolveProject(rt *core.Runtime, projectID string) (*projects.Project, erro
 	return p, nil
 }
 
-// resolveProjectPath: Rust resolve_project_path.
 func resolveProjectPath(rt *core.Runtime, projectID string) (string, error) {
 	p, err := resolveProject(rt, projectID)
 	if err != nil {
@@ -53,7 +51,6 @@ func resolveWorktree(rt *core.Runtime, worktreeID string) (*projects.Worktree, e
 	return w, nil
 }
 
-// resolveWorktreePath: Rust resolve_worktree_path.
 func resolveWorktreePath(rt *core.Runtime, worktreeID string) (string, error) {
 	w, err := resolveWorktree(rt, worktreeID)
 	if err != nil {
@@ -62,8 +59,7 @@ func resolveWorktreePath(rt *core.Runtime, worktreeID string) (string, error) {
 	return w.Path, nil
 }
 
-// resolveWorktreeProject returns the worktree's project. Rust:
-// resolve_worktree_project (the project's id, name and path).
+// resolveWorktreeProject returns the worktree's project.
 func resolveWorktreeProject(rt *core.Runtime, worktreeID string) (*projects.Project, error) {
 	data, err := loadProjects(rt)
 	if err != nil {
@@ -81,7 +77,6 @@ func resolveWorktreeProject(rt *core.Runtime, worktreeID string) (*projects.Proj
 }
 
 // resolveSessionWorktree returns the worktree id and path of a session.
-// Rust: resolve_session_worktree.
 func resolveSessionWorktree(rt *core.Runtime, sessionID string) (worktreeID, worktreePath string, err error) {
 	metadata, lerr := store.LoadMCPSessionMetadata(rt, sessionID)
 	if lerr != nil {
@@ -98,7 +93,7 @@ func resolveSessionWorktree(rt *core.Runtime, sessionID string) (worktreeID, wor
 }
 
 // worktreeArchivedAt is the worktree's archived_at, nil when it is active
-// or unknown. Rust: chat::worktree_archived_at.
+// or unknown.
 func worktreeArchivedAt(rt *core.Runtime, worktreeID string) *uint64 {
 	data, err := projects.LoadProjectsData(rt)
 	if err != nil {
@@ -111,7 +106,7 @@ func worktreeArchivedAt(rt *core.Runtime, worktreeID string) *uint64 {
 }
 
 // ensureWorktreeNotArchived rejects MCP mutations and runs on a worktree
-// that is no longer active. Rust: ensure_mcp_worktree_not_archived.
+// that is no longer active.
 func ensureWorktreeNotArchived(rt *core.Runtime, worktreeID string) error {
 	if worktreeArchivedAt(rt, worktreeID) != nil {
 		return invalidParams("Worktree is no longer active (worktreeId: %s).", worktreeID)
@@ -119,7 +114,6 @@ func ensureWorktreeNotArchived(rt *core.Runtime, worktreeID string) error {
 	return nil
 }
 
-// isBaseWorktree: Rust is_mcp_base_worktree.
 func isBaseWorktree(rt *core.Runtime, worktreeID string) (bool, error) {
 	w, err := resolveWorktree(rt, worktreeID)
 	if err != nil {
@@ -128,7 +122,6 @@ func isBaseWorktree(rt *core.Runtime, worktreeID string) (bool, error) {
 	return w.SessionType == projects.SessionBase, nil
 }
 
-// ensureWorktreeCanLinkPR: Rust ensure_mcp_worktree_can_link_pr.
 func ensureWorktreeCanLinkPR(rt *core.Runtime, worktreeID string) error {
 	if err := ensureWorktreeNotArchived(rt, worktreeID); err != nil {
 		return err
@@ -145,8 +138,7 @@ func ensureWorktreeCanLinkPR(rt *core.Runtime, worktreeID string) error {
 
 // chatDelegationOrigin is the chat session behind an MCP call, nil when
 // there is none: manual MCP clients ("manual-dev", "manual-prod") have no
-// session, and a session sending to itself owes itself nothing. Rust:
-// chat_delegation_origin.
+// session, and a session sending to itself owes itself nothing.
 func chatDelegationOrigin(rt *core.Runtime, source, targetSessionID string) *model.SessionMetadata {
 	if source == targetSessionID {
 		return nil
@@ -160,8 +152,7 @@ func chatDelegationOrigin(rt *core.Runtime, source, targetSessionID string) *mod
 
 // ensureSessionCanRun rejects MCP send_chat_message when the session was
 // deleted or its worktree is inactive. A new session has no metadata until
-// its first run and can not be deleted yet. Rust: ensure_mcp_session_can_run
-// with chat::ensure_session_can_run.
+// its first run and can not be deleted yet.
 func ensureSessionCanRun(rt *core.Runtime, sessionID, worktreeID string) error {
 	metadata, err := store.LoadMetadata(rt, sessionID)
 	if err != nil {

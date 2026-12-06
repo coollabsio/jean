@@ -83,7 +83,7 @@ func TestReadPastedTextRejectsBinaryAndHugeFiles(t *testing.T) {
 	h.wantErr("read_pasted_text", map[string]any{"path": huge}, "Text file too large: 10485761 bytes. Maximum size: 10485760 bytes (10MB)")
 }
 
-// Every pasted image/text command keeps Rust's check: the raw path must
+// Every pasted image/text command checks the location: the raw path must
 // contain ".jean/<legacy>/" or "<app data>/<dir>/". A path elsewhere is
 // refused and left untouched.
 func TestPastedCommandsRejectPathsOutsideAllowedDirs(t *testing.T) {
@@ -110,10 +110,10 @@ func TestPastedCommandsRejectPathsOutsideAllowedDirs(t *testing.T) {
 	h.wantErr("delete_pasted_image", map[string]any{"path": text}, "Invalid path: must be within allowed directories")
 }
 
-// Rust gap, kept for parity (see the port report): the location check is a
+// Known gap: the location check is a
 // substring test, so ".." after the allowed folder escapes it, and a symlink
 // inside the folder is followed.
-func TestPastedCommandsFollowRustSubstringCheck(t *testing.T) {
+func TestPastedCommandsSubstringCheck(t *testing.T) {
 	h := newHarness(t)
 	texts := h.dir("pasted-texts")
 	victim := writeFile(t, filepath.Join(h.rt.DataDir, "victim.txt"), "secret")
@@ -124,7 +124,7 @@ func TestPastedCommandsFollowRustSubstringCheck(t *testing.T) {
 	link := symlink(t, victim, filepath.Join(texts, "link.txt"))
 	h.mustCall("update_pasted_text", map[string]any{"path": link, "content": "changed"})
 	if readFile(t, victim) != "changed" {
-		t.Fatal("update through symlink did not write the target, unlike Rust")
+		t.Fatal("update through symlink did not write the target")
 	}
 	// Deleting the symlink removes the link, not its target.
 	h.mustCall("delete_pasted_text", map[string]any{"path": link})

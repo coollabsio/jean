@@ -9,7 +9,7 @@ import (
 )
 
 // UsageSummaryRow is the token usage of every run of one (backend, model)
-// pair. Rust: UsageSummaryRow (camelCase).
+// pair (camelCase JSON keys).
 type UsageSummaryRow struct {
 	Backend                  model.Backend `json:"backend"`
 	Model                    *string       `json:"model"`
@@ -69,7 +69,7 @@ func findRow(rows []UsageSummaryRow, backend model.Backend, m *string) *UsageSum
 }
 
 // GetUsageSummary sums usage across all sessions on this server, optionally
-// only runs started in the last days days. Rust: get_usage_summary.
+// only runs started in the last days days.
 func GetUsageSummary(rt *core.Runtime, days *uint32) ([]UsageSummaryRow, error) {
 	var since *uint64
 	if days != nil {

@@ -25,8 +25,8 @@ var BinaryName = func() string {
 }()
 
 func init() {
-	// load_preferences switches coderabbit_cli_source to "path" when only a
-	// system install exists (maybe_auto_select_system_coderabbit).
+	// Loading preferences switches coderabbit_cli_source to "path" when only a
+	// system install exists.
 	preferences.RegisterCLISourceDetector("coderabbit_cli_source", ShouldAutoUseSystem)
 }
 
@@ -51,8 +51,8 @@ const (
 	sourceExplicitPath
 )
 
-// sourcePreferenceFromJSON reads coderabbit_cli_source without serde
-// defaults: absent is missing, "path" is path, any other value is Jean.
+// sourcePreferenceFromJSON reads coderabbit_cli_source without defaults:
+// absent is missing, "path" is path, any other value is Jean.
 func sourcePreferenceFromJSON(prefs map[string]json.RawMessage) sourcePreference {
 	value, ok := prefs["coderabbit_cli_source"]
 	if !ok {
@@ -102,8 +102,8 @@ func managedInstalled(rt *core.Runtime) bool {
 	return err == nil
 }
 
-// ShouldAutoUseSystem mirrors should_auto_use_system_coderabbit: no
-// Jean-managed install, but one on PATH.
+// ShouldAutoUseSystem reports whether there is no Jean-managed install but
+// one on PATH.
 func ShouldAutoUseSystem(rt *core.Runtime) bool {
 	if managedInstalled(rt) {
 		return false
@@ -112,7 +112,7 @@ func ShouldAutoUseSystem(rt *core.Runtime) bool {
 	return found
 }
 
-// ResolveBinary mirrors resolve_coderabbit_binary: the system binary when the
+// ResolveBinary returns the system binary when the
 // source says so (or is unset and no managed install exists), else the
 // Jean-managed path, which may not exist.
 func ResolveBinary(rt *core.Runtime) string {

@@ -1,4 +1,4 @@
-// Package agentbrowser ports jean-core/src/agent_browser/: it installs
+// Package agentbrowser installs
 // vercel-labs/agent-browser into Jean's app data and writes its MCP entry into
 // every CLI backend's config.
 //

@@ -27,21 +27,21 @@ var manifestBase = "https://antigravity-cli-auto-updater-974169037036.us-central
 // the other network-bound CLI checks (claude, codex).
 const authTimeout = 15 * time.Second
 
-// CLIStatus mirrors AntigravityCliStatus.
+// CLIStatus is the install status of the Antigravity CLI.
 type CLIStatus struct {
 	Installed bool    `json:"installed"`
 	Version   *string `json:"version"`
 	Path      *string `json:"path"`
 }
 
-// AuthStatus mirrors AntigravityAuthStatus (camelCase).
+// AuthStatus is the Antigravity login state (camelCase JSON).
 type AuthStatus struct {
 	Authenticated bool    `json:"authenticated"`
 	Error         *string `json:"error"`
 	TimedOut      bool    `json:"timedOut"`
 }
 
-// PathDetection mirrors AntigravityPathDetection (camelCase).
+// PathDetection describes an Antigravity install found on PATH (camelCase JSON).
 type PathDetection struct {
 	Found          bool    `json:"found"`
 	Path           *string `json:"path"`
@@ -49,21 +49,21 @@ type PathDetection struct {
 	PackageManager *string `json:"packageManager"`
 }
 
-// ModelInfo mirrors AntigravityModelInfo (camelCase).
+// ModelInfo is one Antigravity model (camelCase JSON).
 type ModelInfo struct {
 	ID        string `json:"id"`
 	Label     string `json:"label"`
 	IsDefault bool   `json:"isDefault"`
 }
 
-// InstallCommand mirrors AntigravityInstallCommand.
+// InstallCommand is the shell command that installs the Antigravity CLI.
 type InstallCommand struct {
 	Command     string   `json:"command"`
 	Args        []string `json:"args"`
 	Description string   `json:"description"`
 }
 
-// ReleaseInfo mirrors AntigravityReleaseInfo.
+// ReleaseInfo is one Antigravity CLI release.
 type ReleaseInfo struct {
 	Version     string `json:"version"`
 	TagName     string `json:"tag_name"`
@@ -71,7 +71,7 @@ type ReleaseInfo struct {
 	Prerelease  bool   `json:"prerelease"`
 }
 
-// The Antigravity arms of dispatch_command in jean-core/src/http_server/dispatch.rs.
+// Antigravity CLI commands.
 func init() {
 	core.Register("check_antigravity_cli_installed", func(_ context.Context, rt *core.Runtime, _ json.RawMessage) (any, error) {
 		return checkInstalled(rt), nil
@@ -273,7 +273,7 @@ func latestRelease(ctx context.Context) (ReleaseInfo, error) {
 	return ReleaseInfo{Version: version, TagName: "latest", Prerelease: strings.Contains(version, "-")}, nil
 }
 
-// statusText renders a status like reqwest's StatusCode ("404 Not Found").
+// statusText renders a status as "<code> <reason>" ("404 Not Found").
 func statusText(code int) string {
 	return strings.TrimSpace(fmt.Sprintf("%d %s", code, http.StatusText(code)))
 }
@@ -369,7 +369,8 @@ func uninstall(rt *core.Runtime) error {
 	return nil
 }
 
-// fromField mirrors dispatch.rs from_field.
+// fromField decodes the required argument key. Absent is "Missing field: key";
+// null or a wrong type is "Invalid field 'key': ...".
 func fromField[T any](raw json.RawMessage, key string) (T, error) {
 	var zero T
 	var obj map[string]json.RawMessage
@@ -388,7 +389,7 @@ func fromField[T any](raw json.RawMessage, key string) (T, error) {
 	return out, nil
 }
 
-// fromFieldOpt mirrors dispatch.rs from_field_opt: missing or null is nil.
+// fromFieldOpt decodes the optional argument key: missing or null is nil.
 func fromFieldOpt[T any](raw json.RawMessage, key string) (*T, error) {
 	var obj map[string]json.RawMessage
 	_ = json.Unmarshal(raw, &obj)

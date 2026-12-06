@@ -109,7 +109,7 @@ func (s *state) requestScan(projectID string) error {
 }
 
 // beginScanIfDue marks the project scanning and schedules the next scan when
-// it is due. Rust: project_due.
+// it is due.
 func (s *state) beginScanIfDue(projectID string, settings *projects.ProjectAutoFixSettings) bool {
 	now := core.NowSecs()
 	interval := max(settings.IntervalMinutes, 1) * 60
@@ -125,7 +125,7 @@ func (s *state) beginScanIfDue(projectID string, settings *projects.ProjectAutoF
 	return true
 }
 
-// endScan releases the scan guard. Rust: ScanGuard's drop.
+// endScan releases the scan guard.
 func (s *state) endScan(projectID string) {
 	s.mu.Lock()
 	s.project(projectID).scanning = false

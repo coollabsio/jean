@@ -30,7 +30,7 @@ import (
 // attached to the turn: streamed text and tool lifecycle reach the shared
 // chat UI, and every update is written to the run log before it is emitted.
 // A local run stops when Jean exits; cloud work belongs to the remote
-// service. Rust: devin.rs and the Devin arm of send_chat_message.
+// service.
 
 type devinBackend struct{}
 
@@ -52,7 +52,7 @@ const (
 	cancelGrace = 5 * time.Second
 )
 
-// Run executes one Devin turn. Rust: execute_devin. Devin owns its cancel
+// Run executes one Devin turn. Devin owns its cancel
 // flag: the orchestrator neither registers nor cleans one for it.
 func (devinBackend) Run(ctx context.Context, rt *core.Runtime, req *backend.TurnRequest) (*backend.TurnResult, error) {
 	cliPath := devincli.ResolveBinary(rt)
@@ -300,8 +300,7 @@ func preparedMessage(message, systemPrompt string) string {
 }
 
 // run drives the turn: initialize, authenticate when needed, open the
-// session, apply mode, model and config, then prompt and stream. Rust:
-// execute_devin_child.
+// session, apply mode, model and config, then prompt and stream.
 func (t *turn) run() error {
 	req := t.req
 	t.reader.autoApprove.Store(req.ExecutionMode == "yolo")

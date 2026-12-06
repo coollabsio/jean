@@ -13,18 +13,16 @@ import (
 // Detached host sockets. PI, Claude, Grok, Kimi and Muse runs go through a
 // detached Jean host process (core.RegisterHostMode) that owns the agent's
 // stdin and listens on a Unix socket for prompt, steer, abort, and
-// permission lines. Rust has these in pi.rs and the other backends import
-// them from there. Rust builds them for Unix only; callers keep that gate.
+// permission lines. Detached hosts are Unix only; callers keep that gate.
 
 // RunIDFromOutputFile is the run id of a run log path: the file name without
-// its extension, "unknown-run" when there is none. Rust:
-// pi::run_id_from_output_file.
+// its extension, "unknown-run" when there is none.
 func RunIDFromOutputFile(outputFile string) string {
 	base := filepath.Base(outputFile)
 	if base == "." || base == ".." || base == string(filepath.Separator) {
 		return "unknown-run"
 	}
-	// Rust Path::file_stem: a leading dot is part of the name, not an extension.
+	// A leading dot is part of the name, not an extension.
 	if i := strings.LastIndexByte(base, '.'); i > 0 {
 		base = base[:i]
 	}
@@ -34,7 +32,7 @@ func RunIDFromOutputFile(outputFile string) string {
 // HostSocketPath is <appDataDir>/r/<prefix><8 session chars><8 run chars>.sock,
 // short enough for the ~104-byte macOS sun_path limit. The chars are the
 // first eight ASCII letters and digits of each id, "unknown" when there are
-// none. PI uses prefix 'p', the Claude host 'c'. Rust: pi::host_socket_path.
+// none. PI uses prefix 'p', the Claude host 'c'.
 // (Grok, Kimi and Muse lay out their sockets differently and keep their own
 // path functions.)
 func HostSocketPath(appDataDir string, prefix byte, sessionID, runID string) string {
@@ -57,13 +55,12 @@ func shortSocketID(value string) string {
 	return b.String()
 }
 
-// HostSocketTimeout is how long WaitForHostSocket waits (Rust: 15 s).
+// HostSocketTimeout is how long WaitForHostSocket waits.
 const HostSocketTimeout = 15 * time.Second
 
 // WaitForHostSocket waits until the host accepts connections on socketPath.
 // It fails early when the host process pid exits first. label names the
-// host in errors ("PI RPC host", "Claude host"). Rust:
-// pi::wait_for_host_socket.
+// host in errors ("PI RPC host", "Claude host").
 func WaitForHostSocket(socketPath string, pid int, label string) error {
 	return waitForHostSocket(socketPath, pid, label, HostSocketTimeout)
 }
@@ -87,8 +84,7 @@ func waitForHostSocket(socketPath string, pid int, label string, timeout time.Du
 
 // SendHostLine writes one command line (with its trailing newline) to a
 // detached host. label names the host in errors ("PI RPC host", "Grok ACP
-// host", "Kimi ACP host", "Muse MSP host"). Rust:
-// send_{pi_rpc,grok_acp,kimi_acp,muse_msp}_host_command.
+// host", "Kimi ACP host", "Muse MSP host").
 func SendHostLine(socketPath, line, label string) error {
 	conn, err := net.Dial("unix", socketPath)
 	if err != nil {

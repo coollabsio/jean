@@ -11,9 +11,6 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Rust: chat/commands.rs tests of the resolve_send_* helpers, turn outcome
-// rules, naming, resume targets; http_server/dispatch.rs thinking mapping.
-
 func optEqual[T comparable](a, b *T) bool {
 	if a == nil || b == nil {
 		return a == b
@@ -418,7 +415,7 @@ func TestResumeSessionIsSkippedWhileAnotherResumeHoldsTheSession(t *testing.T) {
 	release2()
 }
 
-// --- dispatch.rs send_chat_message_from_args ---
+// --- send_chat_message arguments ---
 
 func TestSendArgsRequestMapsThinkingLevel(t *testing.T) {
 	thinking := func(level model.ThinkingLevel) *model.ThinkingLevel { return &level }
@@ -448,7 +445,7 @@ func TestSendArgsRequestMapsThinkingLevel(t *testing.T) {
 		{core.Ptr("ultracode"), nil, thinking(model.ThinkingOff), effort(model.EffortUltracode)},
 		// An explicit effort wins over the one in the thinking level.
 		{core.Ptr("high"), effort(model.EffortMax), thinking(model.ThinkingOff), effort(model.EffortMax)},
-		// Unknown values are kept as written (Rust ThinkingLevel::Other).
+		// Unknown values are kept as written.
 		{core.Ptr("16000"), nil, thinking(model.ThinkingLevel("16000")), nil},
 	}
 	for _, c := range cases {

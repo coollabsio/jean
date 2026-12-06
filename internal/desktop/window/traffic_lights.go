@@ -1,6 +1,6 @@
 package window
 
-// Moving the macOS traffic lights with the UI zoom (src-tauri traffic_lights.rs).
+// Moving the macOS traffic lights with the UI zoom.
 // SetZoomFactor scales the page's title bar, but AppKit keeps the window
 // buttons at their default place, and MyGo only places them at creation
 // (TrafficLightPosition). So the buttons move through AppKit directly, and

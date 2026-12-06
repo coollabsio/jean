@@ -39,8 +39,8 @@ type CommitJob struct {
 	UpdatedAt    uint64                `json:"updatedAt"`
 }
 
-// commitJobRegistry holds every commit job of this process. Rust:
-// CommitJobRegistry (never pruned there either).
+// commitJobRegistry holds every commit job of this process. It is never
+// pruned.
 type commitJobRegistry struct {
 	mu   sync.Mutex
 	jobs map[string]*CommitJob
@@ -140,7 +140,7 @@ func startCommitJob(_ context.Context, rt *core.Runtime, a startCommitJobArgs) (
 }
 
 // runCommitJob runs the commit detached from the request; a panic fails the
-// job like Rust's "Commit task failed" join error.
+// job with "Commit task failed".
 func runCommitJob(rt *core.Runtime, a commitArgs) (resp *CreateCommitResponse, err error) {
 	defer func() {
 		if p := recover(); p != nil {

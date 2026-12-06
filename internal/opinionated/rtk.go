@@ -189,8 +189,9 @@ type rtkAsset struct {
 	zip              bool // else tar.gz
 }
 
-// rustOS and rustArch name the platform the way Rust's std::env::consts do,
-// which the RTK release assets follow.
+// rustOS and rustArch name the platform the way the RTK release assets do.
+// RTK is a Rust tool, so its assets use Rust's std::env::consts names
+// (macos, aarch64).
 func rustOS() string {
 	if runtime.GOOS == "darwin" {
 		return "macos"

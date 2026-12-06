@@ -15,7 +15,6 @@ import (
 )
 
 // response accumulates one turn of `agy --output-format stream-json`.
-// Rust: AntigravityResponse.
 type response struct {
 	content       string
 	sessionID     string
@@ -89,7 +88,7 @@ func finalizeDeadProcess(r *response) (*response, error) {
 }
 
 // merge folds one stream-json event into r. It reports whether the event is
-// the terminal result. Rust: merge_event.
+// the terminal result.
 func (r *response) merge(value any) bool {
 	event, _ := asStr(get(value, "event"))
 	switch event {
@@ -335,7 +334,7 @@ func flush(ev backend.Events, co *proc.ChunkCoalescer) {
 }
 
 // finish adds the plan-approval tool in plan mode and emits chat:done,
-// unless the turn was cancelled. Rust: finish_antigravity_response.
+// unless the turn was cancelled.
 func finish(ev backend.Events, executionMode string, r *response) {
 	if r.cancelled {
 		return
@@ -368,7 +367,6 @@ func (r *response) injectPlan() (model.ToolCall, bool) {
 }
 
 // parseRunToMessage rebuilds a run's assistant message from its run log.
-// Rust: parse_antigravity_run_to_message.
 func parseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, error) {
 	r := &response{}
 	for _, line := range lines {
@@ -409,8 +407,8 @@ func parseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, 
 	}, nil
 }
 
-// parseLine decodes one JSON value, numbers kept as json.Number. Rust:
-// serde_json::from_str::<Value>(line.trim()).
+// parseLine decodes one JSON value with nothing after it, numbers kept as
+// json.Number.
 func parseLine(line string) (any, bool) {
 	dec := json.NewDecoder(strings.NewReader(line))
 	dec.UseNumber()
@@ -424,10 +422,9 @@ func parseLine(line string) (any, bool) {
 	return v, true
 }
 
-// The helpers below read decoded JSON like serde_json::Value does. get
-// reports a present key even when its value is null, so a chain of
-// alternatives stops at the first key that exists, as Rust's
-// .get(a).or_else(|| .get(b)) does.
+// The helpers below read decoded JSON. get reports a present key even when
+// its value is null, so a chain of alternatives stops at the first key that
+// exists.
 
 func get(v any, key string) (any, bool) {
 	m, ok := v.(map[string]any)
@@ -448,7 +445,7 @@ func first(v any, keys ...string) (any, bool) {
 	return nil, false
 }
 
-// orSelf is v[key] when present, else v (Rust value.get(key).unwrap_or(value)).
+// orSelf is v[key] when present, else v.
 func orSelf(v any, key string) any {
 	if value, ok := get(v, key); ok {
 		return value
@@ -456,7 +453,7 @@ func orSelf(v any, key string) any {
 	return v
 }
 
-// at follows a path of keys (Rust value.pointer("/a/b")).
+// at follows a path of keys.
 func at(v any, keys ...string) (any, bool) {
 	for _, key := range keys {
 		var ok bool
@@ -467,7 +464,7 @@ func at(v any, keys ...string) (any, bool) {
 	return v, true
 }
 
-// asStr is Value::as_str on a lookup result.
+// asStr is a lookup result when it is present and a string.
 func asStr(v any, present bool) (string, bool) {
 	if !present {
 		return "", false
@@ -476,8 +473,7 @@ func asStr(v any, present bool) (string, bool) {
 	return s, ok
 }
 
-// valueString is a string value itself, else its JSON text (Rust
-// v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string())).
+// valueString is a string value itself, else its JSON text.
 func valueString(v any) string {
 	if s, ok := v.(string); ok {
 		return s
@@ -486,7 +482,7 @@ func valueString(v any) string {
 }
 
 // mustValue converts decoded JSON back to a model.Value. Decoded JSON always
-// converts; nil (absent) becomes null as in Rust's unwrap_or(Value::Null).
+// converts; nil (absent) becomes null.
 func mustValue(v any) model.Value {
 	value, err := model.NewValue(v)
 	if err != nil {

@@ -15,7 +15,7 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// create_worktree_from_existing_branch (commands.rs). Like create_worktree
+// create_worktree_from_existing_branch. Like create_worktree
 // it returns a pending worktree and does the git work in a goroutine. Unlike
 // it, the branch already exists, the branch's open PR is linked, and the
 // setup script runs before the record is saved: worktree:created carries the
@@ -25,7 +25,7 @@ func init() {
 	core.CommandRequired("create_worktree_from_existing_branch", []string{"project_id", "branch_name"}, exCreateFromExistingBranchCmd)
 }
 
-// exArgs are the dispatch arguments. Rust takes only these five contexts.
+// exArgs are the dispatch arguments. Only these five contexts are accepted.
 type exArgs struct {
 	ProjectID      string                       `json:"projectId"`
 	BranchName     string                       `json:"branchName"`
@@ -38,7 +38,7 @@ type exArgs struct {
 }
 
 func exCreateFromExistingBranchCmd(_ context.Context, rt *core.Runtime, a exArgs) (projects.Worktree, error) {
-	// Rust passes the name to git unchecked; a leading '-' reads as an option.
+	// A leading '-' would read as a git option.
 	if strings.HasPrefix(a.BranchName, "-") {
 		return projects.Worktree{}, fmt.Errorf("Invalid branch name: %s (must not start with '-')", a.BranchName)
 	}
@@ -124,8 +124,7 @@ func exRun(rt *core.Runtime, j *cwJob, checkout existingBranchCheckout) {
 	j.emit(rt, "worktree:created", projects.WorktreeCreatedEvent{Worktree: worktree, AutoOpenInJean: j.autoOpen})
 }
 
-// exRecovering runs fn and turns a panic into worktree:error with message,
-// like Rust's catch_unwind handlers.
+// exRecovering runs fn and turns a panic into worktree:error with message.
 func exRecovering(rt *core.Runtime, j *cwJob, message string, fn func()) {
 	defer func() {
 		if r := recover(); r != nil {

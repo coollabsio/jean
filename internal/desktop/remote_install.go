@@ -23,9 +23,9 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Port of src-tauri/src/remote_install.rs and the install_remote_jean_server,
-// list_ssh_config_hosts and test_ssh_connection commands: install jean-server
-// on a remote Linux host over SSH and verify it is ready.
+// The install_remote_jean_server, list_ssh_config_hosts and
+// test_ssh_connection commands: install jean-server on a remote Linux host
+// over SSH and verify it is ready.
 
 const (
 	defaultSSHPort        = 22
@@ -117,8 +117,7 @@ func init() {
 	})
 }
 
-// knownHostsPath is the SSH tunnel supervisor's known_hosts file
-// (<app data>/ssh-tunnel/known_hosts in the Rust app).
+// knownHostsPath is the SSH tunnel supervisor's known_hosts file.
 func knownHostsPath(rt *core.Runtime) string {
 	return filepath.Join(rt.DataDir, "ssh-tunnel", "known_hosts")
 }
@@ -202,7 +201,7 @@ func parseEnvToken(body string) string {
 }
 
 // redact hides secret (when it is long enough to be one) and token
-// assignments in text shown to the user (ssh_tunnel::redact).
+// assignments in text shown to the user, like sshtunnel.Redact.
 func redact(text, secret string) string {
 	if len(secret) >= 6 {
 		text = strings.ReplaceAll(text, secret, "[redacted]")
@@ -231,7 +230,7 @@ func redact(text, secret string) string {
 	return b.String()
 }
 
-// identityFilePath validates a user-chosen SSH key (ssh_tunnel::identity_file_path).
+// identityFilePath validates a user-chosen SSH key.
 func identityFilePath(raw string) (string, error) {
 	raw = strings.TrimSpace(strings.Trim(strings.TrimSpace(raw), `"`))
 	if raw == "" {
@@ -752,8 +751,8 @@ type tunnels interface {
 }
 
 // dispatchTunnels drives internal/desktop/sshtunnel through its commands, so
-// this package depends on their JSON contract (the Rust command names and
-// shapes), not on that package's Go API.
+// this package depends on their JSON contract (command names and shapes),
+// not on that package's Go API.
 type dispatchTunnels struct{ rt *core.Runtime }
 
 func (d dispatchTunnels) call(ctx context.Context, command string, args any, out any) error {

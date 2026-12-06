@@ -11,11 +11,8 @@ import (
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
-// Rust: the prompt tests of chat/commands.rs, chat/mod.rs,
-// chat/context_instructions.rs, chat/claude.rs and lib.rs.
-
-// legacyParallelPrompt is lib.rs
-// legacy_parallel_execution_prompt_before_subagent_strategy.
+// legacyParallelPrompt is the built-in parallel execution prompt from before
+// the sub-agent strategy section.
 const legacyParallelPrompt = "In plan mode, structure plans so subagents can work simultaneously. In build/execute mode, use subagents in parallel for faster implementation.\n\nWhen launching multiple Task subagents, prefer sending them in a single message rather than sequentially. Group independent work items (e.g., editing separate files, researching unrelated questions) into parallel Task calls. Only sequence Tasks when one depends on another's output.\n\nInstruct each sub-agent to briefly outline its approach before implementing, so it can course-correct early without formal plan mode overhead.\n\nWhen specifying subagent_type for Task tool calls, always use the fully qualified name exactly as listed in the system prompt (e.g., \"code-simplifier:code-simplifier\", not just \"code-simplifier\"). If the agent type contains a colon, include the full namespace:name string."
 
 func assertContains(t *testing.T, label, s string, wants ...string) {
@@ -36,7 +33,7 @@ func assertNotContains(t *testing.T, label, s string, unwanted ...string) {
 	}
 }
 
-// --- chat/commands.rs ---
+// --- Codex and global prompts ---
 
 func TestCodexDefaultPromptInjectsPlanRulesOnlyInPlanMode(t *testing.T) {
 	plan := codexDefaultGlobalSystemPrompt("plan")
@@ -110,8 +107,8 @@ func TestCodexCustomGlobalPromptIsPreserved(t *testing.T) {
 	}
 }
 
-// Rust builds parts by hand and calls append_codex_execution_mode_instruction;
-// in Go that step lives inside the Codex assembly, so the test drives it.
+// The Codex execution-mode step lives inside the Codex assembly, so the test
+// drives that assembly.
 func TestCodexExecutionModeInstructionIsLastAuthoritativePart(t *testing.T) {
 	rt := newTestRuntime(t)
 	writePreferences(t, rt.DataDir, "Custom prompt still says Every Codex plan-mode response must use STALE_PLAN_MARKER.")
@@ -151,7 +148,7 @@ func TestCodexExecutionModeInstructionOverridesBuildAndYolo(t *testing.T) {
 		"Do not ask for confirmation", "supersedes any earlier plan-mode", "approved plan")
 }
 
-// --- chat/claude.rs ---
+// --- Claude ---
 
 // Each output rule has one owner (the recap) and the default instructions
 // stay inside a size budget.
@@ -190,7 +187,7 @@ func TestClaudeExecutionModeInstructionPerMode(t *testing.T) {
 	}
 }
 
-// --- chat/mod.rs ---
+// --- Recap and subagent policy ---
 
 func TestRecapHowToTestRuleRequestsManualSmokeTestWhenUseful(t *testing.T) {
 	assertContains(t, "recap", recapInstruction, "smoke test", "manual", "if it makes sense")
@@ -253,7 +250,7 @@ func TestSubagentPolicyIsEmittedBeforeACustomGlobalPrompt(t *testing.T) {
 	}
 }
 
-// --- chat/context_instructions.rs ---
+// --- Loaded context ---
 
 func TestFormatLoadedContextInlinesEachContextFile(t *testing.T) {
 	dir := t.TempDir()
@@ -270,7 +267,7 @@ func TestFormatLoadedContextInlinesEachContextFile(t *testing.T) {
 	assertContains(t, "content", content, "Private vulnerability details", "Prior investigation")
 }
 
-// --- lib.rs ---
+// --- Parallel execution prompt ---
 
 func TestClearedParallelPromptIsOffAndNullUsesTheDefault(t *testing.T) {
 	if got := resolveStoredParallelExecutionPrompt(nil); got == nil || !strings.Contains(*got, "Subagent Strategy") {
@@ -296,7 +293,7 @@ func TestClearedParallelPromptIsOffAndNullUsesTheDefault(t *testing.T) {
 	}
 }
 
-// upgrade_legacy_parallel_execution_prompt's other branch (no Rust test).
+// upgradeLegacyParallelExecutionPrompt's other branch.
 func TestUpgradeLegacyParallelExecutionPromptReplacesTheLegacyDefault(t *testing.T) {
 	legacy := "  " + legacyParallelPrompt + "\n"
 	got := upgradeLegacyParallelExecutionPrompt(&legacy)

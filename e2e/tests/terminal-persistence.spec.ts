@@ -1,4 +1,11 @@
-import { test, expect } from '../fixtures/backend-mock'
+import type { Page } from '@playwright/test'
+import {
+  test,
+  expect,
+  chatInput,
+  installBackendMock,
+  waitForAppReady,
+} from '../fixtures/backend-mock'
 import { project, worktree1 } from '../fixtures/invoke-handlers'
 
 /**
@@ -60,256 +67,140 @@ function buildUiStateWithLiveTerminals(): Record<string, unknown> {
 }
 
 /**
- * Terminal-related mock handlers. `load_ui_state` is supplied per-test
- * via the `uiState` parameter; everything else is the same.
+ * Load the app once with `uiState` persisted on the server and `liveIds` the
+ * PTYs the backend still runs. The mock is installed before the first load
+ * so the browser's own view state starts empty, as on a fresh tab; the
+ * tests' `reload()` is then the web refresh under test.
  */
-const TERMINAL_HANDLER_SCRIPT = `
-  mock.invokeHandlers['get_active_terminals'] = () => liveIds
-  mock.invokeHandlers['has_active_terminal'] = () => true
-  mock.invokeHandlers['terminal_resize'] = () => null
-  mock.invokeHandlers['terminal_write'] = () => null
-  mock.invokeHandlers['stop_terminal'] = () => true
-  mock.invokeHandlers['start_terminal'] = () => null
-`
+async function openWithTerminals(
+  page: Page,
+  uiState: Record<string, unknown>,
+  liveIds: string[]
+) {
+  await installBackendMock(page)
+  await page.addInitScript(
+    ({ uiState, liveIds }) => {
+      const w = window as unknown as {
+        __JEAN_E2E_MOCK__: {
+          invokeHandlers: Record<string, (args?: any) => unknown>
+        }
+        __START_CALLS__?: unknown[]
+      }
+      const handlers = w.__JEAN_E2E_MOCK__.invokeHandlers
+      handlers.load_ui_state = () => uiState
+      handlers.get_active_terminals = () => liveIds
+      // A live id makes the frontend replay the PTY, not start a new one.
+      handlers.has_active_terminal = args => liveIds.includes(args?.terminalId)
+      handlers.start_terminal = args => {
+        ;(w.__START_CALLS__ ??= []).push(args ?? {})
+        return null
+      }
+      handlers.terminal_resize = () => null
+      handlers.terminal_write = () => null
+      handlers.stop_terminal = () => true
+    },
+    { uiState, liveIds }
+  )
+  await page.goto('/')
+  await waitForAppReady(page)
+}
+
+async function refresh(page: Page) {
+  await page.reload()
+  await waitForAppReady(page)
+}
+
+const LIVE_IDS = ['live-term-shell', 'live-term-dev']
+const tab = (page: Page, label: string) =>
+  page.locator('button').filter({ hasText: label })
+// The auto-created default shell is labelled "Shell"; "MyShell" is not it.
+const defaultShellTab = (page: Page) =>
+  tab(page, 'Shell').filter({ hasNotText: PERSISTED_TERM_LABELS.shell })
 
 test.describe('Terminal session persistence on web refresh', () => {
   test('restores persisted panel terminals across refresh — no phantom shell', async ({
-    mockPage,
+    page,
   }) => {
-    // Seed: 2 live PTYs whose IDs match what's in ui_state.terminal_instances.
-    await mockPage.addInitScript(
-      ({ uiState, liveIds }) => {
-        const mock = (window as any).__JEAN_E2E_MOCK__
-        if (!mock) return
-        mock.invokeHandlers['load_ui_state'] = () => uiState
-        // Inject terminal-related handlers.
-        mock.invokeHandlers['get_active_terminals'] = () => liveIds
-        mock.invokeHandlers['has_active_terminal'] = () => true
-        mock.invokeHandlers['terminal_resize'] = () => null
-        mock.invokeHandlers['terminal_write'] = () => null
-        mock.invokeHandlers['stop_terminal'] = () => true
-        mock.invokeHandlers['start_terminal'] = () => null
-      },
-      {
-        uiState: buildUiStateWithLiveTerminals(),
-        liveIds: ['live-term-shell', 'live-term-dev'],
-      }
-    )
+    await openWithTerminals(page, buildUiStateWithLiveTerminals(), LIVE_IDS)
 
-    // Re-navigate so our init script runs.
-    await mockPage.goto('/')
-
-    // Wait for the persisted tabs to render.
-    const shellTab = mockPage
-      .locator('button')
-      .filter({ hasText: PERSISTED_TERM_LABELS.shell })
-    const devTab = mockPage
-      .locator('button')
-      .filter({ hasText: PERSISTED_TERM_LABELS.dev })
-
-    await expect(shellTab).toHaveCount(1, { timeout: 10_000 })
-    await expect(devTab).toHaveCount(1, { timeout: 10_000 })
-
-    // REGRESSION GUARD: no extra default-labeled "Shell" tab from the
-    // pre-hydration auto-create race. The persisted labels are
-    // "MyShell"/"MyDev" — different from the auto-create default "Shell".
-    // Match "Shell" but exclude buttons that also contain "MyShell".
-    const defaultShellTab = mockPage
-      .locator('button')
-      .filter({ hasText: 'Shell' })
-      .filter({ hasNotText: PERSISTED_TERM_LABELS.shell })
-    await expect(defaultShellTab).toHaveCount(0, { timeout: 3_000 })
-
-    // Now simulate a refresh: reload the page. addInitScripts re-run.
-    await mockPage.reload()
-
-    // After reload, the persisted terminals should still be the only ones
-    // and labels should be intact — no third "Shell" tab appeared.
-    await expect(shellTab).toHaveCount(1, { timeout: 10_000 })
-    await expect(devTab).toHaveCount(1, { timeout: 10_000 })
-    await expect(defaultShellTab).toHaveCount(0, { timeout: 3_000 })
+    for (const load of ['first load', 'after refresh']) {
+      if (load === 'after refresh') await refresh(page)
+      await expect(tab(page, PERSISTED_TERM_LABELS.shell), load).toHaveCount(1)
+      await expect(tab(page, PERSISTED_TERM_LABELS.dev), load).toHaveCount(1)
+      // REGRESSION GUARD: no extra default "Shell" tab from the
+      // pre-hydration auto-create race.
+      await expect(defaultShellTab(page), load).toHaveCount(0)
+    }
   })
 
   test('after refresh, no phantom start_terminal is invoked for a phantom id', async ({
-    mockPage,
+    page,
   }) => {
-    // Track all start_terminal invocations. The regression we're guarding
-    // against is: TerminalView auto-creates a shell BEFORE the persisted
-    // terminals arrive in the store, causing start_terminal to fire for
-    // a phantom id. With the fix, the first start_terminal call must be
-    // either (a) for a persisted id or (b) not at all (because all
-    // persisted ids are still live and we replay instead of re-spawn).
-    const startCalls: Array<Record<string, unknown>> = []
+    // The persisted ids are still live, so the frontend must replay them
+    // instead of calling start_terminal, and must not auto-create a shell
+    // before the persisted terminals reach the store.
+    await openWithTerminals(page, buildUiStateWithLiveTerminals(), LIVE_IDS)
 
-    await mockPage.addInitScript(
-      ({ uiState, liveIds }) => {
-        const mock = (window as any).__JEAN_E2E_MOCK__
-        if (!mock) return
-        mock.invokeHandlers['load_ui_state'] = () => uiState
-        mock.invokeHandlers['get_active_terminals'] = () => liveIds
-        mock.invokeHandlers['has_active_terminal'] = (args: any) => {
-          // Only return true for the live IDs. This makes the frontend
-          // call `requestTerminalReplay` (not `start_terminal`) for the
-          // persisted terminals.
-          const tid = args?.terminalId
-          return liveIds.includes(tid)
-        }
-        mock.invokeHandlers['terminal_resize'] = () => null
-        mock.invokeHandlers['terminal_write'] = () => null
-        mock.invokeHandlers['stop_terminal'] = () => true
-        mock.invokeHandlers['start_terminal'] = (args: any) => {
-          // eslint-disable-next-line no-console
-          ;(window as any).__START_CALLS__ =
-            (window as any).__START_CALLS__ ?? []
-          ;(window as any).__START_CALLS__.push(args ?? {})
-          return null
-        }
-      },
-      {
-        uiState: buildUiStateWithLiveTerminals(),
-        liveIds: ['live-term-shell', 'live-term-dev'],
-      }
-    )
-
-    await mockPage.goto('/')
-
-    // Wait for tabs to render — proves hydration completed.
-    await expect(
-      mockPage
-        .locator('button')
-        .filter({ hasText: PERSISTED_TERM_LABELS.shell })
-    ).toHaveCount(1, { timeout: 10_000 })
-
-    // Inspect start_terminal calls. There must be ZERO phantom ids.
-    // The persisted IDs ('live-term-shell', 'live-term-dev') are still
-    // live, so the frontend should call requestTerminalReplay instead
-    // of start_terminal.
-    const calls = await mockPage.evaluate(() => {
-      return (window as any).__START_CALLS__ ?? []
-    })
-
-    expect(calls).toEqual([])
+    for (const load of ['first load', 'after refresh']) {
+      if (load === 'after refresh') await refresh(page)
+      // The tab proves hydration completed.
+      await expect(tab(page, PERSISTED_TERM_LABELS.shell), load).toHaveCount(1)
+      const calls = await page.evaluate(
+        () => (window as { __START_CALLS__?: unknown[] }).__START_CALLS__ ?? []
+      )
+      expect(calls, load).toEqual([])
+    }
   })
 
   test('dead-PTY branch: stale terminal labels are gone after refresh', async ({
-    mockPage,
+    page,
   }) => {
     // Same ui_state as the live case, but the backend reports zero live
-    // PTYs (e.g. http_server was restarted between sessions).
-    await mockPage.addInitScript(
-      ({ uiState }) => {
-        const mock = (window as any).__JEAN_E2E_MOCK__
-        if (!mock) return
-        mock.invokeHandlers['load_ui_state'] = () => uiState
-        // Backend has no surviving PTYs.
-        mock.invokeHandlers['get_active_terminals'] = () => []
-        mock.invokeHandlers['has_active_terminal'] = () => false
-        mock.invokeHandlers['start_terminal'] = () => null
-        mock.invokeHandlers['terminal_resize'] = () => null
-        mock.invokeHandlers['terminal_write'] = () => null
-        mock.invokeHandlers['stop_terminal'] = () => true
-      },
-      { uiState: buildUiStateWithLiveTerminals() }
-    )
+    // PTYs (e.g. the server restarted between sessions).
+    await openWithTerminals(page, buildUiStateWithLiveTerminals(), [])
 
-    await mockPage.goto('/')
-
-    // Wait for chat UI to mount.
-    await expect(mockPage.getByText('Claude').first()).toBeVisible({
-      timeout: 10_000,
-    })
-
-    // The persisted terminal labels (MyShell, MyDev) must NOT appear in
-    // the DOM anywhere — the dead-PTY branch clears them from the store
-    // and TerminalView's auto-create won't re-spawn them.
-    await expect(
-      mockPage
-        .locator('button')
-        .filter({ hasText: PERSISTED_TERM_LABELS.shell })
-    ).toHaveCount(0, { timeout: 5_000 })
-    await expect(
-      mockPage.locator('button').filter({ hasText: PERSISTED_TERM_LABELS.dev })
-    ).toHaveCount(0, { timeout: 5_000 })
-
-    // Reload — same invariant must hold (no orphan terminal labels
-    // leaked from a previous mount).
-    await mockPage.reload()
-    await expect(mockPage.getByText('Claude').first()).toBeVisible({
-      timeout: 10_000,
-    })
-    await expect(
-      mockPage
-        .locator('button')
-        .filter({ hasText: PERSISTED_TERM_LABELS.shell })
-    ).toHaveCount(0, { timeout: 5_000 })
-    await expect(
-      mockPage.locator('button').filter({ hasText: PERSISTED_TERM_LABELS.dev })
-    ).toHaveCount(0, { timeout: 5_000 })
+    for (const load of ['first load', 'after refresh']) {
+      if (load === 'after refresh') await refresh(page)
+      await expect(chatInput(page), load).toBeVisible()
+      // The dead-PTY branch clears the persisted terminals from the store,
+      // and TerminalView's auto-create does not re-spawn them.
+      await expect(tab(page, PERSISTED_TERM_LABELS.shell), load).toHaveCount(0)
+      await expect(tab(page, PERSISTED_TERM_LABELS.dev), load).toHaveCount(0)
+    }
   })
 
   test('terminal_panel_open + terminal_visible restore across refresh even when no instances are persisted', async ({
-    mockPage,
+    page,
   }) => {
-    // No terminal_instances, but ui_state records the user had the
-    // terminal panel open. After the split-restore refactor, these UI
-    // flags must persist across refresh and re-open the panel.
-    await mockPage.addInitScript(
-      ({ uiState }) => {
-        const mock = (window as any).__JEAN_E2E_MOCK__
-        if (!mock) return
-        mock.invokeHandlers['load_ui_state'] = () => uiState
-        mock.invokeHandlers['get_active_terminals'] = () => []
-        mock.invokeHandlers['has_active_terminal'] = () => false
-        mock.invokeHandlers['start_terminal'] = () => null
-        mock.invokeHandlers['terminal_resize'] = () => null
-        mock.invokeHandlers['terminal_write'] = () => null
-        mock.invokeHandlers['stop_terminal'] = () => true
-      },
+    // No terminal_instances, but ui_state records that the panel was open.
+    // These flags must restore and re-open the panel.
+    await openWithTerminals(
+      page,
       {
-        uiState: {
-          version: 1,
-          active_project_id: project.id,
-          active_worktree_id: worktree1.id,
-          active_worktree_path: worktree1.path,
-          expanded_project_ids: [project.id],
-          project_canvas_settings: {
-            [project.id]: { worktree_sort_mode: 'manual' },
-          },
-          // No terminal_instances. Panel was open + visible per user
-          // intent. These flags must restore.
-          terminal_panel_open: { [worktree1.id]: true },
-          terminal_visible: true,
+        version: 1,
+        active_project_id: project.id,
+        active_worktree_id: worktree1.id,
+        active_worktree_path: worktree1.path,
+        expanded_project_ids: [project.id],
+        project_canvas_settings: {
+          [project.id]: { worktree_sort_mode: 'manual' },
         },
-      }
+        terminal_panel_open: { [worktree1.id]: true },
+        terminal_visible: true,
+      },
+      []
     )
 
-    await mockPage.goto('/')
-
-    // Wait for chat UI to mount.
-    await expect(mockPage.getByText('Claude').first()).toBeVisible({
-      timeout: 10_000,
-    })
-
-    // The terminal panel is open. TerminalView's auto-create effect
-    // (gated on uiStateInitialized) fires and creates a default shell.
-    // The "New terminal" tab-bar button proves the panel is expanded
-    // and the tab bar is rendered.
-    await expect(
-      mockPage.getByRole('button', { name: 'New terminal' })
-    ).toBeVisible({ timeout: 10_000 })
-
-    // The auto-created default shell tab exists in the DOM.
-    const defaultShell = mockPage.locator('button').filter({ hasText: 'Shell' })
-    await expect(defaultShell.first()).toBeVisible({ timeout: 10_000 })
-
-    // Reload — same invariant must hold.
-    await mockPage.reload()
-    await expect(mockPage.getByText('Claude').first()).toBeVisible({
-      timeout: 10_000,
-    })
-    await expect(
-      mockPage.getByRole('button', { name: 'New terminal' })
-    ).toBeVisible({ timeout: 10_000 })
-    await expect(defaultShell.first()).toBeVisible({ timeout: 10_000 })
+    for (const load of ['first load', 'after refresh']) {
+      if (load === 'after refresh') await refresh(page)
+      await expect(chatInput(page), load).toBeVisible()
+      // The tab bar's "New terminal" button proves the panel is expanded,
+      // and TerminalView auto-creates a default shell in it.
+      await expect(
+        page.getByRole('button', { name: 'New terminal' }),
+        load
+      ).toBeVisible()
+      await expect(tab(page, 'Shell').first(), load).toBeVisible()
+    }
   })
 })

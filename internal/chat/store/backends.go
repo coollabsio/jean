@@ -10,14 +10,14 @@ import (
 	"github.com/coollabsio/jean/internal/chat/model"
 )
 
-// Backend run logs. run_log.rs calls into every backend (history parsers,
-// Codex artifact checks, Claude host markers, Cursor and Grok text helpers).
+// Backend run logs. The run log needs code from every backend (history
+// parsers, Codex artifact checks, Claude host markers, Cursor and Grok text
+// helpers).
 // The backends import this package, so it cannot import them: each backend
 // registers its run-log functions from init() with RegisterBackendLog, and
 // the shared constants and pure text helpers live here.
 
 // RunParser rebuilds the assistant message of one run from its JSONL lines.
-// Rust: parse_<backend>_run_to_message.
 type RunParser func(lines []string, run *model.RunEntry) (model.ChatMessage, error)
 
 // BackendLog is what a backend contributes to run-log reading.
@@ -37,13 +37,13 @@ var (
 )
 
 // RegisterBackendLog installs a backend's run-log functions. Call it from
-// the backend's init(). History routing consults only the backends Rust
-// routes (Devin, Codex, Pi, Grok, Kimi, Antigravity, Muse); every other run
+// the backend's init(). History routing consults only the routed backends
+// (Devin, Codex, Pi, Grok, Kimi, Antigravity, Muse); every other run
 // uses the Claude parser, which is built in (ParseRunToMessage). A Claude
 // registration replaces it.
 //
 // Until a backend registers, its runs parse with the Claude parser, which
-// is what Rust does for a log it does not recognize: tool calls and text in
+// is also the fallback for a log no parser recognizes: tool calls and text in
 // Claude's stream-json shape survive, anything else reads as an empty reply
 // (and gets the usual "not captured" placeholder). Cancelled Codex runs
 // without an assistant id stay hidden, as for an empty Codex log.
@@ -76,7 +76,7 @@ func parseWith(backend model.Backend, lines []string, run *model.RunEntry) (mode
 	return ParseRunToMessage(lines, run)
 }
 
-// Claude host markers (claude_host.rs). The detached Claude host writes the
+// Claude host markers. The detached Claude host writes the
 // start marker right after the _run_meta header and the exit marker as its
 // last line.
 const (
@@ -85,7 +85,7 @@ const (
 )
 
 // ClaudeHostMarkerType returns the host marker type of a run JSONL line, ""
-// when the line is not one. Rust: claude_host::host_marker_type.
+// when the line is not one.
 func ClaudeHostMarkerType(line string) string {
 	if !strings.Contains(line, "jean_claude_host_") {
 		return ""
@@ -104,7 +104,7 @@ func ClaudeHostMarkerType(line string) string {
 // LooksLikePlanContent reports text that reads like a plan (headings,
 // checklists, or at least four list or numbered-step lines) and is at least
 // 280 characters long. Grok uses it to tell a real plan from a research
-// preamble. Rust: grok::looks_like_plan_content.
+// preamble.
 func LooksLikePlanContent(content string) bool {
 	trimmed := strings.TrimSpace(content)
 	if utf8.RuneCountInString(trimmed) < 280 {
@@ -117,8 +117,8 @@ func LooksLikePlanContent(content string) bool {
 		return true
 	}
 	structured := 0
-	for _, line := range rustLinesOf(trimmed) {
-		if isPlanStepLine(strings.TrimLeftFunc(line, isRustWhitespace)) {
+	for _, line := range linesWithEnds(trimmed) {
+		if isPlanStepLine(strings.TrimLeftFunc(line, isWhitespaceChar)) {
 			structured++
 		}
 	}
@@ -143,14 +143,13 @@ func isPlanStepLine(s string) bool {
 // NormalizeCursorContent drops a garbled streamed prefix that Cursor repeats
 // before the clean text: when a prefix of the text recurs later and the rest
 // from there is at least a third of the text, that rest is the content.
-// Rust: cursor::normalize_cursor_content.
 func NormalizeCursorContent(text string) string {
 	trimmed := strings.TrimSpace(text)
 	if len(trimmed) < 24 {
 		return trimmed
 	}
 	prefixLengths := []int{64, 48, 32, 24, 18, 16}
-	for _, line := range rustLinesOf(trimmed) {
+	for _, line := range linesWithEnds(trimmed) {
 		if strings.TrimSpace(line) != "" {
 			prefixLengths = append(prefixLengths, len(strings.TrimSpace(line)))
 			break
@@ -178,9 +177,9 @@ func NormalizeCursorContent(text string) string {
 	return trimmed
 }
 
-// rustLinesOf splits like str::lines: on "\n", dropping one "\r" before it,
+// linesWithEnds splits on "\n", dropping one "\r" before it,
 // with no empty last line for a trailing newline.
-func rustLinesOf(s string) []string {
+func linesWithEnds(s string) []string {
 	if s == "" {
 		return nil
 	}
@@ -194,7 +193,7 @@ func rustLinesOf(s string) []string {
 	return lines
 }
 
-func isRustWhitespace(r rune) bool { return unicode.IsSpace(r) }
+func isWhitespaceChar(r rune) bool { return unicode.IsSpace(r) }
 
 func asciiLower(s string) string {
 	b := []byte(s)

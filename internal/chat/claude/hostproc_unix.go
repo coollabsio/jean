@@ -77,8 +77,7 @@ func (s *hostShared) closeStdinLocked() {
 	}
 }
 
-// runHost is the Claude host process (HostArg). Rust:
-// claude_host::run_claude_host_from_args.
+// runHost is the Claude host process (HostArg).
 func runHost(argv []string) error {
 	h, err := parseHostArgs(argv)
 	if err != nil {

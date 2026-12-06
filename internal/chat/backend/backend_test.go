@@ -64,7 +64,7 @@ func TestLookupReturnsTheRegisteredBackend(t *testing.T) {
 	}
 }
 
-func TestUnregisteredBackendReportsRustNotInstalledError(t *testing.T) {
+func TestUnregisteredBackendReportsNotInstalledError(t *testing.T) {
 	isolateRegistry(t)
 	cases := map[model.Backend]string{
 		model.BackendClaude:      "Claude CLI not installed",
@@ -145,7 +145,7 @@ func TestRunOneShotUsesTheBackendOrFallsBackToClaude(t *testing.T) {
 	if err != nil || out != "codex:p" || codexGot.JSONSchema != "{}" {
 		t.Fatalf("codex one-shot = %q, %v, %+v", out, err, codexGot)
 	}
-	// Devin has no one-shot path: Claude answers, as in Rust.
+	// Devin has no one-shot path: Claude answers.
 	out, err = RunOneShot(ctx, nil, model.BackendDevin, OneShotRequest{Prompt: "q"})
 	if err != nil || out != "claude:q" {
 		t.Fatalf("devin one-shot = %q, %v", out, err)

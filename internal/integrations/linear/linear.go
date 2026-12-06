@@ -17,8 +17,8 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Port of jean-core/src/projects/linear_issues.rs: Linear issues through the
-// Linear GraphQL API, and Linear issue context files for sessions.
+// Linear issues through the Linear GraphQL API, and Linear issue context files
+// for sessions.
 
 // =============================================================================
 // Types
@@ -124,7 +124,7 @@ const maxContextImageBytes = 15 * 1024 * 1024
 
 func httpClient() *http.Client { return &http.Client{Transport: transport} }
 
-// statusText formats a status like reqwest's StatusCode Display ("401 Unauthorized").
+// statusText formats a status as "<code> <reason>" ("401 Unauthorized").
 func statusText(code int) string {
 	text := http.StatusText(code)
 	if text == "" {
@@ -188,7 +188,7 @@ func graphql(ctx context.Context, apiKey, query string, variables map[string]any
 }
 
 // =============================================================================
-// JSON value helpers (serde_json::Value access)
+// JSON value helpers
 // =============================================================================
 
 func field(v any, key string) (any, bool) {
@@ -253,8 +253,7 @@ func ParseIdentifierNumber(identifier string) uint32 {
 	return uint32(n)
 }
 
-// GenerateBranchName mirrors generate_branch_name_from_linear_issue:
-// "linear-<identifier lowercased>-<title slug>".
+// GenerateBranchName returns "linear-<identifier lowercased>-<title slug>".
 func GenerateBranchName(identifier, title string) string {
 	return fmt.Sprintf("linear-%s-%s", strings.ToLower(identifier), github.SlugifyIssueTitle(title))
 }
@@ -301,8 +300,8 @@ func FormatIssueContextMarkdown(detail IssueDetail) string {
 	return b.String()
 }
 
-// ContextToDetail mirrors linear_context_to_detail: the frontend's issue
-// context as a detail with placeholder state, for formatting.
+// ContextToDetail turns the frontend's issue context into a detail with
+// placeholder state, for formatting.
 func ContextToDetail(ctx IssueContext) IssueDetail {
 	comments := ctx.Comments
 	if comments == nil {
@@ -369,7 +368,7 @@ func parseUser(v any) *User {
 	return &User{Name: name, DisplayName: display}
 }
 
-// parseIssueNode mirrors parse_issue_node: false when a required field is missing.
+// parseIssueNode parses one issue node: false when a required field is missing.
 func parseIssueNode(node any) (Issue, bool) {
 	state, ok := field(node, "state")
 	if !ok {
@@ -544,7 +543,7 @@ query GetIssue($id: String!) {
 // API
 // =============================================================================
 
-// ListTeams mirrors list_linear_teams.
+// ListTeams lists the Linear teams the API key can read.
 func ListTeams(ctx context.Context, rt *core.Runtime, projectID string) ([]Team, error) {
 	cfg, err := getConfig(rt, projectID)
 	if err != nil {
@@ -570,7 +569,7 @@ func ListTeams(ctx context.Context, rt *core.Runtime, projectID string) ([]Team,
 	return teams, nil
 }
 
-// ListIssues mirrors list_linear_issues: active issues, newest update first.
+// ListIssues returns active issues, newest update first.
 func ListIssues(ctx context.Context, rt *core.Runtime, projectID string) (IssueListResult, error) {
 	cfg, err := getConfig(rt, projectID)
 	if err != nil {
@@ -591,7 +590,7 @@ func ListIssues(ctx context.Context, rt *core.Runtime, projectID string) (IssueL
 	return IssueListResult{Issues: parseIssueNodes(nodes)}, nil
 }
 
-// SearchIssues mirrors search_linear_issues.
+// SearchIssues searches Linear issues.
 func SearchIssues(ctx context.Context, rt *core.Runtime, projectID, query string) ([]Issue, error) {
 	cfg, err := getConfig(rt, projectID)
 	if err != nil {
@@ -612,7 +611,7 @@ func SearchIssues(ctx context.Context, rt *core.Runtime, projectID, query string
 	return parseIssueNodes(nodes), nil
 }
 
-// GetIssue mirrors get_linear_issue: one issue with its comments.
+// GetIssue returns one issue with its comments.
 func GetIssue(ctx context.Context, rt *core.Runtime, projectID, issueID string) (IssueDetail, error) {
 	cfg, err := getConfig(rt, projectID)
 	if err != nil {
@@ -647,7 +646,7 @@ func GetIssue(ctx context.Context, rt *core.Runtime, projectID, issueID string) 
 	return IssueDetail{Issue: base, Comments: comments}, nil
 }
 
-// GetIssueByNumber mirrors get_linear_issue_by_number (#12 -> ENG-12). It
+// GetIssueByNumber finds an issue by number (#12 -> ENG-12). It
 // returns nil when no issue has that number.
 func GetIssueByNumber(ctx context.Context, rt *core.Runtime, projectID string, number int64) (*Issue, error) {
 	cfg, err := getConfig(rt, projectID)

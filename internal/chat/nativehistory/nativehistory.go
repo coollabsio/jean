@@ -24,8 +24,7 @@ const (
 	maxTrackAttempts  = 261
 )
 
-// Session is one conversation a CLI stored itself. Rust:
-// NativeCliHistorySession.
+// Session is one conversation a CLI stored itself.
 type Session struct {
 	Backend    string   `json:"backend"`
 	ID         string   `json:"id"`
@@ -268,8 +267,7 @@ func isTerminal(m *model.SessionMetadata) bool {
 }
 
 // isSessionFileName rejects session ids that would leave the sessions data
-// directory once store joins them into a path. Jean session ids are UUIDs;
-// Rust has no such check.
+// directory once store joins them into a path. Jean session ids are UUIDs.
 func isSessionFileName(id string) bool {
 	return id != "" && id != "." && id != ".." && !strings.ContainsAny(id, "/\\\x00")
 }
@@ -354,7 +352,7 @@ func cachedSessions(wt worktree, backendName string) ([]Session, error) {
 	cache.Lock()
 	defer cache.Unlock()
 	// Expired entries go, so clients sending many paths cannot grow the map
-	// without bound (Rust never evicts).
+	// without bound.
 	for k, e := range cache.entries {
 		if !e.expires.After(now) {
 			delete(cache.entries, k)

@@ -29,9 +29,9 @@ func decode[T any](t *testing.T, raw string) T {
 	return v
 }
 
-// The fixture is written the way serde_json::to_string_pretty writes
-// projects.json. Go must write it back byte for byte, so files stay identical
-// whichever app saved them last.
+// The fixture is projects.json as earlier Jean versions write it. Go must
+// write it back byte for byte, so the file stays identical whichever version
+// saved it last.
 func TestProjectsFileRoundTripsByteForByte(t *testing.T) {
 	orig, err := os.ReadFile("testdata/projects.json")
 	if err != nil {

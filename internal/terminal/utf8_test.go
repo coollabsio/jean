@@ -16,9 +16,8 @@ func TestDecodeStreamCarriesASplitCharacterIntoTheNextRead(t *testing.T) {
 	}
 }
 
-// Invalid bytes become one U+FFFD per maximal invalid subpart, as in Rust's
-// String::from_utf8_lossy.
-func TestDecodeStreamReplacesInvalidSequencesLikeRust(t *testing.T) {
+// Invalid bytes become one U+FFFD per maximal invalid subpart.
+func TestDecodeStreamReplacesInvalidSequences(t *testing.T) {
 	for _, c := range []struct {
 		in   []byte
 		want string

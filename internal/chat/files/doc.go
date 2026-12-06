@@ -1,2 +1,2 @@
-// Package files ports the pasted file, file read/write and saved-context file commands of jean-core/src/chat/commands.rs.
+// Package files holds the pasted file, file read/write and saved-context file commands.
 package files

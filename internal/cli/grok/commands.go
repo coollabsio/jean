@@ -21,9 +21,6 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Port of jean-core/src/grok_cli/commands.rs and the Grok arms of
-// dispatch_command in jean-core/src/http_server/dispatch.rs.
-
 const (
 	authCheckTimeout   = 5 * time.Second
 	modelsCheckTimeout = 5 * time.Second
@@ -101,14 +98,14 @@ func init() {
 	})
 }
 
-// CLIStatus mirrors GrokCliStatus.
+// CLIStatus is the install status of the Grok CLI.
 type CLIStatus struct {
 	Installed bool    `json:"installed"`
 	Version   *string `json:"version"`
 	Path      *string `json:"path"`
 }
 
-// AuthStatus mirrors GrokAuthStatus.
+// AuthStatus is the Grok login state.
 type AuthStatus struct {
 	Authenticated bool    `json:"authenticated"`
 	Error         *string `json:"error"`
@@ -157,7 +154,7 @@ func grokPackage(version string) string {
 	}
 }
 
-// semverParts mirrors Rust semver_parts: the numeric parts before any
+// semverParts returns the numeric parts before any
 // pre-release or build suffix, 0 for a part that is not a number.
 func semverParts(version string) []uint64 {
 	core, _, _ := strings.Cut(version, "-")
@@ -391,7 +388,7 @@ func (s *acpSession) awaitResponse(id int64) (msg any, ok, timedOut bool) {
 	}
 }
 
-// intField reads an integer field like serde's Value::as_i64.
+// intField reads an integer field; any other type is absent.
 func intField(v any, key string) (int64, bool) {
 	raw, ok := lookup(v, key)
 	if !ok {
@@ -462,7 +459,8 @@ func checkAuthViaACP(binary string) AuthStatus {
 	return AuthStatus{Authenticated: true}
 }
 
-// CheckInstalled mirrors check_grok_cli_installed.
+// CheckInstalled reports whether the resolved Grok binary exists, and its
+// version.
 func CheckInstalled(rt *core.Runtime) CLIStatus {
 	binary := ResolveBinary(rt)
 	if !BinaryExists(binary) {
@@ -492,7 +490,7 @@ func detectInPath(rt *core.Runtime) pathDetection {
 	return d
 }
 
-// CheckAuth mirrors check_grok_cli_auth.
+// CheckAuth reports whether Grok is logged in.
 func CheckAuth(rt *core.Runtime) AuthStatus {
 	binary := ResolveBinary(rt)
 	if !BinaryExists(binary) {

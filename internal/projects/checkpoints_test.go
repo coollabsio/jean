@@ -335,7 +335,7 @@ func TestValidatedRestorePathRejectsSymlinkOutsideWorktree(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 	if got, err := ckptValidatedRestorePath(f.repo, "a/./b"); err != nil || !strings.HasSuffix(got, filepath.Join("a", "b")) {
-		t.Fatalf("interior . is allowed like Rust's Path::components: %q %v", got, err)
+		t.Fatalf("interior . is allowed: %q %v", got, err)
 	}
 }
 

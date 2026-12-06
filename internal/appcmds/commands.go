@@ -13,7 +13,7 @@ func init() {
 	core.CommandRequired("greet", []string{"name"}, func(_ context.Context, _ *core.Runtime, a struct {
 		Name string `json:"name"`
 	}) (string, error) {
-		return fmt.Sprintf("Hello, %s! You've been greeted from Rust!", a.Name), nil
+		return fmt.Sprintf("Hello, %s! You've been greeted from Go!", a.Name), nil
 	})
 	core.CommandRequired("get_app_data_dir", nil, func(_ context.Context, rt *core.Runtime, _ struct{}) (string, error) {
 		return rt.DataDir, nil
@@ -78,7 +78,7 @@ func saveEmergencyDataCmd(_ context.Context, rt *core.Runtime, a struct {
 	Filename string          `json:"filename"`
 	Data     json.RawMessage `json:"data"`
 }) (any, error) {
-	// data may be JSON null (Rust decodes it as Value::Null), but not absent.
+	// data may be JSON null, but not absent.
 	if a.Data == nil {
 		return nil, fmt.Errorf("Missing field: data")
 	}

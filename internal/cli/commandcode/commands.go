@@ -16,9 +16,8 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Port of jean-core/src/commandcode_cli/commands.rs: status, auth, models,
-// and npm install commands. Release lookup is in versions.go, model list
-// parsing in models.go.
+// Command Code status, auth, models, and npm install commands. Release lookup
+// is in versions.go, model list parsing in models.go.
 
 const (
 	authCheckTimeout = 5 * time.Second
@@ -105,7 +104,7 @@ func noArgs(name string, fn func(context.Context, *core.Runtime) (any, error)) {
 	})
 }
 
-// requiredString mirrors dispatch.rs from_field::<String>.
+// requiredString reads the required string argument key.
 func requiredString(raw json.RawMessage, key string) (string, error) {
 	var args map[string]json.RawMessage
 	_ = json.Unmarshal(raw, &args)
@@ -123,8 +122,8 @@ func requiredString(raw json.RawMessage, key string) (string, error) {
 	return s, nil
 }
 
-// optionalString mirrors dispatch.rs from_field_opt::<String>; absent and
-// null both give "".
+// optionalString reads the optional string argument key; absent and null
+// both give "".
 func optionalString(raw json.RawMessage, key string) (string, error) {
 	var args map[string]json.RawMessage
 	_ = json.Unmarshal(raw, &args)
@@ -219,8 +218,7 @@ func looksAuthenticated(output string) bool {
 		(strings.Contains(lower, "user") && strings.Contains(lower, "@"))
 }
 
-// lookup returns the value of the first key present in v, like a chain of
-// serde_json get().or_else(get()).
+// lookup returns the value of the first key present in v.
 func lookup(v any, keys ...string) (any, bool) {
 	obj, ok := v.(map[string]any)
 	if !ok {
@@ -329,7 +327,7 @@ func commandcodePackage(version string) string {
 }
 
 // install runs `npm install --prefix <app data>/commandcode-cli
-// command-code@<version>` and verifies the shim. Mirrors install_commandcode_cli.
+// command-code@<version>` and verifies the shim.
 func install(rt *core.Runtime, version string) error {
 	npmPath, err := appcmds.RequireNPM("Command Code CLI")
 	if err != nil {

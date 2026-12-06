@@ -68,7 +68,7 @@ func (t *lockedText) String() string {
 }
 
 // grokConn is one live `grok agent stdio` child. mu is held for a whole
-// turn. Rust: GrokAcpConnection.
+// turn.
 type grokConn struct {
 	mu      sync.Mutex
 	cmd     *exec.Cmd
@@ -87,7 +87,7 @@ type grokConn struct {
 	lastUsed   time.Time
 }
 
-// kill is kill_grok_acp_connection.
+// kill releases the connection's terminals and kills Grok.
 func (c *grokConn) kill() {
 	c.client.releaseTerminals()
 	if c.cmd.Process != nil {
@@ -137,7 +137,7 @@ type connOptions struct {
 }
 
 // spawnConn starts Grok and opens its ACP session. The steer handle is
-// published once the session is ready. Rust: spawn_grok_acp_connection.
+// published once the session is ready.
 func spawnConn(o connOptions) (*grokConn, error) {
 	cmd := platform.CLICommand(o.cliPath, o.workingDir, o.args...)
 	cmd.Dir = o.workingDir
@@ -175,7 +175,7 @@ func spawnConn(o connOptions) (*grokConn, error) {
 }
 
 // getOrSpawnConn reuses the session's live connection when its args and MCP
-// servers match, else replaces it. Rust: get_or_spawn_grok_acp_connection.
+// servers match, else replaces it.
 func getOrSpawnConn(o connOptions) (*grokConn, error) {
 	// The MCP set is part of the key so toggling a server restarts ACP.
 	effective := append(slices.Clone(o.args), "__jean_mcp__="+jsonText(nonNilServers(o.mcpServers)))
@@ -224,7 +224,7 @@ func dropConn(sessionID string, conn *grokConn) {
 }
 
 // scheduleIdleCleanup kills the connection once it sat unused for
-// connIdleTimeout. Rust: schedule_grok_acp_idle_cleanup.
+// connIdleTimeout.
 func scheduleIdleCleanup(sessionID string, conn *grokConn) {
 	time.AfterFunc(connIdleTimeout, func() {
 		conn.mu.Lock()
@@ -249,8 +249,8 @@ func scheduleIdleCleanup(sessionID string, conn *grokConn) {
 	})
 }
 
-// executeAttached runs the turn over the session's in-process connection.
-// Rust: the cfg(not(unix)) half of execute_grok.
+// executeAttached runs the turn over the session's in-process connection
+// (Windows).
 func executeAttached(rt *core.Runtime, t turn) (*grokResponse, int, error) {
 	conn, err := getOrSpawnConn(connOptions{
 		cliPath: t.cliPath, sessionID: t.SessionID, worktreeID: t.WorktreeID, workingDir: t.WorkingDir,
@@ -341,7 +341,7 @@ func emitPlanTool(events *grokEvents, response *grokResponse, planID string) {
 }
 
 // sendPrompt sends one prompt and streams Grok's updates as chat events
-// until Grok answers it. Rust: send_grok_acp_prompt.
+// until Grok answers it.
 func sendPrompt(rt *core.Runtime, conn *grokConn, events *grokEvents, t turn, isRunning func() bool) (*grokResponse, error) {
 	prompt, err := buildACPPrompt(t.prepared)
 	if err != nil {

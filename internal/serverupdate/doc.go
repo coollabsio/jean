@@ -1,6 +1,6 @@
-// Package serverupdate ports jean-core/src/server_update: user-triggered host
-// self-update for Web Access clients (check_server_update,
-// apply_server_update). See docs/go-rewrite/PLAN.md.
+// Package serverupdate is user-triggered host self-update for Web Access
+// clients (check_server_update, apply_server_update). See
+// docs/developer/architecture-guide.md (Go Backend).
 //
 // Two host channels:
 //   - Server (JEAN_HEADLESS=1): fetch server-latest.json, download the arch

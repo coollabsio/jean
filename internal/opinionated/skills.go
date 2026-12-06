@@ -26,7 +26,8 @@ type backend struct {
 	resolve   func(*core.Runtime) string
 }
 
-// installableBackends is Rust installable_jean_backends, in status order.
+// installableBackends are the backends Jean installs skills for, in status
+// order.
 var installableBackends = []backend{
 	{"claude", "Claude", claude.ResolveBinary},
 	{"codex", "Codex", codex.ResolveBinary},
@@ -366,7 +367,7 @@ func copyDirReplace(source, target string) error {
 }
 
 // copyDirRecursive copies source into target, following symlinks and keeping
-// file permissions (like std::fs::copy).
+// file permissions.
 func copyDirRecursive(source, target string) error {
 	if err := os.MkdirAll(target, 0o777); err != nil {
 		return fmt.Errorf("Failed to create dir %q: %v", target, err)
@@ -417,8 +418,7 @@ func copyFile(src, dst string) error {
 // --- Startup maintenance ---
 
 // CleanupDisallowedSkillsOnStartup removes the Superpowers git-worktree skill
-// everywhere Jean or a backend could load it. Mirrors
-// cleanup_disallowed_opinionated_skills_on_startup.
+// everywhere Jean or a backend could load it.
 func CleanupDisallowedSkillsOnStartup() (int, error) {
 	home, err := homeDir()
 	if err != nil {
@@ -436,7 +436,7 @@ func cleanupDisallowedSkillsInHome(home string) (int, error) {
 // SyncNativeBackendSkillsOnStartup copies skills present under
 // ~/.jean/skills/<backend> into the backend's native skill dir when they are
 // missing there (notably Grok, ~/.grok/skills). Existing native skills are
-// never overwritten. Mirrors sync_native_backend_skills_on_startup.
+// never overwritten.
 func SyncNativeBackendSkillsOnStartup() (int, error) {
 	home, err := homeDir()
 	if err != nil {

@@ -10,8 +10,8 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// PR status for background polling (Rust projects/pr_status.rs). The enums
-// serialize as snake_case strings.
+// PR status for background polling. The enums serialize as snake_case
+// strings.
 
 type (
 	PRState         string

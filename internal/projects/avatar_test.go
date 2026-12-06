@@ -74,6 +74,6 @@ func TestSetAndRemoveProjectAvatar(t *testing.T) {
 		t.Fatal("avatar not removed")
 	}
 	if ev := h.takeEvents(); len(ev) != 0 {
-		t.Fatalf("Rust remove_project_avatar emits nothing: %v", ev)
+		t.Fatalf("remove_project_avatar must emit nothing: %v", ev)
 	}
 }

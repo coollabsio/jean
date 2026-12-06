@@ -261,7 +261,7 @@ func previousGlobalSystemPrompt() string {
 			"- One task per subagent for focused execution\n\n### 4. Self-Improvement Loop", 1)
 }
 
-func TestLegacyVariantsAreTheShapesRustDescribes(t *testing.T) {
+func TestLegacyVariantShapes(t *testing.T) {
 	if s := globalPromptWithoutSecurity(); strings.Contains(s, "## Security") ||
 		!strings.Contains(s, "Avoid introducing bugs.\n\n## Commits and Pull Requests") {
 		t.Error("without-security variant has the wrong shape")

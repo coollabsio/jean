@@ -36,7 +36,7 @@ type pathArgs struct {
 	Path string `json:"path"`
 }
 
-// dataSubdir returns <app data>/<name>, creating it like the Rust get_*_dir helpers.
+// dataSubdir returns <app data>/<name>, creating it when missing.
 func dataSubdir(rt *core.Runtime, name, label string) (string, error) {
 	dir := filepath.Join(rt.DataDir, name)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -58,9 +58,9 @@ func SavedContextsDir(rt *core.Runtime) (string, error) {
 
 func isSeparator(r rune) bool { return r < 128 && os.IsPathSeparator(uint8(r)) }
 
-// rustFileName is Rust's Path::file_name: the last normal component, or
-// false when the path is empty, a root, or ends in "..".
-func rustFileName(path string) (string, bool) {
+// pathFileName returns the last normal component, or false when the path
+// is empty, a root, or ends in "..". "." components are skipped.
+func pathFileName(path string) (string, bool) {
 	var last string
 	for _, c := range strings.FieldsFunc(path, isSeparator) {
 		if c != "." {
@@ -73,9 +73,10 @@ func rustFileName(path string) (string, bool) {
 	return last, true
 }
 
-// rustExtension is Rust's Path::extension: empty for dotfiles like ".md".
-func rustExtension(path string) string {
-	name, ok := rustFileName(path)
+// pathExtension is the text after the last '.' of the file name: empty for
+// dotfiles like ".md" and names without a dot.
+func pathExtension(path string) string {
+	name, ok := pathFileName(path)
 	if !ok {
 		return ""
 	}
@@ -86,9 +87,9 @@ func rustExtension(path string) string {
 	return name[i+1:]
 }
 
-// rustJoin is Rust's Path::join: an absolute path replaces the base, and
+// joinPath joins path to base: an absolute path replaces the base, and
 // ".." stays in the path for the OS to resolve (no lexical cleaning).
-func rustJoin(base, path string) string {
+func joinPath(base, path string) string {
 	if filepath.IsAbs(path) {
 		return path
 	}
@@ -98,8 +99,8 @@ func rustJoin(base, path string) string {
 	return base + string(os.PathSeparator) + path
 }
 
-// canonicalize is Rust's fs::canonicalize: absolute, every symlink resolved,
-// and an error when the path does not exist.
+// canonicalize returns the absolute path with every symlink resolved, and
+// an error when the path does not exist.
 func canonicalize(path string) (string, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -108,8 +109,8 @@ func canonicalize(path string) (string, error) {
 	return filepath.EvalSymlinks(abs)
 }
 
-// startsWith is Rust's Path::starts_with for canonical paths: it compares
-// whole components, so /a/bc does not start with /a/b.
+// startsWith reports whether canonical path is base or inside it. It
+// compares whole components, so /a/bc does not start with /a/b.
 func startsWith(path, base string) bool {
 	if path == base {
 		return true
@@ -120,7 +121,7 @@ func startsWith(path, base string) bool {
 	return strings.HasPrefix(path, base)
 }
 
-// removeFile is Rust's fs::remove_file: unlike os.Remove it never removes a
+// removeFile removes a file. Unlike os.Remove it never removes a
 // directory, even an empty one.
 func removeFile(path string) error {
 	if info, err := os.Lstat(path); err == nil && info.IsDir() {

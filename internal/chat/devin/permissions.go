@@ -14,8 +14,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// ACP permission requests use the Codex command-approval UI. Rust:
-// devin_permissions.rs. Protocol:
+// ACP permission requests use the Codex command-approval UI. Protocol:
 // https://agentclientprotocol.com/protocol/v1/tool-calls
 
 // Approval ids live apart from Codex ids and inside JavaScript's safe

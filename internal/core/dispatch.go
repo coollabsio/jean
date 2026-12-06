@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -19,6 +20,9 @@ var (
 	registryMu sync.RWMutex
 	registry   = map[string]Handler{}
 	localOnly  = map[string]bool{}
+	// argTypes holds the argument type of commands added with Command or
+	// CommandRequired. Register handlers read raw JSON and have no entry.
+	argTypes = map[string]reflect.Type{}
 )
 
 // Register adds a command. Modules call it from init(). It panics on a
@@ -34,7 +38,7 @@ func Register(name string, h Handler) {
 
 // RegisterLocal adds a command that only the desktop window may call (file
 // reads, dialogs, clipboard, window control). Over WebSocket it does not
-// exist: Dispatch answers "Unknown command", as Rust did for Tauri-only commands.
+// exist: Dispatch answers "Unknown command".
 func RegisterLocal(name string, h Handler) {
 	Register(name, h)
 	registryMu.Lock()
@@ -53,6 +57,7 @@ func CommandLocal[A, R any](name string, fn func(ctx context.Context, rt *Runtim
 // Command registers a typed handler. A is decoded from the arguments object
 // (declare its fields with camelCase json tags); use struct{} for no arguments.
 func Command[A, R any](name string, fn func(ctx context.Context, rt *Runtime, args A) (R, error)) {
+	recordArgType[A](name)
 	Register(name, func(ctx context.Context, rt *Runtime, raw json.RawMessage) (any, error) {
 		var args A
 		if len(raw) > 0 && string(raw) != "null" {
@@ -65,9 +70,10 @@ func Command[A, R any](name string, fn func(ctx context.Context, rt *Runtime, ar
 }
 
 // CommandRequired is Command with required arguments: one listed in required
-// (snake_case) that is absent or null fails with Rust's
-// "Missing field: <name>" error before decoding.
+// (snake_case) that is absent or null fails with "Missing field: <name>"
+// before decoding.
 func CommandRequired[A, R any](name string, required []string, fn func(ctx context.Context, rt *Runtime, args A) (R, error)) {
+	recordArgType[A](name)
 	Register(name, func(ctx context.Context, rt *Runtime, raw json.RawMessage) (any, error) {
 		var present map[string]json.RawMessage
 		if len(raw) > 0 {
@@ -100,8 +106,69 @@ func Commands() []string {
 	return names
 }
 
-// Dispatch runs a command by name. The error text for an unknown command
-// matches the Rust dispatcher, because the frontend checks for it.
+func recordArgType[A any](name string) {
+	registryMu.Lock()
+	argTypes[name] = reflect.TypeFor[A]()
+	registryMu.Unlock()
+}
+
+// CommandSpec describes a registered command for tooling and tests.
+type CommandSpec struct {
+	// Local marks a desktop-only command (RegisterLocal, CommandLocal).
+	Local bool `json:"local,omitempty"`
+	// Args lists the JSON keys of the typed argument struct, sorted. It is
+	// nil for a command added with Register, whose handler reads raw JSON.
+	Args []string `json:"args"`
+}
+
+// CommandSpecs describes every registered command by name.
+func CommandSpecs() map[string]CommandSpec {
+	registryMu.RLock()
+	defer registryMu.RUnlock()
+	specs := make(map[string]CommandSpec, len(registry))
+	for name := range registry {
+		spec := CommandSpec{Local: localOnly[name]}
+		if t, ok := argTypes[name]; ok {
+			spec.Args = jsonKeys(t)
+		}
+		specs[name] = spec
+	}
+	return specs
+}
+
+// jsonKeys returns the top-level object keys encoding/json decodes into t,
+// sorted. A type that is not a struct decodes any key and yields nil.
+func jsonKeys(t reflect.Type) []string {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t.Kind() != reflect.Struct {
+		return nil
+	}
+	keys := []string{}
+	for _, f := range reflect.VisibleFields(t) {
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if !f.IsExported() || name == "-" || (f.Anonymous && name == "" && isStruct(f.Type)) {
+			continue
+		}
+		if name == "" {
+			name = f.Name
+		}
+		keys = append(keys, name)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func isStruct(t reflect.Type) bool {
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	return t.Kind() == reflect.Struct
+}
+
+// Dispatch runs a command by name. The frontend checks the error text for an
+// unknown command, so keep it unchanged.
 func Dispatch(ctx context.Context, rt *Runtime, name string, args json.RawMessage) (json.RawMessage, error) {
 	registryMu.RLock()
 	h, ok := registry[name]
@@ -131,7 +198,7 @@ func Dispatch(ctx context.Context, rt *Runtime, name string, args json.RawMessag
 	return data, nil
 }
 
-// marshalResult encodes like serde_json: no HTML escaping of <, > and &.
+// marshalResult encodes JSON without HTML escaping of <, > and &.
 func marshalResult(v any) (json.RawMessage, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -153,7 +220,7 @@ func runHandler(ctx context.Context, rt *Runtime, h Handler, args json.RawMessag
 }
 
 // camelizeKeys rewrites top-level snake_case keys to camelCase. When both
-// forms are present the camelCase value wins, as Rust's field() helper did.
+// forms are present the camelCase value wins.
 func camelizeKeys(raw json.RawMessage) (json.RawMessage, error) {
 	if len(raw) == 0 || raw[0] != '{' {
 		return raw, nil

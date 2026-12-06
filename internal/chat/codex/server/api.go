@@ -1,5 +1,5 @@
 // Package server manages the shared `codex app-server` process and its
-// JSON-RPC 2.0 connection. Rust: chat/codex_server.rs.
+// JSON-RPC 2.0 connection.
 //
 // The exported functions are the API the rest of the Codex backend uses.
 //
@@ -27,7 +27,7 @@ const (
 	ServerDied
 )
 
-// Event is one message routed to a session. Rust: ServerEvent.
+// Event is one message routed to a session.
 type Event struct {
 	Kind     EventKind
 	ID       uint64 // ServerRequest
@@ -36,16 +36,13 @@ type Event struct {
 	Snapshot any    // Reconnected
 }
 
-// ErrTimeout is returned by Mailbox.RecvTimeout when no event arrived in time
-// (Rust RecvTimeoutError::Timeout).
+// ErrTimeout is returned by Mailbox.RecvTimeout when no event arrived in time.
 var ErrTimeout = errors.New("codex event receive timed out")
 
-// ErrClosed is returned once the mailbox is closed and drained (Rust
-// RecvTimeoutError::Disconnected / RecvError: every sender dropped).
+// ErrClosed is returned once the mailbox is closed and drained.
 var ErrClosed = errors.New("codex event channel disconnected")
 
-// SessionContext is registered for a thread while a turn is active. Rust:
-// SessionContext (event_tx is the mailbox).
+// SessionContext is registered for a thread while a turn is active.
 type SessionContext struct {
 	SessionID  string
 	WorktreeID string

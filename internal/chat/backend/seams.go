@@ -11,10 +11,10 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// Seams between the orchestrator slices. In Rust, commands.rs, naming.rs,
-// delegation.rs and wakeup.rs call each other freely, and backends call up
-// into commands.rs. In Go each slice is its own package, so the calls that
-// would form a cycle go through these seams. The owning package installs
+// Seams between the orchestrator slices. Sending, naming, delegation and
+// wakeups call each other, and backends call up into sending. Each slice is
+// its own package, so the calls that would form a cycle go through these
+// seams. The owning package installs
 // each one from init(); everyone else calls through them. See doc.go for the
 // owners.
 
@@ -25,20 +25,20 @@ type Queue interface {
 	// turn, in the background. Backends call it once their turn can take
 	// steering: Codex on turn/started, OpenCode once its session id is
 	// known, Grok when its turn starts. worktreePath is "" when the backend
-	// does not know it. Rust: trigger_{codex,opencode,grok}_queue_steer.
+	// does not know it.
 	TriggerQueueSteer(rt *core.Runtime, b model.Backend, worktreeID, worktreePath, sessionID string)
 	// ScheduleWakeup persists a wakeup from a ScheduleWakeup tool call
-	// (Claude). Rust: wakeup::schedule_from_tool_input.
+	// (Claude).
 	ScheduleWakeup(rt *core.Runtime, sessionID, worktreeID, toolCallID string, input json.RawMessage) error
 	// DrainQueue sends the session's next queued prompt when the session is
-	// idle, in the background. Rust: trigger_backend_queue_drain.
+	// idle, in the background.
 	DrainQueue(rt *core.Runtime, worktreeID, worktreePath, sessionID string)
 	// ReportRunEnd records that a run of sessionID ended (errMsg nil on
-	// success) on its armed delegation link. Rust: delegation::report_run_end.
+	// success) on its armed delegation link.
 	ReportRunEnd(rt *core.Runtime, sessionID string, errMsg *string)
 }
 
-// SendRequest is send_chat_message's arguments. nil pointers are Rust's None.
+// SendRequest is send_chat_message's arguments. nil pointers mean unset.
 type SendRequest struct {
 	SessionID               string
 	WorktreeID              string
@@ -56,14 +56,13 @@ type SendRequest struct {
 	CustomProfileName       *string
 	Backend                 *string
 	IncludeRecap            *bool
-	// FromQueueDrain runs send_chat_message_inner: the turn only. The queue
-	// drain reports the run end and starts the next drain itself. Every
-	// other caller leaves it false (send_chat_message_checked).
+	// FromQueueDrain runs the turn only. The queue drain reports the run end
+	// and starts the next drain itself. Every other caller leaves it false.
 	FromQueueDrain bool
 }
 
 // SendError is a failed send. The queue drain branches on Busy; UserTurn says
-// what happened to the prompt. Rust: commands::SendError.
+// what happened to the prompt.
 type SendError struct {
 	Message  string
 	UserTurn model.UserTurnOutcome
@@ -77,7 +76,7 @@ func (e *SendError) Error() string { return e.Message }
 type SendFunc func(ctx context.Context, rt *core.Runtime, req SendRequest) (model.ChatMessage, error)
 
 // NamingRequest asks for a session and/or branch name from the first
-// message. Rust: naming::NamingRequest.
+// message.
 type NamingRequest struct {
 	SessionID           string
 	WorktreeID          string
@@ -140,8 +139,8 @@ func Send(ctx context.Context, rt *core.Runtime, req SendRequest) (model.ChatMes
 	return fn(ctx, rt, req)
 }
 
-// SetNamer installs naming::spawn_naming_task. internal/chat/naming calls it
-// from init().
+// SetNamer installs the function that starts a naming task.
+// internal/chat/naming calls it from init().
 func SetNamer(fn func(rt *core.Runtime, req NamingRequest)) {
 	seamsMu.Lock()
 	namer = fn

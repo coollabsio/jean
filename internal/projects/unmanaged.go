@@ -13,8 +13,7 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Ports of jean-core/src/projects/unmanaged_worktrees.rs and the
-// list_unmanaged_worktrees / import_worktree commands: git worktrees that
+// The list_unmanaged_worktrees / import_worktree commands: git worktrees that
 // exist on disk but that Jean does not track.
 
 func init() {

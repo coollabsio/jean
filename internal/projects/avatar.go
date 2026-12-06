@@ -12,8 +12,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// "Avatar Management" dispatch arms, with the bodies from
-// jean-core/src/projects/commands.rs. Avatars live in <data>/avatars and
+// Avatar commands. Avatars live in <data>/avatars and
 // projects store the path relative to the data dir ("avatars/<file>").
 
 func init() {
@@ -50,8 +49,8 @@ func isProjectAvatarFile(fileName, projectID string) bool {
 	return i >= 0 && avatarIsUUID(suffix[:i])
 }
 
-// avatarIsUUID accepts the forms uuid::Uuid::parse_str does: hyphenated,
-// simple (32 hex digits), braced, and urn:uuid:.
+// avatarIsUUID accepts the UUID forms hyphenated, simple (32 hex digits),
+// braced, and urn:uuid:.
 func avatarIsUUID(s string) bool {
 	if rest, ok := strings.CutPrefix(s, "urn:uuid:"); ok {
 		s = rest
@@ -151,7 +150,7 @@ func removeProjectAvatar(_ context.Context, rt *core.Runtime, a projectIDArgs) (
 		return nil, errProjectNotFound(a.ProjectID)
 	}
 	if project.AvatarPath != nil {
-		_ = os.Remove(rustJoin(rt.DataDir, *project.AvatarPath))
+		_ = os.Remove(joinPath(rt.DataDir, *project.AvatarPath))
 	}
 	project.AvatarPath = nil
 	project.DefaultAvatarPath = nil

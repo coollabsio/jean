@@ -18,8 +18,7 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Session and branch naming from a session's first message. Rust:
-// chat/naming.rs.
+// Session and branch naming from a session's first message.
 
 func init() {
 	backend.SetNamer(SpawnNaming)
@@ -40,7 +39,7 @@ type BranchNameResult struct {
 	NewBranch  string `json:"new_branch"`
 }
 
-// NamingStage is where naming failed (serde snake_case).
+// NamingStage is where naming failed (snake_case).
 type NamingStage string
 
 const (
@@ -62,7 +61,7 @@ type NamingError struct {
 	Stage      NamingStage `json:"stage"`
 }
 
-// namingOutput is the model's reply. Rust: NamingOutput.
+// namingOutput is the model's reply.
 type namingOutput struct {
 	SessionName *string `json:"session_name"`
 	BranchName  *string `json:"branch_name"`
@@ -71,7 +70,7 @@ type namingOutput struct {
 // SpawnNaming emits session-naming-started (session naming only) and runs
 // the naming in the background. Results arrive as session-renamed,
 // session-naming-failed, branch-renamed, branch-naming-failed and
-// naming-failed events. Rust: spawn_naming_task.
+// naming-failed events.
 func SpawnNaming(rt *core.Runtime, req backend.NamingRequest) {
 	if req.GenerateSessionName {
 		_ = rt.Emit("session-naming-started", map[string]string{
@@ -82,8 +81,7 @@ func SpawnNaming(rt *core.Runtime, req backend.NamingRequest) {
 	go executeNaming(context.Background(), rt, req)
 }
 
-// executeNaming generates the names and applies each one. Rust:
-// execute_naming.
+// executeNaming generates the names and applies each one.
 func executeNaming(ctx context.Context, rt *core.Runtime, req backend.NamingRequest) {
 	if !req.GenerateSessionName && !req.GenerateBranchName {
 		return
@@ -252,7 +250,6 @@ var namingPlans = map[model.Backend]namingPlan{
 }
 
 // generateNames builds the prompt and runs it on the magic-prompt backend.
-// Rust: generate_names and its generate_names_* arms.
 func generateNames(ctx context.Context, rt *core.Runtime, req backend.NamingRequest) (namingOutput, error) {
 	att := detectAttachments(req.FirstMessage)
 	prompt := att.prefix() + basePrompt(req)
@@ -342,8 +339,7 @@ func basePrompt(req backend.NamingRequest) string {
 }
 
 // fillNamingTemplate replaces {message} first and {existing_names} second,
-// as Rust's chained replace does (a message containing "{existing_names}"
-// gets the list too).
+// so a message containing "{existing_names}" gets the list too.
 func fillNamingTemplate(template, message, existing string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(template, "{message}", message), "{existing_names}", existing)
 }
@@ -375,8 +371,7 @@ func (a attachments) prefix() string {
 	return b.String()
 }
 
-// addDirs are the directories Claude may read for the attachments (Rust's
-// release build; debug builds added the whole data dir).
+// addDirs are the directories Claude may read for the attachments.
 func (a attachments) addDirs(dataDir, worktreePath string) []string {
 	var dirs []string
 	if a.images {
@@ -394,8 +389,8 @@ func (a attachments) addDirs(dataDir, worktreePath string) []string {
 // --- Reply parsing ---
 
 // parseDirectNaming reads a reply that should be the JSON object itself
-// (Codex, Cursor, Muse). Rust parsed the backend's string directly; the Go
-// one-shot contract returns raw text, so the object is located first.
+// (Codex, Cursor, Muse). The one-shot contract returns raw text, so the
+// object is located first.
 func parseDirectNaming(label string, withRaw bool) func(string) (namingOutput, error) {
 	return func(text string) (namingOutput, error) {
 		raw, err := backend.ExtractJSONObject(text, label+" naming")
@@ -440,8 +435,8 @@ func parseFencedNaming(what string) func(string) (namingOutput, error) {
 	}
 }
 
-// decodeNaming parses the reply object. Like serde, it rejects anything but
-// an object (Go would accept null).
+// decodeNaming parses the reply object. It rejects anything but an object
+// (json.Unmarshal alone would accept null).
 func decodeNaming(raw, what string, withRaw bool) (namingOutput, error) {
 	var out namingOutput
 	err := json.Unmarshal([]byte(raw), &out)
@@ -457,7 +452,7 @@ func decodeNaming(raw, what string, withRaw bool) (namingOutput, error) {
 	return out, nil
 }
 
-// stripCodeFence ports Rust's chain exactly: without a closing fence it
+// stripCodeFence strips a ```json or ``` fence: without a closing fence it
 // returns the original text, opening fence included.
 func stripCodeFence(text string) string {
 	trimmed := strings.TrimSpace(text)
@@ -475,7 +470,7 @@ func stripCodeFence(text string) string {
 }
 
 // extractJSONObject returns the first balanced {...} span of text. Braces
-// inside strings count. Rust: naming::extract_json_object.
+// inside strings count.
 func extractJSONObject(text string) (string, bool) {
 	start := strings.IndexByte(text, '{')
 	if start < 0 {
@@ -506,7 +501,7 @@ func validateSessionName(name string) (string, error) {
 		return "", errors.New("CLI returned error message instead of session name")
 	}
 	kept := strings.Map(func(r rune) rune {
-		if isRustAlphanumeric(r) || unicode.IsSpace(r) {
+		if isAlphanumericChar(r) || unicode.IsSpace(r) {
 			return r
 		}
 		return -1
@@ -541,7 +536,7 @@ func validateBranchName(name string) (string, error) {
 		}
 	}
 	kept := strings.Map(func(r rune) rune {
-		if isRustAlphanumeric(r) || r == '-' {
+		if isAlphanumericChar(r) || r == '-' {
 			return r
 		}
 		return -1
@@ -562,7 +557,8 @@ func validateBranchName(name string) (string, error) {
 
 func utf8RuneStart(b byte) bool { return b&0xC0 != 0x80 }
 
-// isRustAlphanumeric is Rust's char::is_alphanumeric: Alphabetic or Numeric.
-func isRustAlphanumeric(r rune) bool {
+// isAlphanumericChar reports whether r is a letter, a number, or another
+// alphabetic character (Unicode Alphabetic or Numeric).
+func isAlphanumericChar(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.Is(unicode.Other_Alphabetic, r)
 }

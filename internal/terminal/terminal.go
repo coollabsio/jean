@@ -45,7 +45,7 @@ type ptyProcess interface {
 	Pid() int
 	// Wait blocks until the process exits. It is called once per terminal.
 	Wait() exitStatus
-	// Kill ends the root process (portable_pty Child::kill).
+	// Kill ends the root process.
 	Kill()
 	// Close releases the PTY; a blocked Read then returns.
 	Close() error
@@ -72,7 +72,7 @@ type session struct {
 	writeMu      sync.Mutex
 	worktreePath string
 	command      *string
-	commandArgs  []string // nil is Rust's None
+	commandArgs  []string // nil when no args were given
 	sessionID    *string
 	exited       chan struct{} // closed once status is set
 	status       exitStatus
@@ -99,8 +99,7 @@ func unregister(id string) *session {
 
 func hasTerminal(id string) bool { return lookup(id) != nil }
 
-// activeTerminalIDs lists live terminals, sorted (Rust's order was a
-// HashMap's).
+// activeTerminalIDs lists live terminals, sorted.
 func activeTerminalIDs() []string {
 	registry.Lock()
 	ids := make([]string, 0, len(registry.m))
@@ -147,7 +146,7 @@ func startTerminalCmd(_ context.Context, rt *core.Runtime, a startTerminalArgs) 
 	return nil, startTerminal(rt, a)
 }
 
-// startTerminal is commands.rs start_terminal: a backend CLI with a session
+// startTerminal starts a terminal. A backend CLI with a session
 // gets lifecycle hooks (and Codex the Jean MCP session override) before the
 // PTY spawns.
 func startTerminal(rt *core.Runtime, a startTerminalArgs) error {
@@ -156,7 +155,7 @@ func startTerminal(rt *core.Runtime, a startTerminalArgs) error {
 	}
 	args, signalPath, reportsPromptSubmit := a.CommandArgs, "", false
 	if a.Command != nil && a.SessionID != nil {
-		// args stays nil (Rust's None) unless the caller passed args or Jean
+		// args stays nil unless the caller passed args or Jean
 		// prepended some.
 		command, sessionID := *a.Command, *a.SessionID
 		args, signalPath = injectLifecycleHook(rt, a.TerminalID, command, a.CommandArgs)

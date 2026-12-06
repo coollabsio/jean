@@ -63,7 +63,7 @@ func saveIndexLocked(rt *core.Runtime, index *model.WorktreeIndex) error {
 }
 
 // SaveEmptyIndex writes an index with no session and branch naming done, for
-// worktrees created programmatically. Rust: save_empty_index.
+// worktrees created programmatically.
 func SaveEmptyIndex(rt *core.Runtime, worktreeID string) error {
 	lock := indexLock(worktreeID)
 	lock.Lock()
@@ -73,7 +73,7 @@ func SaveEmptyIndex(rt *core.Runtime, worktreeID string) error {
 }
 
 // LoadIndex reads a worktree index and writes the default one when the file
-// is missing. Rust: load_index.
+// is missing.
 func LoadIndex(rt *core.Runtime, worktreeID string) (model.WorktreeIndex, error) {
 	lock := indexLock(worktreeID)
 	lock.Lock()
@@ -95,7 +95,7 @@ func LoadIndex(rt *core.Runtime, worktreeID string) (model.WorktreeIndex, error)
 }
 
 // WithIndexMut loads, changes, and saves a worktree index under its lock. An
-// error from f skips the save. Rust: with_index_mut.
+// error from f skips the save.
 func WithIndexMut(rt *core.Runtime, worktreeID string, f func(*model.WorktreeIndex) error) error {
 	lock := indexLock(worktreeID)
 	lock.Lock()
@@ -112,7 +112,6 @@ func WithIndexMut(rt *core.Runtime, worktreeID string, f func(*model.WorktreeInd
 
 // UpdateSessionIndexUnreadSummary copies the metadata's unread summary into
 // its existing index entry. A session missing from the index is left alone.
-// Rust: update_session_index_unread_summary.
 func UpdateSessionIndexUnreadSummary(rt *core.Runtime, metadata *model.SessionMetadata) error {
 	summary := metadata.ToUnreadSummary()
 	lock := indexLock(metadata.WorktreeID)
@@ -214,7 +213,7 @@ func saveMetadataFile(rt *core.Runtime, metadata *model.SessionMetadata) error {
 // ScanAllMetadata reads every session's metadata once, records it in the
 // run-state index, and hands it to visit. Each read and its index entry share
 // the session's metadata lock, so a concurrent write cannot leave an older
-// entry behind. An unreadable session is skipped. Rust: scan_all_metadata.
+// entry behind. An unreadable session is skipped.
 func ScanAllMetadata(rt *core.Runtime, visit func(*model.SessionMetadata)) error {
 	index := RunStateIndexFor(rt)
 	ids, err := ListAllSessionIDs(rt)
@@ -244,7 +243,7 @@ func ScanAllMetadata(rt *core.Runtime, visit func(*model.SessionMetadata)) error
 }
 
 // LoadMetadata reads a session's metadata under its lock; nil when the
-// session has none. Rust: load_metadata.
+// session has none.
 func LoadMetadata(rt *core.Runtime, sessionID string) (*model.SessionMetadata, error) {
 	lock := metadataLock(sessionID)
 	lock.Lock()
@@ -256,7 +255,6 @@ func LoadMetadata(rt *core.Runtime, sessionID string) (*model.SessionMetadata, e
 // worktrees, including index-only sessions (no metadata yet, which it
 // creates) and metadata left behind when a base worktree was reopened.
 // Preserved indexes of closed base worktrees never make a session runnable.
-// Rust: load_mcp_session_metadata.
 func LoadMCPSessionMetadata(rt *core.Runtime, sessionID string) (*model.SessionMetadata, error) {
 	metadata, err := LoadMetadata(rt, sessionID)
 	if err != nil {
@@ -334,7 +332,7 @@ func adoptIndexedSession(rt *core.Runtime, worktreeID, sessionID string) (*model
 
 // SaveMetadata writes a whole metadata copy, then syncs the index's unread
 // summary. Prefer WithExistingMetadataMut, which cannot lose a concurrent
-// write. Rust: save_metadata.
+// write.
 func SaveMetadata(rt *core.Runtime, metadata *model.SessionMetadata) error {
 	err := func() error {
 		lock := metadataLock(metadata.ID)
@@ -350,7 +348,7 @@ func SaveMetadata(rt *core.Runtime, metadata *model.SessionMetadata) error {
 
 // WithExistingMetadataMut loads, changes, and saves an existing session's
 // metadata under its lock. It fails with "Session {id} not found" when the
-// session has no metadata. Rust: with_existing_metadata_mut.
+// session has no metadata.
 func WithExistingMetadataMut(rt *core.Runtime, sessionID string, f func(*model.SessionMetadata)) error {
 	var previous model.SessionUnreadSummary
 	var metadata *model.SessionMetadata
@@ -381,8 +379,7 @@ func WithExistingMetadataMut(rt *core.Runtime, sessionID string, f func(*model.S
 }
 
 // WithMetadataMut is WithExistingMetadataMut that creates the metadata when
-// the session has none. An error from f skips the save. Rust:
-// with_metadata_mut.
+// the session has none. An error from f skips the save.
 func WithMetadataMut(rt *core.Runtime, sessionID, worktreeID, sessionName string, order uint32, f func(*model.SessionMetadata) error) error {
 	var previous *model.SessionUnreadSummary
 	var metadata *model.SessionMetadata
@@ -419,7 +416,6 @@ func WithMetadataMut(rt *core.Runtime, sessionID, worktreeID, sessionName string
 }
 
 // ListAllSessionIDs lists the session directories that hold a metadata.json.
-// Rust: list_all_session_ids.
 func ListAllSessionIDs(rt *core.Runtime) ([]string, error) {
 	dir, err := DataDir(rt)
 	if err != nil {

@@ -17,7 +17,7 @@ import (
 func init() {
 	core.CommandRequired("regenerate_session_name", []string{"worktree_id", "worktree_path", "session_id"}, regenerateSessionNameCmd)
 	// source_session_id (alias session_id) and project_name are checked in
-	// the handler, in Rust's order.
+	// the handler.
 	core.CommandRequired("generate_context_from_session", []string{"worktree_path", "worktree_id"}, generateContextCmd)
 	terminal.SetSessionNamer(TriggerTerminalSessionNaming)
 }
@@ -33,8 +33,7 @@ type regenerateArgs struct {
 }
 
 // regenerateSessionNameCmd names the session again from its first user
-// message, in the background. Rust: regenerate_session_name and its
-// dispatch arm (which invalidates "sessions").
+// message, in the background, and invalidates "sessions".
 func regenerateSessionNameCmd(_ context.Context, rt *core.Runtime, a regenerateArgs) (any, error) {
 	messages, err := store.LoadSessionMessages(rt, a.SessionID)
 	if err != nil {
@@ -77,8 +76,7 @@ func regenerateSessionNameCmd(_ context.Context, rt *core.Runtime, a regenerateA
 // TriggerTerminalSessionNaming auto-names a native terminal session from
 // its first prompt: the session name once, and the worktree branch once per
 // worktree, each when its preference allows it. Terminal sessions have no
-// Jean run messages, so the terminal reports the prompt. Rust:
-// trigger_terminal_session_naming.
+// Jean run messages, so the terminal reports the prompt.
 func TriggerTerminalSessionNaming(rt *core.Runtime, sessionID, firstPrompt string) {
 	if strings.TrimSpace(firstPrompt) == "" {
 		return
@@ -156,7 +154,6 @@ func TriggerTerminalSessionNaming(rt *core.Runtime, sessionID, firstPrompt strin
 // shouldAutoNameBranch: only worktrees still on Jean's random placeholder
 // name get a generated branch. Base sessions, PR checkouts and
 // existing-branch worktrees (their branch is their own base) keep theirs.
-// Rust: commands::should_auto_name_branch.
 func shouldAutoNameBranch(wt *projects.Worktree) bool {
 	return wt.SessionType != projects.SessionBase &&
 		wt.PRNumber == nil &&

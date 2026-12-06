@@ -1,7 +1,7 @@
 package terminal
 
-// Lifecycle signals for backend CLI sessions running in a Jean terminal
-// (attention.rs). Codex reports turn completion through its `notify` config
+// Lifecycle signals for backend CLI sessions running in a Jean terminal.
+// Codex reports turn completion through its `notify` config
 // hook; Claude Code through UserPromptSubmit / Stop / Notification hooks in an
 // inline --settings JSON. Both append one NDJSON line per event to a
 // per-terminal signal file, which a tailer turns into terminal:working,
@@ -112,7 +112,7 @@ func commandBasenameIs(command, name string) bool {
 func isCodexCommand(command string) bool  { return commandBasenameIs(command, "codex") }
 func isClaudeCommand(command string) bool { return commandBasenameIs(command, "claude") }
 
-// marshalCompact encodes like serde_json::to_string: no HTML escaping.
+// marshalCompact encodes compact JSON without HTML escaping.
 func marshalCompact(v any) string {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)

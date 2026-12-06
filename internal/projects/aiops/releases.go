@@ -15,8 +15,6 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Release Notes section of projects/commands.rs.
-
 func init() {
 	core.CommandRequired("list_github_releases", []string{"project_path"}, listGitHubReleases)
 	core.CommandRequired("generate_release_notes", []string{"project_path", "tag", "release_name"}, generateReleaseNotes)
@@ -57,7 +55,7 @@ func listGitHubReleases(_ context.Context, rt *core.Runtime, a listReleasesArgs)
 	}
 	releases := make([]GitHubRelease, len(raw))
 	for i, x := range raw {
-		// serde requires every field (no defaults).
+		// Every field is required (no defaults).
 		if x.TagName == nil || x.Name == nil || x.PublishedAt == nil || x.IsLatest == nil || x.IsDraft == nil || x.IsPrerelease == nil {
 			return nil, errors.New("Failed to parse releases: missing field")
 		}
@@ -131,8 +129,8 @@ const maxReleaseNotesCommitChars = 50_000
 
 func generateReleaseNotes(ctx context.Context, rt *core.Runtime, a releaseNotesArgs) (*ReleaseNotesResponse, error) {
 	ctx = context.WithoutCancel(ctx)
-	// The tag becomes a `git log <tag>..HEAD` revision. Rust passes it as is,
-	// so "--output=<path>" made git write a file; refuse option-like tags.
+	// The tag becomes a `git log <tag>..HEAD` revision. Passed as is,
+	// "--output=<path>" would make git write a file; refuse option-like tags.
 	if strings.HasPrefix(a.Tag, "-") {
 		return nil, fmt.Errorf("Invalid tag: %s", a.Tag)
 	}
@@ -165,7 +163,7 @@ func generateReleaseNotes(ctx context.Context, rt *core.Runtime, a releaseNotesA
 	if a.CustomPrompt != nil && strings.TrimSpace(*a.CustomPrompt) != "" {
 		template = *a.CustomPrompt
 	}
-	// Sequential like Rust's .replace chain.
+	// Placeholders are replaced one after another, in this order.
 	prompt := template
 	for _, kv := range [][2]string{
 		{"{tag}", a.Tag},
@@ -211,7 +209,8 @@ func generateReleaseNotes(ctx context.Context, rt *core.Runtime, a releaseNotesA
 }
 
 // truncateReleaseCommits keeps the first 50,000 characters of a commit log
-// longer than 50,000 bytes. Rust measures bytes and cuts at a character.
+// longer than 50,000 bytes. The length check counts bytes; the cut counts
+// characters.
 func truncateReleaseCommits(commits string) string {
 	if len(commits) <= maxReleaseNotesCommitChars {
 		return commits
@@ -247,7 +246,7 @@ func parseReleaseNotesResponse(text string) (*ReleaseNotesResponse, error) {
 
 // parseGrokReleaseNotesResponse accepts Grok's categorized shape
 // ({title, features, fixes, improvements, breaking_changes}) as well and
-// renders it as a markdown body. Rust: parse_grok_release_notes_response.
+// renders it as a markdown body.
 func parseGrokReleaseNotesResponse(text string) (*ReleaseNotesResponse, error) {
 	response, directErr := parseReleaseNotesResponse(text)
 	if directErr == nil {

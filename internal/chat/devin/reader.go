@@ -57,7 +57,7 @@ func readLines(r io.Reader, done <-chan struct{}) <-chan lineResult {
 	return lines
 }
 
-// acpReader is the turn's view of the agent's output. Rust: AcpReader.
+// acpReader is the turn's view of the agent's output.
 type acpReader struct {
 	lines     <-chan lineResult
 	cancelled *registry.CancelFlag

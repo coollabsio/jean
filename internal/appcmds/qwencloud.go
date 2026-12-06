@@ -1,6 +1,6 @@
 package appcmds
 
-// QwenCloud model discovery for custom providers. Mirrors qwencloud.rs.
+// QwenCloud model discovery for custom providers.
 //
 // The OpenAI-compatible endpoint exposes GET {base_url}/models; the
 // Anthropic-compatible one does not. The API key comes from Jean's process
@@ -62,7 +62,7 @@ func validateQwenBaseURL(baseURL string) (string, error) {
 	host := strings.ToLower(u.Hostname())
 	hostOK := (host == "maas.qwencloudapi.com" || strings.HasSuffix(host, ".maas.qwencloudapi.com")) &&
 		strings.Trim(host, "abcdefghijklmnopqrstuvwxyz0123456789-.") == ""
-	// The WHATWG parser Rust uses drops the scheme's default port.
+	// An explicit :443 is the https default port, so it is allowed.
 	portOK := u.Port() == "" || u.Port() == "443"
 	if !hostOK || !portOK || u.User != nil || strings.ContainsAny(trimmed, `?#\`) {
 		return "", notQwen
@@ -72,7 +72,8 @@ func validateQwenBaseURL(baseURL string) (string, error) {
 
 // FetchQwenCloudModels lists the model ids available to a QwenCloud API key
 // in the selected region. apiKeyEnv names the environment variable holding
-// the key (nil or blank: DASHSCOPE_API_KEY). Mirrors fetch_qwencloud_models.
+// the key (nil or blank: DASHSCOPE_API_KEY). It backs the
+// fetch_qwencloud_models command.
 func FetchQwenCloudModels(ctx context.Context, baseURL string, apiKeyEnv *string) ([]string, error) {
 	base, err := validateQwenBaseURL(baseURL)
 	if err != nil {
@@ -129,7 +130,7 @@ func fetchOpenAIModels(ctx context.Context, client *http.Client, base, apiKey st
 	return parseOpenAIModels(body)
 }
 
-// statusDisplay formats a status like Rust's http::StatusCode Display.
+// statusDisplay formats a status as "<code> <reason>", e.g. "404 Not Found".
 func statusDisplay(code int) string {
 	text := http.StatusText(code)
 	if text == "" {

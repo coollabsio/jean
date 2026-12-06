@@ -8,8 +8,7 @@ import (
 	"strings"
 )
 
-// CLIArgs are the headless options of `jean` and `jean-server`. Rust: CliArgs
-// and parse_cli_args_from in jean-core/src/lib.rs.
+// CLIArgs are the headless options of `jean` and `jean-server`.
 type CLIArgs struct {
 	Headless           bool
 	Host               *string
@@ -94,7 +93,7 @@ func ParseCLIArgs(args []string, getenv func(string) string) (CLIArgs, error) {
 	return c, nil
 }
 
-// parsePort accepts 0-65535 like Rust's u16 parse.
+// parsePort accepts a decimal port from 0 to 65535.
 func parsePort(s string) (uint16, error) {
 	p, err := strconv.ParseUint(s, 10, 16)
 	return uint16(p), err
@@ -108,7 +107,7 @@ func envTruthy(v string) bool {
 	return false
 }
 
-// PrintCLIHelp is Rust's print_cli_help.
+// PrintCLIHelp prints the command-line usage.
 func PrintCLIHelp() {
 	fmt.Printf(`Jean %s
 

@@ -230,7 +230,7 @@ func sanitizeDetail(detail string) string {
 	return joined
 }
 
-// splitLines matches Rust's str::lines: split on \n, drop one trailing \r
+// splitLines splits text into lines: split on \n, drop one trailing \r
 // per line, and no empty last line for a trailing newline.
 func splitLines(text string) []string {
 	if text == "" {

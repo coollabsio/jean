@@ -51,8 +51,7 @@ func (s *streamer) flush() {
 	s.flushThinking()
 }
 
-// merge merges one line into r and emits what it added. Rust: merge_pi_line
-// followed by emit_pi_delta_events.
+// merge merges one line into r and emits what it added.
 func (s *streamer) merge(r *response, v any) {
 	beforeContent := len(r.content)
 	beforeTools := len(r.toolCalls)
@@ -91,7 +90,6 @@ func (s *streamer) merge(r *response, v any) {
 
 // parseStream reads PI JSON mode output to EOF, emitting events through s
 // (nil for none). Buffered deltas are flushed before every blocking read.
-// Rust: parse_pi_stream.
 func parseStream(s *streamer, stdout io.Reader) (*response, error) {
 	r := &response{}
 	reader := bufio.NewReader(stdout)
@@ -132,7 +130,7 @@ func trimNewline(line []byte) []byte {
 	return line
 }
 
-// invalidUTF8Message is Rust's FromUtf8Error text.
+// invalidUTF8Message names the index of the first invalid UTF-8 byte in b.
 func invalidUTF8Message(b []byte) string {
 	valid := 0
 	for valid < len(b) {
@@ -145,7 +143,7 @@ func invalidUTF8Message(b []byte) string {
 	return fmt.Sprintf("invalid utf-8 sequence of 1 bytes from index %d", valid)
 }
 
-// Tail timeouts. Rust: tail_pi_output.
+// Tail timeouts.
 var (
 	// tailStartupTimeout: a dead host with no output yet is given this long.
 	tailStartupTimeout = 120 * time.Second
@@ -156,7 +154,7 @@ var (
 
 // tailOutput streams a host-backed run from its run log until the host's
 // result marker, or until the host is gone. It emits chat:done unless the
-// run was cancelled. Rust: tail_pi_output.
+// run was cancelled.
 func tailOutput(events backend.Events, outputFile string, pid int) (*response, error) {
 	tailer, err := proc.NewTailerFromStart(outputFile)
 	if err != nil {

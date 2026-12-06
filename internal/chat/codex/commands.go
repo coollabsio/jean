@@ -17,54 +17,19 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// Dispatch arms for the Codex approval and goal commands
-// (jean-core/src/http_server/dispatch.rs), with their bodies from
-// jean-core/src/chat/commands.rs.
+// The Codex approval and goal commands.
 
 func init() {
-	command("approve_codex_command", []string{"session_id", "rpc_id", "decision"}, approveCodexCommand)
-	command("respond_codex_command_approval", []string{"session_id", "rpc_id", "response"}, respondCodexCommandApproval)
-	command("respond_codex_file_change_approval", []string{"session_id", "rpc_id", "decision"}, respondCodexFileChangeApproval)
-	command("respond_codex_permissions_request", []string{"session_id", "rpc_id", "permissions"}, respondCodexPermissionsRequest)
-	command("respond_codex_user_input_request", []string{"session_id", "rpc_id", "answers"}, respondCodexUserInputRequest)
-	command("respond_codex_mcp_elicitation", []string{"session_id", "rpc_id", "action"}, respondCodexMCPElicitation)
-	command("respond_codex_dynamic_tool_call", []string{"session_id", "rpc_id", "success", "content_items"}, respondCodexDynamicToolCall)
-	command("codex_goal_set", []string{"worktree_id", "worktree_path", "session_id", "objective"}, codexGoalSet)
-	command("codex_goal_get", []string{"worktree_id", "worktree_path", "session_id"}, codexGoalGet)
-	command("codex_goal_clear", []string{"worktree_id", "worktree_path", "session_id"}, codexGoalClear)
-}
-
-// command registers a typed handler. Like dispatch.rs field(), every
-// argument may come in camelCase or snake_case (camelCase wins). A required
-// argument (snake_case name) that is absent or null fails with Rust's
-// "Missing field: <name>" error before decoding.
-func command[A, R any](name string, required []string, fn func(context.Context, *core.Runtime, A) (R, error)) {
-	core.Register(name, func(ctx context.Context, rt *core.Runtime, raw json.RawMessage) (any, error) {
-		present := map[string]json.RawMessage{}
-		if len(raw) > 0 {
-			_ = json.Unmarshal(raw, &present)
-		}
-		for key, value := range present {
-			if camel := core.SnakeToCamel(key); camel != key {
-				if _, ok := present[camel]; !ok {
-					present[camel] = value
-				}
-			}
-		}
-		for _, snake := range required {
-			if v, ok := present[core.SnakeToCamel(snake)]; !ok || string(v) == "null" {
-				return nil, fmt.Errorf("Missing field: %s", snake)
-			}
-		}
-		var args A
-		if len(present) > 0 {
-			normalized, _ := json.Marshal(present)
-			if err := json.Unmarshal(normalized, &args); err != nil {
-				return nil, fmt.Errorf("Invalid arguments for %s: %w", name, err)
-			}
-		}
-		return fn(ctx, rt, args)
-	})
+	core.CommandRequired("approve_codex_command", []string{"session_id", "rpc_id", "decision"}, approveCodexCommand)
+	core.CommandRequired("respond_codex_command_approval", []string{"session_id", "rpc_id", "response"}, respondCodexCommandApproval)
+	core.CommandRequired("respond_codex_file_change_approval", []string{"session_id", "rpc_id", "decision"}, respondCodexFileChangeApproval)
+	core.CommandRequired("respond_codex_permissions_request", []string{"session_id", "rpc_id", "permissions"}, respondCodexPermissionsRequest)
+	core.CommandRequired("respond_codex_user_input_request", []string{"session_id", "rpc_id", "answers"}, respondCodexUserInputRequest)
+	core.CommandRequired("respond_codex_mcp_elicitation", []string{"session_id", "rpc_id", "action"}, respondCodexMCPElicitation)
+	core.CommandRequired("respond_codex_dynamic_tool_call", []string{"session_id", "rpc_id", "success", "content_items"}, respondCodexDynamicToolCall)
+	core.CommandRequired("codex_goal_set", []string{"worktree_id", "worktree_path", "session_id", "objective"}, codexGoalSet)
+	core.CommandRequired("codex_goal_get", []string{"worktree_id", "worktree_path", "session_id"}, codexGoalGet)
+	core.CommandRequired("codex_goal_clear", []string{"worktree_id", "worktree_path", "session_id"}, codexGoalClear)
 }
 
 type rpcArgs struct {
@@ -72,8 +37,8 @@ type rpcArgs struct {
 	RPCID     uint64 `json:"rpcId"`
 }
 
-// rawJSON decodes an argument for SendResponse so its bytes are re-encoded
-// the way serde_json would.
+// rawJSON decodes an argument for SendResponse so it is re-encoded with
+// sorted keys and exact numbers (jv.Marshal).
 func rawJSON(raw json.RawMessage) any {
 	v, err := jv.Decode(raw)
 	if err != nil {
@@ -156,7 +121,7 @@ type elicitationArgs struct {
 
 func respondCodexMCPElicitation(_ context.Context, _ *core.Runtime, a elicitationArgs) (any, error) {
 	payload := map[string]any{"action": a.Action}
-	// from_field_opt::<Value>: absent and null both mean None.
+	// Absent and null both mean no content.
 	if len(a.Content) > 0 && string(a.Content) != "null" {
 		payload["content"] = rawJSON(a.Content)
 	}
@@ -263,7 +228,7 @@ func codexGoalClear(_ context.Context, rt *core.Runtime, a goalArgs) (any, error
 
 // codexThreadIDForSession returns the session's Codex thread id, or "" when
 // no thread started yet or the session is a Claude session (Claude owns its
-// goal; Jean only keeps the banner). Rust: codex_thread_id_for_session.
+// goal; Jean only keeps the banner).
 func codexThreadIDForSession(rt *core.Runtime, worktreeID, sessionID string) (string, error) {
 	var threadID string
 	err := store.WithSessionsMut(rt, worktreeID, func(sessions *model.WorktreeSessions) error {
@@ -287,7 +252,7 @@ func codexThreadIDForSession(rt *core.Runtime, worktreeID, sessionID string) (st
 }
 
 // flushPendingCodexGoal sends a goal the user set before the thread existed
-// to the app-server once the thread starts. Rust: flush_pending_codex_goal.
+// to the app-server once the thread starts.
 func flushPendingCodexGoal(rt *core.Runtime, sessionID, threadID string) {
 	metadata, err := store.LoadMetadata(rt, sessionID)
 	if err != nil || metadata == nil || metadata.CodexGoal == nil {
@@ -306,7 +271,7 @@ func codexGoalSetParams(threadID, objective string) map[string]any {
 }
 
 // extractCodexGoalObjective reads goal.objective from a thread/goal/get
-// response. Rust: extract_codex_goal_objective.
+// response.
 func extractCodexGoalObjective(response any) *string {
 	if objective, ok := jv.AsStr(jv.Path(response, "goal", "objective")); ok {
 		return &objective

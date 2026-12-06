@@ -16,7 +16,6 @@ import (
 )
 
 // Reconnecting reader for the OpenCode 2.x event stream (GET /api/event).
-// Rust: opencode_v2/stream.rs.
 
 type v2StreamKind int
 
@@ -70,7 +69,7 @@ func (d *v2SSEDecoder) push(chunk []byte) []string {
 	}
 }
 
-// lossyUTF8 is String::from_utf8_lossy.
+// lossyUTF8 replaces invalid UTF-8 with U+FFFD.
 func lossyUTF8(b []byte) string {
 	if utf8.Valid(b) {
 		return string(b)

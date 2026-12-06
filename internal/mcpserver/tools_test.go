@@ -92,7 +92,7 @@ func TestMutationsOnArchivedWorktreeAreRejected(t *testing.T) {
 
 // --- project tools ---
 
-func TestProjectToolsBuildRustPayloads(t *testing.T) {
+func TestProjectToolsBuildPayloads(t *testing.T) {
 	f := newFixture(t)
 	rec := fakeDispatch(t, map[string]func(map[string]any) (any, error){
 		"add_project":                ok(map[string]any{"id": "p"}),
@@ -163,7 +163,7 @@ func TestCreateWorktreeInputValidation(t *testing.T) {
 	if len(rec.commands()) != 0 {
 		t.Fatalf("validation must run before any command: %v", rec.commands())
 	}
-	// Rust test validate_plane_input_rejects_mixed_context_and_autoinvestigate.
+	// Plane input can not mix context with start_autoinvestigating.
 	if err := validatePlaneCreateWorktreeInput(true, false, true); err == nil || !strings.Contains(err.Error(), "not supported for Plane") {
 		t.Errorf("plane autoinvestigate: %v", err)
 	}
@@ -229,7 +229,7 @@ func TestCreateWorktreeRejectsLinearIssueOfAnotherTeam(t *testing.T) {
 	}
 }
 
-// --- labels (Rust: add/remove/set worktree label tests) ---
+// --- labels ---
 
 func TestWorktreeLabels(t *testing.T) {
 	labels := []projects.LabelData{{Name: "Needs Review", Color: "#111111"}}

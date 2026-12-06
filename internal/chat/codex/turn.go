@@ -27,7 +27,7 @@ import (
 // (or a recovered turn) polls thread/read while no event arrives.
 const recoveryPollInterval = 15 * time.Second
 
-// codexResponse is what one turn produced. Rust: CodexResponse.
+// codexResponse is what one turn produced.
 type codexResponse struct {
 	content        string
 	threadID       string
@@ -40,7 +40,7 @@ type codexResponse struct {
 }
 
 // runTurn is the Codex arm of send_chat_message: it maps the request to
-// app-server params and runs the turn. Rust: commands.rs Backend::Codex arm.
+// app-server params and runs the turn.
 func runTurn(_ context.Context, rt *core.Runtime, req *backend.TurnRequest) (*backend.TurnResult, error) {
 	reasoningEffort := ""
 	if req.Effort != nil {
@@ -79,7 +79,7 @@ func runTurn(_ context.Context, rt *core.Runtime, req *backend.TurnRequest) (*ba
 }
 
 // codexReasoningEffort maps Jean's effort level to Codex's reasoning
-// effort ("" omits it). Rust: commands::codex_reasoning_effort.
+// effort ("" omits it).
 func codexReasoningEffort(effort model.EffortLevel, modelID string) string {
 	switch effort {
 	case model.EffortOff, model.EffortAdaptive:
@@ -120,7 +120,6 @@ func codexProvider(rt *core.Runtime, name string) *preferences.CodexProviderProf
 // codexAddDirs are the directories outside the worktree Codex may write:
 // Jean's attachment and context dirs, the session's run dir, the skill
 // roots (skill badges inject absolute SKILL.md paths), and linked projects.
-// Rust builds these in release builds; debug builds added the whole data dir.
 func codexAddDirs(rt *core.Runtime, sessionID, worktreeID string) []string {
 	var dirs []string
 	for _, sub := range []string{"pasted-images", "pasted-texts", "session-context", "git-context", "combined-contexts"} {
@@ -151,8 +150,7 @@ func codexAddDirs(rt *core.Runtime, sessionID, worktreeID string) []string {
 }
 
 // resolveGitDirs returns the absolute git dir and common dir of a checkout;
-// a worktree's git metadata lives outside it (issue #280). Rust:
-// projects::git::resolve_git_dirs.
+// a worktree's git metadata lives outside it (issue #280).
 func resolveGitDirs(workingDir string) (gitDir, commonDir string, ok bool) {
 	cmd := platform.SilentCommand("git", "rev-parse", "--git-dir", "--git-common-dir")
 	cmd.Dir = workingDir
@@ -200,7 +198,7 @@ var resumeOverrideKeys = []string{"model", "cwd", "approvalPolicy", "approvalsRe
 
 // executeViaServer runs one turn on the shared app-server: it starts or
 // resumes the thread, starts the turn, and streams its events until the
-// turn ends. Rust: codex::execute_codex_via_server.
+// turn ends.
 func executeViaServer(rt *core.Runtime, p turnParams) (codexResponse, error) {
 	mode := orBuild(p.executionMode)
 	isPlanMode, isBuildMode, isYoloMode := mode == "plan", mode == "build", mode == "yolo"
@@ -327,8 +325,7 @@ func clearRunCodexTurnID(rt *core.Runtime, sessionID, runID, failure string) {
 	}
 }
 
-// historyWriter appends lines to the run log; a nil file drops them, as
-// Rust's optional writer did.
+// historyWriter appends lines to the run log; a nil file drops them.
 type historyWriter struct{ file *os.File }
 
 func openHistory(path string) historyWriter {
@@ -354,7 +351,6 @@ func (h historyWriter) close() {
 // processTurnEvents streams the thread's events until its turn ends,
 // writing the run log and emitting Jean events. pollInterval > 0 polls
 // thread/read when no event arrives for that long (recovered turns).
-// Rust: process_turn_events.
 func processTurnEvents(rt *core.Runtime, sessionID, worktreeID, runID, threadID, outputFile string, isPlanMode, isBuildMode, isYoloMode bool, mailbox *server.Mailbox, pollInterval time.Duration, recoveryTurnID string) codexResponse {
 	s := newTurnState(rt, sessionID, worktreeID, runID, threadID, isPlanMode)
 	history := openHistory(outputFile)

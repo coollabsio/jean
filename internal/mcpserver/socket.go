@@ -26,15 +26,14 @@ import (
 // The parent side of the Jean MCP bridge: a local socket that the stdio
 // helpers (StdioArg) send one tools/call per connection to. Each request
 // carries the token; the socket answers anything else with "unauthorized".
-// Rust: jean_mcp_socket.rs and sync_jean_mcp_socket_from_preferences.
 //
-// Rust uses a named pipe on Windows. Go has no named pipes in the standard
-// library, and both ends are this binary now, so every platform uses an
-// AF_UNIX socket file in the app data dir (Windows 10 1803+ has AF_UNIX).
+// Every platform uses an AF_UNIX socket file in the app data dir, Windows
+// included (Windows 10 1803+ has AF_UNIX): Go has no named pipes in the
+// standard library, and both ends are this binary.
 
 const (
 	socketReadTimeout = 30 * time.Second
-	// maxRequestBytes bounds one request line. Rust reads unbounded lines.
+	// maxRequestBytes bounds one request line.
 	maxRequestBytes = 32 << 20
 )
 
@@ -58,7 +57,6 @@ func SocketPath(rt *core.Runtime) string {
 }
 
 // SocketStatus reports whether the socket runs, and its path and token.
-// Rust: jean_mcp_socket::get_socket_status.
 func SocketStatus(context.Context, *core.Runtime) jeanmcp.SocketStatus {
 	socketMu.Lock()
 	defer socketMu.Unlock()
@@ -71,7 +69,7 @@ func SocketStatus(context.Context, *core.Runtime) jeanmcp.SocketStatus {
 
 // SyncSocket starts, restarts or stops the socket to match prefs: off when
 // Jean MCP is disabled, otherwise listening at SocketPath with the HTTP
-// server token. Rust: sync_jean_mcp_socket_from_preferences.
+// server token.
 func SyncSocket(rt *core.Runtime, prefs preferences.AppPreferences) error {
 	running, changed, err := syncSocketLocked(rt, prefs)
 	// Emit outside the lock: a listener may read SocketStatus.
@@ -82,7 +80,7 @@ func SyncSocket(rt *core.Runtime, prefs preferences.AppPreferences) error {
 }
 
 // syncSocketLocked applies prefs; changed is whether the status event is
-// due (Rust emits on every stop and every start, not on a no-op).
+// due (on every stop and every start, not on a no-op).
 func syncSocketLocked(rt *core.Runtime, prefs preferences.AppPreferences) (running, changed bool, err error) {
 	socketMu.Lock()
 	defer socketMu.Unlock()
@@ -101,8 +99,8 @@ func syncSocketLocked(rt *core.Runtime, prefs preferences.AppPreferences) (runni
 		token = *prefs.HTTPServerToken
 	}
 	if token == "" && current != nil {
-		// Rust generated a fresh token here on every sync, which restarted
-		// the socket (and broke installed configs) on each preferences save.
+		// Keep the current token. A fresh token on every sync would restart
+		// the socket (and break installed configs) on each preferences save.
 		token = current.token
 	}
 	if token == "" {
@@ -143,8 +141,7 @@ func emitSocketStatus(rt *core.Runtime, running bool) {
 	}
 }
 
-// generateToken: Rust http_server::auth::generate_token (32 random bytes,
-// URL-safe base64 without padding).
+// generateToken returns 32 random bytes as URL-safe base64 without padding.
 func generateToken() string {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
@@ -239,8 +236,7 @@ func (s *socketServer) close() {
 }
 
 // handleSocketRequest checks the token and runs the tool call in line:
-// {"token","source","depth","name","arguments"}. Rust:
-// handle_socket_request.
+// {"token","source","depth","name","arguments"}.
 func handleSocketRequest(ctx context.Context, rt *core.Runtime, expectedToken string, line []byte) any {
 	body, err := decodeObject(line)
 	if err != nil {
@@ -274,7 +270,7 @@ func handleSocketRequest(ctx context.Context, rt *core.Runtime, expectedToken st
 }
 
 // validateToken compares in constant time. An empty expected token never
-// matches. Rust: http_server::auth::validate_token.
+// matches.
 func validateToken(provided, expected string) bool {
 	if expected == "" || len(provided) != len(expected) {
 		return false

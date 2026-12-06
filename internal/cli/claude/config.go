@@ -32,13 +32,13 @@ func init() {
 	preferences.RegisterCLISourceDetector("claude_cli_source", ShouldAutoUseSystem)
 }
 
-// CLIDir is <app data>/claude-cli (Rust get_cli_dir).
+// CLIDir is <app data>/claude-cli.
 func CLIDir(rt *core.Runtime) string { return filepath.Join(rt.DataDir, CLIDirName) }
 
-// BinaryPath is the Jean-managed binary path (Rust get_cli_binary_path).
+// BinaryPath is the Jean-managed binary path.
 func BinaryPath(rt *core.Runtime) string { return filepath.Join(CLIDir(rt), CLIBinaryName()) }
 
-// EnsureCLIDir creates CLIDir and returns it (Rust ensure_cli_dir).
+// EnsureCLIDir creates CLIDir and returns it.
 func EnsureCLIDir(rt *core.Runtime) (string, error) {
 	dir := CLIDir(rt)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -105,9 +105,8 @@ func jeanManagedPath(rt *core.Runtime) string {
 	return BinaryPath(rt)
 }
 
-// prefersPathSource reads claude_cli_source from preferences.json without
-// migrations or writes, like Rust's direct serde read. Any read or parse
-// failure means "jean".
+// prefersPathSource reads claude_cli_source straight from preferences.json,
+// without migrations or writes. Any read or parse failure means "jean".
 func prefersPathSource(rt *core.Runtime) bool {
 	data, err := os.ReadFile(filepath.Join(rt.DataDir, "preferences.json"))
 	if err != nil {
@@ -120,7 +119,7 @@ func prefersPathSource(rt *core.Runtime) bool {
 	return prefs.ClaudeCLISource == "path"
 }
 
-// ResolveBinary picks the Claude binary to run (Rust resolve_cli_binary).
+// ResolveBinary picks the Claude binary to run.
 // With claude_cli_source "path" it uses the PATH install. Otherwise it uses
 // the Jean-managed binary when installed, then a PATH install, then the
 // Jean-managed location (which does not exist).
@@ -142,7 +141,8 @@ func ResolveBinary(rt *core.Runtime) string {
 	return jeanManagedPath(rt)
 }
 
-// canonicalize mirrors std::fs::canonicalize, returning "" on failure.
+// canonicalize returns the absolute path with symlinks resolved, or "" on
+// failure.
 func canonicalize(path string) string {
 	abs, err := filepath.Abs(path)
 	if err != nil {

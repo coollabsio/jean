@@ -19,7 +19,7 @@ type service struct{}
 
 var _ backend.Queue = service{}
 
-// DrainQueue implements backend.Queue. Rust: trigger_backend_queue_drain.
+// DrainQueue implements backend.Queue.
 func (service) DrainQueue(rt *core.Runtime, worktreeID, worktreePath, sessionID string) {
 	startDrain(rt, worktreeID, worktreePath, sessionID, false)
 }
@@ -65,8 +65,7 @@ func init() {
 
 // validateSessionID rejects ids that are not one path component. The store
 // joins the id into sessions/data/<id> and creates that directory, so
-// "../x" from a WebSocket client would reach outside the data dir (Rust has
-// the same gap).
+// "../x" from a WebSocket client would reach outside the data dir.
 func validateSessionID(id string) error {
 	if id == "" || id == "." || id == ".." || strings.ContainsAny(id, `/\`) || strings.ContainsRune(id, 0) {
 		return fmt.Errorf("Invalid session id: %s", id)

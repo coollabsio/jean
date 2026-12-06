@@ -146,8 +146,8 @@ func (t *NdjsonTailer) DrainBuffer() string {
 // Close closes the tailed file.
 func (t *NdjsonTailer) Close() error { return t.file.Close() }
 
-// lossyUTF8 is Rust's String::from_utf8_lossy: each maximal ill-formed
-// subsequence becomes one U+FFFD.
+// lossyUTF8 replaces each maximal ill-formed UTF-8 subsequence with one
+// U+FFFD.
 func lossyUTF8(b []byte) string {
 	if utf8.Valid(b) {
 		return string(b)

@@ -6,8 +6,7 @@ import (
 	"sync/atomic"
 )
 
-// Replay buffers mirror WsBroadcaster in jean-core/src/http_server/mod.rs.
-// Every broadcast event carries a process-wide seq. Chat events are kept per
+// Replay buffers. Every broadcast event carries a process-wide seq. Chat events are kept per
 // session for /api/init, terminal events per terminal for terminal_replay.
 const (
 	sessionBufferCap               = 2000
@@ -17,7 +16,7 @@ const (
 	initMessageWindow       uint32 = 50
 )
 
-// eventSeq starts at 1, like EVENT_SEQ in Rust; clients send 0 for "all".
+// eventSeq starts at 1; clients send 0 for "all".
 var eventSeq atomic.Uint64
 
 func nextSeq() uint64 { return eventSeq.Add(1) }

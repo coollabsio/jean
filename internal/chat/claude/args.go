@@ -34,7 +34,8 @@ const (
 	// replayUserMessagesFlag is the CLI flag the host needs to know when a
 	// steer was consumed.
 	replayUserMessagesFlag = "--replay-user-messages"
-	// permissionPromptTool is jean_mcp_core::CLAUDE_PERMISSION_PROMPT_TOOL.
+	// permissionPromptTool is the Jean MCP tool that answers Claude
+	// permission prompts.
 	permissionPromptTool = "claude_permission_prompt"
 	// LivePromptMCPTimeoutMS is the Claude CLI MCP tool timeout (ms) for runs
 	// with live prompts. Some CLI versions default to 60s (or less), which
@@ -54,7 +55,7 @@ func splitFastModel(m string) (string, bool) {
 	return m, false
 }
 
-// implementMode is execution_mode.unwrap_or("build") for the modes that
+// implementMode is the execution mode (default "build") for the modes that
 // implement (not plan).
 func implementMode(mode string) bool {
 	switch orBuild(mode) {
@@ -202,7 +203,7 @@ func profileSettingsArgs(name string) []string {
 }
 
 // profileEnvFromSettings reads the string entries of a profile's "env"
-// object as KEY=VALUE pairs (sorted by key, like serde_json's Map).
+// object as KEY=VALUE pairs, sorted by key.
 func profileEnvFromSettings(settings string) ([]string, error) {
 	var raw any
 	if err := json.Unmarshal([]byte(settings), &raw); err != nil {
@@ -437,8 +438,7 @@ type argsInput struct {
 }
 
 // buildArgs returns the Claude CLI args and the extra KEY=VALUE env of a chat
-// turn. Rust: build_claude_args (the prompt text itself comes assembled in
-// TurnRequest.SystemPrompt).
+// turn. The prompt text itself comes assembled in TurnRequest.SystemPrompt.
 func buildArgs(rt *core.Runtime, in argsInput) ([]string, []string) {
 	args := []string{
 		"--print",

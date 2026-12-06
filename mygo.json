@@ -7,7 +7,6 @@
   "devUrl": "http://localhost:1420",
   "devCommand": "bun run dev",
   "buildCommand": "bun run build",
-  "frontendDist": "dist",
   "out": "build",
   "linux": { "categories": ["Development"] }
 }

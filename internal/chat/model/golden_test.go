@@ -16,9 +16,9 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// The goldens in testdata were recorded from the Rust app (what serde and the
-// Rust methods produced for each input) and are now plain fixtures. These
-// tests run the same inputs through Go.
+// The goldens in testdata hold what earlier Jean versions produced for each
+// input: decoded values, encodings, error text, and method results. These
+// tests run the same inputs and compare.
 
 func decodeAs[T any](data []byte) (any, error) {
 	var v T
@@ -26,7 +26,7 @@ func decodeAs[T any](data []byte) (any, error) {
 	return v, err
 }
 
-// decoders lists every type Rust can deserialize, by Rust name.
+// decoders lists every decodable type, by type name.
 var decoders = map[string]func([]byte) (any, error){
 	"LabelData": decodeAs[LabelData], "CompactMetadata": decodeAs[CompactMetadata], "UsageData": decodeAs[UsageData],
 	"SessionUsageTotals": decodeAs[SessionUsageTotals], "DevinLocation": decodeAs[DevinLocation], "Backend": decodeAs[Backend],
@@ -53,12 +53,12 @@ var decoders = map[string]func([]byte) (any, error){
 	"Value": decodeAs[Value], "F64": decodeAs[F64],
 }
 
-var rustPosition = regexp.MustCompile(` at line \d+ column \d+$`)
+var errPosition = regexp.MustCompile(` at line \d+ column \d+$`)
 
-// serde error kinds whose text Go reproduces exactly.
+// Error kinds whose text must match the goldens exactly.
 var exactErrorKinds = []string{"missing field", "duplicate field", "unknown variant"}
 
-func TestDecodeMatchesSerde(t *testing.T) {
+func TestDecodeMatchesGolden(t *testing.T) {
 	inputs, _ := filepath.Glob("testdata/decode/*.json")
 	if len(inputs) == 0 {
 		t.Fatal("no decode fixtures")
@@ -72,30 +72,30 @@ func TestDecodeMatchesSerde(t *testing.T) {
 				t.Fatalf("no Go decoder for %s", typ)
 			}
 			data := readFile(t, in)
-			want := strings.TrimSuffix(string(readFile(t, strings.TrimSuffix(in, ".json")+".rust.out")), "\n")
+			want := strings.TrimSuffix(string(readFile(t, strings.TrimSuffix(in, ".json")+".golden")), "\n")
 			got, err := decode(data)
-			if rustErr, isErr := strings.CutPrefix(want, "ERROR: "); isErr {
+			if wantErr, isErr := strings.CutPrefix(want, "ERROR: "); isErr {
 				if err == nil {
 					out, _ := MarshalPretty(got)
-					t.Fatalf("serde rejects this input (%s), Go accepted it:\n%s", rustErr, out)
+					t.Fatalf("golden rejects this input (%s), Go accepted it:\n%s", wantErr, out)
 				}
-				rustErr = rustPosition.ReplaceAllString(rustErr, "")
+				wantErr = errPosition.ReplaceAllString(wantErr, "")
 				for _, kind := range exactErrorKinds {
-					if strings.HasPrefix(rustErr, kind) && err.Error() != rustErr {
-						t.Errorf("error text: got %q, serde %q", err, rustErr)
+					if strings.HasPrefix(wantErr, kind) && err.Error() != wantErr {
+						t.Errorf("error text: got %q, want %q", err, wantErr)
 					}
 				}
 				return
 			}
 			if err != nil {
-				t.Fatalf("serde accepts this input, Go: %v", err)
+				t.Fatalf("golden accepts this input, Go: %v", err)
 			}
 			out, err := MarshalPretty(got)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if string(out) != want {
-				t.Errorf("encoding differs from serde\n--- go\n%s\n--- rust\n%s", out, want)
+				t.Errorf("encoding differs from golden\n--- go\n%s\n--- want\n%s", out, want)
 			}
 		})
 	}
@@ -139,7 +139,7 @@ func readFile(t *testing.T, path string) []byte {
 	return data
 }
 
-// sections parses the `=== name` blocks the Rust dumper prints.
+// sections parses the `=== name` blocks of a golden file.
 func sections(t *testing.T, path string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
@@ -181,15 +181,15 @@ func compareSections(t *testing.T, want map[string]string, got map[string]any) {
 			continue
 		}
 		if string(out) != want[k] {
-			t.Errorf("section %s differs\n--- go\n%s\n--- rust\n%s", k, out, want[k])
+			t.Errorf("section %s differs\n--- go\n%s\n--- want\n%s", k, out, want[k])
 		}
 	}
 	if len(got) != len(want) {
-		t.Errorf("Go has %d sections, Rust %d", len(got), len(want))
+		t.Errorf("got %d sections, want %d", len(got), len(want))
 	}
 }
 
-func TestDefaultsMatchRust(t *testing.T) {
+func TestDefaultsMatchGolden(t *testing.T) {
 	session := NewSession("Named", 3, BackendCodex)
 	session.ID, session.CreatedAt, session.UpdatedAt = "fixed-id", 1, 2
 	defaultSession := DefaultSession()
@@ -243,7 +243,7 @@ func TestDefaultsMatchRust(t *testing.T) {
 		"CodexDynamicToolCallRequestEvent": CodexDynamicToolCallRequestEvent{SessionID: "s", WorktreeID: "w",
 			Request: CodexDynamicToolCallRequest{RPCID: 5, CallID: "c", Tool: "t", Arguments: mustValue(`{"z": 1, "y": 2}`)}},
 	}
-	compareSections(t, sections(t, "testdata/rust_defaults.txt"), got)
+	compareSections(t, sections(t, "testdata/defaults.txt"), got)
 }
 
 func optU32(v uint32, ok bool) any {
@@ -260,7 +260,7 @@ func optStr(v string, ok bool) any {
 	return v
 }
 
-func TestEnumMethodsMatchRust(t *testing.T) {
+func TestEnumMethodsMatchGolden(t *testing.T) {
 	words := []string{"off", "adaptive", "think", "megathink", "ultrathink", "minimal", "low", "med", "medium",
 		"high", "xhigh", "max", "ultracode", "", "4000", " MED ", "Max", "weird"}
 	var thinking, effort []any
@@ -297,9 +297,9 @@ func TestEnumMethodsMatchRust(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := strings.TrimSuffix(string(readFile(t, "testdata/rust_enums.json")), "\n")
+	want := strings.TrimSuffix(string(readFile(t, "testdata/enums.json")), "\n")
 	if string(got) != want {
-		t.Errorf("enum methods differ\n--- go\n%s\n--- rust\n%s", got, want)
+		t.Errorf("enum methods differ\n--- go\n%s\n--- want\n%s", got, want)
 	}
 }
 
@@ -314,7 +314,7 @@ func runFacts(r *RunEntry) map[string]any {
 	}
 }
 
-func TestMetadataMethodsMatchRust(t *testing.T) {
+func TestMetadataMethodsMatchGolden(t *testing.T) {
 	inputs, _ := filepath.Glob("testdata/methods/*.json")
 	if len(inputs) == 0 {
 		t.Fatal("no method fixtures")
@@ -364,7 +364,7 @@ func TestMetadataMethodsMatchRust(t *testing.T) {
 			if runs == nil {
 				facts["runs"] = []any{}
 			}
-			compareSections(t, sections(t, strings.TrimSuffix(in, ".json")+".rust.out"), map[string]any{
+			compareSections(t, sections(t, strings.TrimSuffix(in, ".json")+".golden"), map[string]any{
 				"facts":                  facts,
 				"to_session":             session,
 				"to_index_entry":         m.ToIndexEntry(),
@@ -379,7 +379,7 @@ func TestMetadataMethodsMatchRust(t *testing.T) {
 	}
 }
 
-func TestSessionOpsMatchRust(t *testing.T) {
+func TestSessionOpsMatchGolden(t *testing.T) {
 	inputs, _ := filepath.Glob("testdata/sessionops/*.json")
 	if len(inputs) == 0 {
 		t.Fatal("no session-ops fixtures")
@@ -431,9 +431,9 @@ func TestSessionOpsMatchRust(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := strings.TrimSuffix(string(readFile(t, strings.TrimSuffix(in, ".json")+".rust.out")), "\n")
+			want := strings.TrimSuffix(string(readFile(t, strings.TrimSuffix(in, ".json")+".golden")), "\n")
 			if string(got) != want {
-				t.Errorf("session ops differ\n--- go\n%s\n--- rust\n%s", got, want)
+				t.Errorf("session ops differ\n--- go\n%s\n--- want\n%s", got, want)
 			}
 		})
 	}

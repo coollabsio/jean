@@ -41,7 +41,7 @@ func TestDispatchAcceptsSnakeAndCamelArgs(t *testing.T) {
 	}
 }
 
-func TestDispatchUnknownCommandMatchesRustError(t *testing.T) {
+func TestDispatchUnknownCommandError(t *testing.T) {
 	_, err := dispatch(t, "nope", `{}`)
 	if err == nil || err.Error() != "Unknown command: nope" {
 		t.Fatalf("got %v", err)
@@ -77,7 +77,7 @@ func TestLocalOnlyCommandIsUnknownOutsideDesktop(t *testing.T) {
 	}
 }
 
-func TestDispatchDoesNotEscapeHTMLLikeSerde(t *testing.T) {
+func TestDispatchDoesNotEscapeHTML(t *testing.T) {
 	out, err := dispatch(t, "test_echo", `{"worktreeId":"a<b>&c","name":""}`)
 	if err != nil || out != `{"worktreeId":"a<b>&c","name":""}` {
 		t.Fatalf("got %s, %v", out, err)
@@ -96,7 +96,7 @@ func TestRunHostModePicksRegisteredFlag(t *testing.T) {
 	}
 }
 
-func TestEmitDoesNotEscapeHTMLLikeSerde(t *testing.T) {
+func TestEmitDoesNotEscapeHTML(t *testing.T) {
 	rt, _ := NewRuntime(t.TempDir(), "")
 	var got string
 	off := rt.Subscribe(func(_ string, payload json.RawMessage) { got = string(payload) })

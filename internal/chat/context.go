@@ -16,17 +16,16 @@ import (
 )
 
 // Loaded context: the GitHub, Linear, Sentry, Plane and saved-context files a
-// session (or its worktree) has attached. Rust: context_instructions.rs
-// collect_context_paths and the copies of it in the Claude, Codex and
-// OpenCode arms (those copies skip Sentry).
+// session (or its worktree) has attached. Some backends leave out Sentry
+// (collectContextPaths withSentry).
 
 const loadedContextIntro = "The following context has been loaded. You should be aware of this when working on this task.\n\n---\n\n"
 
 // contextEntrySeparator follows every inlined context file.
 const contextEntrySeparator = "\n\n---\n\n"
 
-// collectContextPaths lists the existing context files of a session in the
-// Rust order: issues, PRs, security alerts, advisories, Linear, Sentry (only
+// collectContextPaths lists the existing context files of a session in this
+// order: issues, PRs, security alerts, advisories, Linear, Sentry (only
 // withSentry), discussions, Plane, saved contexts.
 func collectContextPaths(rt *core.Runtime, sessionID, worktreeID string, withSentry bool) []string {
 	dir := github.ContextsDir(rt)
@@ -118,8 +117,7 @@ func savedContextPaths(rt *core.Runtime, sessionID string) []string {
 }
 
 // formatLoadedContext inlines every readable context file under one
-// "# Loaded Context" header; "" when none is readable. Rust:
-// context_instructions::format_loaded_context.
+// "# Loaded Context" header; "" when none is readable.
 func formatLoadedContext(paths []string) string {
 	var b strings.Builder
 	for _, path := range paths {
@@ -172,7 +170,7 @@ func instructionsBlock(parts []string) string {
 }
 
 // claudeContextSummary counts the loaded context files by kind, as the
-// Claude combined file lists them. Rust: build_claude_args.
+// Claude combined file lists them.
 func claudeContextSummary(paths []string) string {
 	kinds := []struct {
 		dir, marker, label string
@@ -204,7 +202,7 @@ func claudeContextSummary(paths []string) string {
 	return "**Summary:**\n" + lines.String() + "\n---\n\n"
 }
 
-// cutLast splits s around its last sep (Rust rsplitn(2, sep)).
+// cutLast splits s around its last sep.
 func cutLast(s, sep string) (before, after string, ok bool) {
 	i := strings.LastIndex(s, sep)
 	if i < 0 {
@@ -213,7 +211,7 @@ func cutLast(s, sep string) (before, after string, ok bool) {
 	return s[:i], s[i+len(sep):], true
 }
 
-// readText is Rust fs::read_to_string: a file that is not UTF-8 fails.
+// readText reads a file as text: a file that is not UTF-8 fails.
 func readText(path string) (string, bool) {
 	data, err := os.ReadFile(path)
 	if err != nil || !utf8.Valid(data) {

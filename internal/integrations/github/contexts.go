@@ -53,9 +53,9 @@ func removeContextFile(rt *core.Runtime, name, what string) error {
 	return nil
 }
 
-// rustLines is Rust's str::lines: split on \n, drop a trailing \r, and no
-// empty last line after a final newline.
-func rustLines(s string) []string {
+// splitLines splits on \n, drops a trailing \r, and yields no empty last line
+// after a final newline.
+func splitLines(s string) []string {
 	s = strings.TrimSuffix(s, "\n")
 	if s == "" {
 		return nil
@@ -69,7 +69,7 @@ func rustLines(s string) []string {
 
 // titleFromFirstLine reads "<prefix>N: Title" from the first line.
 func titleFromFirstLine(content, prefix string) (string, bool) {
-	lines := rustLines(content)
+	lines := splitLines(content)
 	if len(lines) == 0 {
 		return "", false
 	}
@@ -334,7 +334,7 @@ func PRContextContent(rt *core.Runtime, sessionID string, worktreeID *string, nu
 }
 
 // SessionContextNumbers returns the issue, PR and security alert numbers a
-// session sees (Rust get_session_context_numbers).
+// session sees.
 func SessionContextNumbers(rt *core.Runtime, sessionID, worktreeID string) (issues, prs, security []uint32, err error) {
 	securityKeys, err := CombinedRefs(rt, RefSecurity, sessionID, worktreeID)
 	if err != nil {

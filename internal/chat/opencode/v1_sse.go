@@ -17,7 +17,7 @@ import (
 // The shared 1.x event stream. OpenCode 1.x serves one global SSE stream per
 // server instance (GET /event?directory=). Jean keeps one listener goroutine
 // per working directory and routes each event to the turn subscribed to its
-// OpenCode session. Rust: SHARED_SSE and SharedSseSubscriber in opencode.rs.
+// OpenCode session.
 
 const (
 	v1SSEBaseReconnectDelay       = 250 * time.Millisecond
@@ -67,10 +67,10 @@ type v1AccumulatedBlock struct {
 type v1Subscriber struct {
 	em    emitter
 	runID string
-	// executionMode is the turn's mode, "" for None. Yolo auto-approves
+	// executionMode is the turn's mode, "" for none. Yolo auto-approves
 	// permission asks (issue #625).
 	executionMode string
-	// ctx is the turn's cancel signal (Rust: cancelled).
+	// ctx is the turn's cancel signal.
 	ctx context.Context
 
 	streamedAny atomic.Bool
@@ -299,7 +299,7 @@ var v1sse = struct {
 }
 
 // v1Subscribe registers sub for an OpenCode session and returns the
-// unsubscribe function (Rust: SharedSseSubscription::register and Drop).
+// unsubscribe function.
 func v1Subscribe(opencodeSessionID, workingDir string, sub *v1Subscriber) (unsubscribe func()) {
 	v1sse.mu.Lock()
 	if _, exists := v1sse.subscribers[opencodeSessionID]; exists {
@@ -429,7 +429,7 @@ func v1LookupDirectory(sessionID string) (string, bool) {
 }
 
 // v1WaitTurnStarted blocks until the session's turn has streamed a part, or
-// timeout. Rust: wait_opencode_turn_started.
+// timeout.
 func v1WaitTurnStarted(opencodeSessionID string, timeout time.Duration) bool {
 	deadline := time.Now().Add(timeout)
 	for {
@@ -444,7 +444,7 @@ func v1WaitTurnStarted(opencodeSessionID string, timeout time.Duration) bool {
 }
 
 // v1MarkSteered makes the session's running turn wait for session.idle
-// before it ends. Rust: mark_opencode_steered.
+// before it ends.
 func v1MarkSteered(opencodeSessionID string) {
 	if sub := v1LookupSubscriber(opencodeSessionID); sub != nil {
 		sub.steered.Store(true)
@@ -453,7 +453,7 @@ func v1MarkSteered(opencodeSessionID string) {
 
 // v1WaitForSessionIdle blocks (cancel-aware, bounded) until the session
 // reaches a stable session.idle: every steered prompt finished and none
-// restarted streaming. Rust: wait_for_opencode_session_idle.
+// restarted streaming.
 func v1WaitForSessionIdle(sub *v1Subscriber, opencodeSessionID string) {
 	const maxWait = 1800 * time.Second
 	const grace = 500 * time.Millisecond
@@ -494,7 +494,7 @@ func v1UnseenSuffix(fullText string, emittedLen int) string {
 }
 
 // v1ProcessMessagePart handles a message.part.updated part for its own
-// session's subscriber. Rust: process_message_part_event.
+// session's subscriber.
 func v1ProcessMessagePart(part any, sub *v1Subscriber, workingDir string) bool {
 	if sub.cancelled() {
 		return false
@@ -604,8 +604,8 @@ func v1ProcessToolPart(part any, sub *v1Subscriber, workingDir, partID, partSess
 		t.sessionID = partSessionID
 	}
 	if t.kind != v1PartTool {
-		// Rust updates only Tool entries; a part tracked as another kind
-		// keeps its kind and emits nothing.
+		// Only tool entries update; a part tracked as another kind keeps
+		// its kind and emits nothing.
 		return false
 	}
 
@@ -672,8 +672,7 @@ func v1ToolStateOutput(state any) (string, bool) {
 	return "", false
 }
 
-// v1ProcessPartDelta handles message.part.delta. Rust:
-// process_message_part_delta_event.
+// v1ProcessPartDelta handles message.part.delta.
 func v1ProcessPartDelta(properties any, sub *v1Subscriber) bool {
 	if sub.cancelled() {
 		return false
@@ -719,8 +718,7 @@ func v1ProcessPartDelta(properties any, sub *v1Subscriber) bool {
 }
 
 // v1ProcessEvent handles one SSE data payload and reports whether it
-// produced client-visible output. Rust: process_shared_sse_event (its None
-// for unparsable data is false here).
+// produced client-visible output. Unparsable data is false.
 func v1ProcessEvent(data string) bool {
 	event, err := parseJSON([]byte(data))
 	if err != nil {
@@ -895,8 +893,7 @@ func v1ProcessEvent(data string) bool {
 
 // v1SurfaceError records an upstream error seen on SSE for the session's
 // owning run, emits chat:error once, unblocks the /message POST without
-// marking a user cancel, and aborts the session server-side. Rust:
-// surface_opencode_sse_error.
+// marking a user cancel, and aborts the session server-side.
 func v1SurfaceError(opencodeSessionID string, errValue any) bool {
 	msg, ok := v1FormatErrorObject(errValue)
 	if !ok {
@@ -925,7 +922,7 @@ func v1SurfaceError(opencodeSessionID string, errValue any) bool {
 }
 
 // v1ParsePermissionRequest builds a request from permission.asked or
-// permission.v2.asked properties. Rust: parse_opencode_permission_request.
+// permission.v2.asked properties.
 func v1ParsePermissionRequest(eventType string, properties any, workingDir *string) (model.OpenCodePermissionRequest, bool) {
 	requestID, ok := jsonStr(properties, "id")
 	sessionID := jsonStrOr(properties, "sessionID", "")
@@ -973,7 +970,7 @@ func v1ParsePermissionRequest(eventType string, properties any, workingDir *stri
 }
 
 // v1HandlePermissionAsked answers the ask itself in yolo mode, else asks the
-// user. Rust: handle_opencode_permission_asked.
+// user.
 func v1HandlePermissionAsked(eventType string, properties any, eventDir string, hasEventDir bool) {
 	sessionID := jsonStrOr(properties, "sessionID", "")
 	if sessionID == "" {
@@ -1019,8 +1016,8 @@ func v1HandlePermissionAsked(eventType string, properties any, eventDir string, 
 	sub.em.permissionRequest(request)
 }
 
-// v1AutoApprove is respond_opencode_permission(.., "always", ..) on the
-// shared server.
+// v1AutoApprove replies "always" to the permission request on the shared
+// server.
 func v1AutoApprove(rt *core.Runtime, workingDir string, request model.OpenCodePermissionRequest) error {
 	server, err := acquireServer(rt)
 	if err != nil {
@@ -1034,7 +1031,7 @@ func v1AutoApprove(rt *core.Runtime, workingDir string, request model.OpenCodePe
 }
 
 // v1HandlePermissionReplied tells clients a request was answered (by
-// auto-approve or another client). Rust: handle_opencode_permission_replied.
+// auto-approve or another client).
 func v1HandlePermissionReplied(properties any) {
 	sessionID := jsonStrOr(properties, "sessionID", "")
 	requestID := jsonStrOr(properties, "requestID", "")

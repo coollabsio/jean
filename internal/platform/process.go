@@ -12,7 +12,8 @@ import (
 	"time"
 )
 
-// Lossy decodes process output like Rust's String::from_utf8_lossy.
+// Lossy decodes process output as UTF-8, replacing each run of invalid bytes
+// with U+FFFD.
 func Lossy(b []byte) string { return strings.ToValidUTF8(string(b), "\uFFFD") }
 
 // SilentCommand is exec.Command that never opens a console window on
@@ -88,9 +89,8 @@ const killedPipeDelay = 2 * time.Second
 
 // KillAndReap kills a started command and waits for it, so Unix does not
 // keep a zombie in the process table. A grandchild can keep the stdout or
-// stderr pipe open while it waits for stdin EOF; Rust's Child::wait closes
-// stdin first. Go closes stdin only after the output pipes, so a WaitDelay
-// closes them all instead of a deadlock.
+// stderr pipe open while it waits for stdin EOF. Go closes stdin only after
+// the output pipes, so a WaitDelay closes them all instead of a deadlock.
 func KillAndReap(cmd *exec.Cmd) {
 	if cmd.Process == nil {
 		return
@@ -173,7 +173,7 @@ func OpenURLInBrowser(url string) error {
 
 // isWindowsBatchFile reports whether path names a .cmd or .bat file.
 func isWindowsBatchFile(path string) bool {
-	ext := strings.ToLower(rustExtension(path))
+	ext := strings.ToLower(pathExtension(path))
 	return ext == "cmd" || ext == "bat"
 }
 

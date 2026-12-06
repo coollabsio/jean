@@ -19,8 +19,7 @@ import (
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
-// Context summaries saved from a session. Rust: chat/commands.rs
-// generate_context_from_session and execute_summarization_claude.
+// Context summaries saved from a session.
 
 type generateContextArgs struct {
 	WorktreePath      string  `json:"worktreePath"`
@@ -50,8 +49,7 @@ func generateContextCmd(ctx context.Context, rt *core.Runtime, a generateContext
 	if customPrompt == nil {
 		customPrompt = a.MagicPrompt
 	}
-	// The summary runs to completion like the Rust command, even when the
-	// caller goes away.
+	// The summary runs to completion even when the caller goes away.
 	return GenerateContextFromSession(context.WithoutCancel(ctx), rt, GenerateContextRequest{
 		WorktreePath:      a.WorktreePath,
 		WorktreeID:        a.WorktreeID,
@@ -191,7 +189,7 @@ type summaryRequest struct {
 }
 
 // summaryPlan is how one backend runs the summary. Backends missing here
-// (Claude, Pi, Command Code, Devin) use the Claude CLI path, as in Rust.
+// (Claude, Pi, Command Code, Devin) use the Claude CLI path.
 type summaryPlan struct {
 	schema bool
 	effort bool
@@ -211,7 +209,6 @@ var summaryPlans = map[model.Backend]summaryPlan{
 }
 
 // summarize runs the summary one-shot on the context-summary backend.
-// Rust: execute_summarization_claude.
 func summarize(ctx context.Context, rt *core.Runtime, req summaryRequest) (contextSummary, error) {
 	modelName := req.model
 	if modelName == "" {
@@ -284,7 +281,7 @@ func summarizeClaude(ctx context.Context, rt *core.Runtime, req summaryRequest, 
 
 // formatMessagesForSummary renders the conversation for the prompt. A
 // message over 5000 bytes keeps its first 5000 characters and notes its
-// byte length, as in Rust.
+// byte length.
 func formatMessagesForSummary(messages []model.ChatMessage) string {
 	if len(messages) == 0 {
 		return "No messages in this conversation."
@@ -334,11 +331,11 @@ func fallbackSlug(projectName, sessionName string) string {
 }
 
 // sanitizeForFilename lowercases ASCII, maps everything but letters,
-// digits and '-' to '-', and collapses runs of '-'. Rust:
-// sanitize_for_filename (internal/chat/files keeps it unexported).
+// digits and '-' to '-', and collapses runs of '-'. internal/chat/files
+// keeps its own unexported copy.
 func sanitizeForFilename(s string) string {
 	mapped := strings.Map(func(r rune) rune {
-		if isRustAlphanumeric(r) || r == '-' {
+		if isAlphanumericChar(r) || r == '-' {
 			if 'A' <= r && r <= 'Z' {
 				return r + ('a' - 'A')
 			}

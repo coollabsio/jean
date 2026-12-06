@@ -43,8 +43,7 @@ var (
 	stopFn func()
 )
 
-// start runs the scheduler loop and listens for chat events. Rust:
-// start_auto_fix_scheduler.
+// start runs the scheduler loop and listens for chat events.
 func start(rt *core.Runtime) {
 	ctx, cancel := context.WithCancel(context.Background())
 	unsubscribe := rt.Subscribe(func(event string, payload json.RawMessage) {
@@ -124,8 +123,7 @@ func (s *state) run(ctx context.Context, rt *core.Runtime) {
 }
 
 // scanGate lets idle ticks skip reading projects.json while it is unchanged
-// since a load that found no project with Mr. Robot on. Rust keeps the same
-// gate refreshed from every projects.json load and save.
+// since a load that found no project with Mr. Robot on.
 type scanGate struct {
 	modTime  time.Time
 	size     int64
@@ -674,7 +672,7 @@ func enterYoloState(rt *core.Runtime, entry pendingYolo) error {
 	err := store.WithSessionsMut(rt, entry.worktreeID, func(sessions *model.WorktreeSessions) error {
 		session := sessions.FindSession(entry.sessionID)
 		if session == nil {
-			return nil // already removed, as in Rust
+			return nil // already removed
 		}
 		session.IsReviewing = false
 		if session.StatusOverride != nil && *session.StatusOverride == "review" {

@@ -14,8 +14,8 @@ type object struct {
 	dups    map[string]bool
 }
 
-// decodeObject splits a JSON object into its raw members. name is the Rust
-// type, for serde's error text.
+// decodeObject splits a JSON object into its raw members. name is the type
+// name for the error text.
 func decodeObject(data []byte, name string) (*object, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	tok, err := dec.Token()
@@ -65,16 +65,16 @@ func describeToken(tok json.Token) string {
 	return fmt.Sprintf("%v", tok)
 }
 
-// fieldSpec is how serde treats one struct field on input.
+// fieldSpec is how one struct field decodes.
 type fieldSpec struct {
 	key      string
-	alias    string // #[serde(alias)], "" for none
+	alias    string // a second accepted key, "" for none
 	required bool   // a missing key is an error
-	option   bool   // Option<T>: null is None (the Go zero value)
+	option   bool   // optional: null is the Go zero value
 	nullOK   bool   // the type itself accepts null (Value, Backend)
 }
 
-// lookup finds the field's raw value, with serde's duplicate-field rule: a
+// lookup finds the field's raw value. A duplicate key is an error, and a
 // key and its alias count as the same field.
 func (o *object) lookup(spec fieldSpec) (json.RawMessage, bool, error) {
 	raw, ok := o.members[spec.key]
@@ -97,14 +97,14 @@ func (o *object) lookup(spec fieldSpec) (json.RawMessage, bool, error) {
 
 // decodeField decodes the field's key (or alias) into dst. A missing key
 // leaves the default the caller set. Keys match case-sensitively and unknown
-// keys are ignored, as in serde.
+// keys are ignored.
 func decodeField[T any](obj *object, spec fieldSpec, dst *T) error {
 	raw, ok, err := obj.lookup(spec)
 	if err != nil || !ok {
 		return err
 	}
 	var zero T
-	*dst = zero // serde replaces the default; json.Unmarshal would merge into it
+	*dst = zero // replace the default; json.Unmarshal would merge into it
 	if isNull(raw) {
 		if spec.option {
 			return nil
@@ -123,9 +123,9 @@ func isNull(raw json.RawMessage) bool {
 // DefaultLabelColor is the color a legacy plain-string label gets.
 const DefaultLabelColor = "#eab308"
 
-// decodeLabelCompat is deserialize_label_compat: a plain string (the old
-// format) becomes a label with the default color, an object is a LabelData,
-// and anything else is None.
+// decodeLabelCompat decodes a label in either format: a plain string (the
+// old format) becomes a label with the default color, an object is a
+// LabelData, and anything else is nil.
 func decodeLabelCompat(obj *object, spec fieldSpec, dst **LabelData) error {
 	raw, ok, err := obj.lookup(spec)
 	if err != nil || !ok {
@@ -159,7 +159,7 @@ func firstError(errs ...error) error {
 }
 
 // nonNilMapValues returns m with nil slice values replaced by empty ones, so
-// they encode as [] like serde's Vec. It copies m instead of changing it.
+// they encode as [], not null. It copies m instead of changing it.
 func nonNilMapValues[K comparable, V any](m map[K][]V) map[K][]V {
 	var out map[K][]V
 	for k, v := range m {

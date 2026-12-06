@@ -16,9 +16,8 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Dispatch arms of the "Git & Project (additional)" group in
-// jean-core/src/http_server/dispatch.rs, with bodies from projects/commands.rs
-// and projects/git.rs. open_log_directory lives in internal/desktop.
+// Additional git and project commands. open_log_directory lives in
+// internal/desktop.
 
 func init() {
 	core.CommandRequired("check_git_identity", nil, checkGitIdentity)
@@ -117,7 +116,8 @@ func cloneProject(_ context.Context, rt *core.Runtime, a gopCloneArgs) (*Project
 	return &project, nil
 }
 
-// gopCloneRepo is git::clone_repo.
+// gopCloneRepo clones an https, http, ssh, or git@ URL into destination,
+// which must not exist.
 func gopCloneRepo(url, destination string) error {
 	url = strings.TrimSpace(url)
 	valid := false
@@ -202,8 +202,8 @@ func revertFile(_ context.Context, _ *core.Runtime, a gopRevertFileArgs) (any, e
 	return nil, nil
 }
 
-// gopRemoveFile removes a file that exists (following symlinks, like
-// Path::exists); it refuses directories like std::fs::remove_file.
+// gopRemoveFile removes a file that exists (the existence check follows
+// symlinks); it refuses directories.
 func gopRemoveFile(path string) error {
 	info, err := os.Stat(path)
 	if err != nil {

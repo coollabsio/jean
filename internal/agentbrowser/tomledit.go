@@ -1,8 +1,10 @@
 package agentbrowser
 
-// TOML configs (Codex, Grok) are edited in place, like toml_edit in Rust: the
-// agent-browser table is cut out or spliced in and every other byte of the
-// file stays as written. go-toml's syntax parser gives the line ranges.
+// TOML configs (Codex, Grok) are edited in place: the agent-browser table is
+// cut out or spliced in and every other byte of the file stays as written.
+// go-toml's syntax parser gives the line ranges. The output matches the
+// toml_edit library that earlier Jean versions used (testdata/toml goldens),
+// so the comments below name toml_edit's rules.
 
 import (
 	"bytes"
@@ -260,7 +262,7 @@ func tomlString(s string) string {
 	return b.String()
 }
 
-// tomlTableBody is codex_table_item rendered by toml_edit.
+// tomlTableBody renders the agent-browser server table as toml_edit prints it.
 func (e mcpEntry) tomlTableBody() string {
 	env := make([]string, 0, 3)
 	for _, v := range e.env() {
@@ -269,8 +271,7 @@ func (e mcpEntry) tomlTableBody() string {
 	return "command = " + tomlString(e.command) + "\nargs = [\"mcp\"]\nenv = { " + strings.Join(env, ", ") + " }\nenabled = true\n"
 }
 
-// upsertTOMLServer sets [mcp_servers.agent-browser] to entry, like
-// `doc["mcp_servers"][NAME] = entry.codex_table_item()` in toml_edit.
+// upsertTOMLServer sets [mcp_servers.agent-browser] to entry.
 func upsertTOMLServer(content []byte, entry mcpEntry) ([]byte, error) {
 	var doc map[string]any
 	if err := toml.Unmarshal(content, &doc); err != nil {
@@ -331,7 +332,7 @@ func upsertTOMLServer(content []byte, entry mcpEntry) ([]byte, error) {
 }
 
 // removeFromRootArray removes every value string from the root array key,
-// keeping the rest of the array as written (toml_edit Array::remove).
+// keeping the rest of the array as written.
 func removeFromRootArray(content []byte, key, value string) []byte {
 	for {
 		next, ok := removeFirstFromRootArray(content, key, value)

@@ -1,5 +1,5 @@
 // Command jean-server runs Jean headless: the web access server only, with no
-// desktop window and no webview dependency. Mirrors src-server/.
+// desktop window and no webview dependency.
 package main
 
 import (
@@ -28,7 +28,7 @@ func main() {
 	if app.HandleInfoFlags(os.Args[1:]) {
 		return
 	}
-	// jean-server is always headless, as src-server/main.rs sets it.
+	// jean-server is always headless.
 	_ = os.Setenv("JEAN_HEADLESS", "1")
 	cli, err := app.ParseCLIArgs(os.Args[1:], os.Getenv)
 	if err != nil {

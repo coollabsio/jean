@@ -26,9 +26,8 @@ import (
 // -ldflags "-X github.com/coollabsio/jean/internal/app.Version=1.2.3".
 var Version = "1.0.20"
 
-// Init runs process setup shared by the desktop app and the headless server,
-// in the order src-tauri/src/lib.rs runs it: raise the open-file limit, then
-// load the login-shell PATH so CLIs (git, claude, codex) resolve from a GUI app.
+// Init runs process setup shared by the desktop app and the headless server:
+// raise the open-file limit, then load the login-shell PATH so CLIs (git, claude, codex) resolve from a GUI app.
 func Init() {
 	platform.RaiseFDLimit()
 	platform.FixMacOSPath()
@@ -37,10 +36,9 @@ func Init() {
 	preferences.SetAppVersion(Version)
 }
 
-// RunHeadless serves web access until SIGINT or SIGTERM. Rust: run_server
-// in jean-core/src/lib.rs.
+// RunHeadless serves web access until SIGINT or SIGTERM.
 func RunHeadless(cli CLIArgs) error {
-	// Server update detection reads this, as src-server/main.rs set it.
+	// Server update detection reads this.
 	_ = os.Setenv("JEAN_HEADLESS", "1")
 	Init()
 	// WSL headless auto-allows native open; the flag covers non-WSL servers.

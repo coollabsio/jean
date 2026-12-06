@@ -18,8 +18,7 @@ import (
 
 const usageCacheTTLSecs = 5 * 60
 
-// optF64 decodes a number or a numeric string; anything else is absent
-// (Rust de_opt_f64).
+// optF64 decodes a number or a numeric string; anything else is absent.
 type optF64 struct{ v *float64 }
 
 func (o *optF64) UnmarshalJSON(data []byte) error {
@@ -38,7 +37,7 @@ func (o *optF64) UnmarshalJSON(data []byte) error {
 }
 
 // optU64 decodes a non-negative integer or an integer string; anything else
-// is absent (Rust de_opt_u64).
+// is absent.
 type optU64 struct{ v *uint64 }
 
 func (o *optU64) UnmarshalJSON(data []byte) error {
@@ -289,8 +288,8 @@ func UpdateUsageFromAppServerRateLimits(rt *core.Runtime, params json.RawMessage
 	return snap, nil
 }
 
-// usageCachePath is <cache dir>/jean/usage-cache/codex.json, shared with the
-// Rust app (dirs::cache_dir, else ~/.cache).
+// usageCachePath is <cache dir>/jean/usage-cache/codex.json (the user cache
+// dir, else ~/.cache), the file earlier Jean versions also use.
 func usageCachePath() (string, bool) {
 	base, err := os.UserCacheDir()
 	if err != nil {
@@ -425,7 +424,7 @@ func GetUsage(ctx context.Context, rt *core.Runtime) (UsageSnapshot, error) {
 	return snap, nil
 }
 
-// statusText formats a status like reqwest's StatusCode Display.
+// statusText formats a status as "<code> <reason>" ("404 Not Found").
 func statusText(code int) string {
 	reason := http.StatusText(code)
 	if reason == "" {

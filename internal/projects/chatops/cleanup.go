@@ -14,9 +14,8 @@ import (
 )
 
 // cleanup_deleted_items: the retention purge of closed sessions and legacy
-// archived worktrees, then the orphan janitors
-// (jean-core/src/projects/commands.rs). Like Rust's initialize_runtime, it
-// runs at startup and then daily.
+// archived worktrees, then the orphan janitors. It runs at startup and then
+// daily.
 
 // lcRetentionDays is how long a closed session stays on disk
 // (DELETED_ITEM_RETENTION_DAYS).

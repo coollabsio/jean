@@ -120,7 +120,7 @@ func decodeJSON[T any](t *testing.T, s string) T {
 	return v
 }
 
-func TestMissingFieldsUseRustSnakeNames(t *testing.T) {
+func TestMissingFieldsUseSnakeNames(t *testing.T) {
 	h := newHarness(t)
 	cases := []struct {
 		cmd  string
@@ -144,26 +144,26 @@ func TestMissingFieldsUseRustSnakeNames(t *testing.T) {
 	}
 }
 
-func TestRustPathHelpers(t *testing.T) {
+func TestPathHelpers(t *testing.T) {
 	for in, want := range map[string]string{"a/b.md": "b.md", "a/b/": "b", "a/b/.": "b", "x": "x"} {
-		if got, ok := rustFileName(in); !ok || got != want {
-			t.Errorf("rustFileName(%q) = %q, %v", in, got, ok)
+		if got, ok := pathFileName(in); !ok || got != want {
+			t.Errorf("pathFileName(%q) = %q, %v", in, got, ok)
 		}
 	}
 	for _, in := range []string{"", "/", "..", "a/..", "."} {
-		if got, ok := rustFileName(in); ok {
-			t.Errorf("rustFileName(%q) = %q, want none", in, got)
+		if got, ok := pathFileName(in); ok {
+			t.Errorf("pathFileName(%q) = %q, want none", in, got)
 		}
 	}
 	for in, want := range map[string]string{"a/b.md": "md", ".md": "", "a/.bashrc": "", "x.tar.gz": "gz", "noext": ""} {
-		if got := rustExtension(in); got != want {
-			t.Errorf("rustExtension(%q) = %q, want %q", in, got, want)
+		if got := pathExtension(in); got != want {
+			t.Errorf("pathExtension(%q) = %q, want %q", in, got, want)
 		}
 	}
-	if got := rustJoin("/base", "/etc/passwd"); got != "/etc/passwd" {
+	if got := joinPath("/base", "/etc/passwd"); got != "/etc/passwd" {
 		t.Errorf("absolute join %q", got)
 	}
-	if got := rustJoin("/base", "../x"); got != "/base/../x" {
+	if got := joinPath("/base", "../x"); got != "/base/../x" {
 		t.Errorf("relative join %q", got)
 	}
 	if !startsWith("/a/b/c", "/a/b") || startsWith("/a/bc", "/a/b") || !startsWith("/a/b", "/a/b") {

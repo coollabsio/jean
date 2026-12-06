@@ -16,12 +16,10 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Helpers from chat/commands.rs, chat/mod.rs and lib.rs that storage and the
-// run log call. They are exported because the backends and the orchestrator
-// call them too.
+// Helpers that storage and the run log call. They are exported because the
+// backends and the orchestrator call them too.
 
 // EmitSessionsCacheInvalidation tells every client to refetch sessions.
-// Rust: emit_sessions_cache_invalidation.
 func EmitSessionsCacheInvalidation(rt *core.Runtime) {
 	rt.EmitCacheInvalidation("sessions")
 }
@@ -33,12 +31,10 @@ var (
 
 // ExtractImagePaths returns the pasted image paths in a prompt
 // ("[Image attached: <path> - Use the Read tool to view this image]").
-// Rust: extract_image_paths.
 func ExtractImagePaths(content string) []string { return captures(imagePathRe, content) }
 
 // ExtractTextFilePaths returns the pasted text file paths in a prompt
 // ("[Text file attached: <path> - Use the Read tool to view this file]").
-// Rust: extract_text_file_paths.
 func ExtractTextFilePaths(content string) []string { return captures(textFilePathRe, content) }
 
 func captures(re *regexp.Regexp, content string) []string {
@@ -50,8 +46,7 @@ func captures(re *regexp.Regexp, content string) []string {
 }
 
 // backendByExactName maps a stored backend name to a Backend. Unlike
-// model.ParseBackend it is case-sensitive and knows no aliases, as the Rust
-// match in resolve_default_backend.
+// model.ParseBackend it is case-sensitive and knows no aliases.
 func backendByExactName(name string) (model.Backend, bool) {
 	for _, b := range model.Backends {
 		if b.String() == name {
@@ -64,7 +59,7 @@ func backendByExactName(name string) (model.Backend, bool) {
 // ResolveDefaultBackend is the backend a new session gets: the project's
 // default_backend (non-folder projects), else the preferences'
 // default_backend, else Claude. It reads preferences.json directly and never
-// writes. Rust: resolve_default_backend.
+// writes.
 func ResolveDefaultBackend(rt *core.Runtime, worktreeID *string) model.Backend {
 	resolved := model.BackendClaude
 	if data, err := os.ReadFile(filepath.Join(rt.DataDir, "preferences.json")); err == nil {
@@ -91,14 +86,13 @@ func ResolveDefaultBackend(rt *core.Runtime, worktreeID *string) model.Backend {
 }
 
 // CursorBuildAvailable reports whether Cursor Build mode can run: it needs
-// the Cursor sandbox, which native Windows without WSL lacks. Rust:
-// cursor::cursor_build_available.
+// the Cursor sandbox, which native Windows without WSL lacks.
 func CursorBuildAvailable() bool {
 	return runtime.GOOS != "windows" || platform.GetWSLConfig().Enabled
 }
 
 // ValidateExecutionPolicy checks that the backend supports a permission
-// policy. Rust: validate_execution_policy.
+// policy.
 func ValidateExecutionPolicy(mode string, backend model.Backend) error {
 	supported := false
 	switch mode {
@@ -125,7 +119,7 @@ func ValidateExecutionPolicy(mode string, backend model.Backend) error {
 
 // ImplementExecutionPolicy is the new-session policy, which never selects
 // Plan: the policy when the backend supports it, else the first supported of
-// build, yolo, supervised, auto. Rust: implement_execution_policy.
+// build, yolo, supervised, auto.
 func ImplementExecutionPolicy(policy string, backend model.Backend) string {
 	if policy != "plan" && ValidateExecutionPolicy(policy, backend) == nil {
 		return policy
@@ -140,7 +134,7 @@ func ImplementExecutionPolicy(policy string, backend model.Backend) string {
 
 // DefaultExecutionPolicy is the workflow policy of a new session: Supervised
 // for server projects, else the preferences default (nil = Full access),
-// passed through ImplementExecutionPolicy. Rust: default_execution_policy.
+// passed through ImplementExecutionPolicy.
 func DefaultExecutionPolicy(rt *core.Runtime, worktreeID string, backend model.Backend, preferencesDefault *string) string {
 	policy := "yolo"
 	if projects.IsServerWorktree(rt, worktreeID) {
@@ -151,7 +145,7 @@ func DefaultExecutionPolicy(rt *core.Runtime, worktreeID string, backend model.B
 	return ImplementExecutionPolicy(policy, backend)
 }
 
-// Model-ID families (lib.rs is_*_model). A model ID's prefix names its
+// Model-ID families. A model ID's prefix names its
 // backend; Codex IDs contain "codex" or start with "gpt-".
 
 func IsOpencodeModel(m string) bool    { return strings.HasPrefix(m, "opencode/") }

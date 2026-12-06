@@ -12,11 +12,11 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// slugifyProfileName mirrors slugify_profile_name: lowercase, every
+// slugifyProfileName lowercases name, every
 // non-alphanumeric rune becomes '-', then leading/trailing '-' are trimmed.
 func slugifyProfileName(name string) string {
 	slug := strings.Map(func(r rune) rune {
-		// Rust char::is_alphanumeric: Alphabetic or Numeric.
+		// Alphanumeric: Unicode Alphabetic or Numeric.
 		if unicode.In(r, unicode.L, unicode.Nl, unicode.Other_Alphabetic, unicode.Nd, unicode.No) {
 			return r
 		}
@@ -25,8 +25,8 @@ func slugifyProfileName(name string) string {
 	return strings.Trim(slug, "-")
 }
 
-// CLIProfilePath returns ~/.claude/settings.jean.<slug>.json. Mirrors
-// get_cli_profile_path (the Claude chat backend reads it for --settings).
+// CLIProfilePath returns ~/.claude/settings.jean.<slug>.json. The Claude
+// chat backend passes it to --settings.
 func CLIProfilePath(name string) (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
@@ -40,7 +40,7 @@ func CLIProfilePath(name string) (string, error) {
 }
 
 // SaveCLIProfile validates settingsJSON and writes it to the profile path,
-// returning that path. Mirrors save_cli_profile.
+// returning that path. It backs the save_cli_profile command.
 func SaveCLIProfile(name, settingsJSON string) (string, error) {
 	var v any
 	if err := json.Unmarshal([]byte(settingsJSON), &v); err != nil {
@@ -59,8 +59,8 @@ func SaveCLIProfile(name, settingsJSON string) (string, error) {
 	return path, nil
 }
 
-// DeleteCLIProfile removes the profile file if it exists. Mirrors
-// delete_cli_profile.
+// DeleteCLIProfile removes the profile file if it exists. It backs the
+// delete_cli_profile command.
 func DeleteCLIProfile(name string) error {
 	path, err := CLIProfilePath(name)
 	if err != nil {

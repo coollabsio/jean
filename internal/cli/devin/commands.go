@@ -14,8 +14,8 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Port of jean-core/src/devin_cli/commands.rs: status, auth, and model
-// commands. Install and release commands are in install.go.
+// Devin status, auth, and model commands. Install and release commands are
+// in install.go.
 
 const (
 	authTimeout   = 5 * time.Second
@@ -102,7 +102,7 @@ func noArgs(name string, fn func(context.Context, *core.Runtime) (any, error)) {
 	})
 }
 
-// requiredString mirrors dispatch.rs from_field::<String>.
+// requiredString reads the required string argument key.
 func requiredString(raw json.RawMessage, key string) (string, error) {
 	var args map[string]json.RawMessage
 	_ = json.Unmarshal(raw, &args)
@@ -120,8 +120,8 @@ func requiredString(raw json.RawMessage, key string) (string, error) {
 	return s, nil
 }
 
-// optionalString mirrors dispatch.rs from_field_opt::<String>; absent and
-// null both give "".
+// optionalString reads the optional string argument key; absent and null
+// both give "".
 func optionalString(raw json.RawMessage, key string) (string, error) {
 	var args map[string]json.RawMessage
 	_ = json.Unmarshal(raw, &args)
@@ -143,7 +143,7 @@ type cmdOutput struct {
 }
 
 // runWithTimeout runs cmd with stdin closed and kills its process tree after
-// timeout. Mirrors run_command_with_timeout.
+// timeout.
 func runWithTimeout(cmd *exec.Cmd, timeout time.Duration) (*cmdOutput, error) {
 	out, err := platform.OutputWithTimeout(cmd, timeout)
 	if err != nil {
@@ -156,7 +156,7 @@ func runWithTimeout(cmd *exec.Cmd, timeout time.Duration) (*cmdOutput, error) {
 }
 
 // IsCLIAuthenticated runs a bounded `devin auth status`. Any failure or
-// timeout reads as not logged in. Mirrors is_cli_authenticated.
+// timeout reads as not logged in.
 func IsCLIAuthenticated(rt *core.Runtime) bool {
 	out, err := runWithTimeout(platform.CLICommand(ResolveBinary(rt), "", "auth", "status"), authTimeout)
 	return err == nil && out != nil && authStatusFromOutput(out).Authenticated
@@ -196,8 +196,7 @@ func parseVersion(stdout []byte) *string {
 	return nil
 }
 
-// lookup returns the value of the first key present in v, like a chain of
-// serde_json get().or_else(get()).
+// lookup returns the value of the first key present in v.
 func lookup(v any, keys ...string) (any, bool) {
 	obj, ok := v.(map[string]any)
 	if !ok {

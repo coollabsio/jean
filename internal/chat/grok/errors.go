@@ -38,7 +38,6 @@ func grokLineIsErrorMarker(line string) bool { return lineType(line) == "error" 
 
 // extractGrokErrorMessage reads a human message from a Grok/ACP error: a
 // string, a JSON-RPC object {code, message, data}, or a nested {error: ...}.
-// Rust: extract_grok_error_message.
 func extractGrokErrorMessage(errValue any) string {
 	if s, ok := errValue.(string); ok {
 		if s = strings.TrimSpace(s); s != "" {
@@ -82,7 +81,7 @@ func extractGrokErrorMessage(errValue any) string {
 }
 
 // formatGrokUserError turns a raw Grok error into the text users see, with
-// guidance for rate limits and auth. Idempotent. Rust: format_grok_user_error.
+// guidance for rate limits and auth. Idempotent.
 func formatGrokUserError(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
@@ -118,7 +117,7 @@ func formatGrokUserError(raw string) string {
 	return "Grok error: " + trimmed
 }
 
-// asciiLower is Rust's to_ascii_lowercase.
+// asciiLower lowercases ASCII letters only and leaves other bytes alone.
 func asciiLower(s string) string {
 	b := []byte(s)
 	for i, c := range b {

@@ -1,8 +1,5 @@
 package glab
 
-// Port of jean-core/src/glab_cli/commands.rs and the glab dispatch arms in
-// jean-core/src/http_server/dispatch.rs.
-
 import (
 	"archive/tar"
 	"archive/zip"
@@ -219,7 +216,7 @@ func verifyArchiveChecksum(archive []byte, checksums, name string) error {
 	return nil
 }
 
-// CheckInstalled mirrors check_glab_cli_installed.
+// CheckInstalled reports whether glab is installed, and its version.
 func CheckInstalled(rt *core.Runtime) Status {
 	binary := ResolveBinary(rt)
 	if wsl := platform.GetWSLConfig(); wsl.Enabled {
@@ -249,8 +246,8 @@ func CheckInstalled(rt *core.Runtime) Status {
 	return installedStatus(output, binary)
 }
 
-// AvailableVersions mirrors get_available_glab_versions: the last five
-// releases with assets, falling back to the disk cache, then fallbackVersion.
+// AvailableVersions returns the last five releases with assets, falling back
+// to the disk cache, then fallbackVersion.
 func AvailableVersions(ctx context.Context, rt *core.Runtime) []ReleaseInfo {
 	versions, err := fetchVersions(ctx)
 	if err == nil && len(versions) > 0 {
@@ -305,8 +302,8 @@ func fetchVersions(ctx context.Context) ([]ReleaseInfo, error) {
 	return versions, nil
 }
 
-// VersionExists mirrors check_glab_cli_version_exists: whether release
-// v<version> exists and has asset links.
+// VersionExists reports whether release v<version> exists and has asset
+// links.
 func VersionExists(ctx context.Context, version string) (bool, error) {
 	version = strings.TrimLeft(strings.TrimSpace(version), "v")
 	if version == "" {
@@ -443,9 +440,9 @@ func download(ctx context.Context, url, what, readWhat string) ([]byte, error) {
 	return data, nil
 }
 
-// Install mirrors install_glab_cli: download glab from GitLab releases,
-// verify it against checksums.txt, write it into <app data>/glab-cli (or the
-// WSL distro), verify it runs, and expose it.
+// Install downloads glab from GitLab releases, verifies it against
+// checksums.txt, writes it into <app data>/glab-cli (or the WSL distro),
+// verifies it runs, and exposes it.
 func Install(ctx context.Context, rt *core.Runtime, requested *string) error {
 	if err := runningSessionsError(); err != nil {
 		return err
@@ -560,7 +557,7 @@ func verifyBinary(binaryPath string) error {
 	return fmt.Errorf("GitLab CLI binary verification failed: %s", detail)
 }
 
-// Uninstall mirrors uninstall_glab_cli. It is idempotent.
+// Uninstall removes the Jean-managed glab. It is idempotent.
 func Uninstall(rt *core.Runtime) error {
 	dir := CLIDir(rt)
 	if _, err := os.Stat(dir); err != nil {
@@ -573,8 +570,8 @@ func Uninstall(rt *core.Runtime) error {
 	return nil
 }
 
-// latestVersion mirrors fetch_latest_glab_version: the first stable release
-// from the API, else from the cache, else fallbackVersion.
+// latestVersion returns the first stable release from the API, else from the
+// cache, else fallbackVersion.
 func latestVersion(ctx context.Context, rt *core.Runtime) string {
 	firstStable := func(versions []ReleaseInfo) (string, bool) {
 		for _, v := range versions {
@@ -598,8 +595,8 @@ func latestVersion(ctx context.Context, rt *core.Runtime) string {
 	return fallbackVersion
 }
 
-// enclosedName mirrors zip's enclosed_name: false when the entry is
-// absolute or escapes the archive root.
+// enclosedName is false when the zip entry is absolute or escapes the
+// archive root.
 func enclosedName(name string) bool {
 	if strings.Contains(name, "\x00") || strings.HasPrefix(name, "/") || filepath.IsAbs(name) {
 		return false
@@ -753,7 +750,7 @@ func authStatusAuthenticated(exitOK bool, output, hostname string) bool {
 	return len(hosts) > 0 || exitOK
 }
 
-// CheckAuth mirrors check_glab_cli_auth. hostname is the project or remote
+// CheckAuth reports whether glab is logged in. hostname is the project or remote
 // GitLab host when one is known ("" for any configured instance).
 func CheckAuth(rt *core.Runtime, hostname string) (AuthStatus, error) {
 	binary := ResolveBinary(rt)
@@ -791,8 +788,7 @@ func CheckAuth(rt *core.Runtime, hostname string) (AuthStatus, error) {
 	return AuthStatus{Error: &detail}, nil
 }
 
-// DetectInPath mirrors detect_glab_in_path: glab on PATH, skipping the
-// Jean-managed binary.
+// DetectInPath finds glab on PATH, skipping the Jean-managed binary.
 func DetectInPath(rt *core.Runtime) PathDetection {
 	jeanManaged, err := filepath.EvalSymlinks(ManagedBinaryPath(rt))
 	if err != nil {

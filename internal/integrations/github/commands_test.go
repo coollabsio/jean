@@ -167,7 +167,7 @@ func countEvents(events []string, want string) int {
 	return n
 }
 
-func TestMissingFieldMatchesRust(t *testing.T) {
+func TestMissingFieldError(t *testing.T) {
 	h := newHarness(t)
 	for name, args := range map[string]map[string]any{
 		"list_github_issues":    {},

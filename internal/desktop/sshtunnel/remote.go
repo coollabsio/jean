@@ -10,8 +10,8 @@ import (
 	"unicode"
 )
 
-// Validation and readiness checks shared with remote install (Rust
-// src-tauri/src/remote_install.rs). Remote install imports them from here.
+// Validation and readiness checks shared with remote install, which imports
+// them from here.
 
 // ValidateSSHUser accepts letters, digits, ., _, - and $, up to 64 bytes.
 func ValidateSSHUser(user string) error {
@@ -55,8 +55,7 @@ func ValidatePort(port uint16, label string) error {
 
 const httpTimeout = 5 * time.Second
 
-// healthClient never follows redirects or uses a proxy, like Rust's raw
-// HTTP/1.1 GET.
+// healthClient never follows redirects or uses a proxy.
 var healthClient = &http.Client{
 	Timeout: httpTimeout,
 	Transport: &http.Transport{

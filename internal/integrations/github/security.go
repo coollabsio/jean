@@ -181,7 +181,7 @@ func FormatAdvisoryContextMarkdown(ctx AdvisoryContext) string {
 // Dependabot alerts
 // =============================================================================
 
-// ListDependabotAlerts mirrors list_dependabot_alerts. state is "open"
+// ListDependabotAlerts lists Dependabot alerts. state is "open"
 // (default), "dismissed", "fixed", or "auto_dismissed". A repository without
 // Dependabot returns an empty list.
 func ListDependabotAlerts(rt *core.Runtime, projectPath string, state *string) ([]DependabotAlert, error) {
@@ -224,7 +224,7 @@ func ListDependabotAlerts(rt *core.Runtime, projectPath string, state *string) (
 	return alerts, nil
 }
 
-// GetDependabotAlert mirrors get_dependabot_alert.
+// GetDependabotAlert returns one Dependabot alert.
 func GetDependabotAlert(rt *core.Runtime, projectPath string, number uint32) (DependabotAlert, error) {
 	if gitlabFor(projectPath) != nil {
 		return DependabotAlert{}, errors.New("Security alerts are not available for GitLab projects.")
@@ -293,7 +293,7 @@ func LoadSecurityAlertContext(rt *core.Runtime, sessionID string, number uint32,
 	}, nil
 }
 
-// fieldBetween is Rust's line.split(marker).nth(1).and_then(|s| s.split(end).next()).
+// fieldBetween returns the text after the first marker, up to the next end.
 func fieldBetween(line, marker, end string) (string, bool) {
 	parts := strings.Split(line, marker)
 	if len(parts) < 2 {
@@ -303,9 +303,9 @@ func fieldBetween(line, marker, end string) (string, bool) {
 	return value, true
 }
 
-// thirdLine is Rust's content.lines().nth(2).
+// thirdLine returns the third line of content.
 func thirdLine(content string) (string, bool) {
-	lines := rustLines(content)
+	lines := splitLines(content)
 	if len(lines) < 3 {
 		return "", false
 	}
@@ -400,7 +400,7 @@ func SecurityContextContent(rt *core.Runtime, sessionID string, number uint32, p
 // Repository advisories
 // =============================================================================
 
-// ListRepositoryAdvisories mirrors list_repository_advisories. state is
+// ListRepositoryAdvisories lists repository security advisories. state is
 // "draft", "published", "triage", "closed", or nil for all.
 func ListRepositoryAdvisories(rt *core.Runtime, projectPath string, state *string) ([]RepositoryAdvisory, error) {
 	if gitlabFor(projectPath) != nil {
@@ -442,7 +442,7 @@ func ListRepositoryAdvisories(rt *core.Runtime, projectPath string, state *strin
 	return advisories, nil
 }
 
-// GetRepositoryAdvisory mirrors get_repository_advisory.
+// GetRepositoryAdvisory returns one repository security advisory.
 func GetRepositoryAdvisory(rt *core.Runtime, projectPath, ghsaID string) (RepositoryAdvisory, error) {
 	if gitlabFor(projectPath) != nil {
 		return RepositoryAdvisory{}, errors.New("Security advisories are not available for GitLab projects.")

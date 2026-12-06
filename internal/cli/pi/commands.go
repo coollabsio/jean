@@ -24,23 +24,23 @@ import (
 
 const npmPackage = "@earendil-works/pi-coding-agent"
 
-// The wire structs stay snake_case like Rust: the shared useCliVersionCheck
-// hook reads package_manager / is_default for every CLI.
+// The wire structs use snake_case JSON: the shared useCliVersionCheck hook
+// reads package_manager / is_default for every CLI.
 
-// CLIStatus mirrors PiCliStatus.
+// CLIStatus is the install status of the PI CLI.
 type CLIStatus struct {
 	Installed bool    `json:"installed"`
 	Version   *string `json:"version"`
 	Path      *string `json:"path"`
 }
 
-// AuthStatus mirrors PiAuthStatus.
+// AuthStatus is the PI login state.
 type AuthStatus struct {
 	Authenticated bool    `json:"authenticated"`
 	Error         *string `json:"error"`
 }
 
-// PathDetection mirrors PiPathDetection.
+// PathDetection describes a PI install found on PATH.
 type PathDetection struct {
 	Found          bool    `json:"found"`
 	Path           *string `json:"path"`
@@ -48,20 +48,20 @@ type PathDetection struct {
 	PackageManager *string `json:"package_manager"`
 }
 
-// ReleaseInfo mirrors PiReleaseInfo.
+// ReleaseInfo is one PI CLI release.
 type ReleaseInfo struct {
 	Version    string `json:"version"`
 	Prerelease bool   `json:"prerelease"`
 }
 
-// ModelInfo mirrors PiModelInfo.
+// ModelInfo is one PI model.
 type ModelInfo struct {
 	ID        string `json:"id"`
 	Label     string `json:"label"`
 	IsDefault bool   `json:"is_default"`
 }
 
-// The PI arms of dispatch_command in jean-core/src/http_server/dispatch.rs.
+// PI CLI commands.
 func init() {
 	core.Register("check_pi_cli_installed", func(_ context.Context, rt *core.Runtime, _ json.RawMessage) (any, error) {
 		return checkInstalled(rt), nil
@@ -111,7 +111,7 @@ func init() {
 	})
 }
 
-// ParseVersion mirrors pi_cli::parse_version: the first whitespace-separated
+// ParseVersion returns the first whitespace-separated
 // word of stdout, then stderr, that contains a digit, without a leading "v".
 // It returns "" when there is none.
 func ParseVersion(stdout, stderr []byte) string {
@@ -128,9 +128,9 @@ func ParseVersion(stdout, stderr []byte) string {
 // agent_settled event.
 var agentSettledMinVersion = []uint32{0, 80, 4}
 
-// VersionEmitsAgentSettled mirrors pi_version_emits_agent_settled. An unknown
-// version ("") counts as older, so Jean never waits for an event that does
-// not come.
+// VersionEmitsAgentSettled reports whether PI version emits agent_settled
+// (0.80.4 and later). An unknown version ("") counts as older, so Jean never
+// waits for an event that does not come.
 func VersionEmitsAgentSettled(version string) bool {
 	return version != "" && compareSemver(semverParts(version), agentSettledMinVersion) >= 0
 }
@@ -215,7 +215,7 @@ func formatModelLabel(provider, model string) string {
 // stdout and stderr. The first model is the default.
 func parseModels(stdout, stderr []byte) []ModelInfo {
 	models := []ModelInfo{}
-	for _, line := range append(rustLines(stdout), rustLines(stderr)...) {
+	for _, line := range append(splitLines(stdout), splitLines(stderr)...) {
 		line = strings.TrimSpace(line)
 		lower := strings.ToLower(line)
 		if line == "" || strings.HasPrefix(lower, "warning:") || strings.HasPrefix(lower, "error:") || strings.HasPrefix(lower, "no models ") {
@@ -237,9 +237,8 @@ func parseModels(stdout, stderr []byte) []ModelInfo {
 	return models
 }
 
-// rustLines splits like str::lines: on \n, dropping a trailing \r and a
-// final empty line.
-func rustLines(b []byte) []string {
+// splitLines splits on \n, dropping a trailing \r and a final empty line.
+func splitLines(b []byte) []string {
 	s := string(b)
 	if s == "" {
 		return nil
@@ -410,15 +409,15 @@ func uninstall(rt *core.Runtime) error {
 	return nil
 }
 
-// exposeManagedCLI mirrors expose_managed_cli in lib.rs.
+// exposeManagedCLI links the Jean-managed binary into the user's PATH.
 func exposeManagedCLI(tool, binary string) {
 	if _, err := platform.EnsureManagedCLILink(tool, binary); err != nil {
 		log.Printf("Failed to expose Jean-managed %s CLI: %v", tool, err)
 	}
 }
 
-// run mirrors Command::output() followed by a status check: ok is false when
-// the process could not start or exited non-zero.
+// run runs cmd and captures its output: ok is false when the process could
+// not start or exited non-zero.
 func run(cmd *exec.Cmd) (stdout, stderr []byte, ok bool) {
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
@@ -426,7 +425,8 @@ func run(cmd *exec.Cmd) (stdout, stderr []byte, ok bool) {
 	return out.Bytes(), errOut.Bytes(), err == nil
 }
 
-// fromField mirrors dispatch.rs from_field.
+// fromField decodes the required argument key. Absent is "Missing field: key";
+// null or a wrong type is "Invalid field 'key': ...".
 func fromField[T any](raw json.RawMessage, key string) (T, error) {
 	var zero T
 	var obj map[string]json.RawMessage
@@ -445,7 +445,7 @@ func fromField[T any](raw json.RawMessage, key string) (T, error) {
 	return out, nil
 }
 
-// fromFieldOpt mirrors dispatch.rs from_field_opt: missing or null is nil.
+// fromFieldOpt decodes the optional argument key: missing or null is nil.
 func fromFieldOpt[T any](raw json.RawMessage, key string) (*T, error) {
 	var obj map[string]json.RawMessage
 	_ = json.Unmarshal(raw, &obj)

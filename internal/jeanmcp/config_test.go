@@ -569,8 +569,8 @@ func TestPreservesPathWithoutAnInstalledReplacement(t *testing.T) {
 // buildModeAtStart is BuildMode before TestMain changes it.
 var buildModeAtStart = BuildMode
 
-// TestMain runs the package as a release build: the goldens come from the
-// Rust release binary, which writes the prod `jean` entry.
+// TestMain runs the package as a release build: the goldens come from a
+// release build of an earlier Jean version, which writes the prod `jean` entry.
 func TestMain(m *testing.M) {
 	BuildMode = "prod"
 	os.Exit(m.Run())
@@ -578,7 +578,7 @@ func TestMain(m *testing.M) {
 
 func TestModeNamesAndJSON(t *testing.T) {
 	// A plain build is dev, so local runs never touch the prod `jean` entry.
-	// TestMain switches the package to prod for the Rust release goldens.
+	// TestMain switches the package to prod for the release goldens.
 	if buildModeAtStart != "dev" {
 		t.Errorf("default build mode = %s", buildModeAtStart)
 	}

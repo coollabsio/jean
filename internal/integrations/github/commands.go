@@ -2,16 +2,12 @@ package github
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// Dispatch arms of the "GitHub Issues & PRs", "GitHub Issues (additional)",
-// "Security Alerts (Dependabot)" and "Repository Advisories" groups, plus the
-// discussion, search and workflow-run arms, in
-// jean-core/src/http_server/dispatch.rs.
+// Commands for GitHub issues and PRs, Dependabot alerts, repository
+// advisories, discussions, search, and workflow runs.
 
 func init() {
 	command("list_github_labels", []string{"project_path"}, func(rt *core.Runtime, a projectArgs) ([]Label, error) {
@@ -195,27 +191,12 @@ func deref(s *string) string {
 	return *s
 }
 
-// command registers a typed handler. An argument listed in required
-// (snake_case) that is absent or null fails with Rust's
-// "Missing field: <name>" error before decoding.
+// command registers a typed handler that needs no context. An argument
+// listed in required (snake_case) that is absent or null fails with
+// "Missing field: <name>" before decoding.
 func command[A, R any](name string, required []string, fn func(*core.Runtime, A) (R, error)) {
-	core.Register(name, func(_ context.Context, rt *core.Runtime, raw json.RawMessage) (any, error) {
-		var present map[string]json.RawMessage
-		if len(raw) > 0 {
-			_ = json.Unmarshal(raw, &present)
-		}
-		for _, snake := range required {
-			if v, ok := present[core.SnakeToCamel(snake)]; !ok || string(v) == "null" {
-				return nil, fmt.Errorf("Missing field: %s", snake)
-			}
-		}
-		var args A
-		if len(raw) > 0 && string(raw) != "null" {
-			if err := json.Unmarshal(raw, &args); err != nil {
-				return nil, fmt.Errorf("Invalid arguments for %s: %w", name, err)
-			}
-		}
-		return fn(rt, args)
+	core.CommandRequired(name, required, func(_ context.Context, rt *core.Runtime, a A) (R, error) {
+		return fn(rt, a)
 	})
 }
 

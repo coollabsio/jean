@@ -69,7 +69,7 @@ type apiRetryEvent struct {
 	Error        *string `json:"error"`
 }
 
-// response is one tailed Claude run (Rust ClaudeResponse).
+// response is one tailed Claude run.
 type response struct {
 	content       string
 	sessionID     string
@@ -186,7 +186,7 @@ func newTail(rt *core.Runtime, sessionID, worktreeID, outputFile string, pid int
 // host) appends to and emits chat events as lines arrive. It returns on the
 // final result (the host exit marker for host-backed runs), a blocking tool
 // (AskUserQuestion, ExitPlanMode: the process is killed), cancel, process
-// death, or the startup timeout. Rust: tail_claude_output.
+// death, or the startup timeout.
 func tailOutput(rt *core.Runtime, sessionID, worktreeID, outputFile string, pid int) (response, error) {
 	t := newTail(rt, sessionID, worktreeID, outputFile, pid)
 	tailer, err := proc.NewTailerFromStart(outputFile)

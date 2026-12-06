@@ -10,8 +10,6 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Ports of the runtime-state tests in jean-core/src/auto_fix/scheduler.rs.
-
 func pending(projectID, sessionID string) pendingYolo {
 	return pendingYolo{projectID: projectID, projectName: projectID, worktreeID: "wt-" + sessionID, worktreePath: "/tmp/wt", sessionID: sessionID, backend: "claude"}
 }

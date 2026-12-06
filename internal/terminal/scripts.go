@@ -60,8 +60,7 @@ type packageScript struct {
 }
 
 // readPackageScripts lists the string scripts of package.json as
-// `<manager> run <name>`. They come sorted by name, as serde_json (without
-// preserve_order) returned them in Rust.
+// `<manager> run <name>`, sorted by name.
 func readPackageScripts(dir string) []packageScript {
 	scripts := []packageScript{}
 	content, err := os.ReadFile(filepath.Join(dir, "package.json"))
@@ -119,10 +118,10 @@ func packageManagerBinary(manager string) string {
 	return manager
 }
 
-// --- jean.json resolution (git::resolve_jean_config) ---------------------------
+// --- jean.json resolution ---------------------------------------------------
 //
 // The projects package has ReadJeanConfig but not the worktree/project
-// resolution, so it is ported here.
+// resolution, so this package has its own.
 
 func resolveJeanConfigForWorktree(rt *core.Runtime, worktreePath string) *projects.JeanConfig {
 	return resolveJeanConfig(worktreePath, projectPathForWorktree(rt, worktreePath))

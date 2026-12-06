@@ -86,7 +86,7 @@ func settledRelease(registry []byte, now time.Time) (string, bool) {
 		if err != nil || now.Sub(at) < minReleaseAge {
 			continue
 		}
-		// Rust's max_by keeps the last of equal maxima.
+		// On a tie, the later entry wins.
 		if parts := versionParts(version); !found || slices.Compare(parts, bestParts) >= 0 {
 			best, bestParts, found = version, parts, true
 		}
@@ -301,7 +301,7 @@ func relativizeBinLink(staging string) error {
 	return nil
 }
 
-// stripPathPrefix is Rust's Path::strip_prefix: prefix must match whole
+// stripPathPrefix strips prefix from path. prefix must match whole path
 // components.
 func stripPathPrefix(path, prefix string) (string, bool) {
 	path, prefix = filepath.Clean(path), filepath.Clean(prefix)

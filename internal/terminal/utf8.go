@@ -8,8 +8,8 @@ import (
 // decodeStream decodes one PTY read. A read can split a multi-byte character
 // at the buffer boundary, so an incomplete character at the end comes back
 // as carry for the next read instead of turning into U+FFFD. Invalid bytes
-// become one U+FFFD per maximal invalid subpart, like Rust's
-// String::from_utf8_lossy (Go's per-byte replacement differs).
+// become one U+FFFD per maximal invalid subpart, not one per byte as Go's
+// own conversion does.
 func decodeStream(buf []byte) (text string, carry []byte) {
 	if utf8.Valid(buf) {
 		return string(buf), nil

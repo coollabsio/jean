@@ -22,9 +22,7 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// kimiBackend runs Kimi Code turns over ACP. Rust: chat/kimi.rs and the
-// Kimi arms of send_chat_message, resume_session, and the one-shot
-// dispatchers.
+// kimiBackend runs Kimi Code turns over ACP.
 type kimiBackend struct{}
 
 var (
@@ -89,8 +87,7 @@ func cancelledResponse(existingSession string) *kimiResponse {
 	return &kimiResponse{SessionID: existingSession, Cancelled: true}
 }
 
-// executeDetached runs the turn through a detached host. Rust:
-// execute_kimi_detached.
+// executeDetached runs the turn through a detached host.
 func executeDetached(rt *core.Runtime, t turn) (*kimiResponse, int, error) {
 	prepared := preparedMessage(t.Message, t.SystemPrompt)
 	pid, socket, err := spawnHost(rt, hostOptions{
@@ -127,7 +124,7 @@ func executeDetached(rt *core.Runtime, t turn) (*kimiResponse, int, error) {
 }
 
 // executeAttached runs `kimi acp` as Jean's child (Windows: no detached
-// host, the turn dies with Jean). Rust: execute_kimi_attached.
+// host, the turn dies with Jean).
 func executeAttached(rt *core.Runtime, t turn) (*kimiResponse, int, error) {
 	cmd := platform.CLICommand(t.cliPath, t.WorkingDir, "acp")
 	if err := proc.ApplyExtraArgs(rt, model.BackendKimi, cmd); err != nil {
@@ -189,7 +186,7 @@ func executeAttached(rt *core.Runtime, t turn) (*kimiResponse, int, error) {
 	return response, pid, nil
 }
 
-// executeChild drives one attached turn. Rust: execute_kimi_child.
+// executeChild drives one attached turn.
 func executeChild(conn *rpcConn, events *kimiEvents, t turn, isRunning func() bool) (*kimiResponse, error) {
 	sessionID, err := conn.openSession(t.WorkingDir, t.ResumeID, t.Model, t.effort)
 	if err != nil {
@@ -302,8 +299,7 @@ func (kimiBackend) OneShot(_ context.Context, rt *core.Runtime, req backend.OneS
 	return backend.ExtractJSONObject(strings.ToValidUTF8(stdout.String(), "�"), "Kimi")
 }
 
-// Resume re-attaches to a Kimi run whose detached host outlived Jean. Rust:
-// the Kimi branch of resume_session.
+// Resume re-attaches to a Kimi run whose detached host outlived Jean.
 func (kimiBackend) Resume(_ context.Context, rt *core.Runtime, req backend.ResumeRequest) (backend.ResumeOutcome, error) {
 	if req.Run.PID == nil {
 		return backend.ResumeSkipped, nil

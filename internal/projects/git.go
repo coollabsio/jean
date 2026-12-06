@@ -14,9 +14,8 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Git helpers ported from jean-core/src/projects/git.rs. Every git process
-// runs through platform.SilentCommand. Rust's WSL routing (wsl_aware_command)
-// is not ported: git always runs natively.
+// Git helpers. Every git process runs through platform.SilentCommand, and
+// always natively: there is no WSL routing here.
 
 // gitRun is the outcome of a git process that started.
 type gitRun struct {
@@ -83,7 +82,7 @@ func ensureProjectDirectory(path string) error {
 	return nil
 }
 
-// repoName is the last path component, like Rust's Path::file_name.
+// repoName is the last path component.
 func repoName(path string) (string, error) {
 	base := filepath.Base(filepath.Clean(path))
 	if base == string(filepath.Separator) || base == "." || base == ".." || base == "" {

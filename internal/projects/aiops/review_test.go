@@ -327,7 +327,7 @@ func TestRunReviewWithCodex(t *testing.T) {
 }
 
 func TestExtractCodexReviewStructuredOutput(t *testing.T) {
-	if got, err := extractCodexReviewStructuredOutput(`{"type":"turn.completed","output":{"b":1, "a":2}}`); err != nil || got != `{"a":2,"b":1}` { // serde_json sorts keys
+	if got, err := extractCodexReviewStructuredOutput(`{"type":"turn.completed","output":{"b":1, "a":2}}`); err != nil || got != `{"a":2,"b":1}` { // keys come out sorted
 		t.Errorf("turn output %q %v", got, err)
 	}
 	if got, err := extractCodexReviewStructuredOutput(`{"type":"item.completed","item":{"type":"agent_message","text":"{\"x\":1}"}}`); err != nil || got != `{"x":1}` {

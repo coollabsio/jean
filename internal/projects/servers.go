@@ -18,7 +18,7 @@ import (
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
-// Server projects, from jean-core/src/projects/servers.rs.
+// Server projects.
 //
 // A server is a Project with Server set. Jean gives it a local scratch folder
 // (<data>/servers/<id>) and one base worktree, so the normal session pipeline
@@ -35,8 +35,8 @@ func init() {
 
 // InitServerSession is installed by the chat package. It runs after a new
 // server project and its base worktree are saved, and opens the first
-// session (Rust: chat::storage::save_empty_index + chat::create_session), so
-// it starts in the server default mode. With no hook, no session is created.
+// session, so it starts in the server default mode. With no hook, no session
+// is created.
 var InitServerSession func(ctx context.Context, rt *core.Runtime, worktreeID, worktreePath string) error
 
 // DefaultServerSystemPrompt is the server prompt template used when the
@@ -312,7 +312,7 @@ const (
 	ServerAccessFull     ServerUserAccess = "full"     // passwordless sudo (not recommended)
 )
 
-// srvParseAccess decodes the access argument like serde's snake_case enum.
+// srvParseAccess decodes the access argument, a snake_case enum value.
 func srvParseAccess(raw json.RawMessage) (ServerUserAccess, error) {
 	var s string
 	if err := json.Unmarshal(raw, &s); err != nil {
@@ -338,7 +338,7 @@ func ListSSHPublicKeys() ([]SSHPublicKey, error) {
 		return keys, nil
 	}
 	for _, e := range entries {
-		// Path::extension: a dotfile named ".pub" has none.
+		// A dotfile named ".pub" has no extension.
 		if e.Name() == ".pub" || filepath.Ext(e.Name()) != ".pub" {
 			continue
 		}

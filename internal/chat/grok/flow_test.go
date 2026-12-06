@@ -335,7 +335,7 @@ func TestDetachedHostTurnApprovesRunsTerminalAndStaysWarm(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The host does not persist JSON-RPC responses, so the prompt result's
-	// usage never reaches the tail (as in Rust).
+	// usage never reaches the tail.
 	if result.Content != "HelloDone." || result.ResumeID != "grok-1" || result.Cancelled || result.Usage != nil || result.PID == 0 {
 		t.Fatalf("result = %+v", result)
 	}

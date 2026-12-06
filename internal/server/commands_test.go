@@ -39,7 +39,7 @@ func TestHTTPServerStatusFollowsTheRunningServer(t *testing.T) {
 
 func TestStartAcceptsLocalhostAndRejectsHostnames(t *testing.T) {
 	rt, _ := core.NewRuntime(t.TempDir(), "")
-	srv, err := Start(rt, Config{Host: " LOCALHOST ", Port: 0, Token: "t", DistDir: t.TempDir()})
+	srv, err := Start(rt, Config{Host: " LOCALHOST ", Port: 0, Token: "t", Frontend: testFrontend})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestRegenerateHTTPTokenSavesPreferences(t *testing.T) {
 	}
 }
 
-func TestHealthAndReadyMatchRust(t *testing.T) {
+func TestHealthAndReady(t *testing.T) {
 	srv := startTestServer(t)
 	for path, want := range map[string]string{
 		"/healthz": `{"ok":true}`,

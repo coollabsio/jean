@@ -15,7 +15,7 @@ import (
 // How a send resolves its settings: the explicit value of the send, then the
 // session's saved choice, then the preference default. MCP and other non-UI
 // callers often omit per-turn settings, so a session's saved choices must
-// still apply. Rust: the resolve_send_* helpers of commands.rs.
+// still apply.
 
 // normalizeOptional trims and drops empty values (MCP and the UI may send
 // "" or whitespace).
@@ -308,7 +308,7 @@ func undoCancelledUserMessage(session *model.Session, userMessageID string) bool
 }
 
 // setResumeID stores a backend's native conversation id on its session
-// field. Rust: persist_salvaged_resume_id.
+// field.
 func setResumeID(session *model.Session, b model.Backend, id string) {
 	switch b {
 	case model.BackendClaude:

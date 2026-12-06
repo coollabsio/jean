@@ -65,7 +65,7 @@ func TestExplicitSourceOverridesAutoDetection(t *testing.T) {
 	}
 }
 
-func TestParsesRawSourcePreferenceWithoutSerdeDefaults(t *testing.T) {
+func TestParsesRawSourcePreferenceWithoutDefaults(t *testing.T) {
 	cases := map[string]sourcePreference{
 		`{"coderabbit_cli_source":"path"}`:    sourceExplicitPath,
 		`{"coderabbit_cli_source":"jean"}`:    sourceExplicitJean,

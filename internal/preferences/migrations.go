@@ -105,7 +105,7 @@ func (m *MagicPrompts) migrateDefaults() bool {
 	return changed
 }
 
-// --- Model id families (Rust is_<backend>_model) ---
+// --- Model id families ---
 
 func isOpencodeModel(m string) bool    { return strings.HasPrefix(m, "opencode/") }
 func isCursorModel(m string) bool      { return strings.HasPrefix(m, "cursor/") }

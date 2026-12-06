@@ -15,7 +15,7 @@ const (
 var contentBlockTypes = []string{"text", "tool_use", "thinking", "user_input"}
 
 // ContentBlock is one piece of an assistant message, in response order.
-// Rust: an enum tagged by "type" (#[serde(tag = "type", rename_all = "snake_case")]).
+// On the wire it is an object tagged by a snake_case "type".
 // Only the field of the block's Type is used: Text for text and user_input,
 // ToolCallID for tool_use, Thinking for thinking. Build blocks with the
 // constructors below.
@@ -33,7 +33,7 @@ func ThinkingBlock(text string) ContentBlock {
 }
 func UserInputBlock(text string) ContentBlock { return ContentBlock{Type: BlockUserInput, Text: text} }
 
-// The wire shapes, with the tag first as serde writes it.
+// The wire shapes, with the tag first.
 type (
 	textBlockJSON struct {
 		Type ContentBlockType `json:"type"`

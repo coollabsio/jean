@@ -52,8 +52,8 @@ func optStr(v any, key string) *string {
 	return nil
 }
 
-// decodeAs is serde_json::from_value(value).ok(): ok is false when the
-// value is absent or does not decode as T.
+// decodeAs decodes value as T: ok is false when the value is absent or does
+// not decode as T.
 func decodeAs[T any](value any, present bool) (T, bool) {
 	var out T
 	if !present || value == nil {
@@ -68,7 +68,6 @@ func decodeAs[T any](value any, present bool) (T, bool) {
 // handleApprovalRequest answers or forwards a server request the turn loop
 // received: plan mode declines writes, build accepts file changes and
 // embedded CLI commands, yolo accepts everything, the rest goes to the UI.
-// Rust: handle_approval_request.
 func handleApprovalRequest(rt *core.Runtime, sessionID, worktreeID string, rpcID uint64, method string, params any, _, isPlanMode, isYoloMode bool) {
 	events := backend.NewEvents(rt, sessionID, worktreeID)
 	respond := func(result any, what string) {

@@ -44,7 +44,7 @@ func (e *grokEvents) pushChunk(text string) { e.chunkRaw(e.coalescer.Push(text))
 // flushChunks emits buffered text; call it before any other event.
 func (e *grokEvents) flushChunks() { e.chunkRaw(e.coalescer.Flush()) }
 
-// toolUse is emit_tool_use: chat:tool_use then chat:tool_block.
+// toolUse emits chat:tool_use then chat:tool_block.
 func (e *grokEvents) toolUse(tool parsedToolCall) {
 	e.events.ToolUse(tool.ID, tool.Name, toValue(tool.Input), "")
 	e.events.ToolBlock(tool.ID)
@@ -55,8 +55,8 @@ func (e *grokEvents) toolResult(toolUseID, output string) {
 }
 
 // grokDoneEvent is Grok's chat:done: the final content is authoritative so
-// the UI can replace a space-glued streaming accumulation. Rust builds it
-// with json! (sorted keys).
+// the UI can replace a space-glued streaming accumulation. Its keys are in
+// sorted order.
 type grokDoneEvent struct {
 	Content        *string `json:"content"`
 	SessionID      string  `json:"session_id"`
@@ -64,7 +64,7 @@ type grokDoneEvent struct {
 	WorktreeID     string  `json:"worktree_id"`
 }
 
-// done is emit_done; finalContent "" is None (content: null).
+// done emits chat:done; finalContent "" sends content: null.
 func (e *grokEvents) done(waitingForPlan bool, finalContent string) {
 	var content *string
 	if finalContent != "" {
@@ -77,8 +77,8 @@ func (e *grokEvents) done(waitingForPlan bool, finalContent string) {
 
 func (e *grokEvents) error(message string) { e.events.Error(message) }
 
-// Tail timeouts (Rust: 120 s before any output, 2 s after the host died,
-// 400/200 ms of quiet after a cancel marker).
+// Tail timeouts: before any output, after the host died, and the quiet
+// period after a cancel marker.
 var (
 	startupTimeout     = 120 * time.Second
 	deadProcessTimeout = 2 * time.Second
@@ -89,7 +89,7 @@ var (
 // tailGrokOutput follows the host's run log until its result marker, an
 // error marker, or the host's death, emitting chat events per line. It
 // emits chat:done unless the turn was cancelled; on an error marker it
-// returns the formatted error. Rust: tail_grok_output.
+// returns the formatted error.
 func tailGrokOutput(rt *core.Runtime, sessionID, worktreeID, outputFile string, pid int) (*grokResponse, error) {
 	tailer, err := proc.NewTailerFromStart(outputFile)
 	if err != nil {
@@ -219,7 +219,7 @@ func tailGrokOutput(rt *core.Runtime, sessionID, worktreeID, outputFile string, 
 }
 
 // mergeTailLine folds one parsed host line into the turn and emits its
-// events. Rust: the per-line body of tail_grok_output.
+// events.
 func mergeTailLine(response, partial *grokResponse, resumed bool, events *grokEvents, knownToolOutputs map[string]*string) {
 	if partial.SessionID != "" {
 		response.SessionID = partial.SessionID
@@ -273,8 +273,7 @@ func equalOutputs(a, b *string) bool {
 }
 
 // parseGrokRunToMessage rebuilds a Grok run's assistant message from its run
-// log; a host-recorded failure becomes visible text. Rust:
-// parse_grok_run_to_message.
+// log; a host-recorded failure becomes visible text.
 func parseGrokRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, error) {
 	response, err := parseGrokStream(strings.NewReader(strings.Join(lines, "\n")), "", streamCallbacks{})
 	if err != nil {

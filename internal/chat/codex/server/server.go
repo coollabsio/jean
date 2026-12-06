@@ -27,8 +27,7 @@ import (
 type transport interface {
 	// write sends one JSON-RPC message (without a trailing newline).
 	write(line string) error
-	// close drops the connection without touching the server process (Rust:
-	// dropping the transport).
+	// close drops the connection without touching the server process.
 	close()
 	// kill stops the server process and removes its socket file.
 	kill(serverPID int)
@@ -74,7 +73,7 @@ func (p *pendingRequests) len() int {
 	return len(p.m)
 }
 
-// failAll answers every waiter with "Server died". Rust: fail_pending_requests.
+// failAll answers every waiter with "Server died".
 func (p *pendingRequests) failAll() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -99,7 +98,7 @@ func (s *activeSessions) put(threadID string, ctx SessionContext) {
 	old, had := s.m[threadID]
 	s.m[threadID] = ctx
 	s.mu.Unlock()
-	// Rust HashMap::insert drops the replaced sender.
+	// A replaced context's mailbox is closed.
 	if had && old.Events != nil && old.Events != ctx.Events {
 		old.Events.Close()
 	}
@@ -156,8 +155,8 @@ func (s *activeSessions) pushTo(threadID string, ev Event) bool {
 	return ok
 }
 
-// conn is the app-server connection. Rust: CodexAppServerInner. dead is the
-// connection identity: reconnect code compares pointers (Arc::ptr_eq).
+// conn is the app-server connection. dead is the connection identity:
+// reconnect code compares pointers.
 type conn struct {
 	transport transport
 	serverPID int
@@ -174,12 +173,12 @@ func newConn(t transport, pid int, pending *pendingRequests, sessions *activeSes
 }
 
 var (
-	// mu guards current (Rust: the CODEX_SERVER mutex).
+	// mu guards current.
 	mu      sync.Mutex
 	current *conn
 
-	// appRuntime is the runtime of the first EnsureRunning or cleanup (Rust:
-	// APP_HANDLE), for the pid file and preference reads.
+	// appRuntime is the runtime of the first EnsureRunning or cleanup, for
+	// the pid file and preference reads.
 	appRuntime atomic.Pointer[core.Runtime]
 
 	// usageCount counts EnsureRunning users; at zero an idle shutdown is
@@ -205,7 +204,7 @@ func setRuntime(rt *core.Runtime) { appRuntime.CompareAndSwap(nil, rt) }
 
 // --- PID file ---------------------------------------------------------------
 
-// serverPidRecord is the pid file. Rust: ServerPidRecord.
+// serverPidRecord is the pid file.
 type serverPidRecord struct {
 	JeanPID    uint32  `json:"jean_pid"`
 	ServerPID  uint32  `json:"server_pid"`
@@ -352,7 +351,7 @@ func hasIncompleteCodexRuns(rt *core.Runtime) bool {
 
 // CleanupOrphanedServer kills a server left by a previous Jean unless that
 // Jean still runs or unfinished Codex runs still need it. Call once at
-// startup. Rust: cleanup_orphaned_server.
+// startup.
 func CleanupOrphanedServer(rt *core.Runtime) {
 	setRuntime(rt)
 	path := pidFilePath()
@@ -398,7 +397,6 @@ func CleanupOrphanedServer(rt *core.Runtime) {
 
 // ShutdownServer drops the server on Jean exit. A detached server with
 // incomplete Codex runs keeps running; only the connection is dropped.
-// Rust: shutdown_server.
 func ShutdownServer() {
 	mu.Lock()
 	defer mu.Unlock()
@@ -571,7 +569,7 @@ func doInitialize() error {
 	return nil
 }
 
-// initializeTimeout bounds the initialize round trip (Rust: 10 s).
+// initializeTimeout bounds the initialize round trip.
 var initializeTimeout = 10 * time.Second
 
 func doInitializeInner() error {
@@ -666,8 +664,8 @@ func markCurrentConnectionFailed() {
 // --- JSON-RPC ---------------------------------------------------------------
 
 // SendRequest sends a JSON-RPC request and waits for its result. The error
-// text is the Rust Err(String): the JSON-RPC error message, "Codex
-// app-server not running", "Codex app-server connection lost", "Server died".
+// text is the JSON-RPC error message, "Codex app-server not running",
+// "Codex app-server connection lost", or "Server died".
 func SendRequest(method string, params any) (any, error) {
 	return sendRequestWithRetry(method, params, true)
 }
@@ -735,7 +733,7 @@ func SendNotification(method string, params any) error {
 // --- Sessions and usage -----------------------------------------------------
 
 // RegisterSession routes the thread's events to ctx.Events. With no server
-// the context is dropped, which disconnects its mailbox (as in Rust).
+// the context is dropped, which closes its mailbox.
 func RegisterSession(threadID string, ctx SessionContext) {
 	mu.Lock()
 	c := current

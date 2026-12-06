@@ -435,7 +435,7 @@ func TestGetMRDiff(t *testing.T) {
 	}
 }
 
-func TestGlabFailuresMapToRustErrors(t *testing.T) {
+func TestGlabFailuresMapToErrors(t *testing.T) {
 	for _, tc := range []struct{ stderr, want string }{
 		{"HTTP 401 Unauthorized", "GitLab CLI not authenticated. Run 'glab auth login' first."},
 		{"Token is invalid", "GitLab CLI not authenticated. Run 'glab auth login' first."},
@@ -448,7 +448,7 @@ func TestGlabFailuresMapToRustErrors(t *testing.T) {
 	}
 }
 
-func TestParseErrorKeepsRustPrefix(t *testing.T) {
+func TestParseErrorKeepsPrefix(t *testing.T) {
 	f := newFixture(t, origin).on("/labels", `not json`)
 	_, err := ListLabels(t.Context(), f.rt, f.repo)
 	if err == nil || !strings.HasPrefix(err.Error(), "Failed to parse glab labels: ") {

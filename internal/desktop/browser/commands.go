@@ -108,7 +108,7 @@ func init() {
 		return hasTab(a.TabID), nil
 	})
 	// The page reports its title through MyGo now; the command stays for
-	// callers of the Rust API.
+	// callers that still send it.
 	core.CommandLocal("browser_report_title", func(_ context.Context, rt *core.Runtime, a titleArgs) (any, error) {
 		return nil, rt.Emit("browser:title", titleEvent(a))
 	})
@@ -133,8 +133,7 @@ func onPage(fn func(page)) func(context.Context, *core.Runtime, tabArgs) (any, e
 	}
 }
 
-// browserCreate opens a tab's page over b and returns its label, as Rust
-// returned the child webview's.
+// browserCreate opens a tab's page over b and returns its label.
 func browserCreate(ctx context.Context, rt *core.Runtime, a createArgs) (string, error) {
 	if err := checkURL(a.URL); err != nil {
 		return "", err
@@ -209,8 +208,8 @@ func emitGrabContext(rt *core.Runtime, id string, c GrabContext) error {
 	return rt.Emit("browser:grab-context", grabContextEvent{TabID: id, Context: sanitizeGrabContext(c)})
 }
 
-// checkURL rejects what Rust's Url::parse rejected: unparsable and relative
-// URLs. A relative URL would load a page of Jean's own frontend.
+// checkURL rejects unparsable and relative URLs. A relative URL would load a
+// page of Jean's own frontend.
 func checkURL(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil {

@@ -551,7 +551,7 @@ func listAntigravity(home string, wt worktree) ([]Session, error) {
 	if !ok {
 		return nil, nil
 	}
-	// serde_json without preserve_order iterates keys sorted.
+	// Sorted, so the first matching cwd is the same on every scan.
 	cwds := make([]string, 0, len(entries))
 	for cwd := range entries {
 		cwds = append(cwds, cwd)
@@ -655,8 +655,7 @@ func isJSONL(name string) bool {
 	return ok && ext == "jsonl"
 }
 
-// collectFiles walks root, following directory symlinks as Rust's
-// Path::is_dir does, and returns the files keep accepts by name, at most
+// collectFiles walks root, following directory symlinks, and returns the files keep accepts by name, at most
 // maxHistoryFiles. A missing or unreadable directory yields nothing.
 func collectFiles(root string, keep func(name string) bool) []string {
 	var files []string

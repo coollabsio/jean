@@ -13,7 +13,7 @@ import (
 
 // Provider-switch handoff: when a session moves to another backend (or Claude
 // profile), the new provider has none of the conversation, so Jean prepends
-// its own history to the prompt in a hidden block. Rust: chat/handoff.rs.
+// its own history to the prompt in a hidden block.
 
 const (
 	handoffOpenTag          = "<jean_provider_switch_handoff>"
@@ -271,8 +271,8 @@ func buildClaudeProfileHandoffPrompt(template string, previousProfile, currentPr
 	return fillHandoffTemplate(template, "claude/"+profile(previousProfile), "claude/"+profile(currentProfile), history)
 }
 
-// fillHandoffTemplate replaces the placeholders one after another, as Rust's
-// chained str::replace does.
+// fillHandoffTemplate replaces the placeholders one after another, so text
+// inserted for one placeholder is searched for the next.
 func fillHandoffTemplate(template, previous, current, history string) string {
 	out := strings.ReplaceAll(template, "{previous_backend}", previous)
 	out = strings.ReplaceAll(out, "{current_backend}", current)

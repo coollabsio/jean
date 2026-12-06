@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Word lists for random workspace names (jean-core/src/projects/names.rs).
+// Word lists for random workspace names.
 var workspaceAdjectives = []string{
 	"swift", "quiet", "bright", "fuzzy", "gentle", "bold", "calm", "eager", "fancy", "grand",
 	"happy", "jolly", "keen", "lively", "merry", "noble", "proud", "quick", "rapid", "sharp",

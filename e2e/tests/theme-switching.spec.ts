@@ -1,79 +1,48 @@
+import type { Page } from '@playwright/test'
 import { test, expect } from '../fixtures/backend-mock'
+
+const htmlClass = (page: Page) =>
+  page.evaluate(() => document.documentElement.className)
+
+async function chooseTheme(page: Page, theme: 'Light' | 'Dark') {
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
+  if (!(await dialog.isVisible())) {
+    await page.keyboard.press('ControlOrMeta+,')
+    await dialog.getByRole('button', { name: 'Appearance' }).click()
+  }
+  // The innermost block that holds the label and a combobox is the field.
+  const field = dialog
+    .locator('div')
+    .filter({ has: page.getByText('Color theme', { exact: true }) })
+    .filter({ has: page.getByRole('combobox') })
+    .last()
+  await field.getByRole('combobox').click()
+  await page.getByRole('option', { name: theme, exact: true }).click()
+  await expect(field.getByRole('combobox')).toHaveText(theme)
+}
 
 test.describe('Theme Switching', () => {
   test('default theme applies dark or light class to html element', async ({
     mockPage,
   }) => {
-    await expect(mockPage.getByText('Test Project')).toBeVisible({
-      timeout: 5000,
-    })
-
-    const hasDarkOrLight = await mockPage.evaluate(() => {
-      const cl = document.documentElement.classList
-      return cl.contains('dark') || cl.contains('light')
-    })
-    expect(hasDarkOrLight).toBe(true)
-  })
-
-  test('switching theme to dark updates html class', async ({ mockPage }) => {
-    await expect(mockPage.getByText('Test Project')).toBeVisible({
-      timeout: 5000,
-    })
-
-    // Open settings
-    await mockPage.keyboard.press('ControlOrMeta+,')
-    await mockPage.waitForTimeout(500)
-
-    // Click Appearance tab
-    await mockPage.getByText('Appearance').click()
-    await mockPage.waitForTimeout(500)
-
-    // Find the "Color theme" combobox — it's the one currently showing "System"
-    const themeSelect = mockPage.locator('button[role="combobox"]', {
-      hasText: 'System',
-    })
-    await expect(themeSelect).toBeVisible({ timeout: 3000 })
-    await themeSelect.click()
-    await mockPage.waitForTimeout(200)
-
-    // Select "Dark"
-    await mockPage.getByRole('option', { name: 'Dark' }).click()
-    await mockPage.waitForTimeout(300)
-
-    const isDark = await mockPage.evaluate(() =>
-      document.documentElement.classList.contains('dark')
-    )
-    expect(isDark).toBe(true)
+    await expect.poll(() => htmlClass(mockPage)).toMatch(/\b(dark|light)\b/)
   })
 
   test('switching theme to light updates html class', async ({ mockPage }) => {
-    await expect(mockPage.getByText('Test Project')).toBeVisible({
-      timeout: 5000,
-    })
+    await chooseTheme(mockPage, 'Light')
 
-    // Open settings
-    await mockPage.keyboard.press('ControlOrMeta+,')
-    await mockPage.waitForTimeout(500)
+    await expect.poll(() => htmlClass(mockPage)).toMatch(/\blight\b/)
+    await expect.poll(() => htmlClass(mockPage)).not.toMatch(/\bdark\b/)
+  })
 
-    // Click Appearance tab
-    await mockPage.getByText('Appearance').click()
-    await mockPage.waitForTimeout(500)
+  test('switching theme to dark updates html class', async ({ mockPage }) => {
+    // Dark is the default, so leave it first.
+    await chooseTheme(mockPage, 'Light')
+    await expect.poll(() => htmlClass(mockPage)).toMatch(/\blight\b/)
 
-    // Find the "Color theme" combobox — it's the one currently showing "System"
-    const themeSelect = mockPage.locator('button[role="combobox"]', {
-      hasText: 'System',
-    })
-    await expect(themeSelect).toBeVisible({ timeout: 3000 })
-    await themeSelect.click()
-    await mockPage.waitForTimeout(200)
+    await chooseTheme(mockPage, 'Dark')
 
-    // Select "Light"
-    await mockPage.getByRole('option', { name: 'Light' }).click()
-    await mockPage.waitForTimeout(300)
-
-    const isLight = await mockPage.evaluate(() =>
-      document.documentElement.classList.contains('light')
-    )
-    expect(isLight).toBe(true)
+    await expect.poll(() => htmlClass(mockPage)).toMatch(/\bdark\b/)
+    await expect.poll(() => htmlClass(mockPage)).not.toMatch(/\blight\b/)
   })
 })

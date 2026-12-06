@@ -1,7 +1,6 @@
 package jeanmcp
 
-// Port of jean-core/src/jean_mcp_config.rs: safe installers for Jean's own
-// MCP server in third-party CLI configs.
+// Safe installers for Jean's own MCP server in third-party CLI configs.
 //
 // The writers are intentionally narrow:
 //   - Codex/Grok TOML is edited at the text level (tomledit.go) so comments
@@ -30,8 +29,7 @@ import (
 	toml "github.com/pelletier/go-toml/v2"
 )
 
-// Environment names and the stdio flag shared with the MCP stdio proxy
-// (jean-core/src/jean_mcp_core.rs).
+// Environment names and the stdio flag shared with the MCP stdio proxy.
 const (
 	JEAN_MCP_STDIO_ARG   = "--jean-mcp-stdio"
 	JEAN_MCP_SOCKET_ENV  = "JEAN_MCP_SOCKET"
@@ -47,8 +45,7 @@ const (
 	OPENCODE_V2_MCP_KEY = "mcp.servers"
 )
 
-// BuildMode replaces Rust's cfg!(debug_assertions). Like a Rust debug build,
-// a plain `go build`/`go run` is "dev", so a local build never rewrites the
+// BuildMode is "dev" or "prod". A plain `go build`/`go run` is "dev", so a local build never rewrites the
 // user's real prod `jean` MCP entry. Release builds set it with
 // -ldflags "-X github.com/coollabsio/jean/internal/jeanmcp.BuildMode=prod"
 // (`bun run mygo:build` does this through MYGO_LDFLAGS).
@@ -617,7 +614,7 @@ func contains(list []string, want string) bool {
 
 // --- Commands ---
 
-// Snippet is JeanMcpSnippet (jean-core/src/lib.rs): payloads users can paste
+// Snippet holds the payloads users can paste
 // into CLI config files. One-click install writes the same entries.
 type Snippet struct {
 	Enabled       bool    `json:"enabled"`

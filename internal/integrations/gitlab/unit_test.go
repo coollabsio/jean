@@ -6,9 +6,6 @@ import (
 	"testing"
 )
 
-// Ports of the #[cfg(test)] module in gitlab_issues.rs and the
-// extract_host / extract_repo_path tests in provider.rs.
-
 func TestMapStateToUppercase(t *testing.T) {
 	for in, want := range map[string]string{"opened": "OPEN", "closed": "CLOSED", "merged": "MERGED", "locked": "LOCKED", "other": "other"} {
 		assertEqual(t, mapState(in), want)

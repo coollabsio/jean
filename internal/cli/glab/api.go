@@ -14,8 +14,8 @@ import (
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
-// Port of jean-core/src/glab_cli/config.rs. This package must not import
-// internal/cli/gh: gh imports glab for its system prompt.
+// This package must not import internal/cli/gh: gh imports glab for its
+// system prompt.
 
 // CLIDirName is the directory under the app data dir that holds the
 // Jean-managed glab binary.
@@ -35,7 +35,7 @@ var BinaryName = func() string {
 // CLIDir is <app data>/glab-cli.
 func CLIDir(rt *core.Runtime) string { return filepath.Join(rt.DataDir, CLIDirName) }
 
-// ManagedBinaryPath is the Jean-managed glab binary (get_glab_cli_binary_path).
+// ManagedBinaryPath is the Jean-managed glab binary.
 func ManagedBinaryPath(rt *core.Runtime) string { return filepath.Join(CLIDir(rt), BinaryName) }
 
 // wslBinaryPath is the Unix path of the Jean-managed glab inside a WSL distro.
@@ -47,9 +47,9 @@ func wslBinaryPath(distro string) (string, error) {
 	return fmt.Sprintf("%s/.local/share/jean/%s/%s", home, CLIDirName, binaryNameUnix), nil
 }
 
-// sourceIsPath reports whether the glab_cli_source preference is "path". Like
-// Rust it parses preferences.json directly, without migrations, and treats
-// any read or parse failure as "jean".
+// sourceIsPath reports whether the glab_cli_source preference is "path". It
+// parses preferences.json directly, without migrations, and treats any read
+// or parse failure as "jean".
 func sourceIsPath(rt *core.Runtime) bool {
 	data, err := os.ReadFile(filepath.Join(rt.DataDir, "preferences.json"))
 	if err != nil {
@@ -59,7 +59,7 @@ func sourceIsPath(rt *core.Runtime) bool {
 	return json.Unmarshal(data, &p) == nil && p.GlabCLISource == "path"
 }
 
-// ResolveBinary mirrors resolve_glab_binary(): glab from PATH when the
+// ResolveBinary returns glab from PATH when the
 // glab_cli_source preference is "path" and one is found, else the
 // Jean-managed binary (its Unix path inside the distro in WSL mode).
 func ResolveBinary(rt *core.Runtime) string {
@@ -91,8 +91,8 @@ func ResolveBinary(rt *core.Runtime) string {
 	return managed
 }
 
-// ResolveAvailableBinary mirrors resolve_available_glab_binary(): the binary
-// to run, or ok=false when it is not installed.
+// ResolveAvailableBinary returns the binary to run, or ok=false when it is
+// not installed.
 func ResolveAvailableBinary(rt *core.Runtime) (path string, ok bool) {
 	path = ResolveBinary(rt)
 	if !installed(path) {
@@ -120,7 +120,7 @@ const UnavailableNote = "## GitLab CLI\n" +
 	"- Do NOT run `glab` or other GitLab CLI commands; they will fail.\n" +
 	"- For GitLab repositories, use local git unless the user provides another way to access GitLab."
 
-// AppendPrompt mirrors append_glab_cli_prompt. path/ok is the result of
+// AppendPrompt adds the GitLab CLI guidance. path/ok is the result of
 // ResolveAvailableBinary: a full path adds an instruction to use it, a bare
 // "glab" adds nothing, and a missing binary adds UnavailableNote.
 func AppendPrompt(parts *[]string, path string, ok bool) {

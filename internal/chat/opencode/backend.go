@@ -19,10 +19,7 @@ import (
 
 // The OpenCode backend: chat turns, one-shots, steering and resume on the
 // shared `opencode serve` server. Every entry point acquires the server and
-// branches on its API generation; 1.x and 2.x paths never mix. Rust: the
-// OpenCode arm of send_chat_message, execute_opencode_http,
-// execute_one_shot_opencode, steer_text_into_opencode_turn,
-// resume_opencode_turn and registry::abort_opencode_session.
+// branches on its API generation; 1.x and 2.x paths never mix.
 
 type openCode struct{}
 
@@ -61,7 +58,7 @@ func (openCode) Run(ctx context.Context, rt *core.Runtime, req *backend.TurnRequ
 	}, nil
 }
 
-// executeTurn is execute_opencode_http up to the API branch.
+// executeTurn runs one chat turn on the 1.x or 2.x API.
 func executeTurn(ctx context.Context, rt *core.Runtime, req turnRequest) (response, error) {
 	if ctx.Err() != nil {
 		return response{SessionID: req.ExistingSessionID, Cancelled: true}, nil
@@ -79,7 +76,7 @@ func executeTurn(ctx context.Context, rt *core.Runtime, req turnRequest) (respon
 
 // OneShot runs one prompt in a temporary session for magic prompts and
 // naming. With a JSON schema, 1.x uses structured output and 2.x asks for
-// strict JSON text. Rust: execute_one_shot_opencode.
+// strict JSON text.
 func (openCode) OneShot(ctx context.Context, rt *core.Runtime, req backend.OneShotRequest) (string, error) {
 	var schema json.RawMessage
 	if req.JSONSchema != "" {
@@ -111,8 +108,7 @@ func (openCode) OneShot(ctx context.Context, rt *core.Runtime, req backend.OneSh
 	return text, nil
 }
 
-// Steer injects text into the session's running turn. Rust:
-// steer_text_into_opencode_turn.
+// Steer injects text into the session's running turn.
 func (openCode) Steer(_ context.Context, rt *core.Runtime, req backend.SteerRequest) error {
 	sessionID := req.SessionID
 	metadata, err := store.LoadMetadata(rt, sessionID)
@@ -171,7 +167,6 @@ func (openCode) Steer(_ context.Context, rt *core.Runtime, req backend.SteerRequ
 }
 
 // Resume re-attaches to an OpenCode 2.x turn that ran while Jean was closed.
-// Rust: the opencode_turn branch of resume_session.
 func (openCode) Resume(_ context.Context, rt *core.Runtime, req backend.ResumeRequest) (backend.ResumeOutcome, error) {
 	turn := req.Run.OpencodeTurn
 	if turn == nil {
@@ -208,7 +203,7 @@ func (openCode) Resume(_ context.Context, rt *core.Runtime, req backend.ResumeRe
 }
 
 // resumeTurn re-attaches to the turn, then saves its reply like a normal
-// turn and emits chat:done or chat:error. Rust: resume_opencode_turn.
+// turn and emits chat:done or chat:error.
 func resumeTurn(ctx context.Context, rt *core.Runtime, sessionID, worktreeID, runID string, turn model.OpenCodeTurnRef, executionMode, outputFile string) {
 	workingDir := ""
 	if data, err := projects.LoadProjectsData(rt); err == nil {
@@ -264,7 +259,7 @@ func resumeTurn(ctx context.Context, rt *core.Runtime, sessionID, worktreeID, ru
 
 // abortSession is the server-side abort of a turn: 1.x POST
 // /session/{id}/abort, 2.x POST /api/session/{id}/interrupt. The registry
-// runs it on its own goroutine. Rust: registry::abort_opencode_session.
+// runs it on its own goroutine.
 func abortSession(opencodeSessionID, workingDir string) {
 	server, ok := currentServer()
 	if !ok {
@@ -316,7 +311,7 @@ func deref(s *string) string {
 }
 
 // answerQuestion answers a pending question of the question tool, which
-// unblocks the turn waiting on it. Rust: answer_opencode_question.
+// unblocks the turn waiting on it.
 func answerQuestion(rt *core.Runtime, workingDir, toolCallID string, answers [][]string) error {
 	server, err := acquireServer(rt)
 	if err != nil {
@@ -330,7 +325,7 @@ func answerQuestion(rt *core.Runtime, workingDir, toolCallID string, answers [][
 }
 
 // respondPermission replies once, always or reject to a pending permission
-// request (issue #625). Rust: respond_opencode_permission.
+// request (issue #625).
 func respondPermission(rt *core.Runtime, workingDir, requestID, reply, message, opencodeSessionID, apiVersion string) error {
 	reply = strings.TrimSpace(reply)
 	if reply != "once" && reply != "always" && reply != "reject" {

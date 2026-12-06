@@ -20,7 +20,7 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// AI change checkpoints, ported from jean-core/src/projects/checkpoints.rs.
+// AI change checkpoints.
 //
 // A checkpoint snapshots the worktree before an agent turn as git commit
 // objects (built through a temporary index) kept alive by
@@ -148,7 +148,7 @@ func ckptLoadStore(rt *core.Runtime, worktreeID string) (*ckptStore, error) {
 	if store.Checkpoints == nil {
 		store.Checkpoints = []AiCheckpoint{}
 	}
-	// serde defaults for fields older files may lack.
+	// Defaults for fields older files may lack.
 	for i := range store.Checkpoints {
 		c := &store.Checkpoints[i]
 		if c.Status == "" {
@@ -221,7 +221,7 @@ func ckptExec(repoPath, indexFile string, args ...string) (stdout []byte, stderr
 	return out.Bytes(), platform.Lossy(errOut.Bytes()), code, nil
 }
 
-// ckptGit is the module's git_output: trimmed stdout or an error with stderr.
+// ckptGit returns git's trimmed stdout, or an error with its stderr.
 func ckptGit(repoPath, indexFile string, args ...string) (string, error) {
 	stdout, stderr, code, err := ckptExec(repoPath, indexFile, args...)
 	if err != nil {
@@ -254,7 +254,8 @@ func ckptHeadCommit(repoPath string) *string {
 	return &head
 }
 
-// ckptGitDir is resolve_git_dirs' git dir: canonical, relative to repoPath.
+// ckptGitDir is the repository's git dir, canonical, resolved relative to
+// repoPath.
 func ckptGitDir(repoPath string) (string, bool) {
 	r, err := runGit(repoPath, "rev-parse", "--git-dir", "--git-common-dir")
 	if err != nil || !r.ok {
@@ -652,7 +653,7 @@ func ckptValidatedRestorePath(repo, filePath string) (string, error) {
 	if len(parts) == 0 || parts[0] == "." {
 		return "", invalid
 	}
-	// Rust's Path::components drops interior "." but keeps "..".
+	// Interior "." is allowed; ".." is refused.
 	if slices.Contains(parts, "..") {
 		return "", invalid
 	}
@@ -697,7 +698,7 @@ func ckptRestoreFile(rt *core.Runtime, worktreeID, checkpointID, filePath string
 }
 
 // ckptRemovePath removes a file or a directory tree; a missing path is fine.
-// kind is "directory" or "file", for Rust's error wording.
+// kind is "directory" or "file", for the error message.
 func ckptRemovePath(full string) (kind string, err error) {
 	info, statErr := os.Stat(full)
 	if statErr != nil {

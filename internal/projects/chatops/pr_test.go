@@ -12,10 +12,6 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// =============================================================================
-// Ported Rust unit tests
-// =============================================================================
-
 func TestPRPushStderrClassification(t *testing.T) {
 	if !prPushNeedsUpstreamRetry("fatal: The current branch feature has no upstream branch.") {
 		t.Error("no upstream must retry with -u")

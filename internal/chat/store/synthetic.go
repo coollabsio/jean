@@ -11,7 +11,7 @@ import (
 // assistant line plus one tool result line per tool output), so history
 // reload rebuilds it for backends that are not tailed from a JSONL stream.
 // A first text block equal to echoedPrompt is dropped (OpenCode echoes the
-// prompt). Rust: append_synthetic_reply. Maps keep serde_json's sorted keys.
+// prompt). Map keys are written sorted.
 func AppendSyntheticReply(outputFile, content string, blocks []model.ContentBlock, toolCalls []model.ToolCall, echoedPrompt string) {
 	file, err := os.OpenFile(outputFile, os.O_APPEND|os.O_WRONLY, 0)
 	if err != nil {

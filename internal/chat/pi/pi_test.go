@@ -217,7 +217,7 @@ const turnStream = `{"type":"message_update","assistantMessageEvent":{"type":"te
 {"type":"agent_settled","aborted":false}
 `
 
-func TestRunHostTurnLikeRust(t *testing.T) {
+func TestRunHostTurnArgs(t *testing.T) {
 	rt, rec := newRuntime(t)
 	f := newFake(t, rt)
 	f.set(t, "stream", turnStream)
@@ -358,7 +358,7 @@ func TestSteerReachesRunningTurn(t *testing.T) {
 	}
 	wantBlocks(t, &response{contentBlocks: out.res.ContentBlocks},
 		`{"type":"text","text":"Working"}`, `{"type":"user_input","text":"also <run> tests"}`, `{"type":"text","text":"Done"}`)
-	// rt.Emit escapes HTML characters; the decoded payload is Rust's.
+	// rt.Emit escapes HTML characters, so compare the decoded payload.
 	got := rec.payloads("chat:steered")
 	var steered map[string]string
 	if len(got) != 1 || json.Unmarshal([]byte(got[0]), &steered) != nil ||
@@ -510,7 +510,7 @@ func TestResumeMarksDeadHostCancelled(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-ended
-	// Rust completes the run and emits chat:done for the cancelled tail too.
+	// The run completes and emits chat:done for the cancelled tail too.
 	metadata, _ = store.LoadMetadata(rt, req.SessionID)
 	if metadata.Runs[0].Status != model.RunCompleted || len(rec.payloads("chat:done")) != 1 {
 		t.Fatalf("run %+v events %q", metadata.Runs[0], rec.names())
@@ -556,7 +556,7 @@ func TestOneShotRunsJSONModeAndReturnsText(t *testing.T) {
 
 // executeDirect is the Windows path; it only needs a process, so it runs
 // here too.
-func TestDirectTurnLikeRustWindowsPath(t *testing.T) {
+func TestDirectTurnWindowsPath(t *testing.T) {
 	rt, rec := newRuntime(t)
 	f := newFake(t, rt)
 	f.set(t, "stream", `{"type":"session","id":"pi-direct"}

@@ -101,7 +101,7 @@ func runFakeClaude(scenario string, args []string) int {
 		// Host mode: echo the prompt, answer, wait for the steer, then a
 		// second turn for it. The startup delay outlasts the first
 		// WaitForHostSocket poll (50ms); a run that ends before it is
-		// reported as a host that never got ready, as in Rust.
+		// reported as a host that never got ready.
 		time.Sleep(200 * time.Millisecond)
 		out(`{"type":"user","message":{"role":"user","content":"hi"},"isReplay":true}`)
 		out(`{"type":"system","subtype":"init","session_id":"cs-steer"}`)

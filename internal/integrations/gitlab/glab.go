@@ -16,7 +16,7 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// glab invocation, from the top of jean-core/src/projects/gitlab_issues.rs.
+// glab invocation.
 
 var errNotAuthenticated = errors.New("GitLab CLI not authenticated. Run 'glab auth login' first.")
 

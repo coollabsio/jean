@@ -1,6 +1,5 @@
 // Package core holds what every Jean module shares: the runtime (data paths and
-// the event stream) and the command registry. It mirrors jean-core/src/runtime.rs
-// and the dispatch table in jean-core/src/http_server/dispatch.rs.
+// the event stream) and the command registry.
 package core
 
 import (
@@ -19,6 +18,9 @@ type Sink func(event string, payload json.RawMessage)
 type Runtime struct {
 	DataDir     string
 	ResourceDir string
+	// LogDir is where the desktop app writes Jean.log and what "Open log
+	// directory" opens.
+	LogDir string
 
 	mu     sync.RWMutex
 	sinks  map[uint64]Sink
@@ -30,7 +32,12 @@ func NewRuntime(dataDir, resourceDir string) (*Runtime, error) {
 	if err := os.MkdirAll(dataDir, 0o755); err != nil {
 		return nil, fmt.Errorf("Failed to create app data directory: %w", err)
 	}
-	return &Runtime{DataDir: dataDir, ResourceDir: resourceDir, sinks: map[uint64]Sink{}}, nil
+	return &Runtime{
+		DataDir:     dataDir,
+		ResourceDir: resourceDir,
+		LogDir:      filepath.Join(dataDir, "logs"),
+		sinks:       map[uint64]Sink{},
+	}, nil
 }
 
 // DataDirName is the folder of Jean's data under the user data dir. A build
@@ -41,15 +48,26 @@ var DataDirName = "com.jean.desktop"
 
 // RuntimeFromEnvironment resolves Jean's directories: JEAN_DATA_DIR, else
 // <data dir>/<DataDirName>; JEAN_RESOURCE_DIR, else the executable's
-// directory.
+// directory. Logs go to <data>/logs when JEAN_DATA_DIR is set, else to the
+// OS log directory (see appLogDir).
 func RuntimeFromEnvironment() (*Runtime, error) {
 	dataDir := os.Getenv("JEAN_DATA_DIR")
+	logDir := ""
 	if dataDir == "" {
 		base, err := userDataDir()
 		if err != nil {
 			return nil, fmt.Errorf("Unable to resolve Jean data directory: %w", err)
 		}
 		dataDir = filepath.Join(base, DataDirName)
+		home, _ := os.UserHomeDir()
+		localData := base
+		if runtime.GOOS == "windows" {
+			// %LOCALAPPDATA%, which Go calls the cache dir.
+			if dir, err := os.UserCacheDir(); err == nil {
+				localData = dir
+			}
+		}
+		logDir = appLogDir(runtime.GOOS, home, localData, DataDirName)
 	}
 	resourceDir := os.Getenv("JEAN_RESOURCE_DIR")
 	if resourceDir == "" {
@@ -58,10 +76,25 @@ func RuntimeFromEnvironment() (*Runtime, error) {
 			resourceDir = filepath.Dir(exe)
 		}
 	}
-	return NewRuntime(dataDir, resourceDir)
+	rt, err := NewRuntime(dataDir, resourceDir)
+	if err == nil && logDir != "" {
+		rt.LogDir = logDir
+	}
+	return rt, err
 }
 
-// userDataDir matches Rust's dirs::data_dir(): ~/Library/Application Support on
+// appLogDir is the log directory earlier Jean versions used, named after
+// DataDirName:
+// ~/Library/Logs/<name> on macOS, <local data dir>/<name>/logs elsewhere.
+// localData is %LOCALAPPDATA% on Windows and the XDG data dir on Linux.
+func appLogDir(goos, home, localData, name string) string {
+	if goos == "darwin" {
+		return filepath.Join(home, "Library", "Logs", name)
+	}
+	return filepath.Join(localData, name, "logs")
+}
+
+// userDataDir is the OS data directory: ~/Library/Application Support on
 // macOS, %APPDATA% on Windows, $XDG_DATA_HOME or ~/.local/share elsewhere.
 func userDataDir() (string, error) {
 	switch runtime.GOOS {
@@ -77,9 +110,6 @@ func userDataDir() (string, error) {
 	}
 	return filepath.Join(home, ".local", "share"), nil
 }
-
-// LogDir is where the app writes its log files.
-func (r *Runtime) LogDir() string { return filepath.Join(r.DataDir, "logs") }
 
 // Subscribe adds a sink and returns the function that removes it.
 func (r *Runtime) Subscribe(s Sink) (unsubscribe func()) {
@@ -114,7 +144,6 @@ func (r *Runtime) Emit(event string, payload any) error {
 }
 
 // EmitCacheInvalidation tells every client to refetch the given query keys.
-// Mirrors emit_cache_invalidation in dispatch.rs.
 func (r *Runtime) EmitCacheInvalidation(keys ...string) {
 	_ = r.Emit("cache:invalidate", map[string][]string{"keys": keys})
 }

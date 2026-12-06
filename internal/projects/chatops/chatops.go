@@ -6,12 +6,12 @@ import (
 )
 
 // Shared plumbing for the chatops commands. The command bodies live in one
-// file per Rust command group; the git.rs ports they share are in git.go and
-// the worktree context files in contexts.go.
+// file per command group; the git helpers they share are in git.go and the
+// worktree context files in contexts.go.
 
 // recordsMu serializes every chatops load-modify-save of projects.json.
-// projects' own lock covers a single load or save only (as PROJECTS_LOCK in
-// Rust), so concurrent creations (start_prompt_on_models) and background
+// projects' own lock covers a single load or save only, so concurrent
+// creations (start_prompt_on_models) and background
 // deletes would otherwise drop each other's worktree records.
 var recordsMu sync.Mutex
 

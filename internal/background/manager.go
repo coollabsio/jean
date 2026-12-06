@@ -15,22 +15,21 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// timing holds the intervals of jean-core/src/background_tasks/mod.rs. Tests
-// shrink them.
+// timing holds the loop intervals. Tests shrink them.
 type timing struct {
-	gitPoll           time.Duration // GIT_POLL_INTERVAL
-	minLocalDebounce  time.Duration // MIN_LOCAL_POLL_DEBOUNCE
-	changeCheck       time.Duration // LOCAL_CHANGE_CHECK_INTERVAL
-	remotePoll        time.Duration // REMOTE_POLL_INTERVAL
-	remoteTick        time.Duration // REMOTE_LOOP_TICK
-	gitSweep          time.Duration // GIT_SWEEP_POLL_INTERVAL
-	prSweep           time.Duration // DEFAULT_SWEEP_POLL_INTERVAL
-	usagePoll         time.Duration // DEFAULT_USAGE_POLL_INTERVAL
-	cleanupPoll       time.Duration // DEFAULT_CLEANUP_POLL_INTERVAL
-	wakeupPoll        time.Duration // DEFAULT_WAKEUP_POLL_INTERVAL
-	postPushFirst     time.Duration // POST_PUSH_FIRST_CHECK_SECS
-	postPushRetry     time.Duration // POST_PUSH_RETRY_SECS
-	postPushMaxChecks int           // POST_PUSH_MAX_CHECKS
+	gitPoll           time.Duration
+	minLocalDebounce  time.Duration
+	changeCheck       time.Duration
+	remotePoll        time.Duration
+	remoteTick        time.Duration
+	gitSweep          time.Duration
+	prSweep           time.Duration
+	usagePoll         time.Duration
+	cleanupPoll       time.Duration
+	wakeupPoll        time.Duration
+	postPushFirst     time.Duration
+	postPushRetry     time.Duration
+	postPushMaxChecks int
 }
 
 var defaultTiming = timing{
@@ -73,11 +72,10 @@ var defaultPollers = pollers{
 	refreshUsage: refreshUsageCaches,
 }
 
-// nativeClient is the desktop window (Rust UiClient::Native). WebSocket
-// connections are "ws:<n>" (UiClient::Ws).
+// nativeClient is the desktop window. WebSocket connections are "ws:<n>".
 const nativeClient core.ClientID = "native"
 
-// Manager is Rust's BackgroundTaskManager: a local loop (git status of the
+// Manager runs two loops: a local loop (git status of the
 // focused clients' worktrees, change checks, sweeps, periodic jobs) and a
 // remote loop (git fetch, PR status), so network work never delays local status.
 type Manager struct {
@@ -92,7 +90,7 @@ type Manager struct {
 
 	mu sync.Mutex
 	// focusReported is false until a client reports focus: polling runs before
-	// any UI reports (headless server with no UI yet), as Rust FocusState::Unreported.
+	// any UI reports (headless server with no UI yet).
 	focusReported bool
 	focused       map[core.ClientID]bool
 	active        map[core.ClientID]projects.ActiveWorktreeInfo

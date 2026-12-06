@@ -19,7 +19,7 @@ import (
 
 // Run logs: one JSONL file per run (sessions/data/{session_id}/{run_id}.jsonl)
 // holding the backend's raw output after a "_run_meta" header line. The run's
-// entry in the session metadata tracks its status. Rust: run_log.rs.
+// entry in the session metadata tracks its status.
 
 // RunLogWriter appends to a run's JSONL file and records the run's
 // transitions in the session metadata. Close it when the run is done.
@@ -51,7 +51,7 @@ func (w *RunLogWriter) WriteLine(line string) error {
 	return nil
 }
 
-// Close closes the log file. Rust closes it when the writer is dropped.
+// Close closes the log file.
 func (w *RunLogWriter) Close() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -219,7 +219,7 @@ func (w *RunLogWriter) InputFilePath() (string, error) {
 }
 
 // ResumeRunLogWriter reopens an existing run for appending, for a detached
-// process that kept running across a Jean restart. Rust: RunLogWriter::resume.
+// process that kept running across a Jean restart.
 func ResumeRunLogWriter(rt *core.Runtime, sessionID, runID string) (*RunLogWriter, error) {
 	path, err := RunLogPath(rt, sessionID, runID)
 	if err != nil {
@@ -262,7 +262,7 @@ type StartRunArgs struct {
 // StartRun creates the run's JSONL file with its "_run_meta" header and adds
 // a Running entry to the session metadata. It first repairs stale Running
 // runs (a result on disk makes them Completed, a dead process Crashed) and
-// then refuses a second Running run. Rust: start_run.
+// then refuses a second Running run.
 func StartRun(rt *core.Runtime, a StartRunArgs) (*RunLogWriter, error) {
 	runID := core.NewUUID()
 	now := core.NowSecs()
@@ -344,7 +344,7 @@ func inputFilePath(rt *core.Runtime, sessionID, runID string) (string, error) {
 }
 
 // WriteInputFile writes the stream-json user message a detached Claude CLI
-// reads on stdin, and returns its path. Rust: write_input_file.
+// reads on stdin, and returns its path.
 func WriteInputFile(rt *core.Runtime, sessionID, runID, message string) (string, error) {
 	path, err := inputFilePath(rt, sessionID, runID)
 	if err != nil {
@@ -365,7 +365,7 @@ func WriteInputFile(rt *core.Runtime, sessionID, runID, message string) (string,
 	return path, nil
 }
 
-// DeleteInputFile removes a run's input file, if any. Rust: delete_input_file.
+// DeleteInputFile removes a run's input file, if any.
 func DeleteInputFile(rt *core.Runtime, sessionID, runID string) error {
 	path, err := inputFilePath(rt, sessionID, runID)
 	if err != nil {
@@ -379,8 +379,7 @@ func DeleteInputFile(rt *core.Runtime, sessionID, runID string) error {
 	return nil
 }
 
-// RunLogPath is sessions/data/{session_id}/{run_id}.jsonl. Rust:
-// get_run_log_path.
+// RunLogPath is sessions/data/{session_id}/{run_id}.jsonl.
 func RunLogPath(rt *core.Runtime, sessionID, runID string) (string, error) {
 	dir, err := SessionDir(rt, sessionID)
 	if err != nil {
@@ -392,7 +391,6 @@ func RunLogPath(rt *core.Runtime, sessionID, runID string) (string, error) {
 // TruncateRunOutputToHeader drops everything after the "_run_meta" header,
 // before a Claude run is retried in the same file (a stale --resume id), so
 // neither the retry's tailer nor history replay sees the failed attempt.
-// Rust: truncate_run_output_to_header.
 func TruncateRunOutputToHeader(path string) error {
 	data, err := os.ReadFile(path)
 	if err == nil && !utf8.Valid(data) {
@@ -402,7 +400,7 @@ func TruncateRunOutputToHeader(path string) error {
 		return fmt.Errorf("Failed to read run output: %v", err)
 	}
 	header := ""
-	if lines := rustLinesOf(string(data)); len(lines) > 0 && strings.Contains(lines[0], `"_run_meta"`) {
+	if lines := linesWithEnds(string(data)); len(lines) > 0 && strings.Contains(lines[0], `"_run_meta"`) {
 		header = lines[0] + "\n"
 	}
 	if err := os.WriteFile(path, []byte(header), 0o666); err != nil {
@@ -412,8 +410,7 @@ func TruncateRunOutputToHeader(path string) error {
 }
 
 // ReadRunLog returns every line of a run's JSONL file; none when the file
-// does not exist. A line that is not valid UTF-8 fails the read, as in Rust.
-// Rust: read_run_log.
+// does not exist. A line that is not valid UTF-8 fails the read.
 func ReadRunLog(rt *core.Runtime, sessionID, runID string) ([]string, error) {
 	path, err := RunLogPath(rt, sessionID, runID)
 	if err != nil {
@@ -427,7 +424,7 @@ func ReadRunLog(rt *core.Runtime, sessionID, runID string) ([]string, error) {
 		return nil, fmt.Errorf("Failed to open run log: %v", err)
 	}
 	defer file.Close()
-	lines, err := readRustLines(file, 0)
+	lines, err := readLogLines(file, 0)
 	if err != nil {
 		return nil, fmt.Errorf("Failed to read run log: %v", err)
 	}
@@ -442,7 +439,6 @@ func ReadRunLog(rt *core.Runtime, sessionID, runID string) ([]string, error) {
 }
 
 // DeleteRunLogs deletes a session's *.jsonl files and returns how many.
-// Rust: delete_run_logs.
 func DeleteRunLogs(rt *core.Runtime, sessionID string) (int, error) {
 	dir, err := SessionDir(rt, sessionID)
 	if err != nil {
@@ -454,7 +450,7 @@ func DeleteRunLogs(rt *core.Runtime, sessionID string) (int, error) {
 	}
 	deleted := 0
 	for _, e := range entries {
-		if ext, ok := rustExtension(e.Name()); ok && ext == "jsonl" {
+		if ext, ok := pathExtension(e.Name()); ok && ext == "jsonl" {
 			if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
 				return deleted, fmt.Errorf("Failed to delete run log: %v", err)
 			}

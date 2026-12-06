@@ -13,10 +13,9 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// ghPullRequestSource is the gh side of release_notes.rs (load_pull_requests,
-// load_pull_request_commits, load_pull_request_detail): the
-// projects.PullRequestSource that PR content and release notes build their
-// prompt context with.
+// ghPullRequestSource reads pull requests, their commits and details through
+// gh: the projects.PullRequestSource that PR content and release notes build
+// their prompt context with.
 type ghPullRequestSource struct {
 	rt          *core.Runtime
 	projectPath string
@@ -24,7 +23,7 @@ type ghPullRequestSource struct {
 
 var _ projects.PullRequestSource = ghPullRequestSource{}
 
-// ghFailure is the error of a failed gh call in release_notes.rs.
+// ghFailure is the error of a failed gh call.
 func ghFailure(stderr, what string) error {
 	if strings.Contains(stderr, "gh auth login") || strings.Contains(stderr, "authentication") {
 		return errors.New("GitHub CLI not authenticated. Run 'gh auth login' first.")
@@ -113,7 +112,7 @@ func sortedPRNumbers(refs projects.PRIssueRefsMap) []uint32 {
 
 // augmentPRReferencesInBody adds each PR's issue references to the "(#123)"
 // parentheticals of an AI-written body, and lists PRs with references the
-// body never mentions. Rust: augment_pr_references_in_body.
+// body never mentions.
 func augmentPRReferencesInBody(body string, refs projects.PRIssueRefsMap) string {
 	referenced := map[uint32]bool{}
 	augmented := releaseNotesParenRE.ReplaceAllStringFunc(body, func(match string) string {
@@ -151,7 +150,6 @@ func augmentPRReferencesInBody(body string, refs projects.PRIssueRefsMap) string
 }
 
 // formatRelatedPullRequests lists the exact references the model should use.
-// Rust: format_related_pull_requests.
 func formatRelatedPullRequests(refs projects.PRIssueRefsMap) string {
 	if len(refs) == 0 {
 		return "No merged pull requests with closing issue references were detected in this release window."

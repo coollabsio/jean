@@ -2,8 +2,7 @@
 // Session Protocol (JSON-RPC 2.0 on stdio). On Unix each turn runs through a
 // detached MSP host (HostArg) so Muse keeps running while Jean is closed;
 // Windows runs `muse serve` attached. Magic prompts use `muse exec --json`.
-// Rust: jean-core/src/chat/muse.rs and the Muse arm and resume_session branch
-// of chat/commands.rs. See internal/chat/backend/doc.go for the contract.
+// See internal/chat/backend/doc.go for the contract.
 package muse
 
 import (

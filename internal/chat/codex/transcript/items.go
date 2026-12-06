@@ -41,8 +41,7 @@ var itemFieldNames = [][2]string{
 }
 
 // NormalizeItemTypes copies an app-server item with its camelCase type and
-// fields renamed to the snake_case names the event code uses. Rust:
-// normalize_item_types.
+// fields renamed to the snake_case names the event code uses.
 func NormalizeItemTypes(item any) any {
 	obj, ok := jv.Clone(item).(map[string]any)
 	if !ok {
@@ -225,7 +224,7 @@ func agentStatusIsUnsettled(status string) bool {
 // SettleFinishedAgents marks the unsettled sub-agents of a finished run
 // completed (or interrupted for cancelled and crashed runs): Codex has no
 // completed kind for subAgentActivity. Running and resumable runs are left
-// alone. Rust: settle_finished_codex_agents.
+// alone.
 func SettleFinishedAgents(toolCalls []model.ToolCall, run *model.RunEntry) {
 	var terminal string
 	switch run.Status {
@@ -281,7 +280,7 @@ func SettleFinishedAgents(toolCalls []model.ToolCall, run *model.RunEntry) {
 }
 
 // ErrorMessage reads the error of an error event: a string, an object's
-// message, or the JSON of anything else. Rust: extract_codex_error_message.
+// message, or the JSON of anything else.
 func ErrorMessage(msg any) (string, bool) {
 	if !jv.Has(msg, "error") {
 		return "", false
@@ -297,7 +296,7 @@ func ErrorMessage(msg any) (string, bool) {
 }
 
 // FormatUserError turns a raw Codex error into the text shown to the user,
-// with sign-in guidance for auth failures. Rust: format_codex_user_error.
+// with sign-in guidance for auth failures.
 func FormatUserError(errorMsg string) string {
 	switch {
 	case strings.Contains(errorMsg, "refresh_token_invalidated") ||

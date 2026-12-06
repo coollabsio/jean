@@ -40,7 +40,7 @@ func TestSavedContextLifecycle(t *testing.T) {
 	if out := h.mustCall("list_attached_saved_contexts", `{"session_id":"s1"}`); out != `[]` {
 		t.Fatalf("empty list %s", out)
 	}
-	// Rust answers null and invalidates "contexts".
+	// The command answers null and invalidates "contexts".
 	if out := h.mustCall("attach_saved_context", argsJSON(t, map[string]string{"sessionId": "s1", "sourcePath": source, "slug": "auth"})); out != "null" {
 		t.Fatal(out)
 	}

@@ -58,8 +58,8 @@ var (
 )
 
 // RegisterRefresher installs the list command of a backend. The CLI packages
-// call it from init() (Rust fetch(): claude `mcp list`, codex app-server,
-// grok doctor, cursor `mcp list`, opencode `mcp list`). Backends without a
+// call it from init() (claude `mcp list`, codex app-server, grok doctor,
+// cursor `mcp list`, opencode `mcp list`). Backends without a
 // refresher have no external servers.
 func RegisterRefresher(backend string, fn Refresher) {
 	cacheMu.Lock()

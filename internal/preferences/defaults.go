@@ -2,7 +2,7 @@ package preferences
 
 import "runtime"
 
-// defaultTerminal mirrors Rust's cfg-dependent default_terminal().
+// defaultTerminal returns the default terminal app for this OS.
 func defaultTerminal() string {
 	if runtime.GOOS == "windows" {
 		return "powershell"
@@ -10,7 +10,7 @@ func defaultTerminal() string {
 	return "terminal"
 }
 
-// defaultKeybindings mirrors Rust's default_keybindings().
+// defaultKeybindings returns the default keyboard shortcuts.
 func defaultKeybindings() map[string]string {
 	return map[string]string{
 		"focus_chat_input":    "mod+l",
@@ -23,9 +23,9 @@ func defaultKeybindings() map[string]string {
 	}
 }
 
-// Default returns Rust's AppPreferences::default(): what load_preferences
-// returns when preferences.json does not exist.
+// Default returns the default AppPreferences: what load_preferences returns
+// when preferences.json does not exist.
 func Default() AppPreferences { return defaultAppPreferences() }
 
-// DefaultUIState returns Rust's UIState::default().
+// DefaultUIState returns the default UIState.
 func DefaultUIState() UIState { return defaultUIState() }

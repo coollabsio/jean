@@ -14,8 +14,7 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// "Saved Contexts" dispatch arms, with the bodies from
-// jean-core/src/projects/saved_contexts.rs. Files live in
+// Saved context commands. Files live in
 // <data>/session-context/{session_id}-context-{slug}.md.
 
 func init() {
@@ -58,8 +57,8 @@ func scContextFile(rt *core.Runtime, sessionID, slug string) string {
 	return filepath.Join(scContextsDir(rt), sessionID+"-context-"+slug+".md")
 }
 
-// scHeadingName is the first line without its "# " prefix, like Rust's
-// `content.lines().next().and_then(|l| l.strip_prefix("# "))`.
+// scHeadingName is the first line without its "# " prefix, or nil when the
+// first line has no such prefix.
 func scHeadingName(content string) *string {
 	if content == "" {
 		return nil
@@ -72,7 +71,7 @@ func scHeadingName(content string) *string {
 	return nil
 }
 
-// scReadUTF8 is std::fs::read_to_string: invalid UTF-8 is an error.
+// scReadUTF8 reads a file as text: invalid UTF-8 is an error.
 func scReadUTF8(path string) (string, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -85,7 +84,7 @@ func scReadUTF8(path string) (string, error) {
 }
 
 // scFileInfo is (size, created_at) of a context file. Go has no portable
-// birth time, so created_at is the modification time (Rust falls back to it).
+// birth time, so created_at is the modification time.
 func scFileInfo(path string) (uint64, uint64, error) {
 	info, err := os.Stat(path)
 	if err != nil {
@@ -218,7 +217,7 @@ func AttachSessionReference(rt *core.Runtime, targetSessionID, sourceSessionID, 
 // Dispatch arms
 // =============================================================================
 
-// scSlugArgs reads the slug from "slug", else "contextSlug" (dispatch.rs).
+// scSlugArgs reads the slug from "slug", else "contextSlug".
 type scSlugArgs struct {
 	SessionID   string  `json:"sessionId"`
 	SourcePath  string  `json:"sourcePath"`

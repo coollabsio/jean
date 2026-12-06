@@ -20,8 +20,8 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Port of jean-core/src/projects/sentry_issues.rs: Sentry issues of the
-// Sentry projects assigned to a Jean project, and Sentry issue context files.
+// Sentry issues of the Sentry projects assigned to a Jean project, and Sentry
+// issue context files.
 
 const (
 	defaultBaseURL           = "https://sentry.io"
@@ -258,7 +258,7 @@ func errorMessage(status int, body, requiredScope string) string {
 }
 
 // apiURL is <base>/api/0/<segments>/ with each segment percent-encoded and
-// "." and ".." segments skipped, as rust-url's path_segments_mut does.
+// "." and ".." segments skipped.
 func apiURL(baseURL string, segments ...string) (*url.URL, error) {
 	u, err := url.Parse(baseURL)
 	if err != nil {
@@ -477,8 +477,7 @@ func formatIssueContext(issue Issue, event any) string {
 	return b.String()
 }
 
-// GenerateBranchName mirrors generate_branch_name_from_sentry_issue:
-// "sentry-<short id lowercased>-<title slug>".
+// GenerateBranchName returns "sentry-<short id lowercased>-<title slug>".
 func GenerateBranchName(shortID, title string) string {
 	return fmt.Sprintf("sentry-%s-%s", strings.ToLower(shortID), github.SlugifyIssueTitle(title))
 }
@@ -517,7 +516,7 @@ func fetchProjects(ctx context.Context, token string) ([]ProjectMapping, error) 
 	return mappings, nil
 }
 
-// TestAuthToken mirrors test_sentry_auth_token: the projects the token can read.
+// TestAuthToken returns the projects the token can read.
 func TestAuthToken(ctx context.Context, token string) ([]ProjectMapping, error) {
 	token = strings.TrimSpace(token)
 	if token == "" {
@@ -526,7 +525,7 @@ func TestAuthToken(ctx context.Context, token string) ([]ProjectMapping, error) 
 	return fetchProjects(ctx, token)
 }
 
-// ListProjects mirrors list_sentry_projects.
+// ListProjects lists the Sentry projects the token can read.
 func ListProjects(ctx context.Context, rt *core.Runtime, projectID string) ([]ProjectMapping, error) {
 	token, err := authToken(rt, projectID)
 	if err != nil {
@@ -607,7 +606,7 @@ func fetchLinkedProjectIssues(ctx context.Context, token, baseURL string, link p
 	return issues, nil
 }
 
-// ListIssues mirrors list_sentry_issues: unresolved issues of every assigned
+// ListIssues returns the unresolved issues of every assigned
 // Sentry project, newest first. It fails only when no project loaded.
 func ListIssues(ctx context.Context, rt *core.Runtime, projectID string, query *string) ([]Issue, error) {
 	cfg, err := getConfig(ctx, rt, projectID)
@@ -639,7 +638,7 @@ func ListIssues(ctx context.Context, rt *core.Runtime, projectID string, query *
 	return mergeIssues(issues), nil
 }
 
-// GetIssue mirrors get_sentry_issue: the issue and its latest event rendered
+// GetIssue returns the issue and its latest event rendered
 // as context markdown. It tries each assigned org's region in turn.
 func GetIssue(ctx context.Context, rt *core.Runtime, projectID, issueID string) (IssueContext, error) {
 	cfg, err := getConfig(ctx, rt, projectID)

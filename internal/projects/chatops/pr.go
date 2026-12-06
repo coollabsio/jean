@@ -16,10 +16,10 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// PR commands from commands.rs: git_push, link_worktree_pr,
+// PR commands: git_push, link_worktree_pr,
 // detect_open_pr_for_branch, detect_and_link_pr, merge_github_pr,
-// open_pull_request. Like Rust, the worktree_path argument is trusted: it is
-// not checked against a known worktree.
+// open_pull_request. The worktree_path argument is trusted: it is not
+// checked against a known worktree.
 
 func init() {
 	core.CommandRequired("git_push", []string{"worktree_path"}, prGitPushCmd)
@@ -31,13 +31,12 @@ func init() {
 }
 
 // =============================================================================
-// serde_json::Value-style reads: a wrong type reads as absent, not an error.
+// Loose JSON reads: a wrong type reads as absent, not an error.
 // =============================================================================
 
 type prJSONObject map[string]json.RawMessage
 
-// prParseJSONObject fails only on invalid JSON; a non-object reads as empty,
-// as indexing a non-object serde Value gives Null.
+// prParseJSONObject fails only on invalid JSON; a non-object reads as empty.
 func prParseJSONObject(data []byte) (prJSONObject, error) {
 	var v json.RawMessage
 	if err := json.Unmarshal(data, &v); err != nil {
@@ -64,7 +63,7 @@ func (o prJSONObject) boolean(key string) (bool, bool) {
 	return b, true
 }
 
-// u32 is `as_u64().unwrap_or(0) as u32`: integers only, truncated.
+// u32 reads a non-negative integer, truncated to 32 bits; anything else is 0.
 func (o prJSONObject) u32(key string) uint32 {
 	n, err := strconv.ParseUint(strings.TrimSpace(string(o[key])), 10, 64)
 	if err != nil {
@@ -83,7 +82,8 @@ func (o prJSONObject) object(key string) prJSONObject {
 // Base sessions never carry a PR link
 // =============================================================================
 
-// prClearInvalidBasePRLink is clear_invalid_base_pr_link.
+// prClearInvalidBasePRLink drops a base session's PR link and reports whether
+// it had one.
 func prClearInvalidBasePRLink(wt *projects.Worktree) bool {
 	if wt.SessionType != projects.SessionBase {
 		return false

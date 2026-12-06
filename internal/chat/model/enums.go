@@ -10,9 +10,9 @@ import (
 	"unicode"
 )
 
-// Enums with a Rust Default are uint8 with the default variant at 0, so the
-// Go zero value is Rust's Default. Enums without one are string types whose
-// zero value "" is invalid and fails to encode.
+// Enums with a default variant are uint8 with the default at 0, so the Go
+// zero value is the default. Enums without one are string types whose zero
+// value "" is invalid and fails to encode.
 
 // Backend is the chat backend of a session.
 type Backend uint8
@@ -141,7 +141,7 @@ func unmarshalIndexed[T ~uint8](data []byte, names []string, dst *T) error {
 	return nil
 }
 
-// String enums without a Rust Default.
+// String enums without a default variant.
 
 // RunStatus is the status of one run (one CLI execution).
 type RunStatus string
@@ -262,7 +262,7 @@ func variantString(data []byte) (string, error) {
 	return s, nil
 }
 
-// unknownVariant is serde's error text for an unknown unit variant.
+// unknownVariant is the error for a string that names no variant.
 func unknownVariant(s string, names []string) error {
 	quoted := make([]string, len(names))
 	for i, n := range names {
@@ -281,7 +281,7 @@ func unknownVariant(s string, names []string) error {
 }
 
 // ThinkingLevel is the Claude thinking level. Values outside the known set
-// are kept as written (Rust's Other(String)), e.g. catalog token budgets.
+// are kept as written, e.g. catalog token budgets.
 type ThinkingLevel string
 
 const (
@@ -292,10 +292,10 @@ const (
 	ThinkingUltrathink ThinkingLevel = "ultrathink" // Default
 )
 
-// DefaultThinkingLevel is ThinkingLevel::default().
+// DefaultThinkingLevel is the thinking level when none is set.
 const DefaultThinkingLevel = ThinkingUltrathink
 
-// UnmarshalJSON accepts any string; null is an error, as for Rust's String.
+// UnmarshalJSON accepts any string; null is an error.
 func (t *ThinkingLevel) UnmarshalJSON(data []byte) error {
 	return unmarshalAnyString(data, t)
 }
@@ -328,12 +328,11 @@ func (t ThinkingLevel) ThinkingTokens() (uint32, bool) {
 	case ThinkingUltrathink:
 		return 31_999, true
 	}
-	return parseRustU32(string(t))
+	return parseU32(string(t))
 }
 
-// parseRustU32 is Rust's str::parse::<u32>: decimal digits with an optional
-// leading '+'.
-func parseRustU32(s string) (uint32, bool) {
+// parseU32 parses a uint32: decimal digits with an optional leading '+'.
+func parseU32(s string) (uint32, bool) {
 	digits := strings.TrimPrefix(s, "+")
 	if digits == "" || digits[0] < '0' || digits[0] > '9' {
 		return 0, false
@@ -343,7 +342,7 @@ func parseRustU32(s string) (uint32, bool) {
 }
 
 // EffortLevel is the reasoning effort. Values outside the known set are kept
-// as written (Rust's Other(String)).
+// as written.
 type EffortLevel string
 
 const (
@@ -358,15 +357,15 @@ const (
 	EffortUltracode EffortLevel = "ultracode"
 )
 
-// DefaultEffortLevel is EffortLevel::default().
+// DefaultEffortLevel is the effort level when none is set.
 const DefaultEffortLevel = EffortHigh
 
-// UnmarshalJSON accepts any string; null is an error, as for Rust's String.
+// UnmarshalJSON accepts any string; null is an error.
 func (e *EffortLevel) UnmarshalJSON(data []byte) error {
 	return unmarshalAnyString(data, e)
 }
 
-// String is the stable persisted form (Rust as_str).
+// String is the stable persisted form.
 func (e EffortLevel) String() string {
 	return string(e)
 }
@@ -423,7 +422,7 @@ func unmarshalAnyString[T ~string](data []byte, dst *T) error {
 	return nil
 }
 
-// asciiLower is Rust's to_ascii_lowercase: only A-Z change.
+// asciiLower lowercases ASCII letters: only A-Z change.
 func asciiLower(s string) string {
 	return strings.Map(func(r rune) rune {
 		if r >= 'A' && r <= 'Z' {
@@ -433,7 +432,7 @@ func asciiLower(s string) string {
 	}, s)
 }
 
-// trimStartRust is Rust's str::trim_start (Unicode White_Space).
-func trimStartRust(s string) string {
+// trimStartSpace trims leading Unicode white space.
+func trimStartSpace(s string) string {
 	return strings.TrimLeftFunc(s, unicode.IsSpace)
 }

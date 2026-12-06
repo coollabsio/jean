@@ -557,7 +557,7 @@ func TestCommandsUpdatePerClientState(t *testing.T) {
 	if err := dispatch(wsCtx, rt, "set_app_focus_state", map[string]any{"focused": true}); err != nil {
 		t.Fatal(err)
 	}
-	// snake_case keys reach the handler camelCased, as Rust's field() accepted both.
+	// snake_case keys reach the handler camelCased, so both spellings work.
 	if err := dispatch(wsCtx, rt, "set_active_worktree_for_polling", map[string]any{
 		"worktree_id": "phone", "worktree_path": "/tmp/phone", "base_branch": "main", "pr_number": 5, "prUrl": "u",
 	}); err != nil {
@@ -579,7 +579,7 @@ func TestCommandsUpdatePerClientState(t *testing.T) {
 
 func TestClosedWebSocketForgetsItsClient(t *testing.T) {
 	rt, m := withManager(t)
-	srv, err := server.Start(rt, server.Config{Host: "127.0.0.1", Token: "secret", TokenRequired: true, DistDir: t.TempDir()})
+	srv, err := server.Start(rt, server.Config{Host: "127.0.0.1", Token: "secret", TokenRequired: true})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -21,7 +21,7 @@ import (
 )
 
 // OneShot runs a magic prompt through `muse exec --json` and returns the JSON
-// object of the reply. Rust: execute_one_shot_muse.
+// object of the reply.
 func (museBackend) OneShot(ctx context.Context, rt *core.Runtime, req backend.OneShotRequest) (string, error) {
 	binary := cli.ResolveBinary(rt)
 	if !cli.BinaryExists(binary) {

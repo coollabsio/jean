@@ -339,8 +339,8 @@ func TestCancelStopsTheRun(t *testing.T) {
 	if err != nil || !result.Cancelled {
 		t.Fatalf("%+v %v", result, err)
 	}
-	// chat:cancelled (from the cancel) and chat:done (from the run) race, as
-	// in Rust; the run must still finish with chat:done.
+	// chat:cancelled (from the cancel) and chat:done (from the run) race;
+	// the run must still finish with chat:done.
 	<-cancelled
 	if got := events(); !slices.ContainsFunc(got, func(e recorded) bool { return e.name == backend.EventDone }) {
 		t.Fatalf("events %+v", got)

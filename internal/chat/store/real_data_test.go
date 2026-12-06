@@ -140,8 +140,8 @@ func copyFile(t *testing.T, from, to string) {
 	must(t, err)
 }
 
-// sameJSON compares ignoring object key order (Rust writes HashMaps in
-// random order).
+// sameJSON compares ignoring object key order (older session files list
+// map keys in random order).
 func sameJSON(a, b []byte) bool {
 	var x, y any
 	if json.Unmarshal(a, &x) != nil || json.Unmarshal(b, &y) != nil {

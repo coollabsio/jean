@@ -16,8 +16,8 @@ import (
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
-// Port of jean-core/src/gh_cli/config.rs. Package direction: gh imports glab
-// (AppendSystemPrompt adds the GitLab guidance too); glab never imports gh.
+// Package direction: gh imports glab (AppendSystemPrompt adds the GitLab
+// guidance too); glab never imports gh.
 
 // CLIDirName is the directory under the app data dir that holds the
 // Jean-managed gh binary.
@@ -37,7 +37,7 @@ var BinaryName = func() string {
 // CLIDir is <app data>/gh-cli.
 func CLIDir(rt *core.Runtime) string { return filepath.Join(rt.DataDir, CLIDirName) }
 
-// ManagedBinaryPath is the Jean-managed gh binary (get_gh_cli_binary_path).
+// ManagedBinaryPath is the Jean-managed gh binary.
 func ManagedBinaryPath(rt *core.Runtime) string { return filepath.Join(CLIDir(rt), BinaryName) }
 
 // wslBinaryPath is the Unix path of the Jean-managed gh inside a WSL distro.
@@ -49,9 +49,9 @@ func wslBinaryPath(distro string) (string, error) {
 	return fmt.Sprintf("%s/.local/share/jean/%s/%s", home, CLIDirName, binaryNameUnix), nil
 }
 
-// sourceIsPath reports whether the gh_cli_source preference is "path". Like
-// Rust it parses preferences.json directly, without migrations, and treats
-// any read or parse failure as "jean".
+// sourceIsPath reports whether the gh_cli_source preference is "path". It
+// parses preferences.json directly, without migrations, and treats any read
+// or parse failure as "jean".
 func sourceIsPath(rt *core.Runtime) bool {
 	data, err := os.ReadFile(filepath.Join(rt.DataDir, "preferences.json"))
 	if err != nil {
@@ -61,7 +61,7 @@ func sourceIsPath(rt *core.Runtime) bool {
 	return json.Unmarshal(data, &p) == nil && p.GHCLISource == "path"
 }
 
-// ResolveBinary mirrors resolve_gh_binary(): gh from PATH when the
+// ResolveBinary returns gh from PATH when the
 // gh_cli_source preference is "path" and one is found, else the Jean-managed
 // binary (its Unix path inside the distro in WSL mode).
 func ResolveBinary(rt *core.Runtime) string {
@@ -99,8 +99,8 @@ func installed(path string) bool {
 	return err == nil
 }
 
-// ResolveAvailableBinary mirrors resolve_available_gh_binary(): the binary
-// to run, or ok=false when it is not installed.
+// ResolveAvailableBinary returns the binary to run, or ok=false when it is
+// not installed.
 func ResolveAvailableBinary(rt *core.Runtime) (path string, ok bool) {
 	path = ResolveBinary(rt)
 	if !installed(path) {
@@ -145,8 +145,8 @@ func StripGitHubDiscoverySection(prompt string) string {
 	return before + "\n\n" + after
 }
 
-// AppendSystemPrompt mirrors append_gh_cli_system_prompt: GitHub and GitLab
-// CLI guidance based on which binaries are installed.
+// AppendSystemPrompt adds GitHub and GitLab CLI guidance based on which
+// binaries are installed.
 func AppendSystemPrompt(rt *core.Runtime, parts *[]string) {
 	path, ok := ResolveAvailableBinary(rt)
 	appendGHPrompt(parts, path, ok)

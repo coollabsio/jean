@@ -19,7 +19,8 @@ var (
 )
 
 // For returns the app's supervisor, created on first use under
-// <data dir>/ssh-tunnel (the Rust app's directory).
+// <data dir>/ssh-tunnel, the directory earlier Jean versions used, so their
+// tokens and pinned host keys still load.
 func For(rt *core.Runtime) *Supervisor {
 	supervisorMu.Lock()
 	defer supervisorMu.Unlock()

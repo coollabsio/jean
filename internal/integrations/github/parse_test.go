@@ -8,9 +8,6 @@ import (
 	"unicode/utf8"
 )
 
-// Ported from the tests in jean-core/src/projects/github_issues.rs,
-// github_discussions.rs, github_actions.rs and pr_status.rs.
-
 func mustJSON(t *testing.T, v any) string {
 	t.Helper()
 	b, err := json.Marshal(v)
@@ -105,7 +102,7 @@ func TestIssueListResponseExcludesPullRequests(t *testing.T) {
 	if err != nil || len(issues) != 1 || issues[0].Number != 1 {
 		t.Fatalf("%v %v", issues, err)
 	}
-	// An issue without a source repository omits repo/remote, like Rust.
+	// An issue without a source repository omits repo/remote.
 	if got := mustJSON(t, issues[0]); strings.Contains(got, "repo") || strings.Contains(got, "remote") {
 		t.Errorf("unexpected repo fields: %s", got)
 	}
@@ -276,7 +273,7 @@ func TestContextLinkUsageOnlyIncludesCurrentRepo(t *testing.T) {
 	if len(usage.Discussions) != 1 || !reflect.DeepEqual(usage.Discussions[99], []string{"s7"}) {
 		t.Errorf("discussions %v", usage.Discussions)
 	}
-	// Empty maps encode as {} and numbers become string keys, like serde.
+	// Empty maps encode as {} and numbers become string keys.
 	empty := collectContextLinkUsage(&ContextReferences{}, nil, nil)
 	if got := mustJSON(t, empty); got != `{"issues":{},"prs":{},"security":{},"advisories":{},"linear":{},"discussions":{}}` {
 		t.Errorf("empty usage %s", got)

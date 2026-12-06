@@ -6,14 +6,14 @@ import (
 	"unicode/utf8"
 )
 
-// MarshalPretty encodes v byte for byte like serde_json::to_string_pretty,
-// the format of the session files on disk.
+// MarshalPretty encodes v as indented JSON, byte for byte the format of the
+// session files on disk.
 func MarshalPretty(v any) ([]byte, error) {
 	return encode(v, "  ")
 }
 
-// MarshalCompact encodes v byte for byte like serde_json::to_string, the
-// format of events and command results.
+// MarshalCompact encodes v as compact JSON, byte for byte the format of
+// events and command results.
 func MarshalCompact(v any) ([]byte, error) {
 	return encode(v, "")
 }
@@ -35,7 +35,8 @@ func marshalNoEscape(v any) ([]byte, error) {
 	return encode(v, "")
 }
 
-// unescapeLineSeparators writes U+2028 and U+2029 raw, as serde_json does.
+// unescapeLineSeparators writes U+2028 and U+2029 raw, as the files on disk
+// have them.
 // Go always escapes them. A ` ` in Go output is always such an escape:
 // a backslash in the text itself is encoded as `\\`.
 func unescapeLineSeparators(b []byte) []byte {

@@ -9,7 +9,7 @@ import (
 var errBatchArgs = errors.New("batch file arguments are invalid")
 
 // makeBatCommandLine builds the cmd.exe command line that runs the batch file
-// script with args, escaped the way Rust's std does for .bat/.cmd programs:
+// script with args, escaped for cmd.exe batch parsing:
 // `cmd.exe /e:ON /v:OFF /d /c ""<script>" args..."`. Go's os/exec has no
 // batch escaping, so without this `1.0.0&calc` in an argument would run calc.
 func makeBatCommandLine(script string, args []string) (string, error) {

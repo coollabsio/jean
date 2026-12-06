@@ -25,11 +25,10 @@ type v1Response struct {
 
 func (r v1Response) ok() bool { return r.status >= 200 && r.status < 300 }
 
-// statusText is the status the way Rust's http::StatusCode prints it.
+// statusText is the status as "404 Not Found".
 func (r v1Response) statusText() string { return v1StatusText(r.status) }
 
-// text is the body, "" when it could not be read (reqwest's
-// text().unwrap_or_default()).
+// text is the body, "" when it could not be read.
 func (r v1Response) text() string {
 	if r.readErr != nil {
 		return ""
@@ -37,7 +36,7 @@ func (r v1Response) text() string {
 	return string(r.body)
 }
 
-// decode parses the body as JSON (reqwest's json()).
+// decode parses the body as JSON.
 func (r v1Response) decode() (any, error) {
 	if r.readErr != nil {
 		return nil, r.readErr
@@ -45,7 +44,7 @@ func (r v1Response) decode() (any, error) {
 	return parseJSON(r.body)
 }
 
-// v1StatusText prints a status code like Rust: "404 Not Found".
+// v1StatusText prints a status code as "404 Not Found".
 func v1StatusText(code int) string {
 	text := http.StatusText(code)
 	if text == "" {
@@ -55,7 +54,7 @@ func v1StatusText(code int) string {
 }
 
 // v1URL joins the server URL and path segments, escaping each segment.
-// Rust interpolates the ids raw; escaping keeps an id from changing the path.
+// Escaping keeps an id from changing the path.
 func v1URL(base string, segments ...string) string {
 	var b strings.Builder
 	b.WriteString(base)

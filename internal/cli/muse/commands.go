@@ -23,21 +23,21 @@ const (
 	modelListTimeout = 15 * time.Second
 )
 
-// CLIStatus mirrors MuseCliStatus.
+// CLIStatus is the install status of the Muse CLI.
 type CLIStatus struct {
 	Installed bool    `json:"installed"`
 	Version   *string `json:"version"`
 	Path      *string `json:"path"`
 }
 
-// AuthStatus mirrors MuseAuthStatus (camelCase).
+// AuthStatus is the Muse login state (camelCase JSON).
 type AuthStatus struct {
 	Authenticated bool    `json:"authenticated"`
 	Error         *string `json:"error"`
 	TimedOut      bool    `json:"timedOut"`
 }
 
-// PathDetection mirrors MusePathDetection (camelCase).
+// PathDetection describes a Muse install found on PATH (camelCase JSON).
 type PathDetection struct {
 	Found          bool    `json:"found"`
 	Path           *string `json:"path"`
@@ -45,14 +45,14 @@ type PathDetection struct {
 	PackageManager *string `json:"packageManager"`
 }
 
-// ModelInfo mirrors MuseModelInfo (camelCase).
+// ModelInfo is one Muse model (camelCase JSON).
 type ModelInfo struct {
 	ID        string `json:"id"`
 	Label     string `json:"label"`
 	IsDefault bool   `json:"isDefault"`
 }
 
-// InstallCommand mirrors MuseInstallCommand.
+// InstallCommand is the shell command that installs the Muse CLI.
 type InstallCommand struct {
 	Command     string   `json:"command"`
 	Args        []string `json:"args"`
@@ -62,8 +62,7 @@ type InstallCommand struct {
 // ModelLister starts `muse serve` from binary in a scratch directory with
 // mode, runs the MSP initialize handshake, sends `model/list`, and returns the
 // whole JSON-RPC response (models at /result/models). It stops the server
-// when it returns or when ctx ends. This is chat::muse spawn_serve +
-// initialize + request in Rust; the Muse chat backend installs it.
+// when it returns or when ctx ends. The Muse chat backend installs it.
 type ModelLister func(ctx context.Context, binary string, mode Mode) (json.RawMessage, error)
 
 var (
@@ -83,7 +82,7 @@ func SetModelLister(fn ModelLister) {
 // errNoModelLister is returned while no chat backend has called SetModelLister.
 var errNoModelLister = errors.New("Muse model catalog is unavailable: the Muse chat backend is not loaded")
 
-// The Muse arms of dispatch_muse_cli_command in jean-core/src/http_server/dispatch.rs.
+// Muse CLI commands.
 func init() {
 	core.Register("check_muse_cli_installed", func(_ context.Context, rt *core.Runtime, _ json.RawMessage) (any, error) {
 		return checkInstalled(rt), nil
@@ -216,7 +215,7 @@ func parseModelList(response json.RawMessage) []ModelInfo {
 }
 
 // catalogModels asks `muse serve` for its models in plan mode. A failed
-// query yields no models, as in Rust.
+// query yields no models.
 func catalogModels(ctx context.Context, lister ModelLister, binary string) []ModelInfo {
 	ctx, cancel := context.WithTimeout(ctx, modelListTimeout)
 	defer cancel()
@@ -318,7 +317,7 @@ func uninstall(rt *core.Runtime) error {
 	return nil
 }
 
-// fromFieldOpt mirrors dispatch.rs from_field_opt: missing or null is nil.
+// fromFieldOpt decodes the optional argument key: missing or null is nil.
 func fromFieldOpt[T any](raw json.RawMessage, key string) (*T, error) {
 	var obj map[string]json.RawMessage
 	_ = json.Unmarshal(raw, &obj)

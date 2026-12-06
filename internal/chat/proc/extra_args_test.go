@@ -134,7 +134,6 @@ func TestEveryBackendHasReservedFlags(t *testing.T) {
 	}
 }
 
-// From codex.rs one_shot_codex_args_insert_user_flags_after_exec.
 func TestSpliceInsertsAfterSubcommand(t *testing.T) {
 	args := []string{"exec", "--json", "--model", "gpt-5.4", "-"}
 	got, err := SpliceExtraArgs(`--profile work -c 'web_search="live"' --sandbox danger-full-access --model o3`,

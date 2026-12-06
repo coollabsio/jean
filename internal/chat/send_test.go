@@ -677,8 +677,7 @@ func TestClearSessionHistoryResetsTheConversation(t *testing.T) {
 		t.Error("missing sessions invalidation")
 	}
 
-	// A traversal id never reaches the file system (Rust deleted the
-	// directory it named).
+	// A traversal id never reaches the file system.
 	victim := filepath.Join(h.rt.DataDir, "sessions", "keep")
 	if err := os.MkdirAll(victim, 0o755); err != nil {
 		t.Fatal(err)

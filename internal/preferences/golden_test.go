@@ -15,23 +15,23 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// The files in testdata/rust_* and testdata/decode/*.rust.out were recorded
-// from the Rust app (serde_json on its structs) and are now plain fixtures.
+// The files in testdata/* and testdata/decode/*.golden were recorded
+// from an earlier Jean version. Go must keep reading and writing the same JSON.
 
-func TestLoadPreferencesOnEmptyDataDirReturnsRustDefault(t *testing.T) {
+func TestLoadPreferencesOnEmptyDataDirReturnsDefault(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("golden was dumped on Unix; the default terminal differs on Windows")
 	}
 	rt := newRuntime(t)
 	got := mustDispatch(t, rt, "load_preferences", nil)
-	want := readFile(t, "testdata/rust_default_preferences.json")
+	want := readFile(t, "testdata/default_preferences.json")
 	assertJSONEqual(t, got, want)
 	if platform.Exists(filepath.Join(rt.DataDir, "preferences.json")) {
 		t.Fatal("load_preferences wrote a file although nothing was auto-selected")
 	}
 }
 
-func TestPreferencesFileBytesMatchRust(t *testing.T) {
+func TestPreferencesFileBytesMatchGolden(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("golden was dumped on Unix")
 	}
@@ -39,58 +39,58 @@ func TestPreferencesFileBytesMatchRust(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := readFile(t, "testdata/rust_default_preferences.json"); !bytes.Equal(got, want) {
+	if want := readFile(t, "testdata/default_preferences.json"); !bytes.Equal(got, want) {
 		t.Fatalf("preferences.json bytes differ from serde_json::to_string_pretty\n%s", firstDiff(got, want))
 	}
 }
 
-func TestEmptyObjectUsesSerdeFieldDefaults(t *testing.T) {
-	// Differs from Default(): http_server_localhost_only has a field-level
-	// #[serde(default)] (false) while AppPreferences::default() sets true.
+func TestEmptyObjectUsesFieldDefaults(t *testing.T) {
+	// Differs from Default(): a missing http_server_localhost_only key decodes
+	// as false, while Default() sets true.
 	var p AppPreferences
 	if err := json.Unmarshal([]byte("{}"), &p); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := fileContents(p)
-	if want := readFile(t, "testdata/rust_preferences_from_empty_object.json"); !bytes.Equal(got, want) {
-		t.Fatalf("decoding {} differs from Rust\n%s", firstDiff(got, want))
+	if want := readFile(t, "testdata/preferences_from_empty_object.json"); !bytes.Equal(got, want) {
+		t.Fatalf("decoding {} differs from golden\n%s", firstDiff(got, want))
 	}
 	if p.HTTPServerLocalhostOnly || !Default().HTTPServerLocalhostOnly {
 		t.Fatal("http_server_localhost_only defaults are swapped")
 	}
 }
 
-func TestDefaultUIStateMatchesRust(t *testing.T) {
+func TestDefaultUIStateMatchesGolden(t *testing.T) {
 	got, err := marshalPretty(DefaultUIState())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := readFile(t, "testdata/rust_default_ui_state.json"); !bytes.Equal(append(got, '\n'), want) {
+	if want := readFile(t, "testdata/default_ui_state.json"); !bytes.Equal(append(got, '\n'), want) {
 		t.Fatalf("UIState::default() differs\n%s", firstDiff(got, want))
 	}
 }
 
-func TestServerCapabilitiesMatchRust(t *testing.T) {
+func TestServerCapabilitiesMatchGolden(t *testing.T) {
 	rt := newRuntime(t)
 	got := mustDispatch(t, rt, "get_server_capabilities", nil)
-	assertJSONEqual(t, got, readFile(t, "testdata/rust_server_capabilities.json"))
+	assertJSONEqual(t, got, readFile(t, "testdata/server_capabilities.json"))
 }
 
-func TestServerPreferencesRevisionMatchesRust(t *testing.T) {
+func TestServerPreferencesRevisionMatchesGolden(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("golden was dumped on Unix")
 	}
 	rt := newRuntime(t)
 	var env ServerPreferencesEnvelope
 	mustDecode(t, mustDispatch(t, rt, "get_server_preferences", nil), &env)
-	want := strings.TrimSpace(string(readFile(t, "testdata/rust_default_server_preferences_revision.txt")))
+	want := strings.TrimSpace(string(readFile(t, "testdata/default_server_preferences_revision.txt")))
 	if env.Revision != want {
-		t.Fatalf("revision = %s, Rust = %s", env.Revision, want)
+		t.Fatalf("revision = %s, want %s", env.Revision, want)
 	}
 }
 
-func TestHashStrMatchesRustDefaultHasher(t *testing.T) {
-	// Values printed by `"<s>".hash(&mut DefaultHasher::new())` in Rust.
+func TestHashStrMatchesGolden(t *testing.T) {
+	// Hashes recorded from an earlier Jean version.
 	for s, want := range map[string]uint64{"": 3476900567878811119, "hello": 16156531084128653017} {
 		if got := hashStr([]byte(s)); got != want {
 			t.Errorf("hashStr(%q) = %d, want %d", s, got, want)
@@ -98,7 +98,7 @@ func TestHashStrMatchesRustDefaultHasher(t *testing.T) {
 	}
 }
 
-func TestDecodeMatchesSerde(t *testing.T) {
+func TestDecodeMatchesGolden(t *testing.T) {
 	inputs, _ := filepath.Glob("testdata/decode/*.json")
 	if len(inputs) == 0 {
 		t.Fatal("no fixtures")
@@ -106,7 +106,7 @@ func TestDecodeMatchesSerde(t *testing.T) {
 	for _, in := range inputs {
 		t.Run(filepath.Base(in), func(t *testing.T) {
 			data := readFile(t, in)
-			want := readFile(t, strings.TrimSuffix(in, ".json")+".rust.out")
+			want := readFile(t, strings.TrimSuffix(in, ".json")+".golden")
 			var got any
 			var err error
 			if strings.HasPrefix(filepath.Base(in), "prefs_") {
@@ -118,14 +118,14 @@ func TestDecodeMatchesSerde(t *testing.T) {
 				err = json.Unmarshal(data, &u)
 				got = u
 			}
-			if rustErr, isErr := strings.CutPrefix(string(want), "ERROR: "); isErr {
+			if wantErr, isErr := strings.CutPrefix(string(want), "ERROR: "); isErr {
 				if err == nil {
-					t.Fatalf("Go accepted input that serde rejects with: %s", rustErr)
+					t.Fatalf("Go accepted input that golden rejects with: %s", wantErr)
 				}
 				return
 			}
 			if err != nil {
-				t.Fatalf("Go rejected input that serde accepts: %v", err)
+				t.Fatalf("Go rejected input that golden accepts: %v", err)
 			}
 			out, err := marshalPretty(got)
 			if err != nil {
@@ -155,7 +155,7 @@ func mustDecode(t *testing.T, data []byte, v any) {
 }
 
 // assertJSONEqual compares two JSON documents by value. Numbers compare by
-// numeric value (Rust prints 250.0 where Go prints 250).
+// numeric value (the fixtures have 250.0 where Go prints 250).
 func assertJSONEqual(t *testing.T, got, want []byte) {
 	t.Helper()
 	g, w := normalizeJSON(t, got), normalizeJSON(t, want)
@@ -207,7 +207,7 @@ func firstDiff(got, want []byte) string {
 			wl = w[i]
 		}
 		if gl != wl {
-			return "line " + strconv.Itoa(i+1) + ":\n  go:   " + gl + "\n  rust: " + wl
+			return "line " + strconv.Itoa(i+1) + ":\n  go:   " + gl + "\n  want: " + wl
 		}
 	}
 	return "(no line differs)"

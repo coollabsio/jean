@@ -54,8 +54,8 @@ func readModelsJSON() (any, error) {
 	return value, nil
 }
 
-// writeModelsJSON writes like serde_json::to_string_pretty: sorted keys,
-// two-space indent, no HTML escaping, no trailing newline.
+// writeModelsJSON writes with sorted keys, a two-space indent, no HTML
+// escaping, and no trailing newline.
 func writeModelsJSON(value any) error {
 	path, err := modelsJSONPath()
 	if err != nil {
@@ -76,7 +76,7 @@ func writeModelsJSON(value any) error {
 }
 
 // modelsFromModelsJSON lists the models of every provider in models.json, in
-// key order like Rust's BTreeMap-backed serde_json.
+// sorted key order.
 func modelsFromModelsJSON() []ModelInfo {
 	root, err := readModelsJSON()
 	if err != nil {
@@ -115,7 +115,7 @@ func modelsFromModelsJSON() []ModelInfo {
 	return out
 }
 
-// UpsertProvider mirrors upsert_pi_provider: it writes the profile into
+// UpsertProvider writes the profile into
 // ~/.pi/agent/models.json under providers.<name>.
 func UpsertProvider(profile preferences.PiProviderProfile) error {
 	name := strings.TrimSpace(profile.Name)
@@ -183,7 +183,7 @@ func UpsertProvider(profile preferences.PiProviderProfile) error {
 	return nil
 }
 
-// DeleteProvider mirrors delete_pi_provider: it removes providers.<name> from
+// DeleteProvider removes providers.<name> from
 // ~/.pi/agent/models.json when present.
 func DeleteProvider(name string) error {
 	name = strings.TrimSpace(name)

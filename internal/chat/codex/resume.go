@@ -14,7 +14,6 @@ import (
 
 // resumeRun recovers a Codex run that was in flight when Jean stopped: it
 // marks the run running and reconnects to its thread in the background.
-// Rust: the Codex branch of resume_session.
 func resumeRun(_ context.Context, rt *core.Runtime, req backend.ResumeRequest) (backend.ResumeOutcome, error) {
 	if req.Run.CodexThreadID == nil {
 		return backend.ResumeSkipped, nil
@@ -103,8 +102,7 @@ func runWasExplicitlyCancelled(rt *core.Runtime, sessionID, runID string) bool {
 }
 
 // persistRecoveredCompletionState sets the waiting state a completed run
-// leaves: a plan run waits for plan approval. Rust:
-// persist_codex_recovered_completion_state.
+// leaves: a plan run waits for plan approval.
 func persistRecoveredCompletionState(rt *core.Runtime, sessionID, runID string) error {
 	metadata, err := store.LoadMetadata(rt, sessionID)
 	if err != nil || metadata == nil {
@@ -133,7 +131,7 @@ func persistRecoveredCompletionState(rt *core.Runtime, sessionID, runID string) 
 // active turn re-enters the event loop; otherwise the snapshot is written
 // to the run log and the run is completed, cancelled or marked crashed.
 // It returns false when the thread is gone and the run should be marked
-// crashed. Rust: resume_codex_after_crash.
+// crashed.
 func resumeAfterCrash(rt *core.Runtime, sessionID, worktreeID, runID, outputFile, threadID, turnID string, hadActiveTurn bool) (bool, error) {
 	log.Printf("Codex crash recovery: session=%s, thread=%s, had_active_turn=%t", sessionID, threadID, hadActiveTurn)
 	if err := server.EnsureRunning(rt); err != nil {

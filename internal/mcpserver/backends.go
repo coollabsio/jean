@@ -6,11 +6,11 @@ import (
 	"github.com/coollabsio/jean/internal/chat/store"
 )
 
-// executionModes are every Jean permission mode. Rust: EXECUTION_MODES.
+// executionModes are every Jean permission mode.
 var executionModes = []string{"plan", "build", "yolo", "supervised", "auto"}
 
 // supportedExecutionModes matches the chat policy validator, including
-// legacy Plan/Build session support. Rust: supported_execution_modes.
+// legacy Plan/Build session support.
 func supportedExecutionModes(backend string) []string {
 	switch backend {
 	case "claude", "codex", "grok", "kimi":
@@ -25,7 +25,6 @@ func supportedExecutionModes(backend string) []string {
 	return []string{"plan", "build", "yolo"}
 }
 
-// inferBackendFromModel: Rust infer_backend_from_model.
 func inferBackendFromModel(m string) string {
 	switch {
 	case store.IsCursorModel(m):
@@ -51,7 +50,6 @@ func inferBackendFromModel(m string) string {
 }
 
 // normalizeBackendName lowercases and checks a backend an MCP client names.
-// Rust: normalize_backend_name.
 func normalizeBackendName(backend string) (string, error) {
 	n := strings.ToLower(strings.TrimSpace(backend))
 	switch n {

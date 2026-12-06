@@ -71,7 +71,7 @@ func jsonNumber(v any) string {
 	return string(out)
 }
 
-func TestMalformedMessagesGetRustErrors(t *testing.T) {
+func TestMalformedMessagesGetErrors(t *testing.T) {
 	srv := startTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

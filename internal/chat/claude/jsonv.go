@@ -11,10 +11,10 @@ import (
 )
 
 // Readers for decoded Claude stream-json lines (map[string]any, []any,
-// json.Number), matching serde_json::Value's accessors: a missing key, a
+// json.Number): a missing key, a
 // wrong type, or a non-object all read as absent.
 
-// parseLine is serde_json::from_str::<Value>(line): numbers stay exact and
+// parseLine decodes one JSON value from line: numbers stay exact and
 // trailing data is an error.
 func parseLine(line string) (any, bool) {
 	if !utf8.ValidString(line) {
@@ -54,7 +54,7 @@ func isTrue(v any, key string) bool {
 	return ok && b
 }
 
-// asU64 is Value::as_u64: a non-negative integer that fits u64.
+// asU64 reads a non-negative integer that fits u64.
 func asU64(v any) (uint64, bool) {
 	n, ok := v.(json.Number)
 	if !ok {
@@ -71,7 +71,7 @@ func u64Or(v any, key string, def uint64) uint64 {
 	return def
 }
 
-// asF64 is Value::as_f64: any JSON number.
+// asF64 reads any JSON number.
 func asF64(v any) (float64, bool) {
 	n, ok := v.(json.Number)
 	if !ok {
@@ -86,8 +86,8 @@ func array(v any, key string) []any {
 	return a
 }
 
-// value converts a decoded subtree to a model.Value (sorted keys, like
-// serde_json without preserve_order). A missing field is Value::Null.
+// value converts a decoded subtree to a model.Value (sorted keys). A missing
+// field is null.
 func value(v any) model.Value {
 	if v == nil {
 		return model.Value("null")
@@ -99,7 +99,7 @@ func value(v any) model.Value {
 	return out
 }
 
-// compactJSON is serde_json::Value::to_string.
+// compactJSON encodes v as compact JSON, "null" when it cannot.
 func compactJSON(v any) string {
 	out, err := model.MarshalCompact(v)
 	if err != nil {

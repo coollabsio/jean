@@ -25,7 +25,6 @@ import (
 // Outcomes reach the lead in batches: when a child ends and no sibling is
 // still working, every unreported outcome goes into one queued message. A
 // child that needs the user (plan approval, question) is reported at once.
-// Rust: chat/delegation.rs.
 
 // MaxHops is the longest chain a chat session may extend: a direct send is
 // hop 1.
@@ -46,7 +45,7 @@ var flushMu sync.Mutex
 // MaxHops, and while the target is armed for a different origin. The same
 // origin may re-arm its target and keeps the outcome it has not received; a
 // different origin first hands the previous lead its pending outcome. The
-// Jean MCP server calls it for chat callers. Rust: delegation::arm.
+// Jean MCP server calls it for chat callers.
 func Arm(rt *core.Runtime, origin *model.SessionMetadata, targetSessionID string) error {
 	if origin.ID == targetSessionID {
 		return nil
@@ -98,7 +97,7 @@ func Arm(rt *core.Runtime, origin *model.SessionMetadata, targetSessionID string
 // reportRunEnd records the end of a run of sessionID (any exit) on its armed
 // link and hands the lead its update when the batch is ready. Idempotent:
 // the link is disarmed under the metadata lock before anything is sent. A
-// session whose last run is still live keeps its link. Rust: report_run_end.
+// session whose last run is still live keeps its link.
 func reportRunEnd(rt *core.Runtime, sessionID string, errMsg *string) {
 	m, err := store.LoadMetadata(rt, sessionID)
 	if err != nil || m == nil || m.DelegatedBy == nil || !m.DelegatedBy.Armed {
@@ -184,7 +183,7 @@ func recordRunEnd(m *model.SessionMetadata, errMsg *string, reply string) (lead 
 // have not reported yet. It holds back while a child is still working,
 // unless immediate. Outcomes are marked reported before the push: a crash in
 // between loses that update, the other order would resend it on every
-// restart. Rust: flush_lead.
+// restart.
 func flushLead(rt *core.Runtime, leadID string, immediate bool) error {
 	flushMu.Lock()
 	defer flushMu.Unlock()
@@ -299,8 +298,7 @@ type DelegationLink struct {
 // ReportArmedLinksOnStartup reports runs that ended while Jean was closed
 // and sends outcomes recorded right before a crash. The chat startup scan
 // calls it once after recovery with every link it read; live runs keep
-// their link. A second sweep finds nothing to do. Rust:
-// report_armed_links_on_startup.
+// their link. A second sweep finds nothing to do.
 func ReportArmedLinksOnStartup(rt *core.Runtime, links []DelegationLink) {
 	leads := map[string]bool{}
 	for _, l := range links {

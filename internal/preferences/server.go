@@ -44,7 +44,7 @@ type ServerPreferencesEnvelope struct {
 
 // serverPreferencesValue is the preferences as a JSON value without
 // client-only keys and secrets. Numbers stay json.Number so u64 values keep
-// their digits, and maps sort keys at every depth like serde_json::Value.
+// their digits, and maps sort keys at every depth.
 func serverPreferencesValue(p AppPreferences) (map[string]any, error) {
 	data, err := json.Marshal(p)
 	if err != nil {
@@ -67,8 +67,8 @@ func serverPreferencesValue(p AppPreferences) (map[string]any, error) {
 	return value, nil
 }
 
-// preferencesRevision is Rust's DefaultHasher (SipHash-1-3, zero keys) over
-// the compact JSON, so Go and Rust servers agree on revisions.
+// preferencesRevision hashes the compact JSON with SipHash-1-3 and zero keys.
+// Earlier Jean versions computed revisions the same way.
 func preferencesRevision(value map[string]any) (string, error) {
 	data, err := marshalCompact(value)
 	if err != nil {
@@ -77,7 +77,7 @@ func preferencesRevision(value map[string]any) (string, error) {
 	return strconv.FormatUint(hashStr(data), 10), nil
 }
 
-// GetServerPreferences mirrors get_server_preferences.
+// GetServerPreferences backs the get_server_preferences command.
 func GetServerPreferences(rt *core.Runtime) (ServerPreferencesEnvelope, error) {
 	p, err := Load(rt)
 	if err != nil {
@@ -94,7 +94,7 @@ func GetServerPreferences(rt *core.Runtime) (ServerPreferencesEnvelope, error) {
 	return ServerPreferencesEnvelope{SchemaVersion: serverPreferencesSchemaVersion, Revision: revision, Preferences: value}, nil
 }
 
-// UpdateServerPreferences mirrors update_server_preferences: optimistic
+// UpdateServerPreferences backs the update_server_preferences command: optimistic
 // concurrency on the revision, then a patch of server-wide keys only.
 func UpdateServerPreferences(ctx context.Context, rt *core.Runtime, patch json.RawMessage, expectedRevision string) (ServerPreferencesEnvelope, error) {
 	current, err := GetServerPreferences(rt)
@@ -112,7 +112,7 @@ func UpdateServerPreferences(ctx context.Context, rt *core.Runtime, patch json.R
 	for k := range patchObj {
 		keys = append(keys, k)
 	}
-	sort.Strings(keys) // serde_json::Map iterates in key order
+	sort.Strings(keys) // the first client-only key in key order is reported
 	for _, k := range keys {
 		if clientOnlyPreferenceKeys[k] {
 			return ServerPreferencesEnvelope{}, fmt.Errorf("'%s' is a client-only preference", k)
@@ -143,14 +143,14 @@ type ServerCapabilitiesEnvelope struct {
 	MagicPrompts   []MagicPromptCapability `json:"magicPrompts"`
 }
 
-// appVersion mirrors Rust's app_version(): the host sets it at startup with
-// SetAppVersion; until then it is the jean-core crate version.
+// appVersion is the app version. The host sets it at startup with
+// SetAppVersion; until then it is a fixed fallback.
 var appVersion = "1.0.20"
 
 // SetAppVersion records the running binary's product version.
 func SetAppVersion(v string) { appVersion = v }
 
-// GetServerCapabilities mirrors get_server_capabilities.
+// GetServerCapabilities backs the get_server_capabilities command.
 func GetServerCapabilities() ServerCapabilitiesEnvelope {
 	prompts := []MagicPromptCapability{
 		{"investigate_issue", "Investigate issue", DefaultInvestigateIssuePrompt},
@@ -186,8 +186,8 @@ func GetServerCapabilities() ServerCapabilitiesEnvelope {
 
 // --- SipHash-1-3 ---
 
-// hashStr is `str.hash(&mut DefaultHasher::new())`: the bytes plus a 0xff
-// terminator, through SipHash-1-3 with zero keys.
+// hashStr hashes the bytes plus a 0xff terminator with SipHash-1-3 and zero
+// keys.
 func hashStr(s []byte) uint64 {
 	data := append(append([]byte{}, s...), 0xff)
 	v0, v1, v2, v3 := uint64(0x736f6d6570736575), uint64(0x646f72616e646f6d), uint64(0x6c7967656e657261), uint64(0x7465646279746573)

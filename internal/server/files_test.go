@@ -1,14 +1,20 @@
 package server
 
 import (
+	"context"
+	"github.com/coollabsio/jean/internal/platform"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
+	"github.com/coollabsio/jean"
+	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/projects"
 )
 
@@ -163,7 +169,7 @@ func TestProjectFileRouteOnlyServesKnownRootsUnlessDownloading(t *testing.T) {
 }
 
 func TestPathHelpers(t *testing.T) {
-	if !pathWithin("/a/project/x", "/a/project") || pathWithin("/a/project-other/x", "/a/project") || !pathWithin("/x", "/") {
+	if !platform.PathWithin("/a/project/x", "/a/project") || platform.PathWithin("/a/project-other/x", "/a/project") || !platform.PathWithin("/x", "/") {
 		t.Fatal("pathWithin")
 	}
 	base := "/tmp/com.jean.desktop"
@@ -180,18 +186,17 @@ func TestPathHelpers(t *testing.T) {
 
 func TestStaticFilesAndSPAFallback(t *testing.T) {
 	srv := startTestServer(t)
-	dist := srv.cfg.DistDir
-	writeFile(t, filepath.Join(dist, "index.html"), "<html>")
-	writeFile(t, filepath.Join(dist, "assets", "app-1.js"), "js")
-	writeFile(t, filepath.Join(dist, "logo.png"), "png")
 	cases := []struct {
 		path, body, cache string
 		status            int
 	}{
 		{"/", "<html>", "no-store", 200},
 		{"/projects/abc", "<html>", "no-store", 200},
+		{"/projects/", "<html>", "no-store", 200},
+		{"/docs", "docs", "no-cache", 200},
 		{"/assets/app-1.js", "js", "public, max-age=31536000, immutable", 200},
 		{"/logo.png", "png", "no-cache", 200},
+		{"/jean-build.json", `{"webBuildId":"w1","appVersion":"1.0.0"}`, "no-store", 200},
 		{"/assets/../logo.png", "Access denied", "", 403},
 	}
 	for _, c := range cases {
@@ -199,5 +204,40 @@ func TestStaticFilesAndSPAFallback(t *testing.T) {
 		if status != c.status || body != c.body || header.Get("Cache-Control") != c.cache {
 			t.Errorf("GET %s = %d %q cache %q", c.path, status, body, header.Get("Cache-Control"))
 		}
+	}
+	if status, _, body := rawGet(t, srv, "/api/version"); status != 200 || body != `{"webBuildId":"w1","appVersion":"1.0.0"}` {
+		t.Errorf("GET /api/version = %d %s", status, body)
+	}
+}
+
+func TestJeanDistDirOverridesTheEmbeddedFrontend(t *testing.T) {
+	dist := t.TempDir()
+	writeFile(t, filepath.Join(dist, "index.html"), "<html>from disk")
+	t.Setenv("JEAN_DIST_DIR", dist)
+	if data, err := fs.ReadFile(resolveFrontend(), "index.html"); err != nil || string(data) != "<html>from disk" {
+		t.Fatalf("override index.html = %q, %v", data, err)
+	}
+
+	// A directory without index.html falls back to the embedded frontend.
+	t.Setenv("JEAN_DIST_DIR", t.TempDir())
+	got, gotErr := fs.ReadFile(resolveFrontend(), "index.html")
+	want, wantErr := fs.ReadFile(jean.Frontend(), "index.html")
+	if string(got) != string(want) || (gotErr == nil) != (wantErr == nil) {
+		t.Fatalf("fallback index.html = %q, %v; embedded %q, %v", got, gotErr, want, wantErr)
+	}
+}
+
+func TestFrontendMissingAnswersNotFound(t *testing.T) {
+	rt, err := core.NewRuntime(t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, err := Start(rt, Config{Host: "127.0.0.1", Port: 0, Token: "secret", TokenRequired: true, Frontend: fstest.MapFS{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { srv.Shutdown(context.Background()) })
+	if status, _, body := rawGet(t, srv, "/"); status != 404 || !strings.HasPrefix(body, "Frontend assets not found") {
+		t.Fatalf("GET / = %d %q", status, body)
 	}
 }

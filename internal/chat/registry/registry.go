@@ -1,6 +1,5 @@
 // Package registry tracks the chat runs Jean manages: backend processes by
 // session, OpenCode cancel flags, Codex app-server turns, and in-flight sends.
-// It is the Go port of jean-core/src/chat/registry.rs.
 //
 // Leaf package: it must not import chat backends, chat storage, or CLI
 // packages, because they import it. The cancel paths reach those packages
@@ -51,8 +50,7 @@ type cancelEntry struct {
 
 type codexTurn struct{ threadID, turnID string }
 
-// One mutex guards all registry state. Rust used one mutex per map; a single
-// lock makes every compound check (claim + started, process + detached)
+// One mutex guards all registry state. A single lock makes every compound check (claim + started, process + detached)
 // atomic and removes lock-order concerns.
 var (
 	mu sync.Mutex
@@ -388,7 +386,6 @@ func ClearPendingCancel(sessionID string) bool {
 }
 
 // RunningSessions returns the actively managed session ids, sorted.
-// Mirrors get_running_sessions().
 func RunningSessions() []string {
 	managed := ActivelyManagedSessions()
 	ids := make([]string, 0, len(managed))

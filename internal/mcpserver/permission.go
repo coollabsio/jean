@@ -18,7 +18,7 @@ func init() {
 // approval even in bypassPermissions mode, so YOLO approves everything).
 // The blocking tools Jean answers through its own UI (it stops the run when
 // they appear) always keep the default headless denial. A caller that is
-// not a session with a live run is denied. Rust: claude_permission_prompt.
+// not a session with a live run is denied.
 func claudePermissionPrompt(c *call) (any, error) {
 	toolName, _ := c.args.str("tool_name")
 	if isBlockingPermissionTool(toolName) {
@@ -44,7 +44,7 @@ func claudePermissionPrompt(c *call) (any, error) {
 }
 
 // activeRun is the execution mode and worktree of the session's newest
-// running or resumable run. Rust: claude_permissions::active_run.
+// running or resumable run.
 func activeRun(c *call, sessionID string) (mode *string, worktreeID string, ok bool) {
 	metadata, err := store.LoadMetadata(c.rt, sessionID)
 	if err != nil || metadata == nil {

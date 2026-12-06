@@ -1,7 +1,7 @@
 package grok
 
-// Port of the Rust unit tests in jean-core/src/chat/grok.rs (`mod tests` and
-// `mod space_regression_tests`). Each test is TestRP<RustNameInCamel>.
+// Unit tests for Grok parsing, tool mapping, plans, one-shots, and host
+// helpers, including the space-joining regressions. Each test is TestRP<Name>.
 
 import (
 	"bytes"
@@ -28,8 +28,7 @@ func rpJSON(t *testing.T, text string) any {
 	return value
 }
 
-// rpAt walks string keys and int indexes like serde_json's Index; nil when
-// missing.
+// rpAt walks string keys and int indexes; nil when missing.
 func rpAt(value any, path ...any) any {
 	for _, step := range path {
 		switch key := step.(type) {
@@ -1025,10 +1024,10 @@ func TestRPGrokLineIsCompletionResultDetectsResultMarker(t *testing.T) {
 
 func TestRPGrokAcpSocketPathIsStablePerJeanSession(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("Rust test is #[cfg(unix)]")
+		t.Skip("Unix only")
 	}
-	// Go's socketPath has no run id argument (Rust ignores it): both calls
-	// stand for the two runs of one Jean session.
+	// socketPath has no run id argument: both calls stand for the two runs
+	// of one Jean session.
 	first := socketPath("/tmp/jean-app-data", "session-abcdefghijklmnop")
 	second := socketPath("/tmp/jean-app-data", "session-abcdefghijklmnop")
 	rpEq(t, "stable", first, second)

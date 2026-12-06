@@ -28,7 +28,7 @@ const (
 	eventQueueReturned = "queue:returned"
 )
 
-// The payloads are Rust json! objects, whose keys serde_json sorts.
+// The payload keys are in sorted order.
 type queueUpdatedEvent struct {
 	Queue     []model.Value `json:"queue"`
 	SessionID string        `json:"sessionId"`
@@ -74,8 +74,7 @@ func mutateQueue(rt *core.Runtime, sessionID string, f func(m *model.SessionMeta
 	return queue, err
 }
 
-// push appends to the session's queue and starts its drain. Rust:
-// push_queued_message.
+// push appends to the session's queue and starts its drain.
 func push(rt *core.Runtime, worktreeID, worktreePath, sessionID string, message model.Value) ([]model.Value, error) {
 	queue, err := mutateQueue(rt, sessionID, func(m *model.SessionMetadata) {
 		m.QueuedMessages = append(m.QueuedMessages, message)
@@ -106,8 +105,7 @@ func indexOfID(queue []model.Value, id string) int {
 }
 
 // queuedMessageEdit is the composer content that replaces a queued
-// message's text and attachments. Rust: QueuedMessageEdit (every field
-// required).
+// message's text and attachments. Every field is required.
 type queuedMessageEdit struct {
 	Message          string
 	PendingImages    []json.RawMessage
@@ -195,7 +193,7 @@ func emitHeld(rt *core.Runtime, sessionID, worktreeID string) {
 // startDrain sends the session's queued prompts one by one in the
 // background. releaseHold: an explicit user action ("Send now") retries the
 // queue head even after a provider rejection; a second rejection holds the
-// queue again. Rust: start_backend_queue_drain.
+// queue again.
 func startDrain(rt *core.Runtime, worktreeID, worktreePath, sessionID string, releaseHold bool) {
 	if !releaseHold && heldByProviderRejection(rt, sessionID) {
 		log.Printf("[QueueDrain] holding queue after provider rejection session=%s", sessionID)
@@ -234,7 +232,7 @@ func startDrain(rt *core.Runtime, worktreeID, worktreePath, sessionID string, re
 	}()
 }
 
-// drain is the drain loop. Rust: drain_backend_queue.
+// drain is the drain loop.
 func drain(rt *core.Runtime, worktreeID, worktreePath, sessionID string, releaseHold bool) {
 	for {
 		if !releaseHold && heldByProviderRejection(rt, sessionID) {

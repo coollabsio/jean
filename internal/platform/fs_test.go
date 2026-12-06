@@ -47,7 +47,7 @@ func TestWriteBinaryFileReplacesTheFile(t *testing.T) {
 	}
 }
 
-func TestWithExtensionFollowsRustPathRules(t *testing.T) {
+func TestWithExtensionPathRules(t *testing.T) {
 	cases := map[string]string{
 		"dir/claude":     "dir/claude.tmp",
 		"dir/claude.exe": "dir/claude.tmp",

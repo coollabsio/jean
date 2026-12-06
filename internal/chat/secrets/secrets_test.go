@@ -38,16 +38,14 @@ func mode(t *testing.T, path string) os.FileMode {
 	return info.Mode().Perm()
 }
 
-// The stem must match Rust's uuid::Uuid::new_v5(NAMESPACE_OID, ...).simple()
-// so files saved by the Rust app are found again. Golden from Python's
+// The stem is a UUIDv5 in the OID namespace as 32 hex digits, so files saved
+// by earlier Jean versions are found again. Golden from Python's
 // uuid.uuid5(uuid.NAMESPACE_OID, "s1\x00t1").hex.
-func TestFileStemMatchesRustUUIDv5(t *testing.T) {
+func TestFileStemIsUUIDv5(t *testing.T) {
 	if got := fileStem("s1", "t1"); got != "eb215c9ee9255198887c6a9303e14331" {
 		t.Fatalf("stem = %s", got)
 	}
 }
-
-// Ports of the Rust unit tests.
 
 func TestWritesTrimmedValueToOwnerOnlyFilePerRequest(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "secrets")
@@ -201,7 +199,7 @@ func TestReadsInfoFilesFromBeforeOwnerScope(t *testing.T) {
 	if len(listed) != 1 || listed[0].OwnerID != "project:p1" || listed[0].OwnerName != "Jean" || listed[0].ID != stem {
 		t.Fatalf("listed = %+v", listed)
 	}
-	// An info file missing a required field is skipped, as serde fails it.
+	// An info file missing a required field is skipped.
 	must(t, os.WriteFile(metaPath(dir, stem), []byte(`{"label":"Old","sessionId":"s1","retention":"forever","savedAt":1}`), 0o600))
 	if listed := listEntries(dir); len(listed) != 0 {
 		t.Fatalf("listed = %+v", listed)

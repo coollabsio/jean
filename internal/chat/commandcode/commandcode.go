@@ -30,7 +30,6 @@ func init() {
 // writes the native session id to stderr (`session: <id>`); Jean resumes that
 // conversation with --resume on the next turn and emits one synthetic final
 // chat:chunk. Docs: https://commandcode.ai/docs/core-concepts/headless.
-// Rust: chat/commandcode.rs.
 type commandcode struct{}
 
 var (
@@ -85,8 +84,7 @@ func (commandcode) Run(_ context.Context, rt *core.Runtime, req *backend.TurnReq
 	if req.OnPID != nil {
 		req.OnPID(pid)
 	}
-	// Rust never registers this process, so cancel cannot stop it. Register
-	// it like Cursor so cancel_chat_message kills it.
+	// Register the process like Cursor so cancel_chat_message kills it.
 	if !registry.RegisterProcess(req.SessionID, pid) {
 		_ = cmd.Wait()
 		return &backend.TurnResult{ResumeID: req.ResumeID, Cancelled: true}, nil
@@ -138,8 +136,7 @@ func (commandcode) Run(_ context.Context, rt *core.Runtime, req *backend.TurnReq
 	return result, nil
 }
 
-// OneShot runs one prompt and returns the CLI's final answer. Rust:
-// execute_one_shot_commandcode.
+// OneShot runs one prompt and returns the CLI's final answer.
 func (commandcode) OneShot(_ context.Context, rt *core.Runtime, req backend.OneShotRequest) (string, error) {
 	binary := cccli.ResolveBinary(rt)
 	if _, err := os.Stat(binary); err != nil {
@@ -176,7 +173,7 @@ func (commandcode) OneShot(_ context.Context, rt *core.Runtime, req backend.OneS
 }
 
 // exitCode splits cmd.Wait's error into the exit code (0 on success, -1 when
-// a signal ended the process: Rust's code() == None) and a real wait error.
+// a signal ended the process) and a real wait error.
 func exitCode(err error) (int, error) {
 	if err == nil {
 		return 0, nil

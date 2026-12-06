@@ -14,8 +14,7 @@ import (
 )
 
 // Per-backend wiring of send_chat_message for Devin, Antigravity and
-// Command Code: the arguments, system prompt and post-turn handling each
-// Rust arm in commands.rs send_chat_message_inner has.
+// Command Code: the arguments, system prompt and post-turn handling of each.
 
 const (
 	testLinkedPath    = "/linked/repo"
@@ -51,7 +50,7 @@ func (h *sendHarness) mutate(sessionID string, f func(*model.Session)) {
 	}
 }
 
-// Rust: the Devin arm and the code around it. A cloud session runs the
+// Devin: a cloud session runs the
 // remote model, gets no MCP config and no linked projects; a local one
 // keeps its own model and the MCP config. The orchestrator never cleans
 // Devin's registry entries (the Devin worker owns them) and never stores
@@ -96,7 +95,7 @@ func TestDevinTurnUsesCloudModelLocalOnlyMCPAndKeepsItsRegistrations(t *testing.
 	assertContains(t, "cloud prompt", cloud.SystemPrompt, testProjectPrompt, recapInstruction)
 	assertNotContains(t, "cloud prompt", cloud.SystemPrompt, testLinkedPath)
 	if !registry.IsProcessRegistered(session.ID, pid) {
-		t.Error("send_chat_message cleaned Devin's registry entry; Rust leaves it to the Devin worker")
+		t.Error("send_chat_message cleaned Devin's registry entry; the Devin worker owns it")
 	}
 	if saved := h.session(session.ID); saved.DevinSessionID != nil {
 		t.Errorf("Devin resume id must not be stored by the orchestrator, got %q", *saved.DevinSessionID)
@@ -121,8 +120,8 @@ func TestDevinTurnUsesCloudModelLocalOnlyMCPAndKeepsItsRegistrations(t *testing.
 	assertContains(t, "local prompt", local.SystemPrompt, linkedShortText)
 }
 
-// Rust: the Antigravity arm builds build_kimi_system_prompt(..., true), and
-// in plan mode the synthetic ExitPlanMode call the backend returns parks the
+// Antigravity: in plan mode the synthetic ExitPlanMode call the backend
+// returns parks the
 // session on plan approval (has_blocking_tool), not plain-text plan content.
 func TestAntigravityPlanTurnWaitsOnItsExitPlanModeCall(t *testing.T) {
 	h := newSendHarness(t)
@@ -164,8 +163,8 @@ func TestAntigravityPlanTurnWaitsOnItsExitPlanModeCall(t *testing.T) {
 	}
 }
 
-// Rust: the Command Code arm passes build_combined_terminal_context_content
-// as the system context, and only the backend's waiting_for_plan decides the
+// Command Code gets the combined terminal context as its system context, and
+// only the backend's waiting_for_plan decides the
 // plan wait.
 func TestCommandCodeGetsTheTerminalContextAndItsOwnPlanState(t *testing.T) {
 	h := newSendHarness(t)

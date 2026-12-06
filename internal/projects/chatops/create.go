@@ -22,7 +22,7 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// create_worktree (commands.rs). The command returns a pending worktree at
+// create_worktree. The command returns a pending worktree at
 // once and does the git work in a goroutine, which reports progress with
 // worktree:creating, worktree:created, worktree:setup_complete,
 // worktree:branch_exists, worktree:path_exists and worktree:error.
@@ -118,8 +118,8 @@ func cwCreateWorktree(rt *core.Runtime, a cwCreateArgs) (projects.Worktree, erro
 	return pending, nil
 }
 
-// cwValidateCustomName refuses names Rust would pass to git unchecked: a
-// leading '-' reads as a git option, and an empty name makes the worktree
+// cwValidateCustomName refuses names git would misuse: a leading '-' reads
+// as a git option, and an empty name makes the worktree
 // path the project's worktrees directory itself.
 func cwValidateCustomName(name string) error {
 	if strings.TrimSpace(name) == "" {
@@ -131,7 +131,8 @@ func cwValidateCustomName(name string) error {
 	return nil
 }
 
-// cwParseWorktreeOrigin is parse_worktree_origin.
+// cwParseWorktreeOrigin parses the optional origin argument; an unknown
+// value is an error.
 func cwParseWorktreeOrigin(origin *string) (*projects.WorktreeOrigin, error) {
 	if origin == nil {
 		return nil, nil
@@ -143,8 +144,8 @@ func cwParseWorktreeOrigin(origin *string) (*projects.WorktreeOrigin, error) {
 	return nil, fmt.Errorf("Unsupported worktree origin: %s", *origin)
 }
 
-// cwShouldAutoResolveConflict is should_auto_resolve_worktree_conflict:
-// auto-fix worktrees rename themselves instead of asking the user.
+// cwShouldAutoResolveConflict reports whether a name conflict resolves
+// itself: auto-fix worktrees rename themselves instead of asking the user.
 func cwShouldAutoResolveConflict(origin *projects.WorktreeOrigin) bool {
 	return origin != nil && *origin == projects.OriginAutoFix
 }
@@ -213,7 +214,7 @@ func cwWorktreeName(data *projects.ProjectsData, project *projects.Project, a cw
 	}
 }
 
-// cwPRWorktreeName is generate_pr_worktree_name: pr-<n>-<sanitized head>.
+// cwPRWorktreeName is pr-<n>-<sanitized head>.
 func cwPRWorktreeName(prNumber uint32, headRefName string) string {
 	if head := projects.SanitizeFolderName(headRefName); head != "" {
 		return fmt.Sprintf("pr-%d-%s", prNumber, head)
@@ -221,7 +222,7 @@ func cwPRWorktreeName(prNumber uint32, headRefName string) string {
 	return fmt.Sprintf("pr-%d", prNumber)
 }
 
-// cwPRLocalBranchName is pr_local_branch_name: the PR's head name, or
+// cwPRLocalBranchName is the PR's head name, or
 // pr-<n>-<head> when that is the base branch or already a local branch.
 func cwPRLocalBranchName(projectPath string, prNumber uint32, headRef, baseRef string) (string, bool) {
 	if headRef == baseRef || branchExists(projectPath, headRef) {
@@ -230,7 +231,7 @@ func cwPRLocalBranchName(projectPath string, prNumber uint32, headRef, baseRef s
 	return headRef, false
 }
 
-// cwUniqueSuffixName is generate_unique_suffix_name: name-<4 random
+// cwUniqueSuffixName returns name-<4 random
 // alphanumerics>, free both as a worktree name and as a git branch.
 func cwUniqueSuffixName(name, projectPath, projectID string, data *projects.ProjectsData) string {
 	const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
@@ -250,7 +251,7 @@ func cwUniqueSuffixName(name, projectPath, projectID string, data *projects.Proj
 	}
 }
 
-// cwDetectEphemeralPRPushTarget is detect_ephemeral_pr_push_target: a fork
+// cwDetectEphemeralPRPushTarget finds a fork
 // remote that `gh pr checkout` configured for branch, so clearing the PR can
 // remove it later.
 func cwDetectEphemeralPRPushTarget(repoPath, branch string) (*string, *string) {
@@ -265,8 +266,7 @@ func cwDetectEphemeralPRPushTarget(repoPath, branch string) (*string, *string) {
 // Background steps
 // =============================================================================
 
-// runRecovering runs the job and turns a panic into worktree:error, like
-// Rust's catch_unwind handler.
+// runRecovering runs the job and turns a panic into worktree:error.
 func (j *cwJob) runRecovering(rt *core.Runtime) {
 	defer func() {
 		if r := recover(); r != nil {

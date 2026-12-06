@@ -13,7 +13,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// PluginStatus mirrors the Rust PluginStatus (snake_case JSON).
+// PluginStatus is the status of one opinionated plugin (snake_case JSON).
 type PluginStatus struct {
 	Installed         bool                  `json:"installed"`
 	Version           *string               `json:"version"`
@@ -56,8 +56,9 @@ func init() {
 	})
 }
 
-// pluginCommand registers a command that takes one `pluginName` string, with
-// the errors of dispatch.rs from_field.
+// pluginCommand registers a command that takes one `pluginName` string. An
+// absent field fails with "Missing field", a null or non-string one with
+// "Invalid field".
 func pluginCommand[R any](name string, fn func(context.Context, *core.Runtime, string) (R, error)) {
 	core.Register(name, func(ctx context.Context, rt *core.Runtime, raw json.RawMessage) (any, error) {
 		var fields map[string]json.RawMessage
@@ -78,7 +79,7 @@ func pluginCommand[R any](name string, fn func(context.Context, *core.Runtime, s
 	})
 }
 
-// CheckPluginStatus mirrors check_opinionated_plugin_status.
+// CheckPluginStatus backs the check_opinionated_plugin_status command.
 func CheckPluginStatus(ctx context.Context, rt *core.Runtime, pluginName string) (PluginStatus, error) {
 	switch pluginName {
 	case "rtk":
@@ -91,7 +92,7 @@ func CheckPluginStatus(ctx context.Context, rt *core.Runtime, pluginName string)
 	return PluginStatus{}, fmt.Errorf("Unknown plugin: %s", pluginName)
 }
 
-// InstallPlugin mirrors install_opinionated_plugin.
+// InstallPlugin backs the install_opinionated_plugin command.
 func InstallPlugin(ctx context.Context, rt *core.Runtime, pluginName string) (string, error) {
 	switch pluginName {
 	case "rtk":
@@ -110,7 +111,7 @@ func InstallPlugin(ctx context.Context, rt *core.Runtime, pluginName string) (st
 	return "", fmt.Errorf("Unknown plugin: %s", pluginName)
 }
 
-// UninstallPlugin mirrors uninstall_opinionated_plugin.
+// UninstallPlugin backs the uninstall_opinionated_plugin command.
 func UninstallPlugin(_ context.Context, rt *core.Runtime, pluginName string) (string, error) {
 	switch pluginName {
 	case "caveman":

@@ -23,13 +23,14 @@ const (
 	jpegQuality       = 85
 	// minProcessSize skips re-encoding tiny images.
 	minProcessSize = 50 * 1024
-	// maxDecodeBytes is the image crate's default allocation limit (512MiB).
+	// maxDecodeBytes caps the decoded image size (512MiB), so a small file
+	// with huge dimensions is refused.
 	maxDecodeBytes = 512 * 1024 * 1024
 )
 
 // processImage resizes to maxImageDimension and turns opaque PNGs into JPEG.
 // It returns the bytes to save and their extension, which may change
-// (png -> jpg). Mirrors process_image in chat/commands.rs.
+// (png -> jpg).
 func processImage(data []byte, ext string) ([]byte, string, error) {
 	if ext == "gif" || len(data) < minProcessSize {
 		return data, ext, nil
@@ -65,7 +66,7 @@ func processImage(data []byte, ext string) ([]byte, string, error) {
 			return nil, "", fmt.Errorf("Failed to encode JPEG: %w", err)
 		}
 	} else {
-		// Rust also writes PNG bytes for a resized WebP (no WebP encoder).
+		// A resized WebP is written as PNG bytes (no WebP encoder).
 		if err := png.Encode(&buf, img); err != nil {
 			return nil, "", fmt.Errorf("Failed to encode PNG: %w", err)
 		}
@@ -74,8 +75,8 @@ func processImage(data []byte, ext string) ([]byte, string, error) {
 }
 
 // resize scales the longest side down to maxImageDimension with a bilinear
-// (Triangle) filter. The size math repeats Rust's: an f32 scale truncated to
-// integers, then DynamicImage::resize's f64 fit-inside rounding.
+// filter. The size is an f32 scale truncated to integers, then an f64
+// fit-inside ratio rounded to the nearest pixel.
 func resize(img image.Image) image.Image {
 	w, h := uint32(img.Bounds().Dx()), uint32(img.Bounds().Dy())
 	scale := float32(maxImageDimension) / float32(max(w, h))
@@ -89,7 +90,7 @@ func resize(img image.Image) image.Image {
 	return dst
 }
 
-// hasAlpha is the image crate's color().has_alpha() for the decoded image.
+// hasAlpha reports whether the decoded image has an alpha channel.
 // For PNG that is the header's color type, with tRNS expanded to alpha, not
 // whether any pixel is actually transparent.
 func hasAlpha(data []byte, format string, cfg image.Config) bool {

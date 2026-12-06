@@ -6,8 +6,9 @@ import (
 	"testing"
 )
 
-// goldenCase is one case of testdata/rust_golden.json, recorded from the Rust
-// app's JSONC functions and toml_edit 0.23.10. It is now a plain fixture.
+// goldenCase is one case of testdata/golden.json: config edits recorded
+// from an earlier Jean version (its JSONC patcher and toml_edit 0.23.10), so
+// Go writes the same bytes as that version did.
 type goldenCase struct {
 	Name      string `json:"name"`
 	Op        string `json:"op"`
@@ -21,8 +22,8 @@ type goldenCase struct {
 	Want      string `json:"want"`
 }
 
-func TestOutputMatchesRustByteForByte(t *testing.T) {
-	data, err := os.ReadFile("testdata/rust_golden.json")
+func TestOutputMatchesGoldenByteForByte(t *testing.T) {
+	data, err := os.ReadFile("testdata/golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +73,7 @@ func TestOutputMatchesRustByteForByte(t *testing.T) {
 				t.Fatal(err)
 			}
 			if got != c.Want {
-				t.Errorf("output differs from Rust\n--- got\n%s\n--- want\n%s", got, c.Want)
+				t.Errorf("output differs from golden\n--- got\n%s\n--- want\n%s", got, c.Want)
 			}
 		})
 	}

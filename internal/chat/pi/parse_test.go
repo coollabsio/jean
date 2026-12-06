@@ -176,7 +176,7 @@ func TestParsesDocumentedToolExecutionEvents(t *testing.T) {
 		t.Fatalf("tools %d", len(r.toolCalls))
 	}
 	tool := r.toolCalls[0]
-	// serde_json::Value::to_string: sorted keys.
+	// Compact JSON with sorted keys.
 	if tool.ID != "call_abc123" || tool.Name != "Bash" || string(tool.Input) != `{"command":"ls"}` ||
 		*tool.Output != `{"exitCode":0,"stderr":"","stdout":"README.md\n"}` {
 		t.Fatalf("tool = %+v output %q", tool, *tool.Output)
@@ -254,7 +254,7 @@ func TestParsesSessionIDFromRPCGetStateResponse(t *testing.T) {
 	if id, ok := lineSessionID([]byte(`{"type":"response","command":"get_state","success":true,"data":{"sessionId":"pi-rpc-session-456"}}`)); !ok || id != "pi-rpc-session-456" {
 		t.Fatalf("lineSessionID = %q %v", id, ok)
 	}
-	// A null session_id hides the later keys, as in serde's or_else chain.
+	// A null session_id hides the later keys.
 	if _, ok := lineSessionID([]byte(`{"type":"result","session_id":null,"sessionId":"x"}`)); ok {
 		t.Fatal("null session_id must not fall through")
 	}

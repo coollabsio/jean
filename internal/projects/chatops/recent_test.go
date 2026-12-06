@@ -133,7 +133,7 @@ func TestLCGetRecentWorktreesOrderingAndPaging(t *testing.T) {
 		t.Fatalf("p1 filter: %+v", p1)
 	}
 
-	// Rust's dispatch also reads the snake_case keys.
+	// Dispatch also reads the snake_case keys.
 	want(get(`{"project_ids":["p1"],"active_since":150,"limit":1}`), "s0")
 
 	// Empty results are arrays, not null.

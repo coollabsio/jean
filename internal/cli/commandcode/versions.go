@@ -33,8 +33,8 @@ type ReleaseInfo struct {
 	Prerelease  bool   `json:"prerelease"`
 }
 
-// UnmarshalJSON accepts the snake_case aliases Rust reads (tag_name,
-// published_at) and, like serde, requires every field.
+// UnmarshalJSON accepts the snake_case aliases tag_name and published_at,
+// and requires every field.
 func (r *ReleaseInfo) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		Version        *string `json:"version"`

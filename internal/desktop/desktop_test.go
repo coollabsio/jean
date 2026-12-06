@@ -17,6 +17,7 @@ import (
 	"github.com/egoist/mygo/transfer"
 
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/jeanmcp"
 	"github.com/coollabsio/jean/internal/platform"
 )
 
@@ -134,7 +135,7 @@ func TestLocalCommandsAreUnknownOverWebSocket(t *testing.T) {
 	}
 }
 
-func TestWebSocketArmsKeepRustErrors(t *testing.T) {
+func TestWebSocketArmsErrors(t *testing.T) {
 	rt := newRuntime(t)
 	for command, want := range map[string]string{
 		"send_native_notification": "Native notifications are only available in the desktop app",
@@ -293,9 +294,17 @@ func TestReadFileBase64(t *testing.T) {
 	}
 }
 
+func releaseBuild(t *testing.T) {
+	t.Helper()
+	prev := jeanmcp.BuildMode
+	jeanmcp.BuildMode = "prod"
+	t.Cleanup(func() { jeanmcp.BuildMode = prev })
+}
+
 func TestUpdaterCheckAndInstallEmitsProgress(t *testing.T) {
 	rt := newRuntime(t)
 	fake := useFakeShell(t)
+	releaseBuild(t)
 	if got := mustInvoke(t, rt, "updater_check", nil); got != "null" {
 		t.Errorf("up to date = %s", got)
 	}
@@ -313,6 +322,19 @@ func TestUpdaterCheckAndInstallEmitsProgress(t *testing.T) {
 	}
 	if got := mustInvoke(t, rt, "app_get_version", nil); got != `"9.9.9"` {
 		t.Errorf("version = %s", got)
+	}
+}
+
+// A local build never offers or installs a release update.
+func TestUpdaterIgnoresUpdatesInDevBuilds(t *testing.T) {
+	rt := newRuntime(t)
+	fake := useFakeShell(t)
+	fake.update = &UpdateInfo{Version: "2.0.0"}
+	if got := mustInvoke(t, rt, "updater_check", nil); got != "null" {
+		t.Errorf("dev build check = %s", got)
+	}
+	if _, err := invoke(t, rt, true, "updater_install", nil); err == nil || fake.installed {
+		t.Errorf("dev build installed an update: %v", err)
 	}
 }
 

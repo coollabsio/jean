@@ -6,12 +6,12 @@ import (
 	"fmt"
 )
 
-// fieldSpec is how serde treats one struct field on input.
+// fieldSpec is how one struct field decodes from JSON.
 type fieldSpec struct {
 	key      string
-	alias    string // `#[serde(alias)]`, "" for none
-	required bool   // no default and not an Option
-	nullable bool   // Option<T> or serde_json::Value
+	alias    string // older key name, "" for none
+	required bool   // a missing key is an error
+	nullable bool   // null is allowed
 }
 
 // decodeObject splits a JSON object into its raw members.
@@ -28,7 +28,7 @@ func decodeObject(data []byte, name string) (map[string]json.RawMessage, error) 
 
 // decodeField decodes obj[spec.key] (or its alias) into dst. A missing
 // optional key leaves dst at the default the caller already set. Keys match
-// case-sensitively, as in serde.
+// case-sensitively, unlike json.Unmarshal into a struct.
 func decodeField[T any](obj map[string]json.RawMessage, spec fieldSpec, dst *T) error {
 	raw, ok := obj[spec.key]
 	if spec.alias != "" {
@@ -48,7 +48,7 @@ func decodeField[T any](obj map[string]json.RawMessage, spec fieldSpec, dst *T) 
 	if !spec.nullable && bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		return fmt.Errorf("invalid type: null, expected a value for field `%s`", spec.key)
 	}
-	// serde replaces the default; json.Unmarshal would merge into a default map.
+	// Replace the default: json.Unmarshal would merge into a default map.
 	var zero T
 	*dst = zero
 	if err := json.Unmarshal(raw, dst); err != nil {
@@ -66,13 +66,12 @@ func firstError(errs ...error) error {
 	return nil
 }
 
-// marshalPretty matches serde_json::to_string_pretty: two-space indent and
-// no HTML escaping (Go escapes <, >, & by default; prompts contain them).
+// marshalPretty encodes with a two-space indent and no HTML escaping (Go escapes <, >, & by default; prompts contain them).
 func marshalPretty(v any) ([]byte, error) {
 	return encode(v, "  ")
 }
 
-// marshalCompact matches serde_json::to_string / Value::to_string.
+// marshalCompact encodes without indent or HTML escaping.
 func marshalCompact(v any) ([]byte, error) {
 	return encode(v, "")
 }

@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// args is a tool's arguments object, decoded like a serde_json Value
-// (numbers stay json.Number). A missing key and a wrong type read the same.
+// args is a tool's arguments object, decoded with numbers kept as
+// json.Number. A missing key and a wrong type read the same.
 type args map[string]any
 
 func parseArgs(raw json.RawMessage) args {
@@ -23,7 +23,6 @@ func (a args) str(key string) (string, bool) {
 	return s, ok
 }
 
-// requireStr: Rust require_str.
 func (a args) requireStr(key string) (string, error) {
 	s, ok := a.str(key)
 	if !ok {
@@ -32,7 +31,7 @@ func (a args) requireStr(key string) (string, error) {
 	return s, nil
 }
 
-// requireNonEmptyStr returns the trimmed value. Rust: require_nonempty_str.
+// requireNonEmptyStr returns the trimmed value.
 func (a args) requireNonEmptyStr(key string) (string, error) {
 	s, err := a.requireStr(key)
 	if err != nil {
@@ -46,7 +45,6 @@ func (a args) requireNonEmptyStr(key string) (string, error) {
 }
 
 // optionalStr is the trimmed value, "" when missing, not a string, or blank.
-// Rust: optional_str (None is "").
 func (a args) optionalStr(key string) string {
 	s, _ := a.str(key)
 	return strings.TrimSpace(s)
@@ -85,7 +83,6 @@ func (a args) boolean(key string) (bool, bool) {
 	return b, ok
 }
 
-// validateOptionalEnum: Rust validate_optional_enum.
 func (a args) validateOptionalEnum(key string, allowed []string) error {
 	v := a.optionalStr(key)
 	if v == "" {
@@ -99,13 +96,12 @@ func (a args) validateOptionalEnum(key string, allowed []string) error {
 	return invalidParams("Invalid %s: %s. Supported values: %s", key, v, strings.Join(allowed, ", "))
 }
 
-// field reads key from a decoded command result. Rust: value.get(key).
+// field reads key from a decoded command result, nil when v is not an object.
 func field(v any, key string) any {
 	m, _ := v.(map[string]any)
 	return m[key]
 }
 
-// requireValueStr: Rust require_value_str.
 func requireValueStr(v any, key string) (string, error) {
 	s, ok := field(v, key).(string)
 	if !ok {

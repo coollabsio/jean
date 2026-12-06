@@ -159,7 +159,7 @@ func TestSessionLifecycleThroughCommands(t *testing.T) {
 	}
 
 	// Closing the last live session opens a new one. The deleted session
-	// still counts for the "Session N" number, as in Rust.
+	// still counts for the "Session N" number.
 	h.mustCall("close_session", wt(map[string]any{"sessionId": sessions.Sessions[0].ID}), &active)
 	h.mustCall("close_session", wt(map[string]any{"sessionId": created.ID}), &active)
 	h.mustCall("get_sessions", wt(nil), &sessions)
@@ -310,8 +310,8 @@ func TestUpdateSessionStateNullRules(t *testing.T) {
 		t.Fatalf("state = %+v", got)
 	}
 
-	// null clears label and status_override, but planFilePath null is
-	// "absent" in Rust's field_opt and leaves the path.
+	// null clears label and status_override, but planFilePath null reads
+	// as absent and leaves the path.
 	h.mustCall("update_session_state", wt(merge(id, map[string]any{"label": nil, "statusOverride": nil, "planFilePath": nil})), nil)
 	h.mustCall("get_session", wt(id), &got)
 	if got.Label != nil || got.StatusOverride != nil || got.IsReviewing || got.PlanFilePath == nil {
@@ -704,7 +704,7 @@ func TestGetMCPServersAndConfiguredHealth(t *testing.T) {
 	var none []mcp.ServerInfo
 	h.mustCall("get_mcp_servers", map[string]any{"backend": "kimi"}, &none)
 	if none == nil {
-		t.Fatal("no servers must encode as [] like Rust's Vec")
+		t.Fatal("no servers must encode as []")
 	}
 	var result mcp.HealthResult
 	h.mustCall("check_mcp_health", map[string]any{"backend": "muse"}, &result)

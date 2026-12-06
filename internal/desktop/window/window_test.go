@@ -74,7 +74,7 @@ func TestScaleChangesAreEmittedWhenTheDisplayScaleDiffers(t *testing.T) {
 	}
 }
 
-func TestProcessGoneRecoveryMatchesRust(t *testing.T) {
+func TestProcessGoneRecovery(t *testing.T) {
 	cases := map[string]recovery{
 		"browser-exited":        recoveryRelaunch,
 		"crashed":               recoveryReload,
@@ -91,7 +91,7 @@ func TestProcessGoneRecoveryMatchesRust(t *testing.T) {
 	}
 }
 
-func TestOptionsFollowTauriConfig(t *testing.T) {
+func TestWindowOptions(t *testing.T) {
 	for _, goos := range []string{"darwin", "linux", "windows"} {
 		o := optionsFor(goos)
 		if o.Title != "Jean" || o.MinWidth != 1000 || o.MinHeight != 700 || o.StateKey != "main" {
@@ -135,7 +135,7 @@ func TestCommandsAreDesktopOnly(t *testing.T) {
 	}
 }
 
-func TestTrafficLightZoomRejectsInvalidValuesLikeRust(t *testing.T) {
+func TestTrafficLightZoomRejectsInvalidValues(t *testing.T) {
 	_, err := dispatch(t, "set_traffic_light_zoom", map[string]float64{"zoom": 0, "centerY": 18})
 	if err == nil || err.Error() != "invalid traffic light zoom: 0, 18" {
 		t.Fatalf("err = %v", err)
@@ -188,7 +188,7 @@ func TestCloseGuardCommandArmsTheMainController(t *testing.T) {
 	}
 }
 
-func TestPlanTrafficLightsMatchesRustLayout(t *testing.T) {
+func TestPlanTrafficLightsLayout(t *testing.T) {
 	d := trafficDefaults{x: 7, height: 28, spacing: 20, span: 52}
 	// 125% zoom, icons centered 22.5pt from the top, 14pt buttons, 700pt window.
 	p := planTrafficLights(d, 1.25, 22.5, 14, 700, false)
@@ -254,7 +254,7 @@ func TestIsTruthyEnv(t *testing.T) {
 	}
 }
 
-func TestMenuSendsTauriMenuEvents(t *testing.T) {
+func TestMenuSendsMenuEvents(t *testing.T) {
 	var got []string
 	var walk func(items []*mygo.MenuItem)
 	walk = func(items []*mygo.MenuItem) {

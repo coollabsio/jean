@@ -25,7 +25,7 @@ type preparedBackendTerminalContext struct {
 }
 
 // terminalContextBackends are the backends a CLI terminal session can take
-// Jean context for (context_instructions.rs TerminalContextBackend).
+// Jean context for.
 var terminalContextBackends = map[string]bool{
 	"claude": true, "codex": true, "opencode": true, "cursor": true, "pi": true, "commandcode": true,
 }

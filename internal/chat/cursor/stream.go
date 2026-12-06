@@ -20,7 +20,7 @@ import (
 // call, so the plan approval UI shows it.
 const syntheticPlanToolName = "ExitPlanMode"
 
-// response is one parsed Cursor turn. Rust: CursorResponse.
+// response is one parsed Cursor turn.
 type response struct {
 	content       string
 	chatID        string
@@ -48,8 +48,7 @@ type streamCallbacks struct {
 
 var errInvalidUTF8 = errors.New("stream did not contain valid UTF-8")
 
-// parseStream reads Cursor's stream-json output to EOF. Rust:
-// parse_cursor_stream_inner.
+// parseStream reads Cursor's stream-json output to EOF.
 func parseStream(r io.Reader, initialChatID string, cb streamCallbacks) (*response, error) {
 	p := &streamParser{chatID: initialChatID, cb: cb}
 	br := bufio.NewReader(r)
@@ -73,8 +72,7 @@ func parseStream(r io.Reader, initialChatID string, cb streamCallbacks) (*respon
 	return p.finish(), nil
 }
 
-// parseJSONLine parses one line like serde_json::from_str: one JSON value,
-// nothing after it. Numbers stay json.Number.
+// parseJSONLine parses one line as one JSON value with nothing after it. Numbers stay json.Number.
 func parseJSONLine(line string) (any, bool) {
 	if line == "" {
 		return nil, false
@@ -308,8 +306,8 @@ func hasPlanTool(tools []model.ToolCall) bool {
 	return slices.ContainsFunc(tools, func(t model.ToolCall) bool { return t.Name == syntheticPlanToolName })
 }
 
-// JSON tree access with serde_json::Value semantics: get on a non-object is
-// absent, as_str only matches strings.
+// JSON tree access: get on a non-object is absent, and a string read only
+// matches strings.
 
 func get(v any, key string) (any, bool) {
 	m, ok := v.(map[string]any)
@@ -361,8 +359,7 @@ func firstValue(v any, paths ...[]string) (any, bool) {
 	return nil, false
 }
 
-// toValue converts a JSON tree to the serde_json form (sorted keys, Rust
-// number format).
+// toValue converts a JSON tree to a model.Value (sorted keys).
 func toValue(v any) model.Value {
 	value, err := model.NewValue(v)
 	if err != nil {
@@ -371,12 +368,12 @@ func toValue(v any) model.Value {
 	return value
 }
 
-// jsonString is serde_json's Value::to_string.
+// jsonString is v as compact JSON with sorted keys.
 func jsonString(v any) string {
 	return string(toValue(v))
 }
 
-// asU64 is serde_json's Value::as_u64: a non-negative integer that fits.
+// asU64 reads a non-negative integer that fits in a uint64.
 func asU64(v any) (uint64, bool) {
 	n, ok := v.(json.Number)
 	if !ok {
@@ -523,8 +520,7 @@ var cursorToolNames = map[string]string{
 }
 
 // cursorToolCall returns the call id (up to the first newline) and the first
-// entry of the tool_call object. serde_json keeps objects in a BTreeMap, so
-// Rust's "first entry" is the smallest key.
+// entry of the tool_call object in key order (the smallest key).
 func cursorToolCall(v any) (id, key string, data any, ok bool) {
 	rawID, ok := stringAt(v, "call_id")
 	if !ok {
@@ -629,7 +625,7 @@ func extractFinalResultText(v any) (string, bool) {
 
 // Text merging. Cursor sends cumulative snapshots, deltas, and garbled
 // partials; these helpers keep content clean. Offsets are bytes on UTF-8
-// rune boundaries, like the Rust char-based helpers.
+// rune boundaries.
 
 func longestSuffixPrefixOverlap(existing, incoming string) int {
 	candidates := make([]int, 0, len(incoming)+1)

@@ -10,8 +10,6 @@ import { spawn, spawnSync } from 'node:child_process'
 import {
   chmodSync,
   copyFileSync,
-  cpSync,
-  existsSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -53,7 +51,6 @@ export function parseArgs(args) {
 // Step kinds:
 //   { kind: 'run', command, args, env? }
 //   { kind: 'install-file', from, to }  atomic rename over `to`, mode 755
-//   { kind: 'install-dir', from, to }   copy beside `to`, then swap it in
 //   { kind: 'write-file', path, content }
 //   { kind: 'quit-app', bundleId }      macOS: quit the app if it runs
 export function describeStep(step) {
@@ -66,8 +63,6 @@ export function describeStep(step) {
     }
     case 'install-file':
       return `install ${step.from} -> ${step.to} (atomic, 0755)`
-    case 'install-dir':
-      return `install dir ${step.from} -> ${step.to} (swap)`
     case 'write-file':
       return `write ${step.path}:\n${step.content.replace(/^/gm, '    ')}`
     case 'quit-app':
@@ -112,17 +107,6 @@ function runStep(step) {
       } finally {
         rmSync(temporary, { force: true })
       }
-      return
-    }
-    case 'install-dir': {
-      const temporary = `${step.to}.new-${process.pid}`
-      const previous = `${step.to}.old-${process.pid}`
-      mkdirSync(dirname(step.to), { recursive: true })
-      rmSync(temporary, { recursive: true, force: true })
-      cpSync(step.from, temporary, { recursive: true })
-      if (existsSync(step.to)) renameSync(step.to, previous)
-      renameSync(temporary, step.to)
-      rmSync(previous, { recursive: true, force: true })
       return
     }
     case 'write-file':

@@ -34,7 +34,7 @@ func toolVersion(command string) *string {
 	return core.OptionalString(platform.DetectCLIInPath(command, "", "").Version)
 }
 
-// serverPlatformName mirrors server_platform_name in lib.rs.
+// serverPlatformName names the OS as "windows", "mac" or "linux".
 func serverPlatformName() string {
 	switch runtime.GOOS {
 	case "windows":
@@ -45,8 +45,8 @@ func serverPlatformName() string {
 	return "linux"
 }
 
-// CheckSystemPrerequisites reports git, node and npm availability. Mirrors
-// check_system_prerequisites.
+// CheckSystemPrerequisites reports git, node and npm availability. It backs
+// the check_system_prerequisites command.
 func CheckSystemPrerequisites() SystemPrerequisites {
 	git, node, npm := toolVersion("git"), toolVersion("node"), toolVersion("npm")
 	var install *string
@@ -69,7 +69,7 @@ func CheckSystemPrerequisites() SystemPrerequisites {
 
 // RequireNPM confirms Node.js and npm are available and returns the resolved
 // npm launcher (npm.cmd on Windows, so HostCLICommand can run it). tool names
-// the CLI that needs npm in the error. Mirrors require_npm.
+// the CLI that needs npm in the error.
 func RequireNPM(tool string) (string, error) {
 	return requireNPMFromDetection(tool, toolVersion("node"), platform.DetectCLIInPath("npm", "", ""))
 }

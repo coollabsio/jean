@@ -222,8 +222,7 @@ func TestSessionNamingRenamesSessionAndEmitsEvents(t *testing.T) {
 
 // The Claude one-shot returns the StructuredOutput input (or the result's
 // structured_output) as compact JSON when Claude answered through the tool,
-// and the assistant text otherwise. Naming reads both, as Rust's
-// extract_text_from_stream_json and the fenced parse after it did.
+// and the assistant text otherwise. Naming reads both.
 func TestClaudeNamingReadsStructuredAndPlainTextReplies(t *testing.T) {
 	for name, reply := range map[string]string{
 		"structured output": `{"session_name":"Fix auto naming","branch_name":"fix-auto-naming"}`,
@@ -620,7 +619,7 @@ func TestSummarizeBackendPlansAndFallbackSlug(t *testing.T) {
 		t.Fatalf("out = %+v", out)
 	}
 
-	// Pi has no summary path in Rust: it runs on Claude.
+	// Pi has no summary path of its own: it runs on Claude.
 	_, err = summarize(context.Background(), rt, summaryRequest{prompt: "p", worktreeID: "wt", magicBackend: "pi"})
 	must(t, err)
 	if call := lastCall(t); call.backend != model.BackendClaude {
@@ -693,7 +692,7 @@ func TestShouldAutoNameBranch(t *testing.T) {
 	}
 }
 
-// --- Pure helpers (ported Rust tests) ---
+// --- Pure helpers ---
 
 func TestIsSuperseded(t *testing.T) {
 	start := "Session 1"
@@ -734,7 +733,7 @@ func TestNamingSchemaRequiresBothNameFields(t *testing.T) {
 	}
 }
 
-func TestParseErrorsKeepRustWording(t *testing.T) {
+func TestParseErrorsWording(t *testing.T) {
 	if _, err := namingPlans[model.BackendPi].parse("no json here"); err == nil || err.Error() != "No JSON object found in PI naming response" {
 		t.Fatalf("pi err = %v", err)
 	}
@@ -744,12 +743,12 @@ func TestParseErrorsKeepRustWording(t *testing.T) {
 	}
 }
 
-func TestStripCodeFenceMatchesRust(t *testing.T) {
+func TestStripCodeFence(t *testing.T) {
 	cases := map[string]string{
 		"```json\n{\"a\":1}\n```": `{"a":1}`,
 		"```\n{\"a\":1}\n```":     `{"a":1}`,
 		"  {\"a\":1}  ":           `{"a":1}`,
-		// No closing fence: Rust falls back to the whole trimmed text.
+		// No closing fence: the whole trimmed text is kept.
 		"```json\n{\"a\":1}": "```json\n{\"a\":1}",
 	}
 	for in, want := range cases {

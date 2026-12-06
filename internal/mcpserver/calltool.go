@@ -21,8 +21,8 @@ type call struct {
 	args   args
 }
 
-// toolFunc runs one tool. Its result is re-encoded as a serde_json Value
-// (sorted keys). A *toolError keeps its code; any other error is internal.
+// toolFunc runs one tool. Its result is re-encoded with sorted keys
+// (canonical). A *toolError keeps its code; any other error is internal.
 type toolFunc func(c *call) (any, error)
 
 var tools = map[string]toolFunc{}
@@ -39,7 +39,7 @@ func registerTools(m map[string]toolFunc) {
 }
 
 // rateLimitedTools are the mutating tools that count against the depth and
-// rate limits. Rust: RATE_LIMITED_TOOLS.
+// rate limits.
 var rateLimitedTools = map[string]bool{
 	"add_project":                          true,
 	"cancel_session_run":                   true,
@@ -68,7 +68,7 @@ var rateLimitedTools = map[string]bool{
 }
 
 // callTool runs a tool for an MCP client and wraps the result as MCP text
-// content. Rust: call_tool.
+// content.
 func callTool(ctx context.Context, rt *core.Runtime, name string, arguments json.RawMessage, source string, depth uint32) (any, *toolError) {
 	prefs, err := preferences.Load(rt)
 	if err != nil {
@@ -124,7 +124,7 @@ var dispatchCommand = core.Dispatch
 
 // dispatch runs a Jean command as the UI would. The result is decoded so
 // tools can read fields from it (field, requireValueStr). Errors are plain
-// (internal) errors. Rust: dispatch_command.
+// (internal) errors.
 func dispatch(ctx context.Context, rt *core.Runtime, command string, payload any) (any, error) {
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -152,7 +152,7 @@ var (
 )
 
 // rateCheck allows at most limit calls per minute per (source, tool). A
-// limit of 0 turns the check off. Rust: rate_check.
+// limit of 0 turns the check off.
 func rateCheck(source, tool string, limit uint32, now time.Time) bool {
 	if limit == 0 {
 		return true

@@ -25,8 +25,8 @@ const MinQueryLen = 3
 // snippetRadius is the characters of context kept on each side of a match.
 const snippetRadius = 70
 
-// SessionSearchHit is one session that contains the query (snake_case, as
-// the Rust struct has no rename).
+// SessionSearchHit is one session that contains the query (snake_case JSON
+// keys).
 type SessionSearchHit struct {
 	SessionID    string  `json:"session_id"`
 	SessionName  string  `json:"session_name"`
@@ -71,7 +71,7 @@ type candidate struct {
 
 // SearchSessionMessages searches the message content of every non-archived
 // session in every project, newest session first, at most limit sessions
-// (nil: DefaultSearchLimit). Rust: search_session_messages.
+// (nil: DefaultSearchLimit).
 func SearchSessionMessages(ctx context.Context, rt *core.Runtime, query string, limit *uint64) (SessionSearchResponse, error) {
 	empty := SessionSearchResponse{Hits: []SessionSearchHit{}}
 	queryLower := strings.ToLower(strings.TrimSpace(query))
@@ -206,7 +206,7 @@ func runLogsContain(rt *core.Runtime, sessionID string, runs []model.RunEntry, q
 
 // BuildSnippet returns the content around the first case-insensitive match of
 // queryLower (already lowercased), with whitespace collapsed to single spaces
-// and an ellipsis at each cut. Rust: build_snippet.
+// and an ellipsis at each cut.
 func BuildSnippet(content, queryLower string) (string, bool) {
 	var b strings.Builder
 	b.Grow(len(content))
@@ -234,8 +234,7 @@ func BuildSnippet(content, queryLower string) (string, bool) {
 	chars := []rune(collapsed)
 	start := max(matchChar-snippetRadius, 0)
 	end := min(matchChar+queryChars+snippetRadius, len(chars))
-	// Rust slices chars[start..end] and panics when a lowercase expansion
-	// pushes start past end; clamp instead.
+	// A lowercase expansion can push start past end; clamp it.
 	start = min(start, end)
 
 	var out strings.Builder

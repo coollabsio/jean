@@ -13,8 +13,8 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// Port of jean-core/src/projects/diff_viewed.rs: per-file "Viewed" marks of
-// the diff viewer, stored in <data dir>/diff-viewed/<worktree_id>.json as
+// Per-file "Viewed" marks of the diff viewer, stored in
+// <data dir>/diff-viewed/<worktree_id>.json as
 // path -> patch hash. The frontend computes the hash, so a changed patch no
 // longer matches and reads as unviewed.
 
@@ -32,7 +32,7 @@ type GithubFileViewedState struct {
 
 // FetchPRViewedFiles returns every changed file's viewed state of a PR,
 // following pagination. The GitHub integration installs it; while nil, the
-// GitHub state is null, as when gh fails in Rust.
+// GitHub state is null, as when gh fails.
 var FetchPRViewedFiles func(rt *core.Runtime, projectPath string, prNumber uint32) ([]GithubFileViewedState, error)
 
 // SetPRFileViewed marks or unmarks one PR file as viewed on GitHub. The GitHub

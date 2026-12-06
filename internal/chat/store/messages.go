@@ -67,8 +67,7 @@ func runCanResumeProcess(sessionBackend model.Backend, run *model.RunEntry, proc
 	return processAlive && !runUsesDevinHistoryParser(sessionBackend, run)
 }
 
-// historyBackend is the backend whose parser rebuilds the run, in Rust's
-// routing order.
+// historyBackend is the backend whose parser rebuilds the run.
 func historyBackend(sessionBackend model.Backend, run *model.RunEntry) model.Backend {
 	switch {
 	case runUsesDevinHistoryParser(sessionBackend, run):
@@ -147,7 +146,6 @@ func selectRenderableRunWindow(runs []model.RunEntry, limit, beforeRunIndex *int
 }
 
 // LoadSessionMessages loads every message of a session from its run logs.
-// Rust: load_session_messages.
 func LoadSessionMessages(rt *core.Runtime, sessionID string) ([]model.ChatMessage, error) {
 	loaded, err := LoadSessionMessagesWindow(rt, sessionID, nil, nil)
 	return loaded.Messages, err
@@ -157,8 +155,7 @@ func LoadSessionMessages(rt *core.Runtime, sessionID string) ([]model.ChatMessag
 // messages: up to limit renderable runs (nil: all), strictly before
 // beforeRunIndex (nil: up to the end). Pass the returned
 // LoadedRunStartIndex as beforeRunIndex to page back. A missing or
-// unreadable run log yields a placeholder message, never an error. Rust:
-// load_session_messages_window.
+// unreadable run log yields a placeholder message, never an error.
 func LoadSessionMessagesWindow(rt *core.Runtime, sessionID string, limit, beforeRunIndex *int) (model.LoadedMessages, error) {
 	metadata, err := LoadMetadata(rt, sessionID)
 	if err != nil {

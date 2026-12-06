@@ -9,8 +9,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// Remote commands of the "Project Management (additional)" group in
-// jean-core/src/http_server/dispatch.rs, with the bodies from git.rs.
+// Git remote commands.
 
 func init() {
 	core.CommandRequired("get_git_remotes", []string{"repo_path"}, getGitRemotes)
@@ -20,7 +19,7 @@ func init() {
 	core.CommandRequired("get_github_repo_url", []string{"repo_path"}, getGitHubRepoURL)
 }
 
-// GitRemote is a git remote name (git.rs GitRemote).
+// GitRemote is a git remote name.
 type GitRemote struct {
 	Name string `json:"name"`
 }
@@ -79,7 +78,7 @@ func getGitHubRemotes(_ context.Context, _ *core.Runtime, a repoPathArgs) ([]Git
 			remotes = append(remotes, GitHubRemote{Name: name, URL: url})
 		}
 	}
-	// Stable, like Rust's sort_by_key: origin first, the rest in git's order.
+	// Stable sort: origin first, the rest in git's order.
 	sort.SliceStable(remotes, func(i, j int) bool { return remotes[i].Name == "origin" && remotes[j].Name != "origin" })
 	return remotes, nil
 }
@@ -108,7 +107,7 @@ func pmRemoteNames(repoPath string) ([]string, error) {
 	return nonEmptyTrimmedLines(r.stdout), nil
 }
 
-// pmForgeURLForRemote is git.rs get_github_url_for_remote.
+// pmForgeURLForRemote returns the GitHub or GitLab web URL of remote.
 func pmForgeURLForRemote(repoPath, remote string) (string, error) {
 	r, err := runGit(repoPath, "remote", "get-url", remote)
 	if err != nil {

@@ -20,9 +20,8 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// projectsMu serializes reads and writes of projects.json within the process,
-// like PROJECTS_LOCK in storage.rs. It does not cover a caller's
-// load-modify-save sequence, exactly as in Rust.
+// projectsMu serializes reads and writes of projects.json within the process.
+// It does not cover a caller's load-modify-save sequence.
 var projectsMu sync.Mutex
 
 const projectsBackupCount = 3
@@ -33,8 +32,7 @@ const projectsBackupCount = 3
 var restoreBaseSessions func(rt *core.Runtime, projectID, worktreeID string) error
 
 // SetBaseSessionRestorer installs the hook LoadProjectsData calls for each base
-// session record it recreates (chat::restore_base_sessions in Rust). Call it
-// from init().
+// session record it recreates. Call it from init().
 func SetBaseSessionRestorer(fn func(rt *core.Runtime, projectID, worktreeID string) error) {
 	restoreBaseSessions = fn
 }
@@ -48,8 +46,7 @@ func ProjectsPath(rt *core.Runtime) (string, error) {
 }
 
 // WorktreesBaseDir is ~/jean, created if missing.
-//
-// Rust also supports a WSL base directory on Windows; that mode is not ported.
+// There is no WSL base directory mode on Windows.
 func WorktreesBaseDir() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -83,7 +80,7 @@ func ProjectWorktreesDir(projectName, customBaseDir string) (string, error) {
 // other character into '-'.
 func SanitizeDirectoryName(name string) string {
 	return strings.Map(func(r rune) rune {
-		if isRustAlphanumeric(r) || r == '-' || r == '_' {
+		if isAlphanumericChar(r) || r == '-' || r == '_' {
 			return r
 		}
 		return '-'
@@ -92,18 +89,18 @@ func SanitizeDirectoryName(name string) string {
 
 // SanitizeFolderName keeps Unicode alphanumerics and '-' and turns every other
 // character (including '/', '\' and '.') into '_', so a worktree folder never
-// leaves its parent directory. Rust: projects::sanitize_folder_name.
+// leaves its parent directory.
 func SanitizeFolderName(name string) string {
 	return strings.Map(func(r rune) rune {
-		if isRustAlphanumeric(r) || r == '-' {
+		if isAlphanumericChar(r) || r == '-' {
 			return r
 		}
 		return '_'
 	}, name)
 }
 
-// isRustAlphanumeric matches Rust's char::is_alphanumeric (Alphabetic or Numeric).
-func isRustAlphanumeric(r rune) bool {
+// isAlphanumericChar reports whether r is a Unicode letter or number.
+func isAlphanumericChar(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.Is(unicode.Other_Alphabetic, r)
 }
 
@@ -343,8 +340,9 @@ func loadProjectsFileWithRecovery(path string) (*ProjectsData, error) {
 }
 
 // writeFileDurably writes contents to a unique sibling temp file named
-// <name>.tmp-<uuid> (the name recoveryCandidates looks for, in both Go and
-// Rust), syncs it, renames it over path and syncs the directory. The old file
+// <name>.tmp-<uuid> (the name recoveryCandidates looks for, also used by
+// earlier Jean versions), syncs it, renames it over path and syncs the
+// directory. The old file
 // is never opened for writing, so a crash cannot leave it half written.
 func writeFileDurably(path string, contents []byte) error {
 	dir := filepath.Dir(path)
@@ -380,7 +378,7 @@ func writeFileDurably(path string, contents []byte) error {
 }
 
 // syncDir flushes a directory entry update. Windows cannot open directories
-// for syncing, as in Rust.
+// for syncing, so it does nothing there.
 func syncDir(dir string) error {
 	if runtime.GOOS == "windows" {
 		return nil
@@ -393,8 +391,8 @@ func syncDir(dir string) error {
 	return d.Sync()
 }
 
-// marshalJSON encodes like serde_json: no HTML escaping, no trailing newline.
-// A non-empty indent pretty-prints like to_string_pretty.
+// marshalJSON encodes with no HTML escaping and no trailing newline, as
+// earlier Jean versions wrote these files. A non-empty indent pretty-prints.
 func marshalJSON(v any, indent string) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -406,4 +404,31 @@ func marshalJSON(v any, indent string) ([]byte, error) {
 		return nil, err
 	}
 	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+}
+
+// KnownRoots returns the canonical paths of every project (not folders) and
+// worktree. Files below them may be shown to Jean's clients.
+func KnownRoots(rt *core.Runtime) ([]string, error) {
+	data, err := LoadProjectsData(rt)
+	if err != nil {
+		return nil, err
+	}
+	var roots []string
+	for _, p := range data.Projects {
+		if p.IsFolder || p.Path == "" {
+			continue
+		}
+		if c, err := filepath.EvalSymlinks(p.Path); err == nil {
+			roots = append(roots, c)
+		}
+	}
+	for _, wt := range data.Worktrees {
+		if wt.Path == "" {
+			continue
+		}
+		if c, err := filepath.EvalSymlinks(wt.Path); err == nil {
+			roots = append(roots, c)
+		}
+	}
+	return roots, nil
 }

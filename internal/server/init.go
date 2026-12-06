@@ -22,14 +22,14 @@ import (
 // with SetInitChat. Without it, /api/init omits sessionsByWorktree and
 // activeSessions (the frontend lazy-loads them) and reports no run states.
 type InitChat interface {
-	// StartupScanFinished waits for the startup run-recovery pass
-	// (chat::startup_scan::finished), so a crashed run never shows as running.
+	// StartupScanFinished waits for the startup run-recovery pass, so a crashed
+	// run never shows as running.
 	StartupScanFinished(ctx context.Context, rt *core.Runtime) error
 	// WorktreeSessions is get_sessions(worktree, include_message_counts=true).
 	WorktreeSessions(ctx context.Context, rt *core.Runtime, worktreeID, worktreePath string) (model.WorktreeSessions, error)
 	// Session is get_session with the newest messageLimit messages.
 	Session(ctx context.Context, rt *core.Runtime, worktreeID, worktreePath, sessionID string, messageLimit uint32) (model.Session, error)
-	// RunStates is get_run_states(None).
+	// RunStates is get_run_states for all sessions.
 	RunStates(ctx context.Context, rt *core.Runtime) ([]model.RunState, error)
 }
 
@@ -51,7 +51,7 @@ func currentInitChat() InitChat {
 	return initChat
 }
 
-// serverPlatformName is server_platform_name in lib.rs.
+// serverPlatformName names the host OS for clients.
 func serverPlatformName() string {
 	switch runtime.GOOS {
 	case "windows":
@@ -120,7 +120,7 @@ func loadSessions(ctx context.Context, rt *core.Runtime, chat InitChat, worktree
 	return out
 }
 
-// handleInit mirrors init_handler: the data needed to render the view the
+// handleInit serves /api/init: the data needed to render the view the
 // user lands on (projects, the selected project's worktrees and sessions,
 // windowed messages for focused sessions). The frontend lazy-loads the rest.
 func (s *Server) handleInit(w http.ResponseWriter, r *http.Request) {

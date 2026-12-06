@@ -42,8 +42,8 @@ func normalizePlanStatus(status string) string {
 	return status
 }
 
-// PlanToolID is codex_plan_tool_id: turn-scoped, else item-scoped, else
-// "codex-plan". "" is None.
+// PlanToolID is the CodexPlan tool id: turn-scoped, else item-scoped, else
+// "codex-plan". "" means no id.
 func PlanToolID(turnID, itemID string) string {
 	if turnID != "" {
 		return "codex-plan-" + turnID
@@ -56,7 +56,7 @@ func PlanToolID(turnID, itemID string) string {
 
 // ResolvePlanToolID picks a stable CodexPlan id: the preferred one when a
 // tool already has it, else any existing plan tool (so all plan events merge
-// into one tool), else the preferred id. Rust: resolve_codex_plan_tool_id.
+// into one tool), else the preferred id.
 func ResolvePlanToolID(toolCalls []model.ToolCall, turnID, itemID string) string {
 	preferred := PlanToolID(turnID, itemID)
 	for _, tc := range toolCalls {
@@ -120,7 +120,7 @@ func planInputIsThin(input any) bool {
 }
 
 // CollapsePlanTools merges several CodexPlan tools (split turn/item ids)
-// into the richest one. Rust: collapse_codex_plan_tools.
+// into the richest one.
 func CollapsePlanTools(toolCalls *[]model.ToolCall, blocks *[]model.ContentBlock) {
 	var planIndices []int
 	for i, tc := range *toolCalls {
@@ -209,7 +209,7 @@ func nonEmptyStr(v any, key string) *string {
 }
 
 // EnrichThinPlan promotes richer assistant text into a thin CodexPlan body
-// (for YOLO and new-worktree handoff). Rust: enrich_thin_codex_plan.
+// (for YOLO and new-worktree handoff).
 func EnrichThinPlan(toolCalls *[]model.ToolCall, blocks *[]model.ContentBlock, fullContent string) {
 	CollapsePlanTools(toolCalls, blocks)
 	if strings.TrimSpace(fullContent) == "" {
@@ -274,7 +274,7 @@ func textFromContentBlock(block any) (string, bool) {
 }
 
 // AgentMessageText is the text of an agentMessage item (its text plus text
-// content blocks). Rust: extract_agent_message_text.
+// content blocks).
 func AgentMessageText(item any) (string, bool) {
 	var out string
 	if s, ok := jv.Str(item, "text"); ok {
@@ -288,8 +288,7 @@ func AgentMessageText(item any) (string, bool) {
 	return out, out != ""
 }
 
-// TurnOutputText is the text of a turn's output. Rust:
-// extract_text_from_turn_output.
+// TurnOutputText is the text of a turn's output.
 func TurnOutputText(value any) (string, bool) {
 	var out string
 	switch t := value.(type) {
@@ -315,7 +314,7 @@ func TurnOutputText(value any) (string, bool) {
 }
 
 // extractProposedPlanSections reads Codex's <proposed_plan> block: the text
-// before it ("" for None) and the plan body.
+// before it ("" for none) and the plan body.
 func extractProposedPlanSections(text string) (before, plan string, ok bool) {
 	const open, close = "<proposed_plan>", "</proposed_plan>"
 	normalized := strings.ReplaceAll(strings.TrimSpace(text), "\r\n", "\n")
@@ -429,8 +428,8 @@ func NormalizeCollabToolName(collabTool string) string {
 }
 
 // MergePlanInput updates a CodexPlan input. existing nil starts from {}; a
-// non-object existing yields {}. nil pointers and hasSteps=false are Rust's
-// None. Rust: merge_codex_plan_input.
+// non-object existing yields {}. nil pointers and hasSteps=false leave that
+// part unset.
 func MergePlanInput(existing any, planText, planPreview, explanation *string, steps []any, hasSteps bool) any {
 	var obj map[string]any
 	if existing == nil {

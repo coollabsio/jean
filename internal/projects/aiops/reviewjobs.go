@@ -167,7 +167,7 @@ func reviewSessionName(source string) string {
 }
 
 // mergeReviewEntry replaces or appends the (backend, model) entry of
-// {"reviews": [...]} in a session's review_results. Rust: merge_review_entry.
+// {"reviews": [...]} in a session's review_results.
 func mergeReviewEntry(existing model.Value, backendName, modelName string, status ReviewJobStatus, response *ReviewResponse, errText *string) (model.Value, error) {
 	// Entries may be any JSON value; a missing or non-array "reviews" (or a
 	// non-object review_results) counts as no reviews.

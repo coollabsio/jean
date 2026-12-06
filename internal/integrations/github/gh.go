@@ -38,8 +38,8 @@ var runProcess = func(cmd *exec.Cmd, stdin string) (procOutput, error) {
 	return procOutput{stdout: platform.Lossy(stdout.Bytes()), stderr: platform.Lossy(stderr.Bytes()), ok: err == nil}, nil
 }
 
-// runGh runs the resolved gh binary in projectPath (Rust gh_command +
-// output()). what names the command in the start-failure error.
+// runGh runs the resolved gh binary in projectPath. what names the command in
+// the start-failure error.
 func runGh(rt *core.Runtime, projectPath, what string, args ...string) (procOutput, error) {
 	return runGhStdin(rt, projectPath, what, "", args...)
 }
@@ -53,7 +53,7 @@ func runGhStdin(rt *core.Runtime, projectPath, what, stdin string, args ...strin
 	return out, nil
 }
 
-// withRepo appends `--repo <repo>` when repo is set (Rust apply_repo_flag).
+// withRepo appends `--repo <repo>` when repo is set.
 func withRepo(args []string, repo string) []string {
 	if repo = strings.TrimSpace(repo); repo != "" {
 		return append(args, "--repo", repo)
@@ -94,7 +94,7 @@ func IsGhCLIAuthError(stderr string) bool {
 	return false
 }
 
-// listError maps a failed gh list/search to Rust's error strings.
+// listError maps a failed gh list/search to a user-facing error.
 func listError(stderr, failed string) error {
 	switch {
 	case IsGhCLIAuthError(stderr):
@@ -116,12 +116,12 @@ func isMissingGitHubItem(stderr string) bool {
 // GitLab delegation
 // =============================================================================
 
-// GitLab is the GitLab side of the GitHub commands. Rust's github_issues.rs
-// delegates to gitlab_issues.rs when a project resolves to GitLab; Go cannot
-// import that package (it imports this one for the shared types), so
-// internal/integrations/gitlab installs itself with SetGitLab in init().
+// GitLab is the GitLab side of the GitHub commands, used when a project
+// resolves to GitLab. This package cannot import the gitlab package (it
+// imports this one for the shared types), so internal/integrations/gitlab
+// installs itself with SetGitLab in init().
 type GitLab interface {
-	// IsGitLabProject is resolve_git_provider(path) == GitLab.
+	// IsGitLabProject reports whether the project's git provider is GitLab.
 	IsGitLabProject(projectPath string) bool
 	ListLabels(rt *core.Runtime, projectPath string) ([]Label, error)
 	ListIssues(rt *core.Runtime, projectPath string, state *string) (IssueListResult, error)
@@ -137,7 +137,7 @@ type GitLab interface {
 	FetchMRStatus(rt *core.Runtime, projectPath string, number uint32) (MRStatus, error)
 }
 
-// MRStatus is the part of gitlab_issues::MrStatusRaw that PR status uses.
+// MRStatus is the part of gitlab.MRStatusRaw that PR status uses.
 type MRStatus struct {
 	State          string
 	IsDraft        bool
@@ -161,7 +161,7 @@ func gitlabFor(projectPath string) GitLab {
 }
 
 // =============================================================================
-// Remotes and repository identity (Rust projects/git.rs + provider.rs)
+// Remotes and repository identity
 // =============================================================================
 
 // RepoIdentifier is the owner and name of the origin repository. GitLab keeps
@@ -174,7 +174,7 @@ type RepoIdentifier struct {
 // Key is "{owner}-{repo}", the prefix of context file names and reference keys.
 func (r RepoIdentifier) Key() string { return r.Owner + "-" + r.Repo }
 
-// RepoIdentifierFor reads the origin remote of repoPath (Rust get_repo_identifier).
+// RepoIdentifierFor reads the origin remote of repoPath.
 func RepoIdentifierFor(repoPath string) (RepoIdentifier, error) {
 	webURL, err := forgeURLForRemote(repoPath, "origin")
 	if err != nil {
@@ -208,14 +208,14 @@ func forgeURLForRemote(repoPath, remote string) (string, error) {
 	return "", fmt.Errorf("Remote URL is not a GitHub or GitLab repository: %s", raw)
 }
 
-// Remote is a git remote with its normalized web URL (Rust GitHubRemote).
+// Remote is a git remote with its normalized web URL.
 type Remote struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
 }
 
 // githubRemotes lists the remotes that point at GitHub or GitLab, origin
-// first (Rust get_github_remotes).
+// first.
 func githubRemotes(repoPath string) ([]Remote, error) {
 	out, err := runGit(repoPath, "remote")
 	if err != nil {
@@ -243,7 +243,7 @@ func githubRemotes(repoPath string) ([]Remote, error) {
 	return remotes, nil
 }
 
-// trimSuffixAll is Rust's trim_end_matches(suffix).
+// trimSuffixAll removes every trailing repeat of suffix.
 func trimSuffixAll(s, suffix string) string {
 	for strings.HasSuffix(s, suffix) {
 		s = strings.TrimSuffix(s, suffix)
@@ -256,7 +256,7 @@ func hostUsesGitLabWebPaths(host string) bool {
 	return lower == "gitlab.com" || strings.Contains(lower, "gitlab")
 }
 
-// forgeWebBaseURL mirrors git::forge_web_base_url: an https (or preserved
+// forgeWebBaseURL returns an https (or preserved
 // http) web URL for github.com and GitLab hosts, nothing for other forges.
 func forgeWebBaseURL(remoteURL string, treatAsGitLab bool) (string, bool) {
 	host, ok := projects.ExtractHost(remoteURL)
@@ -286,7 +286,7 @@ func forgeWebBaseURL(remoteURL string, treatAsGitLab bool) (string, bool) {
 }
 
 // LinkedRepo is a GitHub repository reached through one of the project's
-// remotes (Rust LinkedGitHubRepo).
+// remotes.
 type LinkedRepo struct {
 	Remote string
 	Repo   string // owner/name
@@ -336,8 +336,7 @@ func linkedReposAt(projectPath string) []LinkedRepo {
 	return linkedRepos(remotes)
 }
 
-// RemoteNameForRepo returns the remote whose URL is `owner/name`
-// (Rust remote_name_for_github_repo).
+// RemoteNameForRepo returns the remote whose URL is `owner/name`.
 func RemoteNameForRepo(projectPath, repo string) (string, bool) {
 	repo = strings.TrimSpace(repo)
 	if repo == "" {
@@ -352,7 +351,7 @@ func RemoteNameForRepo(projectPath, repo string) (string, bool) {
 }
 
 // ContextRepoKey is the context-file key for a source repository, falling
-// back to the origin remote (Rust context_repo_key).
+// back to the origin remote.
 func ContextRepoKey(projectPath, repo string) (string, error) {
 	if owner, name, ok := strings.Cut(strings.TrimSpace(repo), "/"); ok && owner != "" && name != "" {
 		return owner + "-" + name, nil
@@ -364,7 +363,7 @@ func ContextRepoKey(projectPath, repo string) (string, error) {
 	return id.Key(), nil
 }
 
-// ItemKey keeps issue #12 of two repositories distinct (Rust github_item_key).
+// ItemKey keeps issue #12 of two repositories distinct.
 func ItemKey(repo string, number uint32) string {
 	if repo = strings.TrimSpace(repo); repo != "" {
 		return fmt.Sprintf("%s#%d", repo, number)

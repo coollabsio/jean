@@ -20,8 +20,15 @@ import (
 	"github.com/coollabsio/jean/internal/appcmds"
 	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/jeanmcp"
 	"github.com/coollabsio/jean/internal/preferences"
 )
+
+// The update flows below are those of release builds; `go test` builds dev.
+func TestMain(m *testing.M) {
+	jeanmcp.BuildMode = "prod"
+	os.Exit(m.Run())
+}
 
 func TestCompareVersions(t *testing.T) {
 	for _, c := range []struct {
@@ -34,7 +41,7 @@ func TestCompareVersions(t *testing.T) {
 		{"0.1.66", "0.1.67", false},
 		{"1.0.21-beta", "1.0.20", true},
 		{"1.0", "1.0.0", false},
-		{"1.0.99999999999", "1.0.1", false}, // overflowing part counts as 0, like Rust
+		{"1.0.99999999999", "1.0.1", false}, // overflowing part counts as 0
 	} {
 		if got := isNewerVersion(c.a, c.b); got != c.newer {
 			t.Errorf("isNewerVersion(%q, %q) = %v", c.a, c.b, got)
@@ -338,5 +345,50 @@ func TestHeadlessApplyInstallsVerifiedBinary(t *testing.T) {
 	got, err = dispatchJSON(t, rt, "apply_server_update")
 	if err != nil || got != `{"success":true,"version":"0.2.0","message":"Already running the latest version","restartScheduled":false}` {
 		t.Fatalf("apply when current = %s, %v", got, err)
+	}
+}
+
+// A local build (dev BuildMode) reads the same manifests as a release, but
+// must never replace itself with a release binary.
+func TestDevBuildsRefuseToUpdate(t *testing.T) {
+	setVar(t, &jeanmcp.BuildMode, "dev")
+	setAppVersion(t, "0.1.0")
+	setVar(t, &eligibility, func() updateEligibilityResult { return updateEligibilityResult{canUpdate: true} })
+	exe := filepath.Join(t.TempDir(), "jean-server")
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	setVar(t, &executablePath, func() (string, error) { return exe, nil })
+	setVar(t, &scheduleRestart, func() { t.Error("restart scheduled") })
+	archive := tarGz(t, tarEntry{name: "jean-server", body: "release binary"})
+	sum := sha256.Sum256(archive)
+	platforms := `"linux-amd64":{"url":"{{base}}/jean-server.tar.gz","sha256":"` + hex.EncodeToString(sum[:]) + `"},"linux-arm64":{"url":"{{base}}/jean-server.tar.gz","sha256":"` + hex.EncodeToString(sum[:]) + `"}`
+	(&fakeRelease{
+		serverManifest:  `{"version":"9.0.0","platforms":{` + platforms + `}}`,
+		desktopManifest: `{"version":"9.0.0"}`,
+		archive:         archive,
+	}).start(t)
+	rt, events := recordEvents(t)
+
+	for _, host := range []struct{ headless, channel, product string }{
+		{"1", "server", "This jean-server"},
+		{"", "desktop", "This Jean"},
+	} {
+		t.Setenv("JEAN_HEADLESS", host.headless)
+		reason := host.product + " is a development build, not a release, so it does not update itself. Rebuild it from source to update it."
+		got, err := dispatchJSON(t, rt, "check_server_update")
+		want := `{"updateAvailable":false,"currentVersion":"0.1.0","latestVersion":null,"notes":null,"canUpdate":false,"reason":"` + reason + `","channel":"` + host.channel + `"}`
+		if err != nil || got != want {
+			t.Errorf("check on %s host = %s, %v", host.channel, got, err)
+		}
+		if _, err := dispatchJSON(t, rt, "apply_server_update"); err == nil || err.Error() != reason {
+			t.Errorf("apply on %s host: %v", host.channel, err)
+		}
+	}
+	if data, _ := os.ReadFile(exe); string(data) != "old" {
+		t.Fatalf("dev build replaced its binary: %q", data)
+	}
+	if ev := events(); len(ev) != 0 {
+		t.Fatalf("events = %v", ev)
 	}
 }

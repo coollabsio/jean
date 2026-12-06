@@ -193,8 +193,8 @@ func TestTailerRestartsAfterTruncation(t *testing.T) {
 	expectLines(t, poll(t, tl), "new")
 }
 
-func TestLossyUTF8MatchesRust(t *testing.T) {
-	// Expected values from Rust's String::from_utf8_lossy.
+func TestLossyUTF8(t *testing.T) {
+	// Each maximal ill-formed subsequence becomes one U+FFFD.
 	for in, want := range map[string]string{
 		"ok":                   "ok",
 		"\xFF\xFF":             "��",

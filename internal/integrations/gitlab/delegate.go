@@ -8,7 +8,7 @@ import (
 )
 
 // delegate is the github.GitLab the GitHub issue / PR commands call when a
-// project resolves to GitLab (Rust github_issues.rs → gitlab_issues.rs).
+// project resolves to GitLab.
 type delegate struct{}
 
 var _ github.GitLab = delegate{}

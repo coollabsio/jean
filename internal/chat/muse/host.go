@@ -168,7 +168,7 @@ func runHostFromArgs(args []string) error {
 	return runHost(config)
 }
 
-// hostLog appends JSON lines to the run JSONL in serde_json's form.
+// hostLog appends JSON lines to the run JSONL (compact, sorted keys).
 type hostLog struct {
 	mu   sync.Mutex
 	file *os.File

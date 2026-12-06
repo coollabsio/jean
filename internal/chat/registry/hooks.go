@@ -11,15 +11,14 @@ import (
 // A missing hook acts as if the call found nothing: no metadata, no sessions,
 // no host to abort.
 
-// RunInfo is the part of a run entry (chat/types.rs RunEntry) the registry
-// reads.
+// RunInfo is the part of a run entry the registry reads.
 type RunInfo struct {
 	RunID         string
 	UserMessageID string
 	// Backend is the serialized Backend ("claude", "pi", "grok", ...), "" when
 	// the run did not record one.
 	Backend string
-	// Running is RunStatus::Running.
+	// Running reports that the run's status is running.
 	Running bool
 }
 
@@ -30,7 +29,6 @@ type SessionRuns struct {
 }
 
 // RunLoader returns the runs of a session, false when it has no metadata.
-// Mirrors storage::load_metadata.
 type RunLoader func(rt *core.Runtime, sessionID string) (SessionRuns, bool)
 
 // HostAborter asks the detached host of a backend to abort the run before its
@@ -52,20 +50,20 @@ var (
 	hostAborters     []hostAborter
 )
 
-// SetRunLoader installs storage::load_metadata. Chat storage calls it.
+// SetRunLoader installs the RunLoader. Chat storage calls it.
 func SetRunLoader(fn RunLoader) { loadRuns = fn }
 
-// SetRunCanceller installs run_log::mark_running_run_cancelled. Chat storage
-// calls it.
+// SetRunCanceller installs the call that marks a session's running run
+// cancelled. Chat storage calls it.
 func SetRunCanceller(fn func(rt *core.Runtime, sessionID string) error) { markRunCancelled = fn }
 
-// SetSessionLister installs the session ids of a worktree
-// (storage::load_sessions_by_id), used by CancelProcessesForWorktree.
+// SetSessionLister installs the lister of a worktree's session ids, used by
+// CancelProcessesForWorktree.
 func SetSessionLister(fn func(rt *core.Runtime, worktreeID string) ([]string, error)) {
 	listSessions = fn
 }
 
-// SetCodexInterrupter installs codex_server::interrupt_turn. The Codex backend
+// SetCodexInterrupter installs the Codex turn interrupt. The Codex backend
 // calls it. The registry runs it on its own goroutine.
 func SetCodexInterrupter(fn func(threadID, turnID string) error) { codexInterrupter = fn }
 
@@ -75,8 +73,8 @@ func SetCodexInterrupter(fn func(threadID, turnID string) error) { codexInterrup
 // it on its own goroutine.
 func SetOpenCodeAborter(fn func(opencodeSessionID, workingDir string)) { opencodeAborter = fn }
 
-// RegisterHostAborter installs the detached-host abort of a backend (Rust
-// try_abort_{pi_rpc,grok_acp,kimi_acp,muse_msp}_host). On cancel the registry
+// RegisterHostAborter installs the detached-host abort of a backend (PI,
+// Grok, Kimi, Muse). On cancel the registry
 // passes it the session's latest running run of that backend.
 func RegisterHostAborter(backend string, fn HostAborter) {
 	hostAborters = append(hostAborters, hostAborter{backend: backend, abort: fn})

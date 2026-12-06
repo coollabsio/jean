@@ -13,12 +13,12 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Session reads from jean-core/src/chat/commands.rs. These run on every app
+// Session reads. These run on every app
 // start (/api/init) and every session click.
 
 // GetSessions returns a worktree's sessions for the tab bar, without deleted
 // sessions. With includeMessageCounts each session's message_count comes
-// from its metadata (no run log reads). Rust: get_sessions.
+// from its metadata (no run log reads).
 func GetSessions(rt *core.Runtime, worktreeID string, includeMessageCounts bool) (model.WorktreeSessions, error) {
 	sessions, err := store.LoadSessions(rt, worktreeID)
 	if err != nil {
@@ -43,8 +43,7 @@ func GetSessions(rt *core.Runtime, worktreeID string, includeMessageCounts bool)
 }
 
 // ListSessionsSummary returns lightweight session summaries for a worktree
-// without message history. Keys are sorted, as serde_json's json! map writes
-// them. Rust: list_sessions_summary.
+// without message history. Keys are sorted.
 func ListSessionsSummary(rt *core.Runtime, worktreeID string) (map[string]any, error) {
 	sessions, err := store.LoadSessions(rt, worktreeID)
 	if err != nil {
@@ -84,7 +83,7 @@ func ListSessionsSummary(rt *core.Runtime, worktreeID string) (map[string]any, e
 }
 
 // GetSessionStatus returns the latest run and session status, for polling
-// background work. Rust: get_session_status.
+// background work.
 func GetSessionStatus(rt *core.Runtime, sessionID string) (map[string]any, error) {
 	var metadata *model.SessionMetadata
 	if validSessionID(sessionID) {
@@ -133,7 +132,7 @@ func GetSessionStatus(rt *core.Runtime, sessionID string) (map[string]any, error
 // session (unfinished last run, or managed by the registry); a non-nil list
 // returns those sessions in any state. Orphaned runs are repaired before the
 // read, so a crashed run never reports as running. It waits for the startup
-// index load. Rust: get_run_states.
+// index load.
 func GetRunStates(rt *core.Runtime, sessionIDs []string) ([]model.RunState, error) {
 	index, err := store.LoadedRunStateIndex(rt)
 	if err != nil {
@@ -169,7 +168,7 @@ func GetRunStates(rt *core.Runtime, sessionIDs []string) ([]model.RunState, erro
 
 // ListAllSessions lists every session of every worktree, grouped by project
 // and worktree, for the Load Context modal. Deleted sessions and archived
-// worktrees are included, as in Rust. Rust: list_all_sessions.
+// worktrees are included.
 func ListAllSessions(rt *core.Runtime) (model.AllSessionsResponse, error) {
 	data, err := projects.LoadProjectsData(rt)
 	if err != nil {
@@ -190,7 +189,7 @@ func ListAllSessions(rt *core.Runtime) (model.AllSessionsResponse, error) {
 }
 
 // GetUnreadSessionCount counts unread sessions across active worktrees from
-// the index summaries. Rust: get_unread_session_count.
+// the index summaries.
 func GetUnreadSessionCount(rt *core.Runtime) (int, error) {
 	data, err := projects.LoadProjectsData(rt)
 	if err != nil {
@@ -213,8 +212,7 @@ func GetUnreadSessionCount(rt *core.Runtime) (int, error) {
 }
 
 // ListUnreadSessions lists only unread sessions, grouped like
-// ListAllSessions; worktrees without one are left out. Rust:
-// list_unread_sessions.
+// ListAllSessions; worktrees without one are left out.
 func ListUnreadSessions(rt *core.Runtime) (model.AllSessionsResponse, error) {
 	data, err := projects.LoadProjectsData(rt)
 	if err != nil {
@@ -266,7 +264,7 @@ func allSessionsEntry(project *projects.Project, worktree *projects.Worktree, se
 // unreadSessionIDsForWorktree returns the unread sessions of a worktree from
 // its index summaries. An entry from an older index without a summary is
 // read from its metadata once, and the summary is written back so later
-// checks stay index-only. Rust: unread_session_ids_for_worktree.
+// checks stay index-only.
 func unreadSessionIDsForWorktree(rt *core.Runtime, worktreeID string) ([]string, error) {
 	index, err := store.LoadIndex(rt, worktreeID)
 	if err != nil {
@@ -323,7 +321,7 @@ func isUnreadSession(s *model.Session) bool {
 // GetSession returns a session with its newest limit runs of messages (nil:
 // all). Older runs page in with LoadOlderSessionMessages. Opening a session
 // with queued prompts and not deleted starts the queue drain, so prompts
-// persisted before a restart resume. Rust: get_session.
+// persisted before a restart resume.
 func GetSession(rt *core.Runtime, worktreeID, worktreePath, sessionID string, limit *int) (model.Session, error) {
 	sessions, err := store.LoadSessions(rt, worktreeID)
 	if err != nil {
@@ -361,7 +359,7 @@ func GetSession(rt *core.Runtime, worktreeID, worktreePath, sessionID string, li
 
 // LoadOlderSessionMessages loads up to limit runs strictly before
 // beforeRunIndex, for scroll-up paging. Pass the returned
-// LoadedRunStartIndex to page further. Rust: load_older_session_messages.
+// LoadedRunStartIndex to page further.
 func LoadOlderSessionMessages(rt *core.Runtime, sessionID string, beforeRunIndex, limit int) (model.LoadedMessages, error) {
 	if !validSessionID(sessionID) {
 		return model.LoadedMessages{Messages: []model.ChatMessage{}}, nil

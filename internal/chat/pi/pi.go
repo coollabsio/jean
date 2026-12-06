@@ -21,7 +21,6 @@ import (
 )
 
 // HostArg is the marker argument of the detached PI RPC host process.
-// Rust: PI_RPC_HOST_ARG.
 const HostArg = "--jean-pi-rpc-host"
 
 // hostLabel names the host in socket errors.
@@ -41,13 +40,12 @@ func init() {
 // Steerer, and Resumer.
 type piBackend struct{}
 
-// socketPath is <app data>/r/p<session><run>.sock. Rust: pi_rpc_socket_path.
+// socketPath is <app data>/r/p<session><run>.sock.
 func socketPath(appDataDir, sessionID, runID string) string {
 	return backend.HostSocketPath(appDataDir, 'p', sessionID, runID)
 }
 
-// Run executes one PI turn. Rust: the Pi arm of send_chat_message and
-// execute_pi.
+// Run executes one PI turn.
 func (piBackend) Run(_ context.Context, rt *core.Runtime, req *backend.TurnRequest) (*backend.TurnResult, error) {
 	ownsPolicy := false
 	if prefs, err := preferences.Read(rt); err == nil {
@@ -106,7 +104,7 @@ func execute(rt *core.Runtime, req *backend.TurnRequest, ownsPolicy bool) (*resp
 }
 
 // executeHost runs the turn through the detached PI RPC host and tails the
-// run log it writes. Rust: execute_pi (unix).
+// run log it writes.
 func executeHost(rt *core.Runtime, req *backend.TurnRequest, cliPath string, ownsPolicy bool) (*response, error) {
 	runID := backend.RunIDFromOutputFile(req.OutputFile)
 	args := rpcArgs(req, ownsPolicy)
@@ -154,7 +152,7 @@ func executeHost(rt *core.Runtime, req *backend.TurnRequest, cliPath string, own
 
 // executeDirect runs `pi --mode json` with the prompt as its last argument,
 // for platforms without the RPC host. The run does not survive Jean
-// quitting and cannot be steered. Rust: execute_pi (not unix).
+// quitting and cannot be steered.
 func executeDirect(rt *core.Runtime, req *backend.TurnRequest, cliPath string, ownsPolicy bool) (*response, error) {
 	runID := backend.RunIDFromOutputFile(req.OutputFile)
 	args := []string{"--mode", "json"}
@@ -250,13 +248,13 @@ func executeDirect(rt *core.Runtime, req *backend.TurnRequest, cliPath string, o
 	return r, nil
 }
 
-// rawModel drops Jean's "pi/" prefix. Rust: raw_pi_model.
+// rawModel drops Jean's "pi/" prefix.
 func rawModel(m string) string {
 	return strings.TrimPrefix(m, "pi/")
 }
 
 // thinkingLevel maps the session effort to PI's --thinking. Adaptive omits
-// the flag so PI chooses its own depth. Rust: pi_thinking_level.
+// the flag so PI chooses its own depth.
 func thinkingLevel(effort *model.EffortLevel) (string, bool) {
 	if effort == nil {
 		return "", false
@@ -296,7 +294,7 @@ func appendPolicyArgs(args []string, mode, systemPrompt string, ownsPolicy bool)
 }
 
 // usableSessionID is the PI session to resume: never blank and never Jean's
-// own session id. Rust: usable_pi_session_id.
+// own session id.
 func usableSessionID(existing, jeanSessionID string) string {
 	id := strings.TrimSpace(existing)
 	if id == jeanSessionID {
@@ -306,7 +304,7 @@ func usableSessionID(existing, jeanSessionID string) string {
 }
 
 // rpcArgs are the `pi --mode rpc` arguments; the prompt goes over RPC, never
-// argv. Rust: build_pi_rpc_args.
+// argv.
 func rpcArgs(req *backend.TurnRequest, ownsPolicy bool) []string {
 	args := []string{"--mode", "rpc"}
 	if id := usableSessionID(req.ResumeID, req.SessionID); id != "" {
@@ -321,8 +319,7 @@ func rpcArgs(req *backend.TurnRequest, ownsPolicy bool) []string {
 	return appendPolicyArgs(args, req.ExecutionMode, req.SystemPrompt, ownsPolicy)
 }
 
-// OneShot runs one prompt in PI JSON mode with no session. Rust:
-// execute_one_shot_pi.
+// OneShot runs one prompt in PI JSON mode with no session.
 func (piBackend) OneShot(_ context.Context, rt *core.Runtime, req backend.OneShotRequest) (string, error) {
 	cliPath, err := resolveInstalledCLI(rt)
 	if err != nil {
@@ -365,8 +362,7 @@ func (piBackend) OneShot(_ context.Context, rt *core.Runtime, req backend.OneSho
 }
 
 // Steer sends text into the session's running PI turn through its host,
-// records it in the run log, and emits chat:steered. Rust:
-// steer_text_into_pi_turn.
+// records it in the run log, and emits chat:steered.
 func (piBackend) Steer(_ context.Context, rt *core.Runtime, req backend.SteerRequest) error {
 	if !hostSupported {
 		return errors.New("Pi steering is only available for detached Unix RPC hosts")
@@ -413,8 +409,7 @@ func (piBackend) Steer(_ context.Context, rt *core.Runtime, req backend.SteerReq
 }
 
 // Resume re-attaches to a host-backed PI run that outlived Jean: it marks the
-// run running and tails its run log in the background. Rust: the Pi branch
-// of resume_session.
+// run running and tails its run log in the background.
 func (piBackend) Resume(_ context.Context, rt *core.Runtime, req backend.ResumeRequest) (backend.ResumeOutcome, error) {
 	if req.Run.PID == nil {
 		return backend.ResumeSkipped, nil

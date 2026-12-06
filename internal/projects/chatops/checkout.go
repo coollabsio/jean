@@ -14,7 +14,7 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// checkout_pr (commands.rs): a new worktree on a GitHub PR's branch (GitLab:
+// checkout_pr: a new worktree on a GitHub PR's branch (GitLab:
 // MR). The PR is read with `gh pr view` up front; the goroutine creates the
 // worktree on a temp branch, switches it to the PR with `gh pr checkout` (or
 // a plain git fetch of the PR head when the local branch name collides), runs
@@ -196,7 +196,7 @@ func coRemoveLeftoverDir(projectPath, path string) {
 	if err := removeWorktree(projectPath, path); err != nil {
 		log.Printf("[checkout_pr bg] remove_worktree failed: %v", err)
 	}
-	// Rust force-removes whatever is left. Never the project itself.
+	// Force-remove whatever is left. Never the project itself.
 	if platform.Exists(path) && !samePath(path, projectPath) {
 		_ = os.RemoveAll(path)
 	}

@@ -7,7 +7,7 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Dispatch arms of the "Plane Work Items" group in jean-core/src/http_server/dispatch.rs.
+// Plane work item commands.
 
 func init() {
 	core.CommandRequired("list_plane_projects", []string{"project_id"}, func(ctx context.Context, rt *core.Runtime, a projectArgs) ([]Project, error) {

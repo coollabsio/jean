@@ -1,19 +1,21 @@
 import { test, expect } from '../fixtures/backend-mock'
 
 test.describe('App loads', () => {
-  test('shows sidebar with project name', async ({ mockPage }) => {
-    await expect(mockPage.getByText('Test Project')).toBeVisible({
-      timeout: 5000,
-    })
-  })
-
-  test('shows dashboard empty state', async ({ mockPage }) => {
+  test('shows the active project', async ({ mockPage }) => {
     await expect(
-      mockPage.getByText('Your imagination is the only limit')
-    ).toBeVisible({ timeout: 5000 })
+      mockPage.getByRole('heading', { name: 'Test Project' })
+    ).toBeVisible()
   })
 
-  test('shows connected status', async ({ mockPage }) => {
-    await expect(mockPage.getByText('Connected')).toBeVisible({ timeout: 5000 })
+  test('opens the project canvas with its worktrees', async ({ mockPage }) => {
+    await expect(
+      mockPage.getByRole('tablist', { name: 'Worktree filters' })
+    ).toBeVisible()
+    await expect(
+      mockPage.getByRole('button', { name: 'Open fuzzy-tiger' })
+    ).toBeVisible()
+    await expect(
+      mockPage.getByRole('button', { name: 'Open calm-dolphin' })
+    ).toBeVisible()
   })
 })

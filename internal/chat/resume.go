@@ -13,8 +13,7 @@ import (
 )
 
 // Resuming runs whose detached process (or provider turn) outlived Jean.
-// Rust: commands.rs resume_session, check_resumable_sessions,
-// resume_recovered_runs. The per-backend tails are behind backend.Resumer.
+// The per-backend tails are behind backend.Resumer.
 
 // ResumeSessionResponse is resume_session's result.
 type ResumeSessionResponse struct {
@@ -47,7 +46,7 @@ func acquireResumeGuard(sessionID string) (release func(), ok bool) {
 	}, true
 }
 
-// resumeBackend is the backend that re-attaches a run, in Rust's order:
+// resumeBackend is the backend that re-attaches a run, checked in this order:
 // OpenCode 2.x turns, Codex threads, the detached-host backends, else the
 // Claude PID path.
 func resumeBackend(run *model.RunEntry) model.Backend {

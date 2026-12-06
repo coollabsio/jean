@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-// TestTOMLEditsMatchRustToml_edit compares the Codex/Grok config edits with
-// goldens recorded from Rust toml_edit, now plain fixtures.
-func TestTOMLEditsMatchRustTomlEdit(t *testing.T) {
+// The Codex/Grok config edits must match the golden fixtures in testdata/toml,
+// recorded from toml_edit, the TOML library earlier Jean versions used.
+func TestTOMLEditsMatchGolden(t *testing.T) {
 	entry := mcpEntry{command: "/usr/bin/agent-browser", screenshotDir: `C:\Users\me\com.jean.desktop\browser-screenshots`}
 	inputs, _ := filepath.Glob("testdata/toml/*.toml")
 	if len(inputs) == 0 {
@@ -30,7 +30,7 @@ func TestTOMLEditsMatchRustTomlEdit(t *testing.T) {
 				// A .go.out file records a deliberate deviation from toml_edit.
 				want, err := os.ReadFile(filepath.Join("testdata", "toml", name+"."+kind+".go.out"))
 				if err != nil {
-					want, err = os.ReadFile(filepath.Join("testdata", "toml", name+"."+kind+".rust.out"))
+					want, err = os.ReadFile(filepath.Join("testdata", "toml", name+"."+kind+".golden"))
 				}
 				if err != nil {
 					t.Fatal(err)
@@ -38,7 +38,7 @@ func TestTOMLEditsMatchRustTomlEdit(t *testing.T) {
 				got := run()
 				if strings.HasPrefix(string(want), "PANIC") || strings.HasPrefix(string(want), "ERROR") {
 					if !strings.HasPrefix(got, "ERROR") {
-						t.Fatalf("Rust failed (%q), Go wrote:\n%s", want, got)
+						t.Fatalf("want failure (%q), Go wrote:\n%s", want, got)
 					}
 					return
 				}

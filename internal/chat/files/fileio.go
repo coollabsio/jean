@@ -16,14 +16,14 @@ import (
 // maxPreviewSize caps read_file_content, read_file_base64 and write_file_content.
 const maxPreviewSize = 10 * 1024 * 1024
 
-// FileBase64Content is a binary file for UI preview (Rust FileBase64Content).
+// FileBase64Content is a binary file for UI preview.
 type FileBase64Content struct {
 	Data     string `json:"data"`
 	MimeType string `json:"mimeType"`
 }
 
 // readPreview reads a file for read_file_content/read_file_base64. These
-// commands take any path, as in Rust: see the security findings in the port report.
+// commands take any path.
 func readPreview(path string) ([]byte, error) {
 	if !platform.Exists(path) {
 		return nil, fmt.Errorf("File not found: %s", path)
@@ -83,7 +83,7 @@ var mimeByExt = map[string]string{
 }
 
 func mimeTypeFromPath(path string) string {
-	if mime, ok := mimeByExt[strings.ToLower(rustExtension(path))]; ok {
+	if mime, ok := mimeByExt[strings.ToLower(pathExtension(path))]; ok {
 		return mime
 	}
 	return "application/octet-stream"
@@ -94,8 +94,8 @@ type writeFileArgs struct {
 	Content string `json:"content"`
 }
 
-// writeFileContentCmd is std::fs::write: create or truncate, follow symlinks,
-// no parent creation. Any path is accepted, as in Rust.
+// writeFileContentCmd writes the file: create or truncate, follow symlinks,
+// no parent creation. Any path is accepted.
 func writeFileContentCmd(_ context.Context, _ *core.Runtime, a writeFileArgs) (any, error) {
 	if len(a.Content) > maxPreviewSize {
 		return nil, fmt.Errorf("Content too large: %d bytes (max %d bytes)", len(a.Content), maxPreviewSize)
@@ -106,8 +106,8 @@ func writeFileContentCmd(_ context.Context, _ *core.Runtime, a writeFileArgs) (a
 	return nil, nil
 }
 
-// readPlanFileCmd reads a Claude plan. Like Rust it only checks that the raw
-// path contains "/.claude/plans/" and ends in ".md".
+// readPlanFileCmd reads a Claude plan. It only checks that the raw path
+// contains "/.claude/plans/" and ends in ".md".
 func readPlanFileCmd(_ context.Context, _ *core.Runtime, a pathArgs) (string, error) {
 	if !strings.Contains(a.Path, "/.claude/plans/") && !strings.Contains(a.Path, `\.claude\plans\`) {
 		return "", errors.New("Invalid path: must be within ~/.claude/plans/ directory")

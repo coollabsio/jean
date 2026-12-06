@@ -25,7 +25,7 @@ import (
 const hostSupported = true
 
 // spawnHost starts the detached PI RPC host for one run and waits for its
-// socket. Rust: spawn_pi_rpc_host.
+// socket.
 func spawnHost(appDataDir, sessionID, runID, outputFile, workingDir, cliPath string, piArgs []string) (int, string, error) {
 	socketPath := socketPath(appDataDir, sessionID, runID)
 	if err := os.MkdirAll(filepath.Dir(socketPath), 0o755); err != nil {
@@ -110,7 +110,7 @@ func parseHostArgs(args []string) (hostArgs, error) {
 // `pi --mode rpc`, keeps its stdin open after Jean quits, appends PI's stdout
 // JSONL to the run log, and forwards socket lines (prompt, steer, abort) to
 // PI's stdin. It stops PI at the end of the run and writes the synthetic
-// result marker the tailer waits for. Rust: run_pi_rpc_host_from_args.
+// result marker the tailer waits for.
 func runHost(args []string) error {
 	h, err := parseHostArgs(args)
 	if err != nil {
@@ -277,7 +277,7 @@ func (l *lockedWriter) writeLine(line string) error {
 }
 
 // abortHost asks the run's host to abort PI's turn before the registry kills
-// it. Rust: registry::try_abort_pi_rpc_host.
+// it.
 func abortHost(appDataDir, sessionID, runID string) {
 	line := rpcCommand("abort", nil, "abort-"+runID)
 	if err := backend.SendHostLine(socketPath(appDataDir, sessionID, runID), line, hostLabel); err != nil {

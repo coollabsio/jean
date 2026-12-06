@@ -40,7 +40,7 @@ func resolveModelVerbosity(rt *core.Runtime) string {
 	return normalizeModelVerbosity(prefs.DefaultCodexModelVerbosity)
 }
 
-// orBuild is execution_mode.unwrap_or("build").
+// orBuild is mode, or "build" when mode is "".
 func orBuild(mode string) string {
 	if mode == "" {
 		return "build"
@@ -50,8 +50,8 @@ func orBuild(mode string) string {
 
 // resolveInheritedModelFromCatalog checks an inherited default against the
 // account's model/list catalog: the preferred model when listed, else the
-// catalog default, else its first visible model, else preferred. nil is
-// None.
+// catalog default, else its first visible model, else preferred. nil means
+// no model.
 func resolveInheritedModelFromCatalog(preferred *string, request func(method string, params any) (any, error)) (*string, error) {
 	preferredBase := ""
 	if preferred != nil {
@@ -108,7 +108,7 @@ func resolveInheritedModelFromCatalog(preferred *string, request func(method str
 
 // resolveInheritedModel is the DefaultModelResolver capability. The catalog
 // belongs to the CLI's current account, so custom-provider model ids are
-// never checked against it. Rust: resolve_inherited_model.
+// never checked against it.
 func resolveInheritedModel(_ context.Context, rt *core.Runtime, preferred, customProvider *string) *string {
 	if customProvider != nil && strings.TrimSpace(*customProvider) != "" {
 		return preferred
@@ -127,8 +127,7 @@ func resolveInheritedModel(_ context.Context, rt *core.Runtime, preferred, custo
 }
 
 // applyProviderToConfig adds a Jean-managed Codex provider profile to a
-// thread's config overrides (never to ~/.codex/config.toml). Rust:
-// apply_codex_provider_to_config.
+// thread's config overrides (never to ~/.codex/config.toml).
 func applyProviderToConfig(config map[string]any, provider *preferences.CodexProviderProfile) {
 	providerID := strings.TrimSpace(provider.ProviderID)
 	if providerID == "" {
@@ -164,8 +163,8 @@ func granularApprovalPolicy() map[string]any {
 }
 
 // buildThreadStartParams is the thread/start (and thread/resume override)
-// params. "" is None for model, executionMode, developerInstructions and
-// modelVerbosity. Rust: build_thread_start_params.
+// params. "" means unset for model, executionMode, developerInstructions and
+// modelVerbosity.
 func buildThreadStartParams(workingDir, model, executionMode string, searchEnabled bool, developerInstructions, modelVerbosity string, provider *preferences.CodexProviderProfile) map[string]any {
 	params := map[string]any{
 		"cwd":                    workingDir,
@@ -255,8 +254,8 @@ func buildCollaborationModeParams(executionMode, model, reasoningEffort string) 
 	}
 }
 
-// buildTurnStartParams is the turn/start params. "" is None for
-// executionMode, reasoningEffort and model. Rust: build_turn_start_params.
+// buildTurnStartParams is the turn/start params. "" means unset for
+// executionMode, reasoningEffort and model.
 func buildTurnStartParams(threadID, prompt, workingDir, executionMode, reasoningEffort string, addDirs, gitWritableRoots []string, model string) map[string]any {
 	params := map[string]any{
 		"threadId": threadID,

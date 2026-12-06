@@ -20,8 +20,7 @@ import (
 
 // DeleteSessionData deletes a session's data directory and the pasted
 // images and texts only it references. Pasted files outside the app's
-// pasted-images and pasted-texts folders are never touched. Rust:
-// delete_session_data.
+// pasted-images and pasted-texts folders are never touched.
 func DeleteSessionData(rt *core.Runtime, sessionID string) error {
 	if err := CheckSessionID(sessionID); err != nil {
 		return err
@@ -145,9 +144,9 @@ func sessionPastedPathsSafeToDelete(metadata *model.SessionMetadata, others []*m
 	return out
 }
 
-// rustExtension and rustStem split a file name like Rust's Path::extension
-// and Path::file_stem: a leading dot alone does not start an extension.
-func rustExtension(name string) (string, bool) {
+// pathExtension and pathStem split a file name at its last dot: a leading
+// dot alone does not start an extension.
+func pathExtension(name string) (string, bool) {
 	i := strings.LastIndexByte(name, '.')
 	if i <= 0 {
 		return "", false
@@ -155,7 +154,7 @@ func rustExtension(name string) (string, bool) {
 	return name[i+1:], true
 }
 
-func rustStem(name string) string {
+func pathStem(name string) string {
 	if i := strings.LastIndexByte(name, '.'); i > 0 {
 		return name[:i]
 	}
@@ -163,14 +162,13 @@ func rustStem(name string) string {
 }
 
 func isJSONFile(name string) bool {
-	ext, ok := rustExtension(name)
+	ext, ok := pathExtension(name)
 	return ok && ext == "json"
 }
 
 // FindSessionWorktreeID finds a session's worktree in the index files. New
 // sessions have no metadata until their first run, so callers that only have
-// a session ID (Jean MCP) use this as a fallback. Rust:
-// find_session_worktree_id.
+// a session ID (Jean MCP) use this as a fallback.
 func FindSessionWorktreeID(rt *core.Runtime, sessionID string) (*string, error) {
 	dir, err := IndexDir(rt)
 	if err != nil {
@@ -238,8 +236,7 @@ func referencedSessionIDs(rt *core.Runtime) (map[string]bool, error) {
 }
 
 // CleanupOrphanedSessionData deletes session data directories no index file
-// references and returns how many it deleted. Rust:
-// cleanup_orphaned_session_data.
+// references and returns how many it deleted.
 func CleanupOrphanedSessionData(rt *core.Runtime) (uint32, error) {
 	referenced, err := referencedSessionIDs(rt)
 	if err != nil {
@@ -264,8 +261,7 @@ func CleanupOrphanedSessionData(rt *core.Runtime) (uint32, error) {
 }
 
 // CleanupOrphanedSessionIndexes deletes index files that belong to no known
-// worktree and are no preserved base index of a known project. Rust:
-// cleanup_orphaned_session_indexes.
+// worktree and are no preserved base index of a known project.
 func CleanupOrphanedSessionIndexes(rt *core.Runtime) (uint32, error) {
 	dir, err := IndexDir(rt)
 	if err != nil {
@@ -299,7 +295,7 @@ func cleanupOrphanedSessionIndexesInDir(indexDir string, validStems map[string]b
 		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() || !isJSONFile(e.Name()) {
 			continue
 		}
-		stem := rustStem(e.Name())
+		stem := pathStem(e.Name())
 		if !utf8.ValidString(stem) || validStems[stem] {
 			continue
 		}
@@ -313,7 +309,7 @@ func cleanupOrphanedSessionIndexesInDir(indexDir string, validStems map[string]b
 }
 
 // CleanupCombinedContextFiles deletes a session's combined-context files.
-// Best effort: failures are logged. Rust: cleanup_combined_context_files.
+// Best effort: failures are logged.
 func CleanupCombinedContextFiles(rt *core.Runtime, sessionID string) {
 	if CheckSessionID(sessionID) != nil {
 		return
@@ -331,8 +327,7 @@ func CleanupCombinedContextFiles(rt *core.Runtime, sessionID string) {
 
 // CleanupOrphanedCombinedContexts deletes combined-context files
 // ({id}-combined.md, {id}-codex-combined.md) whose session no index file
-// references, and returns how many it deleted. Rust:
-// cleanup_orphaned_combined_contexts.
+// references, and returns how many it deleted.
 func CleanupOrphanedCombinedContexts(rt *core.Runtime) (uint32, error) {
 	referenced, err := referencedSessionIDs(rt)
 	if err != nil {
@@ -367,7 +362,7 @@ func CleanupOrphanedCombinedContexts(rt *core.Runtime) (uint32, error) {
 }
 
 // LoadSavedContextsMetadata reads session-context-metadata.json; a missing
-// or corrupt file reads as empty. Rust: load_saved_contexts_metadata.
+// or corrupt file reads as empty.
 func LoadSavedContextsMetadata(rt *core.Runtime) model.SavedContextsMetadata {
 	var metadata model.SavedContextsMetadata
 	path, err := SavedContextsMetadataPath(rt)
@@ -385,7 +380,7 @@ func LoadSavedContextsMetadata(rt *core.Runtime) model.SavedContextsMetadata {
 }
 
 // SaveSavedContextsMetadata writes session-context-metadata.json atomically
-// under its lock. Rust: save_saved_contexts_metadata.
+// under its lock.
 func SaveSavedContextsMetadata(rt *core.Runtime, metadata *model.SavedContextsMetadata) error {
 	savedContextsMu.Lock()
 	defer savedContextsMu.Unlock()

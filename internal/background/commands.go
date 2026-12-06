@@ -10,10 +10,6 @@ import (
 	"github.com/coollabsio/jean/internal/server"
 )
 
-// Dispatch arms "Background Tasks" in jean-core/src/http_server/dispatch.rs,
-// with the per-connection handling of jean-core/src/http_server/websocket.rs,
-// and the bodies of jean-core/src/background_tasks/commands.rs.
-
 // manager is the process-wide task manager. Commands update its state at any
 // time; the loops run between the start and stop hooks.
 var manager = newManager(defaultTiming, defaultPollers)
@@ -22,8 +18,7 @@ func init() {
 	core.OnStart(func(rt *core.Runtime) { manager.start(rt) })
 	core.OnStop(func(*core.Runtime) { manager.stop() })
 	// Runs after the connection's queued ordered commands, so a pending
-	// active-worktree update cannot re-add the closed client (Rust
-	// websocket.rs awaits ordered_dispatch_tail before remove_client).
+	// active-worktree update cannot re-add the closed client.
 	server.OnClientDisconnect(func(c core.ClientID) { manager.RemoveClient(c) })
 
 	register("set_app_focus_state", setAppFocusState)
@@ -41,7 +36,7 @@ func init() {
 }
 
 // RefreshPRStatusAfterPush refreshes a worktree's PR status, conflict state
-// included, after a push (Rust refresh_pr_status_after_push). Returns at once.
+// included, after a push. Returns at once.
 func RefreshPRStatusAfterPush(rt *core.Runtime, worktreeID, worktreePath string, prNumber uint32, prURL string) {
 	manager.refreshPRStatusAfterPush(rt, worktreeID, worktreePath, prNumber, prURL)
 }
@@ -50,7 +45,7 @@ func RefreshPRStatusAfterPush(rt *core.Runtime, worktreeID, worktreePath string,
 type fields map[string]json.RawMessage
 
 // register adds a command returning null. Arguments are read with field and
-// optField, which give dispatch.rs's from_field/from_field_opt errors.
+// optField.
 func register(name string, fn func(context.Context, *core.Runtime, fields) error) {
 	core.Register(name, func(ctx context.Context, rt *core.Runtime, raw json.RawMessage) (any, error) {
 		var args fields
@@ -63,7 +58,7 @@ func register(name string, fn func(context.Context, *core.Runtime, fields) error
 	})
 }
 
-// field is from_field: "Missing field: <key>" when absent.
+// field reads a required argument: "Missing field: <key>" when absent.
 func field[T any](args fields, key string) (T, error) {
 	var v T
 	raw, ok := args[key]
@@ -79,7 +74,7 @@ func field[T any](args fields, key string) (T, error) {
 	return v, nil
 }
 
-// optField is from_field_opt: nil when absent or null.
+// optField reads an optional argument: nil when absent or null.
 func optField[T any](args fields, key string) (*T, error) {
 	raw, ok := args[key]
 	if !ok || string(raw) == "null" {
@@ -143,7 +138,8 @@ func setActiveWorktreeForPolling(ctx context.Context, rt *core.Runtime, args fie
 	return nil
 }
 
-// allWorktreeInfo is Rust AllWorktreeInfo (camelCase, every field required).
+// allWorktreeInfo is one entry of set_all_worktrees_for_polling (camelCase,
+// every field required).
 type allWorktreeInfo struct {
 	WorktreeID   string `json:"worktreeId"`
 	WorktreePath string `json:"worktreePath"`
@@ -158,7 +154,8 @@ func (w *allWorktreeInfo) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, (*plain)(w))
 }
 
-// prWorktreeInfo is Rust PrWorktreeInfo (camelCase, every field required).
+// prWorktreeInfo is one entry of set_pr_worktrees_for_polling (camelCase,
+// every field required).
 type prWorktreeInfo struct {
 	WorktreeID   string `json:"worktreeId"`
 	WorktreePath string `json:"worktreePath"`
@@ -175,7 +172,7 @@ func (w *prWorktreeInfo) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, (*plain)(w))
 }
 
-// requireKeys gives serde's "missing field `x`" for an absent struct field.
+// requireKeys returns "missing field `x`" for an absent struct field.
 func requireKeys(data []byte, keys ...string) error {
 	var obj map[string]json.RawMessage
 	if err := json.Unmarshal(data, &obj); err != nil {
@@ -224,7 +221,7 @@ func setPRWorktreesForPolling(_ context.Context, rt *core.Runtime, args fields) 
 }
 
 // statusContext holds the persisted bits of a worktree that its git status
-// needs (Rust WorktreeStatusContext).
+// needs.
 type statusContext struct {
 	prPushRemote, prPushBranch, baseRemote *string
 }

@@ -20,8 +20,6 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// AI-Powered Commit Creation section of projects/commands.rs.
-
 func init() {
 	core.CommandRequired("create_commit_with_ai", []string{"worktree_path"}, createCommitWithAICmd)
 	projects.GenerateMergeCommitMessage = generateMergeCommitMessage
@@ -63,7 +61,7 @@ type CreateCommitResponse struct {
 	PushPermissionDenied bool   `json:"push_permission_denied"`
 }
 
-// replaceAll applies Rust's chained `.replace(from, to)` calls in order.
+// replaceAll applies each (from, to) replacement in order.
 func replaceAll(s string, pairs ...string) string {
 	for i := 0; i+1 < len(pairs); i += 2 {
 		s = strings.ReplaceAll(s, pairs[i], pairs[i+1])
@@ -78,9 +76,9 @@ func buildCommitPrompt(template, diffStat, status, diff, recentCommits string) s
 		"{recent_commits}", recentCommits, "{remote_info}", "")
 }
 
-// rustLines splits like Rust's str::lines: on "\n", dropping one trailing
-// empty line and a "\r" before each "\n".
-func rustLines(s string) []string {
+// splitLines splits on "\n", dropping one trailing empty line and a "\r"
+// before each "\n".
+func splitLines(s string) []string {
 	if s == "" {
 		return nil
 	}
@@ -92,7 +90,7 @@ func rustLines(s string) []string {
 }
 
 func commitMessageSubject(message string) string {
-	lines := rustLines(message)
+	lines := splitLines(message)
 	if len(lines) == 0 {
 		return ""
 	}
@@ -114,7 +112,7 @@ var conventionalCommitRE = regexp.MustCompile(`^[a-z][a-z0-9-]*(\([a-z0-9._-]+\)
 const errMetaCommit = "commit message is meta/generic instead of describing staged changes"
 
 // validateCommitMessage rejects subjects that are not specific Conventional
-// Commits. Rust: validate_commit_message.
+// Commits.
 func validateCommitMessage(message string) error {
 	subject := commitMessageSubject(message)
 	if subject == "" {
@@ -174,7 +172,7 @@ func buildCommitRetryPrompt(originalPrompt, reason string) string {
 // carry them.
 func stripCoAuthoredByTrailers(message string) string {
 	var kept []string
-	for _, line := range rustLines(message) {
+	for _, line := range splitLines(message) {
 		if !strings.HasPrefix(strings.ToLower(strings.TrimLeftFunc(line, unicode.IsSpace)), "co-authored-by:") {
 			kept = append(kept, line)
 		}
@@ -213,13 +211,13 @@ func resolveCommitMessageModel(b model.Backend, requested string, prefs preferen
 	return preferences.Default().SelectedCodexModel
 }
 
-// commitMessageRequest is one commit-message generation. "" means Rust's None.
+// commitMessageRequest is one commit-message generation. "" means unset.
 type commitMessageRequest struct {
 	prompt, model, customProfile, dir, worktreeID, magicBackend, effort string
 }
 
 // generateCommitMessage generates, validates and retries once; a message
-// still invalid after the retry is used anyway. Rust: generate_commit_message.
+// still invalid after the retry is used anyway.
 func generateCommitMessage(ctx context.Context, rt *core.Runtime, req commitMessageRequest) (string, error) {
 	first, err := generateCommitMessageOnce(ctx, rt, req, req.prompt)
 	if err != nil {
@@ -295,8 +293,8 @@ func hasUnpushedCommits(repo string) (bool, error) {
 	return count > 0, nil
 }
 
-// gitStdout returns stdout whatever the exit status, like the Rust helpers
-// that ignore it (get_git_status, get_staged_diff_stat, get_recent_commits).
+// gitStdout returns stdout whatever the exit status, for the status, diff
+// stat and recent-commit reads that ignore it.
 func gitStdout(repo, failure string, args ...string) (string, error) {
 	r, err := runGit(repo, args...)
 	if err != nil {
@@ -357,7 +355,7 @@ func truncateStagedDiff(raw string) string {
 	var result strings.Builder
 	included := 0
 	for _, chunk := range chunks {
-		lines := rustLines(chunk)
+		lines := splitLines(chunk)
 		hunkStart := len(lines)
 		for i, l := range lines {
 			if strings.HasPrefix(l, "@@") {
@@ -471,7 +469,7 @@ func pushToRemote(repo, remote string) error {
 // pushForCommit pushes after a commit. With a PR number (ignored for base
 // sessions) it runs the PR-aware git_push command (fork remotes,
 // --force-with-lease, fallback); otherwise `git push -u <remote> HEAD`.
-// It returns (fellBack, permissionDenied). Rust: push_for_commit.
+// It returns (fellBack, permissionDenied).
 func pushForCommit(ctx context.Context, rt *core.Runtime, repo, remote string, prNumber *uint32) (bool, bool, error) {
 	data, err := projects.LoadProjectsData(rt)
 	if err != nil {
@@ -497,8 +495,8 @@ func pushForCommit(ctx context.Context, rt *core.Runtime, repo, remote string, p
 	if effective == nil {
 		return false, false, pushToRemote(repo, remote)
 	}
-	// git::git_push_to_pr lives with git_push (projects-chatops). The
-	// command runs the same PR-aware push for the same effective PR number.
+	// The PR-aware push lives with git_push (internal/projects/chatops). The
+	// command runs it for the same effective PR number.
 	args, _ := json.Marshal(map[string]any{"worktreePath": repo, "prNumber": *effective})
 	raw, err := core.Dispatch(ctx, rt, "git_push", args)
 	if err != nil {
@@ -515,7 +513,7 @@ func pushForCommit(ctx context.Context, rt *core.Runtime, repo, remote string, p
 }
 
 // clearInvalidBasePRLink drops a PR link from a base session (a base branch
-// never has its own PR). Rust: clear_invalid_base_pr_link.
+// never has its own PR).
 func clearInvalidBasePRLink(wt *projects.Worktree) bool {
 	if wt.SessionType != projects.SessionBase {
 		return false
@@ -545,7 +543,7 @@ type commitArgs struct {
 }
 
 func createCommitWithAICmd(ctx context.Context, rt *core.Runtime, a commitArgs) (*CreateCommitResponse, error) {
-	// Like Rust, the commit finishes when the client goes away.
+	// The commit finishes even when the client goes away.
 	return createCommitWithAI(context.WithoutCancel(ctx), rt, a)
 }
 

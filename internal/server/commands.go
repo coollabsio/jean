@@ -12,9 +12,8 @@ import (
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
-// HTTP server control commands (dispatch.rs "HTTP Server control" groups and
-// regenerate_http_token in lib.rs). They serve the desktop app and the
-// headless server alike: both start the server with Start, which publishes it.
+// HTTP server control commands. They serve the desktop app and the headless
+// server alike: both start the server with Start, which publishes it.
 
 func init() {
 	core.CommandRequired("get_http_server_status", nil, func(context.Context, *core.Runtime, struct{}) (Status, error) {
@@ -29,7 +28,7 @@ func init() {
 		return ValidateBindHost(a.Host)
 	})
 	core.CommandRequired("regenerate_http_token", nil, func(ctx context.Context, rt *core.Runtime, _ struct{}) (string, error) {
-		// Like Rust, a running server keeps its token until it restarts.
+		// A running server keeps its token until it restarts.
 		token := generateToken()
 		prefs, err := preferences.Load(rt)
 		if err != nil {
@@ -45,7 +44,7 @@ func init() {
 
 // --- the process's web access server -----------------------------------------
 
-// Status is http_server::server::ServerStatus (snake_case fields).
+// Status is the web access server state (snake_case fields).
 type Status struct {
 	Running       bool    `json:"running"`
 	URL           *string `json:"url"`
@@ -81,7 +80,7 @@ func Current() *Server {
 	return current
 }
 
-// CurrentStatus is get_server_status: the running server, or running=false.
+// CurrentStatus backs get_http_server_status: the running server, or running=false.
 func CurrentStatus() Status {
 	s := Current()
 	if s == nil {
@@ -271,7 +270,7 @@ func bindHostOptionRank(host string) int {
 	return 3
 }
 
-// ListBindHostOptions is list_bind_host_options: localhost and all
+// ListBindHostOptions returns the bind host choices: localhost and all
 // interfaces, then each usable interface address (Tailscale first, then
 // private LAN, public IPv4, IPv6).
 func ListBindHostOptions() []BindHostOption {

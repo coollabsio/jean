@@ -56,7 +56,8 @@ func extractImageURLs(markdown string) []string {
 	return urls
 }
 
-// replaceSubmatches is regex replace_all with a closure over the capture groups.
+// replaceSubmatches replaces every match of re with fn's result for its
+// capture groups.
 func replaceSubmatches(re *regexp.Regexp, s string, fn func(groups []string) string) string {
 	var b strings.Builder
 	last := 0
@@ -201,7 +202,7 @@ func contextFile(rt *core.Runtime, projectName, identifier string) string {
 	return filepath.Join(github.ContextsDir(rt), fmt.Sprintf("%s-linear-%s.md", projectName, strings.ToLower(identifier)))
 }
 
-// LoadIssueContext mirrors load_linear_issue_context: it fetches the issue,
+// LoadIssueContext fetches the issue,
 // writes its context file and references it from the session.
 func LoadIssueContext(ctx context.Context, rt *core.Runtime, sessionID, projectID, issueID string) (LoadedIssueContext, error) {
 	cfg, err := getConfig(rt, projectID)
@@ -275,7 +276,7 @@ func loadedFiles(rt *core.Runtime, projectName string, keys []string) []loadedFi
 	return files
 }
 
-// lines splits like Rust's str::lines: on \n, dropping a trailing \r.
+// lines splits on \n, dropping a trailing \r.
 func lines(s string) []string {
 	if s == "" {
 		return nil
@@ -321,7 +322,8 @@ func urlFromMarkdown(content string) *string {
 	return nil
 }
 
-// ListLoadedIssueContexts mirrors list_loaded_linear_issue_contexts.
+// ListLoadedIssueContexts lists the Linear issue contexts loaded into a
+// session or its worktree.
 func ListLoadedIssueContexts(rt *core.Runtime, sessionID string, worktreeID *string, projectID string) ([]LoadedIssueContext, error) {
 	cfg, err := getConfig(rt, projectID)
 	if err != nil {
@@ -344,8 +346,8 @@ func ListLoadedIssueContexts(rt *core.Runtime, sessionID string, worktreeID *str
 	return contexts, nil
 }
 
-// GetIssueContextContents mirrors get_linear_issue_context_contents: the full
-// markdown of each loaded context, for prompts that cannot reach Linear.
+// GetIssueContextContents returns the full markdown of each loaded context,
+// for prompts that cannot reach Linear.
 func GetIssueContextContents(rt *core.Runtime, sessionID string, worktreeID *string, projectID string) ([]IssueContextContent, error) {
 	cfg, err := getConfig(rt, projectID)
 	if err != nil {
@@ -362,7 +364,7 @@ func GetIssueContextContents(rt *core.Runtime, sessionID string, worktreeID *str
 	return contents, nil
 }
 
-// RemoveIssueContext mirrors remove_linear_issue_context: it drops the
+// RemoveIssueContext drops the
 // session's reference and deletes the file once nothing references it.
 func RemoveIssueContext(rt *core.Runtime, sessionID, projectID, identifier string) error {
 	cfg, err := getConfig(rt, projectID)
@@ -383,25 +385,25 @@ func RemoveIssueContext(rt *core.Runtime, sessionID, projectID, identifier strin
 // Reference tracking (references.json "linear", key "{project}-{identifier}")
 // =============================================================================
 
-// AddReference mirrors add_linear_reference.
+// AddReference records that sessionID references the Linear issue.
 func AddReference(rt *core.Runtime, projectName, identifier, sessionID string) error {
 	return github.AddReference(rt, github.RefLinear, projectName+"-"+identifier, sessionID)
 }
 
-// RemoveReference mirrors remove_linear_reference. It reports whether the
+// RemoveReference drops the session's reference. It reports whether the
 // context just became orphaned.
 func RemoveReference(rt *core.Runtime, projectName, identifier, sessionID string) (bool, error) {
 	return github.RemoveReference(rt, github.RefLinear, projectName+"-"+identifier, sessionID)
 }
 
-// SessionRefs mirrors get_session_linear_refs: the Linear keys a session (or
-// worktree) references, sorted.
+// SessionRefs returns the Linear keys a session (or worktree) references,
+// sorted.
 func SessionRefs(rt *core.Runtime, sessionID string) ([]string, error) {
 	return github.SessionRefs(rt, github.RefLinear, sessionID)
 }
 
-// SessionIdentifiers mirrors get_session_linear_identifiers: the identifiers
-// ("ENG-123") a session references in one project.
+// SessionIdentifiers returns the identifiers ("ENG-123") a session references
+// in one project.
 func SessionIdentifiers(rt *core.Runtime, sessionID, projectName string) ([]string, error) {
 	keys, err := SessionRefs(rt, sessionID)
 	if err != nil {

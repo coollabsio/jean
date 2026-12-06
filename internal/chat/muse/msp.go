@@ -29,13 +29,12 @@ import (
 // The Muse Session Protocol (MSP) client. Jean drives `muse serve`: JSON-RPC
 // 2.0, one message per line on stdio. Messages are read into untyped JSON
 // (objects as map[string]any, numbers as json.Number) and read with the
-// lenient accessors below, as Rust reads serde_json::Value: a field of the
-// wrong type reads as missing instead of failing the line.
+// lenient accessors below: a field of the wrong type reads as missing
+// instead of failing the line.
 
 const clientName = "jean"
 
-// decodeLine parses one JSON value; ok is false for anything else
-// (serde_json::from_str::<Value>).
+// decodeLine parses one JSON value; ok is false for anything else.
 func decodeLine(line string) (any, bool) {
 	dec := json.NewDecoder(strings.NewReader(line))
 	dec.UseNumber()
@@ -49,7 +48,7 @@ func decodeLine(line string) (any, bool) {
 	return v, true
 }
 
-// get is Value::get: the field of an object, present even when null.
+// get is the field of an object, present even when null.
 func get(v any, key string) (any, bool) {
 	m, ok := v.(map[string]any)
 	if !ok {
@@ -59,14 +58,14 @@ func get(v any, key string) (any, bool) {
 	return field, ok
 }
 
-// getStr is get(key).and_then(Value::as_str).
+// getStr is get(key) when it is a string.
 func getStr(v any, key string) (string, bool) {
 	field, _ := get(v, key)
 	s, ok := field.(string)
 	return s, ok
 }
 
-// pointer is Value::pointer over object keys.
+// pointer follows object keys.
 func pointer(v any, keys ...string) (any, bool) {
 	for _, key := range keys {
 		var ok bool
@@ -82,7 +81,7 @@ func isObject(v any) bool {
 	return ok
 }
 
-// asU64 is Value::as_u64: non-negative integers only.
+// asU64 reads non-negative integers only.
 func asU64(v any) (uint64, bool) {
 	n, ok := v.(json.Number)
 	if !ok {
@@ -92,7 +91,7 @@ func asU64(v any) (uint64, bool) {
 	return u, err == nil
 }
 
-// asI64 is Value::as_i64.
+// asI64 reads an integer that fits int64.
 func asI64(v any) (int64, bool) {
 	n, ok := v.(json.Number)
 	if !ok {
@@ -102,7 +101,7 @@ func asI64(v any) (int64, bool) {
 	return i, err == nil
 }
 
-// compact is Value::to_string: compact JSON with sorted keys.
+// compact is v as compact JSON with sorted keys.
 func compact(v any) string {
 	value, err := model.NewValue(v)
 	if err != nil {
@@ -362,7 +361,7 @@ var serveJeanArgs = []string{
 	"--provider", "--model", "--disable-sandbox",
 }
 
-// jsonString is serde_json's encoding of a string value.
+// jsonString is s encoded as a JSON string.
 func jsonString(s string) string {
 	data, _ := model.MarshalCompact(s)
 	return string(data)

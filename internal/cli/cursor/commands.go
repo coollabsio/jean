@@ -26,21 +26,21 @@ const (
 	windowsInstaller = "irm 'https://cursor.com/install?win32=true' | iex"
 )
 
-// CLIStatus mirrors CursorCliStatus.
+// CLIStatus is the install status of the Cursor CLI.
 type CLIStatus struct {
 	Installed bool    `json:"installed"`
 	Version   *string `json:"version"`
 	Path      *string `json:"path"`
 }
 
-// AuthStatus mirrors CursorAuthStatus.
+// AuthStatus is the Cursor login state.
 type AuthStatus struct {
 	Authenticated bool    `json:"authenticated"`
 	Error         *string `json:"error"`
 	TimedOut      bool    `json:"timed_out"`
 }
 
-// PathDetection mirrors CursorPathDetection.
+// PathDetection describes a Cursor install found on PATH.
 type PathDetection struct {
 	Found          bool    `json:"found"`
 	Path           *string `json:"path"`
@@ -48,7 +48,7 @@ type PathDetection struct {
 	PackageManager *string `json:"package_manager"`
 }
 
-// ModelInfo mirrors CursorModelInfo.
+// ModelInfo is one Cursor model.
 type ModelInfo struct {
 	ID        string `json:"id"`
 	Label     string `json:"label"`
@@ -56,7 +56,7 @@ type ModelInfo struct {
 	IsCurrent bool   `json:"is_current"`
 }
 
-// InstallCommand mirrors CursorInstallCommand.
+// InstallCommand is the shell command that installs the Cursor CLI.
 type InstallCommand struct {
 	Command     string   `json:"command"`
 	Args        []string `json:"args"`
@@ -313,8 +313,9 @@ func detectInPath() PathDetection {
 	}
 }
 
-// rustDebugArgs formats args like Rust's {:?} of a &[&str].
-func rustDebugArgs(args []string) string {
+// debugArgs formats args as a quoted list for error messages, e.g.
+// ["--list-models"].
+func debugArgs(args []string) string {
 	quoted := make([]string, len(args))
 	for i, a := range args {
 		quoted[i] = strconv.Quote(a)
@@ -337,17 +338,17 @@ func listModels(rt *core.Runtime) ([]ModelInfo, error) {
 	for _, args := range [][]string{{"models"}, {"--list-models"}} {
 		out, err := run(platform.WSLAwareCommand(binary, "", args...))
 		if err != nil {
-			return nil, fmt.Errorf("Failed to run Cursor models command %s: %v", rustDebugArgs(args), err)
+			return nil, fmt.Errorf("Failed to run Cursor models command %s: %v", debugArgs(args), err)
 		}
 		if !out.success {
-			errs = append(errs, fmt.Sprintf("%s: %s", rustDebugArgs(args), strings.TrimSpace(out.stderr)))
+			errs = append(errs, fmt.Sprintf("%s: %s", debugArgs(args), strings.TrimSpace(out.stderr)))
 			continue
 		}
 		listed = true
 		if models := parseModelsOutput(out.stdout + "\n" + out.stderr); len(models) > 0 {
 			return models, nil
 		}
-		errs = append(errs, rustDebugArgs(args)+": no parseable models")
+		errs = append(errs, debugArgs(args)+": no parseable models")
 	}
 	if listed {
 		return []ModelInfo{{ID: "auto", Label: "Auto"}}, nil

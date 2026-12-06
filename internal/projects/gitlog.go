@@ -8,8 +8,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// Port of jean-core/src/projects/git_log.rs and its get_commit_history /
-// get_commit_diff commands.
+// Git log reads and the get_commit_history / get_commit_diff commands.
 
 func init() {
 	core.CommandRequired("get_commit_history", []string{"worktree_path"}, getCommitHistoryCmd)

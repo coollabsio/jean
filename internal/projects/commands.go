@@ -17,8 +17,7 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Dispatch arms of the "Projects" group in jean-core/src/http_server/dispatch.rs,
-// with the command bodies from jean-core/src/projects/commands.rs.
+// Project commands.
 
 func init() {
 	core.CommandRequired("list_projects", nil, listProjects)
@@ -46,8 +45,7 @@ func init() {
 	core.CommandRequired("list_worktree_files", []string{"worktree_path"}, listWorktreeFiles)
 }
 
-// nullable tells an absent argument (no change) from an explicit null (clear),
-// like field_nullable_option in dispatch.rs.
+// nullable tells an absent argument (no change) from an explicit null (clear).
 type nullable[T any] struct {
 	Set   bool
 	Value *T
@@ -918,7 +916,7 @@ func browseDirectory(_ context.Context, _ *core.Runtime, a browseDirectoryArgs) 
 		return nil, fmt.Errorf("Failed to read directory %s: %v", current, err)
 	}
 	defer dir.Close()
-	// Directory order, not sorted, so the 500 cap matches Rust's read_dir walk.
+	// Directory order, not sorted: the 500 cap keeps the first entries read.
 	listing, err := dir.ReadDir(-1)
 	if err != nil && !errors.Is(err, os.ErrPermission) {
 		return nil, fmt.Errorf("Failed to read directory entry: %v", err)
@@ -949,7 +947,8 @@ func browseDirectory(_ context.Context, _ *core.Runtime, a browseDirectoryArgs) 
 	return &BrowseDirectoryResult{CurrentPath: current, ParentPath: parent, Entries: entries}, nil
 }
 
-// canonicalize is Rust's fs::canonicalize: absolute, symlinks resolved, must exist.
+// canonicalize returns the absolute path with symlinks resolved; the path
+// must exist.
 func canonicalize(path string) (string, error) {
 	if path == "" {
 		return "", os.ErrNotExist
@@ -1025,7 +1024,7 @@ func walkWorktreeFiles(root string, maxFiles int) []WorktreeFile {
 			isDir := e.Type().IsDir()
 			ext := ""
 			if !isDir {
-				ext = rustExtension(e.Name())
+				ext = pathExtension(e.Name())
 			}
 			files = append(files, WorktreeFile{
 				RelativePath: strings.ReplaceAll(rel, "\\", "/"),
@@ -1046,9 +1045,9 @@ func walkWorktreeFiles(root string, maxFiles int) []WorktreeFile {
 	return files
 }
 
-// rustExtension matches Rust's Path::extension: the text after the last dot,
-// with none for names that start with their only dot (".env").
-func rustExtension(name string) string {
+// pathExtension returns the text after the last dot, with none for names that
+// start with their only dot (".env").
+func pathExtension(name string) string {
 	i := strings.LastIndexByte(name, '.')
 	if i <= 0 {
 		return ""
@@ -1102,23 +1101,23 @@ func attachDefaultAvatar(p *Project) {
 // the project (via "..", or a symlink).
 func detectProjectDefaultAvatarPath(projectPath string) string {
 	for _, candidate := range faviconCandidates {
-		path := rustJoin(projectPath, candidate)
+		path := joinPath(projectPath, candidate)
 		if platform.IsFile(path) && pathWithinProject(projectPath, path) {
 			return path
 		}
 	}
 	for _, sourceFile := range iconSourceFiles {
-		info, err := os.Stat(rustJoin(projectPath, sourceFile))
+		info, err := os.Stat(joinPath(projectPath, sourceFile))
 		if err != nil || !info.Mode().IsRegular() || info.Size() > maxIconSourceBytes {
 			continue
 		}
-		source, err := os.ReadFile(rustJoin(projectPath, sourceFile))
+		source, err := os.ReadFile(joinPath(projectPath, sourceFile))
 		if err != nil || !utf8.Valid(source) {
 			continue
 		}
 		for _, href := range extractIconHrefs(string(source)) {
 			clean := strings.TrimLeft(href, "/")
-			for _, candidate := range []string{rustJoin(rustJoin(projectPath, "public"), clean), rustJoin(projectPath, clean)} {
+			for _, candidate := range []string{joinPath(joinPath(projectPath, "public"), clean), joinPath(projectPath, clean)} {
 				if platform.IsFile(candidate) && pathWithinProject(projectPath, candidate) {
 					return candidate
 				}
@@ -1176,9 +1175,9 @@ func pathWithinProject(projectPath, candidate string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-// rustJoin joins like Rust's Path::join: no cleaning, so the returned path
-// reads as Rust's does.
-func rustJoin(base, rel string) string {
+// joinPath joins rel to base without cleaning the result; an absolute rel
+// replaces base.
+func joinPath(base, rel string) string {
 	if filepath.IsAbs(rel) {
 		return rel
 	}

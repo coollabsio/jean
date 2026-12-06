@@ -11,8 +11,6 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Port of jean-core/src/kimi_cli/config.rs.
-
 // CLIDirName is the directory under the app data dir that holds the
 // Jean-managed npm install of Kimi Code.
 const CLIDirName = "kimi-code-cli"
@@ -86,7 +84,7 @@ func findSystemBinary(rt *core.Runtime) (string, bool) {
 	return d.Path, d.Path != ""
 }
 
-// ResolveBinary resolves the Kimi Code binary (Rust resolve_cli_binary).
+// ResolveBinary resolves the Kimi Code binary.
 // kimi_cli_source "path" uses the system PATH binary; with no stored source a
 // system binary wins when present; otherwise the Jean-managed npm install.
 func ResolveBinary(rt *core.Runtime) string {
@@ -120,8 +118,8 @@ func BinaryExists(path string) bool {
 	return err == nil
 }
 
-// canonicalPath resolves symlinks like std::fs::canonicalize, or returns ""
-// when path does not exist.
+// canonicalPath returns the absolute path with symlinks resolved, or "" when
+// path does not exist.
 func canonicalPath(path string) string {
 	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil {

@@ -17,9 +17,8 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// send_chat_message: one chat turn from prompt to persisted reply. Rust:
-// commands.rs send_chat_message_checked and send_chat_message_inner. The
-// backend arms of Rust are behind backend.Lookup; everything around them
+// send_chat_message: one chat turn from prompt to persisted reply. The
+// backends are behind backend.Lookup; everything around them
 // (session state, run log, prompt assembly, persistence, events) is here.
 
 const sessionNotFoundUserError = "Session not found. Please refresh the page or create a new session."
@@ -319,8 +318,7 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 	}, result)
 }
 
-// runTurn runs the backend and turns a panic into the error Rust reported
-// for a crashed CLI thread.
+// runTurn runs the backend and turns a panic into errTurnPanicked.
 func runTurn(ctx context.Context, rt *core.Runtime, b model.Backend, turn *backend.TurnRequest) (result *backend.TurnResult, err error) {
 	impl, err := backend.Lookup(b)
 	if err != nil {
@@ -380,7 +378,7 @@ func failedTurn(rt *core.Runtime, writer *store.RunLogWriter, req *backend.SendR
 			if err := writer.Complete(core.NewUUID(), partial, nil); err != nil {
 				log.Printf("Failed to complete salvaged run: %v", err)
 			}
-			// The panic path of Rust only completes the run.
+			// After a panic the run is only completed.
 			if partial != nil && !panicked {
 				if err := mutateSession(rt, wid, sid, func(s *model.Session) {
 					setResumeID(s, b, *partial)
@@ -414,9 +412,8 @@ type turnOutcome struct {
 	userMessageID string
 }
 
-// finishTurn persists a finished turn (Rust: everything after the
-// UnifiedResponse arrived): run log status, resume id, completion state,
-// events.
+// finishTurn persists a finished turn: run log status, resume id,
+// completion state, events.
 func finishTurn(rt *core.Runtime, writer *store.RunLogWriter, req *backend.SendRequest, t turnOutcome, result *backend.TurnResult) (model.ChatMessage, *backend.SendError) {
 	sid, wid, runID := req.SessionID, req.WorktreeID, writer.RunID()
 
@@ -899,7 +896,7 @@ func startAutoNaming(rt *core.Runtime, req *backend.SendRequest, index *model.Wo
 }
 
 // mutateSession changes one session of the worktree index; a missing
-// session is left alone, as Rust's `if let Some(session)` does.
+// session is left alone.
 func mutateSession(rt *core.Runtime, wid, sid string, f func(*model.Session)) error {
 	return store.WithSessionsMut(rt, wid, func(w *model.WorktreeSessions) error {
 		if s := w.FindSession(sid); s != nil {
@@ -909,7 +906,7 @@ func mutateSession(rt *core.Runtime, wid, sid string, f func(*model.Session)) er
 	})
 }
 
-// loadPreferences is crate::load_preferences(app).await.ok().
+// loadPreferences loads the preferences, nil on error.
 func loadPreferences(rt *core.Runtime) *preferences.AppPreferences {
 	prefs, err := preferences.Load(rt)
 	if err != nil {
@@ -924,7 +921,7 @@ func emit(rt *core.Runtime, event string, payload any) {
 	}
 }
 
-// debugOpt renders an optional string like Rust's {:?}.
+// debugOpt renders an optional string for logs: None or Some("...").
 func debugOpt(s *string) string {
 	if s == nil {
 		return "None"
@@ -932,7 +929,7 @@ func debugOpt(s *string) string {
 	return "Some(" + strconv.Quote(*s) + ")"
 }
 
-// Event payloads. Fields are in key order: serde_json's json! sorts keys.
+// Event payloads. Fields are in key order, so the JSON keys come out sorted.
 
 type sendingEvent struct {
 	ExecutionMode *string `json:"execution_mode"`

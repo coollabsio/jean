@@ -22,9 +22,6 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Port of jean-core/src/kimi_cli/commands.rs and the Kimi arms of
-// dispatch_command in jean-core/src/http_server/dispatch.rs.
-
 const (
 	authTimeout = 5 * time.Second
 	packageName = "@moonshot-ai/kimi-code"
@@ -170,7 +167,7 @@ func parseVersion(stdout []byte) (string, bool) {
 	return "", false
 }
 
-// semverParts mirrors Rust semver_parts: the numeric parts before any
+// semverParts returns the numeric parts before any
 // pre-release or build suffix, 0 for a part that is not a number.
 func semverParts(version string) []uint64 {
 	core, _, _ := strings.Cut(version, "-")
@@ -186,14 +183,14 @@ func semverParts(version string) []uint64 {
 	return parts
 }
 
-// cmdOutput mirrors std::process::Output: a non-zero exit is not an error.
+// cmdOutput is a finished process's output: a non-zero exit is not an error.
 type cmdOutput struct {
 	Stdout, Stderr []byte
 	Success        bool
 }
 
-// runOutput runs cmd like Rust's Command::output(). The error is set only
-// when the process could not be started or waited for.
+// runOutput runs cmd and captures its output. The error is set only when the
+// process could not be started or waited for.
 func runOutput(cmd *exec.Cmd) (cmdOutput, error) {
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -220,8 +217,8 @@ func decodeJSON(data []byte) (any, error) {
 	return v, nil
 }
 
-// compactJSON serializes v like serde_json::to_string on a Value: compact,
-// object keys sorted, no HTML escaping.
+// compactJSON serializes v compactly, with object keys sorted and no HTML
+// escaping.
 func compactJSON(v any) json.RawMessage {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -241,8 +238,8 @@ func lookup(v any, key string) (any, bool) {
 	return val, ok
 }
 
-// firstString mirrors `get(a).or_else(|| get(b)).and_then(as_str)`: the
-// first key that is present decides, whatever its type.
+// firstString returns the string at the first key that is present. That key
+// decides, whatever its type.
 func firstString(v any, keys ...string) (string, bool) {
 	for _, key := range keys {
 		if val, ok := lookup(v, key); ok {
@@ -453,8 +450,7 @@ func listModels(rt *core.Runtime) ([]modelInfo, error) {
 	return parseModels(value), nil
 }
 
-// fetchRegistry reads the npm registry document. timeout 0 means none, as
-// in Rust's reqwest::get.
+// fetchRegistry reads the npm registry document. timeout 0 means none.
 func fetchRegistry(ctx context.Context, timeout time.Duration) (map[string]any, error) {
 	client := &http.Client{Timeout: timeout}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, npmRegistryURL, nil)

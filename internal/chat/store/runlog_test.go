@@ -40,7 +40,7 @@ func sampleAssistantMessage() model.ChatMessage {
 
 func lines(s ...string) []string { return s }
 
-// jsonLine encodes a test value like serde_json::json!(..).to_string().
+// jsonLine encodes a test value as compact JSON with sorted keys.
 func jsonLine(v any) string { return compactLine(v) }
 
 type obj = map[string]any

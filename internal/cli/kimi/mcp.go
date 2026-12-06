@@ -9,7 +9,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/mcp"
 )
 
-// Port of jean-core/src/kimi_cli/mcp.rs: Kimi Code MCP discovery reads the
+// Kimi Code MCP discovery reads the
 // project .kimi-code/mcp.json before the user ~/.kimi-code/mcp.json; the
 // first definition of a name wins.
 

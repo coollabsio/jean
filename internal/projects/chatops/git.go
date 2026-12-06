@@ -22,9 +22,8 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Ports of the jean-core/src/projects/git.rs functions the worktree
-// lifecycle commands share. git runs through platform.WSLAwareCommand like
-// Rust's wsl_aware_command.
+// Git helpers the worktree lifecycle commands share. git runs through
+// platform.WSLAwareCommand.
 
 // gitRun is the outcome of a git process that started.
 type gitRun struct {
@@ -52,7 +51,7 @@ func runCmd(cmd *exec.Cmd) (gitRun, error) {
 	return gitRun{stdout: platform.Lossy(stdout.Bytes()), stderr: platform.Lossy(stderr.Bytes()), ok: err == nil}, nil
 }
 
-// ghCommand is git.rs gh_command: the resolved gh binary run in dir.
+// ghCommand runs the resolved gh binary in dir.
 func ghCommand(gh, dir string, args ...string) *exec.Cmd {
 	return platform.ResolvedCLICommand(gh, dir, args...)
 }
@@ -163,7 +162,7 @@ func gitFetch(repoPath, branch, remote string) error {
 }
 
 // setUpstreamTracking points localBranch at origin/<remoteBranch>. Config
-// failures are logged, not returned, as in Rust.
+// failures are logged, not returned.
 func setUpstreamTracking(repoPath, localBranch, remoteBranch string) error {
 	_, _ = runGit(repoPath, "config", "branch."+localBranch+".remote", "origin")
 	r, err := runGit(repoPath, "config", "branch."+localBranch+".merge", "refs/heads/"+remoteBranch)
@@ -221,7 +220,7 @@ func tryRemoveEphemeralRemote(repoPath, remote string) {
 }
 
 // =============================================================================
-// Forge remotes (git.rs get_github_remotes)
+// Forge remotes
 // =============================================================================
 
 // getGitHubRemotes lists remotes whose URL is a GitHub or GitLab repository,
@@ -337,7 +336,7 @@ func createWorktree(repoPath, worktreePath, newBranch, baseBranch string) error 
 }
 
 // existingBranchCheckout is how to check out an existing branch into a new
-// worktree (git.rs ExistingBranchCheckout). Remote == "" is the Local
+// worktree. Remote == "" is the Local
 // variant: `git worktree add <path> <LocalBranch>`. Otherwise it is
 // TrackRemote: `git worktree add --track -b <LocalBranch> <path> <Remote>/<RemoteBranch>`.
 type existingBranchCheckout struct {
@@ -572,7 +571,7 @@ func cleanupStaleBranch(repoPath, branch string) {
 }
 
 // =============================================================================
-// jean.json (git.rs resolve_jean_config and the setup/teardown scripts)
+// jean.json and the setup/teardown scripts
 // =============================================================================
 
 type jeanConfigCandidate struct {

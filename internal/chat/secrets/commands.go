@@ -7,8 +7,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// The dispatch arms of jean-core/src/http_server/dispatch.rs for secrets.
-// save, delete and forget broadcast cache:invalidate ["secret-request"];
+// The secrets commands. save, delete and forget broadcast cache:invalidate ["secret-request"];
 // no event ever carries a value or a path.
 
 type requestArgs struct {

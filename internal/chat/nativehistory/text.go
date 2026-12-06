@@ -15,10 +15,10 @@ import (
 	"unicode/utf8"
 )
 
-// ---- JSON, read like serde_json::Value: a missing key, a wrong type, or a
-// non-object all read as absent.
+// ---- JSON: a missing key, a wrong type, or a non-object all read as
+// absent.
 
-// decodeJSON is serde_json::from_str::<Value>: numbers stay exact and
+// decodeJSON decodes one JSON value: numbers stay exact and
 // trailing data is an error.
 func decodeJSON(data string) (any, error) {
 	dec := json.NewDecoder(strings.NewReader(data))
@@ -38,7 +38,7 @@ func parseJSON(line string) (any, bool) {
 	return v, err == nil
 }
 
-// readJSONFile is serde_json::from_str(&fs::read_to_string(path)?).
+// readJSONFile reads a UTF-8 file and decodes it as one JSON value.
 func readJSONFile(path string) (any, bool) {
 	data, ok := readUTF8(path)
 	if !ok {
@@ -47,7 +47,7 @@ func readJSONFile(path string) (any, bool) {
 	return parseJSON(data)
 }
 
-// field is Value::get: present (JSON null included) only on an object.
+// field reads key: present (JSON null included) only on an object.
 func field(v any, key string) (any, bool) {
 	obj, ok := v.(map[string]any)
 	if !ok {
@@ -100,7 +100,7 @@ func isTrue(v any, key string) bool {
 	return ok && b
 }
 
-// u64Value is Value::as_u64: a non-negative integer that fits in 64 bits.
+// u64Value reads a non-negative integer that fits in 64 bits.
 func u64Value(v any) (uint64, bool) {
 	n, ok := v.(json.Number)
 	if !ok {
@@ -112,7 +112,7 @@ func u64Value(v any) (uint64, bool) {
 
 // ---- Files
 
-// readUTF8 is fs::read_to_string: it fails on invalid UTF-8.
+// readUTF8 reads a file as text: it fails on invalid UTF-8.
 func readUTF8(path string) (string, bool) {
 	data, err := os.ReadFile(path)
 	if err != nil || !utf8.Valid(data) {
@@ -137,7 +137,7 @@ func readLines(path string, max int) ([]string, bool) {
 	return lines, true
 }
 
-// lineReader is BufRead::lines without a length limit: it stops at the end
+// lineReader reads lines without a length limit: it stops at the end
 // of the file, a read error, or a line that is not UTF-8.
 type lineReader struct{ r *bufio.Reader }
 
@@ -151,8 +151,8 @@ func (l lineReader) next() (string, bool) {
 	return string(bytes.TrimSuffix(bytes.TrimSuffix(line, []byte("\n")), []byte("\r"))), true
 }
 
-// splitExt splits a file name as Rust's Path::file_stem and
-// Path::extension do: a leading dot starts no extension.
+// splitExt splits a file name into stem and extension: a leading dot starts
+// no extension.
 func splitExt(name string) (stem, ext string, ok bool) {
 	i := strings.LastIndexByte(name, '.')
 	if name == ".." || i <= 0 {
@@ -161,7 +161,7 @@ func splitExt(name string) (stem, ext string, ok bool) {
 	return name[:i], name[i+1:], true
 }
 
-// homeDir is dirs::home_dir.
+// homeDir is the user's home directory.
 func homeDir() (string, bool) {
 	home, err := os.UserHomeDir()
 	return home, err == nil && home != ""
@@ -178,10 +178,10 @@ type worktree struct {
 
 func newWorktree(path string) worktree { return worktree{path: path, key: pathKey(path)} }
 
-// matches is Rust's same_path(cwd, worktree).
+// matches reports whether cwd is the worktree's path.
 func (w worktree) matches(cwd string) bool { return pathKey(cwd) == w.key }
 
-// pathKey compares like Rust's same_path: the canonical path when it exists,
+// pathKey is the key paths compare by: the canonical path when it exists,
 // else the path as given, equal when their components are (so a trailing
 // slash, a doubled separator, or an inner "." do not count, but ".." does).
 func pathKey(path string) string {
@@ -198,7 +198,7 @@ func pathKey(path string) string {
 	parts := strings.FieldsFunc(rest, func(r rune) bool { return r < utf8.RuneSelf && os.IsPathSeparator(byte(r)) })
 	kept := parts[:0]
 	for i, part := range parts {
-		// Rust keeps "." only as the first component of a relative path.
+		// Keep "." only as the first component of a relative path.
 		if part != "." || (i == 0 && !rooted) {
 			kept = append(kept, part)
 		}
@@ -255,8 +255,7 @@ func titleFromContent(content any, trim func(string) (string, bool)) (string, bo
 }
 
 // titleFromItems returns the first item of itemType whose text trim accepts.
-// An item of that type without a text string ends the search, as the `?` in
-// the Rust loops did.
+// An item of that type without a text string ends the search.
 func titleFromItems(items []any, itemType string, trim func(string) (string, bool)) (string, bool) {
 	for _, item := range items {
 		if !isStr(item, "type", itemType) {
@@ -310,8 +309,7 @@ func stripWrappingTag(text, tag string) string {
 	return strings.TrimSpace(trimmed)
 }
 
-// truncateBytes keeps at most n bytes, cut back to a character boundary
-// (Rust's &s[..n] panics there instead).
+// truncateBytes keeps at most n bytes, cut back to a character boundary.
 func truncateBytes(s string, n int) string {
 	if len(s) <= n {
 		return s

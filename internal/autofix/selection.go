@@ -10,7 +10,7 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Pure selection rules from scheduler.rs: which issues to start, which
+// Pure selection rules: which issues to start, which
 // worktrees stop counting, and what the preview says about each issue.
 
 type labelSet map[string]bool
@@ -256,9 +256,9 @@ func normalizeClaudeProvider(backend string, provider *string) *string {
 func defaultModelForBackend(backend string) string {
 	switch backend {
 	case "codex":
-		return "gpt-6.2-sol" // Rust default_codex_model
+		return "gpt-6.2-sol" // the preferences default Codex model
 	case "opencode":
-		return "opencode/gpt-6.1-sol" // Rust default_opencode_model
+		return "opencode/gpt-6.1-sol" // the preferences default OpenCode model
 	case "cursor":
 		return "cursor/auto"
 	case "pi":
@@ -312,8 +312,7 @@ func investigationStopAction(s *model.Session, activelyRunning bool) stopAction 
 	return stopNone
 }
 
-// investigationPrompt is jean_mcp_core::build_investigation_prompt for an
-// issue worktree: the investigate_issue magic prompt for "#<n>".
+// investigationPrompt is the investigation prompt for an issue worktree: the investigate_issue magic prompt for "#<n>".
 func investigationPrompt(investigateIssue *string, defaultPrompt string, issueNumber *uint32) string {
 	refs := "the loaded issue"
 	if issueNumber != nil {

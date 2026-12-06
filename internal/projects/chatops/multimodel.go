@@ -11,7 +11,7 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// start_prompt_on_models (multi_model_prompt.rs): one prompt, one new
+// start_prompt_on_models: one prompt, one new
 // worktree per backend/model. The worktrees are created up front so every
 // client shows them at once; projects.SendPromptToNewWorktree (installed by
 // the chat queue) then waits for each one, prepares its session and queues
@@ -54,8 +54,8 @@ func cwStartPromptOnModelsCmd(_ context.Context, rt *core.Runtime, a cwPromptOnM
 	return projects.PromptOnModelsResult{WorktreeIDs: ids}, nil
 }
 
-// cwParsePromptTargets decodes the targets like serde: backend and model
-// are required in every target.
+// cwParsePromptTargets decodes the targets: backend and model are required
+// in every target.
 func cwParsePromptTargets(raw json.RawMessage) ([]projects.PromptModelTarget, error) {
 	var fields []map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err != nil {

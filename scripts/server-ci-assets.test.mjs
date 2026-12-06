@@ -34,12 +34,12 @@ test('server release workflow builds Go binaries and publishes docker image', ()
   assert.match(workflow, /ghcr\.io/)
 })
 
-test('server archives use the names install-jean-server.sh downloads, with dist/', () => {
+test('server archives use the names install-jean-server.sh downloads', () => {
   const workflow = read('.github/workflows/server-release.yml')
   const installer = read('scripts/install-jean-server.sh')
 
   // The installer downloads jean-server-linux-<arch>-<version>.tar.gz and
-  // finds jean-server-linux-<arch> inside; the server reads dist/ from disk.
+  // finds jean-server-linux-<arch> inside, which embeds the frontend.
   assert.match(
     installer,
     /ASSET="jean-server-\$\{ASSET_ARCH\}-\$\{VERSION_NUM\}\.tar\.gz"/
@@ -48,8 +48,9 @@ test('server archives use the names install-jean-server.sh downloads, with dist/
   assert.match(workflow, /-o "bin\/jean-server-\$\{os\}-\$\{arch\}\$\{ext\}"/)
   assert.match(
     workflow,
-    /tar -C "\$stage" -czf "artifacts\/\$\{asset\}-\$\{VERSION\}\.tar\.gz" "\$name" dist/
+    /tar -C "\$stage" -czf "artifacts\/\$\{asset\}-\$\{VERSION\}\.tar\.gz" "\$name"$/m
   )
+  assert.doesNotMatch(workflow, /cp -R dist/)
 })
 
 test('native release workflow does not require a previous CI build', () => {
@@ -66,10 +67,10 @@ test('Dockerfile builds and runs jean-server headlessly as non-root user', () =>
   assert.match(dockerfile, /FROM golang:/)
   assert.match(dockerfile, /CGO_ENABLED=0 go build .*\.\/cmd\/jean-server/)
   assert.match(dockerfile, /jeanmcp\.BuildMode=prod/)
-  assert.match(
-    dockerfile,
-    /JEAN_DIST_DIR=\/usr\/local\/share\/jean-server\/dist/
-  )
+  // The binary embeds the frontend the first stage builds.
+  assert.match(dockerfile, /COPY webdist\.go \.\//)
+  assert.match(dockerfile, /COPY --from=frontend \/app\/dist \.\/dist/)
+  assert.doesNotMatch(dockerfile, /JEAN_DIST_DIR/)
   assert.doesNotMatch(dockerfile, /cargo|rust/i)
   assert.match(dockerfile, /USER jean/)
   assert.match(dockerfile, /chown -R jean:jean \/home\/jean/)
@@ -120,13 +121,9 @@ test('Dockerfile.server-runtime installs GitHub CLI for onboarding and PATH tool
   assertServerImageIncludesUserLocalBin(dockerfile)
 })
 
-test('Dockerfile.server-runtime ships the frontend the server reads from disk', () => {
+test('Dockerfile.server-runtime ships only the binary, which embeds the frontend', () => {
   const dockerfile = read('Dockerfile.server-runtime')
-  assert.match(dockerfile, /COPY dist \/usr\/local\/share\/jean-server\/dist/)
-  assert.match(
-    dockerfile,
-    /JEAN_DIST_DIR=\/usr\/local\/share\/jean-server\/dist/
-  )
+  assert.doesNotMatch(dockerfile, /COPY dist|JEAN_DIST_DIR/)
 })
 
 /** Shared assertions: all mutable state below the server user's home persists. */

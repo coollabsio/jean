@@ -11,8 +11,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// The Rust app stored tokens with the keyring crate (2.3.3), whose Windows
-// target name is "<account>.<service>" with a UTF-16 password blob. MyGo
+// Earlier Jean versions stored tokens under the Windows target name
+// "<account>.<service>" with a UTF-16 password blob. MyGo
 // uses "<service>/<account>", so these read and remove the old entries.
 
 var (

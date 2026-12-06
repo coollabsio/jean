@@ -75,8 +75,8 @@ func (o *oauthCredentials) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// MarshalJSON writes the known fields first (null when absent, as serde
-// does), then the unknown ones.
+// MarshalJSON writes the known fields first (null when absent), then the
+// unknown ones.
 func (o oauthCredentials) MarshalJSON() ([]byte, error) {
 	return marshalWithExtra([]field{
 		{"accessToken", o.AccessToken},
@@ -151,7 +151,7 @@ func marshalWithExtra(known []field, extra map[string]json.RawMessage) ([]byte, 
 	return buf.Bytes(), nil
 }
 
-// optU64 mirrors de_opt_u64: a non-negative integer or a numeric string.
+// optU64 reads a non-negative integer or a numeric string.
 func optU64(raw json.RawMessage) *uint64 {
 	var v any
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -175,7 +175,7 @@ func optU64(raw json.RawMessage) *uint64 {
 	return &n
 }
 
-// optF64 mirrors de_opt_f64: a number or a numeric string.
+// optF64 reads a number or a numeric string.
 func optF64(raw json.RawMessage) *float64 {
 	var v any
 	dec := json.NewDecoder(bytes.NewReader(raw))

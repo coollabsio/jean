@@ -13,8 +13,7 @@ import (
 
 // newPlanCommand starts program with args. A .cmd/.bat program (including
 // one exec.LookPath found through PATHEXT) runs through cmd.exe with a
-// batch-escaped command line, as Rust's std does; an invalid argument makes
-// Start fail.
+// batch-escaped command line; an invalid argument makes Start fail.
 func newPlanCommand(program string, args []string) *exec.Cmd {
 	cmd := SilentCommand(program, args...)
 	if !isWindowsBatchFile(cmd.Path) {

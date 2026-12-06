@@ -46,7 +46,7 @@ func TestForwardArgsPinHostKeysAndDisablePasswordAndAgent(t *testing.T) {
 	}
 }
 
-func TestForwardArgsMatchTheRustOrder(t *testing.T) {
+func TestForwardArgsOrder(t *testing.T) {
 	spec := testForwardSpec()
 	spec.knownHostsFile = "/data/ssh-tunnel/known_hosts"
 	spec.identityFile = `C:\keys\id`

@@ -1,10 +1,9 @@
 package gh
 
-// Port of jean-core/src/gh_cli/quota.rs: the GitHub API quota shared by Jean's
-// own background gh calls. REST (core) and GraphQL have separate hourly
-// quotas, and the agents' own gh calls spend the same ones. Background polls
-// stop when a quota falls under the reserve or GitHub refused a request, so
-// the rest stays for user actions and agents.
+// The GitHub API quota shared by Jean's own background gh calls. REST (core)
+// and GraphQL have separate hourly quotas, and the agents' own gh calls spend
+// the same ones. Background polls stop when a quota falls under the reserve
+// or GitHub refused a request, so the rest stays for user actions and agents.
 
 import (
 	"encoding/json"
@@ -219,7 +218,7 @@ func Refresh(gh, cwd string) {
 }
 
 // RestError is a failed BackgroundRESTGet. Status is the HTTP status, or 0
-// when there was no HTTP answer (Rust: None).
+// when there was no HTTP answer.
 type RestError struct {
 	Status  int
 	Message string

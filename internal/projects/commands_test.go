@@ -86,7 +86,7 @@ func argsJSON(t *testing.T, v any) string {
 	return string(b)
 }
 
-func TestMissingRequiredArgumentMatchesRustError(t *testing.T) {
+func TestMissingRequiredArgumentError(t *testing.T) {
 	h := newHarness(t)
 	for cmd, want := range map[string]string{
 		"list_worktrees":    "Missing field: project_id",

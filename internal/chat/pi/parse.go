@@ -11,7 +11,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/model"
 )
 
-// response is what one PI turn produced. Rust: PiResponse.
+// response is what one PI turn produced.
 type response struct {
 	content       string
 	sessionID     string
@@ -21,8 +21,7 @@ type response struct {
 	usage         *model.UsageData
 }
 
-// parseJSON is serde_json::from_str::<Value>: one JSON value, nothing after
-// it, numbers kept exact.
+// parseJSON decodes one JSON value, nothing after it, numbers kept exact.
 func parseJSON(line string) (any, bool) {
 	dec := json.NewDecoder(strings.NewReader(line))
 	dec.UseNumber()
@@ -36,7 +35,7 @@ func parseJSON(line string) (any, bool) {
 	return v, true
 }
 
-// get is serde_json's value.get(key): present when v is an object with key,
+// get reads key: present when v is an object with key,
 // a JSON null included.
 func get(v any, key string) (any, bool) {
 	m, ok := v.(map[string]any)
@@ -57,21 +56,21 @@ func first(v any, keys ...string) (any, bool) {
 	return nil, false
 }
 
-// str is value.get(key).and_then(Value::as_str).
+// str is the value of key when it is a string.
 func str(v any, key string) (string, bool) {
 	x, _ := get(v, key)
 	s, ok := x.(string)
 	return s, ok
 }
 
-// firstStr is first(...).and_then(Value::as_str).
+// firstStr is first(...) when it is a string.
 func firstStr(v any, keys ...string) (string, bool) {
 	x, _ := first(v, keys...)
 	s, ok := x.(string)
 	return s, ok
 }
 
-// asU64 is Value::as_u64: a non-negative integer that fits.
+// asU64 reads a non-negative integer that fits.
 func asU64(v any) uint64 {
 	n, ok := v.(json.Number)
 	if !ok || strings.ContainsAny(string(n), ".eE-") {
@@ -84,7 +83,7 @@ func asU64(v any) uint64 {
 	return u
 }
 
-// toValue is a serde_json::Value clone: sorted keys, Rust number format.
+// toValue converts v to a model.Value with sorted keys.
 func toValue(v any) model.Value {
 	value, err := model.NewValue(v)
 	if err != nil {
@@ -348,7 +347,7 @@ func toolOutputFromValue(v any) string {
 
 // mergeLine merges one parsed PI JSON line into r. Both the batch parser and
 // the live stream call it once per line, so a long session is never
-// re-parsed (O(n), not O(n²)). Rust: merge_pi_line.
+// re-parsed (O(n), not O(n²)).
 func (r *response) mergeLine(v any) {
 	if id, ok := sessionIDFromValue(v); ok {
 		r.sessionID = id
@@ -415,8 +414,7 @@ func (r *response) mergeLine(v any) {
 	}
 }
 
-// parseJSONStream parses a whole PI JSONL text. Rust:
-// parse_pi_json_stream_inner.
+// parseJSONStream parses a whole PI JSONL text.
 func parseJSONStream(input string) *response {
 	r := &response{}
 	for _, line := range strings.Split(input, "\n") {
@@ -432,7 +430,6 @@ func parseJSONStream(input string) *response {
 }
 
 // parseRunToMessage rebuilds a PI run's assistant message from its run log.
-// Rust: parse_pi_run_to_message.
 func parseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, error) {
 	r := parseJSONStream(strings.Join(lines, "\n"))
 	id := "assistant-" + run.RunID
@@ -473,7 +470,7 @@ func parseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, 
 // retry, recover from overflow, compact, or run queued follow-ups after it.
 // agent_settled (PI 0.80.4+) is the documented end of all automatic work.
 // Older PI has no agent_settled, so there agent_end ends the run unless it
-// reports willRetry: true (issue #966). Rust: pi_line_ends_run.
+// reports willRetry: true (issue #966).
 func lineEndsRun(line []byte, emitsAgentSettled bool) bool {
 	v, ok := parseJSON(string(line))
 	if !ok {
@@ -508,8 +505,7 @@ func lineSessionID(line []byte) (string, bool) {
 	return sessionIDFromValue(v)
 }
 
-// rpcCommand is one PI RPC command line, LF-terminated. Rust:
-// serialize_pi_rpc_command (serde_json without preserve_order: sorted keys).
+// rpcCommand is one PI RPC command line, LF-terminated, with sorted keys.
 func rpcCommand(commandType string, message *string, id string) string {
 	type command struct {
 		ID      string  `json:"id,omitempty"`

@@ -20,7 +20,7 @@ import (
 // back after a delay. The wakeup is persisted on the session's metadata and
 // kept in an in-process schedule; the background loop calls fireDue every 10
 // seconds, which clears it and emits chat:wakeup_fired for the frontend to
-// send. Rust: chat/wakeup.rs.
+// send.
 
 const (
 	minDelaySecs = 60
@@ -77,7 +77,7 @@ type PendingWakeupEntry struct {
 // PersistedWakeup is a wakeup the startup scan read from session metadata.
 type PersistedWakeup = PendingWakeupEntry
 
-// ScheduleWakeup implements backend.Queue. Rust: schedule_from_tool_input.
+// ScheduleWakeup implements backend.Queue.
 func (service) ScheduleWakeup(rt *core.Runtime, sessionID, worktreeID, toolCallID string, input json.RawMessage) error {
 	_, err := scheduleFromToolInput(rt, sessionID, worktreeID, toolCallID, input)
 	return err
@@ -88,7 +88,7 @@ func (service) ScheduleWakeup(rt *core.Runtime, sessionID, worktreeID, toolCallI
 func scheduleFromToolInput(rt *core.Runtime, sessionID, worktreeID, toolCallID string, input json.RawMessage) (model.ScheduledWakeup, error) {
 	var fields map[string]json.RawMessage
 	_ = json.Unmarshal(input, &fields)
-	// serde_json as_u64: an unsigned integer literal only.
+	// An unsigned integer literal only.
 	delayRaw, err := strconv.ParseUint(string(bytes.TrimSpace(fields["delaySeconds"])), 10, 64)
 	if err != nil {
 		return model.ScheduledWakeup{}, fmt.Errorf("ScheduleWakeup: missing delaySeconds")
@@ -189,7 +189,7 @@ func cancelWakeup(rt *core.Runtime, sessionID string) (*model.ScheduledWakeup, e
 
 // fireDue fires every wakeup whose time has come: it clears the persisted
 // wakeup (unless a newer one replaced it) and emits chat:wakeup_fired.
-// background calls it every 10 seconds. Rust: fire_due.
+// background calls it every 10 seconds.
 func fireDue(rt *core.Runtime) {
 	now := core.NowSecs()
 	schedule.Lock()
@@ -242,7 +242,7 @@ func worktreePath(rt *core.Runtime, worktreeID string) string {
 // schedule and returns how many it added. A session that scheduled a newer
 // wakeup since the scan keeps it. Overdue wakeups fire on the next tick,
 // which gives the frontend time to subscribe. The chat startup scan calls
-// it. Rust: wakeup::restore.
+// it.
 func RestoreWakeups(persisted []PersistedWakeup) int {
 	schedule.Lock()
 	defer schedule.Unlock()

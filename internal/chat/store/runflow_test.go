@@ -31,7 +31,7 @@ func TestStartRunWritesSortedHeaderAndCrashesOrphans(t *testing.T) {
 	if len(lines) != 1 {
 		t.Fatalf("lines = %v", lines)
 	}
-	// serde_json::json! sorts keys; None fields are null.
+	// Keys are sorted; unset fields are null.
 	var header map[string]any
 	must(t, json.Unmarshal([]byte(lines[0]), &header))
 	want := `{"_run_meta":true,"execution_mode":"plan","model":"opus","run_id":"` + w.RunID() +
@@ -212,7 +212,7 @@ func TestRecoverIncompleteRuns(t *testing.T) {
 	if *m.ClaudeSessionID != "c-1" || !m.FindRun("crashed").Recovered || m.FindRun("crashed").AssistantMessageID == nil {
 		t.Fatalf("metadata = %+v", m)
 	}
-	// RecoveredRun serializes like Rust's (snake_case, execution_mode null).
+	// RecoveredRun serializes with snake_case keys and execution_mode null.
 	raw, err := model.MarshalCompact(recovered[0])
 	must(t, err)
 	if got := string(raw); !strings.Contains(got, `"execution_mode":null`) || !strings.Contains(got, `"started_at":1`) {

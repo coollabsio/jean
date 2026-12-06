@@ -11,6 +11,9 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
+# jean-server embeds the frontend (webdist.go).
+COPY webdist.go ./
+COPY --from=frontend /app/dist ./dist
 # Release builds pass the tag's version; prod names the MCP server "jean".
 ARG VERSION=
 RUN ldflags="-s -w -X github.com/coollabsio/jean/internal/jeanmcp.BuildMode=prod" \
@@ -34,14 +37,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && mkdir -p /home/jean/.cache /home/jean/.config /home/jean/.local/share/com.jean.desktop \
     && chown -R jean:jean /home/jean
 COPY --from=builder /out/jean-server /usr/local/bin/jean-server
-COPY --from=frontend /app/dist /usr/local/share/jean-server/dist
 COPY scripts/docker-entrypoint.sh /usr/local/bin/jean-server-entrypoint
 RUN chmod +x /usr/local/bin/jean-server-entrypoint
 USER jean
 ENV PATH="/home/jean/.local/bin:${PATH}" \
     JEAN_HOST=0.0.0.0 \
-    JEAN_PORT=3456 \
-    JEAN_DIST_DIR=/usr/local/share/jean-server/dist
+    JEAN_PORT=3456
 EXPOSE 3456
 VOLUME ["/home/jean"]
 ENTRYPOINT ["/usr/local/bin/jean-server-entrypoint"]

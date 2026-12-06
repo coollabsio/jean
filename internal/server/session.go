@@ -17,8 +17,8 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Mirrors jean-core/src/http_server/session.rs. The file format of
-// web-sessions.json is shared with the Rust server.
+// web-sessions.json keeps the format earlier Jean versions wrote, so existing
+// web sessions stay valid.
 const (
 	sessionTTLSecs   = 30 * 24 * 60 * 60
 	touchPersistSecs = 60 * 60

@@ -1,5 +1,4 @@
-// Package platform holds OS helpers shared by all modules. It mirrors
-// jean-core/src/platform.
+// Package platform holds OS helpers shared by all modules.
 package platform
 
 import (

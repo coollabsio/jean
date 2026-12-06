@@ -32,23 +32,22 @@ const HostArg = "--jean-grok-acp-host"
 
 const hostLabel = "Grok ACP host"
 
-// detachedHosts is Rust's cfg(unix): turns run through the detached host
-// everywhere but Windows, which keeps an in-process ACP connection.
+// detachedHosts: turns run through the detached host everywhere but
+// Windows, which keeps an in-process ACP connection.
 var detachedHosts = runtime.GOOS != "windows"
 
 var (
 	// socketTimeout is how long Jean waits for a new host's socket.
 	socketTimeout = 60 * time.Second
 	// hostIdleTimeout is how long a warm host waits for its next prompt
-	// (Rust GROK_ACP_HOST_IDLE_TIMEOUT, the Codex warm-pool window).
+	// (the same window as the Codex warm pool).
 	hostIdleTimeout = 600 * time.Second
 	// retireWait is how long a replaced host gets to exit after shutdown.
 	retireWait = 1500 * time.Millisecond
 )
 
 // socketPath is <appData>/grok-acp/s<8 session chars>.sock: one host per
-// Jean session, so follow-up turns find the warm host. Rust:
-// grok_acp_socket_path (its run id argument does not change the path).
+// Jean session, so follow-up turns find the warm host.
 func socketPath(appDataDir, sessionID string) string {
 	short := make([]byte, 0, 8)
 	for i := 0; i < len(sessionID) && len(short) < 8; i++ {
@@ -64,8 +63,8 @@ func socketPath(appDataDir, sessionID string) string {
 
 func sendHostCommand(socket, line string) error { return backend.SendHostLine(socket, line, hostLabel) }
 
-// serializeHostCommand is serialize_grok_host_command(_with_output): one
-// socket line with sorted keys; nil fields are omitted.
+// serializeHostCommand builds one socket line with sorted keys; nil fields
+// are omitted.
 func serializeHostCommand(commandType string, message, id, output *string) string {
 	value := map[string]any{"type": commandType}
 	for key, field := range map[string]*string{"message": message, "id": id, "output": output} {
@@ -76,8 +75,7 @@ func serializeHostCommand(commandType string, message, id, output *string) strin
 	return jsonText(value) + "\n"
 }
 
-// hostRecord is the warm host's identity, kept next to its socket. Rust:
-// GrokAcpHostRecord.
+// hostRecord is the warm host's identity, kept next to its socket.
 type hostRecord struct {
 	PID         uint32 `json:"pid"`
 	Fingerprint string `json:"fingerprint"`
@@ -120,7 +118,7 @@ func writeHostRecord(socket string, record hostRecord) error {
 func removeHostRecord(socket string) { _ = os.Remove(hostStatePath(socket)) }
 
 // retireHost asks a host to shut down, kills it if it lingers, and removes
-// its socket and record. Rust: retire_grok_acp_host.
+// its socket and record.
 func retireHost(socket string) {
 	if record, ok := readHostRecord(socket); ok {
 		pid := int(record.PID)
@@ -141,7 +139,7 @@ func retireHost(socket string) {
 }
 
 // hostFingerprint is what a warm host was spawned with: cwd, Grok args,
-// mode, and MCP servers (by name). Rust: grok_host_fingerprint.
+// mode, and MCP servers (by name).
 func hostFingerprint(workingDir string, args []string, mode string, mcpServers []any) string {
 	servers := append([]any(nil), mcpServers...)
 	sort.SliceStable(servers, func(i, j int) bool {
@@ -157,7 +155,7 @@ func hostFingerprint(workingDir string, args []string, mode string, mcpServers [
 
 // shouldReuseHost: a warm, live host with the same fingerprint takes the
 // next prompt only when it holds the requested Grok session (none for a new
-// conversation). Rust: should_reuse_grok_acp_host.
+// conversation).
 func shouldReuseHost(recordFingerprint, recordSessionID string, recordKeepWarm bool, fingerprint, requestedSessionID string, keepWarm, pidAlive, socketExists bool) bool {
 	if !keepWarm || !recordKeepWarm || !pidAlive || !socketExists || recordFingerprint != fingerprint {
 		return false
@@ -168,8 +166,7 @@ func shouldReuseHost(recordFingerprint, recordSessionID string, recordKeepWarm b
 	return recordSessionID == ""
 }
 
-// waitForSocket waits for the host to bind its socket. Rust:
-// wait_for_grok_acp_socket.
+// waitForSocket waits for the host to bind its socket.
 func waitForSocket(socket string, pid int) error {
 	started := time.Now()
 	for {
@@ -196,7 +193,7 @@ type hostOptions struct {
 
 // prepareHost reuses the session's warm host or spawns one and waits for
 // its socket. The caller sends the prompt after registering the process,
-// so a queued cancel still stops the turn first. Rust: prepare_grok_acp_host.
+// so a queued cancel still stops the turn first.
 func prepareHost(rt *core.Runtime, o hostOptions) (int, string, error) {
 	socket := socketPath(rt.DataDir, o.sessionID)
 	fingerprint := hostFingerprint(o.workingDir, o.args, o.mode, o.mcpServers)
@@ -218,7 +215,7 @@ func prepareHost(rt *core.Runtime, o hostOptions) (int, string, error) {
 	return spawnHost(rt, o, socket, keepWarm, fingerprint)
 }
 
-// spawnHost starts `jean --jean-grok-acp-host`. Rust: spawn_grok_acp_host.
+// spawnHost starts `jean --jean-grok-acp-host`.
 func spawnHost(rt *core.Runtime, o hostOptions, socket string, keepWarm bool, fingerprint string) (int, string, error) {
 	appData := rt.DataDir
 	if err := os.MkdirAll(filepath.Dir(socket), 0o755); err != nil {
@@ -306,7 +303,7 @@ func (o *hostOutput) writeLine(line []byte) error {
 
 func (o *hostOutput) writeValue(value any) error { return o.writeLine([]byte(jsonText(value))) }
 
-// replace is replace_grok_host_output.
+// replace switches the output to the file at path.
 func (o *hostOutput) replace(path string) error {
 	file, err := openHostOutput(path)
 	if err != nil {
@@ -327,7 +324,7 @@ func (o *hostOutput) close() {
 
 // hostLineShouldPersist keeps markers and session/update notifications in
 // the run log and drops JSON-RPC chatter (its numeric ids can pass for
-// session ids). Rust: grok_host_line_should_persist.
+// session ids).
 func hostLineShouldPersist(line string) bool {
 	value, ok := decodeJSON(line)
 	if !ok {
@@ -438,7 +435,7 @@ func (c *hostControl) takeInterjections() []string {
 	return queued
 }
 
-// serveClient handles one socket connection. Rust: handle_client.
+// serveClient handles one socket connection.
 func (c *hostControl) serveClient(conn net.Conn, writer *acpWriter, acpSessionID string) {
 	defer conn.Close()
 	scanner := bufio.NewScanner(conn)
@@ -492,7 +489,7 @@ func (c *hostControl) serveClient(conn net.Conn, writer *acpWriter, acpSessionID
 // writes its stream to the run JSONL for Jean to tail, and takes prompt,
 // interject, abort, and permission lines on a Unix socket, so a turn
 // survives Jean quitting. With keep-warm it stays up for follow-up prompts
-// until idle. Rust: run_grok_acp_host_from_args.
+// until idle.
 func runHost(argv []string) error {
 	if !detachedHosts {
 		return errors.New("Grok ACP host is only supported on Unix-like systems")
@@ -762,7 +759,7 @@ func isDone(ch <-chan struct{}) bool {
 }
 
 // startACPChild starts cmd with piped stdio. stdout and stderr are plain
-// pipes, so the returned channel closes when the process exits (try_wait)
+// pipes, so the returned channel closes when the process exits
 // while its output is still being read. Each stderr line goes to onStderr.
 func startACPChild(cmd *exec.Cmd, onStderr func(line string)) (io.WriteCloser, *os.File, <-chan struct{}, error) {
 	stdin, err := cmd.StdinPipe()

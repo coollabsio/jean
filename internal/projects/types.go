@@ -9,19 +9,19 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// The JSON shapes below mirror jean-core/src/projects/types.rs field by field
-// and in the same order, because projects.json is shared with the Rust app and
-// the frontend reads these shapes directly.
+// The JSON shapes below keep the field names and field order of the
+// projects.json that earlier Jean versions write, so old files still load and
+// save back unchanged, and the frontend reads these shapes directly.
 //
-// Mapping rules:
-//   - Option<T> with skip_serializing_if → *T with omitempty.
-//   - Option<T> without skip            → *T without omitempty (encodes null).
-//   - Vec<T> with skip if empty          → []T with omitempty.
-//   - Option<Vec<T>> with skip           → []T with omitzero (nil = None, empty = Some([])).
-//   - Vec<T> without skip                → []T, never nil when encoded.
+// Field rules:
+//   - optional, omitted when absent      → *T with omitempty.
+//   - optional, written as null          → *T without omitempty.
+//   - list, omitted when empty           → []T with omitempty.
+//   - optional list (absent != empty)    → []T with omitzero (nil = absent, empty = []).
+//   - list, always written               → []T, never nil when encoded.
 
 // SessionType tells a base session (the project's own checkout) from a worktree.
-// The zero value is SessionWorktree, which is Rust's #[serde(default)].
+// The zero value is SessionWorktree, the default when the field is absent.
 type SessionType uint8
 
 const (
@@ -76,7 +76,7 @@ const (
 	MergeRebase MergeType = "rebase"
 )
 
-// LabelData is a user-assigned label with a color (chat::types::LabelData).
+// LabelData is a user-assigned label with a color.
 type LabelData struct {
 	Name   string `json:"name"`
 	Color  string `json:"color"`
@@ -165,7 +165,8 @@ type ProjectAutoFixSettings struct {
 	ActiveHoursEnd       uint8    `json:"active_hours_end"`   // 0-23 local hour, exclusive
 }
 
-// MarshalJSON writes the label lists as [] when empty: Rust rejects null for them.
+// MarshalJSON writes the label lists as [] when empty: earlier Jean versions
+// fail to load null there.
 func (s ProjectAutoFixSettings) MarshalJSON() ([]byte, error) {
 	type plain ProjectAutoFixSettings
 	if s.IncludedLabels == nil {
@@ -185,7 +186,7 @@ type PortEntry struct {
 }
 
 // GitProvider is a project's git hosting provider. Unknown values decode as
-// github, matching Rust's tolerant deserializer.
+// github.
 type GitProvider string
 
 const (
@@ -473,7 +474,8 @@ type ProjectsData struct {
 	Worktrees []Worktree `json:"worktrees"`
 }
 
-// MarshalJSON writes empty lists as []: Rust rejects null for them.
+// MarshalJSON writes empty lists as []: earlier Jean versions fail to load
+// null there.
 func (d ProjectsData) MarshalJSON() ([]byte, error) {
 	type plain ProjectsData
 	if d.Projects == nil {
@@ -776,8 +778,8 @@ type WorktreePermanentlyDeletedEvent struct {
 }
 
 // WorktreePathExistsEvent is emitted when the worktree path already exists.
-// The *Context fields carry github_issues contexts verbatim (nil encodes null)
-// until that module is ported.
+// The *Context fields carry the GitHub issue contexts verbatim (nil encodes
+// null).
 type WorktreePathExistsEvent struct {
 	ID              string          `json:"id"`
 	ProjectID       string          `json:"project_id"`

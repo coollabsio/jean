@@ -29,8 +29,8 @@ func init() {
 		return err
 	})
 
-	// projects/commands.rs cleanup_combined_contexts: storage only, and
-	// projects cannot import this package.
+	// Registered here: it only touches storage, and projects cannot import
+	// this package.
 	core.Command("cleanup_combined_contexts", func(_ context.Context, rt *core.Runtime, _ struct{}) (uint32, error) {
 		return CleanupOrphanedCombinedContexts(rt)
 	})

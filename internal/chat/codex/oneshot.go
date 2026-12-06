@@ -27,7 +27,7 @@ import (
 var oneShotTimeout = 300 * time.Second
 
 // oneShot runs a structured-output prompt with `codex exec` and returns the
-// JSON text of its answer. Rust: codex::execute_one_shot_codex.
+// JSON text of its answer.
 func oneShot(_ context.Context, rt *core.Runtime, req backend.OneShotRequest) (string, error) {
 	cliPath := clicodex.ResolveBinary(rt)
 	if !platform.ResolvedCLIExists(cliPath) {
@@ -89,7 +89,7 @@ func oneShot(_ context.Context, rt *core.Runtime, req backend.OneShotRequest) (s
 	return extractStructuredOutput(stdout)
 }
 
-// exitStatusText is Rust's ExitStatus Display ("exit status: 1").
+// exitStatusText describes how the process ended ("exit status: 1").
 func exitStatusText(cmd *exec.Cmd) string {
 	state := cmd.ProcessState
 	if state == nil {
@@ -109,7 +109,7 @@ func oneShotFailureMessage(status, detail string) string {
 	trimmed := strings.TrimSpace(detail)
 	switch {
 	case len(trimmed) > 200:
-		// The first 200 characters (Rust char_indices().nth(200)).
+		// The first 200 characters, not bytes.
 		end, chars := len(trimmed), 0
 		for i := range trimmed {
 			if chars == 200 {
@@ -126,7 +126,7 @@ func oneShotFailureMessage(status, detail string) string {
 }
 
 // oneShotFailureDetail is stderr, else the error of the last turn.failed
-// line on stdout. Rust: one_shot_failure_detail.
+// line on stdout.
 func oneShotFailureDetail(stderr, stdout string) string {
 	if trimmed := strings.TrimSpace(stderr); trimmed != "" {
 		return trimmed
@@ -144,8 +144,7 @@ func oneShotFailureDetail(stderr, stdout string) string {
 	return ""
 }
 
-// buildOneShotArgs is the `codex exec` command line. Rust:
-// build_one_shot_codex_args.
+// buildOneShotArgs is the `codex exec` command line.
 func buildOneShotArgs(actualModel string, isFast bool, schemaFile, workingDir string, provider *preferences.CodexProviderProfile) []string {
 	args := []string{
 		"exec", "--json",
@@ -188,7 +187,7 @@ func buildOneShotArgs(actualModel string, isFast bool, schemaFile, workingDir st
 
 // extractStructuredOutput finds the structured answer in `codex exec
 // --json` output: the last JSON agent_message text, or a turn.completed
-// output. Rust: extract_codex_structured_output.
+// output.
 func extractStructuredOutput(output string) (string, error) {
 	structured, found := "", false
 	isJSON := func(text string) bool {

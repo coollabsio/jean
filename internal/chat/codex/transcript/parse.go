@@ -10,8 +10,7 @@ import (
 )
 
 // RunLogHasVisibleAssistantArtifacts reports that a cancelled run with no
-// assistant message still wrote output worth showing. Rust:
-// codex_run_log_has_visible_assistant_artifacts.
+// assistant message still wrote output worth showing.
 func RunLogHasVisibleAssistantArtifacts(lines []string, isPlanMode bool) bool {
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
@@ -60,7 +59,7 @@ func toolIDFor(itemID string) string {
 }
 
 // ParseRunToMessage rebuilds the assistant message of a Codex run from its
-// JSONL lines (store.BackendLog.Parse). Rust: parse_codex_run_to_message.
+// JSONL lines (store.BackendLog.Parse).
 func ParseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, error) {
 	isPlanMode := run.ExecutionMode != nil && *run.ExecutionMode == "plan"
 	var content string
@@ -383,7 +382,7 @@ func existingInput(toolCalls []model.ToolCall, toolID string) any {
 }
 
 // CollabToolOutput summarizes agents_states as "<thread>: <status> — <msg>"
-// lines (sorted by thread id, as serde_json maps are), else "completed".
+// lines sorted by thread id, else "completed".
 func CollabToolOutput(item any) string {
 	states, ok := jv.AsObj(jv.Get(item, "agents_states"))
 	if !ok {

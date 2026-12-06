@@ -10,8 +10,8 @@ import (
 )
 
 // Chat events shared by the backends and the orchestrator. Names and payloads
-// are the Rust ones byte for byte (model.MarshalCompact of a payload equals
-// serde_json::to_string of the Rust value; see testdata/events.golden).
+// match what earlier Jean versions sent byte for byte, so clients decode them
+// unchanged (see testdata/events.golden).
 // Events used by one backend only (Claude's chat:tool_event, chat:compacting,
 // chat:compacted, chat:api-retry, chat:subagent_usage; OpenCode's
 // chat:backend_retry and permission events; ACP and Devin permission events)
@@ -33,8 +33,8 @@ const (
 	EventPermissionDenied = "chat:permission_denied"
 )
 
-// ChunkEvent is chat:chunk, streamed assistant text. Rust: ChunkEvent (every
-// backend; Grok's has no run_id).
+// ChunkEvent is chat:chunk, streamed assistant text (every backend; Grok's
+// has no run_id).
 type ChunkEvent struct {
 	SessionID  string  `json:"session_id"`
 	WorktreeID string  `json:"worktree_id"`
@@ -42,7 +42,7 @@ type ChunkEvent struct {
 	RunID      *string `json:"run_id,omitempty"`
 }
 
-// ToolUseEvent is chat:tool_use. Rust: ToolUseEvent.
+// ToolUseEvent is chat:tool_use.
 type ToolUseEvent struct {
 	SessionID  string      `json:"session_id"`
 	WorktreeID string      `json:"worktree_id"`
@@ -54,22 +54,21 @@ type ToolUseEvent struct {
 }
 
 // ToolBlockEvent is chat:tool_block: where a tool call sits in the content
-// stream. Rust: ToolBlockEvent.
+// stream.
 type ToolBlockEvent struct {
 	SessionID  string `json:"session_id"`
 	WorktreeID string `json:"worktree_id"`
 	ToolCallID string `json:"tool_call_id"`
 }
 
-// ThinkingEvent is chat:thinking. Rust: ThinkingEvent.
+// ThinkingEvent is chat:thinking.
 type ThinkingEvent struct {
 	SessionID  string `json:"session_id"`
 	WorktreeID string `json:"worktree_id"`
 	Content    string `json:"content"`
 }
 
-// ToolResultEvent is chat:tool_result. Rust: ToolResultEvent (only Claude's
-// has is_error; the others never set it).
+// ToolResultEvent is chat:tool_result (only Claude sets is_error).
 type ToolResultEvent struct {
 	SessionID  string `json:"session_id"`
 	WorktreeID string `json:"worktree_id"`
@@ -78,18 +77,16 @@ type ToolResultEvent struct {
 	IsError    *bool  `json:"is_error,omitempty"`
 }
 
-// ErrorEvent is chat:error. Rust: ErrorEvent.
+// ErrorEvent is chat:error.
 type ErrorEvent struct {
 	SessionID  string `json:"session_id"`
 	WorktreeID string `json:"worktree_id"`
 	Error      string `json:"error"`
 }
 
-// DoneEvent is the chat:done a backend emits when its turn ends. Rust:
-// DoneEvent (Codex, OpenCode, Pi, Command Code). Kimi, Muse, Cursor,
-// Antigravity and resume_session build the same three keys with json!,
-// which sorts them; clients parse the JSON, so the key order is not
-// observable.
+// DoneEvent is the chat:done a backend emits when its turn ends. Some
+// senders write the same three keys in sorted order; clients parse the
+// JSON, so the key order is not observable.
 type DoneEvent struct {
 	SessionID      string `json:"session_id"`
 	WorktreeID     string `json:"worktree_id"`
@@ -97,9 +94,8 @@ type DoneEvent struct {
 }
 
 // RunDoneEvent is the chat:done send_chat_message emits for Claude, Codex,
-// and Devin after the run log and session state are final. Rust builds it
-// with json!, so the keys are sorted; status_version is null when the
-// metadata could not be read.
+// and Devin after the run log and session state are final. The keys are in
+// sorted order; status_version is null when the metadata could not be read.
 type RunDoneEvent struct {
 	RunID          string  `json:"run_id"`
 	SessionID      string  `json:"session_id"`
@@ -109,7 +105,7 @@ type RunDoneEvent struct {
 }
 
 // CancelledEvent is chat:cancelled, sent as soon as a turn is stopped and
-// before the run log is final. Rust: claude::CancelledEvent.
+// before the run log is final.
 type CancelledEvent struct {
 	SessionID   string  `json:"session_id"`
 	WorktreeID  string  `json:"worktree_id"`
@@ -120,7 +116,7 @@ type CancelledEvent struct {
 }
 
 // UserTurnEvent is chat:user-turn, the final word on a finished send:
-// whether the prompt stayed in history. Rust: claude::UserTurnEvent.
+// whether the prompt stayed in history.
 type UserTurnEvent struct {
 	SessionID     string                `json:"session_id"`
 	WorktreeID    string                `json:"worktree_id"`
@@ -133,8 +129,8 @@ type UserTurnEvent struct {
 	StatusVersion uint64                `json:"status_version"`
 }
 
-// SteeredEvent is chat:steered: text the live turn accepted. Rust builds it
-// with json! (sorted keys) in claude.rs and the steer_* commands.
+// SteeredEvent is chat:steered: text the live turn accepted. The keys are in
+// sorted order.
 type SteeredEvent struct {
 	SessionID  string `json:"session_id"`
 	Text       string `json:"text"`
@@ -142,7 +138,7 @@ type SteeredEvent struct {
 }
 
 // CodexGoalEvent is chat:codex_goal: the session's goal banner changed
-// (nil goal: cleared). Rust: commands::CodexGoalEvent.
+// (nil goal: cleared).
 type CodexGoalEvent struct {
 	SessionID  string  `json:"session_id"`
 	WorktreeID string  `json:"worktree_id"`
@@ -223,8 +219,7 @@ func (e Events) emit(event string, payload any) {
 
 // PersistCodexGoal stores the session's goal banner (nil clears it) and
 // emits chat:codex_goal. The Codex backend calls it on thread/goal/updated
-// and /cleared; the orchestrator clears it after a Claude /goal run. Rust:
-// commands::persist_codex_goal.
+// and /cleared; the orchestrator clears it after a Claude /goal run.
 func PersistCodexGoal(rt *core.Runtime, worktreeID, sessionID string, goal *string) error {
 	err := store.WithSessionsMut(rt, worktreeID, func(sessions *model.WorktreeSessions) error {
 		if session := sessions.FindSession(sessionID); session != nil {

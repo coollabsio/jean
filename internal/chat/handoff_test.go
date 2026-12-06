@@ -13,8 +13,6 @@ import (
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
-// Rust: chat/handoff.rs tests.
-
 func handoffMessage(role model.MessageRole, content string, timestamp uint64) model.ChatMessage {
 	return model.ChatMessage{
 		ID:        fmt.Sprint(timestamp),

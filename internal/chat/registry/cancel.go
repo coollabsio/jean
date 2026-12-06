@@ -10,7 +10,7 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// cancelledEvent is the chat:cancelled payload (claude.rs CancelledEvent).
+// cancelledEvent is the chat:cancelled payload.
 // It only tells clients to stop rendering the live turn; the prompt's fate
 // arrives later in chat:user-turn.
 type cancelledEvent struct {
@@ -21,7 +21,7 @@ type cancelledEvent struct {
 	StatusVersion *uint64 `json:"status_version,omitempty"`
 }
 
-// userTurnEvent is the chat:user-turn payload (claude.rs UserTurnEvent).
+// userTurnEvent is the chat:user-turn payload.
 type userTurnEvent struct {
 	SessionID     string `json:"session_id"`
 	WorktreeID    string `json:"worktree_id"`

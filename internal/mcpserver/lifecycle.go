@@ -15,8 +15,8 @@ func init() {
 	jeanmcp.SetSocketStatus(SocketStatus)
 	core.OnStart(startup)
 	core.OnStop(func(*core.Runtime) { stopSocket() })
-	// Rust: schedule_jean_mcp_socket_sync after every save_preferences. It
-	// reloads from disk so that the newest save wins.
+	// Sync the socket after every preferences save. It reloads from disk so
+	// that the newest save wins.
 	preferences.OnAfterSave(func(_ context.Context, rt *core.Runtime, _ preferences.AppPreferences) {
 		go func() {
 			prefs, err := preferences.Load(rt)
@@ -31,7 +31,7 @@ func init() {
 	})
 }
 
-// startup is the Jean MCP part of Rust's start_runtime_services: start the
+// startup is the Jean MCP part of app startup: start the
 // socket, then (off the startup path) write the Jean MCP entries into the
 // CLI configs and repair agent-browser. Those two rewrite the same CLI config
 // files, so they run one after the other in one goroutine.

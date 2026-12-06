@@ -10,21 +10,28 @@ import "log"
 log.Printf("Failed to remove worktree after merge: %v", err)
 ```
 
-- `log` writes to stderr. There are no log levels and no log file.
+- `log` writes to stderr. The desktop app also writes it to `Jean.log` (see below). There are no log levels.
 - Log a failure that the code continues past (best-effort cleanup, a fallback). Return an error when the caller must know.
 - `core.Dispatch` (`internal/core/dispatch.go`) logs `unported command: <name>` for each command name that is not in the registry.
-- Do not log secrets, tokens, or prompt contents.
+- Do not log secrets, tokens, or prompt contents. The desktop log is a file on disk that users attach to bug reports. Do not log raw config text either (an MCP config can hold server tokens).
 
 ### Where Go logs go
 
-| How Jean runs                                         | Where stderr goes                                            |
-| ----------------------------------------------------- | ------------------------------------------------------------ |
-| `bun run mygo:dev`                                    | The terminal, with the prefix `app │`                        |
-| `bun run go:server`                                   | The terminal                                                 |
-| `jean-go.service` (`bun run install:local:server:go`) | The systemd journal: `journalctl -u jean-go.service`         |
-| Installed desktop app                                 | Nowhere visible. Start the binary from a terminal to see it. |
+| How Jean runs                                         | Where the log goes                                      |
+| ----------------------------------------------------- | ------------------------------------------------------- |
+| `bun run mygo:dev`                                    | `Jean.log`, and the terminal with the prefix `app │`    |
+| Installed desktop app                                 | `Jean.log` ("Open log directory" in Settings → General) |
+| `bun run go:server`, `jean --headless`                | stderr only: the terminal                               |
+| `jean-go.service` (`bun run install:local:server:go`) | stderr only: `journalctl -u jean-go.service`            |
 
-The desktop command `open_log_directory` (`internal/desktop/commands.go`) opens `<data dir>/logs` (`Runtime.LogDir` in `internal/core/runtime.go`). The Go code does not write files to that directory.
+The desktop app (`cmd/jean/main.go`) calls `logging.ToFile(rt.LogDir)` (`internal/logging`). `Runtime.LogDir` (`internal/core/runtime.go`) follows Tauri's `app_log_dir`, with `core.DataDirName` as the identifier, so a side-by-side build keeps its own log:
+
+- macOS: `~/Library/Logs/<DataDirName>/`
+- Linux: `$XDG_DATA_HOME` or `~/.local/share`, then `<DataDirName>/logs/`
+- Windows: `%LOCALAPPDATA%\<DataDirName>\logs\`
+- With `JEAN_DATA_DIR` set: `$JEAN_DATA_DIR/logs/`
+
+`Jean.log` rotates before it passes 5 MB to `Jean.1.log`, then `Jean.2.log`. Older files are deleted. The desktop command `open_log_directory` (`internal/desktop/commands.go`) opens `Runtime.LogDir`.
 
 ## TypeScript frontend
 

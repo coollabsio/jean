@@ -32,8 +32,7 @@ var (
 )
 
 // oneShotV1 runs a one-shot prompt in a temporary plan session and returns
-// the text, or the structured output when schema is set. Rust:
-// one_shot_opencode_blocking.
+// the text, or the structured output when schema is set.
 func oneShotV1(ctx context.Context, server opencodeserver.Server, prompt, modelName string, schema json.RawMessage, dir, effort string) (string, error) {
 	baseURL := server.URL
 	var schemaValue model.Value
@@ -137,8 +136,8 @@ func oneShotV1(ctx context.Context, server opencodeserver.Server, prompt, modelN
 	return v1StripCodeFence(content.String()), nil
 }
 
-// v1StripCodeFence removes a ```json or ``` fence around the text. Like
-// Rust, a missing closing fence keeps the whole trimmed text.
+// v1StripCodeFence removes a ```json or ``` fence around the text. A
+// missing closing fence keeps the whole trimmed text.
 func v1StripCodeFence(content string) string {
 	trimmed := strings.TrimSpace(content)
 	inner, ok := strings.CutPrefix(trimmed, "```json")
@@ -158,7 +157,7 @@ func v1StripCodeFence(content string) string {
 // replyPermissionV1 answers a permission request: POST
 // /permission/{id}/reply, or the v2 endpoint
 // /api/session/{session}/permission/{id}/reply with a fallback to v1 when it
-// is missing (404). Rust: respond_opencode_permission after the 2.x branch.
+// is missing (404).
 func replyPermissionV1(server opencodeserver.Server, workingDir, requestID, reply, message, opencodeSessionID, apiVersion string) error {
 	body := map[string]any{"reply": reply}
 	if msg, ok := trimmedNonEmpty(message); ok {
@@ -199,8 +198,7 @@ func replyPermissionV1(server opencodeserver.Server, workingDir, requestID, repl
 }
 
 // answerQuestionV1 answers the pending question of a tool call, which
-// unblocks the turn's /message POST. Rust: answer_opencode_question after
-// the 2.x branch.
+// unblocks the turn's /message POST.
 func answerQuestionV1(server opencodeserver.Server, workingDir, toolCallID string, answers [][]string) error {
 	ctx := context.Background()
 	resp, err := v1Send(ctx, v1ReplyTimeout, http.MethodGet, v1Query(server.URL+"/question", workingDir, true), nil)
@@ -229,7 +227,7 @@ func answerQuestionV1(server opencodeserver.Server, workingDir, toolCallID strin
 		return fmt.Errorf("No pending OpenCode question found for tool_call_id=%s", toolCallID)
 	}
 
-	// serde writes an empty Vec as [], never null.
+	// An empty list is sent as [], never null.
 	normalized := make([][]string, len(answers))
 	for i, a := range answers {
 		normalized[i] = append([]string{}, a...)
@@ -247,7 +245,7 @@ func answerQuestionV1(server opencodeserver.Server, workingDir, toolCallID strin
 }
 
 // abortV1 asks the server to stop a session's turn. Failures are logged
-// only. Rust: the 1.x half of registry::abort_opencode_session.
+// only.
 func abortV1(server opencodeserver.Server, opencodeSessionID, workingDir string) {
 	abortURL := v1URL(server.URL, "session", opencodeSessionID, "abort")
 	log.Printf("OpenCode: sending abort to %s", abortURL)
@@ -261,8 +259,7 @@ func abortV1(server opencodeserver.Server, opencodeSessionID, workingDir string)
 
 // steerV1 injects text into the session's running turn with prompt_async.
 // It waits for the turn to stream first: a prompt_async before that starts a
-// second turn that resets the in-flight /message connection. Rust: the 1.x
-// half of steer_text_into_opencode_turn.
+// second turn that resets the in-flight /message connection.
 func steerV1(server opencodeserver.Server, jeanSessionID, opencodeSessionID, workingDir, text string) error {
 	if !v1WaitTurnStarted(opencodeSessionID, v1SteerTurnStartWait) {
 		return fmt.Errorf("OpenCode turn not yet active for session %s; cannot steer", jeanSessionID)

@@ -70,7 +70,7 @@ func FormatWorkItemMarkdown(detail WorkItemDetail) string {
 	return b.String()
 }
 
-// lines splits like Rust's str::lines: on \n, dropping a trailing \r.
+// lines splits on \n, dropping a trailing \r.
 func lines(s string) []string {
 	if s == "" {
 		return nil
@@ -110,7 +110,7 @@ func loadedContextFromMarkdown(content, identifier, projectName string) LoadedWo
 	return LoadedWorkItemContext{Identifier: identifier, Title: title, CommentCount: count, ProjectName: projectName, URL: u}
 }
 
-// WriteWorkItemContext mirrors write_plane_work_item_context: it writes the
+// WriteWorkItemContext writes the
 // context file and references it from a session or worktree. It returns the
 // file path.
 func WriteWorkItemContext(rt *core.Runtime, projectName string, detail WorkItemDetail, sessionID string) (string, error) {
@@ -151,7 +151,7 @@ func refs(rt *core.Runtime, sessionID string, worktreeID *string) []string {
 	return keys
 }
 
-// ContextPaths mirrors get_plane_context_paths: the existing context files of
+// ContextPaths returns the existing context files of
 // the Plane work items loaded into a session or its worktree.
 func ContextPaths(rt *core.Runtime, sessionID, worktreeID string) []string {
 	dir := github.ContextsDir(rt)
@@ -194,7 +194,7 @@ func loadedFiles(rt *core.Runtime, sessionID string, worktreeID *string, project
 // API
 // =============================================================================
 
-// ListProjects mirrors list_plane_projects: the Plane projects of the
+// ListProjects returns the Plane projects of the
 // configured workspace (for the project filter setting).
 func ListProjects(ctx context.Context, rt *core.Runtime, projectID string) ([]Project, error) {
 	c, _, err := clientFor(rt, projectID)
@@ -204,7 +204,7 @@ func ListProjects(ctx context.Context, rt *core.Runtime, projectID string) ([]Pr
 	return c.listProjects(ctx)
 }
 
-// ListWorkItems mirrors list_plane_work_items: active work items for a Jean project.
+// ListWorkItems returns active work items for a Jean project.
 func ListWorkItems(ctx context.Context, rt *core.Runtime, projectID string) ([]WorkItem, error) {
 	c, _, err := clientFor(rt, projectID)
 	if err != nil {
@@ -213,7 +213,7 @@ func ListWorkItems(ctx context.Context, rt *core.Runtime, projectID string) ([]W
 	return c.listWorkItems(ctx)
 }
 
-// SearchWorkItems mirrors search_plane_work_items (title or identifier).
+// SearchWorkItems searches work items by title or identifier.
 func SearchWorkItems(ctx context.Context, rt *core.Runtime, projectID, query string) ([]WorkItem, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
@@ -226,7 +226,7 @@ func SearchWorkItems(ctx context.Context, rt *core.Runtime, projectID, query str
 	return c.search(ctx, query)
 }
 
-// GetWorkItem mirrors get_plane_work_item: a work item with comments by its
+// GetWorkItem returns a work item with comments by its
 // identifier ("PROJ-123").
 func GetWorkItem(ctx context.Context, rt *core.Runtime, projectID, identifier string) (WorkItemDetail, error) {
 	c, _, err := clientFor(rt, projectID)
@@ -236,7 +236,8 @@ func GetWorkItem(ctx context.Context, rt *core.Runtime, projectID, identifier st
 	return c.getWorkItem(ctx, identifier)
 }
 
-// LoadWorkItemContext mirrors load_plane_work_item_context.
+// LoadWorkItemContext fetches a work item and writes its context file for the
+// session.
 func LoadWorkItemContext(ctx context.Context, rt *core.Runtime, sessionID, projectID, identifier string) (LoadedWorkItemContext, error) {
 	c, project, err := clientFor(rt, projectID)
 	if err != nil {
@@ -259,7 +260,8 @@ func LoadWorkItemContext(ctx context.Context, rt *core.Runtime, sessionID, proje
 	}, nil
 }
 
-// ListLoadedWorkItemContexts mirrors list_loaded_plane_work_item_contexts.
+// ListLoadedWorkItemContexts lists the Plane work item contexts loaded into a
+// session or its worktree.
 func ListLoadedWorkItemContexts(rt *core.Runtime, sessionID string, worktreeID *string, projectID string) ([]LoadedWorkItemContext, error) {
 	project, err := loadProject(rt, projectID)
 	if err != nil {
@@ -272,7 +274,8 @@ func ListLoadedWorkItemContexts(rt *core.Runtime, sessionID string, worktreeID *
 	return out, nil
 }
 
-// GetWorkItemContextContents mirrors get_plane_work_item_context_contents.
+// GetWorkItemContextContents returns the contents of each loaded work item
+// context.
 func GetWorkItemContextContents(rt *core.Runtime, sessionID string, worktreeID *string, projectID string) ([]WorkItemContextContent, error) {
 	project, err := loadProject(rt, projectID)
 	if err != nil {
@@ -286,7 +289,7 @@ func GetWorkItemContextContents(rt *core.Runtime, sessionID string, worktreeID *
 	return out, nil
 }
 
-// RemoveWorkItemContext mirrors remove_plane_work_item_context. When no session
+// RemoveWorkItemContext drops the session's reference. When no session
 // references the work item any more, the entry and its file are deleted.
 func RemoveWorkItemContext(rt *core.Runtime, sessionID, projectID, input string) error {
 	identifier, ok := ParseIdentifier(input)
@@ -353,7 +356,7 @@ func normalizeSettings(s projects.PlaneProjectSettings) (*projects.PlaneProjectS
 	return &out, nil
 }
 
-// UpdateProjectSettings mirrors update_project_plane_settings: it replaces the
+// UpdateProjectSettings replaces the
 // per-project Plane settings (empty values fall back to global settings).
 func UpdateProjectSettings(rt *core.Runtime, projectID string, settings projects.PlaneProjectSettings) (projects.Project, error) {
 	normalized, err := normalizeSettings(settings)

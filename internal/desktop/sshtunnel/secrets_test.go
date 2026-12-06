@@ -50,17 +50,17 @@ func TestFileStoreRoundTripDoesNotRequireOSKeyring(t *testing.T) {
 	}
 }
 
-func TestFileStoreReadsAndWritesTheRustFormat(t *testing.T) {
+func TestFileStoreReadsAndWritesTheFileFormat(t *testing.T) {
 	dir := t.TempDir()
-	rust := `{"profiles":{"` + testProfile + `":"rust-token-123"}}`
-	if err := os.WriteFile(filepath.Join(dir, "secrets.json"), []byte(rust), 0o600); err != nil {
+	old := `{"profiles":{"` + testProfile + `":"old-token-123"}}`
+	if err := os.WriteFile(filepath.Join(dir, "secrets.json"), []byte(old), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	store := &secretStore{dir: dir}
-	expectToken(t, store, testProfile, "rust-token-123")
+	expectToken(t, store, testProfile, "old-token-123")
 	mustSet(t, store, "profile-two", "second-token")
 	onDisk, _ := os.ReadFile(filepath.Join(dir, "secrets.json"))
-	want := `{"profiles":{"` + testProfile + `":"rust-token-123","profile-two":"second-token"}}`
+	want := `{"profiles":{"` + testProfile + `":"old-token-123","profile-two":"second-token"}}`
 	if string(onDisk) != want {
 		t.Errorf("secrets.json = %s, want %s", onDisk, want)
 	}
@@ -127,7 +127,7 @@ func TestOSStoreIsPreferredAndClearsTheFileCopy(t *testing.T) {
 
 	keychain := &fakeOS{items: map[string]string{}}
 	store := &secretStore{dir: dir, os: keychain}
-	expectToken(t, store, testProfile, "file-token") // OS miss falls back to the Rust Linux file
+	expectToken(t, store, testProfile, "file-token") // OS miss falls back to the file earlier versions wrote on Linux
 	mustSet(t, store, testProfile, "os-token")
 	if keychain.items["ssh-tunnel-"+testProfile] != "os-token" {
 		t.Fatalf("keychain = %v", keychain.items)

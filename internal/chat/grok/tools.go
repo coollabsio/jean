@@ -9,8 +9,7 @@ import (
 // Grok tool normalization: Grok ACP often titles a tool with a human summary
 // (grep pattern, "Read `path`", "Execute `cmd`") and puts the real tool type
 // in rawInput.variant. Jean maps both onto its display tool names so the UI
-// can render Read/Bash/Grep affordances. Rust: grok.rs map_grok_tool_name
-// through normalize_grok_tool_call.
+// can render Read/Bash/Grep affordances.
 
 const grokSyntheticPlanToolName = "ExitPlanMode"
 
@@ -40,7 +39,8 @@ var grokToolNames = func() map[string]string {
 	return m
 }()
 
-// mapGrokToolName is map_grok_tool_name; ok false is None.
+// mapGrokToolName maps a Grok tool name to Jean's; ok is false for an
+// unknown name.
 func mapGrokToolName(raw string) (string, bool) {
 	name, ok := grokToolNames[strings.TrimSpace(raw)]
 	return name, ok
@@ -58,8 +58,8 @@ func normalizeTodoStatus(raw string) string {
 	return "pending"
 }
 
-// firstPresent is Rust's map.get(a).or_else(|| map.get(b))...: the first key
-// that exists (a JSON null counts as present).
+// firstPresent returns the value of the first key that exists (a JSON null
+// counts as present).
 func firstPresent(object map[string]any, keys ...string) any {
 	for _, key := range keys {
 		if v, ok := object[key]; ok {
@@ -80,7 +80,6 @@ func trimmedNonEmpty(value any) (string, bool) {
 
 // normalizeTodoItem shapes one todo as Jean's {id?, content, activeForm,
 // status}. Status-only merge patches (id + status, null content) are kept.
-// Rust: normalize_todo_item_value.
 func normalizeTodoItem(item any) (map[string]any, bool) {
 	object, ok := item.(map[string]any)
 	if !ok {
@@ -107,7 +106,8 @@ func normalizeTodoItem(item any) (map[string]any, bool) {
 	return out, true
 }
 
-// normalizeTodosArray is normalize_todos_array: non-arrays pass through.
+// normalizeTodosArray normalizes each todo item and drops invalid ones;
+// non-arrays pass through.
 func normalizeTodosArray(todos any) any {
 	items, ok := todos.([]any)
 	if !ok {
@@ -129,8 +129,7 @@ func nonEmptyString(value any) bool {
 
 // mergeTodoSnapshot merges TodoWrite patches into the running snapshot.
 // Without merge the incoming list replaces it; with merge items upsert by id
-// (status always updates; empty content keeps the old label). Rust:
-// merge_todo_snapshot.
+// (status always updates; empty content keeps the old label).
 func mergeTodoSnapshot(existing []any, incoming any, merge bool) []any {
 	incomingItems, _ := normalizeTodosArray(incoming).([]any)
 	if !merge || len(existing) == 0 {
@@ -191,7 +190,7 @@ func mergeTodoSnapshot(existing []any, incoming any, merge bool) []any {
 const grokACPPlanTodoToolID = "grok-acp-plan"
 
 // extractACPPlanTodoWrite turns an ACP `plan` update into a synthetic
-// TodoWrite call. Rust: extract_acp_plan_todo_write.
+// TodoWrite call.
 func extractACPPlanTodoWrite(update any) (parsedToolCall, bool) {
 	entries, ok := get(update, "entries").([]any)
 	if !ok || len(entries) == 0 {
@@ -233,7 +232,7 @@ func extractACPPlanTodoWrite(update any) (parsedToolCall, bool) {
 }
 
 // applyTodoWriteSnapshot folds a TodoWrite call into the snapshot and
-// rewrites its input to the full merged list. Rust: apply_todo_write_snapshot.
+// rewrites its input to the full merged list.
 func applyTodoWriteSnapshot(tool *parsedToolCall, snapshot *[]any) {
 	if tool.Name != "TodoWrite" {
 		return
@@ -259,7 +258,7 @@ func inputAsObject(input *any) map[string]any {
 	return object
 }
 
-// takeStringField is take_string_field: it removes the first present key
+// takeStringField removes the first present key
 // and returns its value as text. A non-string, non-null value goes back
 // under its key and ends the search.
 func takeStringField(object map[string]any, keys ...string) (string, bool) {
@@ -359,7 +358,7 @@ func restAfterPrefix(title string, prefixes ...string) (string, bool) {
 }
 
 // normalizeGrokToolCall maps a Grok tool call onto Jean's tool names and
-// Claude-style input keys. Rust: normalize_grok_tool_call.
+// Claude-style input keys.
 func normalizeGrokToolCall(tool parsedToolCall) parsedToolCall {
 	originalName := tool.Name
 	input := tool.Input
@@ -465,7 +464,7 @@ func stripANSI(input string) string {
 // grokDefaultModel is used when no Grok model is supplied.
 const grokDefaultModel = "grok-4.6"
 
-// rawGrokModel strips "grok/" and maps legacy CLI defaults; "" is None.
+// rawGrokModel strips "grok/" and maps legacy CLI defaults; "" means none.
 func rawGrokModel(m string) string {
 	m = strings.TrimPrefix(m, "grok/")
 	switch m {

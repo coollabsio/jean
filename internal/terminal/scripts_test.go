@@ -57,7 +57,7 @@ func TestInvalidOrMissingPackageJSONHasNoScripts(t *testing.T) {
 	}
 }
 
-// --- jean.json resolution (git.rs jean_config_resolve_tests) ---------------------
+// --- jean.json resolution ---------------------------------------------------
 
 func gitIn(t *testing.T, dir string, env []string, args ...string) {
 	t.Helper()

@@ -12,7 +12,7 @@ import (
 	"github.com/coollabsio/jean/internal/integrations/gitlab"
 )
 
-// detectPRResponse is commands.rs DetectPrResponse (snake_case JSON).
+// detectPRResponse is the result of PR detection (snake_case JSON).
 type detectPRResponse struct {
 	PRNumber uint32 `json:"pr_number"`
 	PRURL    string `json:"pr_url"`

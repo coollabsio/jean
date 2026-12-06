@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// EventLinuxFileDrop carries files dropped on the page on Linux, as
-// src-tauri's install_linux_file_drop emitted it. src/hooks/useLinuxFileDrop.ts
+// EventLinuxFileDrop carries files dropped on the page on Linux.
+// src/hooks/useLinuxFileDrop.ts
 // routes them to a terminal or the chat by the drop point.
 //
 // WebKitGTK shows a file-manager drag to the page as text/uri-list with no

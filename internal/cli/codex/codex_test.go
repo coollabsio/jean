@@ -485,7 +485,7 @@ enabled = false
 		t.Fatal(again)
 	}
 
-	// A wrongly typed field fails the whole file, as Rust's typed parse does.
+	// A wrongly typed field fails the whole file.
 	os.WriteFile(config, []byte("[mcp_servers.bad]\ncommand = 1\n[mcp_servers.ok]\nurl = \"u\"\n"), 0o644)
 	if got := collectFromTOML(config, "user", nil, map[string]bool{}); len(got) != 0 {
 		t.Fatal(got)

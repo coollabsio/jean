@@ -5,20 +5,17 @@ import (
 	"strings"
 )
 
-// Codex helpers used outside the Codex backend. They would sit better in
-// internal/cli/codex; they are here because that package is closed for
-// wave 3b.
+// Codex helpers used outside the Codex backend.
 
 // CodexOneShotModelVerbosity is the model_verbosity Codex one-shots and the
-// Codex review run with. Rust: codex::DEFAULT_ONESHOT_MODEL_VERBOSITY (used
-// by projects::execute_codex_review too).
+// Codex review run with.
 const CodexOneShotModelVerbosity = "low"
 
 // SplitFastCodexModel maps a model id to the id Codex takes and whether it
 // runs on the fast service tier: "gpt-5.5-fast" is ("gpt-5.5", true). Only
 // the model families listed have a fast tier; any other "-fast" suffix is
-// dropped without enabling it. Rust: codex::split_fast_model (used by the
-// Codex backend, projects::execute_codex_review, and jean_mcp_core).
+// dropped without enabling it. The Codex backend, the Codex review, and the
+// Jean MCP server use it.
 func SplitFastCodexModel(model string) (string, bool) {
 	switch model {
 	case "gpt-6.2-sol-fast":
@@ -60,10 +57,9 @@ func SplitFastCodexModel(model string) (string, bool) {
 // PrepareCodexCommandApprovalResponse removes Jean's promoteToYolo flag from
 // a command-approval response and reports whether the session should
 // auto-approve the rest of the turn: the flag was true or the decision is
-// acceptForSession (#328, #626). It returns the response to send. Like Rust,
-// it removes promote_to_yolo only when promoteToYolo is absent. Rust:
-// commands::prepare_codex_command_approval_response (used by
-// respond_codex_command_approval and devin_permissions).
+// acceptForSession (#328, #626). It returns the response to send. It removes
+// promote_to_yolo only when promoteToYolo is absent. Used by
+// respond_codex_command_approval and the Devin permission flow.
 func PrepareCodexCommandApprovalResponse(response json.RawMessage) (json.RawMessage, bool) {
 	var object map[string]json.RawMessage
 	if json.Unmarshal(response, &object) != nil || object == nil {
@@ -82,8 +78,7 @@ func PrepareCodexCommandApprovalResponse(response json.RawMessage) (json.RawMess
 	}
 	var decision string
 	acceptForSession := json.Unmarshal(object["decision"], &decision) == nil && decision == "acceptForSession"
-	// A map of valid RawMessages always encodes; keys come out sorted, as
-	// serde_json writes a Value without preserve_order.
+	// A map of valid RawMessages always encodes; keys come out sorted.
 	stripped, _ := json.Marshal(object)
 	return stripped, promote || acceptForSession
 }

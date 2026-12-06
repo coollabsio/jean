@@ -10,17 +10,12 @@ import (
 	"time"
 )
 
-// The SSE listener of one working directory. Rust: ensure_shared_sse_listener
-// and shared_sse_listener_loop.
-//
-// Rust keeps an idle listener thread alive forever and polls for
-// subscribers every 200ms. Here the goroutine ends once its directory has no
-// subscribers, and the next subscriber starts a new one; the decision is made
-// under v1sse.mu so a subscriber that registers while the goroutine exits
-// always gets a listener.
+// The SSE listener of one working directory. Its goroutine ends once the
+// directory has no subscribers, and the next subscriber starts a new one;
+// the decision is made under v1sse.mu so a subscriber that registers while
+// the goroutine exits always gets a listener.
 
-// v1SSEClient has no timeout (the stream is long-lived) and no proxy, like
-// Rust's `.no_proxy()` client.
+// v1SSEClient has no timeout (the stream is long-lived) and no proxy.
 var v1SSEClient = &http.Client{Transport: &http.Transport{Proxy: nil}}
 
 // v1SSEReconnectDelay backs off after short-lived disconnects: 250ms, then

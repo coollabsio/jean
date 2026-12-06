@@ -217,7 +217,7 @@ func selectManifestTarget(targets []manifestTarget, platform, arch string) (mani
 }
 
 // versionSortKey is the leading digits of the first three fields split on
-// '.' and '-', like Rust's version_sort_key (empty fields count as 0).
+// '.' and '-' (empty fields count as 0).
 func versionSortKey(version string) []uint64 {
 	fields := strings.Split(strings.ReplaceAll(version, "-", "."), ".")
 	var key []uint64
@@ -269,7 +269,7 @@ func devinInstallTarget() (installTarget, error) {
 	return platformArchForOS(rustOS(runtime.GOOS), runtime.GOARCH)
 }
 
-// rustOS maps GOOS to std::env::consts::OS, which the error texts name.
+// rustOS maps GOOS to the OS name the error texts use ("macos" for darwin).
 func rustOS(goos string) string {
 	if goos == "darwin" {
 		return "macos"
@@ -366,7 +366,7 @@ func runningSessionsError(action string) error {
 }
 
 // install downloads, verifies, and installs the Devin CLI. version "" is the
-// current release. Mirrors install_devin_cli.
+// current release.
 func install(ctx context.Context, rt *core.Runtime, version string) error {
 	if err := runningSessionsError("install"); err != nil {
 		return err

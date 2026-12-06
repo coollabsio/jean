@@ -10,7 +10,7 @@ import (
 )
 
 // Steering user messages into a running OpenCode 2.x turn, and answering
-// question forms. Rust: opencode_v2/steer.rs and forms.rs.
+// question forms.
 //
 // A steer posts its message only while the turn is registered, and the turn
 // unregisters only when no steer is pending, both under one lock. So a steer
@@ -63,7 +63,7 @@ func v2CloseUnlessSteered(sessionID string) []string {
 	return nil
 }
 
-// steerV2 queues text into the session's running turn. Rust: steer::steer.
+// steerV2 queues text into the session's running turn.
 func steerV2(server opencodeserver.Server, opencodeSessionID, text string) error {
 	client := newV2Client(server, 30*time.Second)
 	v2ActiveTurns.Lock()
@@ -110,8 +110,7 @@ func v2FormAnswer(form any, answers [][]string) map[string]any {
 	return answer
 }
 
-// answerQuestionV2 replies to the question form of a tool call. Rust:
-// forms::answer_question.
+// answerQuestionV2 replies to the question form of a tool call.
 func answerQuestionV2(server opencodeserver.Server, workingDir, toolCallID string, answers [][]string) error {
 	client := newV2Client(server, 30*time.Second)
 	forms, err := client.forms(workingDir)

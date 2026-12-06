@@ -18,7 +18,7 @@ import (
 // Naming has its own request on 1.x, unlike the magic-prompt one-shot: a
 // per-session title, the prompt as one text part (attachment markers stay
 // text, nothing is uploaded), reply parts joined with "", and no retry
-// inside the request. Rust: naming.rs generate_names_opencode.
+// inside the request.
 
 const v1NamingTimeout = 300 * time.Second
 
@@ -27,7 +27,7 @@ var namingRetryDelay = 2 * time.Second
 
 // NamingOneShot runs the naming prompt and returns the reply text. It makes
 // at most 2 attempts: the second only when the first could not reach the
-// server. Rust: generate_names_opencode.
+// server.
 func (openCode) NamingOneShot(ctx context.Context, rt *core.Runtime, req backend.NamingRequest, prompt string) (string, error) {
 	text, err := namingAttempt(ctx, rt, req, prompt)
 	if err == nil || !isConnectionError(err) {
@@ -44,15 +44,13 @@ func (openCode) NamingOneShot(ctx context.Context, rt *core.Runtime, req backend
 }
 
 // isConnectionError: a request got no HTTP answer (refused, reset, timed
-// out). Rust matches reqwest's "error sending request", which every such
-// failure prints; Go's http.Client returns them as *url.Error.
+// out). http.Client returns every such failure as *url.Error.
 func isConnectionError(err error) bool {
 	var transport *url.Error
 	return errors.As(err, &transport)
 }
 
-// namingAttempt is one naming request. 2.x uses the plain one-shot. Rust:
-// generate_names_opencode_inner.
+// namingAttempt is one naming request. 2.x uses the plain one-shot.
 func namingAttempt(ctx context.Context, rt *core.Runtime, req backend.NamingRequest, prompt string) (string, error) {
 	server, err := acquireServer(rt)
 	if err != nil {

@@ -1,5 +1,6 @@
 # Runtime image for a jean-server binary built by CI (server-release.yml):
-# the context holds jean-server, dist/ and docker-entrypoint.sh.
+# the context holds jean-server, which embeds the frontend, and
+# docker-entrypoint.sh.
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
@@ -17,14 +18,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && mkdir -p /home/jean/.cache /home/jean/.config /home/jean/.local/share/com.jean.desktop \
     && chown -R jean:jean /home/jean
 COPY jean-server /usr/local/bin/jean-server
-COPY dist /usr/local/share/jean-server/dist
 COPY docker-entrypoint.sh /usr/local/bin/jean-server-entrypoint
 RUN chmod +x /usr/local/bin/jean-server /usr/local/bin/jean-server-entrypoint
 USER jean
 ENV PATH="/home/jean/.local/bin:${PATH}" \
     JEAN_HOST=0.0.0.0 \
-    JEAN_PORT=3456 \
-    JEAN_DIST_DIR=/usr/local/share/jean-server/dist
+    JEAN_PORT=3456
 EXPOSE 3456
 VOLUME ["/home/jean"]
 ENTRYPOINT ["/usr/local/bin/jean-server-entrypoint"]

@@ -30,13 +30,13 @@ func init() {
 
 // cursorBackend runs Cursor Agent (`cursor-agent --print --output-format
 // stream-json`) per turn. Cursor has no detached host and no resume after a
-// Jean restart: the turn lives as long as the child process. Rust: chat/cursor.rs.
+// Jean restart: the turn lives as long as the child process.
 type cursorBackend struct{}
 
 // Run executes one turn and maps it to send_chat_message's UnifiedResponse
 // (waiting_for_plan and error_emitted false, resume id = Cursor chat id).
 // Cursor's own chat:done carries waiting_for_plan. ctx is ignored: cancel
-// kills the registered process, as in Rust.
+// kills the registered process.
 func (cursorBackend) Run(_ context.Context, rt *core.Runtime, req *backend.TurnRequest) (*backend.TurnResult, error) {
 	resp, pid, err := execute(rt, req)
 	if err != nil {
@@ -128,7 +128,7 @@ func baseArgs(workspace string) []string {
 	return []string{"--print", "--output-format", "stream-json", "--trust", "--workspace", workspace}
 }
 
-// resolveInstalledCLI returns the Cursor CLI path, or Rust's "not installed"
+// resolveInstalledCLI returns the Cursor CLI path, or a "not installed"
 // error when the path does not exist on this host.
 func resolveInstalledCLI(rt *core.Runtime) (string, error) {
 	cliPath := cursorcli.ResolveBinary(rt)
@@ -152,7 +152,7 @@ func writePrompt(stdin io.WriteCloser, prompt string) {
 	}()
 }
 
-// execute runs one Cursor turn. Rust: execute_cursor. It returns the pid of
+// execute runs one Cursor turn. It returns the pid of
 // the spawned CLI.
 func execute(rt *core.Runtime, req *backend.TurnRequest) (*response, int, error) {
 	cliPath, err := resolveInstalledCLI(rt)
@@ -228,7 +228,7 @@ func execute(rt *core.Runtime, req *backend.TurnRequest) (*response, int, error)
 
 	writePrompt(stdin, prompt)
 	resp, parseErr := parseTurnStream(rt, req, stdout, chatID)
-	// Like Rust dropping the reader: a CLI still writing after a read error
+	// Close the reader: a CLI still writing after a read error
 	// gets EPIPE instead of blocking Wait.
 	_ = stdout.Close()
 
@@ -247,8 +247,7 @@ func execute(rt *core.Runtime, req *backend.TurnRequest) (*response, int, error)
 	resp.cancelled = cancelled
 
 	if exitErr != nil && !cancelled {
-		// Rust reads stderr with read_to_string, which keeps nothing when
-		// the bytes are not UTF-8.
+		// Stderr that is not valid UTF-8 is dropped.
 		stderrText := stderr.String()
 		if !utf8.ValidString(stderrText) {
 			stderrText = ""
@@ -273,7 +272,7 @@ func execute(rt *core.Runtime, req *backend.TurnRequest) (*response, int, error)
 // parseTurnStream parses the live stream and emits chat events. Token deltas
 // are coalesced into fewer chat:chunk events; buffered text is flushed before
 // tool events, before blocking on more CLI output, and at the end, so event
-// order is kept. Rust: parse_cursor_stream.
+// order is kept.
 func parseTurnStream(rt *core.Runtime, req *backend.TurnRequest, stdout io.Reader, chatID string) (*response, error) {
 	events := backend.NewEvents(rt, req.SessionID, req.WorktreeID)
 	coalescer := proc.NewChunkCoalescer()
@@ -301,8 +300,7 @@ func parseTurnStream(rt *core.Runtime, req *backend.TurnRequest, stdout io.Reade
 
 // OneShot runs one prompt in Cursor's read-only ask mode and returns the
 // reply text. JSONSchema, Effort and the Claude options do not apply to
-// Cursor. ctx is ignored, as Rust cannot stop a one-shot either. Rust:
-// execute_one_shot_cursor.
+// Cursor. ctx is ignored: a Cursor one-shot cannot be cancelled.
 func (cursorBackend) OneShot(_ context.Context, rt *core.Runtime, req backend.OneShotRequest) (string, error) {
 	cliPath, err := resolveInstalledCLI(rt)
 	if err != nil {

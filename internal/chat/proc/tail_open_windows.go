@@ -6,7 +6,7 @@ import (
 )
 
 // openForTail opens path for reading with FILE_SHARE_DELETE as well as
-// read/write sharing, like Rust's File::open. Without it a session's run log
+// read/write sharing. Without it a session's run log
 // could not be deleted or renamed while Jean tails it.
 func openForTail(path string) (*os.File, error) {
 	name, err := syscall.UTF16PtrFromString(path)

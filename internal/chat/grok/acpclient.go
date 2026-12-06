@@ -23,13 +23,11 @@ import (
 )
 
 // interjectMethod is Grok's ACP extension for mid-turn user text. Bare
-// `x.ai/interject` answers -32601 Method not found. Rust:
-// GROK_ACP_INTERJECT_METHOD.
+// `x.ai/interject` answers -32601 Method not found.
 const interjectMethod = "_x.ai/interject"
 
 // acpWriter is the Grok child's stdin plus the request id counter. The
-// prompt loop and mid-turn interjections share it. Rust: GrokAcpWriter and
-// send_acp_*.
+// prompt loop and mid-turn interjections share it.
 type acpWriter struct {
 	mu     sync.Mutex
 	w      io.Writer
@@ -45,8 +43,7 @@ func (a *acpWriter) writeLocked(value map[string]any) error {
 	return nil
 }
 
-// request sends a JSON-RPC request and returns its id. Rust:
-// send_acp_request_on_writer.
+// request sends a JSON-RPC request and returns its id.
 func (a *acpWriter) request(method string, params any) (int64, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -55,28 +52,28 @@ func (a *acpWriter) request(method string, params any) (int64, error) {
 	return id, a.writeLocked(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params})
 }
 
-// notify is send_acp_notification_on_writer.
+// notify sends a JSON-RPC notification.
 func (a *acpWriter) notify(method string, params any) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.writeLocked(map[string]any{"jsonrpc": "2.0", "method": method, "params": params})
 }
 
-// respond is send_acp_response.
+// respond sends a JSON-RPC result.
 func (a *acpWriter) respond(id, result any) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.writeLocked(map[string]any{"jsonrpc": "2.0", "id": id, "result": result})
 }
 
-// sendError is send_acp_error.
+// sendError sends a JSON-RPC error.
 func (a *acpWriter) sendError(id any, message string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.writeLocked(map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": -32000, "message": message}})
 }
 
-// acpTerminal is one terminal/create command. Rust: AcpTerminal.
+// acpTerminal is one terminal/create command.
 type acpTerminal struct {
 	cmd       *exec.Cmd
 	mu        sync.Mutex
@@ -94,7 +91,7 @@ func (t *acpTerminal) append(text string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.output += text
-	// Rust drops leading chars until the byte length fits.
+	// Drop leading chars until the byte length fits.
 	for len(t.output) > t.limit {
 		_, size := utf8.DecodeRuneInString(t.output)
 		t.output = t.output[size:]
@@ -116,7 +113,7 @@ func (t *acpTerminal) read(r *os.File) {
 	}
 }
 
-// exited is try_wait: the exit status once the command ended.
+// exited returns the exit status once the command ended, without waiting.
 func (t *acpTerminal) exited() (*os.ProcessState, bool) {
 	select {
 	case <-t.done:
@@ -133,7 +130,7 @@ func (t *acpTerminal) kill() {
 	<-t.done
 }
 
-// exitStatusJSON is exit_status_json: exitCode is null after a signal.
+// exitStatusJSON is the exit status for ACP: exitCode is null after a signal.
 func exitStatusJSON(state *os.ProcessState) map[string]any {
 	var code any
 	if state != nil && state.ExitCode() >= 0 {
@@ -148,8 +145,8 @@ type clientState struct {
 	mode      string // execution mode, "" = None
 	scope     *acp.Scope
 	terminals map[string]*acpTerminal
-	// lastTerminal numbers terminal ids. Rust numbers them len+1, which
-	// reuses a live id after a release; Go never reuses one.
+	// lastTerminal numbers terminal ids. Ids are never reused, so a release
+	// cannot make a new terminal take a live id.
 	lastTerminal int
 }
 
@@ -157,7 +154,7 @@ func newClientState(mode string, scope *acp.Scope) *clientState {
 	return &clientState{mode: mode, scope: scope, terminals: map[string]*acpTerminal{}}
 }
 
-// releaseTerminals kills every terminal. Rust: release_acp_terminals.
+// releaseTerminals kills every terminal.
 func (c *clientState) releaseTerminals() {
 	for id, terminal := range c.terminals {
 		terminal.kill()
@@ -166,7 +163,7 @@ func (c *clientState) releaseTerminals() {
 }
 
 // acpAuthMethod picks Grok's auth method: xai.api_key with XAI_API_KEY set,
-// else cached_token. Rust: acp_auth_method.
+// else cached_token.
 func acpAuthMethod(init any) (string, bool) {
 	methods, _ := get(init, "authMethods").([]any)
 	has := func(id string) bool {
@@ -186,7 +183,8 @@ func acpAuthMethod(init any) (string, bool) {
 	return "", false
 }
 
-// selectedPermissionOption is selected_permission_option.
+// selectedPermissionOption picks the option id that allows or rejects:
+// a preferred kind first, then a kind with a matching prefix.
 func selectedPermissionOption(params any, allow bool) (string, bool) {
 	options, ok := get(params, "options").([]any)
 	if !ok {
@@ -238,7 +236,8 @@ var planMutatingToolNames = map[string]bool{
 	"enter_plan_mode": true, "enterplanmode": true, "exit_plan_mode": true, "exitplanmode": true,
 }
 
-// isPlanMutatingToolName is is_plan_mutating_tool_name.
+// isPlanMutatingToolName reports a tool that changes files or state, which
+// plan mode rejects.
 func isPlanMutatingToolName(name string) bool {
 	if planMutatingToolNames[asciiLower(strings.TrimSpace(name))] {
 		return true
@@ -250,7 +249,7 @@ func isPlanMutatingToolName(name string) bool {
 	return false
 }
 
-// toolCallNameCandidates is tool_call_name_candidates.
+// toolCallNameCandidates lists the names a tool call may go by.
 func toolCallNameCandidates(toolCall any) []string {
 	var names []string
 	if meta, ok := lookup(toolCall, "_meta", "x.ai/tool"); ok {
@@ -285,7 +284,7 @@ func toolCallNameCandidates(toolCall any) []string {
 
 // planModePermissionAllowed lets research tools (read, search, fetch,
 // shell) run in plan mode and rejects mutating ones; fs/write_text_file is
-// blocked separately. Rust: plan_mode_permission_allowed.
+// blocked separately.
 func planModePermissionAllowed(toolCall any, present bool) bool {
 	if !present {
 		return true
@@ -316,7 +315,7 @@ func planModePermissionAllowed(toolCall any, present bool) bool {
 	return true
 }
 
-// shouldAllowACPPermission is should_allow_acp_permission: everything
+// shouldAllowACPPermission allows everything
 // outside plan mode, research tools in plan mode.
 func shouldAllowACPPermission(mode string, params any) bool {
 	if mode != "plan" {
@@ -331,7 +330,7 @@ func shouldAllowACPPermission(mode string, params any) bool {
 
 // handleClientRequest answers one Grok client request (method + id). An
 // error means no response was sent; the caller answers with a JSON-RPC
-// error so Grok does not hang. Rust: handle_acp_client_request.
+// error so Grok does not hang.
 func (c *clientState) handleClientRequest(w *acpWriter, request any) error {
 	id, ok := lookup(request, "id")
 	if !ok {
@@ -405,7 +404,7 @@ func (c *clientState) handleClientRequest(w *acpWriter, request any) error {
 		}
 		limit, hasLimit := u64Value(get(params, "limit"))
 		if line > 1 || hasLimit {
-			lines := rustLines(content)
+			lines := splitLines(content)
 			start := min(max(line, 1)-1, uint64(len(lines)))
 			lines = lines[start:]
 			if hasLimit && limit < uint64(len(lines)) {
@@ -522,9 +521,9 @@ func readTextFile(path string) (string, error) {
 	return string(data), nil
 }
 
-// rustLines is str::lines: split on \n, drop one trailing empty line, and
-// strip a trailing \r from each line.
-func rustLines(content string) []string {
+// splitLines splits on \n, drops one trailing empty line, and strips a
+// trailing \r from each line.
+func splitLines(content string) []string {
 	if content == "" {
 		return nil
 	}
@@ -535,7 +534,7 @@ func rustLines(content string) []string {
 	return lines
 }
 
-// u64Value is Value::as_u64.
+// u64Value reads an integer literal that fits in uint64.
 func u64Value(value any) (uint64, bool) {
 	n, ok := value.(json.Number)
 	if !ok {
@@ -546,8 +545,7 @@ func u64Value(value any) (uint64, bool) {
 }
 
 // readResponse reads Grok's stdout until the response to requestID,
-// answering client requests on the way. Rust: read_acp_response and
-// host_read_acp_response.
+// answering client requests on the way.
 func readResponse(reader *bufio.Reader, w *acpWriter, client *clientState, requestID int64, context string) (any, error) {
 	for {
 		line, err := reader.ReadString('\n')
@@ -594,8 +592,8 @@ func grokClientCapabilities() map[string]any { return map[string]any{"terminal":
 
 // openSession runs initialize, authenticate, and session/load or
 // session/new, and returns the ACP session id (existing when the agent
-// answers none). Rust: the shared start of spawn_grok_acp_connection and
-// run_grok_acp_host_from_args.
+// answers none). The in-process connection and the detached host both use
+// it.
 func openSession(reader *bufio.Reader, w *acpWriter, client *clientState, cwd, existing string, mcpServers []any, hostStyle bool) (string, error) {
 	initID, err := w.request("initialize", map[string]any{"protocolVersion": 1, "clientCapabilities": grokClientCapabilities()})
 	if err != nil {
@@ -648,7 +646,7 @@ func openSession(reader *bufio.Reader, w *acpWriter, client *clientState, cwd, e
 	return sessionID, nil
 }
 
-// buildACPPrompt is build_grok_acp_prompt: the text block first, then each
+// buildACPPrompt builds the ACP prompt: the text block first, then each
 // attached image inline as base64.
 func buildACPPrompt(message string) ([]any, error) {
 	cleaned := message
@@ -673,13 +671,13 @@ func buildACPPrompt(message string) ([]any, error) {
 	return append([]any{map[string]any{"type": "text", "text": strings.TrimSpace(cleaned)}}, images...), nil
 }
 
-// interjectParams is build_grok_interject_params.
+// interjectParams are the params of an interject request.
 func interjectParams(acpSessionID, text, interjectionID string) map[string]any {
 	return map[string]any{"sessionId": acpSessionID, "text": text, "interjectionId": interjectionID}
 }
 
-// buildAgentArgs is build_grok_agent_args. Grok's native plan state stays
-// off: its exit_plan_mode needs a TUI approval Jean cannot show.
+// buildAgentArgs is the `grok agent` command line. Grok's native plan state
+// stays off: its exit_plan_mode needs a TUI approval Jean cannot show.
 func buildAgentArgs(m, mode, effort string) []string {
 	policy := "default"
 	switch mode {
@@ -709,7 +707,7 @@ func buildAgentArgs(m, mode, effort string) []string {
 	return append(args, "stdio")
 }
 
-// executionModeInstruction is grok_execution_mode_instruction ("" = build).
+// executionModeInstruction is the prompt text for the mode ("" = build).
 func executionModeInstruction(mode string) string {
 	switch mode {
 	case "", "build", "supervised", "auto":
@@ -735,7 +733,7 @@ func executionModeInstruction(mode string) string {
 	}
 }
 
-// buildMessage is build_grok_message: the system prompt and the mode
+// buildMessage puts the system prompt and the mode
 // instruction in a <system_instructions> block before the message.
 func buildMessage(message, systemPrompt, mode string) string {
 	var instructions []string

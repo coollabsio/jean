@@ -14,14 +14,13 @@ func init() {
 	mcp.SetServerLister(func(ctx context.Context, rt *core.Runtime, backend, worktreePath string) ([]mcp.ServerInfo, error) {
 		return GetMCPServers(ctx, rt, backend, worktreePath), nil
 	})
-	// Plugin servers and ChatGPT apps that only the Codex app-server knows
-	// (Rust mcp_external::fetch "codex").
+	// Plugin servers and ChatGPT apps that only the Codex app-server knows.
 	mcp.RegisterRefresher("codex", func(rt *core.Runtime, worktreePath string) ([]mcp.ExternalServer, error) {
 		return codex.ListAppServerServers(context.Background(), rt, worktreePath)
 	})
 	// A new server project starts with one session in the server default
-	// mode, not an implicit "Session 1" (Rust servers.rs: save_empty_index,
-	// then create_session).
+	// mode, not an implicit "Session 1": save an empty index, then create
+	// the session.
 	projects.InitServerSession = func(ctx context.Context, rt *core.Runtime, worktreeID, worktreePath string) error {
 		if err := store.SaveEmptyIndex(rt, worktreeID); err != nil {
 			return err

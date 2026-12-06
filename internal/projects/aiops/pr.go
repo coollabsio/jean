@@ -20,8 +20,6 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// AI-Powered PR Creation section of projects/commands.rs.
-
 func init() {
 	core.CommandRequired("create_pr_with_ai_content", []string{"worktree_path"}, createPRWithAIContent)
 	core.CommandRequired("cancel_create_pr_with_ai_content", []string{"worktree_path"}, cancelCreatePRWithAIContent)
@@ -145,8 +143,8 @@ func cancelCreatePRWithAIContent(_ context.Context, _ *core.Runtime, a worktreeP
 // git helpers
 // =============================================================================
 
-// getCurrentBranch is git::get_current_branch: symbolic-ref (works before
-// the first commit), else rev-parse (detached HEAD).
+// getCurrentBranch reads the branch with symbolic-ref (works before the
+// first commit), else rev-parse (detached HEAD).
 func getCurrentBranch(repo string) (string, error) {
 	if r, err := runGit(repo, "symbolic-ref", "--short", "HEAD"); err == nil && r.ok {
 		if branch := strings.TrimSpace(r.stdout); branch != "" {
@@ -163,14 +161,14 @@ func getCurrentBranch(repo string) (string, error) {
 	return strings.TrimSpace(r.stdout), nil
 }
 
-// getUncommittedCount is git::get_uncommitted_count.
+// getUncommittedCount counts the lines of `git status --porcelain`.
 func getUncommittedCount(repo string) (int, error) {
 	r, err := runGit(repo, "status", "--porcelain")
 	if err != nil {
 		return 0, fmt.Errorf("Failed to get git status: %v", err)
 	}
 	count := 0
-	for _, l := range rustLines(r.stdout) {
+	for _, l := range splitLines(r.stdout) {
 		if l != "" {
 			count++
 		}
@@ -178,7 +176,7 @@ func getUncommittedCount(repo string) (int, error) {
 	return count, nil
 }
 
-// selectTargetBranch is select_target_branch: linked PR base, then the
+// selectTargetBranch picks the linked PR base, then the
 // worktree's base branch, then the project default; blank counts as missing.
 func selectTargetBranch(linkedPRBase, worktreeBase, projectDefault string) string {
 	for _, branch := range []string{linkedPRBase, worktreeBase} {
@@ -274,7 +272,6 @@ type prContentRequest struct {
 
 // generatePRContent collects the branch diff, commits and merged-PR
 // metadata, and asks the magic-prompt backend for a title and body.
-// Rust: generate_pr_content + generate_pr_content_from_inputs.
 func generatePRContent(ctx context.Context, rt *core.Runtime, req prContentRequest) (*prContent, error) {
 	diff, err := getBranchDiff(req.repo, req.targetBranch, req.headRef)
 	if err != nil {

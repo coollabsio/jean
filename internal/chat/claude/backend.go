@@ -101,8 +101,7 @@ func (claudeBackend) Run(_ context.Context, rt *core.Runtime, req *backend.TurnR
 }
 
 // planWaitsForApproval: a plan-mode turn with content and no pending plan
-// tool waits for approval (Rust: the Claude arm and
-// plan_mode_content_waits_for_approval).
+// tool waits for approval.
 func planWaitsForApproval(mode string, resp response) bool {
 	if mode != "plan" || resp.content == "" {
 		return false
@@ -137,8 +136,7 @@ func clearStaleSessionID(rt *core.Runtime, worktreeID, sessionID string) error {
 	})
 }
 
-// executeDetached spawns one detached Claude run and tails it. Rust:
-// execute_claude_detached.
+// executeDetached spawns one detached Claude run and tails it.
 func executeDetached(rt *core.Runtime, req *backend.TurnRequest, resumeID string, allowed []string) (int, response, error) {
 	ev := backend.NewEvents(rt, req.SessionID, req.WorktreeID)
 	fail := func(msg string) (int, response, error) {
@@ -192,8 +190,7 @@ func executeDetached(rt *core.Runtime, req *backend.TurnRequest, resumeID string
 
 // Steer injects text into the session's running Claude turn through the
 // detached host. It fails when the run is not host-backed or the turn
-// already finished; callers fall back to the queue. Rust:
-// steer_text_into_claude_turn.
+// already finished; callers fall back to the queue.
 func (claudeBackend) Steer(_ context.Context, rt *core.Runtime, req backend.SteerRequest) error {
 	if runtime.GOOS == "windows" {
 		return fmt.Errorf("Claude steering is only available on macOS/Linux")
@@ -230,7 +227,6 @@ func (claudeBackend) Steer(_ context.Context, rt *core.Runtime, req backend.Stee
 
 // Resume re-attaches to a Claude run that outlived Jean: it marks the run
 // running, registers its pid, and tails the run log in the background.
-// Rust: the Claude PID branch of resume_session.
 func (claudeBackend) Resume(_ context.Context, rt *core.Runtime, req backend.ResumeRequest) (backend.ResumeOutcome, error) {
 	if req.Run.PID == nil {
 		return backend.ResumeSkipped, nil
@@ -319,8 +315,8 @@ func finishResumedRun(rt *core.Runtime, sessionID, worktreeID, runID, outputFile
 }
 
 // isCLIAuthError reports whether a backend error means the CLI is not logged
-// in. Rust: auth_failure::is_cli_auth_error (the orchestrator owns the
-// listener; the resume path reads its own error).
+// in. The orchestrator owns the auth-failure listener; the resume path
+// reads its own error.
 func isCLIAuthError(errText string) bool {
 	lower := strings.ToLower(errText)
 	for _, marker := range []string{

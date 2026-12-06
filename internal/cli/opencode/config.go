@@ -106,7 +106,7 @@ func jeanManagedPath(rt *core.Runtime) string {
 }
 
 // preferPath reports whether preferences.json sets opencode_cli_source to
-// "path". It reads the stored file only, like Rust, without migrations.
+// "path". It reads the stored file only, without migrations.
 func preferPath(rt *core.Runtime) bool {
 	data, err := os.ReadFile(filepath.Join(rt.DataDir, "preferences.json"))
 	if err != nil {
@@ -118,7 +118,7 @@ func preferPath(rt *core.Runtime) bool {
 	return json.Unmarshal(data, &prefs) == nil && prefs.Source == "path"
 }
 
-// ResolveBinary mirrors resolve_cli_binary. With opencode_cli_source "path"
+// ResolveBinary picks the OpenCode binary. With opencode_cli_source "path"
 // it uses the PATH install. Otherwise it uses the Jean-managed binary when
 // present, then a PATH install (issue #387), then the managed path, which
 // does not exist.

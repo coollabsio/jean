@@ -18,8 +18,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// "Skills & Search" dispatch arms, with the bodies from
-// jean-core/src/projects/commands.rs (list_*_skills, list_claude_commands).
+// Skills and search commands (list_*_skills, list_claude_commands).
 
 func init() {
 	core.CommandRequired("list_claude_skills", nil, listClaudeSkillsCmd)
@@ -75,7 +74,7 @@ type skWorktreePathArgs struct {
 	WorktreePath *string `json:"worktreePath"`
 }
 
-// skHomeDir mirrors get_home_dir: the home dir, else USERPROFILE.
+// skHomeDir returns the home dir, else USERPROFILE.
 func skHomeDir() (string, bool) {
 	if home, err := os.UserHomeDir(); err == nil {
 		return home, true
@@ -100,7 +99,7 @@ func skCollectSkillsAt(dir string, skills map[string]ClaudeSkill, depth int) {
 	if depth > skMaxSkillDirectoryDepth {
 		return
 	}
-	entries, err := os.ReadDir(dir) // sorted by name, like the Rust sort
+	entries, err := os.ReadDir(dir) // sorted by name
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
 			log.Printf("Failed to read skills directory %q: %v", dir, err)
@@ -142,7 +141,7 @@ func skCollectSkillsAt(dir string, skills map[string]ClaudeSkill, depth int) {
 	}
 }
 
-// skReadUTF8 reads a file as text, failing on invalid UTF-8 like read_to_string.
+// skReadUTF8 reads a file as text, failing on invalid UTF-8.
 func skReadUTF8(path string) (string, bool) {
 	b, err := os.ReadFile(path)
 	if err != nil || !utf8.Valid(b) {
@@ -311,7 +310,7 @@ func listPluginSkillsCmd(context.Context, *core.Runtime, struct{}) ([]PluginSkil
 	}
 	for _, entries := range installed.Plugins {
 		for _, e := range entries {
-			if e.InstallPath == nil { // serde requires installPath on every entry
+			if e.InstallPath == nil { // installPath is required on every entry
 				log.Printf("Failed to parse installed_plugins.json: missing field `installPath`")
 				return groups, nil
 			}
@@ -388,7 +387,7 @@ func skCollectCommands(dir string, commands map[string]ClaudeCommand) {
 		return
 	}
 	for _, entry := range entries {
-		// Rust's Path::extension: a leading-dot name like ".md" has none.
+		// A leading-dot name like ".md" has no extension.
 		dot := strings.LastIndexByte(entry.Name(), '.')
 		if dot <= 0 || entry.Name()[dot+1:] != "md" {
 			continue

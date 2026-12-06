@@ -54,10 +54,10 @@ func shortNamingRetry(t *testing.T) {
 	t.Cleanup(func() { namingRetryDelay = prev })
 }
 
-// Rust generate_names_opencode_inner: a per-session title, the prompt as one
+// 1.x naming request: a per-session title, the prompt as one
 // text part (an image marker is not read or attached), reply text parts
 // joined with "", and no fence stripping (the naming parser does that).
-func TestNamingV1SendsTheRustRequest(t *testing.T) {
+func TestNamingV1Request(t *testing.T) {
 	rt, _ := newTestRuntime(t)
 	image := filepath.Join(t.TempDir(), "shot.png")
 	if err := os.WriteFile(image, []byte("png"), 0o600); err != nil {
@@ -97,7 +97,7 @@ func TestNamingV1SendsTheRustRequest(t *testing.T) {
 	}
 }
 
-func TestNamingV1ErrorsMatchRust(t *testing.T) {
+func TestNamingV1Errors(t *testing.T) {
 	rt, _ := newTestRuntime(t)
 	fake := newV1Fake(t)
 	useServer(t, fake.server())
@@ -135,7 +135,7 @@ func TestNamingV1ErrorsMatchRust(t *testing.T) {
 		t.Errorf("message parse: %s", got)
 	}
 
-	// A dropped connection is a send failure, as in reqwest: one retry.
+	// A dropped connection is a send failure: one retry.
 	shortNamingRetry(t)
 	var posts atomic.Int32
 	fake.handle("POST /session/ses_os/message", func(w http.ResponseWriter, _ *http.Request) {
@@ -148,8 +148,7 @@ func TestNamingV1ErrorsMatchRust(t *testing.T) {
 	}
 }
 
-// Rust generate_names_opencode: at most 2 attempts, the second only after a
-// connection error.
+// Naming makes at most 2 attempts, the second only after a connection error.
 func TestNamingRetriesOnceOnConnectionError(t *testing.T) {
 	shortNamingRetry(t)
 	rt, _ := newTestRuntime(t)
@@ -170,8 +169,7 @@ func TestNamingRetriesOnceOnConnectionError(t *testing.T) {
 	}
 }
 
-// 2.x naming is the plain one-shot on the worktree, no schema. Rust:
-// opencode_v2::run_one_shot(.., None, worktree_path, effort).
+// 2.x naming is the plain one-shot on the worktree, no schema.
 func TestNamingOn2xRunsThePlainOneShot(t *testing.T) {
 	rt, _ := newTestRuntime(t)
 	fake := newFakeV2(t)

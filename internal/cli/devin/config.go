@@ -12,8 +12,6 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Port of jean-core/src/devin_cli/config.rs.
-
 // CLIDirName is the directory under the app data dir that holds the
 // Jean-managed Devin binary.
 const CLIDirName = "devin-cli"
@@ -89,7 +87,7 @@ func managedOrDefaultPath(rt *core.Runtime) string {
 }
 
 // FindSystemBinary finds a Devin CLI on PATH (inside the distro in WSL
-// mode), skipping Jean's own binary. Mirrors find_system_devin_binary.
+// mode), skipping Jean's own binary.
 func FindSystemBinary(rt *core.Runtime) (string, bool) {
 	if wsl := platform.GetWSLConfig(); wsl.Enabled {
 		managed, _ := wslBinaryPath(wsl.Distro)
@@ -158,7 +156,7 @@ func ResolveBinary(rt *core.Runtime) string {
 }
 
 // BinaryExists reports whether a resolved Devin path (or bare tool name) can
-// be run. Mirrors config::binary_exists.
+// be run.
 func BinaryExists(path string) bool {
 	if filepath.IsAbs(path) || platform.IsWSLUnixPath(path) {
 		return platform.ResolvedCLIExists(path)

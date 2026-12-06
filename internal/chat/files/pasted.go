@@ -35,10 +35,9 @@ var imageExtByMIME = map[string]string{
 
 var errOutsideAllowedDirs = errors.New("Invalid path: must be within allowed directories")
 
-// inPastedLocation is Rust's location check for pasted images and texts: a
+// inPastedLocation is the location check for pasted images and texts: a
 // substring test on the raw path for the legacy ".jean/<legacy>/" folder or
-// "<app data>/<dir>/". It does not normalize "..": see the security findings
-// in the port report.
+// "<app data>/<dir>/". It does not normalize "..".
 func inPastedLocation(rt *core.Runtime, path, legacy, dir string) bool {
 	return strings.Contains(path, ".jean/"+legacy+"/") ||
 		strings.Contains(path, `.jean\`+legacy+`\`) ||
@@ -107,12 +106,12 @@ func savePastedFileCmd(_ context.Context, rt *core.Runtime, a savePastedFileArgs
 // SavePastedFileBytes saves an uploaded attachment as
 // <app data>/pasted-texts/<8 hex>/<sanitized name> and keeps the original
 // base name in the response. The web upload endpoint (POST
-// /api/pasted-files) calls it with raw bytes, like Rust's save_pasted_file_bytes.
+// /api/pasted-files) calls it with raw bytes.
 func SavePastedFileBytes(rt *core.Runtime, data []byte, filename string) (*model.SaveTextResponse, error) {
 	if len(data) > MaxFileSize {
 		return nil, fmt.Errorf("File too large: %d bytes. Maximum size: %d bytes (50MB)", len(data), MaxFileSize)
 	}
-	original, ok := rustFileName(filename)
+	original, ok := pathFileName(filename)
 	if !ok {
 		original = "attachment"
 	}

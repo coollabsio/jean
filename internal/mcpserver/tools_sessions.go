@@ -16,8 +16,7 @@ import (
 )
 
 // Session tools. Every tool that takes a sessionId resolves it to its
-// worktree first, so a client can only reach sessions Jean tracks. Rust: the
-// matching run_tool arms.
+// worktree first, so a client can only reach sessions Jean tracks.
 
 var (
 	thinkingLevels = []string{"off", "adaptive", "think", "megathink", "ultrathink"}
@@ -206,7 +205,7 @@ func remarshal(v any, out any) error {
 
 // selectReusableEmptySession is an empty chat session to hand out instead
 // of a new one: the active session when it qualifies, else the first that
-// does. Rust: select_reusable_empty_mcp_session.
+// does.
 func selectReusableEmptySession(sessions model.WorktreeSessions, check func(*model.Session) bool) *model.Session {
 	reusable := func(s *model.Session) bool {
 		return s.ArchivedAt == nil &&
@@ -308,8 +307,7 @@ func sendChatMessage(c *call) (any, error) {
 }
 
 // cancelChatMessage stops the session's run: a live run is cancelled; an
-// idle session only gets runs left Running by a crash finished. Rust:
-// chat::cancel_chat_message.
+// idle session only gets runs left Running by a crash finished.
 func cancelChatMessage(rt *core.Runtime, sessionID, worktreeID string) (bool, error) {
 	if !registry.IsSessionActivelyManaged(sessionID) {
 		log.Printf("Ignoring cancel request for idle session: %s (no active send/process)", sessionID)
@@ -335,7 +333,7 @@ func cancelChatMessage(rt *core.Runtime, sessionID, worktreeID string) (bool, er
 }
 
 // sessionMoveDeferred: a running session moves once its run ends, so a
-// persistent MCP client does not have to wait. Rust: session_move_mode.
+// persistent MCP client does not have to wait.
 func sessionMoveDeferred(running bool) bool { return running }
 
 func moveSession(c *call) (any, error) {
@@ -384,8 +382,7 @@ func moveSession(c *call) (any, error) {
 }
 
 // deferredSessionMove waits for the run to end, then moves the session
-// unless the target worktree was archived meanwhile. Rust:
-// schedule_session_move.
+// unless the target worktree was archived meanwhile.
 func deferredSessionMove(rt *core.Runtime, sessionID, source, target string, poll time.Duration) {
 	for registry.IsSessionActivelyManaged(sessionID) {
 		time.Sleep(poll)
@@ -550,7 +547,7 @@ func contains(list []string, s string) bool {
 }
 
 // usageSnapshots reads the usage of each backend in filter; a failing
-// backend is null with its error under "errors". Rust: get_usage_snapshots.
+// backend is null with its error under "errors".
 func usageSnapshots(c *call, filter string) map[string]any {
 	result := map[string]any{}
 	errs := map[string]any{}

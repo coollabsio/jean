@@ -21,7 +21,7 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Port of jean-core/src/grok_cli/mcp.rs: MCP discovery and health for Grok.
+// MCP discovery and health for Grok.
 //
 // Grok merges MCP servers from (highest precedence first): project and user
 // .grok/config.toml [mcp_servers.*], project .mcp.json, Cursor mcp.json
@@ -296,7 +296,7 @@ func readDisabledList(path string) ([]string, bool) {
 }
 
 // writeDisabledList sets the top-level disabled_mcp_servers key and keeps
-// the rest of the file byte for byte, like toml_edit in Rust.
+// the rest of the file byte for byte.
 func writeDisabledList(path string, names []string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("Failed to create %s: %v", filepath.Dir(path), err)
@@ -377,8 +377,8 @@ func isSingleKey(expr *unstable.Node, key string) bool {
 	return !it.Next()
 }
 
-// tomlString quotes s the way toml_edit does by default: a basic string,
-// or a literal string when s holds quotes or backslashes but no apostrophe.
+// tomlString quotes s as a basic string, or as a literal string when s holds
+// quotes or backslashes but no apostrophe.
 func tomlString(s string) string {
 	hasControl := strings.ContainsFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f })
 	if !strings.ContainsAny(s, `"\`) && !hasControl {
@@ -443,8 +443,8 @@ func collectTOMLServers(path, scope string, byName map[string]mcp.ServerInfo) {
 	}
 }
 
-// tomlToJSON converts decoded TOML into values that serialize like the Rust
-// toml_value_to_json (floats keep a fractional part, datetimes are strings).
+// tomlToJSON converts decoded TOML into JSON values: floats keep a fractional
+// part, datetimes are strings.
 func tomlToJSON(value any) any {
 	switch v := value.(type) {
 	case map[string]any:

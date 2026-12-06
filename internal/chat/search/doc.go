@@ -1,5 +1,4 @@
-// Package search ports jean-core/src/chat/search.rs (search_session_messages)
-// and usage_summary.rs (get_usage_summary).
+// Package search implements search_session_messages and get_usage_summary.
 //
 // Session metadata never carries message content: the text lives in per-run
 // JSONL logs. The search is two-phase. Each session first goes through a

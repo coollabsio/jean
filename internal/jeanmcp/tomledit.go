@@ -1,8 +1,8 @@
 package jeanmcp
 
-// Rust edits Codex and Grok config.toml with toml_edit, which keeps comments
-// and order outside the table it changes. go-toml/v2 re-encodes the whole
-// file, so this file edits the text instead: it replaces, appends or deletes
+// Codex and Grok config.toml edits must keep comments and order outside the
+// table they change. go-toml/v2 re-encodes the whole file, so this file edits
+// the text instead: it replaces, appends or deletes
 // the `[<key>.<name>]` table block (with its subtables) and filters a name out
 // of the top-level `disabled_mcp_servers` array.
 //

@@ -22,7 +22,7 @@ import (
 
 const preferencesFileName = "preferences.json"
 
-// appDataDir mirrors Rust's app_data_dir(): the data directory, created on demand.
+// appDataDir returns the data directory, created on demand.
 func appDataDir(rt *core.Runtime) (string, error) {
 	if err := os.MkdirAll(rt.DataDir, 0o755); err != nil {
 		return "", fmt.Errorf("Failed to create app data directory: %v", err)
@@ -41,16 +41,16 @@ func preferencesPath(rt *core.Runtime) (string, error) {
 // --- Hooks for behavior owned by other modules ---
 
 // CLISourceDetector reports that a backend's Jean-managed CLI is missing and
-// a system PATH install exists (Rust: <backend>_cli::should_auto_use_system).
+// a system PATH install exists.
 type CLISourceDetector func(rt *core.Runtime) bool
 
 // BeforeSaveHook runs in save_preferences before the file is written. old is
 // the stored preferences, or nil when they cannot be loaded. An error aborts
-// the save. Rust uses this point to clear Sentry region caches on projects.
+// the save. The Sentry integration uses it to clear region caches on projects.
 type BeforeSaveHook func(ctx context.Context, rt *core.Runtime, old *AppPreferences, next *AppPreferences) error
 
-// AfterSaveHook runs after save_preferences wrote the file. Rust uses this
-// point to update the WSL config cache and resync the Jean MCP socket.
+// AfterSaveHook runs after save_preferences wrote the file. The Jean MCP
+// server uses it to resync its socket.
 type AfterSaveHook func(ctx context.Context, rt *core.Runtime, saved AppPreferences)
 
 // cliSourceFields are the CLI sources that load_preferences switches to
@@ -94,8 +94,8 @@ func OnAfterSave(h AfterSaveHook) {
 	afterSave = append(afterSave, h)
 }
 
-// autoSelectSystemCLISources mirrors maybe_auto_select_system_cli_preferences.
-// raw is the stored JSON object, or nil when there is no file. A source key
+// autoSelectSystemCLISources switches a CLI source from "jean" to "path"
+// when its detector finds only a system install. raw is the stored JSON object, or nil when there is no file. A source key
 // that is already saved is never changed.
 func autoSelectSystemCLISources(rt *core.Runtime, p *AppPreferences, raw map[string]json.RawMessage) bool {
 	hooksMu.RLock()
@@ -121,7 +121,7 @@ func autoSelectSystemCLISources(rt *core.Runtime, p *AppPreferences, raw map[str
 
 // --- Load ---
 
-// Load mirrors the load_preferences command: it applies every migration and
+// Load backs the load_preferences command: it applies every migration and
 // rewrites preferences.json when one changed something.
 func Load(rt *core.Runtime) (AppPreferences, error) {
 	path, err := preferencesPath(rt)
@@ -176,8 +176,8 @@ func Load(rt *core.Runtime) (AppPreferences, error) {
 	return p, nil
 }
 
-// Read mirrors load_preferences_sync, the loader other Rust modules use. It
-// applies the in-memory migrations only and never writes the file.
+// Read loads preferences for other modules. It applies the in-memory
+// migrations only and never writes the file.
 func Read(rt *core.Runtime) (AppPreferences, error) {
 	path, err := preferencesPath(rt)
 	if err != nil {
@@ -281,8 +281,8 @@ func loadCLIProfileSettings(p *AppPreferences) bool {
 
 // --- Save ---
 
-// fileContents is preferences.json exactly as Rust writes it, so unchanged
-// settings always give identical bytes (issue #917). Profile settings live in
+// fileContents is preferences.json in the format earlier Jean versions
+// wrote. Unchanged settings always give identical bytes (issue #917). Profile settings live in
 // their own files.
 func fileContents(p AppPreferences) ([]byte, error) {
 	profiles := make([]CustomCliProfile, len(p.CustomCLIProfiles))
@@ -318,7 +318,7 @@ func validateTheme(theme string) error {
 	return errors.New("Invalid theme: must be 'light', 'dark', or 'system'")
 }
 
-// Save mirrors the save_preferences command.
+// Save backs the save_preferences command.
 func Save(ctx context.Context, rt *core.Runtime, p AppPreferences) error {
 	if err := validateTheme(p.Theme); err != nil {
 		return err
@@ -373,8 +373,7 @@ func Save(ctx context.Context, rt *core.Runtime, p AppPreferences) error {
 	return nil
 }
 
-// generateToken mirrors http_server::auth::generate_token: 32 random bytes,
-// URL-safe base64 without padding.
+// generateToken returns 32 random bytes as URL-safe base64 without padding.
 func generateToken() string {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)
@@ -383,7 +382,7 @@ func generateToken() string {
 
 // --- Patch ---
 
-// Patch mirrors patch_preferences: load from disk, merge the patch on top,
+// Patch backs the patch_preferences command: load from disk, merge the patch on top,
 // save. patch keys replace whole top-level fields.
 func Patch(ctx context.Context, rt *core.Runtime, patch json.RawMessage) error {
 	current, err := Load(rt)
@@ -397,7 +396,7 @@ func Patch(ctx context.Context, rt *core.Runtime, patch json.RawMessage) error {
 	return Save(ctx, rt, merged)
 }
 
-// renamedPreferenceKeys maps old keys (the serde aliases) to current keys. A
+// renamedPreferenceKeys maps old keys (the fieldSpec aliases) to current keys. A
 // patch from an older client still sends the old key; merged as-is, the object
 // would hold both keys and decoding rejects it as a duplicate field.
 var renamedPreferenceKeys = map[string]string{
@@ -434,7 +433,7 @@ func mergePreferencesPatch(current AppPreferences, patch json.RawMessage) (AppPr
 	return out, nil
 }
 
-// asObject decodes raw when it is a JSON object, like serde's Value::as_object.
+// asObject decodes raw when it is a JSON object.
 func asObject(raw json.RawMessage) (map[string]json.RawMessage, bool) {
 	trimmed := strings.TrimSpace(string(raw))
 	if !strings.HasPrefix(trimmed, "{") {

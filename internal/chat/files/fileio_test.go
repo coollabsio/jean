@@ -32,8 +32,8 @@ func TestReadFileContent(t *testing.T) {
 	h.wantErr("read_file_base64", map[string]any{"path": huge}, "File too large: 10485761 bytes (max 10485760 bytes)")
 }
 
-// /dev/zero reports size 0, so Rust's metadata check passed and the read
-// never ended. The capped read refuses it instead.
+// /dev/zero reports size 0, so a size check alone passes and the read never
+// ends. The capped read refuses it instead.
 func TestReadFileContentStopsAtCapOnEndlessFiles(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no /dev/zero")
@@ -42,8 +42,8 @@ func TestReadFileContentStopsAtCapOnEndlessFiles(t *testing.T) {
 	h.wantErr("read_file_base64", map[string]any{"path": "/dev/zero"}, "File too large: 10485761 bytes (max 10485760 bytes)")
 }
 
-// read_file_content, read_file_base64 and write_file_content take any path,
-// as in Rust (no base directory). These tests pin that contract.
+// read_file_content, read_file_base64 and write_file_content take any path
+// (no base directory). These tests pin that contract.
 func TestFilePreviewCommandsAcceptAnyPath(t *testing.T) {
 	h := newHarness(t)
 	dir := t.TempDir()
@@ -72,7 +72,7 @@ func TestWriteFileContent(t *testing.T) {
 	if readFile(t, path) != "hi" {
 		t.Fatal("not written")
 	}
-	// std::fs::write does not create parent folders.
+	// The write does not create parent folders.
 	if _, err := h.call("write_file_content", map[string]any{"path": filepath.Join(dir, "no", "x"), "content": ""}); err == nil ||
 		!strings.HasPrefix(err.Error(), "Failed to write file: ") {
 		t.Fatalf("got %v", err)
@@ -95,7 +95,7 @@ func TestReadPlanFile(t *testing.T) {
 	h.wantErr("read_plan_file", map[string]any{"path": filepath.Join(home, ".claude", "plans-evil", "p.md")},
 		"Invalid path: must be within ~/.claude/plans/ directory")
 
-	// Rust gap, kept: the check is a substring test, so ".." escapes it for .md files.
+	// Known gap: the check is a substring test, so ".." escapes it for .md files.
 	escape := rawPath(home, ".claude", "plans", "..", "..", "secret.md")
 	if got := h.mustCall("read_plan_file", map[string]any{"path": escape}); got != `"secret"` {
 		t.Fatal(got)

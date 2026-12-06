@@ -36,8 +36,8 @@ var gtk struct {
 	zoomLevel        func(webView uintptr) float64
 }
 
-// installFileDrop takes file drops from WebKitGTK, as src-tauri's
-// install_linux_file_drop did, and sends them as EventLinuxFileDrop. Drags
+// installFileDrop takes file drops from WebKitGTK and sends them as
+// EventLinuxFileDrop. Drags
 // that start in Jean itself stay the page's.
 func installFileDrop(win *mygo.Window) {
 	mygo.RunOnMain(func() {

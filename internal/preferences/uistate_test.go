@@ -332,6 +332,6 @@ func TestUIStateFileFormatRoundTrips(t *testing.T) {
 		t.Fatalf("client file:\n%s", raw)
 	}
 	if strings.HasSuffix(string(raw), "\n") {
-		t.Fatal("ui state files have no trailing newline in Rust")
+		t.Fatal("ui state files must have no trailing newline")
 	}
 }

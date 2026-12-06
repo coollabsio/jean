@@ -11,7 +11,7 @@ import (
 )
 
 // refreshUsageCaches refreshes the Claude, Codex and Grok usage caches for
-// each CLI that is installed and signed in (Rust refresh_usage_caches).
+// each CLI that is installed and signed in.
 func refreshUsageCaches(ctx context.Context, rt *core.Runtime) {
 	if err := refreshClaudeUsage(ctx, rt); err != nil {
 		log.Printf("Background usage refresh (Claude) skipped/failed: %v", err)

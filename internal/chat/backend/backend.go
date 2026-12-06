@@ -12,12 +12,6 @@ import (
 
 // Backend runs chat turns for one agent CLI or server. Every backend package
 // implements it and registers it from init() with Register.
-//
-// Rust: the `match backend` arms of send_chat_message in chat/commands.rs
-// (execute_claude_detached, execute_codex_via_server, execute_opencode_http,
-// execute_cursor, execute_commandcode_headless, execute_pi, execute_grok,
-// execute_kimi, execute_devin, execute_antigravity, execute_muse) and the
-// per-backend post-processing in those arms.
 type Backend interface {
 	// Run executes one turn and returns when it ends. It streams chat events
 	// itself (Events), registers and unregisters its own process or cancel
@@ -25,11 +19,11 @@ type Backend interface {
 	// req.OutputFile.
 	//
 	// ctx is cancelled when the user cancels a turn that has a cancel flag
-	// (the orchestrator registers one for OpenCode, as Rust does). Backends
+	// (the orchestrator registers one for OpenCode). Backends
 	// whose process the registry kills may ignore it.
 	//
-	// An error means the turn failed before it produced a response (Rust
-	// Err(String)); its text reaches the user. A turn the provider answered
+	// An error means the turn failed before it produced a response; its
+	// text reaches the user. A turn the provider answered
 	// with an error event returns a result with ErrorEmitted set.
 	Run(ctx context.Context, rt *core.Runtime, req *TurnRequest) (*TurnResult, error)
 }
@@ -39,36 +33,33 @@ type Backend interface {
 
 // OneShotter runs one prompt with no chat session: naming, context
 // summaries, PR/commit/review/release-notes content, checkpoint restores.
-// Rust: execute_one_shot_* and the Claude CLI fallthrough of every magic
-// prompt dispatcher. Use RunOneShot, which falls back to Claude.
+// Use RunOneShot, which falls back to Claude.
 type OneShotter interface {
 	OneShot(ctx context.Context, rt *core.Runtime, req OneShotRequest) (string, error)
 }
 
 // NamingOneShotter runs the naming prompt itself, retries included, when the
 // backend's naming request differs from its OneShot. It returns the raw reply
-// text; the naming package parses it. Rust: generate_names_opencode.
+// text; the naming package parses it.
 type NamingOneShotter interface {
 	NamingOneShot(ctx context.Context, rt *core.Runtime, req NamingRequest, prompt string) (string, error)
 }
 
-// Steerer injects text into the session's live turn. Rust: steer_{codex,
-// opencode,pi,claude,grok}_turn and the queue drains that call them. It
-// emits chat:steered (Events.Steered) after the backend accepted the text.
+// Steerer injects text into the session's live turn. The steer_*_turn
+// commands and the queue drains call it. It emits chat:steered
+// (Events.Steered) after the backend accepted the text.
 type Steerer interface {
 	Steer(ctx context.Context, rt *core.Runtime, req SteerRequest) error
 }
 
-// Resumer re-attaches to a run that outlived Jean. Rust: the per-backend
-// branches of resume_session (tail_*_output, resume_codex_after_crash,
-// opencode_v2::resume_turn) with their run-log and metadata bookkeeping.
+// Resumer re-attaches to a run that outlived Jean: it tails the run log or
+// reconnects to the server, and keeps the run log and metadata up to date.
 type Resumer interface {
 	Resume(ctx context.Context, rt *core.Runtime, req ResumeRequest) (ResumeOutcome, error)
 }
 
 // DefaultModelResolver picks the model a new session inherits when the user
-// selected none. Rust: codex::resolve_inherited_model, called by
-// resolve_default_model_for_backend (Codex only).
+// selected none. Only Codex implements it.
 type DefaultModelResolver interface {
 	// ResolveInheritedModel returns nil when the backend has no better
 	// answer than preferred.
@@ -77,8 +68,8 @@ type DefaultModelResolver interface {
 
 // CodexApprovalResponder answers approvals that a non-Codex backend shows
 // through the Codex command-approval UI. respond_codex_command_approval offers
-// every response to it before it sends the response to Codex. Rust:
-// devin_permissions::respond (Devin rpc ids are in [1<<52, 1<<53)).
+// every response to it before it sends the response to Codex. Devin
+// implements it (Devin rpc ids are in [1<<52, 1<<53)).
 type CodexApprovalResponder interface {
 	// RespondCodexApproval returns handled=false when rpcID is not one of its
 	// requests.
@@ -87,8 +78,7 @@ type CodexApprovalResponder interface {
 
 // PermissionAsker shows a live tool-permission card and waits for the
 // user's answer. The Jean MCP server calls it for Claude's
-// --permission-prompt-tool in supervised mode. Rust:
-// claude_permissions::ask_user, called from jean_mcp_core.rs.
+// --permission-prompt-tool in supervised mode.
 type PermissionAsker interface {
 	// AskPermission returns false when the user denies or the run stops first.
 	AskPermission(ctx context.Context, rt *core.Runtime, sessionID, worktreeID, toolName, toolUseID string, input json.RawMessage) bool
@@ -143,8 +133,8 @@ func Capability[T any](b model.Backend) (T, error) {
 }
 
 // UnavailableError is returned for a backend no package registered. Its
-// text is what Rust reports when the backend's CLI is missing, so the user
-// sees the same message.
+// text is the "CLI not installed" message the user sees when the backend's
+// CLI is missing.
 type UnavailableError struct {
 	Backend model.Backend
 }
@@ -156,7 +146,7 @@ func (e *UnavailableError) Error() string {
 	return fmt.Sprintf("%s CLI not installed", e.Backend)
 }
 
-// The "not installed" errors of the Rust execute_* functions.
+// The "not installed" error text per backend.
 var unavailableMessages = map[model.Backend]string{
 	model.BackendClaude:      "Claude CLI not installed",
 	model.BackendCodex:       "Codex CLI not installed",

@@ -242,8 +242,7 @@ func decodeJSON(data string, v any) error {
 	return nil
 }
 
-// sortedKeys returns m's keys in byte order, the iteration order of Rust's
-// serde_json map.
+// sortedKeys returns m's keys in byte order.
 func sortedKeys(m map[string]any) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
@@ -254,7 +253,7 @@ func sortedKeys(m map[string]any) []string {
 }
 
 // encodeJSON re-encodes a decoded config value compactly, with sorted keys
-// and without HTML escaping, as serde_json does.
+// and without HTML escaping.
 func encodeJSON(v any) json.RawMessage {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)

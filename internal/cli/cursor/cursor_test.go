@@ -139,7 +139,7 @@ func TestInstallCommands(t *testing.T) {
 	}
 }
 
-func TestInstallCommandOverDispatchMatchesRustShape(t *testing.T) {
+func TestInstallCommandOverDispatchShape(t *testing.T) {
 	rt := newRuntime(t)
 	raw, err := core.Dispatch(context.Background(), rt, "get_cursor_install_command", nil)
 	if err != nil {

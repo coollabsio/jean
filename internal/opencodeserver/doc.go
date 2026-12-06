@@ -1,4 +1,4 @@
-// Package opencodeserver ports jean-core/src/opencode_server/: the shared
+// Package opencodeserver manages the shared
 // `opencode serve` process that every OpenCode chat, naming and one-shot call
 // talks to.
 //

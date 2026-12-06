@@ -28,20 +28,20 @@ import (
 // HostArg is the Jean self-relaunch flag of the detached Kimi ACP host.
 const HostArg = "--jean-kimi-acp-host"
 
-// detachedHosts is Rust's cfg(unix): turns run through the detached host
+// detachedHosts: turns run through the detached host
 // everywhere but Windows, which uses the attached fallback.
 var detachedHosts = runtime.GOOS != "windows"
 
 const hostLabel = "Kimi ACP host"
 
-// socketTimeout is how long Jean waits for a new host's socket (Rust: 60 s).
+// socketTimeout is how long Jean waits for a new host's socket.
 var socketTimeout = 60 * time.Second
 
-// promptTimeout is how long the host waits for its prompt (Rust: 120 s).
+// promptTimeout is how long the host waits for its prompt.
 var promptTimeout = 120 * time.Second
 
 // socketPath is <appData>/k/s<8 session chars>-r<8 run chars>.sock, short
-// enough for the macOS socket path limit. Rust: kimi_acp_socket_path.
+// enough for the macOS socket path limit.
 func socketPath(appDataDir, sessionID, runID string) string {
 	return filepath.Join(appDataDir, "k", "s"+shortID(sessionID)+"-r"+shortID(runID)+".sock")
 }
@@ -62,7 +62,7 @@ func shortID(value string) string {
 	return b.String()
 }
 
-// sendHostCommand writes one line to the host. Rust: send_kimi_acp_host_command.
+// sendHostCommand writes one line to the host.
 func sendHostCommand(path, line string) error {
 	return backend.SendHostLine(path, line, hostLabel)
 }
@@ -91,7 +91,6 @@ type hostOptions struct {
 }
 
 // spawnHost starts the detached host for one turn and waits for its socket.
-// Rust: spawn_kimi_acp_host.
 func spawnHost(rt *core.Runtime, o hostOptions) (int, string, error) {
 	appData := rt.DataDir
 	runID := backend.RunIDFromOutputFile(o.outputFile)
@@ -152,7 +151,7 @@ type hostOutput struct {
 	file *os.File
 }
 
-// writeValue appends value as serde_json writes it (sorted keys).
+// writeValue appends value as one JSON line with sorted keys.
 func (o *hostOutput) writeValue(value any) error {
 	return o.writeLine([]byte(jsonText(value)))
 }
@@ -168,7 +167,6 @@ func (o *hostOutput) writeLine(line []byte) error {
 
 // runHost is the detached host entry point: it owns `kimi acp`'s stdio and
 // appends stream updates to the run JSONL, so Jean can quit and reattach.
-// Rust: run_kimi_acp_host_from_args.
 func runHost(argv []string) error {
 	if !detachedHosts {
 		return errors.New("Kimi ACP host is only supported on Unix-like systems")
@@ -388,7 +386,7 @@ func serveHostSocket(listener net.Listener, prompts chan<- string, abort *atomic
 }
 
 // startACP starts `kimi acp` with piped stdio and forwards its stderr to
-// ours, prefixed like Rust's eprintln.
+// ours, each line prefixed with [kimi-acp].
 func startACP(cmd *exec.Cmd) (io.WriteCloser, io.ReadCloser, error) {
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -416,7 +414,7 @@ func startACP(cmd *exec.Cmd) (io.WriteCloser, io.ReadCloser, error) {
 }
 
 // abortHost asks the run's host to stop before its process is killed. It
-// never keeps the process. Rust: try_abort_kimi_acp_host.
+// never keeps the process.
 func abortHost(rt *core.Runtime, sessionID, runID string) bool {
 	line := serializeHostCommand("abort", nil)
 	if err := sendHostCommand(socketPath(rt.DataDir, sessionID, runID), line); err != nil {

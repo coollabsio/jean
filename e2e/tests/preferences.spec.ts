@@ -1,40 +1,32 @@
+import type { Locator, Page } from '@playwright/test'
 import { test, expect } from '../fixtures/backend-mock'
 
 test.describe('Preferences', () => {
   test.use({ responseOverrides: { get_package_scripts: [] } })
-  const openDialog = async (
-    mockPage: Parameters<typeof test>[0]['mockPage']
-  ) => {
-    await expect(mockPage.getByText('Test Project')).toBeVisible({
-      timeout: 5000,
-    })
+  const openDialog = async (mockPage: Page) => {
     await mockPage.keyboard.press('ControlOrMeta+,')
-    const dialog = mockPage.getByRole('dialog')
-    await expect(dialog).toBeVisible({ timeout: 3000 })
+    const dialog = mockPage.getByRole('dialog', { name: 'Settings' })
+    await expect(dialog).toBeVisible()
     return dialog
   }
 
-  const getSidebarSearchInput = (
-    dialog: ReturnType<typeof openDialog> extends Promise<infer T> ? T : never
-  ) =>
+  const getSidebarSearchInput = (dialog: Locator) =>
     dialog.locator('[data-slot=sidebar]').getByPlaceholder('Search settings...')
 
   test('settings shortcut opens the settings page', async ({ mockPage }) => {
     await openDialog(mockPage)
     await expect(
-      mockPage.getByRole('dialog').filter({ hasText: 'Settings' })
-    ).toBeVisible({ timeout: 3000 })
+      mockPage.getByRole('heading', { name: 'Settings' })
+    ).toBeVisible()
   })
 
   test('settings dialog shows navigation tabs', async ({ mockPage }) => {
     const dialog = await openDialog(mockPage)
-    await expect(dialog.getByRole('button', { name: 'General' })).toBeVisible()
-    await expect(
-      dialog.getByRole('button', { name: 'Appearance' })
-    ).toBeVisible()
-    await expect(
-      dialog.getByRole('button', { name: 'Keybindings' })
-    ).toBeVisible()
+    for (const name of ['General', 'Appearance', 'Keybindings']) {
+      await expect(
+        dialog.getByRole('button', { name, exact: true })
+      ).toBeVisible()
+    }
   })
 
   test('searching jumps to matching pane', async ({ mockPage }) => {
@@ -56,8 +48,12 @@ test.describe('Preferences', () => {
     const dialog = await openDialog(mockPage)
     const searchInput = getSidebarSearchInput(dialog)
     await searchInput.fill('appearance')
+    // Keys pressed before the results render go nowhere, so wait for the
+    // first result to be selected, and check each move before Enter.
+    const selected = dialog.locator('[role="option"][aria-selected="true"]')
+    await expect(selected).toHaveText('Appearance')
     await searchInput.press('ArrowDown')
-    await searchInput.press('ArrowDown')
+    await expect(selected).toHaveText('Theme')
     await searchInput.press('Enter')
     await expect(dialog.getByText('Color theme')).toBeVisible()
     const appearanceTab = dialog.getByRole('button', { name: 'Appearance' })

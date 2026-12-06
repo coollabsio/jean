@@ -16,10 +16,6 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// =============================================================================
-// Ported Rust unit tests
-// =============================================================================
-
 func TestCWParseWorktreeOrigin(t *testing.T) {
 	manual := "manual"
 	got, err := cwParseWorktreeOrigin(&manual)

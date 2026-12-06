@@ -143,7 +143,7 @@ func run(t *testing.T, rt *core.Runtime, req *backend.TurnRequest) (*backend.Tur
 	return impl.Run(context.Background(), rt, req)
 }
 
-func TestRunNewChatSpawnsCursorLikeRust(t *testing.T) {
+func TestRunNewChatSpawnsCursor(t *testing.T) {
 	f := newFake(t)
 	rt, rec := newRuntime(t)
 	f.set(t, "stream", `{"type":"system","subtype":"init","session_id":"chat-new"}

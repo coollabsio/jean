@@ -55,7 +55,7 @@ func newRuntime(t *testing.T) (*core.Runtime, func() int) {
 
 func status(s HealthStatus) *HealthStatus { return &s }
 
-func TestJSONShapesMatchRust(t *testing.T) {
+func TestJSONShapes(t *testing.T) {
 	data, _ := json.Marshal(HealthResult{Statuses: map[string]HealthStatus{"a": NeedsAuthentication}})
 	if string(data) != `{"statuses":{"a":"needsAuthentication"}}` {
 		t.Fatalf("HealthResult = %s", data)

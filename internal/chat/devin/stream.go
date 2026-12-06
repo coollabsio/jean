@@ -8,7 +8,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/store"
 )
 
-// One session/update notification as Jean uses it. Rust: DevinStreamItem.
+// One session/update notification as Jean uses it.
 type itemKind int
 
 const (
@@ -33,7 +33,7 @@ func (item streamItem) terminal() bool {
 	return item.status == "completed" || item.status == "failed"
 }
 
-// response accumulates one turn. Rust: DevinResponse.
+// response accumulates one turn.
 type response struct {
 	content       string
 	sessionID     string
@@ -95,8 +95,7 @@ func toolOutput(update any) *string {
 	return &text
 }
 
-// parseStreamItem reads a session/update notification. Rust:
-// parse_devin_stream_item.
+// parseStreamItem reads a session/update notification.
 func parseStreamItem(value any) (streamItem, bool) {
 	if !isString(get(value, "method"), "session/update") {
 		return streamItem{}, false
@@ -238,8 +237,7 @@ func usageFromResult(value any) *model.UsageData {
 // parseRunToMessage rebuilds a Devin run's assistant message from its run
 // log: the session/update notifications and Jean's result line. Logs
 // without any notification come from older Devin runs, which used Jean's
-// synthetic assistant records and parse as Claude logs. Rust:
-// parse_devin_run_to_message.
+// synthetic assistant records and parse as Claude logs.
 func parseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, error) {
 	values := make([]any, 0, len(lines))
 	hasUpdates := false

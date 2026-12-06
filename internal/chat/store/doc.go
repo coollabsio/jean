@@ -1,2 +1,2 @@
-// Package store ports jean-core/src/chat/{storage,run_state_index,run_log}.rs: session files, metadata, run logs.
+// Package store holds chat storage: session files, metadata, the run-state index, and run logs.
 package store

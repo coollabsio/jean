@@ -1,8 +1,6 @@
 package chat
 
-// Prompt text shared by every backend. Generated from the Rust literals
-// (chat/mod.rs, chat/commands.rs, chat/claude.rs, lib.rs); keep them byte
-// for byte.
+// Prompt text shared by every backend.
 
 // recapInstruction is RECAP_INSTRUCTION: appended to every backend's system
 // prompt so multi-step turns end with one "## Recap" block, which the compact
@@ -28,6 +26,6 @@ const codexYoloModeInstruction = "You are in FULL ACCESS MODE. Start implementin
 const claudeBuildModeInstruction = "You are in BUILD MODE. Start implementing immediately. Do NOT use EnterPlanMode or ExitPlanMode. If the user asks for a plan to review or approve first, do not edit files or run mutating commands: reply with the plan and end your turn, then implement only after the user approves. If a required decision is missing, use AskUserQuestion; if AskUserQuestion is not in your tool set, ask inline in the question format of the recap rules."
 const claudeYoloModeInstruction = "You are in FULL ACCESS MODE. Start implementing immediately. Do NOT use EnterPlanMode or ExitPlanMode. If the user asks for a plan to review or approve first, do not edit files or run mutating commands: reply with the plan and end your turn, then implement only after the user approves. Do not ask for confirmation before routine implementation steps. If a required decision is missing, use AskUserQuestion; if AskUserQuestion is not in your tool set, ask inline in the question format of the recap rules."
 
-// agentBrowserScreenshotRule is lib.rs AGENT_BROWSER_SCREENSHOT_RULE
+// agentBrowserScreenshotRule is the Agent Browser screenshot rule
 // (preferences keeps its copy unexported).
 const agentBrowserScreenshotRule = "- When you take an Agent Browser screenshot, do not give a file path. Agent Browser saves it in Jean's screenshot folder and returns the path."

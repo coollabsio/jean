@@ -138,7 +138,7 @@ func TestSetWorktreeLastOpened(t *testing.T) {
 		t.Fatal("last_opened_at is set")
 	}
 	if len(h.takeEvents()) != 0 {
-		t.Fatal("Rust emits nothing")
+		t.Fatal("expected no events")
 	}
 	if _, err := h.call("set_worktree_last_opened", `{"worktreeId":"zz"}`); err == nil || err.Error() != "Worktree not found: zz" {
 		t.Fatalf("got %v", err)
@@ -165,7 +165,6 @@ func TestGitStashAndPop(t *testing.T) {
 	}
 }
 
-// Ported from the Rust parse_command_content tests.
 func TestParseCommandContent(t *testing.T) {
 	body, description, tools := parseCommandContent("---\nallowed-tools: [Read, \"Bash(git status:*)\"]\ndescription: Test command\n---\n\nBody\n")
 	if strings.TrimSpace(body) != "Body" || deref(description) != "Test command" || !slices.Equal(tools, []string{"Read", "Bash(git status:*)"}) {

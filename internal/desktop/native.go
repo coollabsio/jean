@@ -75,8 +75,8 @@ func (*mygoShell) WriteClipboard(f transfer.Format, data []byte) error {
 	return mygo.Clipboard.Write(transfer.New(transfer.NewItem(transfer.Bytes(f, data))))
 }
 
-// Notify shows a notification. A click brings Jean's window to the front, as
-// the Rust app did on Windows (macOS and Linux activate the app themselves).
+// Notify shows a notification. A click brings Jean's window to the front
+// (macOS and Linux activate the app themselves).
 func (*mygoShell) Notify(title, body string) error {
 	n := mygo.NewNotification(mygo.NotificationOptions{Title: title, Body: body})
 	n.OnClick(func() {
@@ -93,7 +93,7 @@ func (s *mygoShell) CheckUpdate(ctx context.Context) (*UpdateInfo, error) {
 	up, err := mygo.Updater.Check(ctx)
 	if errors.Is(err, mygo.ErrUpdatesDisabled) {
 		// Development builds and package-manager installs never update
-		// themselves: report "up to date", as Tauri did without an endpoint.
+		// themselves: report "up to date".
 		up, err = nil, nil
 	}
 	if err != nil {

@@ -7,8 +7,6 @@ import (
 )
 
 // User-assigned label with color for session cards
-//
-// Rust: chat::types::LabelData.
 type LabelData struct {
 	// Label name (e.g. "Needs testing")
 	Name string `json:"name"`
@@ -18,7 +16,7 @@ type LabelData struct {
 	Pinned bool `json:"pinned,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *LabelData) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "LabelData")
 	if err != nil {
@@ -33,8 +31,6 @@ func (x *LabelData) UnmarshalJSON(data []byte) error {
 }
 
 // Metadata from a compaction event
-//
-// Rust: chat::types::CompactMetadata.
 type CompactMetadata struct {
 	// How compaction was triggered
 	Trigger string `json:"trigger"`
@@ -42,7 +38,7 @@ type CompactMetadata struct {
 	PreTokens uint64 `json:"pre_tokens"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *CompactMetadata) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "CompactMetadata")
 	if err != nil {
@@ -56,8 +52,6 @@ func (x *CompactMetadata) UnmarshalJSON(data []byte) error {
 }
 
 // Token usage data from Claude CLI response
-//
-// Rust: chat::types::UsageData.
 type UsageData struct {
 	// Input tokens (context sent to Claude)
 	InputTokens uint64 `json:"input_tokens"`
@@ -68,11 +62,11 @@ type UsageData struct {
 	// Cache creation tokens (cached for future requests)
 	CacheCreationInputTokens uint64 `json:"cache_creation_input_tokens"`
 	// Cost in USD as reported by the CLI itself (Claude `total_cost_usd`,
-	// OpenCode message/step `cost`). None when the backend reports no cost.
+	// OpenCode message/step `cost`). nil when the backend reports no cost.
 	CostUSD *F64 `json:"cost_usd,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *UsageData) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "UsageData")
 	if err != nil {
@@ -90,8 +84,6 @@ func (x *UsageData) UnmarshalJSON(data []byte) error {
 
 // Token totals derived from a session's runs. Not persisted: rebuilt from
 // `runs[].usage` whenever a session is serialized.
-//
-// Rust: chat::types::SessionUsageTotals.
 type SessionUsageTotals struct {
 	InputTokens              uint64 `json:"input_tokens"`
 	OutputTokens             uint64 `json:"output_tokens"`
@@ -99,7 +91,7 @@ type SessionUsageTotals struct {
 	CacheCreationInputTokens uint64 `json:"cache_creation_input_tokens"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *SessionUsageTotals) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "SessionUsageTotals")
 	if err != nil {
@@ -115,8 +107,6 @@ func (x *SessionUsageTotals) UnmarshalJSON(data []byte) error {
 }
 
 // A tool call made by Claude during a response
-//
-// Rust: chat::types::ToolCall.
 type ToolCall struct {
 	// Tool call ID from Claude
 	ID string `json:"id"`
@@ -128,13 +118,13 @@ type ToolCall struct {
 	Output *string `json:"output,omitempty"`
 	// Parent tool use ID for sub-agent tool calls (for parallel task attribution)
 	ParentToolUseID *string `json:"parent_tool_use_id,omitempty"`
-	// `Some(true)` when the tool result was flagged `is_error` (failed tool)
+	// true when the tool result was flagged `is_error` (failed tool)
 	IsError *bool `json:"is_error,omitempty"`
 	// Token/tool/time totals of a Claude Task/Agent subagent run
 	SubagentUsage *SubagentUsage `json:"subagent_usage,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *ToolCall) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "ToolCall")
 	if err != nil {
@@ -154,8 +144,6 @@ func (x *ToolCall) UnmarshalJSON(data []byte) error {
 
 // Running totals for a Claude subagent (from `task_progress` events and the
 // final `tool_use_result`).
-//
-// Rust: chat::types::SubagentUsage.
 type SubagentUsage struct {
 	// Context tokens of the subagent's latest API call
 	TotalTokens uint64 `json:"total_tokens"`
@@ -165,7 +153,7 @@ type SubagentUsage struct {
 	Model *string `json:"model,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *SubagentUsage) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "SubagentUsage")
 	if err != nil {
@@ -181,8 +169,6 @@ func (x *SubagentUsage) UnmarshalJSON(data []byte) error {
 }
 
 // A permission denial when a tool requires approval
-//
-// Rust: chat::types::PermissionDenial.
 type PermissionDenial struct {
 	// Name of the denied tool (e.g., "Bash")
 	ToolName string `json:"tool_name"`
@@ -194,7 +180,7 @@ type PermissionDenial struct {
 	RPCID *uint64 `json:"rpc_id,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *PermissionDenial) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "PermissionDenial")
 	if err != nil {
@@ -210,15 +196,13 @@ func (x *PermissionDenial) UnmarshalJSON(data []byte) error {
 }
 
 // Payload for permission denied events sent to frontend
-//
-// Rust: chat::types::PermissionDeniedEvent.
 type PermissionDeniedEvent struct {
 	SessionID  string             `json:"session_id"`
 	WorktreeID string             `json:"worktree_id"`
 	Denials    []PermissionDenial `json:"denials"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, like serde.
+// MarshalJSON writes nil collections as [] and {}, not null.
 func (x PermissionDeniedEvent) MarshalJSON() ([]byte, error) {
 	type plain PermissionDeniedEvent
 	p := plain(x)
@@ -229,8 +213,6 @@ func (x PermissionDeniedEvent) MarshalJSON() ([]byte, error) {
 }
 
 // Pending Codex permission request awaiting user response
-//
-// Rust: chat::types::CodexPermissionRequest.
 type CodexPermissionRequest struct {
 	RPCID       uint64  `json:"rpc_id"`
 	ItemID      string  `json:"item_id"`
@@ -239,7 +221,7 @@ type CodexPermissionRequest struct {
 	Reason      *string `json:"reason,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *CodexPermissionRequest) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "CodexPermissionRequest")
 	if err != nil {
@@ -256,8 +238,6 @@ func (x *CodexPermissionRequest) UnmarshalJSON(data []byte) error {
 }
 
 // Parsed command action details from Codex command approval requests
-//
-// Rust: chat::types::CodexCommandAction.
 type CodexCommandAction struct {
 	Command string  `json:"command"`
 	Kind    string  `json:"type"`
@@ -266,7 +246,7 @@ type CodexCommandAction struct {
 	Query   *string `json:"query,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *CodexCommandAction) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "CodexCommandAction")
 	if err != nil {
@@ -283,14 +263,12 @@ func (x *CodexCommandAction) UnmarshalJSON(data []byte) error {
 }
 
 // Managed-network approval context for a command approval request
-//
-// Rust: chat::types::CodexNetworkApprovalContext.
 type CodexNetworkApprovalContext struct {
 	Host     string `json:"host"`
 	Protocol string `json:"protocol"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *CodexNetworkApprovalContext) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "CodexNetworkApprovalContext")
 	if err != nil {
@@ -304,14 +282,12 @@ func (x *CodexNetworkApprovalContext) UnmarshalJSON(data []byte) error {
 }
 
 // Persistent network policy amendment offered by Codex
-//
-// Rust: chat::types::CodexNetworkPolicyAmendment.
 type CodexNetworkPolicyAmendment struct {
 	Action string `json:"action"`
 	Host   string `json:"host"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *CodexNetworkPolicyAmendment) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "CodexNetworkPolicyAmendment")
 	if err != nil {
@@ -325,8 +301,6 @@ func (x *CodexNetworkPolicyAmendment) UnmarshalJSON(data []byte) error {
 }
 
 // Pending Codex command approval request awaiting user response
-//
-// Rust: chat::types::CodexCommandApprovalRequest.
 type CodexCommandApprovalRequest struct {
 	RPCID                           uint64                        `json:"rpc_id"`
 	ItemID                          string                        `json:"item_id"`
@@ -344,7 +318,7 @@ type CodexCommandApprovalRequest struct {
 	ProposedNetworkPolicyAmendments []CodexNetworkPolicyAmendment `json:"proposed_network_policy_amendments,omitzero"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *CodexCommandApprovalRequest) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "CodexCommandApprovalRequest")
 	if err != nil {
@@ -370,8 +344,6 @@ func (x *CodexCommandApprovalRequest) UnmarshalJSON(data []byte) error {
 }
 
 // Pending Codex request-user-input prompt awaiting user response
-//
-// Rust: chat::types::CodexUserInputRequest.
 type CodexUserInputRequest struct {
 	RPCID     uint64  `json:"rpc_id"`
 	ItemID    string  `json:"item_id"`
@@ -380,7 +352,7 @@ type CodexUserInputRequest struct {
 	TurnID    *string `json:"turn_id,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *CodexUserInputRequest) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "CodexUserInputRequest")
 	if err != nil {
@@ -397,8 +369,6 @@ func (x *CodexUserInputRequest) UnmarshalJSON(data []byte) error {
 }
 
 // Pending Codex MCP elicitation request awaiting user response
-//
-// Rust: chat::types::CodexMcpElicitationRequest.
 type CodexMcpElicitationRequest struct {
 	RPCID           uint64  `json:"rpc_id"`
 	ServerName      string  `json:"server_name"`
@@ -410,7 +380,7 @@ type CodexMcpElicitationRequest struct {
 	Meta            Value   `json:"meta,omitzero"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *CodexMcpElicitationRequest) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "CodexMcpElicitationRequest")
 	if err != nil {
@@ -430,8 +400,6 @@ func (x *CodexMcpElicitationRequest) UnmarshalJSON(data []byte) error {
 }
 
 // Pending Codex dynamic tool call request awaiting user response
-//
-// Rust: chat::types::CodexDynamicToolCallRequest.
 type CodexDynamicToolCallRequest struct {
 	RPCID     uint64  `json:"rpc_id"`
 	CallID    string  `json:"call_id"`
@@ -440,7 +408,7 @@ type CodexDynamicToolCallRequest struct {
 	Arguments Value   `json:"arguments"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *CodexDynamicToolCallRequest) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "CodexDynamicToolCallRequest")
 	if err != nil {
@@ -456,7 +424,6 @@ func (x *CodexDynamicToolCallRequest) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// Rust: chat::types::CodexPermissionRequestEvent.
 type CodexPermissionRequestEvent struct {
 	SessionID  string                 `json:"session_id"`
 	WorktreeID string                 `json:"worktree_id"`
@@ -468,8 +435,6 @@ type CodexPermissionRequestEvent struct {
 // OpenCode emits `permission.asked` / `permission.v2.asked` SSE events when a
 // tool needs approval (e.g. external_directory access outside the worktree).
 // Jean surfaces these to the frontend and replies via the OpenCode Permission API.
-//
-// Rust: chat::types::OpenCodePermissionRequest.
 type OpenCodePermissionRequest struct {
 	// OpenCode permission request ID (used in POST /permission/{id}/reply)
 	RequestID string `json:"request_id"`
@@ -491,7 +456,7 @@ type OpenCodePermissionRequest struct {
 	APIVersion string `json:"api_version"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, like serde.
+// MarshalJSON writes nil collections as [] and {}, not null.
 func (x OpenCodePermissionRequest) MarshalJSON() ([]byte, error) {
 	type plain OpenCodePermissionRequest
 	p := plain(x)
@@ -504,7 +469,7 @@ func (x OpenCodePermissionRequest) MarshalJSON() ([]byte, error) {
 	return marshalNoEscape(p)
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *OpenCodePermissionRequest) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "OpenCodePermissionRequest")
 	if err != nil {
@@ -528,35 +493,30 @@ func (x *OpenCodePermissionRequest) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// Rust: chat::types::OpenCodePermissionRequestEvent.
 type OpenCodePermissionRequestEvent struct {
 	SessionID  string                    `json:"session_id"`
 	WorktreeID string                    `json:"worktree_id"`
 	Request    OpenCodePermissionRequest `json:"request"`
 }
 
-// Rust: chat::types::CodexCommandApprovalRequestEvent.
 type CodexCommandApprovalRequestEvent struct {
 	SessionID  string                      `json:"session_id"`
 	WorktreeID string                      `json:"worktree_id"`
 	Request    CodexCommandApprovalRequest `json:"request"`
 }
 
-// Rust: chat::types::CodexUserInputRequestEvent.
 type CodexUserInputRequestEvent struct {
 	SessionID  string                `json:"session_id"`
 	WorktreeID string                `json:"worktree_id"`
 	Request    CodexUserInputRequest `json:"request"`
 }
 
-// Rust: chat::types::CodexMcpElicitationRequestEvent.
 type CodexMcpElicitationRequestEvent struct {
 	SessionID  string                     `json:"session_id"`
 	WorktreeID string                     `json:"worktree_id"`
 	Request    CodexMcpElicitationRequest `json:"request"`
 }
 
-// Rust: chat::types::CodexDynamicToolCallRequestEvent.
 type CodexDynamicToolCallRequestEvent struct {
 	SessionID  string                      `json:"session_id"`
 	WorktreeID string                      `json:"worktree_id"`
@@ -566,15 +526,13 @@ type CodexDynamicToolCallRequestEvent struct {
 // A chat table pinned for quick access. `key` matches the checklist table
 // key ("{messageId}:{markdownOffset}"); `markdown` is the table source;
 // `title` is the heading above the table in the message, when there is one.
-//
-// Rust: chat::types::PinnedTable.
 type PinnedTable struct {
 	Key      string  `json:"key"`
 	Markdown string  `json:"markdown"`
 	Title    *string `json:"title,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *PinnedTable) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "PinnedTable")
 	if err != nil {
@@ -589,8 +547,6 @@ func (x *PinnedTable) UnmarshalJSON(data []byte) error {
 }
 
 // Context for a denied message that can be re-sent after permission approval
-//
-// Rust: chat::types::DeniedMessageContext.
 type DeniedMessageContext struct {
 	// Original message content
 	Message string `json:"message"`
@@ -600,7 +556,7 @@ type DeniedMessageContext struct {
 	ThinkingLevel string `json:"thinking_level"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *DeniedMessageContext) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "DeniedMessageContext")
 	if err != nil {
@@ -615,8 +571,6 @@ func (x *DeniedMessageContext) UnmarshalJSON(data []byte) error {
 }
 
 // A single chat message
-//
-// Rust: chat::types::ChatMessage.
 type ChatMessage struct {
 	ID string `json:"id"`
 	// Session ID this message belongs to (was worktree_id in v1)
@@ -650,7 +604,7 @@ type ChatMessage struct {
 	Usage *UsageData `json:"usage,omitempty"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, like serde.
+// MarshalJSON writes nil collections as [] and {}, not null.
 func (x ChatMessage) MarshalJSON() ([]byte, error) {
 	type plain ChatMessage
 	p := plain(x)
@@ -660,7 +614,7 @@ func (x ChatMessage) MarshalJSON() ([]byte, error) {
 	return marshalNoEscape(p)
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *ChatMessage) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "ChatMessage")
 	if err != nil {
@@ -692,13 +646,11 @@ func (x *ChatMessage) UnmarshalJSON(data []byte) error {
 }
 
 // Context passed to Claude CLI (extensible for future additions)
-//
-// Rust: chat::types::ClaudeContext.
 type ClaudeContext struct {
 	WorktreePath string `json:"worktree_path"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *ClaudeContext) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "ClaudeContext")
 	if err != nil {
@@ -711,8 +663,6 @@ func (x *ClaudeContext) UnmarshalJSON(data []byte) error {
 }
 
 // Response from saving a pasted image
-//
-// Rust: chat::types::SaveImageResponse.
 type SaveImageResponse struct {
 	// Unique ID for this image
 	ID string `json:"id"`
@@ -722,7 +672,7 @@ type SaveImageResponse struct {
 	Path string `json:"path"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *SaveImageResponse) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "SaveImageResponse")
 	if err != nil {
@@ -737,8 +687,6 @@ func (x *SaveImageResponse) UnmarshalJSON(data []byte) error {
 }
 
 // Response from saving a pasted text file
-//
-// Rust: chat::types::SaveTextResponse.
 type SaveTextResponse struct {
 	// Unique ID for this text file
 	ID string `json:"id"`
@@ -750,7 +698,7 @@ type SaveTextResponse struct {
 	Size uint64 `json:"size"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *SaveTextResponse) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "SaveTextResponse")
 	if err != nil {
@@ -766,8 +714,6 @@ func (x *SaveTextResponse) UnmarshalJSON(data []byte) error {
 }
 
 // Response from reading a pasted text file
-//
-// Rust: chat::types::ReadTextResponse.
 type ReadTextResponse struct {
 	// Content of the text file
 	Content string `json:"content"`
@@ -775,7 +721,7 @@ type ReadTextResponse struct {
 	Size uint64 `json:"size"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *ReadTextResponse) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "ReadTextResponse")
 	if err != nil {
@@ -789,8 +735,6 @@ func (x *ReadTextResponse) UnmarshalJSON(data []byte) error {
 }
 
 // A chat session within a worktree (supports multiple sessions per worktree)
-//
-// Rust: chat::types::Session.
 type Session struct {
 	// Unique session identifier (UUID v4)
 	ID string `json:"id"`
@@ -858,16 +802,16 @@ type Session struct {
 	// Whether session naming has been attempted for this session
 	// Prevents re-triggering on app restart
 	SessionNamingCompleted bool `json:"session_naming_completed"`
-	// Unix timestamp when the session was closed (soft deleted). None = live.
+	// Unix timestamp when the session was closed (soft deleted). nil = live.
 	// The name is historical; the retention purge removes the session once this
-	// is older than `DELETED_ITEM_RETENTION_DAYS`.
+	// is older than the retention period.
 	ArchivedAt *uint64 `json:"archived_at,omitempty"`
 	// Unix timestamp when session was last opened/viewed by the user
 	LastOpenedAt *uint64 `json:"last_opened_at,omitempty"`
 	// Primary surface for this session ("chat" or "terminal").
 	// Terminal sessions render as full-screen PTY-backed CLI sessions.
 	PrimarySurface *string `json:"primary_surface,omitempty"`
-	// Command used by full-screen terminal sessions. None means default shell.
+	// Command used by full-screen terminal sessions. nil means default shell.
 	TerminalCommand *string `json:"terminal_command,omitempty"`
 	// Extra command args for full-screen terminal sessions.
 	TerminalCommandArgs []string `json:"terminal_command_args,omitempty"`
@@ -911,7 +855,7 @@ type Session struct {
 	PlanFilePath *string `json:"plan_file_path,omitempty"`
 	// Message ID of the pending plan awaiting approval (for Canvas view)
 	PendingPlanMessageID *string `json:"pending_plan_message_id,omitempty"`
-	// Per-session MCP server override (None = inherit from project/global)
+	// Per-session MCP server override (nil = inherit from project/global)
 	EnabledMCPServers []string `json:"enabled_mcp_servers,omitzero"`
 	// Per-table checklist state: tableKey -> checked row indices.
 	// Key = "{messageId}:{markdownOffset}". Presence = checklist mode on.
@@ -942,7 +886,7 @@ type Session struct {
 	DelegatedBy *SessionDelegatedBy `json:"delegated_by,omitempty"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, like serde.
+// MarshalJSON writes nil collections as [] and {}, not null.
 func (x Session) MarshalJSON() ([]byte, error) {
 	type plain Session
 	p := plain(x)
@@ -992,7 +936,7 @@ func (x Session) MarshalJSON() ([]byte, error) {
 	return marshalNoEscape(p)
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *Session) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "Session")
 	if err != nil {
@@ -1097,8 +1041,6 @@ func (x *Session) UnmarshalJSON(data []byte) error {
 // Link from a session to the chat session that sent it work through Jean
 // MCP `send_chat_message`. While `armed`, the end of this session's next run
 // is reported back to the origin as a queued message.
-//
-// Rust: chat::types::SessionDelegation.
 type SessionDelegation struct {
 	OriginSessionID  string `json:"origin_session_id"`
 	OriginWorktreeID string `json:"origin_worktree_id"`
@@ -1110,7 +1052,7 @@ type SessionDelegation struct {
 	Outcome *DelegationOutcome `json:"outcome,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *SessionDelegation) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "SessionDelegation")
 	if err != nil {
@@ -1128,18 +1070,16 @@ func (x *SessionDelegation) UnmarshalJSON(data []byte) error {
 }
 
 // Recorded end of an armed run on the child's link.
-//
-// Rust: chat::types::DelegationOutcome.
 type DelegationOutcome struct {
 	Status DelegationStatus `json:"status"`
 	// Error line and the child's last reply, truncated.
 	Body    string `json:"body"`
 	EndedAt uint64 `json:"ended_at"`
-	// When a lead update carried this outcome; `None` while one is owed.
+	// When a lead update carried this outcome; nil while one is owed.
 	ReportedAt *uint64 `json:"reported_at,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *DelegationOutcome) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "DelegationOutcome")
 	if err != nil {
@@ -1154,10 +1094,8 @@ func (x *DelegationOutcome) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// `Session` view of [`SessionDelegation`] for "Started by" and the lead's
+// `Session` view of SessionDelegation for "Started by" and the lead's
 // sub-session panel in the UI.
-//
-// Rust: chat::types::SessionDelegatedBy.
 type SessionDelegatedBy struct {
 	OriginSessionID  string             `json:"origin_session_id"`
 	OriginWorktreeID string             `json:"origin_worktree_id"`
@@ -1165,7 +1103,7 @@ type SessionDelegatedBy struct {
 	Outcome          *DelegationOutcome `json:"outcome,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *SessionDelegatedBy) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "SessionDelegatedBy")
 	if err != nil {
@@ -1182,8 +1120,6 @@ func (x *SessionDelegatedBy) UnmarshalJSON(data []byte) error {
 
 // A ScheduleWakeup request originated from the Claude CLI tool.
 // Persisted on Session so it survives app restarts.
-//
-// Rust: chat::types::ScheduledWakeup.
 type ScheduledWakeup struct {
 	// Unix timestamp (seconds) when the wakeup should fire
 	FireAtUnix uint64 `json:"fire_at_unix"`
@@ -1199,7 +1135,7 @@ type ScheduledWakeup struct {
 	ToolCallID string `json:"tool_call_id"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *ScheduledWakeup) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "ScheduledWakeup")
 	if err != nil {
@@ -1217,8 +1153,6 @@ func (x *ScheduledWakeup) UnmarshalJSON(data []byte) error {
 }
 
 // Result of loading a window of session messages from disk.
-//
-// Rust: chat::types::LoadedMessages.
 type LoadedMessages struct {
 	// Parsed messages for the requested window of runs (chronological order).
 	Messages []ChatMessage `json:"messages"`
@@ -1228,7 +1162,7 @@ type LoadedMessages struct {
 	LoadedRunStartIndex uint64 `json:"loaded_run_start_index"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, like serde.
+// MarshalJSON writes nil collections as [] and {}, not null.
 func (x LoadedMessages) MarshalJSON() ([]byte, error) {
 	type plain LoadedMessages
 	p := plain(x)
@@ -1238,7 +1172,7 @@ func (x LoadedMessages) MarshalJSON() ([]byte, error) {
 	return marshalNoEscape(p)
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *LoadedMessages) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "LoadedMessages")
 	if err != nil {
@@ -1256,8 +1190,6 @@ func (x *LoadedMessages) UnmarshalJSON(data []byte) error {
 //
 // Keeping this summary in the worktree index lets global indicators answer
 // unread-count queries without deserializing every session metadata file.
-//
-// Rust: chat::types::SessionUnreadSummary.
 type SessionUnreadSummary struct {
 	// Session freshness used to compare against `last_opened_at`.
 	UpdatedAt uint64 `json:"updated_at"`
@@ -1267,7 +1199,7 @@ type SessionUnreadSummary struct {
 	HasUnreadActivity bool `json:"has_unread_activity"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *SessionUnreadSummary) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "SessionUnreadSummary")
 	if err != nil {
@@ -1283,8 +1215,6 @@ func (x *SessionUnreadSummary) UnmarshalJSON(data []byte) error {
 
 // Lightweight session entry for index files (fast tab rendering)
 // Stored in sessions/index/{worktree_id}.json
-//
-// Rust: chat::types::SessionIndexEntry.
 type SessionIndexEntry struct {
 	// Unique session identifier (UUID v4)
 	ID string `json:"id"`
@@ -1294,14 +1224,14 @@ type SessionIndexEntry struct {
 	Order uint32 `json:"order"`
 	// Message count (for badge display)
 	MessageCount uint32 `json:"message_count"`
-	// Unix timestamp when the session was closed (soft deleted). None = live.
+	// Unix timestamp when the session was closed (soft deleted). nil = live.
 	ArchivedAt *uint64 `json:"archived_at,omitempty"`
 	// Optional for backwards compatibility with indexes written before the
 	// unread summary was introduced. Missing values are migrated lazily.
 	UnreadSummary *SessionUnreadSummary `json:"unread_summary,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *SessionIndexEntry) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "SessionIndexEntry")
 	if err != nil {
@@ -1320,8 +1250,6 @@ func (x *SessionIndexEntry) UnmarshalJSON(data []byte) error {
 
 // Worktree index - lightweight data for tab bar rendering
 // Stored in sessions/index/{worktree_id}.json
-//
-// Rust: chat::types::WorktreeIndex.
 type WorktreeIndex struct {
 	// Worktree ID for reference
 	WorktreeID string `json:"worktree_id"`
@@ -1339,7 +1267,7 @@ type WorktreeIndex struct {
 	DeletedSessionActivityAt *uint64 `json:"deleted_session_activity_at,omitempty"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, like serde.
+// MarshalJSON writes nil collections as [] and {}, not null.
 func (x WorktreeIndex) MarshalJSON() ([]byte, error) {
 	type plain WorktreeIndex
 	p := plain(x)
@@ -1349,7 +1277,7 @@ func (x WorktreeIndex) MarshalJSON() ([]byte, error) {
 	return marshalNoEscape(p)
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *WorktreeIndex) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "WorktreeIndex")
 	if err != nil {
@@ -1370,8 +1298,6 @@ func (x *WorktreeIndex) UnmarshalJSON(data []byte) error {
 
 // API response type for session list - built from internal index + metadata
 // This maintains backward compatibility with frontend expectations
-//
-// Rust: chat::types::WorktreeSessions.
 type WorktreeSessions struct {
 	// Worktree ID for reference
 	WorktreeID string `json:"worktree_id"`
@@ -1390,7 +1316,7 @@ type WorktreeSessions struct {
 	DeletedSessionActivityAt *uint64 `json:"deleted_session_activity_at,omitempty"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, like serde.
+// MarshalJSON writes nil collections as [] and {}, not null.
 func (x WorktreeSessions) MarshalJSON() ([]byte, error) {
 	type plain WorktreeSessions
 	p := plain(x)
@@ -1400,7 +1326,7 @@ func (x WorktreeSessions) MarshalJSON() ([]byte, error) {
 	return marshalNoEscape(p)
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *WorktreeSessions) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "WorktreeSessions")
 	if err != nil {
@@ -1421,8 +1347,6 @@ func (x *WorktreeSessions) UnmarshalJSON(data []byte) error {
 }
 
 // Metadata for a saved context file
-//
-// Rust: chat::types::SavedContext.
 type SavedContext struct {
 	// Unique ID (UUID)
 	ID string `json:"id"`
@@ -1444,7 +1368,7 @@ type SavedContext struct {
 	SourceSessionID *string `json:"source_session_id,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *SavedContext) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "SavedContext")
 	if err != nil {
@@ -1466,8 +1390,6 @@ func (x *SavedContext) UnmarshalJSON(data []byte) error {
 
 // Metadata for saved contexts (stored in session-context-metadata.json)
 // Maps context filename -> custom name, and tracks session -> context mappings
-//
-// Rust: chat::types::SavedContextsMetadata.
 type SavedContextsMetadata struct {
 	// Map of filename to custom name
 	Names map[string]string `json:"names"`
@@ -1475,7 +1397,7 @@ type SavedContextsMetadata struct {
 	Sessions map[string]string `json:"sessions"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, like serde.
+// MarshalJSON writes nil collections as [] and {}, not null.
 func (x SavedContextsMetadata) MarshalJSON() ([]byte, error) {
 	type plain SavedContextsMetadata
 	p := plain(x)
@@ -1488,7 +1410,7 @@ func (x SavedContextsMetadata) MarshalJSON() ([]byte, error) {
 	return marshalNoEscape(p)
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *SavedContextsMetadata) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "SavedContextsMetadata")
 	if err != nil {
@@ -1504,13 +1426,11 @@ func (x *SavedContextsMetadata) UnmarshalJSON(data []byte) error {
 }
 
 // Response for listing saved contexts
-//
-// Rust: chat::types::SavedContextsResponse.
 type SavedContextsResponse struct {
 	Contexts []SavedContext `json:"contexts"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, like serde.
+// MarshalJSON writes nil collections as [] and {}, not null.
 func (x SavedContextsResponse) MarshalJSON() ([]byte, error) {
 	type plain SavedContextsResponse
 	p := plain(x)
@@ -1520,7 +1440,7 @@ func (x SavedContextsResponse) MarshalJSON() ([]byte, error) {
 	return marshalNoEscape(p)
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *SavedContextsResponse) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "SavedContextsResponse")
 	if err != nil {
@@ -1533,8 +1453,6 @@ func (x *SavedContextsResponse) UnmarshalJSON(data []byte) error {
 }
 
 // Response from saving a context file
-//
-// Rust: chat::types::SaveContextResponse.
 type SaveContextResponse struct {
 	// Unique ID for this context
 	ID string `json:"id"`
@@ -1548,7 +1466,7 @@ type SaveContextResponse struct {
 	Updated bool `json:"updated"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *SaveContextResponse) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "SaveContextResponse")
 	if err != nil {
@@ -1565,8 +1483,6 @@ func (x *SaveContextResponse) UnmarshalJSON(data []byte) error {
 }
 
 // Entry containing sessions for a single worktree with project/worktree context
-//
-// Rust: chat::types::AllSessionsEntry.
 type AllSessionsEntry struct {
 	ProjectID    string    `json:"project_id"`
 	ProjectName  string    `json:"project_name"`
@@ -1576,7 +1492,7 @@ type AllSessionsEntry struct {
 	Sessions     []Session `json:"sessions"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, like serde.
+// MarshalJSON writes nil collections as [] and {}, not null.
 func (x AllSessionsEntry) MarshalJSON() ([]byte, error) {
 	type plain AllSessionsEntry
 	p := plain(x)
@@ -1586,7 +1502,7 @@ func (x AllSessionsEntry) MarshalJSON() ([]byte, error) {
 	return marshalNoEscape(p)
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *AllSessionsEntry) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "AllSessionsEntry")
 	if err != nil {
@@ -1604,13 +1520,11 @@ func (x *AllSessionsEntry) UnmarshalJSON(data []byte) error {
 }
 
 // Response for listing all sessions across all worktrees
-//
-// Rust: chat::types::AllSessionsResponse.
 type AllSessionsResponse struct {
 	Entries []AllSessionsEntry `json:"entries"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, like serde.
+// MarshalJSON writes nil collections as [] and {}, not null.
 func (x AllSessionsResponse) MarshalJSON() ([]byte, error) {
 	type plain AllSessionsResponse
 	p := plain(x)
@@ -1620,7 +1534,7 @@ func (x AllSessionsResponse) MarshalJSON() ([]byte, error) {
 	return marshalNoEscape(p)
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *AllSessionsResponse) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "AllSessionsResponse")
 	if err != nil {
@@ -1634,14 +1548,12 @@ func (x *AllSessionsResponse) UnmarshalJSON(data []byte) error {
 
 // An OpenCode 2.x turn on the server: its session and the inbox id of its
 // prompt (2.x uses that id for the user message too).
-//
-// Rust: chat::types::OpenCodeTurnRef.
 type OpenCodeTurnRef struct {
 	SessionID string `json:"session_id"`
 	PromptID  string `json:"prompt_id"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *OpenCodeTurnRef) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "OpenCodeTurnRef")
 	if err != nil {
@@ -1655,8 +1567,6 @@ func (x *OpenCodeTurnRef) UnmarshalJSON(data []byte) error {
 }
 
 // Metadata for a single Claude CLI execution (stored in manifest)
-//
-// Rust: chat::types::RunEntry.
 type RunEntry struct {
 	// Unique run identifier (UUID)
 	RunID string `json:"run_id"`
@@ -1675,12 +1585,12 @@ type RunEntry struct {
 	// Backend used for this run. Persisted so Jean can detect cross-provider
 	// switches without relying on provider-owned resume history.
 	Backend *Backend `json:"backend,omitempty"`
-	// Claude CLI custom provider profile used for this run. None means
+	// Claude CLI custom provider profile used for this run. nil means
 	// Anthropic/default Claude.
 	CustomProfileName *string `json:"custom_profile_name,omitempty"`
 	// Unix timestamp when run started
 	StartedAt uint64 `json:"started_at"`
-	// Unix timestamp when run ended (None if still running)
+	// Unix timestamp when run ended (nil if still running)
 	EndedAt *uint64 `json:"ended_at,omitempty"`
 	// Current status of the run
 	Status RunStatus `json:"status"`
@@ -1725,7 +1635,7 @@ type RunEntry struct {
 	CheckpointID *string `json:"checkpoint_id,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *RunEntry) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "RunEntry")
 	if err != nil {
@@ -1767,8 +1677,6 @@ func (x *RunEntry) UnmarshalJSON(data []byte) error {
 
 // Session metadata - single source of truth for session data and run history
 // Stored in sessions/data/{session_id}/metadata.json
-//
-// Rust: chat::types::SessionMetadata.
 type SessionMetadata struct {
 	// Unique session identifier (UUID v4)
 	ID string `json:"id"`
@@ -1824,9 +1732,9 @@ type SessionMetadata struct {
 	SelectedPermissionMode *string `json:"selected_permission_mode,omitempty"`
 	// Whether session naming has been attempted
 	SessionNamingCompleted bool `json:"session_naming_completed"`
-	// Unix timestamp when the session was closed (soft deleted). None = live.
+	// Unix timestamp when the session was closed (soft deleted). nil = live.
 	// The name is historical; the retention purge removes the session once this
-	// is older than `DELETED_ITEM_RETENTION_DAYS`.
+	// is older than the retention period.
 	ArchivedAt *uint64 `json:"archived_at,omitempty"`
 	// Tool call IDs that have been answered (for AskUserQuestion)
 	AnsweredQuestions []string `json:"answered_questions"`
@@ -1867,7 +1775,7 @@ type SessionMetadata struct {
 	PlanFilePath *string `json:"plan_file_path,omitempty"`
 	// Message ID of the pending plan awaiting approval (for Canvas view)
 	PendingPlanMessageID *string `json:"pending_plan_message_id,omitempty"`
-	// Per-session MCP server override (None = inherit from project/global)
+	// Per-session MCP server override (nil = inherit from project/global)
 	EnabledMCPServers []string `json:"enabled_mcp_servers,omitzero"`
 	// Per-table checklist state: tableKey -> checked row indices.
 	TableCheckedRows map[string][]uint32 `json:"table_checked_rows"`
@@ -1883,7 +1791,7 @@ type SessionMetadata struct {
 	LastOpenedAt *uint64 `json:"last_opened_at,omitempty"`
 	// Primary surface for this session ("chat" or "terminal").
 	PrimarySurface *string `json:"primary_surface,omitempty"`
-	// Command used by full-screen terminal sessions. None means default shell.
+	// Command used by full-screen terminal sessions. nil means default shell.
 	TerminalCommand *string `json:"terminal_command,omitempty"`
 	// Extra command args for full-screen terminal sessions.
 	TerminalCommandArgs []string `json:"terminal_command_args,omitempty"`
@@ -1903,7 +1811,7 @@ type SessionMetadata struct {
 	// whether the end of the next run is still owed to it.
 	DelegatedBy *SessionDelegation `json:"delegated_by,omitempty"`
 	// Monotonic counter of run-state transitions. Bumped by the storage
-	// layer whenever [`SessionMetadata::run_state_signature`] changes between
+	// layer whenever SessionMetadata.RunStateSignature changes between
 	// the on-disk copy and the copy being written, so every transition path
 	// (start, complete, cancel, crash, orphan repair, recovery, waiting
 	// flags) is covered without per-site bookkeeping. Clients drop any
@@ -1913,7 +1821,7 @@ type SessionMetadata struct {
 	Version uint32 `json:"version"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, like serde.
+// MarshalJSON writes nil collections as [] and {}, not null.
 func (x SessionMetadata) MarshalJSON() ([]byte, error) {
 	type plain SessionMetadata
 	p := plain(x)
@@ -1966,7 +1874,7 @@ func (x SessionMetadata) MarshalJSON() ([]byte, error) {
 	return marshalNoEscape(p)
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *SessionMetadata) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "SessionMetadata")
 	if err != nil {
@@ -2068,18 +1976,14 @@ func (x *SessionMetadata) UnmarshalJSON(data []byte) error {
 
 // Version and run-state signature of a metadata copy, captured before a
 // mutation so the write path can decide whether the version must advance.
-//
-// Rust: chat::types::RunStateStamp.
 type RunStateStamp struct {
 	Version   uint64
 	Signature uint64
 }
 
 // Versioned run-state snapshot for one session. Built only by
-// [`PersistedRunState::resolve`], shared by `get_session_status`,
+// PersistedRunState.Resolve, shared by `get_session_status`,
 // `get_run_states`, and the web bootstrap payload.
-//
-// Rust: chat::types::RunState.
 type RunState struct {
 	SessionID           string         `json:"sessionId"`
 	WorktreeID          string         `json:"worktreeId"`
@@ -2093,7 +1997,7 @@ type RunState struct {
 	WaitingForInputType *string        `json:"waitingForInputType,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *RunState) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "RunState")
 	if err != nil {
@@ -2114,9 +2018,7 @@ func (x *RunState) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// Latest run fields a [`RunState`] is built from.
-//
-// Rust: chat::types::PersistedLatestRun.
+// Latest run fields a RunState is built from.
 type PersistedLatestRun struct {
 	RunID         string
 	Status        RunStatus
@@ -2124,10 +2026,8 @@ type PersistedLatestRun struct {
 	ExecutionMode *string
 }
 
-// What a session's metadata contributes to its [`RunState`]. The registry
-// supplies the rest in [`PersistedRunState::resolve`].
-//
-// Rust: chat::types::PersistedRunState.
+// What a session's metadata contributes to its RunState. The registry
+// supplies the rest in PersistedRunState.Resolve.
 type PersistedRunState struct {
 	SessionID     string
 	WorktreeID    string
@@ -2141,8 +2041,6 @@ type PersistedRunState struct {
 }
 
 // Information about a single JSONL run log file
-//
-// Rust: chat::types::RunLogFileInfo.
 type RunLogFileInfo struct {
 	// Run ID (filename without extension)
 	RunID string `json:"run_id"`
@@ -2156,7 +2054,7 @@ type RunLogFileInfo struct {
 	Usage *UsageData `json:"usage,omitempty"`
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *RunLogFileInfo) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "RunLogFileInfo")
 	if err != nil {
@@ -2173,8 +2071,6 @@ func (x *RunLogFileInfo) UnmarshalJSON(data []byte) error {
 }
 
 // Debug information about a session's storage
-//
-// Rust: chat::types::SessionDebugInfo.
 type SessionDebugInfo struct {
 	// App data directory path
 	AppDataDir string `json:"app_data_dir"`
@@ -2209,7 +2105,7 @@ type SessionDebugInfo struct {
 	TotalUsage UsageData `json:"total_usage"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, like serde.
+// MarshalJSON writes nil collections as [] and {}, not null.
 func (x SessionDebugInfo) MarshalJSON() ([]byte, error) {
 	type plain SessionDebugInfo
 	p := plain(x)
@@ -2219,7 +2115,7 @@ func (x SessionDebugInfo) MarshalJSON() ([]byte, error) {
 	return marshalNoEscape(p)
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *SessionDebugInfo) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "SessionDebugInfo")
 	if err != nil {
@@ -2246,7 +2142,6 @@ func (x *SessionDebugInfo) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// Rust: chat::acp_permissions::AcpPermissionRequest.
 type AcpPermissionRequest struct {
 	RequestID string  `json:"request_id"`
 	Backend   Backend `json:"backend"`
@@ -2256,7 +2151,7 @@ type AcpPermissionRequest struct {
 	Options   []Value `json:"options"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, like serde.
+// MarshalJSON writes nil collections as [] and {}, not null.
 func (x AcpPermissionRequest) MarshalJSON() ([]byte, error) {
 	type plain AcpPermissionRequest
 	p := plain(x)
@@ -2266,7 +2161,7 @@ func (x AcpPermissionRequest) MarshalJSON() ([]byte, error) {
 	return marshalNoEscape(p)
 }
 
-// UnmarshalJSON decodes like serde: see decodeField.
+// UnmarshalJSON decodes with the rules in decodeField.
 func (x *AcpPermissionRequest) UnmarshalJSON(data []byte) error {
 	obj, err := decodeObject(data, "AcpPermissionRequest")
 	if err != nil {

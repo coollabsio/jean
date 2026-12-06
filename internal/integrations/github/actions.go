@@ -9,7 +9,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// GitHub Actions workflow runs (Rust projects/github_actions.rs).
+// GitHub Actions workflow runs.
 
 // WorkflowRun is one entry of `gh run list`.
 type WorkflowRun struct {
@@ -48,7 +48,7 @@ func countFailedWorkflows(runs []WorkflowRun) uint32 {
 	return failed
 }
 
-// ListWorkflowRuns mirrors list_workflow_runs: the 100 latest runs,
+// ListWorkflowRuns returns the 100 latest runs,
 // optionally for one branch. GitLab projects get an empty result.
 func ListWorkflowRuns(rt *core.Runtime, projectPath string, branch *string) (WorkflowRunsResult, error) {
 	if gitlabFor(projectPath) != nil {

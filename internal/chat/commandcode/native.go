@@ -189,8 +189,7 @@ func outputString(value any) *string {
 	return &s
 }
 
-// parseJSON decodes one JSON value, numbers kept as json.Number (Rust
-// serde_json::from_str::<Value>).
+// parseJSON decodes one JSON value, numbers kept as json.Number.
 func parseJSON(line string) (any, bool) {
 	dec := json.NewDecoder(strings.NewReader(line))
 	dec.UseNumber()
@@ -205,7 +204,7 @@ func parseJSON(line string) (any, bool) {
 }
 
 // get reports a present key even when its value is null, so first stops at
-// the first key that exists, as Rust's .get(a).or_else(|| .get(b)) does.
+// the first key that exists.
 func get(v any, key string) (any, bool) {
 	m, ok := v.(map[string]any)
 	if !ok {

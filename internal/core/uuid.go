@@ -5,8 +5,7 @@ import (
 	"fmt"
 )
 
-// NewUUID returns a random version 4 UUID in lowercase hyphenated form, as
-// Rust's uuid::Uuid::new_v4().to_string().
+// NewUUID returns a random version 4 UUID in lowercase hyphenated form.
 func NewUUID() string {
 	var b [16]byte
 	_, _ = rand.Read(b[:]) // never fails since Go 1.24; it panics instead

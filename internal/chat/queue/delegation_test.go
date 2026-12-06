@@ -11,8 +11,8 @@ import (
 	"github.com/coollabsio/jean/internal/chat/store"
 )
 
-// Ported from chat/delegation.rs tests. Leads wait for input, so their
-// queued updates stay visible instead of being sent.
+// Delegation tests. Leads wait for input, so their queued updates stay
+// visible instead of being sent.
 
 func (e *env) lead(id string) *model.SessionMetadata {
 	e.session(id, func(m *model.SessionMetadata) {

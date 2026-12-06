@@ -16,6 +16,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/app"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/logging"
 
 	// Desktop-only commands (RegisterLocal): never linked into jean-server.
 	_ "github.com/coollabsio/jean/internal/desktop"
@@ -79,11 +80,17 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	if err := logging.ToFile(rt.LogDir); err != nil {
+		log.Printf("Logging to stderr only: %v", err)
+	}
 	mygo.Bind(&Jean{rt: rt})
 	mygo.BindWindowControls()
 	// Core events reach the page through the same channel as the window's.
 	rt.Subscribe(window.Broadcast)
 	window.InstallMenu()
+	if err := window.HandleAssetScheme(rt); err != nil {
+		log.Fatal(err)
+	}
 
 	core.RunStartHooks(rt)
 	mygo.App.OnQuit(func() { core.RunStopHooks(rt) })

@@ -11,8 +11,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// get_jean_config / save_jean_config: the project's jean.json
-// (projects/commands.rs, git::read_jean_config).
+// get_jean_config / save_jean_config: the project's jean.json.
 
 func init() {
 	core.CommandRequired("get_jean_config", []string{"project_path"}, getJeanConfig)

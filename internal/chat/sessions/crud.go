@@ -17,9 +17,9 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Session CRUD from jean-core/src/chat/commands.rs.
+// Session CRUD.
 
-// CreateSessionArgs are create_session's arguments. nil is Rust's None.
+// CreateSessionArgs are create_session's arguments. nil means not set.
 type CreateSessionArgs struct {
 	WorktreeID   string  `json:"worktreeId"`
 	WorktreePath string  `json:"worktreePath"`
@@ -40,7 +40,7 @@ func (a *CreateSessionArgs) terminal() bool {
 }
 
 // CreateSession adds a session tab to a worktree and makes it active. A chat
-// session inherits the backend's default model. Rust: create_session.
+// session inherits the backend's default model.
 func CreateSession(ctx context.Context, rt *core.Runtime, a CreateSessionArgs) (model.Session, error) {
 	if a.NativeSessionID != nil && !a.terminal() {
 		return model.Session{}, errors.New("Native session IDs are only valid for terminal sessions")
@@ -135,7 +135,7 @@ func backendByExactName(name string) (model.Backend, bool) {
 
 // setResumeID stores a native CLI session id on the backend's resume field.
 // Command Code has no native id: the value is a sentinel that makes the next
-// run continue the worktree conversation. Rust: persist_salvaged_resume_id.
+// run continue the worktree conversation.
 func setResumeID(s *model.Session, b model.Backend, id string) {
 	field := map[model.Backend]**string{
 		model.BackendClaude:      &s.ClaudeSessionID,
@@ -154,7 +154,7 @@ func setResumeID(s *model.Session, b model.Backend, id string) {
 }
 
 // EnsureWorktreeNotArchived rejects mutations of a worktree an older Jean
-// archived. Rust: ensure_worktree_not_archived.
+// archived.
 func EnsureWorktreeNotArchived(worktreeID string, archivedAt *uint64) error {
 	if archivedAt != nil {
 		return fmt.Errorf("Worktree is no longer active (worktreeId: %s).", worktreeID)
@@ -163,7 +163,7 @@ func EnsureWorktreeNotArchived(worktreeID string, archivedAt *uint64) error {
 }
 
 // WorktreeArchivedAt is the worktree's archived_at, nil when it is active or
-// unknown. Rust: worktree_archived_at.
+// unknown.
 func WorktreeArchivedAt(rt *core.Runtime, worktreeID string) *uint64 {
 	data, err := projects.LoadProjectsData(rt)
 	if err != nil {
@@ -175,7 +175,7 @@ func WorktreeArchivedAt(rt *core.Runtime, worktreeID string) *uint64 {
 	return nil
 }
 
-// sessionNameResult is naming::SessionNameResult, the session-renamed
+// sessionNameResult is the session-renamed
 // payload (snake_case keys).
 type sessionNameResult struct {
 	SessionID  string `json:"session_id"`
@@ -185,8 +185,8 @@ type sessionNameResult struct {
 }
 
 // RenameSession renames a session and marks naming done, so a manual name
-// is never replaced by auto-naming. Emits session-renamed. Rust:
-// rename_session (the caller emits the sessions invalidation).
+// is never replaced by auto-naming. Emits session-renamed; the caller emits
+// the sessions invalidation.
 func RenameSession(rt *core.Runtime, worktreeID, sessionID, newName string) error {
 	var oldName string
 	err := store.WithSessionsMut(rt, worktreeID, func(sessions *model.WorktreeSessions) error {
@@ -209,8 +209,7 @@ func RenameSession(rt *core.Runtime, worktreeID, sessionID, newName string) erro
 // history waits on disk (archived_at holds the deletion time) for the
 // retention purge. A session without messages is removed at once. The next
 // live tab (left, then right) becomes active; when none is left, a new
-// session is created. Returns the new active session id. Rust:
-// close_session.
+// session is created. Returns the new active session id.
 func CloseSession(ctx context.Context, rt *core.Runtime, worktreeID, worktreePath, sessionID string) (*string, error) {
 	if !validSessionID(sessionID) {
 		return nil, errSessionNotFound(sessionID)
@@ -273,8 +272,7 @@ func CloseSession(ctx context.Context, rt *core.Runtime, worktreeID, worktreePat
 }
 
 // neighborLiveSessionID finds the closest session that is not deleted after
-// the one at removed was taken out: left first, then right. Rust:
-// find_neighbor_non_archived_session_id.
+// the one at removed was taken out: left first, then right.
 func neighborLiveSessionID(sessions []model.Session, removed int) *string {
 	for i := min(removed, len(sessions)) - 1; i >= 0; i-- {
 		if sessions[i].ArchivedAt == nil {
@@ -291,7 +289,7 @@ func neighborLiveSessionID(sessions []model.Session, removed int) *string {
 
 // RestoreSession brings back a soft-deleted session and selects it.
 // Repeating it only selects the session; a session removed outright or
-// already purged cannot come back. Rust: restore_session.
+// already purged cannot come back.
 func RestoreSession(rt *core.Runtime, worktreeID, sessionID string) error {
 	err := store.WithSessionsMut(rt, worktreeID, func(sessions *model.WorktreeSessions) error {
 		return restoreSessionIn(sessions, sessionID)
@@ -316,7 +314,6 @@ func restoreSessionIn(sessions *model.WorktreeSessions, sessionID string) error 
 // PurgeSession removes a session from its worktree index and deletes its
 // data. Safe to repeat: a session already gone from the index still has its
 // files removed. The retention purge (cleanup_deleted_items) calls it.
-// Rust: purge_session.
 func PurgeSession(rt *core.Runtime, worktreeID, sessionID string) error {
 	if !validSessionID(sessionID) {
 		return fmt.Errorf("Invalid session ID: %s", sessionID)
@@ -333,7 +330,7 @@ func PurgeSession(rt *core.Runtime, worktreeID, sessionID string) error {
 }
 
 // purgeSessionFiles deletes a session's data directory and every context
-// file that references it. Rust: purge_session_files.
+// file that references it.
 func purgeSessionFiles(rt *core.Runtime, sessionID string) {
 	if err := store.DeleteSessionData(rt, sessionID); err != nil {
 		log.Printf("Failed to delete session data: %v", err)
@@ -348,7 +345,7 @@ func purgeSessionFiles(rt *core.Runtime, sessionID string) {
 }
 
 // ReorderSessions sets each listed session's order to its position and
-// sorts the tabs. Unknown ids are skipped. Rust: reorder_sessions.
+// sorts the tabs. Unknown ids are skipped.
 func ReorderSessions(rt *core.Runtime, worktreeID string, sessionIDs []string) error {
 	return store.WithSessionsMut(rt, worktreeID, func(sessions *model.WorktreeSessions) error {
 		for i, id := range sessionIDs {
@@ -362,7 +359,6 @@ func ReorderSessions(rt *core.Runtime, worktreeID string, sessionIDs []string) e
 }
 
 // SetActiveSession selects a session tab and stamps its last_opened_at.
-// Rust: set_active_session.
 func SetActiveSession(rt *core.Runtime, worktreeID, sessionID string) error {
 	err := store.WithSessionsMut(rt, worktreeID, func(sessions *model.WorktreeSessions) error {
 		id := sessionID
@@ -384,7 +380,7 @@ func SetActiveSession(rt *core.Runtime, worktreeID, sessionID string) error {
 
 // SetSessionLastOpened marks a session read. Viewing a native terminal
 // session also acknowledges its attention signal; a chat session keeps its
-// waiting state until the user answers. Rust: set_session_last_opened.
+// waiting state until the user answers.
 func SetSessionLastOpened(rt *core.Runtime, sessionID string) error {
 	if !validSessionID(sessionID) {
 		return nil
@@ -403,7 +399,7 @@ func SetSessionLastOpened(rt *core.Runtime, sessionID string) error {
 
 // SetSessionsLastOpenedBulk marks several sessions read with one
 // invalidation. After a failed save the invalidation still goes out for the
-// sessions already updated. Rust: set_sessions_last_opened_bulk.
+// sessions already updated.
 func SetSessionsLastOpenedBulk(rt *core.Runtime, sessionIDs []string) error {
 	now := core.NowSecs()
 	updated := false

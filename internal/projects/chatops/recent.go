@@ -15,7 +15,7 @@ import (
 )
 
 // get_recent_worktrees and bootstrap_project: one-round-trip reads of
-// worktrees with their sessions (jean-core/src/projects/commands.rs).
+// worktrees with their sessions.
 
 func init() {
 	core.CommandRequired("get_recent_worktrees", nil, lcGetRecentWorktreesCmd)

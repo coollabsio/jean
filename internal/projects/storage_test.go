@@ -139,7 +139,7 @@ func TestCorruptPrimaryIsQuarantinedAndRestoredFromBackup(t *testing.T) {
 func TestInterruptedTempFileIsARecoverySource(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "projects.json")
-	// Rust and Go both name their temp files projects.json.tmp-<uuid>.
+	// Every Jean version names its temp files projects.json.tmp-<uuid>.
 	os.WriteFile(path+".tmp-0b9d5b8e-0000-4000-8000-000000000000", []byte(`{"projects":[{"id":"tmp","name":"t","path":"","default_branch":"main","added_at":1}],"worktrees":[]}`), 0o644)
 
 	data, err := loadProjectsFileWithRecovery(path)

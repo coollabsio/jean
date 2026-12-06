@@ -31,7 +31,6 @@ func init() {
 }
 
 // antigravity runs turns through `agy -p --output-format stream-json`.
-// Rust: chat/antigravity.rs.
 type antigravity struct{}
 
 var (
@@ -42,7 +41,7 @@ var (
 
 // detachedRuns: on Unix the CLI runs detached and writes the run log itself,
 // so the run survives Jean quitting and Resume re-attaches. Elsewhere Jean
-// reads the CLI's stdout and copies it to the run log (Rust #[cfg(unix)]).
+// reads the CLI's stdout and copies it to the run log.
 var detachedRuns = runtime.GOOS != "windows"
 
 // exitGrace is how long the tailer waits before it trusts a dead pid: a
@@ -141,7 +140,7 @@ func runDetached(ev backend.Events, binary string, args []string, req *backend.T
 }
 
 // tail reads the run log from its first line until the result event, or
-// until the process is gone. Rust: tail_antigravity_output.
+// until the process is gone.
 func tail(ev backend.Events, outputFile string, pid int) (*response, error) {
 	tailer, err := proc.NewTailerFromStart(outputFile)
 	if err != nil {
@@ -275,8 +274,7 @@ func runAttached(ev backend.Events, binary string, args []string, req *backend.T
 	return r, nil
 }
 
-// Resume re-attaches to a detached run that outlived Jean. Rust: the
-// Antigravity branch of resume_session.
+// Resume re-attaches to a detached run that outlived Jean.
 func (antigravity) Resume(_ context.Context, rt *core.Runtime, req backend.ResumeRequest) (backend.ResumeOutcome, error) {
 	if req.Run.PID == nil || !platform.IsProcessAlive(int(*req.Run.PID)) {
 		return backend.ResumeSkipped, nil
@@ -332,8 +330,7 @@ func (antigravity) Resume(_ context.Context, rt *core.Runtime, req backend.Resum
 	return backend.ResumeStarted, nil
 }
 
-// OneShot runs one prompt in plan mode with JSON output. Rust:
-// execute_one_shot_antigravity.
+// OneShot runs one prompt in plan mode with JSON output.
 func (antigravity) OneShot(_ context.Context, rt *core.Runtime, req backend.OneShotRequest) (string, error) {
 	binary := agycli.ResolveBinary(rt)
 	if !agycli.BinaryExists(binary) {

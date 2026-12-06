@@ -1,9 +1,8 @@
-// Package jv reads and writes decoded JSON trees the way the Rust Codex code
-// uses serde_json::Value. A tree is what Decode returns: map[string]any,
-// []any, string, bool, json.Number, or nil. Accessors follow serde_json's
-// Value methods: a missing key, a wrong type, or a non-object reads as
-// absent. Build values to send with map[string]any and []any; Marshal writes
-// them like serde_json::to_string (sorted keys, no HTML escaping).
+// Package jv reads and writes decoded JSON trees. A tree is what Decode
+// returns: map[string]any, []any, string, bool, json.Number, or nil. In the
+// accessors a missing key, a wrong type, or a non-object reads as absent.
+// Build values to send with map[string]any and []any; Marshal writes them
+// with sorted keys and no HTML escaping.
 package jv
 
 import (
@@ -17,8 +16,8 @@ import (
 	"github.com/coollabsio/jean/internal/chat/model"
 )
 
-// Decode parses one JSON value like serde_json::from_slice::<Value>: numbers
-// stay exact (json.Number) and trailing data is an error.
+// Decode parses one JSON value: numbers stay exact (json.Number) and
+// trailing data is an error.
 func Decode(data []byte) (any, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
@@ -59,8 +58,8 @@ func Normalize(v any) any {
 	return out
 }
 
-// Marshal writes v like serde_json::to_string. It never fails for a tree;
-// for a value that cannot encode it returns "null".
+// Marshal writes v as compact JSON (model.MarshalCompact). It never fails
+// for a tree; for a value that cannot encode it returns "null".
 func Marshal(v any) string {
 	data, err := model.MarshalCompact(v)
 	if err != nil {
@@ -69,7 +68,7 @@ func Marshal(v any) string {
 	return string(data)
 }
 
-// Pretty writes v like serde_json::to_string_pretty.
+// Pretty writes v as indented JSON (model.MarshalPretty).
 func Pretty(v any) string {
 	data, err := model.MarshalPretty(v)
 	if err != nil {
@@ -78,7 +77,7 @@ func Pretty(v any) string {
 	return string(data)
 }
 
-// ToValue converts a tree into a model.Value (serde_json::Value field).
+// ToValue converts a tree into a model.Value.
 func ToValue(v any) model.Value {
 	out, err := model.NewValue(v)
 	if err != nil {
@@ -126,31 +125,31 @@ func Index(v any, i int) any {
 	return a[i]
 }
 
-// AsStr is as_str.
+// AsStr reads v as a string.
 func AsStr(v any) (string, bool) {
 	s, ok := v.(string)
 	return s, ok
 }
 
-// AsBool is as_bool.
+// AsBool reads v as a bool.
 func AsBool(v any) (bool, bool) {
 	b, ok := v.(bool)
 	return b, ok
 }
 
-// AsArr is as_array.
+// AsArr reads v as an array.
 func AsArr(v any) ([]any, bool) {
 	a, ok := v.([]any)
 	return a, ok
 }
 
-// AsObj is as_object.
+// AsObj reads v as an object.
 func AsObj(v any) (map[string]any, bool) {
 	m, ok := v.(map[string]any)
 	return m, ok
 }
 
-// AsU64 is as_u64: a non-negative integer that fits u64.
+// AsU64 reads v as a non-negative integer that fits u64.
 func AsU64(v any) (uint64, bool) {
 	switch n := v.(type) {
 	case json.Number:
@@ -170,7 +169,7 @@ func AsU64(v any) (uint64, bool) {
 	return 0, false
 }
 
-// AsI64 is as_i64.
+// AsI64 reads v as an integer that fits int64.
 func AsI64(v any) (int64, bool) {
 	switch n := v.(type) {
 	case json.Number:
@@ -190,7 +189,7 @@ func AsI64(v any) (int64, bool) {
 	return 0, false
 }
 
-// AsF64 is as_f64: any number.
+// AsF64 reads any number as a float64.
 func AsF64(v any) (float64, bool) {
 	switch n := v.(type) {
 	case json.Number:
@@ -208,10 +207,10 @@ func AsF64(v any) (float64, bool) {
 	return 0, false
 }
 
-// Str is get(key).and_then(as_str).
+// Str is the string at key.
 func Str(v any, key string) (string, bool) { return AsStr(Get(v, key)) }
 
-// StrOr is get(key).and_then(as_str).unwrap_or(def).
+// StrOr is the string at key, else def.
 func StrOr(v any, key, def string) string {
 	if s, ok := Str(v, key); ok {
 		return s
@@ -219,31 +218,31 @@ func StrOr(v any, key, def string) string {
 	return def
 }
 
-// Bool is get(key).and_then(as_bool).
+// Bool is the bool at key.
 func Bool(v any, key string) (bool, bool) { return AsBool(Get(v, key)) }
 
-// True is get(key).and_then(as_bool) == Some(true).
+// True reports that key holds true.
 func True(v any, key string) bool {
 	b, ok := Bool(v, key)
 	return ok && b
 }
 
-// U64 is get(key).and_then(as_u64).
+// U64 is the uint64 at key.
 func U64(v any, key string) (uint64, bool) { return AsU64(Get(v, key)) }
 
-// I64 is get(key).and_then(as_i64).
+// I64 is the int64 at key.
 func I64(v any, key string) (int64, bool) { return AsI64(Get(v, key)) }
 
-// F64 is get(key).and_then(as_f64).
+// F64 is the number at key as a float64.
 func F64(v any, key string) (float64, bool) { return AsF64(Get(v, key)) }
 
-// Arr is get(key).and_then(as_array) (nil when absent).
+// Arr is the array at key (nil when absent).
 func Arr(v any, key string) []any {
 	a, _ := AsArr(Get(v, key))
 	return a
 }
 
-// Obj is get(key).and_then(as_object) (nil when absent).
+// Obj is the object at key (nil when absent).
 func Obj(v any, key string) map[string]any {
 	m, _ := AsObj(Get(v, key))
 	return m
@@ -263,7 +262,7 @@ func First(v any, keys ...string) any {
 	return nil
 }
 
-// Clone deep-copies a tree (serde_json::Value::clone).
+// Clone deep-copies a tree.
 func Clone(v any) any {
 	switch t := v.(type) {
 	case map[string]any:

@@ -39,31 +39,32 @@ test('server plan installs next to the Rust jean-server by default', () => {
   const plan = server.buildInstallPlan({ env: {}, version: '1.2.3' })
 
   assert.equal(plan.installPath, '/usr/local/bin/jean-server-go')
-  assert.equal(plan.distDir, '/usr/local/share/jean-go/dist')
   assert.equal(plan.service, 'jean-go.service')
   assert.equal(plan.unitPath, '/etc/systemd/system/jean-go.service')
   assert.equal(plan.port, '3457')
 })
 
-test('server plan honors install path, dist dir and service overrides', () => {
+test('server plan honors install path and service overrides', () => {
   const plan = server.buildInstallPlan({
     env: {
       JEAN_SERVER_INSTALL_PATH: '/opt/jean/jean-server-go',
-      JEAN_SERVER_DIST_DIR: '/opt/jean/dist',
       JEAN_SERVER_SERVICE: 'jean-go-dev.service',
     },
     version: '1.2.3',
   })
 
   assert.equal(plan.installPath, '/opt/jean/jean-server-go')
-  assert.equal(plan.distDir, '/opt/jean/dist')
   assert.equal(plan.unitPath, '/etc/systemd/system/jean-go-dev.service')
 })
 
 test('server steps build without cgo, install atomically and restart the Go unit', () => {
   const plan = server.buildInstallPlan({ env: {}, version: '1.2.3' })
-  const steps = server.installSteps(plan, { unitExists: true })
+  const steps = server.installSteps(plan, {
+    currentUnit: server.renderSystemdUnit(plan),
+  })
 
+  // The binary embeds the frontend: build it first, install no dist/.
+  assert.deepEqual(commands(steps)[0], ['bun', 'run', 'build'])
   const build = steps.find(step => step.command === 'go')
   assert.deepEqual(build.env, { CGO_ENABLED: '0' })
   assert.deepEqual(build.args.slice(-3), [
@@ -74,7 +75,7 @@ test('server steps build without cgo, install atomically and restart the Go unit
   assert.ok(build.args.includes(LDFLAGS))
   assert.deepEqual(
     steps.filter(step => step.kind.startsWith('install-')).map(step => step.to),
-    ['/usr/local/share/jean-go/dist', '/usr/local/bin/jean-server-go']
+    ['/usr/local/bin/jean-server-go']
   )
   assert.deepEqual(commands(steps).at(-1), [
     'systemctl',
@@ -90,13 +91,32 @@ test('server steps build without cgo, install atomically and restart the Go unit
 
 test('server steps create and enable the unit only when it is missing', () => {
   const plan = server.buildInstallPlan({ env: {}, version: '1.2.3' })
-  const steps = server.installSteps(plan, { unitExists: false })
+  const steps = server.installSteps(plan, { currentUnit: null })
 
   const unit = steps.find(step => step.kind === 'write-file')
   assert.equal(unit.path, '/etc/systemd/system/jean-go.service')
   assert.deepEqual(commands(steps).slice(-3), [
     ['systemctl', 'daemon-reload'],
     ['systemctl', 'enable', 'jean-go.service'],
+    ['systemctl', 'restart', '--no-block', 'jean-go.service'],
+  ])
+})
+
+test('server steps rewrite a stale unit without re-enabling it', () => {
+  const plan = server.buildInstallPlan({ env: {}, version: '1.2.3' })
+  // Earlier installs served the frontend from a dist dir on disk.
+  const stale = server
+    .renderSystemdUnit(plan)
+    .replace(
+      'Environment=JEAN_SERVER_SERVICE',
+      'Environment=JEAN_DIST_DIR=/usr/local/share/jean-go/dist\nEnvironment=JEAN_SERVER_SERVICE'
+    )
+  const steps = server.installSteps(plan, { currentUnit: stale })
+
+  const unit = steps.find(step => step.kind === 'write-file')
+  assert.equal(unit.content, server.renderSystemdUnit(plan))
+  assert.deepEqual(commands(steps).slice(-2), [
+    ['systemctl', 'daemon-reload'],
     ['systemctl', 'restart', '--no-block', 'jean-go.service'],
   ])
 })
@@ -109,10 +129,8 @@ test('the Go unit never points at the Rust server, its env file or its unit', ()
   assert.match(unit, /^ExecStart=\/usr\/local\/bin\/jean-server-go$/m)
   assert.match(unit, /^EnvironmentFile=-\/etc\/jean-go\.env$/m)
   assert.match(unit, /^Environment=JEAN_PORT=3457$/m)
-  assert.match(
-    unit,
-    /^Environment=JEAN_DIST_DIR=\/usr\/local\/share\/jean-go\/dist$/m
-  )
+  // The binary serves its embedded frontend; a dist dir would go stale.
+  assert.doesNotMatch(unit, /JEAN_DIST_DIR/)
   // The server restarts JEAN_SERVER_SERVICE after a self-update.
   assert.match(unit, /^Environment=JEAN_SERVER_SERVICE=jean-go\.service$/m)
   assert.match(unit, /^Type=simple$/m)

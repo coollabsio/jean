@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 
 // Builds the Go jean-server from this checkout and installs it next to the
-// Rust jean-server: its own binary, frontend, data dir, port and systemd unit.
+// Rust jean-server: its own binary (frontend embedded), data dir, port and
+// systemd unit.
 
-import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -24,10 +25,8 @@ export function buildInstallPlan({ env = process.env, version }) {
   return {
     version,
     builtBinary: resolve(root, 'tmp/go-install/jean-server-go'),
-    builtDist: resolve(root, 'dist'),
     installPath:
       env.JEAN_SERVER_INSTALL_PATH ?? '/usr/local/bin/jean-server-go',
-    distDir: env.JEAN_SERVER_DIST_DIR ?? '/usr/local/share/jean-go/dist',
     service,
     unitPath: `/etc/systemd/system/${service}`,
     envFile: '/etc/jean-go.env',
@@ -50,7 +49,6 @@ Wants=network-online.target
 Type=simple
 User=root
 Environment=JEAN_PORT=${plan.port}
-Environment=JEAN_DIST_DIR=${plan.distDir}
 Environment=JEAN_SERVER_SERVICE=${plan.service}
 EnvironmentFile=-${plan.envFile}
 ExecStart=${plan.installPath}
@@ -63,7 +61,10 @@ WantedBy=multi-user.target
 `
 }
 
-export function installSteps(plan, { unitExists }) {
+// currentUnit is the installed unit file, or null. The installer owns the
+// unit: it rewrites one that differs (overrides go in the env file), and
+// enables only a unit it creates.
+export function installSteps(plan, { currentUnit }) {
   const steps = [
     { kind: 'run', command: 'bun', args: ['run', 'build'] },
     {
@@ -80,19 +81,21 @@ export function installSteps(plan, { unitExists }) {
       ],
       env: { CGO_ENABLED: '0' },
     },
-    { kind: 'install-dir', from: plan.builtDist, to: plan.distDir },
     { kind: 'install-file', from: plan.builtBinary, to: plan.installPath },
   ]
-  if (!unitExists) {
+  const unit = renderSystemdUnit(plan)
+  if (currentUnit !== unit) {
     steps.push(
-      {
-        kind: 'write-file',
-        path: plan.unitPath,
-        content: renderSystemdUnit(plan),
-      },
-      { kind: 'run', command: 'systemctl', args: ['daemon-reload'] },
-      { kind: 'run', command: 'systemctl', args: ['enable', plan.service] }
+      { kind: 'write-file', path: plan.unitPath, content: unit },
+      { kind: 'run', command: 'systemctl', args: ['daemon-reload'] }
     )
+  }
+  if (currentUnit === null) {
+    steps.push({
+      kind: 'run',
+      command: 'systemctl',
+      args: ['enable', plan.service],
+    })
   }
   steps.push({
     kind: 'run',
@@ -102,22 +105,18 @@ export function installSteps(plan, { unitExists }) {
   return steps
 }
 
-function unitIsLoaded(service) {
-  const result = spawnSync(
-    'systemctl',
-    ['show', '--property=LoadState', '--value', service],
-    { encoding: 'utf8' }
-  )
-  return result.status === 0 && result.stdout.trim() === 'loaded'
+function readUnit(path) {
+  return existsSync(path) ? readFileSync(path, 'utf8') : null
 }
 
 function usage() {
   console.log(`Usage: bun run install:local:server:go [-- --foreground] [-- --dry-run]
 
-Builds the frontend and the Go jean-server, installs them next to the Rust
-jean-server, and restarts jean-go.service. The first run creates and enables
-the unit (port 3457, data in ~/.local/share/com.jean.desktop.go). Port, host
-and token overrides go in /etc/jean-go.env.
+Builds the frontend and the Go jean-server, which embeds it, installs the
+binary next to the Rust jean-server, and restarts jean-go.service. The first
+run creates and enables the unit (port 3457, data in
+~/.local/share/com.jean.desktop.go); later runs rewrite the unit when it
+differs. Port, host and token overrides go in /etc/jean-go.env.
 
 Options:
   --foreground  Run in this terminal instead of detaching
@@ -125,7 +124,6 @@ Options:
 
 Environment:
   JEAN_SERVER_INSTALL_PATH  Binary to replace (default: /usr/local/bin/jean-server-go)
-  JEAN_SERVER_DIST_DIR      Frontend directory (default: /usr/local/share/jean-go/dist)
   JEAN_SERVER_SERVICE       systemd unit (default: jean-go.service)
 `)
 }
@@ -150,7 +148,7 @@ async function main(args) {
   }
 
   const plan = buildInstallPlan({ version: packageVersion() })
-  const steps = installSteps(plan, { unitExists: unitIsLoaded(plan.service) })
+  const steps = installSteps(plan, { currentUnit: readUnit(plan.unitPath) })
   runSteps(steps, options)
   if (!options.dryRun) {
     console.log(

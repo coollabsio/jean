@@ -11,7 +11,7 @@ import (
 )
 
 // resumeDisposition is the state of a thread's turn in a thread/resume or
-// thread/read snapshot. Rust: CodexResumeDisposition.
+// thread/read snapshot.
 type resumeDisposition int
 
 const (
@@ -22,7 +22,7 @@ const (
 )
 
 // selectRecoveryTurn is the preferred turn of the snapshot, else its last
-// turn, else nil. Rust: select_codex_recovery_turn.
+// turn, else nil.
 func selectRecoveryTurn(snapshot any, preferredTurnID string) any {
 	turns, ok := jv.AsArr(jv.Path(snapshot, "thread", "turns"))
 	if !ok {
@@ -42,8 +42,7 @@ func selectRecoveryTurn(snapshot any, preferredTurnID string) any {
 }
 
 // classifyResume decides from the snapshot whether the turn still runs.
-// The turn's own status wins over the thread status. Rust:
-// classify_codex_resume.
+// The turn's own status wins over the thread status.
 func classifyResume(snapshot any, preferredTurnID string, hadActiveTurn bool) resumeDisposition {
 	threadStatus, _ := jv.AsStr(jv.Path(snapshot, "thread", "status", "type"))
 	turnStatus := ""
@@ -66,8 +65,7 @@ func classifyResume(snapshot any, preferredTurnID string, hadActiveTurn bool) re
 	return dispositionIdle
 }
 
-// turnErrorMessage is error.message, or error when it is a string. Rust:
-// codex_turn_error_message.
+// turnErrorMessage is error.message, or error when it is a string.
 func turnErrorMessage(turn any) (string, bool) {
 	if !jv.Has(turn, "error") {
 		return "", false
@@ -97,8 +95,7 @@ func isConversationItem(normalized any) bool {
 
 // snapshotHistoryLines converts the recovery turn's items to run-log lines
 // (item.started + item.completed each), then turn.failed or, when asked and
-// the turn completed, the result marker. Rust:
-// codex_thread_snapshot_history_lines.
+// the turn completed, the result marker.
 func snapshotHistoryLines(snapshot any, preferredTurnID string, includeResultMarker bool) []string {
 	turn := selectRecoveryTurn(snapshot, preferredTurnID)
 	if turn == nil {
@@ -161,7 +158,6 @@ func textItemOf(line string) (textItemKey, string, bool) {
 // appendSnapshotToHistoryFile appends the snapshot's lines to the run log,
 // skipping lines already there and text items already written under
 // another id (snapshots use synthetic item-N ids, live lines real ones).
-// Rust: append_codex_thread_snapshot_to_history_file.
 func appendSnapshotToHistoryFile(outputFile string, snapshot any, preferredTurnID string, includeResultMarker bool) error {
 	lines := snapshotHistoryLines(snapshot, preferredTurnID, includeResultMarker)
 	if len(lines) == 0 {

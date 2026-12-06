@@ -22,7 +22,8 @@ const (
 
 var filenamePattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+(\.[a-zA-Z0-9]+)?$`)
 
-// validateFilename mirrors validate_filename in lib.rs.
+// validateFilename accepts 1-100 characters of letters, digits, '_' and '-',
+// with an optional alphanumeric extension.
 func validateFilename(filename string) error {
 	switch {
 	case filename == "":
@@ -44,9 +45,8 @@ func recoveryDir(rt *core.Runtime) (string, error) {
 	return dir, nil
 }
 
-// encodeValue re-encodes JSON the way serde_json writes a Value: object keys
-// sorted at every depth, numbers kept as written, no HTML escaping. pretty
-// uses serde_json::to_string_pretty's two-space indent.
+// encodeValue re-encodes JSON with object keys sorted at every depth, numbers
+// kept as written and no HTML escaping. pretty uses a two-space indent.
 func encodeValue(raw json.RawMessage, pretty bool) ([]byte, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
@@ -66,8 +66,8 @@ func encodeValue(raw json.RawMessage, pretty bool) ([]byte, error) {
 	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
 }
 
-// SaveEmergencyData writes data to <data dir>/recovery/<filename>.json.
-// Mirrors save_emergency_data.
+// SaveEmergencyData writes data to <data dir>/recovery/<filename>.json. It
+// backs the save_emergency_data command.
 func SaveEmergencyData(rt *core.Runtime, filename string, data json.RawMessage) error {
 	if err := validateFilename(filename); err != nil {
 		return err
@@ -94,8 +94,8 @@ func SaveEmergencyData(rt *core.Runtime, filename string, data json.RawMessage) 
 	return nil
 }
 
-// LoadEmergencyData reads <data dir>/recovery/<filename>.json. Mirrors
-// load_emergency_data.
+// LoadEmergencyData reads <data dir>/recovery/<filename>.json. It backs the
+// load_emergency_data command.
 func LoadEmergencyData(rt *core.Runtime, filename string) (json.RawMessage, error) {
 	if err := validateFilename(filename); err != nil {
 		return nil, err
@@ -119,8 +119,8 @@ func LoadEmergencyData(rt *core.Runtime, filename string) (json.RawMessage, erro
 }
 
 // CleanupOldRecoveryFiles removes recovery *.json files last modified more
-// than seven days ago and returns how many it removed. Mirrors
-// cleanup_old_recovery_files.
+// than seven days ago and returns how many it removed. It backs the
+// cleanup_old_recovery_files command.
 func CleanupOldRecoveryFiles(rt *core.Runtime) (uint32, error) {
 	dir, err := recoveryDir(rt)
 	if err != nil {
@@ -133,7 +133,7 @@ func CleanupOldRecoveryFiles(rt *core.Runtime) (uint32, error) {
 	cutoff := time.Now().Add(-recoveryMaxAge)
 	var removed uint32
 	for _, entry := range entries {
-		// Rust's Path::extension() sees no extension on a bare ".json".
+		// A file named just ".json" has no extension.
 		if name := entry.Name(); filepath.Ext(name) != ".json" || name == ".json" {
 			continue
 		}
@@ -143,7 +143,7 @@ func CleanupOldRecoveryFiles(rt *core.Runtime) (uint32, error) {
 			log.Printf("Failed to get file metadata: %v", err)
 			continue
 		}
-		// Rust's remove_file refuses directories; os.Remove would delete an empty one.
+		// Skip directories: os.Remove would delete an empty one.
 		if info.IsDir() || info.ModTime().Unix() >= cutoff.Unix() {
 			continue
 		}

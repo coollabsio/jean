@@ -30,7 +30,7 @@ func TestRunIDFromOutputFile(t *testing.T) {
 }
 
 func TestHostSocketPathIsShortUnderAppData(t *testing.T) {
-	// The ids of pi.rs pi_rpc_socket_path_lives_under_app_data_with_short_name.
+	// Real session and run ids under a macOS app-data path.
 	appData := "/Users/heyandras/Library/Application Support/com.jean.desktop"
 	got := HostSocketPath(appData, 'p', "b1c8040f-8e62-48b7-b915-36c2bac0e1de", "1489571e-fdd5-45ed-a1b9-bf0ba4943924")
 	if want := appData + "/r/pb1c8040f1489571e.sock"; got != want {
@@ -139,7 +139,7 @@ func TestWaitForHostSocket(t *testing.T) {
 }
 
 func TestExtractJSONObject(t *testing.T) {
-	// The cases of muse.rs extract_json_object tests and the shapes models reply with.
+	// The shapes models reply with.
 	ok := map[string]string{
 		"Sure:\n```json\n{\"slug\":\"x\"}\n```": `{"slug":"x"}`,
 		"  {\"a\":1}  ":                         `{"a":1}`,
@@ -167,7 +167,7 @@ func TestExtractJSONObject(t *testing.T) {
 }
 
 func TestSplitFastCodexModel(t *testing.T) {
-	// The cases of codex.rs split_fast_model tests.
+	// Fast-tier families, aliases, and dropped "-fast" suffixes.
 	cases := []struct {
 		in, model string
 		fast      bool

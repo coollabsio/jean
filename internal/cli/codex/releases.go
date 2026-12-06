@@ -289,7 +289,7 @@ func githubGet(ctx context.Context, rt *core.Runtime, rawURL string) (*http.Resp
 }
 
 // fetchReleases lists releases. parseErr is the prefix of a decode error,
-// which differs per Rust call site.
+// which differs per call site.
 func fetchReleases(ctx context.Context, rt *core.Runtime, rawURL, parseErr string) ([]githubRelease, error) {
 	resp, err := githubGet(ctx, rt, rawURL)
 	if err != nil {

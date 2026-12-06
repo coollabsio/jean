@@ -114,7 +114,7 @@ func TestClaudeSettingsHookIsInsertedBeforeResumeArgs(t *testing.T) {
 	if m := settings.Hooks["Notification"][0].Matcher; m != "permission_prompt|worker_permission_prompt" {
 		t.Errorf("matcher %q", m)
 	}
-	// serde_json writes keys sorted and does not escape '>'.
+	// Keys come out sorted and '>' is not escaped.
 	if !strings.HasPrefix(got[1], `{"hooks":{"Notification":[{"hooks":[{"command":"printf '%s\\n' \"$(tr -d '\\n')\" >> '/tmp/session.jsonl'","type":"command"}],"matcher":"permission_prompt|worker_permission_prompt"}],"SessionEnd":`) {
 		t.Errorf("settings JSON %s", got[1])
 	}

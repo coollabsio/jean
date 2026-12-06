@@ -16,12 +16,13 @@ import (
 
 // SSH profile tokens live outside browser localStorage: in the OS credential
 // store (Keychain, Secret Service, Credential Manager), with a user-only
-// secrets.json under the tunnel directory as the fallback. Rust kept Linux
-// tokens in that file only, so reads check the file after the OS store.
+// secrets.json under the tunnel directory as the fallback. Earlier Jean
+// versions kept Linux tokens in that file only, so reads check the file
+// after the OS store.
 // Tokens are never logged.
 
-// keychainService and account() match the Rust keyring entries, so macOS
-// finds the tokens the Rust app stored.
+// keychainService and account() match the keychain entries of earlier Jean
+// versions, so macOS finds the tokens they stored.
 const keychainService = "coollabs.jean"
 
 func account(profileID string) string { return "ssh-tunnel-" + profileID }
@@ -88,8 +89,8 @@ func (s *secretStore) get(profileID string) (string, bool, error) {
 	return s.fileGet(profileID)
 }
 
-// migrateLegacy moves a token the Rust app stored under the keyring crate's
-// Windows target name into the OS store. Elsewhere it finds nothing.
+// migrateLegacy moves a token that an earlier Jean version stored under the
+// old Windows target name into the OS store. Elsewhere it finds nothing.
 func (s *secretStore) migrateLegacy(profileID string) (string, bool) {
 	token, ok := legacyKeyringGet(profileID)
 	if !ok {
@@ -114,7 +115,7 @@ func (s *secretStore) delete(profileID string) error {
 
 func warnOSStore(message string, err error) {
 	// No credential store (Linux without a Secret Service) is the normal case
-	// for the file fallback, as it was for Rust on Linux.
+	// for the file fallback.
 	if !errors.Is(err, errors.ErrUnsupported) {
 		log.Printf("%s %v", message, err)
 	}

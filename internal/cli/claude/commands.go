@@ -29,7 +29,7 @@ var (
 
 const installProgressEvent = "claude-cli:install-progress"
 
-// CLIStatus mirrors ClaudeCliStatus.
+// CLIStatus is the install status of the Claude CLI.
 type CLIStatus struct {
 	Installed           bool    `json:"installed"`
 	Version             *string `json:"version"`
@@ -37,7 +37,7 @@ type CLIStatus struct {
 	SupportsAuthCommand bool    `json:"supports_auth_command"`
 }
 
-// ReleaseInfo mirrors ReleaseInfo.
+// ReleaseInfo is one Claude CLI release.
 type ReleaseInfo struct {
 	Version     string `json:"version"`
 	TagName     string `json:"tag_name"`
@@ -52,7 +52,7 @@ type InstallProgress struct {
 	Percent uint8  `json:"percent"`
 }
 
-// PathDetection mirrors ClaudePathDetection.
+// PathDetection describes a Claude CLI install found on PATH.
 type PathDetection struct {
 	Found          bool    `json:"found"`
 	Path           *string `json:"path"`
@@ -95,8 +95,8 @@ func init() {
 	})
 }
 
-// stringArg reads a string argument with dispatch.rs from_field /
-// from_field_opt errors. Optional arguments return nil when absent or null.
+// stringArg reads a string argument. A missing required argument is
+// "Missing field: key". Optional arguments return nil when absent or null.
 func stringArg(raw json.RawMessage, key string, required bool) (*string, error) {
 	var obj map[string]json.RawMessage
 	if len(raw) > 0 {
@@ -165,7 +165,8 @@ func resolvedBinaryInstalledInWSL(distro, tool string) bool {
 	return platform.CheckWSLTool(distro, tool)
 }
 
-// CheckInstalled mirrors check_claude_cli_installed.
+// CheckInstalled reports whether the resolved Claude binary exists, and its
+// version.
 func CheckInstalled(_ context.Context, rt *core.Runtime) (CLIStatus, error) {
 	binary := ResolveBinary(rt)
 
@@ -194,8 +195,7 @@ func CheckInstalled(_ context.Context, rt *core.Runtime) (CLIStatus, error) {
 	return CLIStatus{Installed: true, Version: version, Path: &binary, SupportsAuthCommand: supportsAuthCommand(version)}, nil
 }
 
-// DetectInPath mirrors detect_claude_in_path: a PATH install other than the
-// Jean-managed binary.
+// DetectInPath finds a PATH install other than the Jean-managed binary.
 func DetectInPath(rt *core.Runtime) PathDetection {
 	managedWSL := ""
 	if wsl := platform.GetWSLConfig(); wsl.Enabled {
@@ -267,7 +267,7 @@ func selectReleases(info npmPackageInfo) ([]ReleaseInfo, error) {
 	return releases, nil
 }
 
-// statusText formats a status like Rust's http::StatusCode Display.
+// statusText formats a status as "<code> <reason>", e.g. "404 Not Found".
 func statusText(code int) string {
 	text := http.StatusText(code)
 	if text == "" {
@@ -284,7 +284,7 @@ func httpGet(ctx context.Context, url string) (*http.Response, error) {
 	return http.DefaultClient.Do(req)
 }
 
-// AvailableVersions mirrors get_available_cli_versions (npm registry).
+// AvailableVersions lists Claude CLI releases from the npm registry.
 func AvailableVersions(ctx context.Context) ([]ReleaseInfo, error) {
 	resp, err := httpGet(ctx, npmRegistry)
 	if err != nil {
@@ -333,8 +333,8 @@ func fetchManifest(ctx context.Context, version string) (manifest, error) {
 	return m, nil
 }
 
-// VersionExists mirrors check_claude_cli_version_exists: whether the bucket
-// has a manifest for version. A 404 is false, other failures are errors.
+// VersionExists reports whether the bucket has a manifest for version. A 404
+// is false, other failures are errors.
 func VersionExists(ctx context.Context, version string) (bool, error) {
 	version = strings.TrimLeft(strings.TrimSpace(version), "v")
 	if version == "" {
@@ -394,9 +394,9 @@ func refuseWhileRunning(action string) error {
 	return fmt.Errorf("Cannot %s Claude CLI while %d Claude %s running. Please stop all active sessions first.", action, count, verb)
 }
 
-// Install mirrors install_claude_cli: download the binary for this platform
-// (or the WSL distro's) from Anthropic's bucket, verify its SHA-256 against
-// the release manifest, and install it as <app data>/claude-cli/claude.
+// Install downloads the binary for this platform (or the WSL distro's) from
+// Anthropic's bucket, verifies its SHA-256 against the release manifest, and
+// installs it as <app data>/claude-cli/claude.
 // A nil version installs the bucket's "latest".
 func Install(ctx context.Context, rt *core.Runtime, version *string) error {
 	if err := refuseWhileRunning("install"); err != nil {
@@ -515,15 +515,14 @@ func Install(ctx context.Context, rt *core.Runtime, version *string) error {
 }
 
 // ExposeManagedCLI links the Jean-managed binary into the user's PATH when
-// no other install exists (Rust expose_managed_cli("claude", ...)).
+// no other install exists.
 func ExposeManagedCLI(binaryPath string) {
 	if _, err := platform.EnsureManagedCLILink("claude", binaryPath); err != nil {
 		log.Printf("Failed to expose Jean-managed claude CLI: %v", err)
 	}
 }
 
-// Uninstall mirrors uninstall_claude_cli: delete the Jean-managed CLI
-// directory. Missing is not an error.
+// Uninstall deletes the Jean-managed CLI directory. Missing is not an error.
 func Uninstall(rt *core.Runtime) error {
 	if err := refuseWhileRunning("uninstall"); err != nil {
 		return err

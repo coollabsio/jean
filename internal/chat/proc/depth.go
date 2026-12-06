@@ -7,8 +7,7 @@ import (
 	"strings"
 )
 
-// MCPDepthEnv carries the Jean MCP recursion depth to spawned agents
-// (Rust JEAN_MCP_DEPTH_ENV).
+// MCPDepthEnv carries the Jean MCP recursion depth to spawned agents.
 const MCPDepthEnv = "JEAN_MCP_DEPTH"
 
 // ChildDepthEnv returns the env pair to set on a spawned child process so it

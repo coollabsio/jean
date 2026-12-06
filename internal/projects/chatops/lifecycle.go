@@ -19,8 +19,7 @@ import (
 )
 
 // Worktree and project removal: delete_worktree, remove_project, the
-// merged-PR cleanup hook and cleanup_unused_pr_remotes
-// (jean-core/src/projects/commands.rs).
+// merged-PR cleanup hook and cleanup_unused_pr_remotes.
 
 func init() {
 	core.CommandRequired("delete_worktree", []string{"worktree_id"}, lcDeleteWorktreeCmd)
@@ -140,8 +139,8 @@ func lcRemoveCheckout(rt *core.Runtime, worktree projects.Worktree, projectPath,
 	}
 
 	lcDeleteSessionFiles(rt, worktree.ID, sessionIDs)
-	// Rust deletes the pre-index sessions/<id>.json here; the index file is
-	// what holds the sessions now, so drop both.
+	// Also drop the pre-index sessions/<id>.json; the index file holds the
+	// sessions now.
 	if dir, err := store.SessionsDir(rt); err == nil {
 		lcRemoveFile(filepath.Join(dir, store.SanitizeFilename(worktree.ID)+".json"), "sessions file")
 	}
@@ -346,7 +345,7 @@ func lcMergedPRCleanup(data *projects.ProjectsData, worktreeID string, prNumber 
 	return lcMergedDelete
 }
 
-// lcCleanupWorktreeForMergedPR is cleanup_worktree_for_merged_pr, run by the
+// lcCleanupWorktreeForMergedPR cleans up after a merged PR. It is run by the
 // PR status poller after a merge when auto_delete_worktree_on_pr_merged is on.
 func lcCleanupWorktreeForMergedPR(rt *core.Runtime, worktreeID string, prNumber uint32) error {
 	prefs, err := preferences.Load(rt)
@@ -363,8 +362,7 @@ func lcCleanupWorktreeForMergedPR(rt *core.Runtime, worktreeID string, prNumber 
 		return lcDeleteWorktree(rt, worktreeID, false)
 	case lcMergedClearPR:
 		log.Printf("PR #%d merged: unlinking it from base session %s", prNumber, worktreeID)
-		// The clear_worktree_pr arm emits the "projects" invalidation Rust
-		// sends after it.
+		// Dispatching clear_worktree_pr also emits the "projects" invalidation.
 		args, _ := json.Marshal(map[string]string{"worktreeId": worktreeID})
 		_, err := core.Dispatch(context.Background(), rt, "clear_worktree_pr", args)
 		return err

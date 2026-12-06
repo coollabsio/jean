@@ -7,14 +7,14 @@ import (
 	"os/exec"
 )
 
-// cmdOutput mirrors std::process::Output: a non-zero exit is not an error.
+// cmdOutput is a finished process's output: a non-zero exit is not an error.
 type cmdOutput struct {
 	Stdout, Stderr []byte
 	Success        bool
 }
 
-// runOutput runs cmd like Rust's Command::output(). The error is set only
-// when the process could not be started or waited for.
+// runOutput runs cmd and captures its output. The error is set only when the
+// process could not be started or waited for.
 func runOutput(cmd *exec.Cmd) (cmdOutput, error) {
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -41,8 +41,8 @@ func decodeJSON(data []byte) (any, error) {
 	return v, nil
 }
 
-// compactJSON serializes v like serde_json::to_string on a Value: compact,
-// object keys sorted, no HTML escaping.
+// compactJSON serializes v compactly, with object keys sorted and no HTML
+// escaping.
 func compactJSON(v any) json.RawMessage {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -63,8 +63,7 @@ func lookup(v any, key string) (any, bool) {
 	return val, ok
 }
 
-// firstPresent mirrors `get(a).or_else(|| get(b))`: the first key that is
-// present wins, whatever its type.
+// firstPresent returns the first key that is present, whatever its type.
 func firstPresent(v any, keys ...string) (any, bool) {
 	for _, key := range keys {
 		if val, ok := lookup(v, key); ok {

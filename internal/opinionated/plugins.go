@@ -88,8 +88,8 @@ func removeClaudePluginRegistration(home, pluginID string, removed *[]string) er
 }
 
 // removeJSONObjectKeys deletes keys from the object at field in a JSON file
-// and, when one was present, rewrites it the way serde_json does here:
-// pretty-printed with two spaces, keys sorted, trailing newline.
+// and, when one was present, rewrites it pretty-printed with two spaces,
+// keys sorted, and a trailing newline.
 func removeJSONObjectKeys(path, field string, keys []string, removed *[]string) error {
 	if !platform.Exists(path) {
 		return nil

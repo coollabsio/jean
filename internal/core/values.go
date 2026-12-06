@@ -5,7 +5,7 @@ import "time"
 // Ptr returns a pointer to a copy of v.
 func Ptr[T any](v T) *T { return &v }
 
-// OptionalString is nil for "" and &s otherwise (Rust Option<String>).
+// OptionalString is nil for "" and &s otherwise.
 func OptionalString(s string) *string {
 	if s == "" {
 		return nil

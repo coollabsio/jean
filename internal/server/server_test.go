@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/coder/websocket"
@@ -22,13 +23,21 @@ func init() {
 	})
 }
 
+var testFrontend = fstest.MapFS{
+	"index.html":      {Data: []byte("<html>")},
+	"assets/app-1.js": {Data: []byte("js")},
+	"logo.png":        {Data: []byte("png")},
+	"docs/index.html": {Data: []byte("docs")},
+	"jean-build.json": {Data: []byte(`{"webBuildId":"w1","appVersion":"1.0.0"}`)},
+}
+
 func startTestServer(t *testing.T) *Server {
 	t.Helper()
 	rt, err := core.NewRuntime(t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := Start(rt, Config{Host: "127.0.0.1", Port: 0, Token: "secret", TokenRequired: true, DistDir: t.TempDir()})
+	srv, err := Start(rt, Config{Host: "127.0.0.1", Port: 0, Token: "secret", TokenRequired: true, Frontend: testFrontend})
 	if err != nil {
 		t.Fatal(err)
 	}

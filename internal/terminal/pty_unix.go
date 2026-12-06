@@ -40,14 +40,13 @@ func (p *unixPTY) Resize(cols, rows uint16) error {
 	return pty.Setsize(p.master, &pty.Winsize{Cols: cols, Rows: rows})
 }
 
-// Kill is portable_pty's Child::kill: SIGHUP, then SIGKILL.
+// Kill sends SIGHUP, then SIGKILL.
 func (p *unixPTY) Kill() {
 	_ = p.cmd.Process.Signal(syscall.SIGHUP)
 	_ = p.cmd.Process.Kill()
 }
 
-// Wait mirrors portable_pty's ExitStatus: a signal death reports code 1 and
-// the strsignal name ("Interrupt" on Linux, "Interrupt: 2" on macOS).
+// Wait reports a signal death as code 1 and the strsignal name ("Interrupt" on Linux, "Interrupt: 2" on macOS).
 func (p *unixPTY) Wait() exitStatus {
 	err := p.cmd.Wait()
 	state := p.cmd.ProcessState
@@ -66,8 +65,7 @@ func (p *unixPTY) Wait() exitStatus {
 	return exitStatus{code: &code}
 }
 
-// SignalForeground signals the PTY's foreground process group (issue #635),
-// like signal_foreground_process_group in pty.rs.
+// SignalForeground signals the PTY's foreground process group (issue #635).
 func (p *unixPTY) SignalForeground(sig controlSignal) {
 	signo := unix.SIGINT
 	if sig == suspendSignal {

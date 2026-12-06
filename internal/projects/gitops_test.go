@@ -254,7 +254,7 @@ func TestFetchAndMergeBase(t *testing.T) {
 }
 
 func TestSelectTargetBranch(t *testing.T) {
-	// Ported from the Rust select_target_branch tests.
+	// The linked PR base wins, then the worktree base, then the project default.
 	if got := gopSelectTargetBranch("v4.x", "develop", "next"); got != "v4.x" {
 		t.Error(got)
 	}

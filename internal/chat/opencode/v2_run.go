@@ -19,7 +19,7 @@ import (
 
 // OpenCode 2.x chat turns. 2.x replaced the 1.x HTTP API: prompts go to a
 // session inbox and return at once, and the turn ends with a
-// session.execution.* event on /api/event. Rust: opencode_v2/mod.rs.
+// session.execution.* event on /api/event.
 
 const (
 	v2InstructionsKey = "jean"
@@ -135,7 +135,6 @@ func v2PrepareSession(client *v2Client, req turnRequest) (string, error) {
 }
 
 // runTurnV2 runs one chat turn on a 2.x server. ctx is the cancel flag.
-// Rust: opencode_v2::execute_turn.
 func runTurnV2(ctx context.Context, rt *core.Runtime, server opencodeserver.Server, req turnRequest) (response, error) {
 	client := newV2Client(server, 60*time.Second)
 	opencodeSessionID, err := v2PrepareSession(client, req)
@@ -225,7 +224,6 @@ func v2RecordTurn(rt *core.Runtime, req turnRequest, opencodeSessionID, promptID
 // closed: it shows requests that wait for the user, streams the rest of the
 // turn, then rebuilds the whole reply from the session history. It does not
 // emit chat:done or chat:error: the caller does, after it saved the reply.
-// Rust: opencode_v2::resume_turn.
 func resumeTurnV2(ctx context.Context, rt *core.Runtime, server opencodeserver.Server, req turnRequest, turn model.OpenCodeTurnRef) (response, error) {
 	client := newV2Client(server, 60*time.Second)
 	opencodeSessionID := turn.SessionID
@@ -534,8 +532,7 @@ func v2CancelForm(client *v2Client, sessionID, formID string) {
 // oneShotV2 runs one prompt in a temporary read-only (plan) session, for
 // magic prompts and naming, and returns the reply text. 2.x has no
 // structured output, so a JSON schema becomes a strict-JSON instruction in
-// the prompt; callers extract the JSON from the text. Rust:
-// opencode_v2::run_one_shot.
+// the prompt; callers extract the JSON from the text.
 func oneShotV2(ctx context.Context, server opencodeserver.Server, prompt, modelName, schema, dir, effort string) (string, error) {
 	client := newV2Client(server, 60*time.Second)
 	body := map[string]any{
@@ -605,8 +602,7 @@ func replyPermissionV2(server opencodeserver.Server, opencodeSessionID, requestI
 	return newV2Client(server, 30*time.Second).replyPermission(opencodeSessionID, requestID, reply, message)
 }
 
-// interruptV2 stops the session's execution. The 2.x half of Rust
-// registry::abort_opencode_session.
+// interruptV2 stops the session's execution (2.x).
 func interruptV2(server opencodeserver.Server, opencodeSessionID string) error {
 	return newV2Client(server, 5*time.Second).interrupt(opencodeSessionID)
 }

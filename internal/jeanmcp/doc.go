@@ -1,2 +1,3 @@
-// Package jeanmcp ports jean-core/src/jean_mcp_config.rs (config install) and, later, jean_mcp_core/socket/stdio.
+// Package jeanmcp installs Jean's own MCP server into the config files of
+// third-party coding CLIs.
 package jeanmcp

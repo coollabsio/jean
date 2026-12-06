@@ -15,9 +15,9 @@ import (
 	"github.com/coollabsio/jean/internal/opencodeserver"
 )
 
-// HTTP client for the OpenCode 2.x API (/api/*). Rust: opencode_v2/client.rs.
+// HTTP client for the OpenCode 2.x API (/api/*).
 
-// v2Transport skips proxies, like reqwest's no_proxy(): the server is local.
+// v2Transport skips proxies: the server is local.
 var v2Transport = func() *http.Transport {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	t.Proxy = nil
@@ -34,7 +34,7 @@ func newV2Client(server opencodeserver.Server, timeout time.Duration) *v2Client 
 }
 
 // v2Path joins literal path pieces and ids, which alternate starting with a
-// literal; each id is path-escaped (Rust interpolates ids raw).
+// literal; each id is path-escaped.
 func v2Path(segments ...string) string {
 	var sb strings.Builder
 	for i, s := range segments {
@@ -79,7 +79,7 @@ func truncateChars(s string, n int) string {
 	return s
 }
 
-// compactJSON is serde_json's Display of a value.
+// compactJSON is the compact JSON text of a value (sorted keys).
 func compactJSON(v any) string { return string(toValue(v)) }
 
 func (c *v2Client) newRequest(method, path string, body any) (*http.Request, error) {

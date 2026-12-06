@@ -17,8 +17,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// Prompts sent for a queued message with attachments and no text. Rust:
-// commands::IMAGE_ONLY_DEFAULT_PROMPT / TEXT_ONLY_DEFAULT_PROMPT.
+// Prompts sent for a queued message with attachments and no text.
 const (
 	imageOnlyDefaultPrompt = "Please check this image and tell me what is wrong."
 	textOnlyDefaultPrompt  = "Please check the attached text as reference."
@@ -28,7 +27,7 @@ const (
 // writes steered_user_message to the run log so the transcript keeps the
 // text between the surrounding tool calls, and emits chat:steered. A queued
 // message sends its attachments as structured input; req.Text is the
-// display text. Rust: steer_codex_turn / steer_input_into_codex_turn.
+// display text.
 func steerTurn(_ context.Context, rt *core.Runtime, req backend.SteerRequest) error {
 	var input []any
 	if len(req.Queued) > 0 && string(req.Queued) != "null" {
@@ -90,13 +89,13 @@ func textInput(text string) map[string]any {
 	return map[string]any{"type": "text", "text": text, "text_elements": []any{}}
 }
 
-// lastPathSegment is Rust's path.rsplit('/').next().
+// lastPathSegment is the part of path after its last '/', or all of path.
 func lastPathSegment(path string) string {
 	return path[strings.LastIndex(path, "/")+1:]
 }
 
 // queuedFilePath is the attached file's path, under its source root when
-// it came from another worktree. Rust: commands::queued_file_path.
+// it came from another worktree.
 func queuedFilePath(file any) (string, error) {
 	relative, ok := jv.Str(file, "relativePath")
 	if !ok {
@@ -123,7 +122,7 @@ func queuedMessageBasePrompt(queued any) string {
 
 // steerInputFromQueuedMessage turns a queued message into turn/steer input
 // items: its text, then file mentions, skills, local images and text-file
-// mentions. Rust: codex_steer_input_from_queued_message.
+// mentions.
 func steerInputFromQueuedMessage(queued any) ([]any, error) {
 	var input []any
 	if message := queuedMessageBasePrompt(queued); strings.TrimSpace(message) != "" {
@@ -182,8 +181,7 @@ func steerInputFromQueuedMessage(queued any) ([]any, error) {
 }
 
 // codexSkillsList asks the app-server which skills are enabled for cwd,
-// plugin skills included (projects.CodexSkillsList). Rust:
-// list_codex_skills_from_app_server.
+// plugin skills included (projects.CodexSkillsList).
 func codexSkillsList(rt *core.Runtime, cwd string) (json.RawMessage, error) {
 	if err := server.EnsureRunning(rt); err != nil {
 		return nil, err

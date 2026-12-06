@@ -16,8 +16,8 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// System prompt assembly: what Rust built inside each send_chat_message arm
-// (and build_claude_args for Claude) becomes TurnRequest.SystemPrompt.
+// System prompt assembly: each backend's system prompt becomes
+// TurnRequest.SystemPrompt.
 
 // promptRequest is what the per-backend assembly needs from a send.
 type promptRequest struct {
@@ -95,7 +95,7 @@ func standardPromptParts(rt *core.Runtime, req promptRequest) []string {
 func claudeSystemPrompt(rt *core.Runtime, req promptRequest) string {
 	var parts []string
 	appendLanguage(&parts, req.AILanguage)
-	// Rust reads preferences.json directly: no file, no global prompt.
+	// Read preferences.json directly: no file, no global prompt.
 	global := ""
 	if prefs := readPreferencesFile(rt); prefs != nil {
 		global = applyAgentBrowserPreference(serverOrEffectiveGlobalPrompt(rt, req.WorktreeID, prefs), prefs)
@@ -123,9 +123,9 @@ func claudeSystemPrompt(rt *core.Runtime, req promptRequest) string {
 	return content + inlineContexts(paths)
 }
 
-// codexSystemPrompt is the Codex developer instructions. Rust writes them to
-// combined-contexts/{session}-codex-combined.md and sends that file's text;
-// the file is written here too, for the same files on disk.
+// codexSystemPrompt is the Codex developer instructions. It also writes them
+// to combined-contexts/{session}-codex-combined.md, as earlier Jean versions
+// did, so the files on disk stay the same.
 func codexSystemPrompt(rt *core.Runtime, req promptRequest) string {
 	var parts []string
 	appendLanguage(&parts, req.AILanguage)
@@ -241,7 +241,7 @@ func appendLanguage(parts *[]string, language string) {
 }
 
 // subagentPolicyText is the fan-out prompt when parallel prompting is on,
-// otherwise the explicit stop. Rust: subagent_policy_text.
+// otherwise the explicit stop.
 func subagentPolicyText(parallelPrompt *string) string {
 	if parallelPrompt != nil {
 		if prompt := strings.TrimSpace(*parallelPrompt); prompt != "" {
@@ -313,7 +313,7 @@ func appendProjectPrompts(rt *core.Runtime, parts *[]string, worktreeID string, 
 }
 
 // appendEmbeddedCLIPaths names the Jean-managed Claude and Codex binaries, so
-// the agent never runs a bare `claude` or `codex`. Rust: push_embedded_cli_paths.
+// the agent never runs a bare `claude` or `codex`.
 func appendEmbeddedCLIPaths(rt *core.Runtime, parts *[]string) {
 	var lines []string
 	for _, cli := range []struct{ name, path string }{
@@ -333,7 +333,6 @@ func appendEmbeddedCLIPaths(rt *core.Runtime, parts *[]string) {
 
 // effectiveGlobalSystemPrompt: an unset or empty stored prompt uses the
 // built-in one. preferences.Read already dropped legacy built-in prompts.
-// Rust: effective_global_system_prompt.
 func effectiveGlobalSystemPrompt(stored *string) string {
 	if stored != nil {
 		if prompt := strings.TrimSpace(*stored); prompt != "" {
@@ -363,13 +362,13 @@ func sessionGlobalSystemPrompt(rt *core.Runtime, worktreeID string, prefs *prefe
 
 // applyAgentBrowserPreference adds the screenshot rule when Agent Browser is
 // on, and otherwise drops every line that mentions it, so agents are not told
-// to use a tool that is not there. Rust: apply_agent_browser_preference.
+// to use a tool that is not there.
 func applyAgentBrowserPreference(prompt string, prefs *preferences.AppPreferences) string {
 	if prefs != nil && prefs.AgentBrowserEnabled {
 		return prompt + "\n" + agentBrowserScreenshotRule
 	}
 	var kept []string
-	for _, line := range rustLines(prompt) {
+	for _, line := range splitLines(prompt) {
 		lower := strings.ToLower(line)
 		if !strings.Contains(lower, "agent browser") && !strings.Contains(lower, "agent-browser") {
 			kept = append(kept, line)
@@ -378,9 +377,9 @@ func applyAgentBrowserPreference(prompt string, prefs *preferences.AppPreference
 	return strings.Join(kept, "\n")
 }
 
-// rustLines is str::lines: split on \n, drop a trailing \r, no final empty
+// splitLines splits on \n, drops a trailing \r, and keeps no final empty
 // line.
-func rustLines(s string) []string {
+func splitLines(s string) []string {
 	if s == "" {
 		return nil
 	}
@@ -405,8 +404,7 @@ func resolveStoredParallelExecutionPrompt(stored *string) *string {
 }
 
 // upgradeLegacyParallelExecutionPrompt replaces the built-in prompt from
-// before the sub-agent section was added with the current default. Rust:
-// upgrade_legacy_parallel_execution_prompt.
+// before the sub-agent section was added with the current default.
 func upgradeLegacyParallelExecutionPrompt(prompt *string) *string {
 	if prompt == nil {
 		return nil
@@ -423,7 +421,7 @@ func upgradeLegacyParallelExecutionPrompt(prompt *string) *string {
 // --- execution modes ---
 
 // claudeExecutionModeInstruction: build-like modes and yolo tell Claude to
-// implement now; plan gets none. Rust: claude.rs execution_mode_instruction.
+// implement now; plan gets none.
 func claudeExecutionModeInstruction(mode string) string {
 	switch orBuild(mode) {
 	case "build", "auto", "supervised":
@@ -494,8 +492,8 @@ func readPreferences(rt *core.Runtime) *preferences.AppPreferences {
 	return &prefs
 }
 
-// readPreferencesFile is the raw preferences.json read some Rust paths do:
-// nil when there is no file or it cannot be read.
+// readPreferencesFile reads preferences.json raw: nil when there is no file
+// or it cannot be read.
 func readPreferencesFile(rt *core.Runtime) *preferences.AppPreferences {
 	if !platform.Exists(filepath.Join(rt.DataDir, "preferences.json")) {
 		return nil

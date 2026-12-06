@@ -20,18 +20,19 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Port of jean-core/src/codex_cli/mcp.rs: MCP servers from Codex's
-// config.toml ([mcp_servers.<name>]) and from `codex app-server`.
+// Codex MCP servers come from config.toml ([mcp_servers.<name>]) and from
+// `codex app-server`.
 
 // appServerListTimeout bounds each app-server answer. The list waits for
 // every MCP server to start.
 const appServerListTimeout = 60 * time.Second
 
-// crateVersion is the clientInfo version Rust sent (CARGO_PKG_VERSION).
+// crateVersion is the clientInfo version Jean sends to `codex app-server`,
+// the same value earlier Jean versions sent.
 const crateVersion = "1.0.20"
 
-// mcpServerEntry is one [mcp_servers.<name>] table. Every field Rust declares
-// is here, so a wrongly typed value fails the parse as it does in Rust.
+// mcpServerEntry is one [mcp_servers.<name>] table. Every known field is
+// declared, so a wrongly typed value fails the parse.
 type mcpServerEntry struct {
 	Command           *string            `toml:"command"`
 	Args              *[]string          `toml:"args"`
@@ -74,7 +75,7 @@ func (e mcpServerEntry) configJSON() json.RawMessage {
 }
 
 // collectFromTOML adds the servers of one config.toml whose names are not
-// seen yet. Names are added in sorted order (Rust iterated a HashMap).
+// seen yet. Names are added in sorted order.
 func collectFromTOML(path, scope string, servers []mcp.ServerInfo, seen map[string]bool) []mcp.ServerInfo {
 	data, err := os.ReadFile(path)
 	if err != nil {

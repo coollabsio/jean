@@ -1,2 +1,3 @@
-// Package coderabbit is part of the Go port of Jean. See docs/go-rewrite/PLAN.md.
+// Package coderabbit manages the CodeRabbit CLI: install, auth, and binary
+// resolution. See docs/developer/architecture-guide.md (Go Backend).
 package coderabbit

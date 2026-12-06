@@ -14,7 +14,7 @@ import (
 // mygoShell shows each tab's page in a frameless child window kept over the
 // tab's placeholder. MyGo places web views (Window.NewWebView) only in
 // windows of native UI, not over a page such as Jean's main window, so a
-// child window is the closest it has to Tauri's child webviews. It follows
+// child window is the closest it has to an embedded web view. It follows
 // the main window as it moves; under Wayland, whose compositor places
 // windows itself, it cannot.
 type mygoShell struct{}
@@ -116,8 +116,7 @@ func (p *mygoPage) setBounds(b Bounds) {
 	p.place()
 }
 
-// setVisible shows the page without taking the keyboard from Jean, as
-// Tauri's webview.show() did.
+// setVisible shows the page without taking the keyboard from Jean.
 func (p *mygoPage) setVisible(visible bool) {
 	if visible {
 		p.win.ShowInactive()

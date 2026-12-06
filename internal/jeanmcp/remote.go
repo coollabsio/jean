@@ -70,8 +70,8 @@ func AddRemoteMCPServer(rt *core.Runtime, request RemoteRequest) ([]RemoteResult
 	return results, nil
 }
 
-// parseRemoteURL validates the endpoint like the Rust reqwest::Url checks and
-// returns it normalized (lowercase scheme and host, "/" for an empty path)
+// parseRemoteURL accepts only an http or https URL with a host, without
+// credentials or a fragment, and returns it normalized (lowercase scheme and host, "/" for an empty path)
 // with its host.
 func parseRemoteURL(raw string) (string, string, error) {
 	trimmed := strings.TrimSpace(raw)

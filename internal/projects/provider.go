@@ -14,7 +14,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Git hosting provider resolution, from jean-core/src/projects/provider.rs.
+// Git hosting provider resolution.
 // Precedence: jean.json `provider.git` → origin remote host (github/gitlab in
 // the name) → origin host configured in glab → GitHub.
 
@@ -30,8 +30,7 @@ func (p GitProvider) DefaultHost() string {
 	return "github.com"
 }
 
-// pvAfterLast is the part of s after the last sep (all of s without one),
-// Rust's `s.rsplit(sep).next()`.
+// pvAfterLast is the part of s after the last sep (all of s without one).
 func pvAfterLast(s, sep string) string {
 	if i := strings.LastIndex(s, sep); i >= 0 {
 		return s[i+len(sep):]
@@ -39,7 +38,7 @@ func pvAfterLast(s, sep string) string {
 	return s
 }
 
-// pvAfterScheme is Rust's `url.split("://").nth(1)`.
+// pvAfterScheme is the part of url after the first "://", up to any next one.
 func pvAfterScheme(url string) string { return strings.Split(url, "://")[1] }
 
 // ExtractHost returns the host of a git remote URL: https://, http://, git://,
@@ -144,7 +143,7 @@ func pvContainsFold(hosts []string, host string) bool {
 }
 
 // pvReadProviderConfig is the provider block of <repo>/jean.json, or nil when
-// the file is missing or invalid (read_jean_config).
+// the file is missing or invalid.
 func pvReadProviderConfig(repoPath string) *ProviderConfig {
 	content, err := os.ReadFile(filepath.Join(repoPath, "jean.json"))
 	if err != nil {
@@ -161,8 +160,8 @@ func pvReadProviderConfig(repoPath string) *ProviderConfig {
 	return cfg.Provider
 }
 
-// pvOriginRemoteURL is the raw origin URL, or "" when there is none. Like
-// Rust get_origin_remote_url it runs git through WSL in WSL mode.
+// pvOriginRemoteURL is the raw origin URL, or "" when there is none. It runs
+// git through WSL in WSL mode.
 func pvOriginRemoteURL(repoPath string) string {
 	out, err := platform.WSLAwareCommand("git", repoPath, "remote", "get-url", "origin").Output()
 	if err != nil {
@@ -208,7 +207,7 @@ func pvGlabConfiguredHosts() []string {
 	return hosts
 }
 
-// pvConfigDir is dirs::config_dir().
+// pvConfigDir is the user config dir, or "" when unknown.
 func pvConfigDir() string {
 	dir, err := os.UserConfigDir()
 	if err != nil {
@@ -217,7 +216,9 @@ func pvConfigDir() string {
 	return dir
 }
 
-// pvDataLocalDir is dirs::data_local_dir().
+// pvDataLocalDir is the user's local data dir: LOCALAPPDATA on Windows,
+// ~/Library/Application Support on macOS, else XDG_DATA_HOME or
+// ~/.local/share.
 func pvDataLocalDir(home string) string {
 	switch runtime.GOOS {
 	case "windows":

@@ -513,7 +513,7 @@ func (s *Supervisor) prepare(spec TunnelSpec) (prepared, error) {
 	if err := s.ensurePinned(spec.Host, spec.SSHPort, fingerprint); err != nil {
 		return prepared{}, err
 	}
-	// Advisory only, as in Rust: the tunnel connects to spec.Host.
+	// Advisory only: the tunnel connects to spec.Host.
 	if canonicalHost, canonicalPort := resolveEndpoint(spec.User, spec.Host, spec.SSHPort); canonicalHost != spec.Host || canonicalPort != spec.SSHPort {
 		_ = s.ensurePinned(canonicalHost, canonicalPort, fingerprint)
 	}

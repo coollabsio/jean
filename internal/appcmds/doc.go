@@ -1,5 +1,5 @@
-// Package appcmds ports the top-level commands of jean-core/src/lib.rs that
-// are not preferences or UI state (CLI profiles, emergency recovery data,
-// WSL helpers, app data dir, greet), plus prerequisites.rs, qwencloud.rs and
-// version.rs. See docs/go-rewrite/PLAN.md.
+// Package appcmds holds the top-level app commands that are not preferences
+// or UI state: CLI profiles, emergency recovery data, WSL helpers, app data
+// dir, greet, system prerequisites, QwenCloud model discovery and the app
+// version. See docs/developer/architecture-guide.md (Go Backend).
 package appcmds

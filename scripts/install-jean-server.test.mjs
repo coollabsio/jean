@@ -46,12 +46,10 @@ test('install-jean-server.sh script covers download, verify, systemd, env file',
   assert.match(source, /--uninstall/)
 })
 
-test('install-jean-server.sh installs the dist/ frontend of Go archives', () => {
+test('install-jean-server.sh installs only the binary: it embeds the frontend', () => {
   const source = readFileSync(script, 'utf8')
-  assert.match(source, /atomic_install_dir "\$DIST_SRC" "\$DIST_DIR"/)
-  assert.match(source, /JEAN_DIST_DIR=\$\{dist_dir\}/)
-  assert.match(source, /\/usr\/local\/share\/jean-server\/dist/)
-  assert.match(source, /--dist-dir\) DIST_DIR=/)
+  // A JEAN_DIST_DIR in the env file would outlive self-updates of the binary.
+  assert.doesNotMatch(source, /JEAN_DIST_DIR|--dist-dir/)
 })
 
 test('install-jean-server.sh refuses public bind without token', () => {

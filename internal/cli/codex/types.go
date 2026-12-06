@@ -1,9 +1,9 @@
 package codex
 
-// Wire types returned by the Codex CLI commands. JSON keys match the Rust
-// serde output in jean-core/src/codex_cli/commands.rs.
+// Wire types returned by the Codex CLI commands. The frontend reads these
+// JSON keys.
 
-// Status mirrors CodexCliStatus.
+// Status is the install status of the Codex CLI.
 type Status struct {
 	Installed bool    `json:"installed"`
 	Version   *string `json:"version"`
@@ -13,27 +13,27 @@ type Status struct {
 	SandboxMessage *string `json:"sandbox_message,omitempty"`
 }
 
-// AuthStatus mirrors CodexAuthStatus.
+// AuthStatus is the Codex login state.
 type AuthStatus struct {
 	Authenticated bool    `json:"authenticated"`
 	Error         *string `json:"error"`
 }
 
-// UsageWindowSnapshot mirrors CodexUsageWindowSnapshot.
+// UsageWindowSnapshot is the usage of one rate-limit window.
 type UsageWindowSnapshot struct {
 	UsedPercent        float64 `json:"usedPercent"`
 	ResetsAt           *uint64 `json:"resetsAt"`
 	LimitWindowSeconds *uint64 `json:"limitWindowSeconds"`
 }
 
-// AdditionalUsageLimit mirrors CodexAdditionalUsageLimit.
+// AdditionalUsageLimit is one extra usage limit beyond the main windows.
 type AdditionalUsageLimit struct {
 	Label   string               `json:"label"`
 	Session *UsageWindowSnapshot `json:"session"`
 	Weekly  *UsageWindowSnapshot `json:"weekly"`
 }
 
-// UsageSnapshot mirrors CodexUsageSnapshot.
+// UsageSnapshot is the Codex account usage.
 type UsageSnapshot struct {
 	PlanType             *string                `json:"planType"`
 	Session              *UsageWindowSnapshot   `json:"session"`
@@ -45,15 +45,15 @@ type UsageSnapshot struct {
 	FetchedAt            uint64                 `json:"fetchedAt"`
 }
 
-// AppServerAuthTokens mirrors CodexAppServerAuthTokens, the answer to the
-// app-server's chatgptAuthTokens/refresh request.
+// AppServerAuthTokens is the answer to the app-server's
+// chatgptAuthTokens/refresh request.
 type AppServerAuthTokens struct {
 	AccessToken      string  `json:"accessToken"`
 	ChatgptAccountID string  `json:"chatgptAccountId"`
 	ChatgptPlanType  *string `json:"chatgptPlanType,omitempty"`
 }
 
-// ReleaseInfo mirrors CodexReleaseInfo.
+// ReleaseInfo is one Codex CLI release.
 type ReleaseInfo struct {
 	Version     string `json:"version"`
 	TagName     string `json:"tag_name"`
@@ -68,7 +68,7 @@ type InstallProgress struct {
 	Percent uint8  `json:"percent"`
 }
 
-// PathDetection mirrors CodexPathDetection.
+// PathDetection describes a Codex install found on PATH.
 type PathDetection struct {
 	Found          bool    `json:"found"`
 	Path           *string `json:"path"`

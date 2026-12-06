@@ -2,8 +2,6 @@ package chat
 
 import "testing"
 
-// Rust: chat/auth_failure.rs tests.
-
 func TestDetectsCLIAuthErrors(t *testing.T) {
 	for _, message := range []string{
 		"Not logged in · Please run /login",

@@ -24,7 +24,7 @@ func ParseLabelsResponse(stdout string) ([]Label, error) {
 	return nonNil(labels), nil
 }
 
-// ListLabels mirrors list_github_labels: every label, sorted case-insensitively.
+// ListLabels returns every label, sorted case-insensitively.
 func ListLabels(rt *core.Runtime, projectPath string) ([]Label, error) {
 	if gl := gitlabFor(projectPath); gl != nil {
 		return gl.ListLabels(rt, projectPath)
@@ -120,7 +120,7 @@ func listIssuesOnce(rt *core.Runtime, projectPath, state string, source *LinkedR
 	return IssueListResult{Issues: issues, TotalCount: total}, nil
 }
 
-// ListIssues mirrors list_github_issues across every linked GitHub remote.
+// ListIssues lists issues across every linked GitHub remote.
 // state is "open" (default), "closed", or "all".
 func ListIssues(rt *core.Runtime, projectPath string, state *string) (IssueListResult, error) {
 	if gl := gitlabFor(projectPath); gl != nil {
@@ -183,15 +183,14 @@ func issueTotalCount(rt *core.Runtime, projectPath, state, repo string) (uint32,
 	return uint32(*resp.TotalCount), true
 }
 
-// OpenIssue is an open issue's number and label names, for Mr. Robot scans
-// (Rust AutoFixIssueCandidate).
+// OpenIssue is an open issue's number and label names, for Mr. Robot scans.
 type OpenIssue struct {
 	Number uint32
 	Labels []string
 }
 
-// ListOpenIssueLabels mirrors list_open_issue_labels: numbers and labels of
-// open issues, without bodies or the search-API total.
+// ListOpenIssueLabels returns the numbers and labels of open issues, without
+// bodies or the search-API total.
 func ListOpenIssueLabels(rt *core.Runtime, projectPath string) ([]OpenIssue, error) {
 	out, err := runGh(rt, projectPath, "gh issue list", "issue", "list", "--json", "number,labels", "-L", "1000", "--state", "open")
 	if err != nil {
@@ -240,7 +239,7 @@ func searchIssuesOnce(rt *core.Runtime, projectPath, query string, source *Linke
 	return issues, nil
 }
 
-// SearchIssues mirrors search_github_issues (GitHub search syntax).
+// SearchIssues searches issues (GitHub search syntax).
 func SearchIssues(rt *core.Runtime, projectPath, query string) ([]Issue, error) {
 	if gl := gitlabFor(projectPath); gl != nil {
 		return gl.SearchIssues(rt, projectPath, query)
@@ -281,8 +280,7 @@ func viewIssueOnce(rt *core.Runtime, projectPath string, number uint32, source *
 	return stampIssue(issue, source), nil
 }
 
-// GetIssueByNumber mirrors get_github_issue_by_number: the first match across
-// linked remotes.
+// GetIssueByNumber returns the first match across linked remotes.
 func GetIssueByNumber(rt *core.Runtime, projectPath string, number uint32) (Issue, error) {
 	if gl := gitlabFor(projectPath); gl != nil {
 		return gl.GetIssueByNumber(rt, projectPath, number)
@@ -297,7 +295,7 @@ func GetIssueByNumber(rt *core.Runtime, projectPath string, number uint32) (Issu
 	return issues[0], nil
 }
 
-// ListIssuesByNumber mirrors list_github_issues_by_number: the same number in
+// ListIssuesByNumber returns every issue with number: the same number in
 // two linked repositories is returned twice, each stamped with its source.
 func ListIssuesByNumber(rt *core.Runtime, projectPath string, number uint32) ([]Issue, error) {
 	if gl := gitlabFor(projectPath); gl != nil {
@@ -338,7 +336,7 @@ func byNumber[T any](projectPath string, view func(*LinkedRepo) (T, error)) ([]T
 	return found, nil
 }
 
-// GetIssue mirrors get_github_issue: the issue with comments. repo is
+// GetIssue returns the issue with comments. repo is
 // `owner/name` when the issue is not on the gh default repository.
 func GetIssue(rt *core.Runtime, projectPath string, number uint32, repo string) (IssueDetail, error) {
 	if gl := gitlabFor(projectPath); gl != nil {
@@ -366,7 +364,7 @@ func GetIssue(rt *core.Runtime, projectPath string, number uint32, repo string) 
 	return issue, nil
 }
 
-// AddComment mirrors add_github_comment: posts body as the gh user on an
+// AddComment posts body as the gh user on an
 // issue ("issue") or pull request ("pr"). The body goes through stdin.
 func AddComment(rt *core.Runtime, projectPath, kind string, number uint32, body, repo string) error {
 	if kind != "issue" && kind != "pr" {
@@ -396,7 +394,7 @@ func AddComment(rt *core.Runtime, projectPath, kind string, number uint32, body,
 // Branch names and context markdown
 // =============================================================================
 
-// isAlphanumeric matches Rust char::is_alphanumeric (Alphabetic or Numeric).
+// isAlphanumeric reports whether r is a Unicode letter or number.
 func isAlphanumeric(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.Is(unicode.Other_Alphabetic, r)
 }

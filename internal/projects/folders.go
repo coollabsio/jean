@@ -11,8 +11,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// "Folder Management" dispatch arms, with the bodies from
-// jean-core/src/projects/commands.rs. A folder is a Project with IsFolder set.
+// Folder commands. A folder is a Project with IsFolder set.
 
 func init() {
 	core.CommandRequired("create_folder", []string{"name"}, createFolder)
@@ -221,7 +220,8 @@ func reorderItems(_ context.Context, rt *core.Runtime, a fldReorderArgs) (any, e
 	return nil, nil
 }
 
-// fldSameOption is Rust's Option<String> equality.
+// fldSameOption reports whether a and b are both nil or point to equal
+// strings.
 func fldSameOption(a, b *string) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil

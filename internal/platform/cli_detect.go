@@ -109,7 +109,7 @@ func SelectCLICandidate(output string, preferWindowsExecutable bool, jeanManaged
 // PreferWindowsExecutableSibling returns the .exe, .cmd, or .bat sibling of
 // an extensionless path when one exists (issues #265, #415).
 func PreferWindowsExecutableSibling(path string) string {
-	if rustExtension(path) != "" {
+	if pathExtension(path) != "" {
 		return path
 	}
 	for _, ext := range []string{"exe", "cmd", "bat"} {
@@ -132,7 +132,7 @@ func isJeanManagedCandidate(path, jeanManaged string) bool {
 }
 
 func windowsCLICandidateRank(path string) int {
-	switch strings.ToLower(rustExtension(path)) {
+	switch strings.ToLower(pathExtension(path)) {
 	case "exe":
 		return 0
 	case "cmd":

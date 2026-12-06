@@ -1,6 +1,6 @@
 // Package server is Jean's HTTP and WebSocket server for web access and
-// remote clients. It mirrors jean-core/src/http_server/server.rs and keeps the
-// same routes, auth rules, and wire format.
+// remote clients. It keeps the routes, auth rules, and wire format of earlier
+// Jean versions, so older desktop apps still connect.
 package server
 
 import (
@@ -10,16 +10,19 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/coollabsio/jean"
 	"github.com/coollabsio/jean/internal/core"
 )
 
@@ -29,7 +32,7 @@ type Config struct {
 	Port          int
 	Token         string
 	TokenRequired bool
-	DistDir       string // built frontend; "" resolves JEAN_DIST_DIR, <resources>/dist, ./dist
+	Frontend      fs.FS // built frontend; nil serves JEAN_DIST_DIR, else the embedded one
 	AppVersion    string
 }
 
@@ -47,7 +50,7 @@ type Server struct {
 	unsub      func()
 }
 
-// URL is the address clients open (Rust HttpServerHandle.url).
+// URL is the address clients open.
 func (s *Server) URL() string { return s.url }
 
 // Port is the bound port (useful when Config.Port was 0).
@@ -60,8 +63,8 @@ func Start(rt *core.Runtime, cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	if cfg.DistDir == "" {
-		cfg.DistDir = resolveDistDir(rt)
+	if cfg.Frontend == nil {
+		cfg.Frontend = resolveFrontend()
 	}
 	ln, err := net.Listen("tcp", net.JoinHostPort(bindIP.String(), fmt.Sprint(cfg.Port)))
 	if err != nil {
@@ -108,9 +111,8 @@ func Start(rt *core.Runtime, cfg Config) (*Server, error) {
 }
 
 // route serves the wildcard file routes on the raw request path, before
-// ServeMux cleans it: axum matched them unnormalized, and the handlers do
-// their own path checks. Other paths with a ".." segment are refused, like
-// Rust's static fallback.
+// ServeMux cleans it, because the handlers do their own path checks. Other
+// paths with a ".." segment are refused.
 func (s *Server) route(mux *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw := r.URL.EscapedPath()
@@ -160,21 +162,23 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	return s.http.Shutdown(ctx)
 }
 
-func resolveDistDir(rt *core.Runtime) string {
-	if d := os.Getenv("JEAN_DIST_DIR"); d != "" {
-		return d
+// resolveFrontend returns the frontend embedded in the binary. JEAN_DIST_DIR
+// overrides it with a built dist directory on disk, for frontend development.
+func resolveFrontend() fs.FS {
+	dir := os.Getenv("JEAN_DIST_DIR")
+	if dir == "" {
+		return jean.Frontend()
 	}
-	candidates := []string{filepath.Join(rt.ResourceDir, "dist"), rt.ResourceDir, "dist"}
-	if exe, err := os.Executable(); err == nil {
-		candidates = append(candidates, filepath.Join(filepath.Dir(exe), "dist"))
-	}
-	for _, d := range candidates {
-		if _, err := os.Stat(filepath.Join(d, "index.html")); err == nil {
-			return d
+	root, err := os.OpenRoot(dir)
+	if err == nil {
+		if _, err = root.Stat("index.html"); err == nil {
+			log.Printf("Serving the web frontend from JEAN_DIST_DIR=%s, not the embedded one", dir)
+			return root.FS()
 		}
+		root.Close()
 	}
-	log.Printf("No dist directory found with index.html, using dist")
-	return "dist"
+	log.Printf("JEAN_DIST_DIR=%s has no index.html (%v); serving the embedded frontend", dir, err)
+	return jean.Frontend()
 }
 
 // --- auth -------------------------------------------------------------------
@@ -199,7 +203,8 @@ func clientIP(r *http.Request) string {
 	return host
 }
 
-// requestToken is token_from_query_or_bearer: the query token wins, for
+// requestToken reads the token from the query or the bearer header. The query
+// token wins, for
 // browsers that cannot set headers on WebSocket and image requests.
 func requestToken(r *http.Request) string {
 	if t := r.URL.Query().Get("token"); t != "" {
@@ -282,7 +287,7 @@ func (s *Server) requireAuth(next http.HandlerFunc) http.Handler {
 	})
 }
 
-// writeJSON writes v like axum's Json: no HTML escaping, no trailing newline.
+// writeJSON writes v as JSON with no HTML escaping and no trailing newline.
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -296,7 +301,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_, _ = w.Write(bytes.TrimSuffix(buf.Bytes(), []byte("\n")))
 }
 
-// writeText is axum's (StatusCode, &str) response.
+// writeText writes msg as a plain text response.
 func writeText(w http.ResponseWriter, status int, msg string) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(status)
@@ -359,11 +364,11 @@ type buildInfo struct {
 	BuiltAt    string `json:"builtAt,omitempty"`
 }
 
-// readBuildInfo reads dist/jean-build.json, written by the frontend build.
-// Without it, both ids default to the app version, as in Rust.
+// readBuildInfo reads jean-build.json, written by the frontend build.
+// Without it, both ids default to the app version.
 func (s *Server) readBuildInfo() buildInfo {
 	b := buildInfo{WebBuildID: s.cfg.AppVersion, AppVersion: s.cfg.AppVersion}
-	if data, err := os.ReadFile(filepath.Join(s.cfg.DistDir, "jean-build.json")); err == nil {
+	if data, err := fs.ReadFile(s.cfg.Frontend, "jean-build.json"); err == nil {
 		var fromFile buildInfo
 		if json.Unmarshal(data, &fromFile) == nil {
 			b = fromFile
@@ -378,62 +383,39 @@ func (s *Server) handleVersion(w http.ResponseWriter, _ *http.Request) {
 
 // --- static files ------------------------------------------------------------
 
-// handleStatic mirrors static_handler: files under the dist dir, the app
-// shell for unknown paths (SPA routes), never a file outside dist.
+// handleStatic serves the frontend files, and the app
+// shell for unknown paths (SPA routes).
 func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
-	rel := strings.TrimPrefix(r.URL.Path, "/")
-	dist := s.cfg.DistDir
-	index := filepath.Join(dist, "index.html")
-	requested := index
-	if rel != "" {
-		requested = filepath.Join(dist, filepath.FromSlash(rel))
+	name := strings.TrimPrefix(r.URL.Path, "/")
+	if name == "" {
+		name = "index.html"
+	} else if info, err := fs.Stat(s.cfg.Frontend, name); err == nil && info.IsDir() {
+		name = path.Join(name, "index.html")
 	}
-	target := index
-	if info, err := os.Stat(requested); err == nil {
-		if info.Mode().IsRegular() {
-			target = requested
-		} else if info.IsDir() {
-			target = filepath.Join(requested, "index.html")
-		}
-	}
-	if s.serveDistFile(w, target) || s.serveDistFile(w, index) {
+	if s.serveFrontendFile(w, name) || s.serveFrontendFile(w, "index.html") {
 		return
 	}
 	writeText(w, http.StatusNotFound, "Frontend assets not found. Run `bun run build` before building jean-server.")
 }
 
-// serveDistFile serves path when it resolves inside the dist dir. It reports
-// false when the file cannot be read, so the caller can fall back.
-func (s *Server) serveDistFile(w http.ResponseWriter, path string) bool {
-	base, err := filepath.EvalSymlinks(s.cfg.DistDir)
+// serveFrontendFile serves the frontend file name. It reports false when
+// there is no such file, so the caller can fall back.
+func (s *Server) serveFrontendFile(w http.ResponseWriter, name string) bool {
+	if !fs.ValidPath(name) {
+		return false
+	}
+	data, err := fs.ReadFile(s.cfg.Frontend, name)
 	if err != nil {
 		return false
 	}
-	canonical, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return false
-	}
-	if !pathWithin(canonical, base) {
-		writeText(w, http.StatusForbidden, "Access denied")
-		return true
-	}
-	data, err := os.ReadFile(canonical)
-	if err != nil {
-		return false
-	}
-	relative, _ := filepath.Rel(base, canonical)
-	relative = filepath.ToSlash(relative)
-	if index, err := filepath.EvalSymlinks(filepath.Join(s.cfg.DistDir, "index.html")); err == nil && index == canonical {
-		relative = "index.html"
-	}
-	w.Header().Set("Content-Type", staticMime(canonical))
-	w.Header().Set("Cache-Control", staticCacheControl(relative))
+	w.Header().Set("Content-Type", staticMime(name))
+	w.Header().Set("Cache-Control", staticCacheControl(name))
 	_, _ = w.Write(data)
 	return true
 }
 
-func staticMime(path string) string {
-	switch filepath.Ext(path) {
+func staticMime(name string) string {
+	switch filepath.Ext(name) {
 	case ".html":
 		return "text/html; charset=utf-8"
 	case ".js", ".mjs":
@@ -484,7 +466,7 @@ var nativeClientOrigins = []string{
 	"http://localhost:1420",
 }
 
-// withCORS mirrors cors_layer_from_env: any method and header, origins from
+// withCORS allows any method and header, with origins from
 // JEAN_ALLOWED_ORIGINS ("*" for all) plus the native client origins.
 func withCORS(next http.Handler) http.Handler {
 	raw := os.Getenv("JEAN_ALLOWED_ORIGINS")

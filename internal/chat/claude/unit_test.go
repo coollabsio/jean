@@ -352,7 +352,7 @@ func TestFormatCLIFailure(t *testing.T) {
 	}
 }
 
-// Host state (claude_host.rs tests).
+// Host state.
 
 const (
 	initialEcho = `{"type":"user","message":{"role":"user","content":"run tools"},"session_id":"s","parent_tool_use_id":null,"isReplay":true}`

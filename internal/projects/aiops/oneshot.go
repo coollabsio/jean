@@ -11,12 +11,9 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// magicRequest is one structured magic-prompt one-shot. Rust has one
-// dispatcher per operation (generate_pr_content_from_inputs,
-// generate_commit_message_once, generate_review, generate_release_notes_content,
-// checkpoints::generate_checkpoint_restore_json), each a chain of
-// `if backend == X { execute_one_shot_x(...) }` ending in a Claude CLI spawn
-// with --json-schema. Here that chain is backend.RunOneShot.
+// magicRequest is one structured magic-prompt one-shot (PR content, commit
+// message, review, release notes, checkpoint restore). backend.RunOneShot
+// picks the backend that runs it.
 type magicRequest struct {
 	backend model.Backend
 	prompt  string
@@ -35,7 +32,7 @@ func noTools() *string { s := ""; return &s }
 
 // runMagicJSON runs req and returns the JSON object the backend answered.
 // A reply that is not valid JSON as a whole goes through the balanced-brace
-// extractor Rust uses for PI and Grok (extract_json_object_from_text).
+// extractor.
 func runMagicJSON(ctx context.Context, rt *core.Runtime, req magicRequest) (string, error) {
 	text, err := backend.RunOneShot(ctx, rt, req.backend, backend.OneShotRequest{
 		Prompt:            req.prompt,
@@ -58,7 +55,7 @@ func runMagicJSON(ctx context.Context, rt *core.Runtime, req magicRequest) (stri
 
 // extractJSONObjectFromText returns the first complete, balanced top-level
 // JSON object in text (PI and other CLIs may wrap JSON in prose). It counts
-// braces outside string literals. Rust: extract_json_object_from_text.
+// braces outside string literals.
 func extractJSONObjectFromText(text string) (string, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {

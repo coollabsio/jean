@@ -23,14 +23,13 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// museBackend runs Muse turns. Rust: chat/muse.rs execute_muse and the Muse
-// arm and resume_session branch of chat/commands.rs.
+// museBackend runs Muse turns.
 type museBackend struct{}
 
 var errNotInstalled = errors.New("Muse Code CLI not installed")
 
 // useDetachedHost: Unix turns run through the detached MSP host; Windows
-// runs `muse serve` attached (Rust cfg(unix)).
+// runs `muse serve` attached.
 var useDetachedHost = runtime.GOOS != "windows"
 
 const (
@@ -330,8 +329,7 @@ func runAttached(rt *core.Runtime, req *backend.TurnRequest, events backend.Even
 	return r, nil
 }
 
-// Resume re-attaches to a host run that outlived Jean. Rust: the Muse branch
-// of resume_session.
+// Resume re-attaches to a host run that outlived Jean.
 func (museBackend) Resume(_ context.Context, rt *core.Runtime, req backend.ResumeRequest) (backend.ResumeOutcome, error) {
 	if req.Run.PID == nil {
 		return backend.ResumeSkipped, nil
@@ -402,7 +400,7 @@ func resumeTail(rt *core.Runtime, sessionID, worktreeID, runID, executionMode, o
 }
 
 // abortHost asks a session's running host to cancel its turn before the
-// registry kills it. Rust: registry::try_abort_muse_msp_host.
+// registry kills it.
 func abortHost(rt *core.Runtime, sessionID, runID string) (keepProcess bool) {
 	if err := backend.SendHostLine(socketPath(rt.DataDir, sessionID, runID), hostCommandLine("cancel", nil), hostLabel); err != nil {
 		log.Printf("Failed to send Muse MSP cancel before kill for session %s: %v", sessionID, err)

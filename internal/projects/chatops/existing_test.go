@@ -129,7 +129,7 @@ func TestEXCreateRunsSetupScriptBeforeSaving(t *testing.T) {
 	}
 	for _, e := range p.h.eventsSnapshot() {
 		if strings.HasPrefix(e, "worktree:setup_complete") {
-			t.Fatalf("Rust emits no setup_complete here: %s", e)
+			t.Fatalf("no setup_complete expected here: %s", e)
 		}
 	}
 }

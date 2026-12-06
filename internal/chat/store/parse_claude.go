@@ -12,7 +12,7 @@ import (
 // ToolResultContentToString extracts the text of a tool_result "content"
 // field: a string as is, an array of blocks as its text blocks joined by
 // newlines (Task/Agent reports), with "[image]" for image blocks. Anything
-// else is "". Rust: tool_result_content_to_string.
+// else is "".
 func ToolResultContentToString(content any) string {
 	switch c := content.(type) {
 	case string:
@@ -35,8 +35,7 @@ func ToolResultContentToString(content any) string {
 }
 
 // ToolResultIsError is true only for a tool_result flagged "is_error": true;
-// nil otherwise, so it serializes as an absent field. Rust:
-// tool_result_is_error.
+// nil otherwise, so it serializes as an absent field.
 func ToolResultIsError(block any) *bool {
 	if jsonTrue(block, "is_error") {
 		return core.Ptr(true)
@@ -126,7 +125,7 @@ func claudeSubagentUpdate(msg any) (id string, totals *subagentTotals, model *st
 // ApplyClaudeSubagentUsage merges one stream line's Claude subagent update
 // into the matching Task/Agent tool call. It returns the tool use id and the
 // new usage when the usage changed. Shared by live streaming and history
-// rebuild. Rust: apply_claude_subagent_usage.
+// rebuild.
 func ApplyClaudeSubagentUsage(toolCalls []model.ToolCall, msg any) (string, model.SubagentUsage, bool) {
 	id, totals, subModel, ok := claudeSubagentUpdate(msg)
 	if !ok {
@@ -248,9 +247,8 @@ func isBlockingTool(name string) bool {
 	return name == "AskUserQuestion" || name == "ExitPlanMode" || name == "CodexPlan" || name == "question"
 }
 
-// monitorArms tracks armed Monitor tool calls in arming order (Rust uses a
-// HashMap and picks an arbitrary one as the event target; this picks the
-// oldest, which is the same when one Monitor is armed).
+// monitorArms tracks armed Monitor tool calls in arming order. The oldest
+// armed Monitor is the event target.
 type monitorArms struct {
 	order    []string
 	finished map[string]bool // id -> initial turn finished
@@ -289,8 +287,7 @@ func (a *monitorArms) anyFinished() bool {
 
 // ParseRunToMessage rebuilds the assistant message of a Claude run (and of
 // any run in Claude's stream-json shape) from its JSONL lines, as the live
-// Claude parser built it. The session id is left empty for the caller. Rust:
-// parse_run_to_message.
+// Claude parser built it. The session id is left empty for the caller.
 func ParseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, error) {
 	content := ""
 	toolCalls := []model.ToolCall{}
@@ -302,7 +299,7 @@ func ParseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, 
 	erroredOutputs := map[string]string{}
 	// OpenCode echoes the prompt as the first text block; skip it once.
 	skippedPromptEcho := false
-	// Live-stream Monitor gating (claude.rs): once an armed Monitor's first
+	// Monitor gating, as in the live stream: once an armed Monitor's first
 	// turn finished, assistant text is a per-notification wake-up and goes
 	// to the Monitor's event log ("<unix_ms>|<text>" lines, which the UI
 	// reads from tool_call.output after a reload), not into the reply.
@@ -386,7 +383,7 @@ func ParseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, 
 							continue
 						}
 						trimmed := strings.TrimSuffix(raw, "\n")
-						notification := strings.HasPrefix(strings.TrimLeftFunc(trimmed, isRustWhitespace), "[Monitor notification")
+						notification := strings.HasPrefix(strings.TrimLeftFunc(trimmed, isWhitespaceChar), "[Monitor notification")
 						if notification || inWakeup {
 							flush()
 							if hasTarget {

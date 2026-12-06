@@ -11,8 +11,7 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Git branch helpers from jean-core/src/projects/git.rs. internal/projects
-// keeps its own copies unexported.
+// Git branch helpers. internal/projects keeps its own copies unexported.
 
 type gitResult struct {
 	ok     bool
@@ -35,7 +34,7 @@ func runGit(repoPath string, args ...string) (gitResult, error) {
 }
 
 // getCurrentBranch tries symbolic-ref (works on empty repos), then
-// rev-parse (returns "HEAD" when detached). Rust: get_current_branch.
+// rev-parse (returns "HEAD" when detached).
 func getCurrentBranch(repoPath string) (string, error) {
 	if r, err := runGit(repoPath, "symbolic-ref", "--short", "HEAD"); err == nil && r.ok {
 		if branch := strings.TrimSpace(r.stdout); branch != "" {
@@ -54,7 +53,6 @@ func getCurrentBranch(repoPath string) (string, error) {
 
 // renameBranch renames the checked-out branch to newName, or to newName
 // with a random suffix when that branch exists. It returns the final name.
-// Rust: rename_branch.
 func renameBranch(repoPath, newName string) (string, error) {
 	head, err := runGit(repoPath, "symbolic-ref", "--short", "HEAD")
 	if err != nil {

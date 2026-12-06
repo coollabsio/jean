@@ -39,7 +39,7 @@ func (c *rpcConn) sendResponse(id any, result any) error {
 	return c.write(map[string]any{"jsonrpc": "2.0", "id": id, "result": result}, "response")
 }
 
-// readLine is BufRead::read_line: eof is true only when nothing was read.
+// readLine reads one line: eof is true only when nothing was read.
 func (c *rpcConn) readLine() (line string, eof bool, err error) {
 	line, err = c.reader.ReadString('\n')
 	if errors.Is(err, io.EOF) {
@@ -49,7 +49,7 @@ func (c *rpcConn) readLine() (line string, eof bool, err error) {
 }
 
 // handleReverseRequest answers session/request_permission from the agent.
-// It reports false for any other line. Rust: handle_reverse_request.
+// It reports false for any other line.
 func (c *rpcConn) handleReverseRequest(value any) (bool, error) {
 	id, hasID := field(value, "id")
 	if !hasID {
@@ -70,7 +70,7 @@ func (c *rpcConn) handleReverseRequest(value any) (bool, error) {
 }
 
 // readResponse reads until the response to id, answering permission
-// requests on the way. Rust: read_response.
+// requests on the way.
 func (c *rpcConn) readResponse(id int64) (any, error) {
 	for {
 		line, eof, err := c.readLine()
@@ -112,8 +112,7 @@ func (c *rpcConn) call(method string, params any) (any, error) {
 
 // openSession runs initialize, authenticate, session/new or session/resume
 // and the config options, and returns the Kimi session id. existingSession
-// "" starts a new session. Rust: the shared start of
-// run_kimi_acp_host_from_args and execute_kimi_child.
+// "" starts a new session. The detached host and attached turns share it.
 func (c *rpcConn) openSession(cwd, existingSession, kimiModelName, effort string) (string, error) {
 	initialize, err := c.call("initialize", map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}})
 	if err != nil {
@@ -150,7 +149,7 @@ func (c *rpcConn) openSession(cwd, existingSession, kimiModelName, effort string
 	return sessionID, nil
 }
 
-// configureSession sets mode, model, and thinking. Rust: configure_session.
+// configureSession sets mode, model, and thinking.
 func (c *rpcConn) configureSession(sessionID, modelName, effort string) error {
 	configure := func(configID, value string) error {
 		_, err := c.call("session/set_config_option", map[string]any{"sessionId": sessionID, "configId": configID, "value": value})

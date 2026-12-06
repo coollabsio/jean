@@ -1,6 +1,6 @@
 package jeanmcp
 
-// Span-based JSONC patching (jean_mcp_config.rs): edits replace only the
+// Span-based JSONC patching: edits replace only the
 // bytes of the property they change, so comments elsewhere survive.
 
 import (
@@ -12,8 +12,8 @@ import (
 	"unicode"
 )
 
-// prettyJSON matches serde_json::to_string_pretty for maps (sorted keys,
-// two-space indent, no HTML escaping).
+// prettyJSON encodes v with sorted map keys, two-space indent and no HTML
+// escaping, the same layout earlier Jean versions wrote.
 func prettyJSON(v any) string {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -119,7 +119,8 @@ func insertPropertyInsideObject(input string, object objectSpan, property string
 	return input[:object.close] + prefix + childIndent + property + "\n" + baseIndent + input[object.close:]
 }
 
-// indentMultiline indents every line after the first (Rust str::lines semantics).
+// indentMultiline indents every line after the first. A trailing newline is
+// dropped and "\r\n" counts as one line break.
 func indentMultiline(value, indent string) string {
 	value = strings.TrimSuffix(value, "\n")
 	lines := strings.Split(value, "\n")
@@ -406,7 +407,7 @@ func byteAt(input string, idx int) (byte, bool) {
 	return input[idx], true
 }
 
-// isASCIISpace matches Rust's u8::is_ascii_whitespace.
+// isASCIISpace reports ASCII whitespace: space, \t, \n, \r and \f (not \v).
 func isASCIISpace(b byte) bool {
 	return b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == '\f'
 }

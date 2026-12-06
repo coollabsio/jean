@@ -14,8 +14,7 @@ func init() {
 
 // generateCheckpointRestoreJSON runs the AI restore one-shot of
 // propose_ai_checkpoint_restore. It has no per-operation backend preference:
-// the project or global default backend answers. Rust:
-// checkpoints::generate_checkpoint_restore_json.
+// the project or global default backend answers.
 func generateCheckpointRestoreJSON(rt *core.Runtime, req projects.CheckpointRestoreRequest) (string, error) {
 	worktreeID := req.WorktreeID
 	return runMagicJSON(context.Background(), rt, magicRequest{

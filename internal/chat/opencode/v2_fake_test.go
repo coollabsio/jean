@@ -14,7 +14,7 @@ import (
 	"github.com/coollabsio/jean/internal/opencodeserver"
 )
 
-// fakeV2 is an OpenCode 2.x server: the /api endpoints client.rs uses, with
+// fakeV2 is an OpenCode 2.x server: the /api endpoints the client uses, with
 // {data} / {_tag, message} bodies and the /api/event SSE stream.
 type fakeV2 struct {
 	t      *testing.T

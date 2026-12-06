@@ -53,7 +53,7 @@ func TestEveryAdvertisedToolHasAHandler(t *testing.T) {
 		t.Fatalf("advertised tools %v\nhandled tools %v", advertised, handled)
 	}
 	if len(advertised) != 49 {
-		t.Fatalf("Rust advertises 49 tools, got %d", len(advertised))
+		t.Fatalf("want 49 advertised tools, got %d", len(advertised))
 	}
 	for name := range rateLimitedTools {
 		if _, ok := tools[name]; !ok {
@@ -62,7 +62,6 @@ func TestEveryAdvertisedToolHasAHandler(t *testing.T) {
 	}
 }
 
-// Ports of the Rust tool_registry_* schema tests.
 func TestToolRegistrySchemas(t *testing.T) {
 	required := map[string][]string{
 		"add_project":                          {"path"},
@@ -185,7 +184,7 @@ func TestToolRegistrySchemas(t *testing.T) {
 	}
 }
 
-func TestRateLimitedToolsMatchRust(t *testing.T) {
+func TestRateLimitedTools(t *testing.T) {
 	for _, name := range []string{"add_project", "clone_project", "init_project", "remove_project", "delete_worktree", "import_worktree",
 		"create_worktree_from_existing_branch", "delete_session", "move_session", "start_run_environment", "set_session_model",
 		"set_session_settings", "create_commit", "create_pull_request", "link_worktree_pr", "merge_pull_request", "push_worktree",
@@ -200,7 +199,7 @@ func TestRateLimitedToolsMatchRust(t *testing.T) {
 		}
 	}
 	if len(rateLimitedTools) != 24 {
-		t.Fatalf("Rust rate-limits 24 tools, got %d", len(rateLimitedTools))
+		t.Fatalf("want 24 rate-limited tools, got %d", len(rateLimitedTools))
 	}
 }
 
@@ -309,7 +308,7 @@ func TestHandleProtocolMessage(t *testing.T) {
 	}
 }
 
-func TestCanonicalSortsKeysLikeSerde(t *testing.T) {
+func TestCanonicalSortsKeys(t *testing.T) {
 	out, err := canonical(map[string]any{"b": 1, "a": []any{}, "c": map[string]any{}, "d": "<&>"}, "  ")
 	if err != nil {
 		t.Fatal(err)

@@ -118,8 +118,8 @@ func TestProcessImageSkipsGIFs(t *testing.T) {
 }
 
 func TestPNGAlphaFollowsColorTypeAndTRNS(t *testing.T) {
-	// A palette with a transparent entry gets a tRNS chunk; the image crate
-	// expands it to RGBA, so the PNG is not converted to JPEG.
+	// A palette with a transparent entry gets a tRNS chunk, which counts as
+	// alpha, so the PNG is not converted to JPEG.
 	pal := image.NewPaletted(image.Rect(0, 0, 4, 4), color.Palette{color.NRGBA{0, 0, 0, 0}, color.NRGBA{255, 0, 0, 255}})
 	if !pngHasAlphaChannel(encodePNG(t, pal)) {
 		t.Error("palette with tRNS must count as alpha")
@@ -141,14 +141,14 @@ func TestProcessImageRejectsBadData(t *testing.T) {
 	if _, _, err := processImage(garbage, "png"); err == nil || !strings.HasPrefix(err.Error(), "Failed to decode image: ") {
 		t.Fatalf("got %v", err)
 	}
-	// Garbage below minProcessSize is saved as is, like Rust.
+	// Garbage below minProcessSize is saved as is.
 	if out, _, err := processImage([]byte("tiny"), "png"); err != nil || string(out) != "tiny" {
 		t.Fatalf("tiny: %q %v", out, err)
 	}
 }
 
 // A small file whose header claims 100000x100000 pixels must not be decoded
-// (40 GB): the image crate refused it with its 512 MiB allocation limit.
+// (40 GB): the 512 MiB decode limit refuses it.
 func TestProcessImageRefusesDecompressionBomb(t *testing.T) {
 	data := encodePNG(t, noise(200, 200, false))
 	ihdr := data[8+8 : 8+8+13]
@@ -205,7 +205,7 @@ func TestDeletePastedImage(t *testing.T) {
 	if platform.Exists(legacy) {
 		t.Fatal("legacy image not deleted")
 	}
-	// A missing file is fine, even outside the allowed folders (Rust checks existence first).
+	// A missing file is fine, even outside the allowed folders (existence is checked first).
 	h.mustCall("delete_pasted_image", map[string]any{"path": "/nonexistent/x.png"})
 }
 

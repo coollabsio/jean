@@ -15,7 +15,7 @@ import (
 )
 
 // Jean MCP runtime config: the mcpServers entry that lets an agent call back
-// into Jean, merged into a CLI's --mcp-config. Rust: chat/jean_mcp.rs.
+// into Jean, merged into a CLI's --mcp-config.
 
 // jeanMCPSocketStatus reads the Jean MCP socket. jeanmcp keeps its status
 // reader unexported, so this goes through the public snippet command, which
@@ -82,8 +82,8 @@ func mergeMCPEntry(entry json.RawMessage, existing *string) *string {
 		decoder.UseNumber()
 		var parsed any
 		if err := decoder.Decode(&parsed); err != nil || decoder.More() {
-			preview := headChars(*existing, 200)
-			log.Printf("Jean MCP: failed to parse existing --mcp-config JSON (%v); replacing with a fresh config that only contains the Jean entry. Preview: %q", err, preview)
+			// No preview: the config can hold MCP server tokens.
+			log.Printf("Jean MCP: failed to parse existing --mcp-config JSON (%v, %d bytes); replacing with a fresh config that only contains the Jean entry", err, len(*existing))
 		} else {
 			config = parsed
 		}

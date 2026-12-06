@@ -17,7 +17,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/store"
 )
 
-// grokResponse is Rust GrokResponse.
+// grokResponse is what a Grok turn produced.
 type grokResponse struct {
 	Content       string
 	SessionID     string // "" when none yet
@@ -27,11 +27,11 @@ type grokResponse struct {
 	Usage         *model.UsageData
 	// Error is a host- or stream-recorded failure (rate limit, auth,
 	// JSON-RPC error). When set the turn surfaces chat:error instead of
-	// completing empty. nil is Rust's None.
+	// completing empty. nil means no error.
 	Error *string
 }
 
-// parsedToolCall is Rust ParsedToolCall. Input is decoded JSON
+// parsedToolCall is one tool call from the stream. Input is decoded JSON
 // (map[string]any, []any, string, json.Number, bool, nil).
 type parsedToolCall struct {
 	ID    string
@@ -65,7 +65,7 @@ func (cb streamCallbacks) toolResult(id, output string) {
 	}
 }
 
-// --- decoded-JSON helpers (serde_json::Value semantics) ---
+// --- decoded-JSON helpers ---
 
 // decodeJSON parses one JSON value with json.Number numbers.
 func decodeJSON(text string) (any, bool) {
@@ -86,8 +86,8 @@ func asObject(value any) map[string]any {
 	return object
 }
 
-// lookup is Rust's value_at_path: the value at path and whether every step
-// exists (a JSON null at the end counts as present).
+// lookup returns the value at path and whether every step exists (a JSON
+// null at the end counts as present).
 func lookup(value any, path ...string) (any, bool) {
 	for _, key := range path {
 		object, ok := value.(map[string]any)
@@ -112,7 +112,7 @@ func getString(value any, path ...string) (string, bool) {
 	return s, ok
 }
 
-// firstString is first_string: the first path holding a non-empty string
+// firstString returns the first path holding a non-empty string
 // after trimming.
 func firstString(value any, paths ...[]string) (string, bool) {
 	for _, path := range paths {
@@ -125,7 +125,7 @@ func firstString(value any, paths ...[]string) (string, bool) {
 	return "", false
 }
 
-// firstValue is first_value: the first path that exists.
+// firstValue returns the value at the first path that exists.
 func firstValue(value any, paths ...[]string) (any, bool) {
 	for _, path := range paths {
 		if v, ok := lookup(value, path...); ok {
@@ -152,8 +152,7 @@ func asI64(value any) (int64, bool) {
 	return 0, false
 }
 
-// toValue converts decoded JSON to a model.Value (serde_json's canonical
-// form, sorted keys).
+// toValue converts decoded JSON to a model.Value (compact, sorted keys).
 func toValue(value any) model.Value {
 	v, err := model.NewValue(value)
 	if err != nil {
@@ -162,14 +161,15 @@ func toValue(value any) model.Value {
 	return v
 }
 
-// jsonText is serde_json's Display of a value (compact, sorted keys).
+// jsonText is the JSON text of a value (compact, sorted keys).
 func jsonText(value any) string {
 	return string(bytes.TrimSpace(toValue(value)))
 }
 
 func jsonEqual(a, b any) bool { return jsonText(a) == jsonText(b) }
 
-// pick is `v.get(a).or_else(|| v.get(b)).and_then(as_u64).unwrap_or(0)`.
+// pick reads the first present key as a uint64, 0 when none is present or
+// the value is not one.
 func pick(object any, keys ...string) uint64 {
 	for _, key := range keys {
 		if v, ok := lookup(object, key); ok {
@@ -179,7 +179,7 @@ func pick(object any, keys ...string) uint64 {
 	return 0
 }
 
-// --- extraction (Rust: extract_* helpers) ---
+// --- extraction ---
 
 func extractSessionID(value any) (string, bool) {
 	return firstString(value, []string{"session_id"}, []string{"sessionId"}, []string{"id"},
@@ -379,12 +379,12 @@ func processMessageBlocks(blocks []any, content *string, contentBlocks *[]model.
 	}
 }
 
-// extractACPUpdate is params.update; ok false is None.
+// extractACPUpdate is params.update; ok is false when it is absent.
 func extractACPUpdate(value any) (any, bool) {
 	return lookup(value, "params", "update")
 }
 
-// acpUpdateKind is the sessionUpdate of params.update; "" is None.
+// acpUpdateKind is the sessionUpdate of params.update; "" when absent.
 func acpUpdateKind(value any) string {
 	kind, _ := getString(value, "params", "update", "sessionUpdate")
 	return kind
@@ -393,7 +393,7 @@ func acpUpdateKind(value any) string {
 // joinResumedText adds the space Grok drops between two assistant messages:
 // only when the text resumed after a non-text update, the previous text
 // ends a sentence, and the new text starts uppercase. Within one message
-// "." + uppercase is usually code and stays glued. Rust: join_resumed_text.
+// "." + uppercase is usually code and stays glued.
 func joinResumedText(existing, delta string, resumed bool) string {
 	if !resumed || !strings.HasSuffix(existing, ".") && !strings.HasSuffix(existing, "!") && !strings.HasSuffix(existing, "?") {
 		return delta
@@ -418,7 +418,7 @@ func extractTextFromACPContent(content any) (string, bool) {
 	return getString(content, "text")
 }
 
-// extractACPToolCall is extract_acp_tool_call: a tool_call(_update) with a
+// extractACPToolCall reads a tool_call(_update) with a
 // title, kind, name, or rawInput.
 func extractACPToolCall(update any) (parsedToolCall, bool) {
 	id, ok := firstString(update, []string{"toolCallId"}, []string{"tool_call_id"})
@@ -512,8 +512,7 @@ func usageFromACPMeta(meta any) *model.UsageData {
 	return &u
 }
 
-// parseGrokStream parses every line of r. initialSessionID "" is None.
-// Rust: parse_grok_stream_inner_with_callbacks.
+// parseGrokStream parses every line of r. initialSessionID "" means none.
 func parseGrokStream(r io.Reader, initialSessionID string, cb streamCallbacks) (*grokResponse, error) {
 	resp := &grokResponse{SessionID: initialSessionID}
 	// The accumulated todo list, so merge patches and ACP plan updates keep
@@ -660,12 +659,12 @@ func parseGrokLine(line string, resp *grokResponse, todoSnapshot *[]any, textRes
 	}
 }
 
-// looksLikePlanContent is grok::looks_like_plan_content.
+// looksLikePlanContent reports text that reads as a plan.
 func looksLikePlanContent(content string) bool { return store.LooksLikePlanContent(content) }
 
 // injectSyntheticPlan makes a plan-mode turn end with one ExitPlanMode tool
 // holding the full plan text. It returns the plan tool id, "" when the turn
-// has no plan. Rust: inject_synthetic_plan.
+// has no plan.
 func injectSyntheticPlan(response *grokResponse) string {
 	if strings.TrimSpace(response.Content) == "" || !looksLikePlanContent(response.Content) {
 		return ""
@@ -703,5 +702,5 @@ func logDebug(format string, args ...any) {
 	}
 }
 
-// debugLogging mirrors Rust's log::debug! lines (off by default).
+// debugLogging turns on debug log lines (off by default).
 var debugLogging = false

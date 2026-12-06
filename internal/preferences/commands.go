@@ -12,9 +12,8 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// The "Preferences & UI State" arms of dispatch_command in
-// jean-core/src/http_server/dispatch.rs. check_server_update,
-// apply_server_update, and set_window_vibrancy belong to other modules.
+// Preferences and UI state commands. check_server_update, apply_server_update,
+// and set_window_vibrancy belong to other modules.
 func init() {
 	core.Register("get_server_platform", func(context.Context, *core.Runtime, json.RawMessage) (any, error) {
 		return serverPlatformName(), nil
@@ -129,8 +128,7 @@ func setRecentSessionPinned(rt *core.Runtime, sessionID string, pinned bool) ([]
 	return pins, nil
 }
 
-// args mirrors the from_field/field helpers of dispatch.rs, including their
-// error text. Keys arrive camelCased from core.Dispatch.
+// args holds command arguments. Keys arrive camelCased from core.Dispatch.
 type args map[string]json.RawMessage
 
 func parseArgs(raw json.RawMessage) args {
@@ -153,8 +151,8 @@ func (a args) fromField(key string, dst any) error {
 	return nil
 }
 
-// field tries the camelCase key, then the snake_case key. Rust reports the
-// snake_case attempt's error, and after key normalization that attempt always
+// field tries the camelCase key, then the snake_case key, and reports the
+// snake_case attempt's error. After key normalization that attempt always
 // finds nothing, so every failure reads "Missing field: <snake>".
 func (a args) field(camel, snake string, dst any) error {
 	if a.fromField(camel, dst) != nil {

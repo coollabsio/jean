@@ -16,8 +16,8 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// Port of jean-core/src/projects/git_status.rs plus the get_worktree_changes,
-// fetch_worktrees_status and get_git_diff commands.
+// Git status and diffs, and the get_worktree_changes, fetch_worktrees_status
+// and get_git_diff commands.
 
 func init() {
 	core.CommandRequired("get_worktree_changes", []string{"worktree_id"}, getWorktreeChanges)
@@ -178,8 +178,8 @@ type FileStamp struct {
 // must be recomputed. Working-tree edits do not show here. Compare with ==.
 type LocalChangeFingerprint [3]FileStamp
 
-// GetLocalChangeFingerprint is Rust's local_change_fingerprint. A path that is
-// not a repository gives the zero fingerprint.
+// GetLocalChangeFingerprint fingerprints the repository's local changes. A
+// path that is not a repository gives the zero fingerprint.
 func GetLocalChangeFingerprint(repoPath string) LocalChangeFingerprint {
 	var fp LocalChangeFingerprint
 	dir := gsGitDir(repoPath)
@@ -271,7 +271,7 @@ func gsParseUpstream(line string) *gsUpstream {
 }
 
 // gsCheckoutBranchLabel is the branch name, or the short commit id when HEAD
-// is detached (git.rs checkout_branch_label).
+// is detached.
 func gsCheckoutBranchLabel(repoPath string) (string, error) {
 	branch, err := currentBranch(repoPath)
 	if err != nil || branch != "HEAD" {
@@ -294,8 +294,8 @@ func gsCheckoutBranchLabel(repoPath string) (string, error) {
 	return oid, nil
 }
 
-// gsLines is Rust's str::lines: split on \n, drop one trailing \r per line,
-// no trailing empty line.
+// gsLines splits on \n, drops one trailing \r per line, and yields no
+// trailing empty line.
 func gsLines(s string) []string {
 	if s == "" {
 		return nil
@@ -342,7 +342,7 @@ func gsUntrackedFiles(repoPath string) []string {
 	return files
 }
 
-// gsReadText is Rust's fs::read_to_string: it fails on invalid UTF-8.
+// gsReadText reads a file as text; it fails on invalid UTF-8.
 func gsReadText(path string) (string, bool) {
 	b, err := os.ReadFile(path)
 	if err != nil || !utf8.Valid(b) {
@@ -412,7 +412,7 @@ func gsUntrackedFilesDiff(repoPath string) ([]DiffFile, string) {
 	return files, patch.String()
 }
 
-// gsBaseRef is Rust's git_status::base_ref: "<remote>/<branch>", origin by default.
+// gsBaseRef returns "<remote>/<branch>", origin by default.
 func gsBaseRef(baseRemote *string, baseBranch string) string {
 	if baseRemote == nil {
 		return "origin/" + baseBranch
@@ -984,7 +984,7 @@ func getGitDiffCmd(_ context.Context, _ *core.Runtime, a gsGitDiffArgs) (*GitDif
 }
 
 // gsStatusBase is the branch status compares a worktree against: its stored
-// base (e.g. v4.x) over the project default (resolve_worktree_status_base).
+// base (e.g. v4.x) over the project default.
 func gsStatusBase(w *Worktree, projectDefault string) string {
 	if w.BaseBranch != nil {
 		if b := strings.TrimSpace(*w.BaseBranch); b != "" {

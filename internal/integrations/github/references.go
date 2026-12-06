@@ -105,7 +105,7 @@ func (r *ContextReferences) fill() {
 	}
 }
 
-// ContextsDir is <data dir>/git-context (Rust get_github_contexts_dir).
+// ContextsDir is <data dir>/git-context.
 func ContextsDir(rt *core.Runtime) string { return filepath.Join(rt.DataDir, "git-context") }
 
 func referencesPath(rt *core.Runtime) string {
@@ -268,7 +268,8 @@ func preferredContextRefs(sessionRefs, worktreeRefs []string) []string {
 	return worktreeRefs
 }
 
-// PreferredRefs mirrors get_preferred_issue_refs / get_preferred_pr_refs.
+// PreferredRefs returns the refs of kind for a session and its worktree, as
+// chosen by preferredContextRefs.
 func PreferredRefs(rt *core.Runtime, kind RefKind, sessionID, worktreeID string) []string {
 	return preferredContextRefs(sessionRefsOrEmpty(rt, kind, sessionID), sessionRefsOrEmpty(rt, kind, worktreeID))
 }

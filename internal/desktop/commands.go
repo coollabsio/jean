@@ -21,12 +21,12 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Ports of src-tauri/src/desktop_commands.rs. Several of these names also had
-// a WebSocket arm in jean-core's dispatch (an error, or a native open gated by
-// --allow-native-open); desktopCommand and nativeOpenCommand keep that.
+// Desktop commands. Several also answer over WebSocket, with an error or a
+// native open gated by --allow-native-open (desktopCommand and
+// nativeOpenCommand).
 
 // desktopCommand registers a command that runs only for the desktop window.
-// Over WebSocket it fails with webError, as its jean-core dispatch arm did.
+// Over WebSocket it fails with webError.
 func desktopCommand[A, R any](name, webError string, fn func(context.Context, *core.Runtime, A) (R, error)) {
 	core.Command(name, func(ctx context.Context, rt *core.Runtime, a A) (R, error) {
 		if !core.IsLocal(ctx) {
@@ -105,7 +105,7 @@ type branchArgs struct {
 	Branch   string `json:"branch"`
 }
 
-// maxClipboardPixels matches the Rust limit on pasted clipboard images.
+// maxClipboardPixels limits the size of pasted clipboard images.
 const maxClipboardPixels = 50_000_000
 
 // maxImageSize is chat's limit for pasted and dropped images (10 MB).
@@ -158,7 +158,7 @@ func init() {
 
 	nativeOpenCommand("open_log_directory", "a file manager",
 		func(_ context.Context, rt *core.Runtime, _ struct{}, _ bool) error {
-			dir := rt.LogDir()
+			dir := rt.LogDir
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				return fmt.Errorf("Failed to create log directory: %w", err)
 			}
@@ -184,8 +184,8 @@ func init() {
 
 	nativeOpenCommand("open_worktree_in_terminal", "a terminal",
 		func(_ context.Context, _ *core.Runtime, a terminalArgs, local bool) error {
-			// Remote (SSH) terminals are a desktop feature: jean-core's
-			// WebSocket arm only read the path and the terminal.
+			// Remote (SSH) terminals are a desktop feature: over WebSocket
+			// only the path and the terminal are used.
 			var ssh *sshTarget
 			if local && a.SSHHost != nil {
 				ssh = &sshTarget{
@@ -235,8 +235,7 @@ func findProject(rt *core.Runtime, id string) (*projects.Project, error) {
 	return project, nil
 }
 
-// openCommandURL asks a core command for a web URL and opens it, as Rust's
-// open_branch_on_github did through core_command.
+// openCommandURL asks a core command for a web URL and opens it.
 func openCommandURL(ctx context.Context, rt *core.Runtime, command string, args map[string]string) error {
 	raw, err := json.Marshal(args)
 	if err != nil {
@@ -274,8 +273,7 @@ var droppedImageMIME = map[string]string{
 }
 
 // saveDroppedImage validates a dropped file and saves it like a pasted image:
-// chat's save_pasted_image runs the same resize/compress pipeline Rust's
-// save_dropped_image did.
+// chat's save_pasted_image resizes and compresses it.
 func saveDroppedImage(ctx context.Context, rt *core.Runtime, a sourcePathArgs) (json.RawMessage, error) {
 	info, err := os.Stat(a.SourcePath)
 	if err != nil {

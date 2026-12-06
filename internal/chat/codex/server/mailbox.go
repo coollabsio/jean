@@ -5,10 +5,9 @@ import (
 	"time"
 )
 
-// Mailbox is an unbounded, never-blocking event queue for one session (Rust:
-// the std::sync::mpsc channel in SessionContext). The server pushes into it
-// from its reader and closes it when the session is unregistered or the
-// server state is dropped (Rust: the Sender is dropped).
+// Mailbox is an unbounded, never-blocking event queue for one session. The
+// server pushes into it from its reader and closes it when the session is
+// unregistered or the server state is dropped.
 type Mailbox struct {
 	mu     sync.Mutex
 	queue  []Event

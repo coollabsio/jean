@@ -14,11 +14,13 @@ import (
 	"github.com/egoist/mygo/transfer"
 
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/jeanmcp"
 )
 
-// The desktop command contract (docs/go-rewrite/PLAN.md): the commands that
-// replace Tauri's dialog, opener, clipboard, fs, app, process, path and
-// updater plugins. All are local: over WebSocket they answer "Unknown command".
+// The desktop command contract (docs/developer/architecture-guide.md, Go
+// Backend): native dialogs, opening URLs and paths, clipboard images, app
+// version, relaunch and exit, the home directory, and updates. All are local:
+// over WebSocket they answer "Unknown command".
 
 type fileFilter struct {
 	Name       string   `json:"name"`
@@ -202,11 +204,20 @@ func init() {
 		return home, nil
 	})
 
+	// A local build (dev BuildMode, e.g. "Jean Go.app") has its own MCP name
+	// and data dir; a release app in its place would use the release ones
+	// and fight the user's release install, so it never updates itself.
 	core.CommandLocal("updater_check", func(ctx context.Context, _ *core.Runtime, _ struct{}) (*UpdateInfo, error) {
+		if jeanmcp.CurrentMode() != jeanmcp.ModeProd {
+			return nil, nil
+		}
 		return native.CheckUpdate(ctx)
 	})
 
 	core.CommandLocal("updater_install", func(ctx context.Context, rt *core.Runtime, _ struct{}) (any, error) {
+		if jeanmcp.CurrentMode() != jeanmcp.ModeProd {
+			return nil, errors.New("This Jean is a development build, not a release, so it does not update itself. Rebuild it from source to update it.")
+		}
 		return nil, native.InstallUpdate(ctx, func(downloaded, total int64) {
 			_ = rt.Emit("updater:progress", updaterProgress{Downloaded: downloaded, Total: total})
 		})
@@ -220,7 +231,7 @@ func orDefault(s, fallback string) string {
 	return s
 }
 
-// messageType maps plugin-dialog's `kind`. Tauri shows info when it is absent.
+// messageType maps a message dialog's `kind`. An absent kind shows info.
 func messageType(kind string) (mygo.MessageType, error) {
 	switch kind {
 	case "", "info":
@@ -233,8 +244,8 @@ func messageType(kind string) (mygo.MessageType, error) {
 	return "", fmt.Errorf("Invalid dialog kind: %s", kind)
 }
 
-// openURL opens a web or mail link. Tauri's opener scope allowed http, https
-// and mailto; anything else (file:, javascript:, custom schemes) is refused.
+// openURL opens a web or mail link. Only http, https and mailto are allowed;
+// anything else (file:, javascript:, custom schemes) is refused.
 func openURL(raw string) error {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {

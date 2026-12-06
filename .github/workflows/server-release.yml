@@ -45,8 +45,8 @@ jobs:
           echo "Building Jean server artifacts for $RELEASE_TAG"
 
   # jean-server needs no cgo, so one runner builds every target. Each
-  # archive holds jean-server-<os>-<arch>[.exe] and dist/, the frontend,
-  # which the server reads from disk (JEAN_DIST_DIR).
+  # archive holds jean-server-<os>-<arch>[.exe], which embeds the frontend
+  # built into dist/ (webdist.go).
   build-binaries:
     name: Build server binaries
     needs: metadata
@@ -69,7 +69,9 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Build frontend bundle
-        run: bun run build
+        run: |
+          bun run build
+          test -f dist/index.html
 
       - name: Build jean-server
         env:
@@ -95,10 +97,13 @@ jobs:
             exit 1
           fi
           # A prod Jean writes its MCP entry into every CLI config under HOME at
-          # startup: give the smoke run its own HOME.
+          # startup: give the smoke run its own HOME. It runs outside the
+          # checkout, so the frontend it serves is the embedded one.
           mkdir -p "$RUNNER_TEMP/jean-home"
-          env -u DISPLAY -u WAYLAND_DISPLAY HOME="$RUNNER_TEMP/jean-home" JEAN_DATA_DIR="$RUNNER_TEMP/jean-data" JEAN_DIST_DIR="$PWD/dist" \
-            bin/jean-server-linux-amd64 --host 127.0.0.1 --port 3457 --no-token &
+          binary="$PWD/bin/jean-server-linux-amd64"
+          cd "$RUNNER_TEMP"
+          env -u DISPLAY -u WAYLAND_DISPLAY -u JEAN_DIST_DIR HOME="$RUNNER_TEMP/jean-home" JEAN_DATA_DIR="$RUNNER_TEMP/jean-data" \
+            "$binary" --host 127.0.0.1 --port 3457 --no-token &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
           for _ in $(seq 1 30); do
@@ -119,12 +124,11 @@ jobs:
             stage="$RUNNER_TEMP/stage-$asset"
             mkdir -p "$stage"
             cp "$binary" "$stage/$name"
-            cp -R dist "$stage/dist"
             if [[ "$name" == *.exe ]]; then
-              (cd "$stage" && python3 -m zipfile -c "$GITHUB_WORKSPACE/artifacts/${asset}-${VERSION}.zip" "$name" dist)
+              (cd "$stage" && python3 -m zipfile -c "$GITHUB_WORKSPACE/artifacts/${asset}-${VERSION}.zip" "$name")
               archive="artifacts/${asset}-${VERSION}.zip"
             else
-              tar -C "$stage" -czf "artifacts/${asset}-${VERSION}.tar.gz" "$name" dist
+              tar -C "$stage" -czf "artifacts/${asset}-${VERSION}.tar.gz" "$name"
               archive="artifacts/${asset}-${VERSION}.tar.gz"
             fi
             (cd artifacts && shasum -a 256 "$(basename "$archive")" > "$(basename "$archive").sha256")
@@ -240,7 +244,6 @@ jobs:
           mkdir -p docker-context
           tar -xzf "artifacts/jean-server-linux-${ARCH}-${VERSION}.tar.gz" -C docker-context
           mv "docker-context/jean-server-linux-${ARCH}" docker-context/jean-server
-          test -f docker-context/dist/index.html
           chmod +x docker-context/jean-server
           cp scripts/docker-entrypoint.sh docker-context/docker-entrypoint.sh
           cp Dockerfile.server-runtime docker-context/Dockerfile

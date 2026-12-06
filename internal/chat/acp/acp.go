@@ -1,5 +1,5 @@
 // Package acp is the approval bridge for ACP agents (Grok, Kimi), including
-// their detached hosts. Rust: chat/acp_permissions.rs.
+// their detached hosts.
 //
 // An ACP agent asks for a tool permission with session/request_permission.
 // Decide answers it from the execution mode, or, in supervised and build
@@ -38,17 +38,16 @@ const (
 // EventPermissionsChanged tells clients to refetch get_acp_permission_requests.
 const EventPermissionsChanged = "chat:acp_permissions_changed"
 
-// approvalTimeout bounds how long Decide waits for the user (Rust: 600 s).
+// approvalTimeout bounds how long Decide waits for the user.
 const approvalTimeout = 600 * time.Second
 
-// Scope is the approval surface of one running turn. Rust keeps it in a
-// thread-local set by scope()/attached_scope(); Go passes it explicitly. A
+// Scope is the approval surface of one running turn, passed explicitly. A
 // nil *Scope means no approval surface: requests that need a human are
 // cancelled.
 type Scope struct {
 	Backend model.Backend
 	// Emit records one approval line (a RequestEventType or
-	// ResolvedEventType object, serialized as Rust does).
+	// ResolvedEventType object, JSON with sorted keys).
 	Emit func(line []byte) error
 	// Cancelled reports that the turn stopped; a waiting request then ends
 	// as cancelled.
@@ -58,8 +57,7 @@ type Scope struct {
 // AttachedScope is the scope of a turn whose agent runs inside Jean (no
 // detached host: Windows). Approval lines go straight to session metadata,
 // and the wait ends when pid is no longer the session's registered
-// process. Rust: attached_scope (its is_cancelled checks
-// registry::is_process_running; Go checks the session still owns pid).
+// process.
 func AttachedScope(rt *core.Runtime, sessionID, worktreeID, outputFile string, b model.Backend, isRunning func() bool) *Scope {
 	runID := backend.RunIDFromOutputFile(outputFile)
 	return &Scope{
@@ -78,7 +76,7 @@ func AttachedScope(rt *core.Runtime, sessionID, worktreeID, outputFile string, b
 
 // AutomaticallyAllowed reports whether mode approves the request without
 // asking. Unknown actions must ask: an edit is never inferred from a shell
-// command or a title. mode "" is Rust's None, which implements as build.
+// command or a title. An empty mode (none set) acts as build.
 func AutomaticallyAllowed(mode string, params any) bool {
 	switch mode {
 	case "yolo":
@@ -94,7 +92,7 @@ func AutomaticallyAllowed(mode string, params any) bool {
 
 // Decide answers a session/request_permission request: an offered
 // allow-once option, an explicit rejection, or cancellation. The result is
-// the JSON-RPC result object. mode "" is Rust's None. Rust: decide.
+// the JSON-RPC result object. An empty mode means none is set.
 func Decide(scope *Scope, mode string, params any) (map[string]any, error) {
 	options, _ := path(params, "options").([]any)
 	usable := false
@@ -212,7 +210,7 @@ func ask(scope *Scope, options []any, tool any) (string, error) {
 	return selected, err
 }
 
-// emitLine serializes value like serde_json (sorted keys) and hands it to
+// emitLine serializes value as JSON with sorted keys and hands it to
 // the scope.
 func emitLine(scope *Scope, value map[string]any) error {
 	line, err := model.NewValue(value)
@@ -223,7 +221,6 @@ func emitLine(scope *Scope, value map[string]any) error {
 }
 
 // Reply delivers the user's choice to a request waiting in this process.
-// Rust: reply.
 func Reply(requestID, option string) error {
 	pendingMu.Lock()
 	defer pendingMu.Unlock()
@@ -250,7 +247,7 @@ var (
 
 // HandleLogEvent mirrors an approval line of run runID into session
 // metadata and emits chat:acp_permissions_changed. It returns false for any
-// other line. value is the decoded JSON line. Rust: handle_log_event.
+// other line. value is the decoded JSON line.
 func HandleLogEvent(rt *core.Runtime, sessionID, worktreeID, runID string, value map[string]any) (bool, error) {
 	switch value["type"] {
 	case RequestEventType:
@@ -306,8 +303,7 @@ func HandleLogEvent(rt *core.Runtime, sessionID, worktreeID, runID string, value
 	return true, nil
 }
 
-// permissionsChangedEvent is chat:acp_permissions_changed (Rust json!,
-// sorted keys).
+// permissionsChangedEvent is chat:acp_permissions_changed (sorted keys).
 type permissionsChangedEvent struct {
 	SessionID  string `json:"session_id"`
 	WorktreeID string `json:"worktree_id"`
@@ -351,7 +347,7 @@ func liveRun(metadata *model.SessionMetadata, request *model.AcpPermissionReques
 }
 
 // GetRequests returns the session's pending approvals whose run is still
-// live. Rust: get_requests.
+// live.
 func GetRequests(rt *core.Runtime, sessionID string) ([]model.AcpPermissionRequest, error) {
 	metadata, err := store.LoadMetadata(rt, sessionID)
 	if err != nil {
@@ -371,7 +367,6 @@ func GetRequests(rt *core.Runtime, sessionID string) ([]model.AcpPermissionReque
 
 // Respond answers a pending approval with option. On Unix the choice goes to
 // the run's detached host; elsewhere to the request waiting in this process.
-// Rust: respond.
 func Respond(rt *core.Runtime, sessionID, requestID, option string) error {
 	metadata, err := store.LoadMetadata(rt, sessionID)
 	if err != nil {
@@ -467,6 +462,6 @@ func str(value any) string {
 	return s
 }
 
-// detachedHosts is Rust's cfg(unix): ACP agents run in detached hosts
+// detachedHosts: ACP agents run in detached hosts
 // everywhere but Windows.
 var detachedHosts = runtime.GOOS != "windows"

@@ -14,8 +14,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// GitHub Discussions (Rust projects/github_discussions.rs), read through
-// `gh api graphql`.
+// GitHub Discussions, read through `gh api graphql`.
 
 // DiscussionAuthor is a discussion author.
 type DiscussionAuthor struct {
@@ -28,7 +27,7 @@ type DiscussionCategory struct {
 	Emoji string `json:"emoji"`
 }
 
-// Discussion is a discussion summary (Rust GitHubDiscussion).
+// Discussion is a discussion summary.
 type Discussion struct {
 	Number       uint32              `json:"number"`
 	Title        string              `json:"title"`
@@ -354,8 +353,8 @@ func discussionDetailQuery() string {
 	return fmt.Sprintf("query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { discussion(number: $number) { %s comments(first: 100) { totalCount nodes { author { login } body createdAt isAnswer replies(first: 50) { nodes { author { login } body createdAt } } } } } } }", discussionFields)
 }
 
-// ListDiscussions mirrors list_github_discussions: one page, most recently
-// updated first. A repository with discussions disabled gives an empty page.
+// ListDiscussions returns one page of discussions, most recently updated
+// first. A repository with discussions disabled gives an empty page.
 func ListDiscussions(rt *core.Runtime, projectPath string, state, after *string) (DiscussionPage, error) {
 	if gitlabFor(projectPath) != nil {
 		return DiscussionPage{Discussions: []Discussion{}}, nil
@@ -379,7 +378,7 @@ func ListDiscussions(rt *core.Runtime, projectPath string, state, after *string)
 	return parseDiscussionListResponse(stdout)
 }
 
-// SearchDiscussions mirrors search_github_discussions.
+// SearchDiscussions searches the repository's discussions.
 func SearchDiscussions(rt *core.Runtime, projectPath, query string) ([]Discussion, error) {
 	if gitlabFor(projectPath) != nil {
 		return []Discussion{}, nil
@@ -396,7 +395,7 @@ func SearchDiscussions(rt *core.Runtime, projectPath, query string) ([]Discussio
 	return parseDiscussionSearchResponse(stdout)
 }
 
-// GetDiscussion mirrors get_github_discussion.
+// GetDiscussion returns one discussion with its details.
 func GetDiscussion(rt *core.Runtime, projectPath string, number uint32) (DiscussionDetail, error) {
 	if gitlabFor(projectPath) != nil {
 		return DiscussionDetail{}, errors.New("Discussions are not available for GitLab projects.")

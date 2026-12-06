@@ -12,8 +12,7 @@ import (
 )
 
 // GetSessionDebugInfo returns a session's storage paths, run log files and
-// total usage, for debugging and "reveal in Finder". Rust:
-// get_session_debug_info.
+// total usage, for debugging and "reveal in Finder".
 func GetSessionDebugInfo(rt *core.Runtime, worktreeID, sessionID string) (model.SessionDebugInfo, error) {
 	if !validSessionID(sessionID) {
 		return model.SessionDebugInfo{}, fmt.Errorf("Invalid session ID: %s", sessionID)

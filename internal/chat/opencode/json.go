@@ -11,11 +11,10 @@ import (
 	"github.com/coollabsio/jean/internal/chat/model"
 )
 
-// JSON helpers shaped like serde_json::Value accessors, for the loosely
-// typed OpenCode payloads of both API generations.
+// JSON helpers for the loosely typed OpenCode payloads of both API
+// generations.
 
-// parseJSON decodes JSON keeping numbers as json.Number, like
-// serde_json::Value.
+// parseJSON decodes JSON keeping numbers as json.Number.
 func parseJSON(data []byte) (any, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
@@ -29,8 +28,8 @@ func parseJSON(data []byte) (any, error) {
 	return v, nil
 }
 
-// jsonGet is serde_json's value.get(key): the field of an object, nil
-// otherwise. found tells a JSON null apart from a missing key.
+// jsonGet returns the field of an object, nil otherwise. found tells a JSON
+// null apart from a missing key.
 func jsonGet(v any, key string) (field any, found bool) {
 	m, ok := v.(map[string]any)
 	if !ok {
@@ -40,7 +39,7 @@ func jsonGet(v any, key string) (field any, found bool) {
 	return field, found
 }
 
-// jsonStr is value.get(key).and_then(as_str).
+// jsonStr is the string at key.
 func jsonStr(v any, key string) (string, bool) {
 	field, _ := jsonGet(v, key)
 	s, ok := field.(string)
@@ -55,7 +54,7 @@ func jsonStrOr(v any, key, fallback string) string {
 	return fallback
 }
 
-// jsonU64 is value.get(key).and_then(as_u64).
+// jsonU64 is the uint64 at key.
 func jsonU64(v any, key string) (uint64, bool) {
 	field, _ := jsonGet(v, key)
 	n, ok := field.(json.Number)
@@ -66,7 +65,7 @@ func jsonU64(v any, key string) (uint64, bool) {
 	return u, err == nil
 }
 
-// jsonF64 is value.get(key).and_then(as_f64).
+// jsonF64 is the number at key as a float64.
 func jsonF64(v any, key string) (float64, bool) {
 	field, _ := jsonGet(v, key)
 	n, ok := field.(json.Number)
@@ -77,7 +76,7 @@ func jsonF64(v any, key string) (float64, bool) {
 	return f, err == nil
 }
 
-// jsonStrings is value.get(key).and_then(as_array) with the string items.
+// jsonStrings is the string items of the array at key.
 func jsonStrings(v any, key string) ([]string, bool) {
 	field, _ := jsonGet(v, key)
 	arr, ok := field.([]any)
@@ -93,14 +92,13 @@ func jsonStrings(v any, key string) ([]string, bool) {
 	return out, true
 }
 
-// isNonEmptyObject is `value.is_object() && !value.as_object().is_empty()`.
+// isNonEmptyObject reports an object with at least one key.
 func isNonEmptyObject(v any) bool {
 	m, ok := v.(map[string]any)
 	return ok && len(m) > 0
 }
 
-// toValue converts a decoded JSON value to model.Value (sorted keys, like
-// serde_json without preserve_order).
+// toValue converts a decoded JSON value to model.Value (sorted keys).
 func toValue(v any) model.Value {
 	value, err := model.NewValue(v)
 	if err != nil {
@@ -117,7 +115,7 @@ func normalizedTool(rawName string, input any) (string, model.Value) {
 	return name, toValue(input)
 }
 
-// trimmedNonEmpty is `.map(str::trim).filter(|s| !s.is_empty())`.
+// trimmedNonEmpty is s trimmed; ok is false when nothing is left.
 func trimmedNonEmpty(s string) (string, bool) {
 	s = strings.TrimSpace(s)
 	return s, s != ""

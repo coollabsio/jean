@@ -33,7 +33,7 @@ func TestSaveAndListSavedContexts(t *testing.T) {
 	if got := h.mustCall("list_saved_contexts", nil); got != `{"contexts":[]}` {
 		t.Fatal(got)
 	}
-	// dispatch.rs passes worktreePath as the project name and answers null.
+	// The command uses worktreePath as the project name and answers null.
 	if got := h.mustCall("save_context_file", map[string]any{"worktreePath": "/w/My Repo", "slug": "Auth Flow", "content": "# ctx"}); got != "null" {
 		t.Fatal(got)
 	}
@@ -48,7 +48,7 @@ func TestSaveAndListSavedContexts(t *testing.T) {
 	saved := entries[0].Name()
 
 	writeFile(t, filepath.Join(dir, "jean-v1-1700000000-old-notes.md"), "older")
-	writeFile(t, filepath.Join(dir, "proj-+123456789-plus.md"), "rust u64 parse accepts +")
+	writeFile(t, filepath.Join(dir, "proj-+123456789-plus.md"), "u64 parse accepts +")
 	odd := writeFile(t, filepath.Join(dir, "freeform.md"), "x")
 	mtime := time.Unix(1600000000, 0)
 	os.Chtimes(odd, mtime, mtime)
@@ -110,7 +110,7 @@ func TestRenameSavedContext(t *testing.T) {
 	if m := LoadSavedContextsMetadata(h.rt); m.Names["p-1700000000-s.md"] != "Nice name" {
 		t.Fatalf("metadata %+v", m)
 	}
-	// The file is pretty JSON that Rust's serde reads.
+	// The file is pretty JSON, as earlier Jean versions wrote it.
 	if got := readFile(t, filepath.Join(dir, "session-context-metadata.json")); got != "{\n  \"names\": {\n    \"p-1700000000-s.md\": \"Nice name\"\n  },\n  \"sessions\": {}\n}" {
 		t.Fatalf("file %q", got)
 	}
@@ -124,11 +124,11 @@ func TestRenameSavedContext(t *testing.T) {
 	}
 }
 
-// Rust gap, kept (see the port report): rename joins the filename without a
-// check, so "../x" or an absolute path that exists anywhere is accepted and
+// Known gap: rename joins the filename without a check, so "../x" or an
+// absolute path that exists anywhere is accepted and
 // stored as a metadata key. Only the existence of the path leaks; no file
 // is read or written.
-func TestRenameSavedContextAcceptsPathsOutsideLikeRust(t *testing.T) {
+func TestRenameSavedContextAcceptsPathsOutside(t *testing.T) {
 	h := newHarness(t)
 	h.dir("session-context")
 	outside := writeFile(t, filepath.Join(h.rt.DataDir, "outside.md"), "x")

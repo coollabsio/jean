@@ -13,10 +13,9 @@ import (
 	"github.com/coollabsio/jean/internal/server"
 )
 
-// Web Access hosted by the desktop app (Rust start_http_server /
-// stop_http_server in jean-core/src/lib.rs).
+// Web Access hosted by the desktop app: start_http_server and stop_http_server.
 
-// ServerStatus mirrors http_server::server::ServerStatus.
+// ServerStatus is the status of the Web Access server.
 type ServerStatus = server.Status
 
 type portArgs struct {

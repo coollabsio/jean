@@ -13,8 +13,6 @@ import (
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
-// Port of jean-core/src/codex_cli/config.rs.
-
 const (
 	cliDirName = "codex-cli"
 	// binaryNameUnix is the binary name when Jean manages Codex inside WSL.
@@ -40,7 +38,7 @@ func wslBinaryPath(distro string) (string, error) {
 // CLIDir is where Jean installs Codex: <data dir>/codex-cli.
 func CLIDir(rt *core.Runtime) string { return filepath.Join(rt.DataDir, cliDirName) }
 
-// BinaryPath is the Jean-managed Codex binary (Rust get_cli_binary_path).
+// BinaryPath is the Jean-managed Codex binary.
 func BinaryPath(rt *core.Runtime) string { return filepath.Join(CLIDir(rt), binaryName()) }
 
 func ensureCLIDir(rt *core.Runtime) (string, error) {
@@ -85,8 +83,8 @@ func jeanManagedPath(rt *core.Runtime) (string, error) {
 	return BinaryPath(rt), nil
 }
 
-// prefersPathSource reads codex_cli_source straight from preferences.json, as
-// Rust does: a missing or unparsable file means "jean".
+// prefersPathSource reads codex_cli_source straight from preferences.json: a
+// missing or unparsable file means "jean".
 func prefersPathSource(rt *core.Runtime) bool {
 	data, err := os.ReadFile(filepath.Join(rt.DataDir, "preferences.json"))
 	if err != nil {
@@ -99,7 +97,7 @@ func prefersPathSource(rt *core.Runtime) bool {
 	return prefs.CodexCLISource == "path"
 }
 
-// resolveBinary mirrors resolve_cli_binary. "path" prefers the PATH binary;
+// resolveBinary picks the Codex binary. "path" prefers the PATH binary;
 // "jean" prefers the managed binary and falls back to PATH when it is missing.
 // It fails only when the WSL home directory cannot be resolved.
 func resolveBinary(rt *core.Runtime) (string, error) {
@@ -120,8 +118,8 @@ func resolveBinary(rt *core.Runtime) (string, error) {
 	return jeanManagedPath(rt)
 }
 
-// ResolveBinary is the Codex binary to run (Rust resolve_cli_binary). When the
-// WSL home directory cannot be resolved it returns the host managed path.
+// ResolveBinary is the Codex binary to run. When the WSL home directory cannot
+// be resolved it returns the host managed path.
 func ResolveBinary(rt *core.Runtime) string {
 	path, err := resolveBinary(rt)
 	if err != nil {
@@ -130,7 +128,8 @@ func ResolveBinary(rt *core.Runtime) string {
 	return path
 }
 
-// canonicalize mirrors fs::canonicalize: "" when the path does not resolve.
+// canonicalize returns the absolute path with symlinks resolved, or "" when
+// the path does not resolve.
 func canonicalize(path string) string {
 	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil {

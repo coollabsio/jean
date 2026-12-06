@@ -7,9 +7,9 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// RunStateIndex is the in-memory copy of every session's persisted run state
-// (run_state_index.rs). Storage records each metadata write and delete here
-// under the session's metadata lock, so an entry always matches the file. The
+// RunStateIndex is the in-memory copy of every session's persisted run
+// state. Storage records each metadata write and delete here under the
+// session's metadata lock, so an entry always matches the file. The
 // one disk scan that fills it is the startup pass (ClaimLoad), or the first
 // reader when no startup pass ran.
 type RunStateIndex struct {
@@ -34,8 +34,7 @@ var (
 	runStateIndexes   = map[*core.Runtime]*RunStateIndex{}
 )
 
-// RunStateIndexFor returns the runtime's index, creating it empty. Rust:
-// RunStateIndex::for_app (Tauri app state).
+// RunStateIndexFor returns the runtime's index, creating it empty.
 func RunStateIndexFor(rt *core.Runtime) *RunStateIndex {
 	runStateIndexesMu.Lock()
 	defer runStateIndexesMu.Unlock()
@@ -135,7 +134,7 @@ func (x *RunStateIndex) EnsureLoaded(rt *core.Runtime) error {
 }
 
 // Snapshot returns the entries of sessionIDs in that order, skipping unknown
-// sessions. Rust: snapshot(Some(ids)).
+// sessions.
 func (x *RunStateIndex) Snapshot(sessionIDs []string) []model.PersistedRunState {
 	x.mu.Lock()
 	defer x.mu.Unlock()
@@ -148,8 +147,7 @@ func (x *RunStateIndex) Snapshot(sessionIDs []string) []model.PersistedRunState 
 	return out
 }
 
-// SnapshotAll returns every entry, in no particular order. Rust:
-// snapshot(None).
+// SnapshotAll returns every entry, in no particular order.
 func (x *RunStateIndex) SnapshotAll() []model.PersistedRunState {
 	x.mu.Lock()
 	defer x.mu.Unlock()
@@ -175,7 +173,7 @@ func (x *RunStateIndex) UnfinishedSessionIDs() []string {
 }
 
 // UnfinishedSessionIDs waits for the runtime's index and returns its
-// unfinished sessions. Blocking. Rust: run_state_index::unfinished_session_ids.
+// unfinished sessions. Blocking.
 func UnfinishedSessionIDs(rt *core.Runtime) ([]string, error) {
 	index := RunStateIndexFor(rt)
 	if err := index.EnsureLoaded(rt); err != nil {
@@ -184,8 +182,7 @@ func UnfinishedSessionIDs(rt *core.Runtime) ([]string, error) {
 	return index.UnfinishedSessionIDs(), nil
 }
 
-// LoadedRunStateIndex waits for the runtime's index. Blocking; Go callers
-// need no spawn_blocking. Rust: run_state_index::loaded_index.
+// LoadedRunStateIndex waits for the runtime's index. Blocking.
 func LoadedRunStateIndex(rt *core.Runtime) (*RunStateIndex, error) {
 	index := RunStateIndexFor(rt)
 	if err := index.EnsureLoaded(rt); err != nil {

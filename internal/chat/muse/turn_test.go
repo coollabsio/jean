@@ -103,7 +103,7 @@ func TestDetachedTurnReplaysRealTranscript(t *testing.T) {
 		t.Fatalf("host markers %v", types)
 	}
 	for _, line := range lines {
-		// Server lines are rewritten in serde_json's form: sorted keys.
+		// Server lines are rewritten with sorted keys.
 		if canonical, _ := model.RawValue([]byte(line)); string(canonical) != line {
 			t.Fatalf("not canonical: %s", line)
 		}
@@ -380,7 +380,7 @@ func TestResumeTailsAFinishedHostRun(t *testing.T) {
 	}
 	metadata, _ = store.LoadMetadata(rt, testSession)
 	resumed := metadata.FindRun(writer.RunID())
-	// The live tailer, as Rust's TurnSink, ends with the parser's usage
+	// The live tailer ends with the parser's usage
 	// (session/tokenUsage, turn/completed); history prefers the marker's.
 	if resumed.Status != model.RunCompleted || resumed.AssistantMessageID == nil || resumed.MuseSessionID == nil ||
 		*resumed.MuseSessionID != "marker-session" || resumed.Usage == nil || resumed.Usage.InputTokens != 0 ||

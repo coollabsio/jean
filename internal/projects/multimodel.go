@@ -8,10 +8,10 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// Data part of jean-core/src/projects/multi_model_prompt.rs ("Prompt
-// multiple models": one prompt, one new worktree per backend/model).
-// start_prompt_on_models itself is not ported: it needs create_worktree and
-// the chat session pipeline.
+// Data for "Prompt multiple models" (one prompt, one new worktree per
+// backend/model). start_prompt_on_models itself is in
+// internal/projects/chatops: it needs create_worktree and the chat session
+// pipeline.
 
 const (
 	MinPromptTargets = 2

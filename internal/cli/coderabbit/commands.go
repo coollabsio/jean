@@ -31,20 +31,20 @@ const (
 	installProgress   = "coderabbit-cli:install-progress"
 )
 
-// CLIStatus mirrors CodeRabbitCliStatus.
+// CLIStatus is the install status of the CodeRabbit CLI.
 type CLIStatus struct {
 	Installed bool    `json:"installed"`
 	Version   *string `json:"version"`
 	Path      *string `json:"path"`
 }
 
-// AuthStatus mirrors CodeRabbitAuthStatus.
+// AuthStatus is the CodeRabbit login state.
 type AuthStatus struct {
 	Authenticated bool    `json:"authenticated"`
 	Error         *string `json:"error"`
 }
 
-// PathDetection mirrors CodeRabbitPathDetection.
+// PathDetection describes a CodeRabbit install found on PATH.
 type PathDetection struct {
 	Found          bool    `json:"found"`
 	Path           *string `json:"path"`
@@ -52,15 +52,14 @@ type PathDetection struct {
 	PackageManager *string `json:"package_manager"`
 }
 
-// InstallProgress mirrors CodeRabbitInstallProgress, the payload of
-// coderabbit-cli:install-progress.
+// InstallProgress is the payload of coderabbit-cli:install-progress.
 type InstallProgress struct {
 	Stage   string `json:"stage"`
 	Message string `json:"message"`
 	Percent uint8  `json:"percent"`
 }
 
-// ReleaseInfo mirrors CodeRabbitReleaseInfo.
+// ReleaseInfo is one CodeRabbit CLI release.
 type ReleaseInfo struct {
 	Version     string `json:"version"`
 	TagName     string `json:"tag_name"`
@@ -73,7 +72,7 @@ type cachedVersions struct {
 	FetchedAt string        `json:"fetched_at"`
 }
 
-// The CodeRabbit CLI arms of dispatch_command in jean-core/src/http_server/dispatch.rs.
+// CodeRabbit CLI commands.
 func init() {
 	core.Register("check_coderabbit_cli_installed", func(_ context.Context, rt *core.Runtime, _ json.RawMessage) (any, error) {
 		return checkInstalled(rt), nil
@@ -224,7 +223,7 @@ func fetchVersionFile(ctx context.Context, version string) (int, string, error) 
 	return resp.StatusCode, string(body), err
 }
 
-// statusText renders a status like reqwest's StatusCode ("404 Not Found").
+// statusText renders a status as "<code> <reason>" ("404 Not Found").
 func statusText(code int) string {
 	return strings.TrimSpace(fmt.Sprintf("%d %s", code, http.StatusText(code)))
 }
@@ -389,7 +388,8 @@ func runChecked(cmd *exec.Cmd, startFmt, failPrefix string) error {
 	return errors.New(failPrefix + detail)
 }
 
-// fromField mirrors dispatch.rs from_field.
+// fromField decodes the required argument key. Absent is "Missing field: key";
+// null or a wrong type is "Invalid field 'key': ...".
 func fromField[T any](raw json.RawMessage, key string) (T, error) {
 	var zero T
 	var obj map[string]json.RawMessage
@@ -408,7 +408,7 @@ func fromField[T any](raw json.RawMessage, key string) (T, error) {
 	return out, nil
 }
 
-// fromFieldOpt mirrors dispatch.rs from_field_opt: missing or null is nil.
+// fromFieldOpt decodes the optional argument key: missing or null is nil.
 func fromFieldOpt[T any](raw json.RawMessage, key string) (*T, error) {
 	var obj map[string]json.RawMessage
 	_ = json.Unmarshal(raw, &obj)

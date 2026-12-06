@@ -16,7 +16,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// Turn-scoped restore and overlap analysis from checkpoints.rs.
+// Turn-scoped restore and overlap analysis of checkpoints.
 
 const (
 	ckptAIMaxFileChars = 24_000 // runes of each file embedded in the AI restore prompt
@@ -33,7 +33,7 @@ const (
 	RestoreBinaryOrUnreadable      RestorePathStatus = "binaryOrUnreadable"
 )
 
-// debugName is Rust's {:?} of the variant, used in the AI prompt.
+// debugName is the capitalized variant name, used in the AI prompt.
 func (s RestorePathStatus) debugName() string {
 	return strings.ToUpper(string(s[:1])) + string(s[1:])
 }
@@ -88,7 +88,7 @@ type RestoreFileProposal struct {
 	Reason  *string           `json:"reason,omitempty"`
 }
 
-// UnmarshalJSON enforces serde's required path/action and the action enum.
+// UnmarshalJSON requires path and action, and checks the action enum.
 func (p *RestoreFileProposal) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		Path    *string `json:"path"`
@@ -484,8 +484,8 @@ type CheckpointRestoreRequest struct {
 
 // GenerateCheckpointRestoreJSON runs the AI one-shot for
 // propose_ai_checkpoint_restore and returns the JSON object it answered
-// (Rust generate_checkpoint_restore_json: magic-prompt backend routing,
-// structured output, JSON extraction). The chat package installs it; until
+// (magic-prompt backend routing, structured output, JSON extraction). The
+// chat package installs it; until
 // then a proposal with conflicted files fails.
 var GenerateCheckpointRestoreJSON func(rt *core.Runtime, req CheckpointRestoreRequest) (string, error)
 

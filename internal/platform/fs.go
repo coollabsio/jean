@@ -33,8 +33,8 @@ func ResolveWriteTarget(path string) (string, error) {
 	return "", fmt.Errorf("Failed to resolve symlink %s: %w", path, err)
 }
 
-// canonicalize returns the absolute path with every symlink resolved, like
-// Rust's std::fs::canonicalize. It fails when the path does not exist.
+// canonicalize returns the absolute path with every symlink resolved. It
+// fails when the path does not exist.
 func canonicalize(path string) (string, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -120,7 +120,7 @@ func WriteFileAtomicallyWithBackup(path string, data []byte) (string, error) {
 	}
 	backup := ""
 	if _, err := os.Stat(path); err == nil {
-		ext := rustExtension(path)
+		ext := pathExtension(path)
 		if ext == "" {
 			ext = "config"
 		}
@@ -161,9 +161,9 @@ func WriteBinaryFile(path string, content []byte) error {
 	return installBinary(tmp, path)
 }
 
-// rustExtension returns the extension of the last path element without the
-// dot, following Rust's Path::extension: a leading dot is not an extension.
-func rustExtension(path string) string {
+// pathExtension returns the extension of the last path element without the
+// dot. A leading dot is not an extension.
+func pathExtension(path string) string {
 	base := filepath.Base(path)
 	i := strings.LastIndexByte(base, '.')
 	if i <= 0 {
@@ -172,10 +172,10 @@ func rustExtension(path string) string {
 	return base[i+1:]
 }
 
-// withExtension follows Rust's Path::with_extension: it replaces the
-// extension of the last path element, or appends one.
+// withExtension replaces the extension of the last path element, or appends
+// one.
 func withExtension(path, ext string) string {
-	if old := rustExtension(path); old != "" {
+	if old := pathExtension(path); old != "" {
 		path = strings.TrimSuffix(path, "."+old)
 	}
 	return path + "." + ext
@@ -191,4 +191,17 @@ func IsFile(path string) bool {
 func Exists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+// PathWithin reports whether path is root or below it, comparing whole
+// components, so /a/project-other is not inside /a/project. Both paths must
+// be canonical (filepath.EvalSymlinks).
+func PathWithin(path, root string) bool {
+	if path == root {
+		return true
+	}
+	if !strings.HasSuffix(root, string(filepath.Separator)) {
+		root += string(filepath.Separator)
+	}
+	return strings.HasPrefix(path, root)
 }

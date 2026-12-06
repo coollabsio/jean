@@ -14,10 +14,6 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// =============================================================================
-// Ported Rust unit tests
-// =============================================================================
-
 func TestFKPrepareForkedSessionClearsBackendResumeIDsAndRuntimeState(t *testing.T) {
 	source := model.NewSession("Build auth", 3, model.ParseBackend("codex"))
 	source.ClaudeSessionID = core.Ptr("claude-1")
@@ -250,7 +246,7 @@ func TestFKForkSessionToWorktree(t *testing.T) {
 	if got := fkRead(t, filepath.Join(dir, "run-1.jsonl")); got != "{\"type\":\"result\"}\n" {
 		t.Fatalf("run log = %q", got)
 	}
-	// Rust's copy of metadata.json made this write land on the source.
+	// A copied metadata.json would make this write land on the source.
 	if src, _ := store.LoadMetadata(f.h.rt, f.session.ID); src == nil || deref(src.CodexThreadID) != "codex-1" ||
 		src.Name != "Build auth" || len(src.QueuedMessages) != 1 {
 		t.Fatalf("the source session must not change: %+v", src)
@@ -282,8 +278,8 @@ func TestFKForkSessionToWorktree(t *testing.T) {
 
 func TestFKForkCleansUpWhenCopyFails(t *testing.T) {
 	f := newFKFixture(t)
-	// Rust refuses untracked paths that are not UTF-8 after the git
-	// worktree exists, so the fork is rolled back.
+	// Untracked paths that are not UTF-8 are refused after the git worktree
+	// exists, so the fork is rolled back.
 	if err := os.WriteFile(filepath.Join(f.sourcePath, "bad\xff.txt"), []byte("x"), 0o644); err != nil {
 		t.Skipf("filesystem rejects non-UTF-8 names: %v", err)
 	}

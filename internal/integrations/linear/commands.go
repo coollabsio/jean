@@ -6,7 +6,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// Dispatch arms of the "Linear Issues" group in jean-core/src/http_server/dispatch.rs.
+// Linear issue commands.
 
 func init() {
 	core.CommandRequired("list_linear_teams", []string{"project_id"}, func(ctx context.Context, rt *core.Runtime, a projectArgs) ([]Team, error) {

@@ -16,7 +16,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// Wire format, shared with jean-core/src/http_server/websocket.rs:
+// WebSocket wire format:
 //
 //	client → server  {"type":"invoke","id","command","args"}
 //	server → client  {"type":"response","id","data"} | {"type":"error","id","error"}
@@ -58,7 +58,7 @@ type clientMessage struct {
 	LastSeq    *uint64         `json:"last_seq"`
 }
 
-// parseError mirrors the serde error Rust reports for a malformed message.
+// parseError returns the error text for a malformed message.
 func (m clientMessage) parseError() string {
 	if m.Type == "terminal_replay" {
 		if m.TerminalID == nil {
@@ -78,7 +78,7 @@ var (
 )
 
 // OnClientDisconnect registers fn to run when a WebSocket client goes away,
-// after its queued ordered commands ran (Rust BackgroundTaskManager::remove_client).
+// after its queued ordered commands ran.
 // Commands see their connection through core.ClientFrom(ctx).
 func OnClientDisconnect(fn func(core.ClientID)) {
 	disconnectMu.Lock()

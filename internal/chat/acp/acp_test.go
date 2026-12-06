@@ -156,7 +156,7 @@ func TestMissingApprovalSurfaceAndCancellationFailClosed(t *testing.T) {
 	}
 }
 
-func TestEmittedLinesHaveSortedKeysLikeSerde(t *testing.T) {
+func TestEmittedLinesHaveSortedKeys(t *testing.T) {
 	var lines []string
 	scope := &Scope{Backend: model.BackendKimi, Emit: func(line []byte) error {
 		lines = append(lines, string(line))

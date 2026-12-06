@@ -9,8 +9,6 @@ import (
 	"github.com/coollabsio/jean/internal/chat/store"
 )
 
-// Ported from the test module of jean-core/src/chat/cursor.rs.
-
 type parsed struct {
 	resp    *response
 	chunks  []string
@@ -324,7 +322,7 @@ func TestParseCapturesStructuredCreatePlanToolCalls(t *testing.T) {
 	if tool == nil || tool.ID != "call_plan_1" || planOf(*tool) != "# Plan: Birds\n\n- Pick angle\n- Draft outline" {
 		t.Fatalf("tool calls %+v", r.toolCalls)
 	}
-	// The input is the serde_json form: keys sorted.
+	// The input has its keys sorted.
 	if string(tool.Input) != `{"plan":"# Plan: Birds\n\n- Pick angle\n- Draft outline","source":"cursor"}` {
 		t.Fatalf("input %s", tool.Input)
 	}
@@ -509,7 +507,7 @@ func TestBuildMessage(t *testing.T) {
 
 // Cursor's native tool_call shape: the tool type key picks the Jean name,
 // path becomes file_path, call ids stop at the first newline, and the
-// completed event's result becomes the output (serde_json text).
+// completed event's result becomes the output (compact JSON text).
 func TestParseCursorNativeToolCalls(t *testing.T) {
 	out := parse(t, `
 {"type":"tool_call","subtype":"started","call_id":"call-1\nextra","tool_call":{"readToolCall":{"args":{"path":"README.md"}}}}

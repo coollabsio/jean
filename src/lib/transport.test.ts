@@ -1413,6 +1413,28 @@ describe('transport bootstrap', () => {
     )
   })
 
+  it('builds asset-scheme URLs for local files in the desktop window', async () => {
+    const transport = await loadNativeTransportModule()
+    const { setServerPlatform } = await import('./platform')
+    const pasted =
+      '/home/jean/.local/share/com.jean.desktop/pasted-images/a b.png'
+
+    setServerPlatform('linux')
+    expect(transport.convertServerFileSrc(undefined, pasted)).toBe(
+      'asset://localhost/%2Fhome%2Fjean%2F.local%2Fshare%2Fcom.jean.desktop%2Fpasted-images%2Fa%20b.png'
+    )
+    expect(
+      transport.convertProjectFileSrc('local', '/home/jean/project/icon.png')
+    ).toBe('asset://localhost/%2Fhome%2Fjean%2Fproject%2Ficon.png')
+
+    // WebView2 serves custom schemes at http://<scheme>.localhost.
+    setServerPlatform('windows')
+    expect(
+      transport.convertServerFileSrc(undefined, 'C:\\Users\\jean\\a.png')
+    ).toBe('http://asset.localhost/C%3A%5CUsers%5Cjean%5Ca.png')
+    setServerPlatform('linux')
+  })
+
   it('notifies recovery listeners of a disconnect synchronously', async () => {
     const transport = await loadTransportModule()
     const disconnected = vi.fn()

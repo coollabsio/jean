@@ -19,8 +19,7 @@ import (
 // Queue steering: while a turn runs, queued prompts that were queued for the
 // running backend go into the live turn instead of waiting for it to end.
 // Each backend's Steerer sends the text, writes steered_user_message to the
-// run log, and emits chat:steered. Rust: drain_queue_into_{codex,opencode,
-// pi,claude,grok}_turn and the steer_* commands.
+// run log, and emits chat:steered.
 
 // steer sends text into the live turn of b.
 func steer(ctx context.Context, rt *core.Runtime, b model.Backend, req backend.SteerRequest) error {

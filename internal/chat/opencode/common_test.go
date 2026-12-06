@@ -84,7 +84,7 @@ func TestPermissionRulesetsStartWithCatchAll(t *testing.T) {
 	}
 }
 
-func TestPermissionRulesSerializeLikeRust(t *testing.T) {
+func TestPermissionRulesSerialize(t *testing.T) {
 	data, err := json.Marshal(permissionRulesForMode("yolo"))
 	if err != nil {
 		t.Fatal(err)

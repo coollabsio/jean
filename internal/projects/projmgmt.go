@@ -13,9 +13,7 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// The "Project Management (additional)" dispatch arms in
-// jean-core/src/http_server/dispatch.rs that need only git and projects.json,
-// with bodies from jean-core/src/projects/commands.rs and git.rs.
+// Project management commands that need only git and projects.json.
 
 func init() {
 	core.CommandRequired("init_git_in_folder", []string{"path"}, initGitInFolder)
@@ -73,8 +71,8 @@ func initGitInFolder(_ context.Context, _ *core.Runtime, a pmPathArgs) (string, 
 	return a.Path, nil
 }
 
-// pmGitStep runs git and maps failures to Rust's "Failed to run <label>: …"
-// and "<label> failed: <stderr>".
+// pmGitStep runs git and maps failures to "Failed to run <label>: …" and
+// "<label> failed: <stderr>".
 func pmGitStep(dir, label string, args ...string) error {
 	r, err := runGit(dir, args...)
 	if err != nil {
@@ -87,7 +85,7 @@ func pmGitStep(dir, label string, args ...string) error {
 }
 
 // initProject creates the folder if needed, makes the first commit (an empty
-// .gitkeep), and adds the folder as a project (commands.rs init_project).
+// .gitkeep), and adds the folder as a project.
 func initProject(_ context.Context, rt *core.Runtime, a addProjectArgs) (*Project, error) {
 	if err := pmInitRepo(a.Path); err != nil {
 		return nil, err
@@ -127,7 +125,8 @@ func initProject(_ context.Context, rt *core.Runtime, a addProjectArgs) (*Projec
 	return &project, nil
 }
 
-// pmInitRepo is git.rs init_repo.
+// pmInitRepo makes path a git repository with a first commit (an empty
+// .gitkeep). It fails when path is already a repository with commits.
 func pmInitRepo(path string) error {
 	if err := ensureProjectDirectory(path); err != nil {
 		return err
@@ -188,8 +187,8 @@ func rebaseWorktree(_ context.Context, rt *core.Runtime, a pmRebaseWorktreeArgs)
 	return pmRebaseOntoBase(worktree.Path, baseBranch, a.CommitMessage, worktree.BaseRemote)
 }
 
-// pmRebaseOntoBase is git.rs rebase_onto_base: commit pending changes, fetch
-// <remote> <base>, rebase onto <remote>/<base>, push --force-with-lease.
+// pmRebaseOntoBase commits pending changes, fetches <remote> <base>, rebases
+// onto <remote>/<base>, and pushes with --force-with-lease.
 func pmRebaseOntoBase(repoPath, baseBranch string, commitMessage, baseRemote *string) (string, error) {
 	remote := "origin"
 	if baseRemote != nil {
@@ -419,7 +418,7 @@ func getReviewPrompt(_ context.Context, rt *core.Runtime, a worktreePathArgs) (*
 	return &ReviewPromptResponse{Prompt: prompt}, nil
 }
 
-// pmReadUTF8 is Rust's fs::read_to_string: it fails on invalid UTF-8.
+// pmReadUTF8 reads a file as text; it fails on invalid UTF-8.
 func pmReadUTF8(path string) (string, bool) {
 	b, err := os.ReadFile(path)
 	if err != nil || !utf8.Valid(b) {
@@ -428,8 +427,7 @@ func pmReadUTF8(path string) (string, bool) {
 	return string(b), true
 }
 
-// Prompt templates generated from the format! templates in jean-core/src/projects/commands.rs
-// (get_pr_prompt, get_review_prompt), verbatim.
+// Prompt templates of get_pr_prompt and get_review_prompt.
 
 // pmPRPromptFormat takes, in order: worktree id, uncommitted count, current
 // branch, target branch, upstream ("exists"/"none"), current branch, target

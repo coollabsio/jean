@@ -65,7 +65,7 @@ func scanJSONObject(text string) (string, error) {
 
 // extractJSONObject reads the one-shot reply: the CLI envelope's
 // structuredOutput, else JSON in its text or thought, else a bare JSON
-// value, else the first object in the text. Rust: extract_json_object.
+// value, else the first object in the text.
 func extractJSONObject(text string) (string, error) {
 	trimmed := strings.TrimSpace(text)
 	value, ok := decodeJSON(trimmed)
@@ -195,7 +195,7 @@ func formatGrokCommand(cliPath string, args []string) string {
 }
 
 // executeOneShotGrok runs one headless Grok prompt and returns its JSON
-// object. Rust: execute_one_shot_grok.
+// object.
 func executeOneShotGrok(_ context.Context, rt *core.Runtime, req backend.OneShotRequest) (string, error) {
 	cliPath := grokcli.ResolveBinary(rt)
 	if !grokcli.BinaryExists(cliPath) {

@@ -11,7 +11,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// Locks, like the statics in storage.rs: one mutex per worktree index and per
+// Locks: one mutex per worktree index and per
 // session metadata file, never removed. Lock order: index, then metadata,
 // then pastedFilesMu.
 var (
@@ -41,11 +41,11 @@ func indexLock(worktreeID string) *sync.Mutex   { return lockFor(indexLocks, wor
 func metadataLock(sessionID string) *sync.Mutex { return lockFor(metadataLocks, sessionID) }
 
 // SanitizeFilename keeps alphanumerics (Unicode), '-' and '_', and replaces
-// every other character with '-'. Rust: sanitize_filename.
+// every other character with '-'.
 func SanitizeFilename(name string) string {
 	out := make([]rune, 0, len(name))
 	for _, c := range name {
-		// Rust char::is_alphanumeric: Alphabetic or Numeric.
+		// Alphanumeric: a Unicode letter, number, or other alphabetic rune.
 		if unicode.IsLetter(c) || unicode.IsNumber(c) || unicode.Is(unicode.Other_Alphabetic, c) || c == '-' || c == '_' {
 			out = append(out, c)
 		} else {
@@ -62,12 +62,12 @@ func ensureDir(path, what string) (string, error) {
 	return path, nil
 }
 
-// SessionsDir is <data>/sessions, created if missing. Rust: get_sessions_dir.
+// SessionsDir is <data>/sessions, created if missing.
 func SessionsDir(rt *core.Runtime) (string, error) {
 	return ensureDir(filepath.Join(rt.DataDir, "sessions"), "sessions")
 }
 
-// IndexDir is <data>/sessions/index, created if missing. Rust: get_index_dir.
+// IndexDir is <data>/sessions/index, created if missing.
 func IndexDir(rt *core.Runtime) (string, error) {
 	dir, err := SessionsDir(rt)
 	if err != nil {
@@ -76,7 +76,7 @@ func IndexDir(rt *core.Runtime) (string, error) {
 	return ensureDir(filepath.Join(dir, "index"), "index")
 }
 
-// DataDir is <data>/sessions/data, created if missing. Rust: get_data_dir.
+// DataDir is <data>/sessions/data, created if missing.
 func DataDir(rt *core.Runtime) (string, error) {
 	dir, err := SessionsDir(rt)
 	if err != nil {
@@ -85,8 +85,7 @@ func DataDir(rt *core.Runtime) (string, error) {
 	return ensureDir(filepath.Join(dir, "data"), "data")
 }
 
-// IndexPath is sessions/index/{worktree_id}.json. Rust: get_index_path (and
-// get_sessions_path).
+// IndexPath is sessions/index/{worktree_id}.json.
 func IndexPath(rt *core.Runtime, worktreeID string) (string, error) {
 	dir, err := IndexDir(rt)
 	if err != nil {
@@ -96,9 +95,9 @@ func IndexPath(rt *core.Runtime, worktreeID string) (string, error) {
 }
 
 // CheckSessionID rejects a session id that is not one plain path component.
-// Session ids come from WebSocket clients and become directory names; Rust's
-// get_session_dir joined them unchecked, so "../x" or an absolute id reached
-// outside the data dir (clear_session_history then ran remove_dir_all on it).
+// Session ids come from WebSocket clients and become directory names;
+// unchecked, "../x" or an absolute id would reach outside the data dir
+// (and clear_session_history would delete it).
 // Jean's ids are UUIDs, so no real id is refused.
 func CheckSessionID(sessionID string) error {
 	if sessionID == "" || sessionID == "." || sessionID == ".." ||
@@ -108,8 +107,8 @@ func CheckSessionID(sessionID string) error {
 	return nil
 }
 
-// SessionDir is sessions/data/{session_id}, created if missing. Rust:
-// get_session_dir, plus CheckSessionID.
+// SessionDir is sessions/data/{session_id}, created if missing. The id must
+// pass CheckSessionID.
 func SessionDir(rt *core.Runtime, sessionID string) (string, error) {
 	if err := CheckSessionID(sessionID); err != nil {
 		return "", err
@@ -121,8 +120,7 @@ func SessionDir(rt *core.Runtime, sessionID string) (string, error) {
 	return ensureDir(filepath.Join(dir, sessionID), "session")
 }
 
-// MetadataPath is sessions/data/{session_id}/metadata.json. Rust:
-// get_metadata_path.
+// MetadataPath is sessions/data/{session_id}/metadata.json.
 func MetadataPath(rt *core.Runtime, sessionID string) (string, error) {
 	dir, err := SessionDir(rt, sessionID)
 	if err != nil {
@@ -132,8 +130,7 @@ func MetadataPath(rt *core.Runtime, sessionID string) (string, error) {
 }
 
 // BaseIndexPath is sessions/index/base-{project_id}.json, the index an older
-// Jean preserved when it closed a base session. Rust: get_base_index_path
-// (and get_closed_base_sessions_path).
+// Jean preserved when it closed a base session.
 func BaseIndexPath(rt *core.Runtime, projectID string) (string, error) {
 	dir, err := IndexDir(rt)
 	if err != nil {
@@ -142,18 +139,17 @@ func BaseIndexPath(rt *core.Runtime, projectID string) (string, error) {
 	return filepath.Join(dir, "base-"+SanitizeFilename(projectID)+".json"), nil
 }
 
-// ImagesDir is <data>/pasted-images, created if missing. Rust: get_images_dir.
+// ImagesDir is <data>/pasted-images, created if missing.
 func ImagesDir(rt *core.Runtime) (string, error) {
 	return ensureDir(filepath.Join(rt.DataDir, "pasted-images"), "images")
 }
 
-// PastesDir is <data>/pasted-texts, created if missing. Rust: get_pastes_dir.
+// PastesDir is <data>/pasted-texts, created if missing.
 func PastesDir(rt *core.Runtime) (string, error) {
 	return ensureDir(filepath.Join(rt.DataDir, "pasted-texts"), "pastes")
 }
 
-// SavedContextsDir is <data>/session-context, created if missing. Rust:
-// get_saved_contexts_dir.
+// SavedContextsDir is <data>/session-context, created if missing.
 func SavedContextsDir(rt *core.Runtime) (string, error) {
 	return ensureDir(filepath.Join(rt.DataDir, "session-context"), "session-context")
 }

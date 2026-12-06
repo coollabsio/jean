@@ -12,8 +12,6 @@ import (
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// Ports of the pure tests in jean-core/src/auto_fix/scheduler.rs.
-
 func testSettings(enabled bool) projects.ProjectAutoFixSettings {
 	return projects.ProjectAutoFixSettings{
 		Enabled: enabled, IntervalMinutes: 15, IssueLimit: 1, MaxParallelWorktrees: 1,
@@ -141,7 +139,7 @@ func TestDefaultModelsCoverAllAutoFixBackends(t *testing.T) {
 			t.Errorf("%s: %s, want %s", backend, got, want)
 		}
 	}
-	// The Rust defaults are the app's selected-model defaults.
+	// The auto-fix defaults must match the app's selected-model defaults.
 	d := preferences.Default()
 	if d.SelectedCodexModel != defaultModelForBackend("codex") || d.SelectedOpencodeModel != defaultModelForBackend("opencode") {
 		t.Errorf("codex/opencode defaults drifted from preferences: %s %s", d.SelectedCodexModel, d.SelectedOpencodeModel)

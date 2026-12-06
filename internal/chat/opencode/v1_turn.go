@@ -22,8 +22,7 @@ import (
 
 // A 1.x chat turn: create or reuse an OpenCode session, apply Jean's
 // permission rules, stream over the shared SSE listener, and block on
-// POST /session/{id}/message. Rust: execute_opencode_http after the 2.x
-// branch.
+// POST /session/{id}/message.
 
 const (
 	v1API = opencodeserver.APIV1
@@ -42,8 +41,8 @@ var errV1ServerChanged = errors.New("OpenCode server is no longer a 1.x server")
 
 func runTurnV1(ctx context.Context, rt *core.Runtime, server opencodeserver.Server, req turnRequest) (response, error) {
 	baseURL := server.URL
-	// Requests keep running after a cancel, as in Rust; only the message
-	// POST watches the cancel signal.
+	// Requests keep running after a cancel; only the message POST watches
+	// the cancel signal.
 	bg := context.WithoutCancel(ctx)
 	em := newEmitter(rt, req.SessionID, req.WorktreeID)
 	workingDir := req.WorkingDir
@@ -288,8 +287,7 @@ func v1ParseMessageParts(ctx context.Context, em emitter, req turnRequest, worki
 
 // v1CancelledResponseFromSSE is the reply a stop leaves behind: what SSE
 // already streamed. Keeping it keeps the turn in history as cancelled with
-// content; an empty reply withdraws the prompt. Rust:
-// cancelled_response_from_sse.
+// content; an empty reply withdraws the prompt.
 func v1CancelledResponseFromSSE(opencodeSessionID string, blocks []model.ContentBlock, toolCalls []model.ToolCall) response {
 	merged := mergeConsecutiveThinking(blocks)
 	return response{
@@ -345,8 +343,7 @@ func v1ApplyPermissionRules(ctx context.Context, baseURL, dir, opencodeSessionID
 // requested rules. OpenCode appends PATCHed rules and evaluates last match
 // wins; every Jean set starts with a */* catch-all, so a trailing copy
 // decides every check, even on a resumed session with older rules. Older
-// servers ignore `permission`, so HTTP success alone is not enough. Rust:
-// verify_permission_rules_applied.
+// servers ignore `permission`, so HTTP success alone is not enough.
 func v1VerifyPermissionRulesApplied(response any, rules []permissionRule) error {
 	applied, found := jsonGet(response, "permission")
 	list, ok := applied.([]any)
@@ -368,14 +365,14 @@ func v1VerifyPermissionRulesApplied(response any, rules []permissionRule) error 
 
 var v1ErrRulesSuffix = errors.New("OpenCode returned permission rules that do not end with the requested policy. Update OpenCode before using this permission policy.")
 
-// v1JSONEqual compares two decoded JSON values like serde_json::Value ==.
+// v1JSONEqual reports whether two decoded JSON values are equal.
 func v1JSONEqual(a, b any) bool {
 	return string(toValue(a)) == string(toValue(b))
 }
 
 // v1ResolveSelectedModel picks (providerID, modelID): an explicit
 // provider/model, else the bare id looked up across providers (connected
-// first), else any model. Rust: resolve_selected_model.
+// first), else any model.
 func v1ResolveSelectedModel(ctx context.Context, timeout time.Duration, baseURL, dir, modelName string) (string, string, error) {
 	if provider, modelID, ok := parseProviderModel(modelName); ok {
 		return provider, modelID, nil
@@ -436,7 +433,7 @@ func v1ProviderModels(provider any) map[string]any {
 	return m
 }
 
-// v1FirstModel is the first key of a serde_json map: the smallest.
+// v1FirstModel is the smallest key of the map.
 func v1FirstModel(models map[string]any) (string, bool) {
 	if len(models) == 0 {
 		return "", false
@@ -450,7 +447,7 @@ func v1FirstModel(models map[string]any) (string, bool) {
 }
 
 // v1ChooseModel picks the first model of the first connected provider, else
-// of any provider. Rust: choose_model.
+// of any provider.
 func v1ChooseModel(all any) (string, string, bool) {
 	connected, providers := v1ProviderCatalog(all)
 	for _, id := range connected {
@@ -478,7 +475,7 @@ func v1ChooseModel(all any) (string, string, bool) {
 }
 
 // v1FindProviderForModel finds a provider that has target, connected ones
-// first. Rust: find_provider_for_model.
+// first.
 func v1FindProviderForModel(all any, target string) (string, string, bool) {
 	connected, providers := v1ProviderCatalog(all)
 	for _, id := range connected {
@@ -504,8 +501,7 @@ func v1FindProviderForModel(all any, target string) (string, string, bool) {
 }
 
 // v1FormatErrorObject turns an OpenCode error (ProviderAuthError, APIError,
-// UnknownError, ..., or a plain string) into a message. Rust:
-// format_opencode_error_object.
+// UnknownError, ..., or a plain string) into a message.
 func v1FormatErrorObject(errValue any) (string, bool) {
 	if s, ok := errValue.(string); ok {
 		return trimmedNonEmpty(s)
@@ -541,8 +537,7 @@ func v1FormatErrorObject(errValue any) (string, bool) {
 	return jsonStr(errValue, "name")
 }
 
-// v1ExtractErrorMessage is the message of a response's info.error. Rust:
-// extract_opencode_error_message.
+// v1ExtractErrorMessage is the message of a response's info.error.
 func v1ExtractErrorMessage(message any) (string, bool) {
 	info, found := jsonGet(message, "info")
 	if !found {
@@ -558,8 +553,7 @@ func v1ExtractErrorMessage(message any) (string, bool) {
 // v1FetchQuestionInput fetches the questions of a pending question tool
 // from GET /question, as `{"questions": [...]}` for the AskUserQuestion UI.
 // The SSE input of a question tool is a placeholder. It retries because the
-// question may not be registered when the event fires. Rust:
-// fetch_opencode_question_input.
+// question may not be registered when the event fires.
 func v1FetchQuestionInput(workingDir, toolCallID string) (any, bool) {
 	server, ok := currentServer()
 	if !ok || server.API != v1API {
@@ -620,7 +614,7 @@ func (r v1MessageResult) statusText() string { return v1StatusText(r.status) }
 // stopping early on a cancel or a force abort (then it aborts the session
 // server-side and reports stopped). The POST is never retried: it appends a
 // user message, and a timed-out request may already have been accepted
-// (#587). Rust: post_opencode_message_cancellable_with_timeout.
+// (#587).
 func v1PostMessageCancellable(ctx context.Context, forceAbort <-chan struct{}, msgURL, workingDir string, payload any, jeanSessionID, opencodeSessionID string, timeout time.Duration) (result v1MessageResult, stopped bool, err error) {
 	data, err := json.Marshal(payload)
 	if err != nil {

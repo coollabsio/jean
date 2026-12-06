@@ -50,7 +50,7 @@ func TestCommandsRequireProjectID(t *testing.T) {
 	}
 }
 
-func TestCommandErrorsMatchRust(t *testing.T) {
+func TestCommandErrors(t *testing.T) {
 	rt := newCommandRuntime(t)
 	off := testSettings(false)
 	on := testSettings(true)

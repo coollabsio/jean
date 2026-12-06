@@ -34,11 +34,11 @@ const (
 	keychainName  = "Codex Auth"
 )
 
-// usageClient mirrors build_usage_client (15 s timeout).
+// usageClient is the HTTP client for usage requests (15 s timeout).
 var usageClient = &http.Client{Timeout: 15 * time.Second}
 
-// authTokens is the "tokens" object of Codex's auth.json. Rust drops unknown
-// keys here and writes absent ones as null; so does this type.
+// authTokens is the "tokens" object of Codex's auth.json. It drops unknown
+// keys and writes absent ones as null.
 type authTokens struct {
 	AccessToken  *string `json:"access_token"`
 	RefreshToken *string `json:"refresh_token"`
@@ -46,8 +46,8 @@ type authTokens struct {
 	AccountID    *string `json:"account_id"`
 }
 
-// authFile is Codex's auth.json. Extra keeps every other top-level key, like
-// serde's #[serde(flatten)], so a rewrite does not lose Codex's own fields.
+// authFile is Codex's auth.json. Extra keeps every other top-level key, so a
+// rewrite does not lose Codex's own fields.
 type authFile struct {
 	Tokens       *authTokens
 	LastRefresh  *string
@@ -86,8 +86,8 @@ func (a *authFile) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// MarshalJSON writes the known keys first, in Rust's field order, then the
-// extra keys sorted.
+// MarshalJSON writes the known keys first, in a fixed order, then the extra
+// keys sorted.
 func (a authFile) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteByte('{')
@@ -179,7 +179,7 @@ func buildAuthPaths(codexHome, hostHome, wslHome string, wslEnabled bool, distro
 		paths = pushWSLAuthPaths(paths, wslHome, codexHome, distro)
 	}
 	paths = pushHostAuthPaths(paths, hostHome, codexHome)
-	// Vec::dedup: drop consecutive duplicates only.
+	// Drop consecutive duplicates only.
 	out := paths[:0]
 	for i, p := range paths {
 		if i == 0 || p != paths[i-1] {
@@ -449,7 +449,7 @@ func refreshErrorCode(body map[string]json.RawMessage) string {
 	return "token_expired"
 }
 
-// jsonString is serde_json's Value::as_str: the value when raw is a JSON string.
+// jsonString returns the value when raw is a JSON string.
 func jsonString(raw json.RawMessage) (string, bool) {
 	var s string
 	if len(raw) == 0 || raw[0] != '"' || json.Unmarshal(raw, &s) != nil {
@@ -459,7 +459,7 @@ func jsonString(raw json.RawMessage) (string, bool) {
 }
 
 // RefreshAppServerAuthTokens answers the Codex app-server's
-// chatgptAuthTokens/refresh request (Rust refresh_codex_app_server_auth_tokens).
+// chatgptAuthTokens/refresh request.
 // previousAccountID ("" for none) is used when the refresh carries no account id.
 func RefreshAppServerAuthTokens(ctx context.Context, rt *core.Runtime, previousAccountID string) (AppServerAuthTokens, error) {
 	binary, err := resolveBinary(rt)

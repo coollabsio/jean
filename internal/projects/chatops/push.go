@@ -8,9 +8,7 @@ import (
 	"strings"
 )
 
-// Ports of git.rs git_push, git_push_to_pr and open_pull_request.
-
-// prPushResult is git.rs PushResult. pushedRemote/pushedBranch are "" on
+// prPushResult is the result of a push. pushedRemote/pushedBranch are "" on
 // fallback, permission denial and GitLab pushes.
 type prPushResult struct {
 	output           string
@@ -96,7 +94,7 @@ func prCurrentUpstream(repoPath string) (remote, branch string, ok bool) {
 	return remote, branch, true
 }
 
-// prGitPull is git.rs git_pull: fetch <remote> <branch>, then merge
+// prGitPull runs fetch <remote> <branch>, then merge
 // <remote>/<branch>. Copy of the unexported projects.gitPull.
 func prGitPull(repoPath, branch, remote string) (string, error) {
 	fetch, err := runGit(repoPath, "fetch", remote, branch)

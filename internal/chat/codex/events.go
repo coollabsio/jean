@@ -165,7 +165,6 @@ func strPtrOf(v any, key string) *string {
 }
 
 // handleNotification maps one app-server notification to Jean events.
-// Rust: process_server_notification.
 func (s *turnState) handleNotification(method string, params any) {
 	// Text deltas flush only thinking (and vice versa) so same-type deltas
 	// keep coalescing; every other notification flushes both.
@@ -344,7 +343,7 @@ func jsonOutput(v any) string {
 	return jv.Marshal(v)
 }
 
-// itemStarted is process_codex_event for "item.started".
+// itemStarted handles an "item.started" event.
 func (s *turnState) itemStarted(item any) {
 	itemType := jv.StrOr(item, "type", "")
 	itemID := jv.StrOr(item, "id", "")
@@ -387,7 +386,7 @@ func informationalName(itemType string) string {
 	return "CodexTool"
 }
 
-// itemCompleted is process_codex_event for "item.completed".
+// itemCompleted handles an "item.completed" event.
 func (s *turnState) itemCompleted(item any) {
 	itemType := jv.StrOr(item, "type", "")
 	itemID := jv.StrOr(item, "id", "")
@@ -486,7 +485,7 @@ func (s *turnState) itemCompleted(item any) {
 }
 
 // notificationToHistoryLine converts a notification to the exec-format JSONL
-// line the run log keeps ("" for none). Rust: notification_to_history_line.
+// line the run log keeps ("" for none).
 func notificationToHistoryLine(method string, params any) string {
 	withTurnID := func(line map[string]any) string {
 		// turnId lets plan items merge with turn.plan_updated on reload.

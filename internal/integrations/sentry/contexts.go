@@ -21,7 +21,7 @@ func init() {
 // clearInheritedRegionCaches keeps per-project Sentry region caches consistent
 // with the global token: setting, changing or removing the global token drops
 // the cached region host of projects that inherit it (no per-project token).
-// Rust does this at the start of save_preferences.
+// It runs before preferences are saved.
 func clearInheritedRegionCaches(_ context.Context, rt *core.Runtime, old, next *preferences.AppPreferences) error {
 	if old == nil || equalPtr(old.SentryAuthToken, next.SentryAuthToken) {
 		return nil
@@ -61,24 +61,24 @@ func contextFile(rt *core.Runtime, projectName, issueID string) string {
 
 func refKey(projectName, issueID string) string { return projectName + "::" + issueID }
 
-// AddReference mirrors add_sentry_reference.
+// AddReference records that sessionID references the Sentry issue.
 func AddReference(rt *core.Runtime, projectName, issueID, sessionID string) error {
 	return github.AddReference(rt, github.RefSentry, refKey(projectName, issueID), sessionID)
 }
 
-// RemoveReference mirrors remove_sentry_reference. It reports whether the
+// RemoveReference drops the session's reference. It reports whether the
 // context just became orphaned.
 func RemoveReference(rt *core.Runtime, projectName, issueID, sessionID string) (bool, error) {
 	return github.RemoveReference(rt, github.RefSentry, refKey(projectName, issueID), sessionID)
 }
 
-// SessionRefs mirrors get_session_sentry_refs: the Sentry keys a session (or
-// worktree) references, sorted.
+// SessionRefs returns the Sentry keys a session (or worktree) references,
+// sorted.
 func SessionRefs(rt *core.Runtime, sessionID string) ([]string, error) {
 	return github.SessionRefs(rt, github.RefSentry, sessionID)
 }
 
-// LoadIssueContext mirrors load_sentry_issue_context: it writes the issue's
+// LoadIssueContext writes the issue's
 // context file and references it from the session.
 func LoadIssueContext(ctx context.Context, rt *core.Runtime, sessionID, projectID, issueID string) (IssueContext, error) {
 	cfg, err := getConfig(ctx, rt, projectID)
@@ -101,7 +101,7 @@ func LoadIssueContext(ctx context.Context, rt *core.Runtime, sessionID, projectI
 	return issue, nil
 }
 
-// RemoveIssueContext mirrors remove_sentry_issue_context. It needs only the
+// RemoveIssueContext drops the session's reference. It needs only the
 // project name, so stale contexts stay removable after the Sentry token or
 // organization is unset.
 func RemoveIssueContext(rt *core.Runtime, sessionID, projectID, issueID string) error {
@@ -126,8 +126,8 @@ func RemoveIssueContext(rt *core.Runtime, sessionID, projectID, issueID string) 
 	return nil
 }
 
-// GetIssueContextContents mirrors get_sentry_issue_context_contents: the
-// Sentry contexts loaded into a session or its worktree, read from disk.
+// GetIssueContextContents returns the Sentry contexts loaded into a session or
+// its worktree, read from disk.
 func GetIssueContextContents(ctx context.Context, rt *core.Runtime, sessionID string, worktreeID *string, projectID string) ([]IssueContext, error) {
 	cfg, err := getConfig(ctx, rt, projectID)
 	if err != nil {

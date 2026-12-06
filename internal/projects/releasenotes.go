@@ -9,10 +9,10 @@ import (
 	"strings"
 )
 
-// Non-gh, non-AI part of jean-core/src/projects/release_notes.rs: git commit
-// loading, PR/commit matching, issue-reference parsing and prompt formatting.
-// The GitHub calls sit behind PullRequestSource, which the gh port implements;
-// list_github_releases and generate_release_notes are not ported here.
+// Release notes data without gh or AI: git commit loading, PR/commit
+// matching, issue-reference parsing and prompt formatting. The GitHub calls
+// sit behind PullRequestSource, which internal/projects/aiops implements with
+// gh; list_github_releases and generate_release_notes live there too.
 
 var (
 	rnPRNumberInSubject = regexp.MustCompile(`\(#(\d+)\)`)

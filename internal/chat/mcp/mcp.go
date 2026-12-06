@@ -1,7 +1,6 @@
 // Package mcp holds the MCP server types shared by chat and the CLI packages
-// (chat/commands.rs McpServerInfo, McpHealthStatus, McpHealthResult), the
-// external-server cache (chat/mcp_external.rs), and MCP sign-in preparation
-// (chat/mcp_auth.rs).
+// (server info and health status), the external-server cache, and MCP
+// sign-in preparation.
 //
 // Leaf package: it must not import chat backends or CLI packages. They
 // install the calls it needs from init(): RegisterRefresher,
@@ -10,7 +9,7 @@ package mcp
 
 import "encoding/json"
 
-// ServerInfo mirrors McpServerInfo (camelCase JSON).
+// ServerInfo describes one MCP server (camelCase JSON).
 type ServerInfo struct {
 	Name   string          `json:"name"`
 	Config json.RawMessage `json:"config"`
@@ -21,7 +20,7 @@ type ServerInfo struct {
 	Backend string `json:"backend"`
 }
 
-// HealthStatus mirrors McpHealthStatus (camelCase unit variants).
+// HealthStatus is an MCP server's health (camelCase values).
 type HealthStatus string
 
 const (
@@ -33,7 +32,7 @@ const (
 	Unknown             HealthStatus = "unknown"
 )
 
-// HealthResult mirrors McpHealthResult.
+// HealthResult is the health of each MCP server.
 type HealthResult struct {
 	Statuses map[string]HealthStatus `json:"statuses"`
 }

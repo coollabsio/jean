@@ -6,10 +6,10 @@ import (
 	"strings"
 )
 
-// ApplyLinuxWebKitEnv sets the WebKitGTK environment of src-tauri
-// platform/linux_webkit.rs before the web view starts (issues #100, #129).
+// ApplyLinuxWebKitEnv sets the WebKitGTK environment before the web view
+// starts (issues #100, #129).
 // Variables the user set stay as they are. MyGo already turns the DMA-BUF
-// renderer off unless WEBKIT_DISABLE_DMABUF_RENDERER is set, as Rust did.
+// renderer off unless WEBKIT_DISABLE_DMABUF_RENDERER is set.
 //
 //   - JEAN_SAFE_GRAPHICS=1: WEBKIT_DISABLE_COMPOSITING_MODE=1 (software
 //     compositing, slow on low-power CPUs, so opt-in).
