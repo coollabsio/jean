@@ -13,7 +13,7 @@
 # Environment overrides (same names as flags when useful):
 #   JEAN_REPO, JEAN_VERSION, JEAN_HOST, JEAN_PORT, JEAN_TOKEN
 #   JEAN_SERVER_INSTALL_PATH, JEAN_SERVER_SERVICE, JEAN_SERVER_USER
-#   JEAN_SERVER_ENV_FILE, JEAN_SERVER_DATA_DIR
+#   JEAN_SERVER_ENV_FILE, JEAN_SERVER_DATA_DIR, JEAN_SERVER_DIST_DIR
 
 set -euo pipefail
 
@@ -28,6 +28,7 @@ SERVICE_NAME="${JEAN_SERVER_SERVICE:-jean-server}"
 SERVICE_USER="${JEAN_SERVER_USER:-}"
 ENV_FILE="${JEAN_SERVER_ENV_FILE:-}"
 DATA_DIR="${JEAN_SERVER_DATA_DIR:-}"
+DIST_DIR="${JEAN_SERVER_DIST_DIR:-}"
 SERVER_NAME="${JEAN_SERVER_NAME:-}"
 GITHUB_API="${GITHUB_API:-https://api.github.com}"
 GITHUB_DOWNLOAD="${GITHUB_DOWNLOAD:-https://github.com}"
@@ -80,20 +81,23 @@ Options:
   --service-name <name>    Unit name without .service (default: jean-server)
   --env-file <path>        Environment file path
   --data-dir <path>        JEAN_DATA_DIR for projects/prefs
+  --dist-dir <path>        Web frontend directory (default:
+                           /usr/local/share/jean-server/dist, or
+                           ~/.local/share/jean-server/dist with --user-install)
   --name <name>            Display name shown by Web Access clients
   --repo <owner/name>      GitHub repo (default: coollabsio/jean)
   --tarball <path>         Install from a local release .tar.gz instead of GitHub
   --no-service             Install binary + env only (skip service registration)
   --no-start               Do not start the service after install
   --no-enable              Do not enable the service at boot
-  --uninstall              Remove binary, env file, and service unit
+  --uninstall              Remove binary, frontend, env file, and service unit
   -y, --yes                Non-interactive (assume yes; use defaults / flags)
   -h, --help               Show this help
 
 Environment:
   JEAN_REPO JEAN_VERSION JEAN_HOST JEAN_PORT JEAN_TOKEN
   JEAN_SERVER_INSTALL_PATH JEAN_SERVER_SERVICE JEAN_SERVER_USER
-  JEAN_SERVER_ENV_FILE JEAN_SERVER_DATA_DIR
+  JEAN_SERVER_ENV_FILE JEAN_SERVER_DATA_DIR JEAN_SERVER_DIST_DIR
 EOF
 }
 
@@ -202,6 +206,23 @@ atomic_install_binary() {
   mv -f "$temp" "$dest"
 }
 
+# Replaces dest with a copy of src: copied beside it, then swapped in.
+atomic_install_dir() {
+  local src="$1"
+  local dest="$2"
+  local temp="${dest}.new-$$"
+  local old="${dest}.old-$$"
+  mkdir -p "$(dirname "$dest")"
+  rm -rf "$temp"
+  cp -R "$src" "$temp"
+  chmod -R a+rX "$temp"
+  if [[ -e "$dest" ]]; then
+    mv "$dest" "$old"
+  fi
+  mv "$temp" "$dest"
+  rm -rf "$old"
+}
+
 extract_binary_from_tarball() {
   local tarball="$1"
   local out_dir="$2"
@@ -229,6 +250,7 @@ write_env_file() {
   local no_token="$5"
   local data_dir="$6"
   local server_name="$7"
+  local dist_dir="$8"
   local dir
 
   dir="$(dirname "$path")"
@@ -249,6 +271,9 @@ write_env_file() {
     fi
     if [[ -n "$server_name" ]]; then
       echo "JEAN_SERVER_NAME=${server_name}"
+    fi
+    if [[ -n "$dist_dir" ]]; then
+      echo "JEAN_DIST_DIR=${dist_dir}"
     fi
   } >"$path"
   chmod 600 "$path"
@@ -341,6 +366,7 @@ uninstall_all() {
   local env_file="$2"
   local service="$3"
   local user_install="$4"
+  local dist_dir="$5"
 
   log "Stopping service (if present)"
   if [[ "$user_install" == "1" ]]; then
@@ -355,8 +381,9 @@ uninstall_all() {
     systemctl daemon-reload 2>/dev/null || true
   fi
 
-  log "Removing binary and env file"
+  log "Removing binary, frontend and env file"
   rm -f "$binary"
+  rm -rf "$dist_dir"
   rm -f "$env_file"
   log "Uninstall complete (data dir left intact)"
 }
@@ -623,6 +650,7 @@ while [[ $# -gt 0 ]]; do
     --service-name) SERVICE_NAME="$2"; shift 2 ;;
     --env-file) ENV_FILE="$2"; shift 2 ;;
     --data-dir) DATA_DIR="$2"; shift 2 ;;
+    --dist-dir) DIST_DIR="$2"; shift 2 ;;
     --name) SERVER_NAME="$2"; shift 2 ;;
     --repo) REPO="$2"; shift 2 ;;
     --tarball) LOCAL_TARBALL="$2"; shift 2 ;;
@@ -641,11 +669,13 @@ done
 # Defaults that depend on install mode
 if [[ "$USER_INSTALL" == "1" ]]; then
   INSTALL_PATH="${INSTALL_PATH:-$HOME/.local/bin/jean-server}"
+  DIST_DIR="${DIST_DIR:-$HOME/.local/share/jean-server/dist}"
   ENV_FILE="${ENV_FILE:-$HOME/.config/jean-server/jean-server.env}"
   SERVICE_USER="${SERVICE_USER:-$(id -un)}"
   DATA_DIR="${DATA_DIR:-$HOME/.local/share/com.jean.desktop}"
 else
   INSTALL_PATH="${INSTALL_PATH:-/usr/local/bin/jean-server}"
+  DIST_DIR="${DIST_DIR:-/usr/local/share/jean-server/dist}"
   ENV_FILE="${ENV_FILE:-/etc/jean-server.env}"
   SERVICE_USER="${SERVICE_USER:-root}"
 fi
@@ -657,7 +687,7 @@ if [[ "$UNINSTALL" == "1" ]]; then
   if [[ "$USER_INSTALL" != "1" ]] && ! is_root; then
     die "Uninstall of system install requires root (or use --user-install)"
   fi
-  uninstall_all "$INSTALL_PATH" "$ENV_FILE" "$SERVICE_NAME" "$USER_INSTALL"
+  uninstall_all "$INSTALL_PATH" "$ENV_FILE" "$SERVICE_NAME" "$USER_INSTALL" "$DIST_DIR"
   exit 0
 fi
 
@@ -758,6 +788,16 @@ BINARY_SRC="$(extract_binary_from_tarball "$TARBALL_PATH" "$EXTRACT_DIR")"
 log "Installing binary to ${INSTALL_PATH}"
 atomic_install_binary "$BINARY_SRC" "$INSTALL_PATH"
 
+# Go releases read the web frontend from disk (dist/ in the archive). Older
+# releases embedded it and ship no dist/.
+DIST_SRC="$(dirname "$BINARY_SRC")/dist"
+if [[ -f "${DIST_SRC}/index.html" ]]; then
+  log "Installing web frontend to ${DIST_DIR}"
+  atomic_install_dir "$DIST_SRC" "$DIST_DIR"
+else
+  DIST_DIR=""
+fi
+
 if [[ -n "$DATA_DIR" ]]; then
   mkdir -p "$DATA_DIR"
   if [[ "$SERVICE_USER" != "root" && "$USER_INSTALL" != "1" ]]; then
@@ -767,7 +807,7 @@ if [[ -n "$DATA_DIR" ]]; then
 fi
 
 log "Writing env file ${ENV_FILE}"
-write_env_file "$ENV_FILE" "$HOST" "$PORT" "$TOKEN" "$NO_TOKEN" "$DATA_DIR" "$SERVER_NAME"
+write_env_file "$ENV_FILE" "$HOST" "$PORT" "$TOKEN" "$NO_TOKEN" "$DATA_DIR" "$SERVER_NAME" "$DIST_DIR"
 
 if [[ "$NO_SERVICE" == "1" ]]; then
   log "Skipping service registration (--no-service)"
@@ -840,6 +880,9 @@ fi
 echo
 log "jean-server installed"
 echo "  binary : ${INSTALL_PATH}"
+if [[ -n "$DIST_DIR" ]]; then
+  echo "  web    : ${DIST_DIR}"
+fi
 echo "  env    : ${ENV_FILE}"
 echo "  bind   : ${HOST}:${PORT}"
 if [[ "$NO_TOKEN" == "1" ]]; then

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from 'react'
 
 /**
  * Auto-resize textarea fallback for engines that don't support CSS `field-sizing: content`.
- * WebKitGTK (Tauri on Linux) lacks support — this hook provides a JS-based equivalent.
+ * WebKitGTK (the Linux desktop webview) lacks support — this hook provides a JS-based equivalent.
  *
  * When `field-sizing: content` IS supported (Chrome 123+, Firefox 131+, Safari 18.4+),
  * the hook is a no-op — CSS handles everything.

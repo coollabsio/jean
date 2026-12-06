@@ -139,13 +139,14 @@ events. Bootstrap events carry a cache-persisted marker so they do not trigger
 a second frontend write, preventing stable polling from causing React
 notifications and disk writes.
 
-Non-active worktrees are refreshed by sweeps in `background_tasks/mod.rs`.
+Non-active worktrees are refreshed by sweeps in `internal/background/manager.go`.
 Every 2 minutes the git status sweep refreshes every listed worktree, with 4
 workers. Every 5 minutes the PR sweep refreshes every listed PR, with 2 workers,
-through the GitHub quota guard. Each sweep runs on its own thread behind an
+through the GitHub quota guard. Each sweep runs on its own goroutine behind an
 in-flight flag, so it never delays active-worktree polling or overlaps its
-previous run. Both sweeps and `fetch_worktrees_status` share
-`for_each_bounded`, which caps concurrent workers to keep fd usage flat.
+previous run. Both sweeps use `forEachBounded`, and `fetch_worktrees_status`
+(`internal/projects/gitstatus.go`) uses its own worker cap. Both caps keep fd
+usage flat.
 
 Polling pauses only when every UI client has blurred. Focus and the selected
 (active) worktree are tracked per client (`UiClient`): the native window and

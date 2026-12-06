@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/tauri-mock'
+import { test, expect } from '../fixtures/backend-mock'
 
 test.describe('Keyboard shortcuts', () => {
   test('Cmd+K opens command palette', async ({ mockPage }) => {

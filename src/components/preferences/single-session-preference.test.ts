@@ -6,15 +6,13 @@ const readSource = (path: string) =>
   readFileSync(join(process.cwd(), path), 'utf8')
 
 describe('removed single session per worktree preference', () => {
-  it('removes the preference and its behavior from frontend and backend', () => {
+  it('removes the preference and its behavior from the frontend', () => {
     const sources = [
       'src/types/preferences.ts',
       'src/components/preferences/panes/GeneralPane.tsx',
       'src/components/preferences/preferences-search.ts',
       'src/components/chat/SessionChatModal.tsx',
       'src/components/titlebar/TitleBar.tsx',
-      'jean-core/src/lib.rs',
-      'jean-core/src/chat/commands.rs',
       'src/services/preferences.test.ts',
     ]
 

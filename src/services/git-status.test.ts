@@ -119,7 +119,7 @@ describe('git-status service', () => {
     mockListen.mockResolvedValue(vi.fn())
     mockIsWorktreeRunningNonPlan.mockReturnValue(false)
     mockWsConnected = true
-    // Mock Tauri environment
+    // Mock a connected backend
     const { isTauri } = vi.mocked(await import('@/services/projects'))
     isTauri.mockReturnValue(true)
     const { updateWorktreeCachedStatus } = vi.mocked(
@@ -224,7 +224,7 @@ describe('git-status service', () => {
       })
     })
 
-    it('skips when not in Tauri', async () => {
+    it('skips without a backend connection', async () => {
       const { isTauri } = vi.mocked(await import('@/services/projects'))
       isTauri.mockReturnValue(false)
 
@@ -326,12 +326,12 @@ describe('git-status service', () => {
       })
     })
 
-    it('throws when not in Tauri', async () => {
+    it('throws without a backend connection', async () => {
       const { isTauri } = vi.mocked(await import('@/services/projects'))
       isTauri.mockReturnValue(false)
 
       await expect(gitPull('wt-1', '/path', 'main')).rejects.toThrow(
-        'Git pull only available in Tauri'
+        'Git pull needs a backend connection'
       )
     })
   })
@@ -418,12 +418,12 @@ describe('git-status service', () => {
       })
     })
 
-    it('throws when not in Tauri', async () => {
+    it('throws without a backend connection', async () => {
       const { isTauri } = vi.mocked(await import('@/services/projects'))
       isTauri.mockReturnValue(false)
 
       await expect(getGitDiff('/path', 'uncommitted')).rejects.toThrow(
-        'Git diff only available in Tauri'
+        'Git diff needs a backend connection'
       )
     })
 

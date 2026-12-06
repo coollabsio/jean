@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect, activateWorktree } from '../fixtures/tauri-mock'
+import { test, expect, activateWorktree } from '../fixtures/backend-mock'
 
 // The permissions menu is nested in the model picker popover. Closing the
 // menu or picking a mode must keep the picker open.

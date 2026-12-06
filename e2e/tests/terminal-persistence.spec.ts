@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/tauri-mock'
+import { test, expect } from '../fixtures/backend-mock'
 import { project, worktree1 } from '../fixtures/invoke-handlers'
 
 /**

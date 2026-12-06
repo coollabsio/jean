@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
-import fs from 'fs'
 import { execSync } from 'child_process'
 import readline from 'readline'
+
+import { readVersions, writeVersions } from './release-versions.mjs'
 
 function exec(command, options = {}) {
   try {
@@ -63,66 +64,16 @@ async function prepareRelease() {
     exec('bun run check:all')
     console.log('✅ All checks passed')
 
-    // Update package.json
-    console.log('\n📝 Updating package.json...')
-    const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'))
-    const oldPkgVersion = pkg.version
-    pkg.version = cleanVersion
-    fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n')
-    console.log(`   ${oldPkgVersion} → ${cleanVersion}`)
-
-    // Update Cargo.toml
-    console.log('📝 Updating Cargo.toml...')
-    const cargoPath = 'src-tauri/Cargo.toml'
-    const cargoToml = fs.readFileSync(cargoPath, 'utf8')
-    const oldCargoVersion = cargoToml.match(/version = "([^"]*)"/)
-    const updatedCargo = cargoToml.replace(
-      /version = "[^"]*"/,
-      `version = "${cleanVersion}"`
-    )
-    fs.writeFileSync(cargoPath, updatedCargo)
-    console.log(
-      `   ${oldCargoVersion ? oldCargoVersion[1] : 'unknown'} → ${cleanVersion}`
-    )
-
-    // Update tauri.conf.json
-    console.log('📝 Updating tauri.conf.json...')
-    const tauriConfigPath = 'src-tauri/tauri.conf.json'
-    const tauriConfig = JSON.parse(fs.readFileSync(tauriConfigPath, 'utf8'))
-    const oldTauriVersion = tauriConfig.version
-    tauriConfig.version = cleanVersion
-    fs.writeFileSync(
-      tauriConfigPath,
-      JSON.stringify(tauriConfig, null, 2) + '\n'
-    )
-    console.log(`   ${oldTauriVersion} → ${cleanVersion}`)
-
-    // Run bun install to update lock files
-    console.log('\n📦 Updating lock files...')
-    exec('bun install', { silent: true })
-    console.log('✅ Lock files updated')
-
-    // Verify configurations
-    console.log('\n🔍 Verifying configurations...')
-
-    if (!tauriConfig.bundle?.createUpdaterArtifacts) {
-      console.warn(
-        '⚠️  Warning: createUpdaterArtifacts not enabled in tauri.conf.json'
-      )
-    } else {
-      console.log('✅ Updater artifacts enabled')
+    console.log('\n📝 Updating version files...')
+    for (const { path, version: old } of readVersions(process.cwd())) {
+      console.log(`   ${path}: ${old} → ${cleanVersion}`)
     }
+    writeVersions(process.cwd(), cleanVersion)
 
-    if (!tauriConfig.plugins?.updater?.pubkey) {
-      console.warn('⚠️  Warning: Updater public key not configured')
-    } else {
-      console.log('✅ Updater public key configured')
-    }
-
-    // Final check that Rust code compiles
+    // Final check that the Go binaries compile with the new version
     console.log('\n🔍 Running final compilation check...')
-    exec('source ~/.cargo/env && cd src-tauri && cargo check')
-    console.log('✅ Rust compilation check passed')
+    exec('go build ./cmd/jean ./cmd/jean-server')
+    console.log('✅ Go compilation check passed')
 
     console.log(`\n🎉 Successfully prepared release ${tagVersion}!`)
     console.log('\n📋 Next steps:')
@@ -136,7 +87,6 @@ async function prepareRelease() {
     console.log('\n🚀 After publishing the GitHub Release:')
     console.log('   • GitHub Actions will automatically build all platforms')
     console.log('   • Artifacts will be uploaded to the release')
-    console.log('   • Users will receive auto-update notifications')
 
     const answer = await askQuestion(
       '\n❓ Would you like me to commit and push? (y/N): '

@@ -1,6 +1,6 @@
 import { test as base, expect, type Page } from '@playwright/test'
 import { defaultResponses } from '../fixtures/invoke-handlers'
-import { activateWorktree } from '../fixtures/tauri-mock'
+import { activateWorktree } from '../fixtures/backend-mock'
 
 const mockMcpServers = [
   { name: 'test-server-1', scope: 'user', disabled: false, config: {} },

@@ -1,4 +1,4 @@
-import { test, expect, activateWorktree } from '../fixtures/tauri-mock'
+import { test, expect, activateWorktree } from '../fixtures/backend-mock'
 
 test.describe('Model Selection', () => {
   test('model selector shows current model in chat toolbar', async ({

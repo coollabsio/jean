@@ -1,87 +1,31 @@
 # Build Performance (Local)
 
-The default `[profile.release]` in `src-tauri/Cargo.toml` is tuned for distribution: `lto = true`, `codegen-units = 1`, `opt-level = "s"`, `strip = true`. That is correct for shipped binaries, but a clean local `tauri build` takes ~3 minutes on an M-series Mac.
+Jean is pure Go (no cgo) plus a Vite frontend. You need Go (the version in `go.mod`) and Bun. Go caches compiled packages in `GOCACHE` (`go env GOCACHE`), so a second build compiles only the packages that changed. There is no build profile or compiler cache to set up.
 
-For local iteration (testing release behavior without shipping it), use the `release-fast` profile and sccache.
+## Pick the smallest build that tests your change
 
-## release-fast profile
+| Goal                         | Command                                 | Notes                                                                               |
+| ---------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------- |
+| Compile check                | `go build ./cmd/jean ./cmd/jean-server` | No frontend build, no packaging                                                     |
+| Go tests                     | `bun run go:test`                       | `go vet ./... && go test ./...`. Use `go test ./internal/<pkg>/...` for one package |
+| Backend with the web UI      | `bun run go:server`                     | Headless server (`go run ./cmd/jean-server`), no window                             |
+| Desktop app with live reload | `bun run mygo:dev`                      | Runs the Vite dev server and rebuilds and restarts the app when Go code changes     |
+| Release-like desktop app     | `bun run mygo:build`                    | Builds the frontend, compiles, and packages for this machine only                   |
 
-Defined in `src-tauri/Cargo.toml`:
+`bun run mygo:dev` builds a development app named `Jean Dev` with the identifier `com.jean.desktop.dev`, so its MyGo state (single-instance lock, web view profile) stays apart from an installed Jean. Jean's own data directory is shared: it is `com.jean.desktop` (`internal/core/runtime.go`) unless you set `JEAN_DATA_DIR`. See `cli.md` in the MyGo docs (`$(go env GOMODCACHE)/github.com/egoist/mygo@v0.11.1/docs/`).
 
-```toml
-[profile.release-fast]
-inherits = "release"
-codegen-units = 16
-lto = "thin"
-opt-level = 2
-strip = "debuginfo"
-incremental = true
-```
+## Make `mygo build` faster
 
-Run via:
+`bun run mygo:build` runs `go tool mygo build`. These flags skip packaging steps that a local test does not need. Pass them after `--`, for example `bun run mygo:build -- -skip-dmg`:
 
-```bash
-bun run tauri:build:fast
-```
+- `-skip-dmg`: do not make the macOS disk image. The `.app` is still in `build/darwin-<arch>/`.
+- `-skip-notarize`: do not notarize.
+- `-skip-installer`: do not make the Windows installer.
+- `-skip-build-command`: do not run `bun run build`. Use it when `dist/` is already current.
 
-This wraps `tauri build --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}' -- --profile release-fast`.
+`mygo build` builds for this machine by default. Do not pass `-platform darwin/universal` for a local test, because it compiles the app two times (arm64 and amd64).
 
-- `--bundles dmg` produces a `.dmg` installer. The `.app` is built as a required intermediate (lives in `src-tauri/target/release-fast/bundle/macos/Jean.app`) — DMG can't exist without it. Use `--bundles app` instead if you don't need the installer (saves ~10–30s of DMG packaging).
-- `--config '{...}'` disables `createUpdaterArtifacts` for this build, so it doesn't fail on missing `TAURI_SIGNING_PRIVATE_KEY`. Updater bundles only matter for shipped releases.
-- Everything after `--` is forwarded to `cargo build`. The Tauri CLI doesn't expose `--profile` natively.
+## Install a local build
 
-Tradeoff: the resulting binary is ~10–20% larger and slightly slower than `[profile.release]`. Use it for local testing only — CI and release scripts (`tauri:build`, `tauri:build:macos`, `tauri:build:linux`, `tauri:build:windows`) keep using `[profile.release]`.
-
-## sccache
-
-`sccache` caches rustc output across cleans, branch switches, and dependency rebuilds. Big win on second+ build after `cargo clean`.
-
-### Install
-
-```bash
-# macOS
-brew install sccache
-
-# Linux
-cargo install sccache --locked
-# or use your distro package
-```
-
-### Configure
-
-Create `src-tauri/.cargo/config.toml` (gitignored — each dev configures locally because the binary path is machine-specific):
-
-```toml
-[build]
-rustc-wrapper = "/opt/homebrew/bin/sccache"   # macOS Apple Silicon
-# rustc-wrapper = "/usr/local/bin/sccache"    # macOS Intel / older Linux
-# rustc-wrapper = "/home/<you>/.cargo/bin/sccache"  # Linux cargo-installed
-```
-
-Use `which sccache` to find your path.
-
-### Verify
-
-```bash
-sccache --show-stats
-```
-
-After a build, look for non-zero "Compile requests executed" / "Cache hits". The cache lives at `~/Library/Caches/Mozilla.sccache` (macOS) or `~/.cache/sccache` (Linux).
-
-## Why no mold/sold linker?
-
-`mold` does not support macOS targets. `sold` (its macOS fork) is fragile to set up and the default `ld-prime` linker shipped with Xcode 15+ is already fast. Linker time is not the bottleneck on macOS for this codebase.
-
-## Single-architecture macOS builds
-
-`bun run tauri:build:macos` uses `--target universal-apple-darwin`, which compiles the entire crate twice (arm64 + x86_64) and `lipo`s the binaries. For local testing on an M-series Mac, omit the target — `bun run tauri:build:fast` builds host-only and roughly halves Rust compile time.
-
-## Expected results
-
-| Scenario                          | Before |   After |
-| --------------------------------- | -----: | ------: |
-| Cold build (`cargo clean` first)  | ~3m09s | ~60–90s |
-| Incremental (touch one Rust file) | ~3m09s | ~20–45s |
-| Sccache hit (after branch switch) | ~3m09s | ~30–60s |
-
-Numbers are approximate and depend on Mac model, dependency state, and sccache warmth.
+- macOS: `bun run install:local:go` builds the app and installs it as `/Applications/Jean Go.app`.
+- Linux server: `bun run install:local:server:go` installs `/usr/local/bin/jean-server-go` and the `jean-go.service` unit.

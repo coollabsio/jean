@@ -2,90 +2,90 @@
 
 ## Prerequisites
 
-- **Node.js** LTS (v20+)
-- **bun** ([https://bun.sh](https://bun.sh))
-- **Rust** stable toolchain ([rustup.rs](https://rustup.rs))
+- [Go](https://go.dev/dl/), the version in `go.mod`
+- [Bun](https://bun.sh)
+- [Node.js](https://nodejs.org/) LTS (v20+), for some scripts and tests
 
-### Platform-specific dependencies
+Jean runs on [MyGo](https://mygo.run). MyGo is pure Go and needs no cgo, so you do
+not need a C compiler or system development packages to build Jean.
 
-**macOS**: Xcode Command Line Tools
+The desktop app uses the system webview at run time:
 
-```bash
-xcode-select --install
-```
+- **Linux** needs GTK 3 and WebKitGTK 4.1.
+  - Debian and Ubuntu: `sudo apt install libwebkit2gtk-4.1-0`
+  - Arch Linux: `sudo pacman -S webkit2gtk-4.1`
+- **Windows 10** needs the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Windows 11 includes it.
+- **macOS** needs nothing more.
 
-**Linux** (Debian/Ubuntu/Linux Mint):
+The headless server (`cmd/jean-server`) needs no webview.
 
-```bash
-sudo apt update
-sudo apt install libwebkit2gtk-4.1-dev librsvg2-dev patchelf gstreamer1.0-plugins-good
-
-# Ubuntu/Linux Mint: prefer Ayatana AppIndicator (avoids conflicts between old libappindicator3 and Ayatana packages)
-sudo apt install libayatana-appindicator3-dev
-
-# Debian/older distros (if Ayatana packages are unavailable):
-# sudo apt install libappindicator3-dev
-```
-
-**Linux** (Arch Linux/Manjaro):
+## Quick start
 
 ```bash
-sudo pacman -S webkit2gtk-4.1 librsvg patchelf libayatana-appindicator gst-plugins-good
-```
-
-**Linux Remote Desktop (RDP/xrdp)**: See [Linux Remote Development](#linux-remote-development-rdpxrdp) section below.
-
-**Windows**: No additional dependencies
-
-## Quick Start
-
-```bash
-# Clone the repository
 git clone https://github.com/coollabsio/jean.git
 cd jean
-
-# Install dependencies
 bun install
-
-# Start development
-bun run tauri:dev # Also keeps the web-access dist rebuilt in the background
+bun run mygo:dev
 ```
 
-## Project Structure
+`bun run mygo:dev` starts the Vite dev server and opens the desktop app.
+
+To run the headless server instead, build the frontend first. The server serves
+`dist/` from the current directory.
+
+```bash
+bun run build
+bun run go:server -- --host 127.0.0.1 --port 3456
+```
+
+## Project structure
 
 ```
 jean/
+├── cmd/
+│   ├── jean/               # Desktop app (also `jean --headless`)
+│   └── jean-server/        # Headless server
+├── internal/               # Go backend
+│   ├── app/                # Startup and CLI flags
+│   ├── core/               # Command dispatch and runtime directories
+│   ├── server/             # HTTP and WebSocket server (Web Access)
+│   ├── chat/               # Chat orchestration and AI backends
+│   ├── projects/           # Projects, worktrees, and git
+│   ├── terminal/           # PTY terminals
+│   └── preferences/        # Preferences and UI state
 ├── src/                    # React frontend
 │   ├── components/         # UI components
 │   ├── hooks/              # Custom React hooks
 │   ├── services/           # TanStack Query hooks
 │   ├── store/              # Zustand stores
 │   └── types/              # TypeScript interfaces
-├── src-tauri/              # Rust backend
-│   └── src/
-│       ├── lib.rs          # Core logic
-│       ├── chat/           # Chat operations
-│       ├── projects/       # Worktree/git operations
-│       └── terminal/       # PTY management
 ├── docs/developer/         # Architecture documentation
+├── mygo.json               # MyGo app configuration
 └── package.json
 ```
 
-## Development Commands
+Jean keeps its data in the `com.jean.desktop` app-data directory. Set `JEAN_DATA_DIR` to use a different directory.
 
-| Command                 | Description                                        |
-| ----------------------- | -------------------------------------------------- |
-| `bun run tauri:dev`     | Start app in development mode and rebuild web dist |
-| `bun run tauri:dev:rdp` | Start in dev mode with RDP/remote desktop support  |
-| `bun run check:all`     | **Run all quality checks (must pass before PR)**   |
-| `bun run typecheck`     | TypeScript type checking                           |
-| `bun run lint`          | ESLint (zero warnings enforced)                    |
-| `bun run lint:fix`      | Auto-fix lint issues                               |
-| `bun run format`        | Format code with Prettier                          |
-| `bun run test`          | Run Vitest in watch mode                           |
-| `bun run test:run`      | Run tests once                                     |
-| `bun run rust:clippy`   | Rust linting (warnings = errors)                   |
-| `bun run rust:fmt`      | Format Rust code                                   |
+## Development commands
+
+| Command              | Description                                          |
+| -------------------- | ---------------------------------------------------- |
+| `bun run mygo:dev`   | Start the desktop app in development mode            |
+| `bun run mygo:build` | Build the desktop app packages into `build/`         |
+| `bun run go:server`  | Run the headless server (`go run ./cmd/jean-server`) |
+| `bun run check:all`  | **Run all quality checks (must pass before PR)**     |
+| `bun run go:test`    | Run `go vet ./...` and `go test ./...`               |
+| `bun run typecheck`  | TypeScript type checking                             |
+| `bun run lint`       | ESLint (zero warnings enforced)                      |
+| `bun run lint:fix`   | Auto-fix lint issues                                 |
+| `bun run format`     | Format code with Prettier                            |
+| `bun run test`       | Run Vitest in watch mode                             |
+| `bun run test:run`   | Run tests once                                       |
+
+### Install a local build
+
+- **macOS**: `bun run install:local:go` builds the app and installs it as `/Applications/Jean Go.app`.
+- **Linux server**: `bun run install:local:server:go` builds the server, installs it as `/usr/local/bin/jean-server-go`, and restarts the `jean-go.service` systemd unit.
 
 ## Code Style
 
@@ -99,10 +99,10 @@ jean/
   - 2-space indentation
   - Trailing commas (ES5)
 
-### Rust
+### Go
 
-- **rustfmt** for formatting
-- **clippy** with warnings as errors
+- **gofmt** for formatting
+- **go vet** with no findings
 
 ## Key Patterns
 
@@ -132,38 +132,22 @@ const handleAction = useCallback(() => setData(newData), [data, setData])
 
 ### Backend Communication
 
-All Tauri commands are wrapped in TanStack Query hooks in `src/services/`.
+The frontend calls Go commands through `src/lib/native-bridge.ts`. TanStack Query hooks in `src/services/` wrap these calls.
 
 ## Testing
 
 - **Frontend**: Vitest + React Testing Library
-- **Backend**: `cargo test`
+- **Backend**: `go test ./...`
 - **Run before PR**: `bun run check:all`
 
-## Linux Remote Development (RDP/xrdp)
+## Linux remote development (RDP and xrdp)
 
-When developing on Linux via remote desktop (RDP/xrdp), you may encounter noisy EGL/Mesa/ZINK warnings like:
-
-- `libEGL warning: failed to create dri2 screen`
-- `MESA: ZINK: failed to choose pdev`
-
-This is common in VM/RDP environments where GPU acceleration is unavailable. Use the provided wrapper script:
+In a VM or an RDP session, GPU acceleration is often not available. WebKitGTK
+can then log EGL, Mesa, or ZINK warnings. To use software rendering, run:
 
 ```bash
-# Auto-detects RDP session and enables software rendering
-bun run tauri:dev:rdp
-
-# Force software rendering (useful if auto-detection doesn't work)
-bun run tauri:dev:rdp -- --force
+LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11 bun run mygo:dev
 ```
-
-Or manually set environment variables:
-
-```bash
-LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11 bun run tauri:dev
-```
-
-**Note**: Software rendering is slower than hardware acceleration, but in RDP setups hardware acceleration is typically unavailable anyway. This approach provides cleaner logs and more consistent startup.
 
 ## Submitting Changes
 

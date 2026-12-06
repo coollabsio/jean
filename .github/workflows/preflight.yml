@@ -12,27 +12,10 @@ on:
 permissions:
   contents: read
 
-env:
-  CARGO_TERM_COLOR: always
-  RUST_BACKTRACE: 1
-
 jobs:
-  build:
-    name: Build (${{ matrix.platform }})
-    runs-on: ${{ matrix.platform }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: 'macos-latest'
-            preflightArgs: '--target universal-apple-darwin'
-          - platform: 'ubuntu-22.04'
-            preflightArgs: ''
-          - platform: 'ubuntu-22.04-arm'
-            preflightArgs: ''
-          - platform: 'windows-latest'
-            preflightArgs: ''
-
+  go:
+    name: Go (fmt, vet, test, cross-build)
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -41,11 +24,73 @@ jobs:
         if: inputs.version != ''
         run: node scripts/assert-release-version.js "${{ inputs.version }}"
 
-      - name: Install Linux dependencies
-        if: startsWith(matrix.platform, 'ubuntu')
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: gofmt
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2
+          unformatted="$(gofmt -l cmd internal)"
+          if [ -n "$unformatted" ]; then
+            echo "Run gofmt -w on:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test ./...
+
+      # MyGo needs no cgo, so every desktop and server target builds here.
+      - name: Cross-build jean and jean-server
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            echo "::group::$target"
+            GOOS="${target%/*}" GOARCH="${target#*/}" go build -o /dev/null ./cmd/jean
+            GOOS="${target%/*}" GOARCH="${target#*/}" go build -o /dev/null ./cmd/jean-server
+            echo "::endgroup::"
+          done
+
+  package:
+    name: MyGo package (linux/amd64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      - name: mygo build
+        run: go tool mygo build -platform linux/amd64
+
+      - name: Check packages
+        run: |
+          ls -la build/linux-amd64
+          test -x build/linux-amd64/jean
+          ls build/linux-amd64/*.deb build/linux-amd64/*.rpm build/linux-amd64/*.tar.gz
+
+  frontend:
+    name: Frontend and scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -60,19 +105,6 @@ jobs:
           restore-keys: |
             bun-${{ runner.os }}-
 
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Install macOS universal targets
-        if: matrix.platform == 'macos-latest'
-        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
-
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: './src-tauri -> target'
-          shared-key: preflight-${{ matrix.platform }}
-
       - name: Install frontend dependencies
         run: bun install --frozen-lockfile
 
@@ -82,21 +114,11 @@ jobs:
       - name: Lint
         run: bun run lint
 
-      # Tauri build script requires bundle.resources path `../dist` to exist
-      # (see tauri.conf.json). Keep this even if dist/.gitkeep is missing.
-      # Use bash so Windows runners don't use PowerShell mkdir (fails if dist exists).
-      - name: Ensure dist exists for Tauri resources
-        shell: bash
-        run: mkdir -p dist && touch dist/.gitkeep
-
-      - name: Rust clippy
-        run: bun run rust:clippy
-
       - name: Frontend tests
         run: bun run test:run
 
-      - name: Rust tests
-        run: bun run rust:test
+      - name: Build frontend
+        run: bun run build
 
-      - name: Build Tauri app without bundling
-        run: bun run tauri build ${{ matrix.preflightArgs }} --no-bundle --ci
+      - name: Script tests
+        run: bun run test:scripts

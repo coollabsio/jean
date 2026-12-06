@@ -1,225 +1,86 @@
 # Release System
 
-This document explains how the automated release system works and how to use it.
+A Jean release has two parts:
 
-## Overview
+- **Desktop app:** built and packaged by MyGo (`mygo build`).
+- **Headless server:** the `jean-server` binary (`cmd/jean-server`) for web access hosts.
 
-The release system provides:
+The GitHub Actions workflows `.github/workflows/release.yml` (desktop) and `.github/workflows/server-release.yml` (server) build the release artifacts. Read those files for the current jobs and triggers.
 
-- **Automated GitHub Actions workflow** for building releases
-- **Version management script** for updating all version files
-- **Auto-updater support** for seamless user updates
-- **Cross-platform builds** (currently macOS, easily extended)
+## Version files
 
-## Initial Setup
+These files carry the release version. `scripts/release-versions.mjs` lists them, and all version scripts read that list:
 
-### 1. Generate Signing Keys
+| File                  | Field                                                                  |
+| --------------------- | ---------------------------------------------------------------------- |
+| `package.json`        | `"version"`                                                            |
+| `mygo.json`           | `"version"` (MyGo links it into the app; `app_get_version` returns it) |
+| `internal/app/app.go` | `var Version`                                                          |
 
-First, generate a keypair for signing updates:
+Scripts:
 
-```bash
-# Install Tauri CLI if not already installed
-bun add -g @tauri-apps/cli@next
+- `bun run version:bump`: change the version in all version files.
+- `bun run release:assert-version vX.Y.Z`: fail when a version file does not match.
+- `bun run release:prepare vX.Y.Z`: see below.
 
-# Generate keypair
-tauri signer generate -w ~/.tauri/myapp.key
+## Release process
 
-# This outputs:
-# Private key: (saved to ~/.tauri/myapp.key)
-# Public key: dW50cnVzdGVkIGNvbW1lbnQ6...
-```
-
-### 2. Configure GitHub Repository
-
-Add these secrets to your GitHub repository (Settings → Secrets and variables → Actions):
-
-- `TAURI_PRIVATE_KEY`: Content of `~/.tauri/myapp.key`
-- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: Password you set (if any)
-
-### 3. Update Configuration Files
-
-**Update `src-tauri/tauri.conf.json`:**
-
-```json
-{
-  "plugins": {
-    "updater": {
-      "active": true,
-      "endpoints": [
-        "https://github.com/YOUR_USERNAME/YOUR_REPO/releases/latest/download/latest.json"
-      ],
-      "dialog": true,
-      "pubkey": "YOUR_PUBLIC_KEY_FROM_STEP_1"
-    }
-  }
-}
-```
-
-**Update GitHub workflow in `.github/workflows/release.yml`:**
-
-- Change `Tauri Template App` to your app name
-- Update release body text
-
-**Update bundle info in `tauri.conf.json`:**
-
-- Change `publisher`, `shortDescription`, `longDescription`
-- Update `productName` and `identifier`
-
-## Release Process
-
-### Simple Method
-
-1. **Prepare release:**
+1. Prepare the release:
 
    ```bash
    bun run release:prepare v1.0.0
    ```
 
-2. **Script will:**
-   - Check git status is clean
-   - Run all quality checks (`bun run check:all`)
-   - Update versions in `package.json`, `Cargo.toml`, `tauri.conf.json`
-   - Ask if you want to commit and push automatically
+   `scripts/prepare-release.js` does these steps:
+   - Makes sure the git working tree is clean.
+   - Runs `bun run check:all`.
+   - Writes the new version to all version files.
+   - Runs `go build ./cmd/jean ./cmd/jean-server`.
+   - Asks if it must commit and push.
 
-3. **GitHub Actions will:**
-   - Build the native app and headless server artifacts
-   - Create a draft release
-   - Generate `latest.json` for auto-updates
-   - Upload all installers and signatures
+2. On GitHub, create the release with the tag `v1.0.0`, write the release notes, and publish it.
+3. The release workflows build the artifacts and upload them to the release.
+4. Before you announce the release, make sure the release commit passed CI.
 
-4. **Manually publish the draft release** on GitHub
+## Desktop build (MyGo)
 
-Before publishing, manually confirm that the intended release commit passed CI.
+`bun run mygo:build` runs `go tool mygo build` with `MYGO_LDFLAGS='-X github.com/coollabsio/jean/internal/jeanmcp.BuildMode=prod'`. MyGo reads `mygo.json` (name `Jean`, identifier `com.jean.desktop`, `main: ./cmd/jean`). It:
 
-### Manual Method
+1. Runs `buildCommand` (`bun run build`), which builds the frontend into `dist/`.
+2. Compiles `cmd/jean` with the frontend embedded. The build is pure Go (no cgo), so one machine can compile for all platforms.
+3. Packages the app in `build/<os>-<arch>/`.
+4. Signs what it can. With updates configured, it also writes signed update archives and per-platform manifests.
 
-If you prefer more control:
+| Platform | Output in `build/<os>-<arch>/`                                                                                 |
+| -------- | -------------------------------------------------------------------------------------------------------------- |
+| macOS    | `Jean.app` and a `.dmg` (disk images are made on macOS only)                                                   |
+| Windows  | `Jean.exe` and an NSIS installer                                                                               |
+| Linux    | The executable, a `.desktop` entry, a `.tar.gz` with `install.sh`, and `.deb`, `.rpm`, and `PKGBUILD` packages |
 
-```bash
-# 1. Update versions manually in:
-#    - package.json
-#    - src-tauri/Cargo.toml
-#    - src-tauri/tauri.conf.json
+Use `-platform` for other targets, for example `-platform darwin/universal,linux/amd64`. The Linux desktop app needs GTK 3 and WebKitGTK 4.1 at run time. The headless server needs neither.
 
-# 2. Run checks
-bun run check:all
+See `distribution.md`, `updates.md`, and `cli.md` in the MyGo docs (`$(go env GOMODCACHE)/github.com/egoist/mygo@v0.11.1/docs/`) for signing, notarization, installers, and `mygo build -upload`.
 
-# 3. Commit and tag
-git add .
-git commit -m "chore: release v1.0.0"
-git tag v1.0.0
-git push origin main --tags
-```
+## Update signing
 
-## Auto-Updater
+Installed apps accept only updates signed with the private key that matches the public key in the `updates` section of `mygo.json`:
 
-The auto-updater provides:
+1. Run `go tool mygo keygen` once. It writes `mygo-update.key` (private) and `mygo-update.pub` (public).
+2. Put the public key and the release location in `mygo.json` `updates`.
+3. Keep the private key out of the repository. Give it to the build as the `MYGO_UPDATER_PRIVATE_KEY` secret.
 
-- **Automatic update checks** 5 seconds after app launch
-- **User-friendly dialogs** for update notifications
-- **Background downloads** with progress tracking
-- **Seamless installation** with restart prompts
-- **Silent error handling** for network issues
-
-### How It Works
-
-1. App waits 5 seconds after launch
-2. Silently checks for updates using `@tauri-apps/plugin-updater`
-3. If update available, shows browser `confirm()` dialog
-4. Downloads and installs in background with progress logging
-5. Shows completion dialog with restart option
-6. Uses `@tauri-apps/plugin-process` to restart if user agrees
-
-### Implementation
-
-The auto-updater is implemented in `src/App.tsx`:
-
-```typescript
-import { check } from '@tauri-apps/plugin-updater'
-import { relaunch } from '@tauri-apps/plugin-process'
-
-// Inside useEffect:
-const checkForUpdates = async () => {
-  try {
-    const update = await check()
-    if (update) {
-      const shouldUpdate = confirm(`Update available: ${update.version}...`)
-      if (shouldUpdate) {
-        await update.downloadAndInstall(/* progress callback */)
-        const shouldRestart = confirm('Update completed successfully!...')
-        if (shouldRestart) await relaunch()
-      }
-    }
-  } catch (error) {
-    // Silent fail - don't bother user with network issues
-    logger.error('Update check failed:', error)
-  }
-}
-```
-
-### Configuration
-
-The updater is configured in `tauri.conf.json`:
-
-- **Active**: `true` to enable update checks
-- **Dialog**: `true` to show built-in dialogs (we use custom confirm dialogs)
-- **Endpoints**: GitHub releases URL with template placeholder
-- **Public Key**: Template placeholder for signing verification
-
-## File Structure
-
-```
-.github/workflows/
-  release.yml              # GitHub Actions workflow
-
-scripts/
-  prepare-release.js       # Version management script
-
-src-tauri/
-  tauri.conf.json         # Bundle and updater configuration
-
-package.json              # Release scripts
-```
-
-## Release Artifacts
-
-Each release creates:
-
-- **macOS**: `.dmg` installer
-- **Windows**: `.msi` installer (when configured)
-- **Linux**: `.deb` and `.AppImage` (when configured)
-- **Auto-updater**: `latest.json` manifest and `.sig` signature files
+`mygo.json` has no `updates` section now, so builds do not write update files. See [auto-updates.md](./auto-updates.md).
 
 ## Troubleshooting
 
-**Release workflow doesn't trigger:**
+- **Workflow does not start:** make sure the tag starts with `v` (for example `v1.0.0`) and the release is published.
+- **Build fails:** run `bun run check:all` and `bun run mygo:build` on your machine.
+- **Version mismatch:** run `bun run release:assert-version vX.Y.Z` to see which file is wrong.
 
-- Ensure tag starts with `v` (e.g., `v1.0.0`)
-- Check that tag was pushed: `git push origin --tags`
+## Version strategy
 
-**Build fails:**
+Jean uses semantic versioning (`v1.0.0`):
 
-- Verify GitHub secrets are set correctly
-- Ensure all tests pass locally: `bun run check:all`
-
-**Auto-updater issues:**
-
-- Check that public key matches the private key used for signing
-- Verify endpoint URL matches your GitHub repository
-- Check console logs in the app for error details
-
-## Version Strategy
-
-We use semantic versioning (`v1.0.0`):
-
-- **Major** (1.x.x): Breaking changes
-- **Minor** (x.1.x): New features, backwards compatible
-- **Patch** (x.x.1): Bug fixes, backwards compatible
-
-All three files must have matching versions:
-
-- `package.json` → `"version": "1.0.0"`
-- `src-tauri/Cargo.toml` → `version = "1.0.0"`
-- `src-tauri/tauri.conf.json` → `"version": "1.0.0"`
-
-The prepare-release script handles this automatically.
+- **Major** (1.x.x): breaking changes
+- **Minor** (x.1.x): new features, backwards compatible
+- **Patch** (x.x.1): bug fixes, backwards compatible

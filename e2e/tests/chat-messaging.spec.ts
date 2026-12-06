@@ -1,4 +1,4 @@
-import { test, expect, activateWorktree } from '../fixtures/tauri-mock'
+import { test, expect, activateWorktree } from '../fixtures/backend-mock'
 
 test.describe('Chat Messaging', () => {
   test('send a message and receive a streamed response', async ({

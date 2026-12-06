@@ -117,7 +117,7 @@ current manifest again. Login stays `devin auth login`.
 Run the focused checks:
 
 ```sh
-cargo test --manifest-path jean-core/Cargo.toml devin --lib
+go test ./internal/chat/devin/... ./internal/cli/devin/...
 bun run test:run src/services/devin-cli.test.ts src/services/mcp.test.ts
 ```
 

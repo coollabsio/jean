@@ -15,9 +15,8 @@ import (
 	"github.com/coollabsio/jean/internal/platform"
 )
 
-// The files in testdata/rust_* and testdata/decode/*.rust.out are output of
-// the Rust reference itself (serde_json on jean-core's structs), written by
-// testdata/rustdump/regen.sh. They are not hand-derived.
+// The files in testdata/rust_* and testdata/decode/*.rust.out were recorded
+// from the Rust app (serde_json on its structs) and are now plain fixtures.
 
 func TestLoadPreferencesOnEmptyDataDirReturnsRustDefault(t *testing.T) {
 	if runtime.GOOS == "windows" {

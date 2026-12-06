@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -22,14 +21,11 @@ import (
 //
 //	JEAN_REAL_SESSIONS=~/.local/share/com.jean.desktop/sessions
 //	JEAN_REAL_LIMIT=300  (optional; sessions to sample, default all)
-//	JEAN_RUSTDUMP=/tmp/jean-chat-model-rustdump/target/release/chat-model-rustdump
-//	  (optional; files whose bytes changed must match Rust's re-encoding)
 func TestRealSessionData(t *testing.T) {
 	src := os.Getenv("JEAN_REAL_SESSIONS")
 	if src == "" {
 		t.Skip("set JEAN_REAL_SESSIONS to check real session data")
 	}
-	rustdump := os.Getenv("JEAN_RUSTDUMP")
 	rt := newRuntime(t)
 	dst := filepath.Join(rt.DataDir, "sessions")
 
@@ -71,18 +67,8 @@ func TestRealSessionData(t *testing.T) {
 			counts[kind+" byte-identical"]++
 		case sameJSON(saved, want):
 			counts[kind+" same JSON, HashMap key order differs"]++
-		case rustdump != "":
-			typ := map[string]string{"index": "WorktreeIndex", "metadata": "SessionMetadata"}[kind]
-			out, err := exec.Command(rustdump, "decode", typ, original).Output()
-			must(t, err)
-			if r := bytes.TrimSuffix(out, []byte("\n")); bytes.Equal(saved, r) || sameJSON(saved, r) {
-				counts[kind+" older file, identical to Rust re-encoding"]++
-			} else {
-				counts[kind+" DIFFERS from Rust"]++
-				t.Errorf("%s: Go save differs from Rust's re-encoding", original)
-			}
 		default:
-			counts[kind+" older file, changed (set JEAN_RUSTDUMP to compare)"]++
+			counts[kind+" older file, changed"]++
 		}
 	}
 

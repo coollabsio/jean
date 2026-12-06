@@ -12,8 +12,6 @@ import {
   unscopeUIStateResources,
 } from '@/lib/ui-state-resources'
 
-const isTauri = hasBackend
-
 // Query keys for UI state
 export const uiStateQueryKeys = {
   all: ['ui-state'] as const,
@@ -25,9 +23,9 @@ export function useUIState() {
   return useQuery({
     queryKey: uiStateQueryKeys.state(),
     queryFn: async (): Promise<UIState> => {
-      // Return defaults when running outside Tauri (e.g., bun run dev in browser)
+      // Return defaults when running without a backend (e.g., bun run dev in browser)
       if (!hasBackendTransport()) {
-        logger.debug('Not in Tauri context, using default UI state')
+        logger.debug('No backend connection, using default UI state')
         return defaultUIState
       }
 
@@ -57,9 +55,9 @@ export function useSaveUIState() {
 
   return useMutation({
     mutationFn: async (uiState: UIState) => {
-      // Skip persistence when running outside Tauri (e.g., bun run dev in browser)
-      if (!isTauri()) {
-        logger.debug('Not in Tauri context, UI state not persisted to disk', {
+      // Skip persistence when running without a backend (e.g., bun run dev in browser)
+      if (!hasBackend()) {
+        logger.debug('No backend connection, UI state not persisted to disk', {
           uiState,
         })
         return

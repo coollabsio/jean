@@ -16,30 +16,32 @@ fingerprint, ports, optional identity file) and persists
 target. The live URL is `http://127.0.0.1:<local-port>` from tunnel status.
 
 Direct-URL tokens stay in `localStorage`. SSH tokens use the OS credential
-store on macOS (Keychain) and Windows (Credential Manager): service
-`coollabs.jean`, account `ssh-tunnel-<profile id>`. Linux writes a `0600`
-`ssh-tunnel/secrets.json` file. The Secret Service crate needs a newer Rust
-than this repository's toolchain, so it is not linked. The renderer hydrates
-tokens into memory and never writes them back.
+store through MyGo (Keychain on macOS, Secret Service on Linux, Credential
+Manager on Windows): service `coollabs.jean`, account
+`ssh-tunnel-<profile id>`. When the OS store is not available, Jean writes a
+`0600` `ssh-tunnel/secrets.json` file. Reads check the OS store first, then the
+file, because older Linux builds kept tokens in the file only
+(`internal/desktop/sshtunnel/secrets.go`). The renderer hydrates tokens into
+memory and never writes them back.
 
 ## Process
 
-`SshTunnelSupervisor` (Tauri state) spawns `ssh -N` through
-`jean_core::silent_command` so Windows does not flash a console. Host keys are
+`Supervisor` (`internal/desktop/sshtunnel/supervisor.go`) spawns `ssh -N`
+through `platform.SilentCommand` so Windows does not flash a console. Host keys are
 pinned in `{app data}/ssh-tunnel/known_hosts` after the user confirms the
 SHA256 fingerprint from `ssh-keyscan`. The tunnel uses `StrictHostKeyChecking=yes`
 and does not accept new keys on its own.
 
 Retryable drops reconnect at 1s, 2s, 4s, 8s, 16s, then 30s. Host-key mismatch,
 authentication failure, a missing `ssh` binary, and HTTP 401/403 stop until
-the profile changes or the user retries. Exit, and ExitRequested when the app
-is actually quitting, call `shutdown()`. A prevented exit (nonsurvivable
-sessions) leaves the tunnels up. Removing a profile stops `ssh` and deletes
+the profile changes or the user retries. When the app quits
+(`mygo.App.OnQuit`), `shutdown()` stops every tunnel. A prevented close
+(nonsurvivable sessions) leaves the tunnels up. Removing a profile stops `ssh` and deletes
 the secret.
 
-Commands are desktop IPC only (`LOCAL_SHELL` / `DESKTOP_ONLY` in
-`src/lib/transport.ts`). They are not registered on the jean-core HTTP
-dispatch, and MCP stays enabled.
+Commands are desktop-only (`core.CommandLocal`; `LOCAL_SHELL` / `DESKTOP_ONLY`
+in `src/lib/transport.ts`). Over the WebSocket they answer `Unknown command`.
+`cmd/jean-server` does not link the package, and MCP stays enabled.
 
 ## Embedded browser preview
 

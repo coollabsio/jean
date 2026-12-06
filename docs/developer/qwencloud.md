@@ -64,7 +64,7 @@ Do not commit API keys. The Claude profile writes a settings file under
 
 One Codex caveat: Jean validates an inherited model against Codex app-server's
 `model/list` catalog, but deliberately **skips that check when a custom
-provider is active** (`jean-core/src/chat/codex.rs`), because the catalog
+provider is active** (`resolveInheritedModel` in `internal/chat/codex/params.go`), because the catalog
 belongs to the CLI's current account, not to QwenCloud. Explicit model choices
 are still passed through and validated by the CLI.
 
@@ -160,7 +160,7 @@ coding models stay available. The list is always editable before saving.
 - Selecting the `qwencloud` Pi preset **autofetches** the model list. Changing
   the region **or billing mode** re-fetches, because availability differs for
   both. A **Fetch models from QwenCloud** button refreshes manually.
-- The `fetch_qwencloud_models` command (`jean-core/src/qwencloud.rs`) reads the
+- The `fetch_qwencloud_models` command (`internal/appcmds/qwencloud.go`) reads the
   key env var for the selected mode (`DASHSCOPE_API_KEY` or
   `QWENCLOUD_TOKEN_PLAN_API_KEY`) from the **Jean process environment**. The key
   is never stored in preferences and never crosses the Web Access WebSocket.

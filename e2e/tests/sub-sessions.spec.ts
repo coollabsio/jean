@@ -1,4 +1,4 @@
-import { test, expect, activateWorktree } from '../fixtures/tauri-mock'
+import { test, expect, activateWorktree } from '../fixtures/backend-mock'
 import type { Page } from '@playwright/test'
 
 async function openFixture(page: Page, fixture: string) {

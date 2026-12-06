@@ -30,7 +30,10 @@ test('install-jean-server.sh help documents core options', () => {
 
 test('install-jean-server.sh script covers download, verify, systemd, env file', () => {
   const source = readFileSync(script, 'utf8')
-  assert.match(source, /jean-server-linux-\$\{ARCH\}|jean-server-\$\{ASSET_ARCH\}/)
+  assert.match(
+    source,
+    /jean-server-linux-\$\{ARCH\}|jean-server-\$\{ASSET_ARCH\}/
+  )
   assert.match(source, /sha256|Checksum/)
   assert.match(source, /systemctl/)
   assert.match(source, /EnvironmentFile/)
@@ -43,6 +46,14 @@ test('install-jean-server.sh script covers download, verify, systemd, env file',
   assert.match(source, /--uninstall/)
 })
 
+test('install-jean-server.sh installs the dist/ frontend of Go archives', () => {
+  const source = readFileSync(script, 'utf8')
+  assert.match(source, /atomic_install_dir "\$DIST_SRC" "\$DIST_DIR"/)
+  assert.match(source, /JEAN_DIST_DIR=\$\{dist_dir\}/)
+  assert.match(source, /\/usr\/local\/share\/jean-server\/dist/)
+  assert.match(source, /--dist-dir\) DIST_DIR=/)
+})
+
 test('install-jean-server.sh refuses public bind without token', () => {
   const source = readFileSync(script, 'utf8')
   assert.match(source, /Refusing --no-token with public bind host/)
@@ -53,7 +64,11 @@ test('headless docs recommend official Node.js installation for managed tools', 
   const docs = readFileSync(resolve(root, 'docs/headless-server.md'), 'utf8')
   assert.match(docs, /Node\.js and npm/)
   assert.match(docs, /https:\/\/nodejs\.org\/en\/download/)
-  assert.match(docs, /does not recommend Debian\/Ubuntu's `nodejs` package/)
+  // Prose may wrap anywhere.
+  assert.match(
+    docs,
+    /does\s+not\s+recommend\s+Debian\/Ubuntu's\s+`nodejs`\s+package/
+  )
 })
 
 test('install-jean-server.sh prompts for bind interface and supports presets', () => {

@@ -19,8 +19,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CARGO_TERM_COLOR: always
-  RUST_BACKTRACE: 1
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}-server
 
@@ -46,44 +44,26 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building Jean server artifacts for $RELEASE_TAG"
 
+  # jean-server needs no cgo, so one runner builds every target. Each
+  # archive holds jean-server-<os>-<arch>[.exe] and dist/, the frontend,
+  # which the server reads from disk (JEAN_DIST_DIR).
   build-binaries:
-    name: Build server binary (${{ matrix.arch }})
+    name: Build server binaries
     needs: metadata
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: ubuntu-22.04
-            arch: amd64
-            asset: jean-server-linux-amd64
-          - runner: ubuntu-22.04-arm
-            arch: arm64
-            asset: jean-server-linux-arm64
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Install Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libssl-dev pkg-config
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
-
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: |
-            ./jean-core -> target
-            ./src-server -> target
-          shared-key: server-${{ matrix.arch }}
 
       - name: Install frontend dependencies
         run: bun install --frozen-lockfile
@@ -92,14 +72,33 @@ jobs:
         run: bun run build
 
       - name: Build jean-server
-        run: cd src-server && cargo build --release --locked
-
-      - name: Verify Tauri-free headless runtime
+        env:
+          CGO_ENABLED: '0'
+          VERSION: ${{ needs.metadata.outputs.version }}
         run: |
-          ! cargo tree --manifest-path src-server/Cargo.toml -p jean-server | grep -Ei 'tauri|wry|webkit|gtk'
-          ! ldd src-server/target/release/jean-server | grep -Ei 'webkit|gtk|appindicator'
-          env -u DISPLAY -u WAYLAND_DISPLAY JEAN_DATA_DIR="$RUNNER_TEMP/jean-data" \
-            src-server/target/release/jean-server --host 127.0.0.1 --port 3457 --no-token &
+          ldflags="-s -w -X github.com/coollabsio/jean/internal/jeanmcp.BuildMode=prod"
+          if [[ "$VERSION" =~ ^[0-9] ]]; then
+            ldflags="$ldflags -X github.com/coollabsio/jean/internal/app.Version=$VERSION"
+          fi
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            os="${target%/*}" arch="${target#*/}"
+            ext=""; [ "$os" = windows ] && ext=".exe"
+            GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "$ldflags" \
+              -o "bin/jean-server-${os}-${arch}${ext}" ./cmd/jean-server
+          done
+
+      - name: Smoke test linux/amd64
+        run: |
+          # `! cmd` never fails a step under errexit, so test explicitly.
+          if ldd bin/jean-server-linux-amd64; then
+            echo "jean-server must be a static binary"
+            exit 1
+          fi
+          # A prod Jean writes its MCP entry into every CLI config under HOME at
+          # startup: give the smoke run its own HOME.
+          mkdir -p "$RUNNER_TEMP/jean-home"
+          env -u DISPLAY -u WAYLAND_DISPLAY HOME="$RUNNER_TEMP/jean-home" JEAN_DATA_DIR="$RUNNER_TEMP/jean-data" JEAN_DIST_DIR="$PWD/dist" \
+            bin/jean-server-linux-amd64 --host 127.0.0.1 --port 3457 --no-token &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
           for _ in $(seq 1 30); do
@@ -107,33 +106,48 @@ jobs:
             sleep 1
           done
           curl --fail http://127.0.0.1:3457/readyz
+          curl --fail --silent http://127.0.0.1:3457/ | grep -q '<div id="root"'
 
-      - name: Package binary
+      - name: Package archives
         env:
           VERSION: ${{ needs.metadata.outputs.version }}
-          ASSET: ${{ matrix.asset }}
         run: |
           mkdir -p artifacts
-          cp src-server/target/release/jean-server "artifacts/${ASSET}"
-          tar -C artifacts -czf "artifacts/${ASSET}-${VERSION}.tar.gz" "${ASSET}"
-          shasum -a 256 "artifacts/${ASSET}-${VERSION}.tar.gz" > "artifacts/${ASSET}-${VERSION}.tar.gz.sha256"
+          for binary in bin/*; do
+            name="$(basename "$binary")"
+            asset="${name%.exe}"
+            stage="$RUNNER_TEMP/stage-$asset"
+            mkdir -p "$stage"
+            cp "$binary" "$stage/$name"
+            cp -R dist "$stage/dist"
+            if [[ "$name" == *.exe ]]; then
+              (cd "$stage" && python3 -m zipfile -c "$GITHUB_WORKSPACE/artifacts/${asset}-${VERSION}.zip" "$name" dist)
+              archive="artifacts/${asset}-${VERSION}.zip"
+            else
+              tar -C "$stage" -czf "artifacts/${asset}-${VERSION}.tar.gz" "$name" dist
+              archive="artifacts/${asset}-${VERSION}.tar.gz"
+            fi
+            (cd artifacts && shasum -a 256 "$(basename "$archive")" > "$(basename "$archive").sha256")
+          done
+          ls -la artifacts
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: jean-server-linux-${{ matrix.arch }}
+          name: jean-server
           path: |
             artifacts/*.tar.gz
+            artifacts/*.zip
             artifacts/*.sha256
 
       - name: Upload release assets
-        # Allow workflow_dispatch re-runs after fixing a tagged release (e.g. lockfile).
+        # Allow workflow_dispatch re-runs after fixing a tagged release.
         if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.version != '')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.metadata.outputs.tag }}
         run: |
-          gh release upload "$RELEASE_TAG" artifacts/*.tar.gz artifacts/*.sha256 --clobber
+          gh release upload "$RELEASE_TAG" artifacts/*.tar.gz artifacts/*.zip artifacts/*.sha256 --clobber
 
   publish-update-manifest:
     name: Publish server-latest.json
@@ -146,17 +160,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Download amd64 artifact
+      - name: Download server archives
         uses: actions/download-artifact@v4
         with:
-          name: jean-server-linux-amd64
-          path: artifacts/amd64
-
-      - name: Download arm64 artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: jean-server-linux-arm64
-          path: artifacts/arm64
+          name: jean-server
+          path: artifacts
 
       - name: Build and upload server-latest.json
         env:
@@ -168,8 +176,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          amd64_sha=$(awk '{print $1}' artifacts/amd64/jean-server-linux-amd64-${VERSION}.tar.gz.sha256)
-          arm64_sha=$(awk '{print $1}' artifacts/arm64/jean-server-linux-arm64-${VERSION}.tar.gz.sha256)
+          amd64_sha=$(awk '{print $1}' artifacts/jean-server-linux-amd64-${VERSION}.tar.gz.sha256)
+          arm64_sha=$(awk '{print $1}' artifacts/jean-server-linux-arm64-${VERSION}.tar.gz.sha256)
           pub_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
           PUB_DATE="$pub_date" AMD64_SHA="$amd64_sha" ARM64_SHA="$arm64_sha" \
@@ -218,10 +226,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Download server binary
+      - name: Download server archives
         uses: actions/download-artifact@v4
         with:
-          name: jean-server-linux-${{ matrix.arch }}
+          name: jean-server
           path: artifacts
 
       - name: Prepare Docker context
@@ -232,6 +240,7 @@ jobs:
           mkdir -p docker-context
           tar -xzf "artifacts/jean-server-linux-${ARCH}-${VERSION}.tar.gz" -C docker-context
           mv "docker-context/jean-server-linux-${ARCH}" docker-context/jean-server
+          test -f docker-context/dist/index.html
           chmod +x docker-context/jean-server
           cp scripts/docker-entrypoint.sh docker-context/docker-entrypoint.sh
           cp Dockerfile.server-runtime docker-context/Dockerfile

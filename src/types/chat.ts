@@ -1537,7 +1537,7 @@ export interface PendingImage {
 }
 
 /**
- * Response from the save_pasted_image Tauri command
+ * Response from the save_pasted_image command
  */
 export interface SaveImageResponse {
   /** Unique ID for this image */
@@ -1589,7 +1589,7 @@ export interface PendingTextFile {
 }
 
 /**
- * Response from the save_pasted_text Tauri command
+ * Response from the save_pasted_text command
  */
 export interface SaveTextResponse {
   /** Unique ID for this text file */
@@ -1611,7 +1611,7 @@ export interface SaveFileResponse {
 }
 
 /**
- * Response from the read_pasted_text Tauri command
+ * Response from the read_pasted_text command
  */
 export interface ReadTextResponse {
   /** Content of the text file */
@@ -1691,7 +1691,7 @@ export interface ClaudeCommand {
 
 /**
  * A group of skills from an installed Claude plugin
- * Returned by the list_plugin_skills Tauri command
+ * Returned by the list_plugin_skills command
  */
 export interface PluginSkillGroup {
   /** Plugin display name (e.g., "Superpowers", "Frontend Design") */
@@ -1898,14 +1898,14 @@ export interface SavedContext {
 }
 
 /**
- * Response from list_saved_contexts Tauri command
+ * Response from list_saved_contexts command
  */
 export interface SavedContextsResponse {
   contexts: SavedContext[]
 }
 
 /**
- * Response from save_context_file Tauri command
+ * Response from save_context_file command
  */
 export interface SaveContextResponse {
   /** Unique ID for this context */
@@ -1942,7 +1942,7 @@ export interface AllSessionsEntry {
 }
 
 /**
- * Response from list_all_sessions Tauri command
+ * Response from list_all_sessions command
  */
 export interface AllSessionsResponse {
   entries: AllSessionsEntry[]

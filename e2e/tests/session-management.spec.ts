@@ -1,4 +1,4 @@
-import { test, expect, activateWorktree } from '../fixtures/tauri-mock'
+import { test, expect, activateWorktree } from '../fixtures/backend-mock'
 
 test.describe('Session Management', () => {
   test('create new session via + button', async ({ mockPage }) => {

@@ -8,7 +8,7 @@ import (
 )
 
 // TestTOMLEditsMatchRustToml_edit compares the Codex/Grok config edits with
-// goldens produced by Rust toml_edit (testdata/rustoracle/regen.sh).
+// goldens recorded from Rust toml_edit, now plain fixtures.
 func TestTOMLEditsMatchRustTomlEdit(t *testing.T) {
 	entry := mcpEntry{command: "/usr/bin/agent-browser", screenshotDir: `C:\Users\me\com.jean.desktop\browser-screenshots`}
 	inputs, _ := filepath.Glob("testdata/toml/*.toml")

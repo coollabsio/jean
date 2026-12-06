@@ -357,7 +357,7 @@ function App() {
     [relaunchApp]
   )
 
-  /** Native shell: run Tauri updater when a web client requests desktop install. */
+  /** Native shell: run the desktop updater when a web client requests desktop install. */
   const runNativeDesktopUpdateInstall = useCallback(async () => {
     if (!isNativeApp()) return
     try {
@@ -1581,7 +1581,7 @@ function App() {
   }, [webBackend, queryClient])
 
   // Web clients request desktop install via apply_server_update → this event.
-  // Only the *host* native shell should run Tauri's updater (not a remote client
+  // Only the *host* native shell should run the desktop updater (not a remote client
   // that happens to receive the same event over the WebSocket).
   useEffect(() => {
     if (!isNativeApp()) return

@@ -462,7 +462,7 @@ export function MainWindow() {
   // Handle CMD+N keybinding to create new worktree
   useCreateWorktreeKeybinding()
 
-  // Set browser tab title in web mode (native app sets window title via Tauri)
+  // Set browser tab title in web mode (the native app sets the window title)
   useEffect(() => {
     if (!isNativeApp()) {
       document.title = windowTitle

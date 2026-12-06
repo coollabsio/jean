@@ -17,7 +17,6 @@ import type {
   GrokUsageSnapshot,
 } from '@/types/grok-cli'
 
-const isTauri = hasBackendTransport
 const USAGE_REFRESH_MS = 1000 * 60 * 5
 
 export const grokCliQueryKeys = {
@@ -63,7 +62,7 @@ export function useGrokPathDetection(options?: { enabled?: boolean }) {
       version: string | null
       packageManager: string | null
     }> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return {
           found: false,
           path: null,
@@ -98,7 +97,8 @@ export function useGrokCliStatus(options?: {
   return useQuery({
     queryKey: [...grokCliQueryKeys.status(), serverId ?? 'local'],
     queryFn: async (): Promise<GrokCliStatus> => {
-      if (!isTauri()) return { installed: false, version: null, path: null }
+      if (!hasBackendTransport())
+        return { installed: false, version: null, path: null }
       try {
         return await invokeForOptionalServer<GrokCliStatus>(
           serverId,
@@ -121,10 +121,10 @@ export function useGrokCliAuth(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...grokCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<GrokAuthStatus> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return {
           authenticated: false,
-          error: 'Not in Tauri context',
+          error: 'No backend connection',
           timedOut: false,
         }
       }
@@ -156,7 +156,7 @@ export function useGrokUsage(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...grokCliQueryKeys.usage(), serverId ?? 'local'],
     queryFn: async (): Promise<GrokUsageSnapshot> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         throw new Error('Grok usage is only available when connected to Jean')
       }
       return invokeForOptionalServer<GrokUsageSnapshot>(
@@ -180,7 +180,7 @@ export function useAvailableGrokModels(options?: {
   return useQuery({
     queryKey: [...grokCliQueryKeys.models(), serverId ?? 'local'],
     queryFn: async (): Promise<GrokModelInfo[]> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return fallbackGrokModels
       }
       try {
@@ -204,7 +204,7 @@ export function useAvailableGrokVersions(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...grokCliQueryKeys.versions(), serverId ?? 'local'],
     queryFn: async (): Promise<GrokReleaseInfo[]> => {
-      if (!isTauri()) return fallbackGrokVersions
+      if (!hasBackendTransport()) return fallbackGrokVersions
       try {
         const versions = await invokeForOptionalServer<
           {

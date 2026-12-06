@@ -1,7 +1,7 @@
 /**
  * Git host provider resolution for the frontend.
  *
- * Wraps the `get_git_provider` Tauri command (which resolves a project's
+ * Wraps the `get_git_provider` command (which resolves a project's
  * provider from its `jean.json` + origin remote) and exposes provider-aware
  * labels so the UI can say "Merge Request" vs "Pull Request", pick the right
  * CLI-auth state, etc.
@@ -11,8 +11,6 @@ import { useQuery } from '@tanstack/react-query'
 import { invoke } from '@/lib/transport'
 import { hasBackendTransport } from '@/lib/environment'
 import type { GitProvider } from '@/types/provider'
-
-const isTauri = hasBackendTransport
 
 export interface GitProviderInfo {
   provider: GitProvider
@@ -37,7 +35,7 @@ export const gitProviderQueryKeys = {
 
 /**
  * Resolve a project's git host provider. Defaults to GitHub when unknown or
- * outside a Tauri context, matching the backend's fallback.
+ * without a backend connection, matching the backend's fallback.
  */
 export function useProjectGitProvider(
   projectPath: string | null | undefined,
@@ -46,7 +44,7 @@ export function useProjectGitProvider(
   return useQuery<GitProviderInfo>({
     queryKey: gitProviderQueryKeys.forPath(projectPath, owner),
     queryFn: async () => {
-      if (!isTauri() || !projectPath) {
+      if (!hasBackendTransport() || !projectPath) {
         return { provider: 'github', host: 'github.com' }
       }
       try {

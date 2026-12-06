@@ -94,7 +94,7 @@ export const canOpenInTerminal = (): boolean =>
 export const canOpenInFinder = (serverId?: string): boolean =>
   isLocalBackend() && (!serverId || serverId === 'local')
 
-/** A backend is available (either Tauri IPC, WebSocket connection, or E2E mock). */
+/** A backend is available (native bridge, WebSocket connection, or E2E mock). */
 export const hasBackend = (): boolean => {
   if (isLocalBackend()) return true
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

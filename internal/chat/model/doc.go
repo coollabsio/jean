@@ -8,8 +8,6 @@
 // MarshalCompact (events, command results) for byte-identical output; plain
 // json.Marshal escapes <, >, & and U+2028, which serde_json does not.
 //
-// types_gen.go is generated from the Rust source by ./gen. The goldens in
-// testdata come from the Rust code itself: see testdata/rustdump/regen.sh.
+// The goldens in testdata were recorded from the Rust app and are now plain
+// fixtures.
 package model
-
-//go:generate go run ./gen

@@ -14,12 +14,12 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// tricky is TRICKY in testdata/rustdump/main.rs: HTML characters, U+2028/9,
+// tricky is the string the golden cases embed: HTML characters, U+2028/9,
 // escapes, a control character, non-ASCII.
 const tricky = "a<b>&c\u2028d\u2029\"e\\f\n\t\a é 🎉"
 
-// readGolden returns testdata/events.golden (written by
-// testdata/rustdump/regen.sh from the Rust structs) by case name.
+// readGolden returns testdata/events.golden (recorded from the Rust structs,
+// now a plain fixture) by case name.
 func readGolden(t *testing.T) map[string]string {
 	t.Helper()
 	f, err := os.Open("testdata/events.golden")
@@ -93,7 +93,7 @@ func TestEventPayloadsMatchRustBytes(t *testing.T) {
 	}
 	for name := range payloads {
 		if _, ok := golden[name]; !ok {
-			t.Errorf("Go payload %s has no golden case; add it to testdata/rustdump/main.rs", name)
+			t.Errorf("Go payload %s has no golden case; add it to testdata/events.golden", name)
 		}
 	}
 }

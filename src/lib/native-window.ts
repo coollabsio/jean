@@ -1,6 +1,5 @@
 /**
- * The desktop window, for the call sites that used Tauri's window and webview
- * APIs. Title-bar controls come from MyGo's page runtime
+ * The desktop window. Title-bar controls come from MyGo's page runtime
  * (`globalThis.mygo.window`); zoom, destroy and the close guard are Jean's
  * window commands, and window events arrive on the native bridge
  * (internal/desktop/window).
@@ -37,12 +36,12 @@ export const isWindowMaximized = (): Promise<boolean> =>
 export const setWindowFullScreen = (on: boolean): Promise<void> =>
   mygo().window.setFullScreen(on)
 
-/** Close the window without asking the close guard (Tauri's `destroy()`). */
+/** Close the window without asking the close guard. */
 export async function destroyWindow(): Promise<void> {
   await nativeInvoke('window_destroy')
 }
 
-/** Page zoom of the webview, 1 = 100% (Tauri's `webview.setZoom`). */
+/** Page zoom of the webview, 1 = 100%. */
 export async function setWindowZoom(factor: number): Promise<void> {
   await nativeInvoke('window_set_zoom', { factor })
 }
@@ -56,7 +55,7 @@ export function onWindowMaximizedChanged(
   )
 }
 
-/** The window moved to a display of another scale (Tauri's `onScaleChanged`). */
+/** The window moved to a display of another scale. */
 export function onDisplayScaleChanged(
   handler: (scaleFactor: number) => void
 ): Promise<UnlistenFn> {

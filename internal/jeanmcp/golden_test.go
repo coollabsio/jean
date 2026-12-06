@@ -6,9 +6,8 @@ import (
 	"testing"
 )
 
-// goldenCase is one case of testdata/rust_golden.json, produced by the Rust
-// reference (testdata/rustref/gen.sh): the JSONC functions copied from
-// jean_mcp_config.rs and toml_edit 0.23.10.
+// goldenCase is one case of testdata/rust_golden.json, recorded from the Rust
+// app's JSONC functions and toml_edit 0.23.10. It is now a plain fixture.
 type goldenCase struct {
 	Name      string `json:"name"`
 	Op        string `json:"op"`

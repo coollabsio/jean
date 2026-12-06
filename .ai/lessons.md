@@ -128,7 +128,7 @@
 ## Keep giant async dispatchers small
 
 - `dispatch_command` and Jean MCP `run_tool` already use most of a debug worker stack. Add new command groups as a separate async fn called through `Box::pin`, never as new inline arms.
-- Test Jean MCP changes against an isolated debug `jean-server` (own `JEAN_DATA_DIR`, port and temporary `HOME` with linked CLI credentials), so the global CLI MCP configs and the user's servers are not touched.
+- Never start a Jean binary (`jean-server`, `jean --headless`, smoke tests, release steps) with the real `HOME` or data dir: at startup it writes its MCP entry into every CLI config under `HOME` (a `prod` build replaces the user's `jean` entry) and takes over the data dir's MCP socket. Use an own `JEAN_DATA_DIR`, port and temporary `HOME` (link CLI credentials when a test needs them).
 
 ## Backend-created sessions need an explicit mode
 
@@ -155,5 +155,5 @@
 ## Measure before you fix performance
 
 - Reproduce and time a slow path (browser probe or WS bench against a server) before you change code; revert fixes that an A/B does not prove.
-- Every Tauri and WebSocket command already runs on the blocking pool (`dispatch_command_off_runtime`). Blocking calls inside async commands do not starve other commands.
+- Every WebSocket command already runs in its own goroutine (`internal/server/ws.go`; only the few `orderedCommands` run one after another). A blocking call inside a command does not starve other commands.
 - Load on-demand UI with `lazyWithPreload`. Plain `React.lazy` suspends on first render even when the chunk is loaded, and React holds the reveal for about 300 ms.

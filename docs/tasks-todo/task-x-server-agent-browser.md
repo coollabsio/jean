@@ -17,7 +17,7 @@ Design: `docs/developer/server-agent-browser.md`
 - [x] MCP config writers for Claude/Codex/OpenCode/Cursor/Grok/Kimi
 - [x] Settings → MCP → Agent Browser UI
 - [x] Auto-enable MCP in preferences on install
-- [x] Register commands in `dispatch.rs` (native + web access)
+- [x] Register commands in the Go command registry (`internal/core/dispatch.go`), for native and web access
 - [x] Unit tests for snippets / config upsert
 - [ ] Optional: destructive reset profile (confirm)
 

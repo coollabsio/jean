@@ -33,9 +33,15 @@ func NewRuntime(dataDir, resourceDir string) (*Runtime, error) {
 	return &Runtime{DataDir: dataDir, ResourceDir: resourceDir, sinks: map[uint64]Sink{}}, nil
 }
 
-// RuntimeFromEnvironment resolves the same directories as the Rust app:
-// JEAN_DATA_DIR, else <data dir>/com.jean.desktop; JEAN_RESOURCE_DIR, else
-// the executable's directory.
+// DataDirName is the folder of Jean's data under the user data dir. A build
+// can set another one with -ldflags "-X
+// github.com/coollabsio/jean/internal/core.DataDirName=com.jean.desktop.go",
+// so that it runs next to an installed Jean without sharing its data.
+var DataDirName = "com.jean.desktop"
+
+// RuntimeFromEnvironment resolves Jean's directories: JEAN_DATA_DIR, else
+// <data dir>/<DataDirName>; JEAN_RESOURCE_DIR, else the executable's
+// directory.
 func RuntimeFromEnvironment() (*Runtime, error) {
 	dataDir := os.Getenv("JEAN_DATA_DIR")
 	if dataDir == "" {
@@ -43,7 +49,7 @@ func RuntimeFromEnvironment() (*Runtime, error) {
 		if err != nil {
 			return nil, fmt.Errorf("Unable to resolve Jean data directory: %w", err)
 		}
-		dataDir = filepath.Join(base, "com.jean.desktop")
+		dataDir = filepath.Join(base, DataDirName)
 	}
 	resourceDir := os.Getenv("JEAN_RESOURCE_DIR")
 	if resourceDir == "" {

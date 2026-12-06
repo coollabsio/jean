@@ -224,22 +224,22 @@ that list is rewritten on every load.
 
 ## Persistence
 
-Keybindings are stored in `preferences.json` via the Rust backend:
+Keybindings are stored in `preferences.json` by the Go preferences module:
 
-```rust
-// src-tauri/src/lib.rs
-pub struct AppPreferences {
+```go
+// internal/preferences/types_gen.go
+type AppPreferences struct {
     // ... other fields
-    #[serde(default = "default_keybindings")]
-    pub keybindings: std::collections::HashMap<String, String>,
+    Keybindings map[string]string `json:"keybindings"`
 }
 
-fn default_keybindings() -> std::collections::HashMap<String, String> {
-    let mut map = std::collections::HashMap::new();
-    map.insert("focus_chat_input".to_string(), "mod+l".to_string());
-    map.insert("toggle_left_sidebar".to_string(), "mod+1".to_string());
-    // ... etc
-    map
+// internal/preferences/defaults.go
+func defaultKeybindings() map[string]string {
+    return map[string]string{
+        "focus_chat_input":    "mod+l",
+        "toggle_left_sidebar": "mod+1",
+        // ... etc
+    }
 }
 ```
 
@@ -306,9 +306,9 @@ export function formatShortcutDisplay(shortcut: ShortcutString): string {
 
 ## Why Native DOM Events Instead of react-hotkeys-hook
 
-We initially tried `react-hotkeys-hook` but encountered issues in the Tauri environment where shortcuts wouldn't fire consistently. Native DOM event listeners provide:
+We initially tried `react-hotkeys-hook` but encountered issues in the desktop web view where shortcuts wouldn't fire consistently. Native DOM event listeners provide:
 
-- **Reliable execution** in Tauri environment
+- **Reliable execution** in the desktop web view
 - **Full control** over event handling
 - **Better performance** with direct DOM access
 - **Consistent behavior** across platforms
@@ -376,14 +376,15 @@ function executeKeybindingAction(action: KeybindingAction, ...) {
 }
 ```
 
-### Step 5: Update Rust Defaults (optional)
+### Step 5: Update Go Defaults (optional)
 
-```rust
-// src-tauri/src/lib.rs
-fn default_keybindings() -> std::collections::HashMap<String, String> {
-    // ... existing bindings
-    map.insert("my_new_action".to_string(), "mod+shift+m".to_string());
-    map
+```go
+// internal/preferences/defaults.go
+func defaultKeybindings() map[string]string {
+    return map[string]string{
+        // ... existing bindings
+        "my_new_action": "mod+shift+m",
+    }
 }
 ```
 

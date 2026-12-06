@@ -8,17 +8,48 @@ import test from 'node:test'
 
 const read = path => readFileSync(path, 'utf8')
 
-test('server release workflow builds binaries and publishes docker image', () => {
+test('server release workflow builds Go binaries and publishes docker image', () => {
   const workflow = read('.github/workflows/server-release.yml')
 
   assert.doesNotMatch(workflow, /workflow_id: 'ci-build\.yml'/)
+  assert.doesNotMatch(workflow, /cargo|rust/i)
   assert.match(workflow, /needs: metadata/)
-  assert.match(workflow, /cd src-server && cargo build --release/)
-  assert.match(workflow, /jean-server-linux-amd64/)
-  assert.match(workflow, /jean-server-linux-arm64/)
+  assert.match(workflow, /CGO_ENABLED: '0'/)
+  assert.match(workflow, /go build -trimpath -ldflags "\$ldflags"/)
+  assert.match(workflow, /\.\/cmd\/jean-server/)
+  for (const target of [
+    'linux/amd64',
+    'linux/arm64',
+    'darwin/amd64',
+    'darwin/arm64',
+    'windows/amd64',
+    'windows/arm64',
+  ]) {
+    assert.ok(workflow.includes(target), target)
+  }
+  assert.match(workflow, /jean-server-linux-amd64-\$\{VERSION\}\.tar\.gz/)
+  assert.match(workflow, /jean-server-linux-arm64-\$\{VERSION\}\.tar\.gz/)
   assert.match(workflow, /server-latest\.json/)
   assert.match(workflow, /docker\/build-push-action@v6/)
   assert.match(workflow, /ghcr\.io/)
+})
+
+test('server archives use the names install-jean-server.sh downloads, with dist/', () => {
+  const workflow = read('.github/workflows/server-release.yml')
+  const installer = read('scripts/install-jean-server.sh')
+
+  // The installer downloads jean-server-linux-<arch>-<version>.tar.gz and
+  // finds jean-server-linux-<arch> inside; the server reads dist/ from disk.
+  assert.match(
+    installer,
+    /ASSET="jean-server-\$\{ASSET_ARCH\}-\$\{VERSION_NUM\}\.tar\.gz"/
+  )
+  assert.match(installer, /ASSET_ARCH="linux-\$\{ARCH\}"/)
+  assert.match(workflow, /-o "bin\/jean-server-\$\{os\}-\$\{arch\}\$\{ext\}"/)
+  assert.match(
+    workflow,
+    /tar -C "\$stage" -czf "artifacts\/\$\{asset\}-\$\{VERSION\}\.tar\.gz" "\$name" dist/
+  )
 })
 
 test('native release workflow does not require a previous CI build', () => {
@@ -32,12 +63,14 @@ test('Dockerfile builds and runs jean-server headlessly as non-root user', () =>
   const dockerfile = read('Dockerfile.server')
 
   assert.match(dockerfile, /bun run build/)
-  assert.match(dockerfile, /COPY src-server \.\/src-server/)
-  assert.match(dockerfile, /COPY jean-core \.\/jean-core/)
+  assert.match(dockerfile, /FROM golang:/)
+  assert.match(dockerfile, /CGO_ENABLED=0 go build .*\.\/cmd\/jean-server/)
+  assert.match(dockerfile, /jeanmcp\.BuildMode=prod/)
   assert.match(
     dockerfile,
-    /cd src-server && RUSTC_WRAPPER= cargo build --release/
+    /JEAN_DIST_DIR=\/usr\/local\/share\/jean-server\/dist/
   )
+  assert.doesNotMatch(dockerfile, /cargo|rust/i)
   assert.match(dockerfile, /USER jean/)
   assert.match(dockerfile, /chown -R jean:jean \/home\/jean/)
   assert.match(dockerfile, /JEAN_HOST=0\.0\.0\.0/)
@@ -87,6 +120,15 @@ test('Dockerfile.server-runtime installs GitHub CLI for onboarding and PATH tool
   assertServerImageIncludesUserLocalBin(dockerfile)
 })
 
+test('Dockerfile.server-runtime ships the frontend the server reads from disk', () => {
+  const dockerfile = read('Dockerfile.server-runtime')
+  assert.match(dockerfile, /COPY dist \/usr\/local\/share\/jean-server\/dist/)
+  assert.match(
+    dockerfile,
+    /JEAN_DIST_DIR=\/usr\/local\/share\/jean-server\/dist/
+  )
+})
+
 /** Shared assertions: all mutable state below the server user's home persists. */
 function assertServerImagePersistsJeanHome(dockerfile) {
   assert.match(dockerfile, /VOLUME \["\/home\/jean"\]/)
@@ -110,19 +152,6 @@ test('headless Docker example mounts the complete Jean home directory', () => {
     documentation,
     /-v jean-data:\/home\/jean\/\.local\/share\/com\.jean\.desktop/
   )
-})
-
-test('jean-server depends only on the Tauri-free shared core', () => {
-  const cargoToml = read('src-tauri/Cargo.toml')
-  const coreCargoToml = read('jean-core/Cargo.toml')
-  const serverCargoToml = read('src-server/Cargo.toml')
-
-  assert.doesNotMatch(cargoToml, /jean-server/)
-  assert.match(cargoToml, /jean-core = \{ path = "\.\.\/jean-core" \}/)
-  assert.match(serverCargoToml, /name = "jean-server"/)
-  assert.match(serverCargoToml, /jean-core = \{ path = "\.\.\/jean-core" \}/)
-  assert.doesNotMatch(serverCargoToml, /src-tauri|tauri/i)
-  assert.doesNotMatch(coreCargoToml, /tauri|wry|webkit|gtk/i)
 })
 
 test('Docker entrypoint bootstraps the packaged GitHub CLI as Jean-managed', () => {
@@ -188,21 +217,4 @@ test('Docker entrypoint seeds the packaged GitHub CLI in the managed location', 
   const managedGh = join(dataDir, 'gh-cli', 'gh')
   assert.equal(existsSync(managedGh), true)
   assert.match(readFileSync(managedGh, 'utf8'), /image-gh/)
-})
-
-test('shared dispatcher is owned by jean-core and used by the desktop adapter', () => {
-  const commandPattern = /^\s*"([a-zA-Z0-9_:-]+)"\s*=>/gm
-  const commands = source =>
-    [...source.matchAll(commandPattern)].map(match => match[1]).sort()
-
-  const coreCommands = commands(read('jean-core/src/http_server/dispatch.rs'))
-  const desktopAdapter = read('src-tauri/src/lib.rs')
-  const frontendTransport = read('src/lib/transport.ts')
-
-  assert.ok(coreCommands.length >= 380)
-  assert.match(desktopAdapter, /dispatch_core_command/)
-  assert.match(frontendTransport, /dispatch_core_command/)
-  assert.equal(existsSync('src-tauri/src/http_server/dispatch.rs'), false)
-  assert.equal(existsSync('src-tauri/src/chat'), false)
-  assert.equal(existsSync('src-tauri/src/projects'), false)
 })

@@ -16,9 +16,9 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// The goldens in testdata come from the Rust code: testdata/rustdump/regen.sh
-// compiles jean-core/src/chat/types.rs and writes what serde and the Rust
-// methods produce for each input. These tests run the same inputs through Go.
+// The goldens in testdata were recorded from the Rust app (what serde and the
+// Rust methods produced for each input) and are now plain fixtures. These
+// tests run the same inputs through Go.
 
 func decodeAs[T any](data []byte) (any, error) {
 	var v T

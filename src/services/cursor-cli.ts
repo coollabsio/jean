@@ -14,8 +14,6 @@ import type {
 import { hasBackendTransport } from '@/lib/environment'
 import { useOptionalSettingsTargetServerId } from '@/lib/settings-target'
 
-const isTauri = hasBackendTransport
-
 export const cursorCliQueryKeys = {
   all: ['cursor-cli'] as const,
   status: () => [...cursorCliQueryKeys.all, 'status'] as const,
@@ -38,7 +36,7 @@ export function useCursorPathDetection(options?: { enabled?: boolean }) {
       version: string | null
       package_manager: string | null
     }> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return {
           found: false,
           path: null,
@@ -78,7 +76,7 @@ export function useCursorCliStatus(options?: {
   return useQuery({
     queryKey: [...cursorCliQueryKeys.status(), serverId ?? 'local'],
     queryFn: async (): Promise<CursorCliStatus> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return { installed: false, version: null, path: null }
       }
 
@@ -104,10 +102,10 @@ export function useCursorCliAuth(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...cursorCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<CursorAuthStatus> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return {
           authenticated: false,
-          error: 'Not in Tauri context',
+          error: 'No backend connection',
           timed_out: false,
         }
       }
@@ -137,7 +135,7 @@ export function useAvailableCursorModels(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...cursorCliQueryKeys.models(), serverId ?? 'local'],
     queryFn: async (): Promise<CursorModelInfo[]> => {
-      if (!isTauri()) return []
+      if (!hasBackendTransport()) return []
 
       try {
         return await invokeForOptionalServer<CursorModelInfo[]>(

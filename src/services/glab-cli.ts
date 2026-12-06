@@ -21,8 +21,6 @@ import type {
 import { hasBackendTransport } from '@/lib/environment'
 import { useOptionalSettingsTargetServerId } from '@/lib/settings-target'
 
-const isTauri = hasBackendTransport
-
 /**
  * Check if an error is a GitLab CLI authentication or installation error
  * (mirrors `isGhAuthError`). The Rust side maps 401/auth failures to a message
@@ -64,7 +62,7 @@ export function useGlabPathDetection(options?: { enabled?: boolean }) {
       version: string | null
       package_manager: string | null
     }> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return {
           found: false,
           path: null,
@@ -107,7 +105,7 @@ export function useGlabCliStatus(options?: {
   return useQuery({
     queryKey: [...glabCliQueryKeys.status(), serverId ?? 'local'],
     queryFn: async (): Promise<GlabCliStatus> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return { installed: false, version: null, path: null }
       }
 
@@ -146,8 +144,8 @@ export function useGlabCliAuth(options?: {
       ? [...glabCliQueryKeys.auth(), serverId ?? 'local', hostname]
       : [...glabCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<GlabAuthStatus> => {
-      if (!isTauri()) {
-        return { authenticated: false, error: 'Not in Tauri context' }
+      if (!hasBackendTransport()) {
+        return { authenticated: false, error: 'No backend connection' }
       }
 
       try {
@@ -179,7 +177,7 @@ export function useAvailableGlabVersions(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...glabCliQueryKeys.versions(), serverId ?? 'local'],
     queryFn: async (): Promise<GlabReleaseInfo[]> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return []
       }
 
@@ -257,7 +255,7 @@ export function useGlabInstallProgress(): [
   }, [])
 
   useEffect(() => {
-    if (!isTauri()) return
+    if (!hasBackendTransport()) return
 
     let unlistenFn: (() => void) | null = null
 

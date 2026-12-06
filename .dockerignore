@@ -1,7 +1,7 @@
 .git
 .github
 node_modules
-src-tauri/target
+build
 dist
 .DS_Store
 *.log

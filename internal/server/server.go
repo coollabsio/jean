@@ -472,8 +472,12 @@ func staticCacheControl(relative string) string {
 	return "no-cache"
 }
 
-// nativeClientOrigins are always allowed by CORS, as in Rust's cors_origins.
+// nativeClientOrigins are always allowed by CORS: the MyGo desktop window
+// (WebView2 serves it as http://mygo.localhost), the Vite dev server, and
+// the Tauri origins of older desktop apps that connect to this server.
 var nativeClientOrigins = []string{
+	"mygo://localhost",
+	"http://mygo.localhost",
 	"tauri://localhost",
 	"http://tauri.localhost",
 	"https://tauri.localhost",

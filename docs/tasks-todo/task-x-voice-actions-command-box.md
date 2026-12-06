@@ -40,8 +40,8 @@ Jean already has the key pieces needed for this architecture:
   - `src/components/command-palette/CommandPalette.tsx`
   - `src/components/projects/ProjectTreeItem.tsx`
 - Existing backend structured AI patterns in:
-  - `src-tauri/src/chat/commands.rs`
-  - `src-tauri/src/projects/commands.rs`
+  - `internal/chat/naming/` (session naming with structured output)
+  - `internal/projects/aiops/pr.go` (PR title and body with structured output)
 
 Important current limitation:
 
@@ -159,20 +159,12 @@ The context should include enough state for resolution:
 - selected project id
 - selected worktree id
 
-### 5. Add a Backend Tauri Command for Interpretation
+### 5. Add a Backend Command for Interpretation
 
-Add a Rust command:
-
-**File:** `src-tauri/src/chat/commands.rs` or a dedicated new module
-
-```rust
-#[tauri::command]
-pub async fn interpret_ui_action(
-    app: AppHandle,
-    input: String,
-    context: UiActionContext,
-) -> Result<UiActionIntent, String>
-```
+Add a Go command `interpret_ui_action` in a new package `internal/uiactions`.
+Register it with `core.Command` (`internal/core/dispatch.go`), so that it works
+in the desktop app and in Web Access. It takes `input` (string) and `context`
+(`UiActionContext`) and returns a `UiActionIntent`.
 
 This command should:
 
@@ -265,7 +257,7 @@ Outcome:
 
 ### Phase 4: AI Fallback Interpreter
 
-1. Add `interpret_ui_action` Tauri command
+1. Add the `interpret_ui_action` Go command
 2. Reuse existing structured-output backend patterns
 3. Only invoke AI when deterministic parsing fails
 4. Keep the model constrained to supported actions
@@ -297,9 +289,9 @@ Outcome:
 - `src/services/ui-actions.ts`
 - `src/components/actions/ActionInputDialog.tsx`
 
-Possible Rust additions:
+Possible Go additions:
 
-- `src-tauri/src/ui_actions.rs`
+- `internal/uiactions/`
 
 ---
 
@@ -310,11 +302,7 @@ Possible Rust additions:
 - `src/components/command-palette/CommandPalette.tsx`
 - `src/store/ui-store.ts`
 - `src/hooks/use-command-context.ts`
-- `src-tauri/src/lib.rs`
-
-Potential backend files depending on placement:
-
-- `src-tauri/src/chat/commands.rs`
+- `internal/modules/modules.go`, to import the new package so that it registers its commands
 
 ---
 

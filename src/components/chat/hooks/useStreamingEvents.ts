@@ -268,7 +268,7 @@ function lookupSessionLabel(
 }
 
 /**
- * Hook that sets up global Tauri event listeners for streaming events from Rust.
+ * Hook that sets up global event listeners for streaming events from the Jean core.
  * Events include session_id for routing to the correct session.
  *
  * Handles: chat:chunk, chat:tool_use, chat:tool_block, chat:thinking,

@@ -1,6 +1,6 @@
 /**
  * Types for the embedded browser pane (per-worktree multi-tab native webview).
- * Mirror Rust event payload shapes from src-tauri/src/browser/types.rs
+ * Mirror the event payload shapes in internal/desktop/browser/types.go
  */
 
 export interface BrowserTab {

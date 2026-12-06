@@ -175,7 +175,7 @@ export async function processDroppedText(
 }
 
 /**
- * Process a dropped image file by saving it via Tauri and adding to pending images.
+ * Process a dropped image file by saving it through the backend and adding to pending images.
  */
 export async function processDroppedImage(
   sourcePath: string,

@@ -49,7 +49,18 @@ func main() {
 	if app.HandleInfoFlags(os.Args[1:]) {
 		return
 	}
-	// JEAN_HEADLESS also selects server mode, as in src-tauri/src/lib.rs.
+	if os.Getenv("MYGO_GENERATE") != "" {
+		// `mygo build` and `mygo generate` run the app once to write the
+		// TypeScript client. Only the bindings matter: never start the
+		// server, the start hooks or anything that touches the data dir.
+		mygo.Bind(&Jean{})
+		mygo.BindWindowControls()
+		if err := mygo.App.Run(); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	// JEAN_HEADLESS also selects server mode.
 	cli, err := app.ParseCLIArgs(os.Args[1:], os.Getenv)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)

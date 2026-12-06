@@ -22,7 +22,6 @@ import type {
 import { hasBackendTransport } from '@/lib/environment'
 import { useOptionalSettingsTargetServerId } from '@/lib/settings-target'
 
-const isTauri = hasBackendTransport
 const USAGE_REFRESH_MS = 1000 * 60 * 5
 
 // Query keys for Claude CLI
@@ -51,7 +50,7 @@ export function useClaudePathDetection(options?: { enabled?: boolean }) {
       version: string | null
       package_manager: string | null
     }> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return {
           found: false,
           path: null,
@@ -108,8 +107,8 @@ export function useClaudeCliStatus(options?: {
   return useQuery({
     queryKey: [...claudeCliQueryKeys.status(), serverId ?? 'local'],
     queryFn: async (): Promise<ClaudeCliStatus> => {
-      if (!isTauri()) {
-        logger.debug('Not in Tauri context, returning mock CLI status')
+      if (!hasBackendTransport()) {
+        logger.debug('No backend connection, returning mock CLI status')
         return {
           installed: false,
           version: null,
@@ -151,9 +150,9 @@ export function useClaudeCliAuth(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...claudeCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<ClaudeAuthStatus> => {
-      if (!isTauri()) {
-        logger.debug('Not in Tauri context, returning mock auth status')
-        return { authenticated: false, error: 'Not in Tauri context' }
+      if (!hasBackendTransport()) {
+        logger.debug('No backend connection, returning mock auth status')
+        return { authenticated: false, error: 'No backend connection' }
       }
 
       try {
@@ -186,8 +185,8 @@ export function useClaudeUsage(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...claudeCliQueryKeys.usage(), serverId ?? 'local'],
     queryFn: async (): Promise<ClaudeUsageSnapshot> => {
-      if (!isTauri()) {
-        throw new Error('Claude usage is only available in Tauri context')
+      if (!hasBackendTransport()) {
+        throw new Error('Claude usage is needs a backend connection')
       }
       return invokeForOptionalServer<ClaudeUsageSnapshot>(
         serverId,
@@ -209,8 +208,8 @@ export function useAvailableCliVersions(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...claudeCliQueryKeys.versions(), serverId ?? 'local'],
     queryFn: async (): Promise<ReleaseInfo[]> => {
-      if (!isTauri()) {
-        logger.debug('Not in Tauri context, returning empty versions list')
+      if (!hasBackendTransport()) {
+        logger.debug('No backend connection, returning empty versions list')
         return []
       }
 
@@ -287,7 +286,7 @@ export function useInstallProgress(): [InstallProgress | null, () => void] {
   }, [])
 
   useEffect(() => {
-    if (!isTauri()) return
+    if (!hasBackendTransport()) return
 
     let unlistenFn: (() => void) | null = null
     const listenerId = Math.random().toString(36).substring(7)

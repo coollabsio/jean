@@ -94,7 +94,7 @@ function fetchBackend(url: string): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
-// File source URL conversion (drop-in for Tauri's convertFileSrc)
+// File source URL conversion
 // ---------------------------------------------------------------------------
 
 // Cache for the server's app data directory path (set from init data or hook).
@@ -109,23 +109,13 @@ export function setAppDataDir(dir: string): void {
 
 /**
  * Convert a filesystem path to a URL loadable by the webview.
- * Re-implements Tauri's convertFileSrc() as pure string manipulation
- * to avoid a static import of @tauri-apps/api/core (which crashes in
- * browser mode because it checks for __TAURI_INTERNALS__ on load).
  *
- * In browser mode, converts to /api/files/ URLs served by the HTTP server.
+ * The desktop window loads local files through the `asset` protocol (the Go
+ * side still needs its handler, see docs/go-rewrite/PLAN.md). In browser
+ * mode, converts to /api/files/ URLs served by the HTTP server.
  */
 function convertFileSrc(filePath: string, protocol = 'asset'): string {
   if (!usesWebSocketBackend()) {
-    // Use Tauri's native implementation which correctly percent-encodes paths
-    // on all platforms (JS encodeURIComponent misses dots/hyphens/underscores
-    // that Tauri's Rust encoder expects on Windows).
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const internals = (window as any).__TAURI_INTERNALS__
-    if (internals?.convertFileSrc) {
-      return internals.convertFileSrc(filePath, protocol)
-    }
-    // Fallback (should not reach in native app)
     const path = encodeURIComponent(filePath)
     return isServerWindows()
       ? `https://${protocol}.localhost/${path}`
@@ -231,7 +221,7 @@ export function convertServerFileSrc(
   return `${base}/api/files/${encodedPath}${token}`
 }
 
-/** Unlisten function type — compatible with Tauri's UnlistenFn. */
+/** Unlisten function type. */
 export type UnlistenFn = () => void
 
 function containNativeUnlisten(
@@ -243,10 +233,10 @@ function containNativeUnlisten(
     active = false
     try {
       void Promise.resolve(unlisten()).catch(() => {
-        // Page teardown can remove Tauri's listener registry first.
+        // Page teardown can tear down the listener registry first.
       })
     } catch {
-      // Page teardown can remove Tauri's listener registry first.
+      // Page teardown can tear down the listener registry first.
     }
   }
 }
@@ -348,11 +338,12 @@ const LOCAL_SHELL_COMMANDS = new Set([
 ])
 
 // ---------------------------------------------------------------------------
-// Public API (same signatures as Tauri)
+// Public API
 // ---------------------------------------------------------------------------
 
 /**
- * Call a backend command. Drop-in replacement for Tauri's invoke().
+ * Call a backend command: the native bridge in the desktop app, WebSocket in
+ * a browser.
  */
 export function invoke<T>(
   command: string,
@@ -398,8 +389,8 @@ async function invokeCommand<T>(
         : null
     if (routed) {
       // Path ownership can route local worktree actions before the normal
-      // desktop-only branch below. Keep local shell actions on their native
-      // Tauri handlers instead of sending them through the guarded HTTP
+      // desktop-only branch below. Keep local shell actions on the native
+      // bridge instead of sending them through the guarded HTTP
       // dispatcher.
       if (routed.serverId === 'local' && DESKTOP_ONLY_COMMANDS.has(command)) {
         const { nativeInvoke } = await import('./native-bridge')
@@ -496,7 +487,7 @@ export async function savePastedFile<T>(
   return response.json() as Promise<T>
 }
 
-/** HTTP server for an upload, or null when native Tauri IPC owns it. */
+/** HTTP server for an upload, or null when the native bridge owns it. */
 async function resolveUploadTarget(
   sessionId: string
 ): Promise<{ url: string; token: string } | null> {
@@ -580,7 +571,7 @@ export async function invokeForServer<T>(
 }
 
 /**
- * Listen for backend events. Drop-in replacement for Tauri's listen().
+ * Listen for backend events.
  * Returns an unlisten function.
  */
 export async function listen<T>(
@@ -1834,7 +1825,7 @@ export function onWsRecovery(handlers: WsRecoveryHandlers): () => void {
 
 /**
  * Imperative connection check for non-React paths (e.g. xterm onData handler).
- * Native Tauri / E2E mock: always true (no transport drop concept).
+ * Native app / E2E mock: always true (no transport drop concept).
  * Web mode: reflects current WebSocket connected state.
  */
 export function isTransportConnected(): boolean {

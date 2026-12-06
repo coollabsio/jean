@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/tauri-mock'
+import { test, expect } from '../fixtures/backend-mock'
 
 test.describe('Navigation', () => {
   test('sidebar shows project with worktrees', async ({ mockPage }) => {

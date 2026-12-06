@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/tauri-mock'
+import { test, expect } from '../fixtures/backend-mock'
 
 test.describe('Theme Switching', () => {
   test('default theme applies dark or light class to html element', async ({

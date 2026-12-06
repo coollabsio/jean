@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/tauri-mock'
+import { test, expect } from '../fixtures/backend-mock'
 
 test.describe('Preferences', () => {
   test.use({ responseOverrides: { get_package_scripts: [] } })

@@ -1,19 +1,32 @@
 # Logging
 
-Simple logging setup for both Rust backend and TypeScript frontend.
+## Go backend
 
-## Quick Start
+The Go code uses the standard library `log` package:
 
-### Rust (Backend)
+```go
+import "log"
 
-```rust
-log::info!("Application starting up");
-log::debug!("Debug info: {}", some_value);
-log::warn!("Something unexpected happened");
-log::error!("Error occurred: {}", error);
+log.Printf("Failed to remove worktree after merge: %v", err)
 ```
 
-### TypeScript (Frontend)
+- `log` writes to stderr. There are no log levels and no log file.
+- Log a failure that the code continues past (best-effort cleanup, a fallback). Return an error when the caller must know.
+- `core.Dispatch` (`internal/core/dispatch.go`) logs `unported command: <name>` for each command name that is not in the registry.
+- Do not log secrets, tokens, or prompt contents.
+
+### Where Go logs go
+
+| How Jean runs                                         | Where stderr goes                                            |
+| ----------------------------------------------------- | ------------------------------------------------------------ |
+| `bun run mygo:dev`                                    | The terminal, with the prefix `app │`                        |
+| `bun run go:server`                                   | The terminal                                                 |
+| `jean-go.service` (`bun run install:local:server:go`) | The systemd journal: `journalctl -u jean-go.service`         |
+| Installed desktop app                                 | Nowhere visible. Start the binary from a terminal to see it. |
+
+The desktop command `open_log_directory` (`internal/desktop/commands.go`) opens `<data dir>/logs` (`Runtime.LogDir` in `internal/core/runtime.go`). The Go code does not write files to that directory.
+
+## TypeScript frontend
 
 ```typescript
 import { logger } from '@/lib/logger'
@@ -24,97 +37,15 @@ logger.warn('Performance warning')
 logger.error('Request failed', { error: response.error })
 ```
 
-## Configuration
+- The logger is in `src/lib/logger.ts`.
+- `debug`, `info`, and `warn` are no-ops. Only `error` writes, to the browser console (`console.error`).
+- `logger.tag('name')` returns a logger that adds `[name]` to each line.
+- Frontend logs stay in the browser. They are not sent to the backend.
 
-### Rust Backend
+To see frontend logs, open the developer tools of the web view (`bun run mygo:dev` keeps the web inspector) or of the browser (web access).
 
-- Uses `tauri-plugin-log` with standard Rust `log` crate
-- **Development**: Debug level, logs to stdout + webview console
-- **Production**: Info level, logs to stdout + macOS system logs (Console.app)
-- Configuration in `src-tauri/src/lib.rs`
+## Best practices
 
-### TypeScript Frontend
-
-- **Development**: All logs go to browser console
-- **Production**: Console logging only (keeps it simple)
-- Logger utility at `src/lib/logger.ts`
-
-## Log Levels
-
-| Level   | When to Use            | Dev | Prod |
-| ------- | ---------------------- | --- | ---- |
-| `trace` | Most verbose debugging | ✅  | ❌   |
-| `debug` | Development debugging  | ✅  | ❌   |
-| `info`  | General information    | ✅  | ✅   |
-| `warn`  | Warning conditions     | ✅  | ✅   |
-| `error` | Error conditions       | ✅  | ✅   |
-
-## Where Logs Appear
-
-### Development
-
-- **Rust**: Terminal (stdout) + Browser DevTools console (webview)
-- **TypeScript**: Browser DevTools console
-
-### Production (macOS)
-
-- **Rust**: Terminal (stdout) + macOS Console.app
-- **TypeScript**: Browser DevTools console
-
-## Examples
-
-### Rust Tauri Commands
-
-```rust
-#[tauri::command]
-async fn save_data(data: MyData) -> Result<(), String> {
-    log::info!("Saving data for user: {}", data.user_id);
-
-    match save_to_disk(&data).await {
-        Ok(_) => {
-            log::info!("Data saved successfully");
-            Ok(())
-        }
-        Err(e) => {
-            log::error!("Failed to save data: {}", e);
-            Err(format!("Save failed: {}", e))
-        }
-    }
-}
-```
-
-### TypeScript React Components
-
-```typescript
-import { logger } from '@/lib/logger'
-
-function MyComponent() {
-  const handleClick = () => {
-    logger.debug('Button clicked', { component: 'MyComponent' })
-
-    try {
-      performAction()
-      logger.info('Action completed successfully')
-    } catch (error) {
-      logger.error('Action failed', { error })
-    }
-  }
-
-  return <button onClick={handleClick}>Click me</button>
-}
-```
-
-## Best Practices
-
-1. **Use appropriate log levels** - Don't log everything as `info`
-2. **Include context** - Add relevant data to help debugging
-3. **Log errors with details** - Include error messages and context
-4. **Keep messages concise** - But descriptive enough to be useful
-5. **Use structured logging** - Include objects/context for complex data
-
-## Production Considerations
-
-- Logs in production go to macOS Console.app (searchable by app name)
-- No sensitive data should be logged (passwords, tokens, etc.)
-- Consider log rotation for long-running applications
-- Frontend logs stay in browser - not sent to backend by default
+1. Include context: the IDs and the error value.
+2. Keep messages short and specific.
+3. Never log passwords, tokens, or API keys.
