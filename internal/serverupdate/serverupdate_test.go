@@ -1,0 +1,342 @@
+package serverupdate
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/coollabsio/jean/internal/appcmds"
+	"github.com/coollabsio/jean/internal/chat/registry"
+	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/preferences"
+)
+
+func TestCompareVersions(t *testing.T) {
+	for _, c := range []struct {
+		a, b  string
+		newer bool
+	}{
+		{"0.1.68", "0.1.67", true},
+		{"v0.2.0", "0.1.99", true},
+		{"0.1.67", "0.1.67", false},
+		{"0.1.66", "0.1.67", false},
+		{"1.0.21-beta", "1.0.20", true},
+		{"1.0", "1.0.0", false},
+		{"1.0.99999999999", "1.0.1", false}, // overflowing part counts as 0, like Rust
+	} {
+		if got := isNewerVersion(c.a, c.b); got != c.newer {
+			t.Errorf("isNewerVersion(%q, %q) = %v", c.a, c.b, got)
+		}
+	}
+}
+
+func TestVerifySHA256AcceptsShasumLines(t *testing.T) {
+	data := []byte("hello")
+	sum := sha256.Sum256(data)
+	hash := hex.EncodeToString(sum[:])
+	if err := verifySHA256(data, hash); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifySHA256(data, strings.ToUpper(hash)+"  jean-server.tar.gz\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifySHA256(data, "deadbeef"); err == nil || err.Error() != "Server update checksum mismatch (expected deadbeef, got "+hash+")" {
+		t.Fatalf("mismatch: %v", err)
+	}
+}
+
+type tarEntry struct {
+	name string
+	body string
+	dir  bool
+}
+
+func tarGz(t *testing.T, entries ...tarEntry) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	for _, e := range entries {
+		hdr := &tar.Header{Name: e.name, Mode: 0o755, Size: int64(len(e.body)), Typeflag: tar.TypeReg}
+		if e.dir {
+			hdr = &tar.Header{Name: e.name, Mode: 0o755, Typeflag: tar.TypeDir}
+		}
+		if err := tw.WriteHeader(hdr); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(e.body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestExtractServerBinary(t *testing.T) {
+	payload := "#!/bin/sh\necho jean-server\n"
+	got, err := extractServerBinary(tarGz(t,
+		tarEntry{name: "dist/", dir: true},
+		tarEntry{name: "dist/README", body: "readme"},
+		tarEntry{name: "dist/jean-server-linux-amd64", body: payload},
+	))
+	if err != nil || string(got) != payload {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if got, err := extractServerBinary(tarGz(t, tarEntry{name: "jean-server", body: "x"})); err != nil || string(got) != "x" {
+		t.Fatalf("plain name: %q, %v", got, err)
+	}
+	if _, err := extractServerBinary(tarGz(t, tarEntry{name: "other", body: "x"})); err == nil || err.Error() != "jean-server binary not found inside update archive" {
+		t.Fatalf("not found: %v", err)
+	}
+	if _, err := extractServerBinary(tarGz(t, tarEntry{name: "jean-server", body: ""})); err == nil || err.Error() != "Extracted jean-server binary is empty" {
+		t.Fatalf("empty: %v", err)
+	}
+}
+
+func TestHeadlessEnvDetection(t *testing.T) {
+	for value, want := range map[string]bool{"1": true, " TRUE ": true, "yes": true, "false": false, "0": false, "": false} {
+		t.Setenv("JEAN_HEADLESS", value)
+		if got := isHeadlessHost(); got != want {
+			t.Errorf("JEAN_HEADLESS=%q: %v", value, got)
+		}
+	}
+}
+
+func TestPlatformKeyShape(t *testing.T) {
+	if key, err := currentPlatformKey(); err == nil && key != "linux-amd64" && key != "linux-arm64" {
+		t.Fatalf("key = %q", key)
+	}
+}
+
+// fakeRelease serves server-latest.json, latest.json and the tarball, and
+// points the package at it for the test.
+type fakeRelease struct {
+	serverManifest  string
+	desktopManifest string
+	archive         []byte
+}
+
+func (f *fakeRelease) start(t *testing.T) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("User-Agent") != userAgent {
+			http.Error(w, "bad agent", http.StatusForbidden)
+			return
+		}
+		switch r.URL.Path {
+		case "/server-latest.json":
+			_, _ = w.Write([]byte(strings.ReplaceAll(f.serverManifest, "{{base}}", "http://"+r.Host)))
+		case "/latest.json":
+			_, _ = w.Write([]byte(f.desktopManifest))
+		case "/jean-server.tar.gz":
+			_, _ = w.Write(f.archive)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	setVar(t, &manifestURL, srv.URL+"/server-latest.json")
+	setVar(t, &desktopManifestURL, srv.URL+"/latest.json")
+}
+
+func setVar[T any](t *testing.T, p *T, v T) {
+	old := *p
+	*p = v
+	t.Cleanup(func() { *p = old })
+}
+
+func setAppVersion(t *testing.T, v string) {
+	old := appcmds.AppVersion()
+	preferences.SetAppVersion(v)
+	t.Cleanup(func() { preferences.SetAppVersion(old) })
+}
+
+func recordEvents(t *testing.T) (*core.Runtime, func() []string) {
+	t.Helper()
+	rt, err := core.NewRuntime(t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var events []string
+	rt.Subscribe(func(event string, payload json.RawMessage) {
+		mu.Lock()
+		events = append(events, event+" "+string(payload))
+		mu.Unlock()
+	})
+	return rt, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), events...)
+	}
+}
+
+func dispatchJSON(t *testing.T, rt *core.Runtime, cmd string) (string, error) {
+	t.Helper()
+	out, err := core.Dispatch(context.Background(), rt, cmd, nil)
+	return string(out), err
+}
+
+func TestDesktopHostCheckAndApply(t *testing.T) {
+	t.Setenv("JEAN_HEADLESS", "")
+	setAppVersion(t, "0.1.0")
+	(&fakeRelease{desktopManifest: `{"version":"v0.1.70","notes":" ","pub_date":"2026-07-20T10:49:34.137Z","platforms":{"darwin-aarch64":{"signature":"sig","url":"u"}}}`}).start(t)
+	rt, events := recordEvents(t)
+
+	got, err := dispatchJSON(t, rt, "check_server_update")
+	want := `{"updateAvailable":true,"currentVersion":"0.1.0","latestVersion":"0.1.70","notes":null,"canUpdate":true,"reason":"Install runs on the host Jean desktop app (native updater)","channel":"desktop"}`
+	if err != nil || got != want {
+		t.Fatalf("check = %s, %v", got, err)
+	}
+
+	got, err = dispatchJSON(t, rt, "apply_server_update")
+	want = `{"success":true,"version":"0.1.70","message":"Update 0.1.70 requested on the host desktop app; it will download and install there","restartScheduled":false}`
+	if err != nil || got != want {
+		t.Fatalf("apply = %s, %v", got, err)
+	}
+	if ev := events(); len(ev) != 1 || ev[0] != `host:install-desktop-update {"version":"0.1.70"}` {
+		t.Fatalf("events = %v", ev)
+	}
+
+	setAppVersion(t, "0.1.70")
+	got, err = dispatchJSON(t, rt, "apply_server_update")
+	if err != nil || got != `{"success":true,"version":"0.1.70","message":"Already running the latest version","restartScheduled":false}` {
+		t.Fatalf("apply when current = %s, %v", got, err)
+	}
+}
+
+func TestApplyRefusesWhileSessionsRun(t *testing.T) {
+	if _, ok := registry.TryAcquireSendClaim("serverupdate-s1"); !ok {
+		t.Fatal("claim")
+	}
+	defer registry.ReleaseActiveSend("serverupdate-s1")
+	rt, _ := recordEvents(t)
+
+	t.Setenv("JEAN_HEADLESS", "")
+	if _, err := ApplyServerUpdate(context.Background(), rt); err == nil || err.Error() != "Cannot update Jean while 1 session is running. Stop active sessions first." {
+		t.Fatalf("desktop: %v", err)
+	}
+	t.Setenv("JEAN_HEADLESS", "1")
+	setVar(t, &eligibility, func() updateEligibilityResult { return updateEligibilityResult{canUpdate: true} })
+	if _, err := ApplyServerUpdate(context.Background(), rt); err == nil || err.Error() != "Cannot update jean-server while 1 session is running. Stop active sessions first." {
+		t.Fatalf("headless: %v", err)
+	}
+}
+
+func TestHeadlessCheckReportsBlocksAndMissingAssets(t *testing.T) {
+	t.Setenv("JEAN_HEADLESS", "1")
+	setAppVersion(t, "0.1.0")
+	rt, _ := recordEvents(t)
+
+	setVar(t, &eligibility, func() updateEligibilityResult {
+		return updateEligibilityResult{hardBlock: true, blockReason: core.Ptr("Running in a container; update the jean-server image instead")}
+	})
+	got, err := dispatchJSON(t, rt, "check_server_update")
+	if err != nil || got != `{"updateAvailable":false,"currentVersion":"0.1.0","latestVersion":null,"notes":null,"canUpdate":false,"reason":"Running in a container; update the jean-server image instead","channel":"server"}` {
+		t.Fatalf("hard block = %s, %v", got, err)
+	}
+	if _, err := dispatchJSON(t, rt, "apply_server_update"); err == nil || err.Error() != "Running in a container; update the jean-server image instead" {
+		t.Fatalf("apply hard block: %v", err)
+	}
+
+	setVar(t, &eligibility, func() updateEligibilityResult { return updateEligibilityResult{canUpdate: true} })
+	(&fakeRelease{serverManifest: `{"version":"0.2.0","notes":"fixes","platforms":{"linux-riscv64":{"url":"x","sha256":"y"}}}`}).start(t)
+	key, err := currentPlatformKey()
+	if err != nil {
+		t.Skip(err)
+	}
+	got, err = dispatchJSON(t, rt, "check_server_update")
+	want := fmt.Sprintf(`{"updateAvailable":true,"currentVersion":"0.1.0","latestVersion":"0.2.0","notes":"fixes","canUpdate":false,"reason":"No update asset for platform '%s' in server-latest.json","channel":"server"}`, key)
+	if err != nil || got != want {
+		t.Fatalf("missing asset = %s, %v", got, err)
+	}
+
+	(&fakeRelease{serverManifest: `{"platforms":{}}`}).start(t)
+	if _, err := dispatchJSON(t, rt, "check_server_update"); err == nil || err.Error() != "Invalid server update manifest: missing field `version`" {
+		t.Fatalf("bad manifest: %v", err)
+	}
+	setVar(t, &manifestURL, manifestURL+".missing")
+	if _, err := dispatchJSON(t, rt, "check_server_update"); err == nil || err.Error() != "Failed to fetch server update manifest: HTTP 404 Not Found" {
+		t.Fatalf("404: %v", err)
+	}
+}
+
+func TestHeadlessApplyInstallsVerifiedBinary(t *testing.T) {
+	key, err := currentPlatformKey()
+	if err != nil {
+		t.Skip(err)
+	}
+	t.Setenv("JEAN_HEADLESS", "1")
+	setAppVersion(t, "0.1.0")
+	setVar(t, &eligibility, func() updateEligibilityResult { return updateEligibilityResult{canUpdate: true} })
+	exe := filepath.Join(t.TempDir(), "jean-server")
+	if err := os.WriteFile(exe, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	setVar(t, &executablePath, func() (string, error) { return exe, nil })
+	restarts := 0
+	setVar(t, &scheduleRestart, func() { restarts++ })
+
+	archive := tarGz(t, tarEntry{name: "jean-server-" + key, body: "new binary"})
+	sum := sha256.Sum256(archive)
+	release := &fakeRelease{
+		serverManifest: `{"version":"v0.2.0","platforms":{"` + key + `":{"url":"{{base}}/jean-server.tar.gz","sha256":"deadbeef"}}}`,
+		archive:        archive,
+	}
+	release.start(t)
+	rt, events := recordEvents(t)
+
+	// A bad checksum must leave the binary alone.
+	if _, err := dispatchJSON(t, rt, "apply_server_update"); err == nil || !strings.HasPrefix(err.Error(), "Server update checksum mismatch (expected deadbeef, got ") {
+		t.Fatalf("checksum: %v", err)
+	}
+	if data, _ := os.ReadFile(exe); string(data) != "old" || restarts != 0 {
+		t.Fatalf("binary replaced despite bad checksum: %q, restarts %d", data, restarts)
+	}
+
+	release.serverManifest = strings.Replace(release.serverManifest, "deadbeef", hex.EncodeToString(sum[:])+"  jean-server.tar.gz", 1)
+	got, err := dispatchJSON(t, rt, "apply_server_update")
+	if err != nil || got != `{"success":true,"version":"0.2.0","message":"Installed jean-server 0.2.0; restart scheduled","restartScheduled":true}` {
+		t.Fatalf("apply = %s, %v", got, err)
+	}
+	data, _ := os.ReadFile(exe)
+	info, _ := os.Stat(exe)
+	if string(data) != "new binary" || info.Mode().Perm() != 0o755 || restarts != 1 {
+		t.Fatalf("installed %q mode %v restarts %d", data, info.Mode().Perm(), restarts)
+	}
+	wantEvents := []string{
+		`server:update-progress {"stage":"downloading","version":"0.2.0"}`, // first, failed attempt
+		`server:update-progress {"stage":"downloading","version":"0.2.0"}`,
+		`server:update-progress {"stage":"installing","version":"0.2.0"}`,
+		`server:update-progress {"stage":"restarting","version":"0.2.0"}`,
+	}
+	if ev := events(); strings.Join(ev, "\n") != strings.Join(wantEvents, "\n") {
+		t.Fatalf("events = %v", ev)
+	}
+	if leftovers, _ := filepath.Glob(exe + ".new-*"); len(leftovers) != 0 {
+		t.Fatalf("temp files left: %v", leftovers)
+	}
+
+	setAppVersion(t, "0.2.0")
+	got, err = dispatchJSON(t, rt, "apply_server_update")
+	if err != nil || got != `{"success":true,"version":"0.2.0","message":"Already running the latest version","restartScheduled":false}` {
+		t.Fatalf("apply when current = %s, %v", got, err)
+	}
+}

@@ -1,6 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearClientZoomForTests, writeClientZoom } from '@/lib/client-zoom'
+import { installNativeBridge } from '@/test/native-bridge'
 
 let mockPreferences:
   | {
@@ -9,15 +10,10 @@ let mockPreferences:
       sync_zoom_levels?: boolean
     }
   | undefined
-let mockIsNativeApp = false
 let mockIsMobile = false
 const mockSetZoom = vi.fn()
-const mockInvoke = vi.fn()
 const mockOnScaleChanged = vi.fn()
-interface ScaleChangedEvent {
-  payload: { scaleFactor: number }
-}
-let scaleChangedHandler: ((event: ScaleChangedEvent) => void) | null = null
+let scaleChangedHandler: ((scaleFactor: number) => void) | null = null
 
 vi.mock('@/services/preferences', () => ({
   usePreferences: () => ({ data: mockPreferences }),
@@ -28,10 +24,6 @@ vi.mock('@/hooks/use-mobile', () => ({
   useIsMobile: () => mockIsMobile,
 }))
 
-vi.mock('@/lib/environment', () => ({
-  isNativeApp: () => mockIsNativeApp,
-}))
-
 vi.mock('@/lib/platform', () => ({
   isClientMacOS: true,
   isMacOS: false,
@@ -39,45 +31,15 @@ vi.mock('@/lib/platform', () => ({
   isServerWindows: vi.fn(() => false),
 }))
 
-vi.mock('@tauri-apps/api/webview', () => ({
-  getCurrentWebview: () => ({
-    setZoom: (...args: unknown[]) => mockSetZoom(...args),
-  }),
-}))
-
-vi.mock('@tauri-apps/api/window', () => ({
-  getCurrentWindow: () => ({
-    onScaleChanged: (handler: (event: ScaleChangedEvent) => void) => {
-      scaleChangedHandler = handler
-      mockOnScaleChanged(handler)
-      return Promise.resolve(() => {
-        scaleChangedHandler = null
-      })
-    },
-  }),
-}))
-
-vi.mock('@tauri-apps/api/core', () => ({
-  invoke: (...args: unknown[]) => mockInvoke(...args),
-}))
-
-// Ensure dynamic imports hit the same mocks (vitest isolates some ESM paths).
-vi.mock('@tauri-apps/api/webview.js', () => ({
-  getCurrentWebview: () => ({
-    setZoom: (...args: unknown[]) => mockSetZoom(...args),
-  }),
-}))
-
-vi.mock('@tauri-apps/api/window.js', () => ({
-  getCurrentWindow: () => ({
-    onScaleChanged: (handler: (event: ScaleChangedEvent) => void) => {
-      scaleChangedHandler = handler
-      mockOnScaleChanged(handler)
-      return Promise.resolve(() => {
-        scaleChangedHandler = null
-      })
-    },
-  }),
+vi.mock('@/lib/native-window', () => ({
+  setWindowZoom: (factor: number) => mockSetZoom(factor),
+  onDisplayScaleChanged: (handler: (scaleFactor: number) => void) => {
+    scaleChangedHandler = handler
+    mockOnScaleChanged(handler)
+    return Promise.resolve(() => {
+      scaleChangedHandler = null
+    })
+  },
 }))
 
 import { DISPLAY_SCALE_ZOOM_SETTLE_MS, useZoom } from './use-zoom'
@@ -86,12 +48,9 @@ describe('useZoom', () => {
   beforeEach(() => {
     clearClientZoomForTests()
     mockPreferences = { zoom_level: 125 }
-    mockIsNativeApp = false
     mockIsMobile = false
     mockSetZoom.mockReset()
     mockSetZoom.mockResolvedValue(undefined)
-    mockInvoke.mockReset()
-    mockInvoke.mockResolvedValue(null)
     mockOnScaleChanged.mockReset()
     scaleChangedHandler = null
     document.documentElement.style.zoom = ''
@@ -135,7 +94,7 @@ describe('useZoom', () => {
   })
 
   it('uses native webview zoom in the desktop app', async () => {
-    mockIsNativeApp = true
+    installNativeBridge()
 
     renderHook(() => useZoom())
 
@@ -155,16 +114,17 @@ describe('useZoom', () => {
   })
 
   it('moves the macOS traffic lights and shifts the actions with them', async () => {
-    mockIsNativeApp = true
-    mockInvoke.mockResolvedValue(52)
+    const bridge = installNativeBridge()
+    bridge.call.mockResolvedValue(52)
 
     renderHook(() => useZoom())
 
     await waitFor(() => {
-      expect(mockInvoke).toHaveBeenCalledWith('set_traffic_light_zoom', {
-        zoom: 1.25,
-        centerY: 22.5,
-      })
+      expect(bridge.call).toHaveBeenCalledWith(
+        'Jean.Invoke',
+        'set_traffic_light_zoom',
+        { zoom: 1.25, centerY: 22.5 }
+      )
     })
     // Buttons keep their 52pt width; the 68px gap scales with the zoom.
     await waitFor(() => {
@@ -182,7 +142,7 @@ describe('useZoom', () => {
   })
 
   it('does not re-apply native zoom at 100% when display scale changes', async () => {
-    mockIsNativeApp = true
+    installNativeBridge()
     mockPreferences = { zoom_level: 100 }
 
     renderHook(() => useZoom())
@@ -193,13 +153,13 @@ describe('useZoom', () => {
     })
 
     mockSetZoom.mockClear()
-    scaleChangedHandler?.({ payload: { scaleFactor: 2 } })
+    scaleChangedHandler?.(2)
 
     expect(mockSetZoom).not.toHaveBeenCalled()
   })
 
   it('refreshes a custom native zoom once when display scale changes', async () => {
-    mockIsNativeApp = true
+    installNativeBridge()
     mockPreferences = { zoom_level: 90 }
 
     renderHook(() => useZoom())
@@ -209,7 +169,7 @@ describe('useZoom', () => {
     })
     mockSetZoom.mockClear()
 
-    scaleChangedHandler?.({ payload: { scaleFactor: 2 } })
+    scaleChangedHandler?.(2)
 
     await waitFor(() => {
       expect(mockSetZoom.mock.calls).toEqual([[1], [0.9]])
@@ -217,7 +177,7 @@ describe('useZoom', () => {
   })
 
   it('ignores scale events caused while refreshing custom native zoom', async () => {
-    mockIsNativeApp = true
+    installNativeBridge()
     mockPreferences = { zoom_level: 90 }
 
     renderHook(() => useZoom())
@@ -228,11 +188,11 @@ describe('useZoom', () => {
     mockSetZoom.mockClear()
     mockSetZoom.mockImplementation(async zoom => {
       if (zoom === 1) {
-        scaleChangedHandler?.({ payload: { scaleFactor: 1.8 } })
+        scaleChangedHandler?.(1.8)
       }
     })
 
-    scaleChangedHandler?.({ payload: { scaleFactor: 2 } })
+    scaleChangedHandler?.(2)
 
     await waitFor(() => {
       expect(mockSetZoom.mock.calls).toEqual([[1], [0.9]])
@@ -241,7 +201,7 @@ describe('useZoom', () => {
 
   it('ignores delayed scale side-effects after the zoom bounce settles', async () => {
     vi.useFakeTimers()
-    mockIsNativeApp = true
+    installNativeBridge()
     mockPreferences = { zoom_level: 90 }
 
     renderHook(() => useZoom())
@@ -253,22 +213,22 @@ describe('useZoom', () => {
     mockSetZoom.mockImplementation(async zoom => {
       if (zoom === 0.9) {
         // Side-effect after the bounce, still inside the settle window.
-        scaleChangedHandler?.({ payload: { scaleFactor: 1.75 } })
+        scaleChangedHandler?.(1.75)
       }
     })
 
-    scaleChangedHandler?.({ payload: { scaleFactor: 2 } })
+    scaleChangedHandler?.(2)
     await vi.runAllTimersAsync()
 
     expect(mockSetZoom.mock.calls).toEqual([[1], [0.9]])
 
     // Settle window ends; absorbed scale must not re-fire.
     await vi.advanceTimersByTimeAsync(DISPLAY_SCALE_ZOOM_SETTLE_MS)
-    scaleChangedHandler?.({ payload: { scaleFactor: 1.75 } })
+    scaleChangedHandler?.(1.75)
     expect(mockSetZoom).toHaveBeenCalledTimes(2)
 
     // A real later monitor change still refreshes once.
-    scaleChangedHandler?.({ payload: { scaleFactor: 1 } })
+    scaleChangedHandler?.(1)
     await vi.runAllTimersAsync()
     expect(mockSetZoom.mock.calls).toEqual([[1], [0.9], [1], [0.9]])
   })
@@ -304,7 +264,7 @@ describe('useZoom', () => {
   })
 
   it('uses the Mac client modifier when connected to a non-Mac server', async () => {
-    mockIsNativeApp = true
+    installNativeBridge()
     mockPreferences = {
       zoom_level: 125,
       mobile_zoom_level: 125,

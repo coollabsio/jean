@@ -4,12 +4,13 @@ import {
   getRemoteConnections,
   LOCAL_CONNECTION_ID,
 } from './remote-connections'
+import { hasNativeBridge } from './native-bridge'
 
 /**
  * Environment detection utilities.
  *
- * - isNativeApp(): true only when running inside the Tauri desktop shell
- * - hasBackend(): true while Tauri IPC or the browser WebSocket is connected
+ * - isNativeApp(): true only when running inside the MyGo desktop shell
+ * - hasBackend(): true while the native bridge or the browser WebSocket is connected
  * - hasBackendTransport(): true when a backend transport is configured, even
  *   while the browser WebSocket is still opening
  *
@@ -20,13 +21,8 @@ import {
  * terminal open actions (local desktop, WSL headless, or --allow-native-open).
  */
 
-/** Running inside the native Tauri desktop app with usable IPC.
- * Some mobile/web shells can expose a partial `__TAURI_INTERNALS__` object
- * without `invoke`; those must use the WebSocket transport instead. */
-export const isNativeApp = (): boolean =>
-  typeof window !== 'undefined' &&
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  typeof (window as any).__TAURI_INTERNALS__?.invoke === 'function'
+/** Running inside the native MyGo desktop app with a usable bridge. */
+export const isNativeApp = (): boolean => hasNativeBridge()
 
 /** Whether backend operations target this desktop app's local Jean core. */
 export const isLocalBackend = (): boolean =>

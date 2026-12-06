@@ -1,0 +1,68 @@
+{
+  "id": "s1",
+  "worktree_id": "w1",
+  "name": "Plan work",
+  "order": 2,
+  "created_at": 100,
+  "last_opened_at": 150,
+  "runs": [
+    {
+      "run_id": "r1",
+      "user_message_id": "u-r1",
+      "user_message": "do r1",
+      "started_at": 101,
+      "status": "cancelled"
+    },
+    {
+      "run_id": "r2",
+      "user_message_id": "u-r2",
+      "user_message": "do r2",
+      "started_at": 102,
+      "status": "cancelled",
+      "assistant_message_id": "a2",
+      "claude_session_id": "c2",
+      "usage": {
+        "input_tokens": 1,
+        "output_tokens": 1
+      }
+    },
+    {
+      "run_id": "r3",
+      "user_message_id": "u-r3",
+      "user_message": "   ",
+      "started_at": 103,
+      "status": "completed",
+      "provider_rejected": true
+    },
+    {
+      "run_id": "r4",
+      "user_message_id": "u-r4",
+      "user_message": "retry me",
+      "started_at": 104,
+      "status": "completed",
+      "provider_rejected": true,
+      "claude_session_id": "c4"
+    },
+    {
+      "run_id": "r5",
+      "user_message_id": "u-r5",
+      "user_message": "do r5",
+      "started_at": 105,
+      "status": "crashed",
+      "ended_at": 106
+    },
+    {
+      "run_id": "r6",
+      "user_message_id": "u-r6",
+      "user_message": "do r6",
+      "started_at": 160,
+      "status": "resumable",
+      "execution_mode": "yolo",
+      "usage": {
+        "input_tokens": 7,
+        "output_tokens": 3,
+        "cache_read_input_tokens": 100
+      }
+    }
+  ]
+}

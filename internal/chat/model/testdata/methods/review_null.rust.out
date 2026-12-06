@@ -1,0 +1,157 @@
+=== facts
+{
+  "devin_cloud_model": "devin/default",
+  "has_pending_acp_approval": false,
+  "has_pending_approval": false,
+  "has_pending_plan_waiting": false,
+  "latest_claude_session_id": null,
+  "metadata_unread_is_unread": false,
+  "next_status_version_changed": 1,
+  "next_status_version_higher_prior": 5,
+  "next_status_version_none": 0,
+  "next_status_version_same": 0,
+  "persisted_run_state": {
+    "has_unfinished_run": false,
+    "latest_run": null,
+    "session_id": "s1",
+    "status_version": 0,
+    "waiting_for_input": false,
+    "waiting_for_input_type": null,
+    "worktree_id": "w1"
+  },
+  "runs": [],
+  "session_activity_at": null,
+  "session_unread_summary_is_unread": false,
+  "updated_at": 100
+}
+=== to_session
+{
+  "id": "s1",
+  "name": "Plan work",
+  "order": 2,
+  "created_at": 100,
+  "updated_at": 100,
+  "messages": [],
+  "message_count": 0,
+  "backend": "claude",
+  "claude_session_id": null,
+  "codex_thread_id": null,
+  "opencode_session_id": null,
+  "cursor_chat_id": null,
+  "pi_session_id": null,
+  "grok_session_id": null,
+  "kimi_session_id": null,
+  "devin_session_id": null,
+  "devin_location": "local",
+  "devin_config_options": null,
+  "devin_config_overrides": {},
+  "selected_model": null,
+  "selected_thinking_level": null,
+  "selected_provider": null,
+  "selected_execution_mode": "plan",
+  "session_naming_completed": false,
+  "last_opened_at": 0,
+  "answered_questions": [],
+  "submitted_answers": {},
+  "fixed_findings": [],
+  "pending_permission_denials": [],
+  "pending_codex_permission_requests": [],
+  "pending_opencode_permission_requests": [],
+  "pending_codex_command_approval_requests": [],
+  "pending_codex_user_input_requests": [],
+  "pending_codex_mcp_elicitation_requests": [],
+  "pending_codex_dynamic_tool_call_requests": [],
+  "is_reviewing": false,
+  "waiting_for_input": false,
+  "approved_plan_message_ids": [],
+  "table_checked_rows": {},
+  "total_runs": 0,
+  "loaded_run_start_index": 0
+}
+=== to_index_entry
+{
+  "id": "s1",
+  "name": "Plan work",
+  "order": 2,
+  "message_count": 0,
+  "unread_summary": {
+    "updated_at": 100,
+    "last_opened_at": 0,
+    "has_unread_activity": false
+  }
+}
+=== to_unread_summary
+{
+  "updated_at": 100,
+  "last_opened_at": 0,
+  "has_unread_activity": false
+}
+=== run_state_managed
+{
+  "sessionId": "s1",
+  "worktreeId": "w1",
+  "status": "running",
+  "statusVersion": 0,
+  "activelyManaged": true,
+  "waitingForInput": false
+}
+=== run_state_unmanaged
+{
+  "sessionId": "s1",
+  "worktreeId": "w1",
+  "status": "idle",
+  "statusVersion": 0,
+  "activelyManaged": false,
+  "waitingForInput": false
+}
+=== session_unread_summary
+{
+  "updated_at": 100,
+  "last_opened_at": 0,
+  "has_unread_activity": false
+}
+=== session_index_entry
+{
+  "id": "s1",
+  "name": "Plan work",
+  "order": 2,
+  "message_count": 0,
+  "unread_summary": {
+    "updated_at": 100,
+    "last_opened_at": 0,
+    "has_unread_activity": false
+  }
+}
+=== update_from_session
+{
+  "id": "s1",
+  "worktree_id": "w1",
+  "name": "Plan work",
+  "order": 2,
+  "created_at": 100,
+  "backend": "claude",
+  "devin_location": "local",
+  "devin_config_options": null,
+  "devin_config_overrides": {},
+  "selected_execution_mode": "plan",
+  "session_naming_completed": false,
+  "answered_questions": [],
+  "submitted_answers": {},
+  "fixed_findings": [],
+  "pending_permission_denials": [],
+  "pending_codex_permission_requests": [],
+  "pending_opencode_permission_requests": [],
+  "pending_acp_permission_requests": [],
+  "pending_codex_command_approval_requests": [],
+  "pending_codex_user_input_requests": [],
+  "pending_codex_mcp_elicitation_requests": [],
+  "pending_codex_dynamic_tool_call_requests": [],
+  "is_reviewing": false,
+  "waiting_for_input": false,
+  "approved_plan_message_ids": [],
+  "table_checked_rows": {},
+  "last_opened_at": 0,
+  "runs": [],
+  "status_version": 0,
+  "version": 1
+}

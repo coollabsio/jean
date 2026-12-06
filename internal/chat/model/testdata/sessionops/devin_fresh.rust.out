@@ -1,0 +1,116 @@
+{
+  "activity_at": null,
+  "devin_cloud_model": "devin/swe",
+  "ops": [
+    {
+      "op": "set_execution_policy Some(\"plan\")",
+      "selected_execution_mode": "plan",
+      "selected_permission_mode": null
+    },
+    {
+      "op": "set_execution_policy Some(\"build\")",
+      "selected_execution_mode": "build",
+      "selected_permission_mode": "build"
+    },
+    {
+      "op": "set_execution_policy Some(\"plan\")",
+      "selected_execution_mode": "plan",
+      "selected_permission_mode": "build"
+    },
+    {
+      "op": "set_execution_policy None",
+      "selected_execution_mode": null,
+      "selected_permission_mode": "build"
+    },
+    {
+      "op": "set_execution_policy Some(\"yolo\")",
+      "selected_execution_mode": "yolo",
+      "selected_permission_mode": "yolo"
+    },
+    {
+      "devin_cloud_model": "devin/claude",
+      "devin_config_overrides": {
+        "model": "claude"
+      },
+      "op": "set_devin_config model claude",
+      "result": "ok"
+    },
+    {
+      "devin_cloud_model": "devin/swe",
+      "devin_config_overrides": {},
+      "op": "set_devin_config model nope",
+      "result": "err: Devin does not advertise this configuration value"
+    },
+    {
+      "devin_cloud_model": "devin/swe",
+      "devin_config_overrides": {},
+      "op": "set_devin_config mode fast",
+      "result": "err: Devin does not advertise this configuration value"
+    },
+    {
+      "devin_cloud_model": "devin/swe",
+      "devin_config_overrides": {
+        "effort": "high"
+      },
+      "op": "set_devin_config effort high",
+      "result": "ok"
+    },
+    {
+      "devin_cloud_model": "devin/swe",
+      "devin_config_overrides": {},
+      "op": "set_devin_config missing x",
+      "result": "err: Devin does not advertise this configuration value"
+    },
+    {
+      "devin_config_options": [
+        {
+          "category": "model",
+          "currentValue": "swe",
+          "id": "model",
+          "options": [
+            {
+              "value": "claude"
+            },
+            {
+              "value": "swe"
+            }
+          ]
+        },
+        {
+          "category": "mode",
+          "id": "mode",
+          "options": [
+            {
+              "value": "fast"
+            }
+          ]
+        },
+        {
+          "category": "thought_level",
+          "id": "effort",
+          "options": [
+            {
+              "name": "grp",
+              "options": [
+                {
+                  "value": "high"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "devin_config_overrides": {},
+      "devin_location": "local",
+      "op": "set_devin_location Local",
+      "result": "ok"
+    },
+    {
+      "devin_config_options": null,
+      "devin_config_overrides": {},
+      "devin_location": "cloud",
+      "op": "set_devin_location Cloud",
+      "result": "ok"
+    }
+  ]
+}

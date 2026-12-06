@@ -3,11 +3,11 @@ import { Maximize, Minus, Minimize, Square, X } from '@/components/icons/reicon'
 import type { AppCommand } from './types'
 import { isNativeApp } from '@/lib/environment'
 import { requestAppQuit } from '@/lib/window-close'
-
-const getAppWindow = async () => {
-  const { getCurrentWindow } = await import('@tauri-apps/api/window')
-  return getCurrentWindow()
-}
+import {
+  minimizeWindow,
+  setWindowFullScreen,
+  toggleMaximizeWindow,
+} from '@/lib/native-window'
 
 export const windowCommands: AppCommand[] = [
   {
@@ -29,8 +29,7 @@ export const windowCommands: AppCommand[] = [
     group: 'window',
     execute: async () => {
       if (!isNativeApp()) return
-      const appWindow = await getAppWindow()
-      await appWindow.minimize()
+      await minimizeWindow()
     },
   },
   {
@@ -40,8 +39,7 @@ export const windowCommands: AppCommand[] = [
     group: 'window',
     execute: async () => {
       if (!isNativeApp()) return
-      const appWindow = await getAppWindow()
-      await appWindow.setFullscreen(true)
+      await setWindowFullScreen(true)
     },
   },
   {
@@ -51,8 +49,7 @@ export const windowCommands: AppCommand[] = [
     group: 'window',
     execute: async () => {
       if (!isNativeApp()) return
-      const appWindow = await getAppWindow()
-      await appWindow.setFullscreen(false)
+      await setWindowFullScreen(false)
     },
   },
   {
@@ -62,8 +59,7 @@ export const windowCommands: AppCommand[] = [
     group: 'window',
     execute: async () => {
       if (!isNativeApp()) return
-      const appWindow = await getAppWindow()
-      await appWindow.toggleMaximize()
+      await toggleMaximizeWindow()
     },
   },
 ]

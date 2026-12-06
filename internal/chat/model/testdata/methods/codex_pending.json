@@ -1,0 +1,27 @@
+{
+  "id": "s1",
+  "worktree_id": "w1",
+  "name": "Plan work",
+  "order": 2,
+  "created_at": 100,
+  "backend": "codex",
+  "pending_codex_user_input_requests": [
+    {
+      "rpc_id": 3,
+      "item_id": "i",
+      "questions": []
+    }
+  ],
+  "runs": [
+    {
+      "run_id": "r1",
+      "user_message_id": "u-r1",
+      "user_message": "do r1",
+      "started_at": 110,
+      "status": "running",
+      "backend": "codex",
+      "execution_mode": "build"
+    }
+  ],
+  "status_version": 9
+}

@@ -1,0 +1,43 @@
+{
+  "id": "m",
+  "session_id": "s",
+  "role": "assistant",
+  "content": "c   <x>",
+  "timestamp": 9,
+  "tool_calls": [
+    {
+      "id": "t",
+      "name": "Edit",
+      "input": {
+        "a": 2,
+        "z": 1
+      }
+    }
+  ],
+  "content_blocks": [
+    {
+      "type": "text",
+      "text": "a"
+    },
+    {
+      "type": "tool_use",
+      "tool_call_id": "t"
+    }
+  ],
+  "cancelled": true,
+  "plan_approved": true,
+  "model": "opus",
+  "backend": "codex",
+  "execution_mode": "plan",
+  "thinking_level": "off",
+  "effort_level": "max",
+  "custom_profile_name": "p",
+  "recovered": true,
+  "usage": {
+    "input_tokens": 1,
+    "output_tokens": 2,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0,
+    "cost_usd": 0.25
+  }
+}

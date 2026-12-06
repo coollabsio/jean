@@ -56,7 +56,13 @@
     "task:rename-done": "node scripts/complete-task.js --rename-existing",
     "version:bump": "node scripts/bump-version.js",
     "release:assert-version": "node scripts/assert-release-version.js",
-    "test:server-ci": "node --test scripts/server-ci-assets.test.mjs"
+    "test:server-ci": "node --test scripts/server-ci-assets.test.mjs",
+    "go:status": "node scripts/go-port-status.mjs",
+    "go:parity": "node scripts/go-parity.mjs --dirs sessions",
+    "go:test": "go vet ./... && go test ./...",
+    "go:server": "go run ./cmd/jean-server",
+    "mygo:dev": "go tool mygo dev",
+    "mygo:build": "MYGO_LDFLAGS='-X github.com/coollabsio/jean/internal/jeanmcp.BuildMode=prod' go tool mygo build"
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "^1.8.1",

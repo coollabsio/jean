@@ -10,13 +10,10 @@ import {
   LOCAL_CONNECTION_ID,
 } from '@/lib/remote-connections'
 import { rememberProjectDestination } from '@/lib/project-destination'
+import { installNativeBridge } from '@/test/native-bridge'
 
 const saveMock = vi.fn()
 const browseDirectoryMock = vi.fn()
-
-vi.mock('@tauri-apps/plugin-dialog', () => ({
-  save: (...args: unknown[]) => saveMock(...args),
-}))
 
 vi.mock('@/lib/transport', async () => {
   const actual =
@@ -72,9 +69,9 @@ describe('CloneProjectModal', () => {
         },
       ],
     })
-    ;(
-      window as unknown as { __TAURI_INTERNALS__?: { invoke: () => void } }
-    ).__TAURI_INTERNALS__ = { invoke: vi.fn() }
+    installNativeBridge().onInvoke((command, args) =>
+      command === 'dialog_save' ? saveMock(args) : undefined
+    )
     selectConnection(LOCAL_CONNECTION_ID)
     useProjectsStore.setState({
       cloneModalOpen: true,
@@ -117,7 +114,10 @@ describe('CloneProjectModal', () => {
     )
     expect(destinationPreview).toHaveClass('max-w-full', 'truncate')
     expect(destinationPreview).toHaveAttribute('title', longDestination)
-    expect(saveMock).toHaveBeenCalled()
+    expect(saveMock).toHaveBeenCalledWith({
+      title: 'Choose clone destination',
+      defaultPath: 'repo',
+    })
   })
 
   it('opens the remote directory browser for the selected remote project', async () => {

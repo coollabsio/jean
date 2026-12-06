@@ -1,9 +1,8 @@
 /**
  * Transport abstraction layer.
  *
- * Drop-in replacements for @tauri-apps/api/core invoke() and
- * @tauri-apps/api/event listen(). Routes through Tauri IPC when
- * running as a native app, or WebSocket when running in a browser.
+ * invoke() and listen() route through the MyGo native bridge (Go core in
+ * process) when running as the desktop app, or WebSocket in a browser.
  */
 
 import { useSyncExternalStore } from 'react'
@@ -403,8 +402,8 @@ async function invokeCommand<T>(
       // Tauri handlers instead of sending them through the guarded HTTP
       // dispatcher.
       if (routed.serverId === 'local' && DESKTOP_ONLY_COMMANDS.has(command)) {
-        const { invoke: tauriInvoke } = await import('@tauri-apps/api/core')
-        return tauriInvoke<T>(command, routed.args)
+        const { nativeInvoke } = await import('./native-bridge')
+        return nativeInvoke<T>(command, routed.args)
       }
       // Editor opens are local desktop actions even when path ownership routes
       // the remaining worktree commands to a remote Jean server.
@@ -417,8 +416,8 @@ async function invokeCommand<T>(
             prepareRemoteEditorOpenArgs(command, routed.args, remote) ??
             prepareRemoteTerminalOpenArgs(command, routed.args, remote)
           if (remapped) {
-            const { invoke: tauriInvoke } = await import('@tauri-apps/api/core')
-            return tauriInvoke<T>(command, remapped)
+            const { nativeInvoke } = await import('./native-bridge')
+            return nativeInvoke<T>(command, remapped)
           }
         }
       }
@@ -447,8 +446,8 @@ async function invokeCommand<T>(
         prepareRemoteEditorOpenArgs(command, args, remote) ??
         prepareRemoteTerminalOpenArgs(command, args, remote)
       if (remapped) {
-        const { invoke: tauriInvoke } = await import('@tauri-apps/api/core')
-        return tauriInvoke<T>(command, remapped)
+        const { nativeInvoke } = await import('./native-bridge')
+        return nativeInvoke<T>(command, remapped)
       }
     }
   }
@@ -457,14 +456,9 @@ async function invokeCommand<T>(
     !usesWebSocketBackend() ||
     (isNativeApp() && LOCAL_SHELL_COMMANDS.has(command))
   ) {
-    const { invoke: tauriInvoke } = await import('@tauri-apps/api/core')
-    if (DESKTOP_ONLY_COMMANDS.has(command)) {
-      return tauriInvoke<T>(command, args)
-    }
-    return tauriInvoke<T>('dispatch_core_command', {
-      command,
-      args: args ?? {},
-    })
+    // Desktop-only and core commands share one Go registry (Jean.Invoke).
+    const { nativeInvoke } = await import('./native-bridge')
+    return nativeInvoke<T>(command, args)
   }
   return wsTransport.invoke<T>(command, args)
 }
@@ -549,8 +543,8 @@ export async function invokeForServer<T>(
         prepareRemoteEditorOpenArgs(command, args, remote) ??
         prepareRemoteTerminalOpenArgs(command, args, remote)
       if (remapped) {
-        const { invoke: tauriInvoke } = await import('@tauri-apps/api/core')
-        return tauriInvoke<T>(command, remapped)
+        const { nativeInvoke } = await import('./native-bridge')
+        return nativeInvoke<T>(command, remapped)
       }
     }
   }
@@ -563,8 +557,8 @@ export async function invokeForServer<T>(
   // The local core dispatcher rejects desktop-only commands. Explicitly local
   // shell actions (editor, Finder, terminal opens) use their native handlers.
   if (serverId === 'local' && DESKTOP_ONLY_COMMANDS.has(command)) {
-    const { invoke: tauriInvoke } = await import('@tauri-apps/api/core')
-    return tauriInvoke<T>(command, serverArgs)
+    const { nativeInvoke } = await import('./native-bridge')
+    return nativeInvoke<T>(command, serverArgs)
   }
   let value: T
   try {
@@ -607,9 +601,9 @@ export async function listen<T>(
   if (isNativeApp()) {
     const { getEnabledServerConnections } = await import('./remote-connections')
     if (getEnabledServerConnections().length > 0) {
-      const { listen: tauriListen } = await import('@tauri-apps/api/event')
+      const { nativeListen } = await import('./native-bridge')
       const containedLocal = containNativeUnlisten(
-        await tauriListen<T>(event, handler)
+        await nativeListen<T>(event, handler)
       )
       const { listenOnRemoteServers } = await import('./server-connections')
       const unlistenRemotes = listenOnRemoteServers<T>(event, handler)
@@ -621,8 +615,8 @@ export async function listen<T>(
   }
 
   if (!usesWebSocketBackend()) {
-    const { listen: tauriListen } = await import('@tauri-apps/api/event')
-    const unlisten = await tauriListen<T>(event, handler)
+    const { nativeListen } = await import('./native-bridge')
+    const unlisten = await nativeListen<T>(event, handler)
     return containNativeUnlisten(unlisten)
   }
   return wsTransport.listen<T>(event, handler)
@@ -635,8 +629,8 @@ export async function listenLocal<T>(
   handler: (event: { payload: T }) => void
 ): Promise<() => void> {
   if (!isNativeApp()) return listen(event, handler)
-  const { listen: tauriListen } = await import('@tauri-apps/api/event')
-  const unlisten = await tauriListen<T>(event, handler)
+  const { nativeListen } = await import('./native-bridge')
+  const unlisten = await nativeListen<T>(event, handler)
   return containNativeUnlisten(unlisten)
 }
 

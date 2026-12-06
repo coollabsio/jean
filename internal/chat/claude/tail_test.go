@@ -1,0 +1,220 @@
+package claude
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coollabsio/jean/internal/chat/backend"
+	"github.com/coollabsio/jean/internal/chat/model"
+	"github.com/coollabsio/jean/internal/chat/proc"
+	"github.com/coollabsio/jean/internal/chat/registry"
+	claudecli "github.com/coollabsio/jean/internal/cli/claude"
+)
+
+func spawnFakeDetached(f *fixture, input, output string) (int, error) {
+	return proc.SpawnDetachedClaude(claudecli.BinaryPath(f.rt), nil, input, output, f.work, nil)
+}
+
+const hostTurnOne = `{"_run_meta":true}
+{"type":"jean_claude_host_start"}
+{"type":"system","subtype":"init","session_id":"cs-1"}
+{"type":"assistant","message":{"content":[{"type":"text","text":"first"}]},"session_id":"cs-1"}
+{"type":"steered_user_message","text":"also echo"}
+{"type":"assistant","message":{"content":[{"type":"text","text":" second"}]},"session_id":"cs-1"}
+{"type":"result","subtype":"success","result":"first","usage":{"input_tokens":10,"output_tokens":2}}
+`
+
+// tailFixture tails a run log as a run of this test process, so the
+// process is alive and registered until the log ends it.
+func tailFixture(t *testing.T, name, initial, appendLater string) (response, *fixture) {
+	t.Helper()
+	f := newFixture(t, "reply", nil)
+	output := filepath.Join(t.TempDir(), "run-1.jsonl")
+	os.WriteFile(output, []byte(initial), 0o644)
+	sid := "claude-host-tail-" + name
+	pid := os.Getpid()
+	if !registry.RegisterDetachedProcess(sid, pid) {
+		t.Fatal("register")
+	}
+	defer registry.UnregisterProcess(sid)
+	if appendLater != "" {
+		go func() {
+			time.Sleep(300 * time.Millisecond)
+			fh, _ := os.OpenFile(output, os.O_APPEND|os.O_WRONLY, 0o644)
+			fh.WriteString(appendLater)
+			fh.Close()
+		}()
+	}
+	resp, err := tailOutput(f.rt, sid, "wt-1", output, pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp, f
+}
+
+func TestHostBackedTailEndsAtExitMarkerAndSumsUsage(t *testing.T) {
+	resp, _ := tailFixture(t, "sum", hostTurnOne+
+		`{"type":"result","subtype":"success","usage":{"input_tokens":5,"output_tokens":3}}`+"\n"+
+		`{"type":"jean_claude_host_exit","code":0}`+"\n", "")
+	if resp.cancelled || resp.content != "first second" || resp.usage.InputTokens != 15 || resp.usage.OutputTokens != 5 {
+		t.Fatalf("%+v %+v", resp, resp.usage)
+	}
+	if resp.contentBlocks[1] != model.UserInputBlock("also echo") {
+		t.Fatalf("%+v", resp.contentBlocks)
+	}
+}
+
+func TestHostBackedTailDoesNotStopAtFirstResult(t *testing.T) {
+	resp, _ := tailFixture(t, "multi", hostTurnOne,
+		`{"type":"assistant","message":{"content":[{"type":"text","text":" third"}]}}`+"\n"+
+			`{"type":"result","subtype":"success","usage":{"input_tokens":1}}`+"\n"+
+			`{"type":"jean_claude_host_exit","code":0}`+"\n")
+	if resp.cancelled || resp.content != "first second third" {
+		t.Fatalf("%+v", resp)
+	}
+}
+
+func TestHostExitWithoutResultCountsAsCancelled(t *testing.T) {
+	resp, _ := tailFixture(t, "noresult", `{"type":"jean_claude_host_start"}
+{"type":"assistant","message":{"content":[{"type":"text","text":"partial"}]}}
+{"type":"jean_claude_host_exit","code":1}
+`, "")
+	if !resp.cancelled {
+		t.Fatal("host exit without result must cancel")
+	}
+}
+
+func TestStderrWarningDoesNotFailSuccessfulTurnWithoutText(t *testing.T) {
+	// /compact: no assistant text, a stderr warning, a successful result (#977).
+	resp, f := tailFixture(t, "compact-warning", `Warning: claude.ai MCP servers blocked by enterprise policy: claude.ai X
+{"type":"system","subtype":"init","session_id":"s1"}
+{"type":"result","subtype":"success","is_error":false,"result":"","session_id":"s1"}
+`, "")
+	if resp.errorEmitted || resp.cancelled || resp.sessionID != "s1" || len(f.named(backend.EventError)) != 0 {
+		t.Fatalf("%+v", resp)
+	}
+}
+
+func TestStderrWithoutResultStillFailsTurn(t *testing.T) {
+	resp, f := tailFixture(t, "stderr-noresult", `Error: something broke
+{"type":"system","subtype":"init","session_id":"s1"}
+{"type":"jean_claude_host_exit","code":1}
+`, "")
+	errs := f.named(backend.EventError)
+	if !resp.errorEmitted || len(errs) != 1 || errs[0]["error"] != "Claude CLI failed: Error: something broke" {
+		t.Fatalf("%+v %v", resp, errs)
+	}
+}
+
+func TestTailRoutesToolsThinkingAndPermissionDenials(t *testing.T) {
+	permMu.Lock()
+	deniedLive["toolu_live"] = true
+	permMu.Unlock()
+	resp, f := tailFixture(t, "tools", `{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"hmm"},{"type":"text","text":"(no content)"},{"type":"tool_use","id":"toolu_1","name":"Read","input":{"file_path":"/a"}}]}}
+{"type":"assistant","parent_tool_use_id":"toolu_task","message":{"content":[{"type":"text","text":"subagent text"},{"type":"tool_use","id":"toolu_2","name":"Grep","input":{}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":[{"type":"text","text":"line"}],"is_error":true}]}}
+{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"manual","pre_tokens":5}}
+{"type":"system","subtype":"api_retry","attempt":1,"max_retries":3,"retry_delay_ms":500}
+{"type":"result","subtype":"success","is_error":false,"result":"done","permission_denials":[{"tool_name":"Bash","tool_use_id":"toolu_3","tool_input":{"command":"rm -rf x"}},{"tool_name":"Bash","tool_use_id":"toolu_4","tool_input":{"command":"rm ~/.claude/plans/p.md"}},{"tool_name":"Write","tool_use_id":"toolu_live","tool_input":{}}]}
+`, "")
+	if resp.content != "done" {
+		t.Fatalf("content %q", resp.content)
+	}
+	if len(resp.toolCalls) != 2 || resp.toolCalls[1].ParentToolUseID == nil || *resp.toolCalls[1].ParentToolUseID != "toolu_task" {
+		t.Fatalf("%+v", resp.toolCalls)
+	}
+	if out := resp.toolCalls[0].Output; out == nil || *out != "line" || resp.toolCalls[0].IsError == nil {
+		t.Fatalf("%+v", resp.toolCalls[0])
+	}
+	if want := []model.ContentBlock{model.ThinkingBlock("hmm"), model.ToolUseBlock("toolu_1"), model.ToolUseBlock("toolu_2")}; len(resp.contentBlocks) != 3 ||
+		resp.contentBlocks[0] != want[0] || resp.contentBlocks[1] != want[1] || resp.contentBlocks[2] != want[2] {
+		t.Fatalf("%+v", resp.contentBlocks)
+	}
+	denials := f.named(backend.EventPermissionDenied)
+	if len(denials) != 1 || len(denials[0]["denials"].([]any)) != 1 {
+		t.Fatalf("%v", denials)
+	}
+	if got := denials[0]["denials"].([]any)[0].(map[string]any)["tool_use_id"]; got != "toolu_3" {
+		t.Fatal(got)
+	}
+	compacted := f.named(eventCompacted)
+	if len(f.named(eventCompacting)) != 1 || len(compacted) != 1 || compacted[0]["metadata"].(map[string]any)["trigger"] != "manual" {
+		t.Fatal("compaction events")
+	}
+	retry := f.named(eventAPIRetry)
+	if len(retry) != 1 || retry[0]["attempt"] != float64(1) || retry[0]["error"] != nil {
+		t.Fatalf("%v", retry)
+	}
+	if len(f.named(backend.EventThinking)) != 1 || len(f.named(backend.EventToolUse)) != 2 || len(f.named(backend.EventToolResult)) != 1 {
+		t.Fatal("tool events")
+	}
+}
+
+func TestTailMonitorKeepsStreamOpenUntilDone(t *testing.T) {
+	resp, f := tailFixture(t, "monitor", `{"type":"assistant","message":{"content":[{"type":"text","text":"Watching"},{"type":"tool_use","id":"toolu_mon","name":"Monitor","input":{"timeout_ms":60000}}]}}
+{"type":"system","subtype":"task_started","tool_use_id":"toolu_mon","task_id":"task-1"}
+{"type":"result","subtype":"success","is_error":false,"result":"Watching"}
+`, `{"type":"assistant","message":{"content":[{"type":"text","text":"build passed"}]}}
+{"type":"system","subtype":"task_notification","task_id":"task-1","status":"completed"}
+`)
+	if resp.content != "Watching" {
+		t.Fatalf("wake-up text leaked into the reply: %q", resp.content)
+	}
+	kinds := map[string]int{}
+	for _, e := range f.named(eventToolEvent) {
+		kinds[e["kind"].(string)]++
+	}
+	if kinds["monitor_status"] != 2 || kinds["monitor_done"] != 1 || kinds["monitor_event"] != 1 {
+		t.Fatalf("%v", kinds)
+	}
+}
+
+func TestTailUserCancelStopsTail(t *testing.T) {
+	f := newFixture(t, "reply", nil)
+	output := filepath.Join(t.TempDir(), "run-1.jsonl")
+	os.WriteFile(output, []byte(`{"type":"assistant","message":{"content":[{"type":"text","text":"partial"}]}}`+"\n"), 0o644)
+	sid := "claude-tail-cancel"
+	registry.RegisterDetachedProcess(sid, os.Getpid())
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		registry.UnregisterProcess(sid)
+	}()
+	resp, err := tailOutput(f.rt, sid, "w", output, os.Getpid())
+	if err != nil || !resp.cancelled || resp.content != "partial" || resp.errorEmitted {
+		t.Fatalf("%+v %v", resp, err)
+	}
+}
+
+func TestTailStartupFailureIsAnError(t *testing.T) {
+	old := startupDeathGrace
+	startupDeathGrace = 0
+	defer func() { startupDeathGrace = old }()
+	f := newFixture(t, "reply", nil)
+	output := filepath.Join(t.TempDir(), "run-1.jsonl")
+	os.WriteFile(output, []byte(`{"_run_meta":true}`+"\n"), 0o644)
+	sid := "claude-tail-startup"
+	// A pid that is not running.
+	dead := deadPID(t)
+	registry.RegisterDetachedProcess(sid, dead)
+	defer registry.UnregisterProcess(sid)
+	_, err := tailOutput(f.rt, sid, "w", output, dead)
+	if err == nil || !strings.Contains(err.Error(), "produced no output") {
+		t.Fatal(err)
+	}
+	if len(f.named(backend.EventError)) != 1 {
+		t.Fatal("no chat:error")
+	}
+}
+
+func deadPID(t *testing.T) int {
+	t.Helper()
+	p, err := os.StartProcess("/bin/sh", []string{"sh", "-c", "exit 0"}, &os.ProcAttr{})
+	if err != nil {
+		t.Skip("no /bin/sh")
+	}
+	p.Wait()
+	return p.Pid
+}

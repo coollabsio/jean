@@ -1,0 +1,20 @@
+{
+  "id": "s1",
+  "worktree_id": "w1",
+  "name": "Plan work",
+  "order": 2,
+  "created_at": 100,
+  "is_reviewing": true,
+  "review_results": {
+    "reviews": [
+      {
+        "status": "running"
+      },
+      {
+        "status": "done"
+      }
+    ]
+  },
+  "terminal_activity_at": 500,
+  "review_activity_at": 400
+}

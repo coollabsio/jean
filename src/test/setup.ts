@@ -55,7 +55,3 @@ vi.mock('@tauri-apps/api/event', () => ({
     // Mock unlisten function
   }),
 }))
-
-vi.mock('@tauri-apps/plugin-updater', () => ({
-  check: vi.fn().mockResolvedValue(null),
-}))

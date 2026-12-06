@@ -1,0 +1,155 @@
+{
+  "active_worktree_id": "w1",
+  "active_worktree_path": null,
+  "last_active_worktree_id": null,
+  "active_project_id": null,
+  "expanded_project_ids": [
+    "p1"
+  ],
+  "expanded_folder_ids": [],
+  "left_sidebar_size": 250.5,
+  "left_sidebar_visible": null,
+  "file_browser_size": null,
+  "file_browser_visible": null,
+  "zen_mode": null,
+  "active_session_ids": {},
+  "input_drafts": {},
+  "pending_images": {
+    "s1": [
+      {
+        "id": "i",
+        "path": "/i.png",
+        "filename": "i.png"
+      }
+    ]
+  },
+  "pending_text_files": {
+    "s1": [
+      {
+        "id": "t",
+        "path": "/p",
+        "filename": "f",
+        "size": 3,
+        "table_rows": {
+          "table_key": "k",
+          "rows": [
+            1,
+            2
+          ],
+          "notes": {
+            "2": "n"
+          }
+        }
+      }
+    ]
+  },
+  "pending_files": {
+    "s1": [
+      {
+        "id": "f",
+        "relative_path": "a.go",
+        "extension": "go",
+        "is_directory": false,
+        "attached": true
+      },
+      {
+        "id": "g",
+        "relative_path": "b",
+        "extension": "",
+        "is_directory": true
+      }
+    ]
+  },
+  "pending_skills": {
+    "s1": [
+      {
+        "id": "k",
+        "name": "n",
+        "path": "/s"
+      }
+    ]
+  },
+  "dismissed_setup_scripts": [],
+  "expanded_queued_prompts_sessions": [],
+  "review_sidebar_visible": null,
+  "modal_terminal_open": {},
+  "terminal_instances": {
+    "w1": [
+      {
+        "id": "t1",
+        "command": null,
+        "command_args": [
+          "a"
+        ],
+        "label": "dev",
+        "kind": null,
+        "session_id": null
+      }
+    ]
+  },
+  "terminal_active_ids": {},
+  "terminal_panel_open": {},
+  "terminal_visible": null,
+  "terminal_height": null,
+  "session_terminal_ids": {},
+  "session_primary_surface": {},
+  "browser_tabs": {
+    "w1": [
+      {
+        "id": "b",
+        "url": "http://x",
+        "title": null
+      }
+    ]
+  },
+  "browser_active_tab_ids": {},
+  "browser_modal_open": {},
+  "project_access_timestamps": {
+    "p1": 1733400000000.5
+  },
+  "dashboard_worktree_collapse_overrides": {},
+  "project_canvas_settings": {
+    "p2": {
+      "worktree_sort_mode": "name"
+    },
+    "p1": {
+      "worktree_sort_mode": null,
+      "pinned_labels": [
+        {
+          "name": "L",
+          "color": "#fff",
+          "pinned": true
+        },
+        {
+          "name": "M",
+          "color": "#000"
+        }
+      ]
+    }
+  },
+  "pinned_recent_session_ids": [],
+  "last_opened_per_project": {
+    "p1": {
+      "worktree_id": "w1",
+      "session_id": "s1"
+    }
+  },
+  "seen_failed_workflow_run_ids": [
+    18446744073709551615
+  ],
+  "auto_resume": [
+    {
+      "session_id": "s1",
+      "resume_at_ms": null,
+      "send_args": {
+        "message": "go",
+        "n": [
+          1,
+          null
+        ]
+      }
+    }
+  ],
+  "git_diff_view_mode": null,
+  "version": 3
+}

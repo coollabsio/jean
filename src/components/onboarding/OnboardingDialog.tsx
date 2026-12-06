@@ -46,7 +46,7 @@ import {
   type MagicPromptBackends,
   type MagicPromptModels,
 } from '@/types/preferences'
-import { isServerWindows } from '@/lib/platform'
+import { isServerWindows, openExternal } from '@/lib/platform'
 import { isNativeApp } from '@/lib/environment'
 import { cn } from '@/lib/utils'
 import {
@@ -61,7 +61,6 @@ import { WslSetupStep } from './WslSetupStep'
 import { UsageModeStep, type OnboardingUsageMode } from './UsageModeStep'
 import { RemoteSetupStep } from './RemoteSetupStep'
 import { ArrowLeft, Loader2, AlertTriangle, X } from '@/components/icons/reicon'
-import { openUrl } from '@tauri-apps/plugin-opener'
 import {
   checkSystemPrerequisites,
   type SystemPrerequisites,
@@ -801,14 +800,14 @@ function PrerequisiteSetupState({
           <button
             type="button"
             className={linkClass}
-            onClick={() => openUrl(status.manualInstallUrl)}
+            onClick={() => void openExternal(status.manualInstallUrl)}
           >
             Node.js help
           </button>
           <button
             type="button"
             className={linkClass}
-            onClick={() => openUrl('https://git-scm.com/downloads')}
+            onClick={() => void openExternal('https://git-scm.com/downloads')}
           >
             Git help
           </button>

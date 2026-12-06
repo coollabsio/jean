@@ -1,0 +1,6 @@
+[[profiles]]
+name = "a"
+[mcp_servers.a]
+c = 1
+[[profiles]]
+name = "b"

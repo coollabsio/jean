@@ -16,6 +16,11 @@ describe('formatDuration', () => {
     expect(formatDuration(60_000)).toBe('01:00')
     expect(formatDuration(145_000)).toBe('02:25')
   })
+
+  it('formats runs of an hour or more as h:mm:ss', () => {
+    expect(formatDuration(3_600_000)).toBe('1:00:00')
+    expect(formatDuration(4_225_000)).toBe('1:10:25')
+  })
 })
 
 describe('getAssistantDurationMs', () => {
@@ -46,6 +51,13 @@ describe('getAssistantDurationMs', () => {
 
   it('falls back to user-to-assistant timestamp delta', () => {
     expect(getAssistantDurationMs(messages, 1, null)).toBe(23_000)
+  })
+
+  it('keeps the timestamp delta for runs longer than an hour', () => {
+    const longRun = messages.map(m =>
+      m.role === 'assistant' ? { ...m, timestamp: 100 + 5_400 } : m
+    )
+    expect(getAssistantDurationMs(longRun, 1, null)).toBe(5_400_000)
   })
 
   it('does not produce duration for user messages', () => {

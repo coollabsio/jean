@@ -1,0 +1,19 @@
+{
+  "id": "s1",
+  "worktree_id": "w1",
+  "name": "n",
+  "order": 0,
+  "created_at": 100,
+  "runs": [
+    {
+      "run_id": "r1",
+      "user_message_id": "u",
+      "user_message": "m",
+      "started_at": 110,
+      "status": "crashed",
+      "execution_mode": "yolo"
+    }
+  ],
+  "waiting_for_input": true,
+  "waiting_for_input_type": "question"
+}

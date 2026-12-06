@@ -1,0 +1,6 @@
+model = "gpt-5"
+
+[profiles.a]
+k = 1 # keep
+
+# trailing comment

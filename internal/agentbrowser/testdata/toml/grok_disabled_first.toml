@@ -1,0 +1,4 @@
+disabled_mcp_servers = ["agent-browser", "x"]
+
+[mcp_servers.x]
+command = "x"

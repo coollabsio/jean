@@ -1,0 +1,13 @@
+{
+  "name": "Jean",
+  "slug": "jean",
+  "identifier": "com.jean.desktop",
+  "version": "1.0.20",
+  "main": "./cmd/jean",
+  "devUrl": "http://localhost:1420",
+  "devCommand": "bun run dev",
+  "buildCommand": "bun run build",
+  "frontendDist": "dist",
+  "out": "build",
+  "linux": { "categories": ["Development"] }
+}

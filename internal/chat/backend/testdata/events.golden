@@ -1,0 +1,18 @@
+chunk	{"session_id":"sess-1","worktree_id":"wt-1","content":"a<b>&c d \"e\\f\n\t\u0007 é 🎉","run_id":"run-1"}
+chunk_no_run	{"session_id":"sess-1","worktree_id":"wt-1","content":"hi"}
+tool_use	{"session_id":"sess-1","worktree_id":"wt-1","id":"toolu_1","name":"Bash","input":{"a":[true,null,"x<y>"],"b":1,"c":{"y":-2,"z":1.5}},"parent_tool_use_id":"toolu_0"}
+tool_use_no_parent	{"session_id":"sess-1","worktree_id":"wt-1","id":"toolu_2","name":"Read","input":null}
+tool_block	{"session_id":"sess-1","worktree_id":"wt-1","tool_call_id":"toolu_1"}
+thinking	{"session_id":"sess-1","worktree_id":"wt-1","content":"a<b>&c d \"e\\f\n\t\u0007 é 🎉"}
+tool_result_error	{"session_id":"sess-1","worktree_id":"wt-1","tool_use_id":"toolu_1","output":"a<b>&c d \"e\\f\n\t\u0007 é 🎉","is_error":true}
+tool_result	{"session_id":"sess-1","worktree_id":"wt-1","tool_use_id":"toolu_1","output":"ok"}
+error	{"session_id":"sess-1","worktree_id":"wt-1","error":"a<b>&c d \"e\\f\n\t\u0007 é 🎉"}
+done	{"session_id":"sess-1","worktree_id":"wt-1","waiting_for_plan":true}
+cancelled	{"session_id":"sess-1","worktree_id":"wt-1","emitted_at_ms":1733500000123,"run_id":"run-1","status_version":42}
+cancelled_bare	{"session_id":"sess-1","worktree_id":"wt-1","emitted_at_ms":0}
+user_turn	{"session_id":"sess-1","worktree_id":"wt-1","run_id":"run-1","user_message_id":"msg-1","user_turn":"persisted","restore_draft":false,"failed":true,"emitted_at_ms":1733500000123,"status_version":18446744073709551615}
+codex_goal	{"session_id":"sess-1","worktree_id":"wt-1","goal":"a<b>&c d \"e\\f\n\t\u0007 é 🎉"}
+codex_goal_cleared	{"session_id":"sess-1","worktree_id":"wt-1","goal":null}
+run_done	{"run_id":"run-1","session_id":"sess-1","status_version":9,"waiting_for_plan":true,"worktree_id":"wt-1"}
+run_done_no_version	{"run_id":"run-1","session_id":"sess-1","status_version":null,"waiting_for_plan":false,"worktree_id":"wt-1"}
+steered	{"session_id":"sess-1","text":"a<b>&c d \"e\\f\n\t\u0007 é 🎉","worktree_id":"wt-1"}

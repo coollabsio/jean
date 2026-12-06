@@ -1,0 +1,85 @@
+// Command jean is the Jean desktop app: a MyGo window that loads the React
+// frontend and talks to the Go core in-process. `jean --headless` runs the web
+// access server only, like cmd/jean-server.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/egoist/mygo"
+
+	"github.com/coollabsio/jean/internal/app"
+	"github.com/coollabsio/jean/internal/core"
+
+	// Desktop-only commands (RegisterLocal): never linked into jean-server.
+	_ "github.com/coollabsio/jean/internal/desktop"
+	_ "github.com/coollabsio/jean/internal/desktop/browser"
+	_ "github.com/coollabsio/jean/internal/desktop/sshtunnel"
+	"github.com/coollabsio/jean/internal/desktop/window"
+)
+
+// Jean is the one service the page calls. Every command goes through the same
+// registry as the WebSocket server, so desktop and web access stay identical.
+type Jean struct{ rt *core.Runtime }
+
+// Invoke runs a core command for the desktop window.
+func (j *Jean) Invoke(ctx context.Context, command string, args json.RawMessage) (json.RawMessage, error) {
+	return core.Dispatch(core.WithLocal(core.WithClient(ctx, "native")), j.rt, command, args)
+}
+
+func main() {
+	if slices.Contains(os.Args[1:], "--list-commands") {
+		// Every command this binary links, desktop-only ones included.
+		fmt.Println(strings.Join(core.Commands(), "\n"))
+		return
+	}
+	if handled, err := core.RunHostMode(os.Args[1:]); handled {
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if app.HandleInfoFlags(os.Args[1:]) {
+		return
+	}
+	// JEAN_HEADLESS also selects server mode, as in src-tauri/src/lib.rs.
+	cli, err := app.ParseCLIArgs(os.Args[1:], os.Getenv)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+	if cli.Headless {
+		if err := app.RunHeadless(cli); err != nil {
+			fmt.Fprintf(os.Stderr, "Jean server failed: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
+	window.ApplyLinuxWebKitEnv()
+	app.Init()
+	rt, err := core.RuntimeFromEnvironment()
+	if err != nil {
+		log.Fatal(err)
+	}
+	mygo.Bind(&Jean{rt: rt})
+	mygo.BindWindowControls()
+	// Core events reach the page through the same channel as the window's.
+	rt.Subscribe(window.Broadcast)
+	window.InstallMenu()
+
+	core.RunStartHooks(rt)
+	mygo.App.OnQuit(func() { core.RunStopHooks(rt) })
+	mygo.App.WhenReady(func() {
+		window.Install(rt, mygo.NewWindow(window.Options()))
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}

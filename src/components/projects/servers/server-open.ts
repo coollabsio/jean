@@ -108,7 +108,9 @@ export async function openServerIn(
       return
     }
     const home = server.local
-      ? await import('@tauri-apps/api/path').then(({ homeDir }) => homeDir())
+      ? await import('@/lib/native-bridge').then(({ nativeInvoke }) =>
+          nativeInvoke<string>('path_home_dir')
+        )
       : ''
     // The key path belongs to the Jean that stores the server.
     const localServer =

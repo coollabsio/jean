@@ -3,21 +3,23 @@ import { invoke } from '@/lib/transport'
 import { toast } from 'sonner'
 import { useChatStore } from '@/store/chat-store'
 import type { SaveImageResponse, SaveTextResponse } from '@/types/chat'
-import {
-  ALLOWED_IMAGE_EXTENSIONS,
-  MAX_IMAGE_SIZE,
-  SVG_EXTENSION,
-} from '../image-constants'
-import { isLocalBackend } from '@/lib/environment'
+import { MAX_IMAGE_SIZE } from '../image-constants'
+import { nativeInvoke } from '@/lib/native-bridge'
 import { isClippingFilename, readClipping } from '@/lib/macos-clipping'
 import { dragHasFiles } from '@/lib/drag-drop-utils'
-import {
-  isTextFilename,
-  processAttachmentFiles,
-} from '../attachment-processing'
+import { processAttachmentFiles } from '../attachment-processing'
 
 /** Tracks image paths currently being processed to prevent duplicates */
 const processingPaths = new Set<string>()
+
+/** Read a local file's bytes through the desktop shell. */
+async function readLocalFile(path: string): Promise<Uint8Array> {
+  const base64 = await nativeInvoke<string>('fs_read_file_base64', { path })
+  return Uint8Array.from(atob(base64), char => char.charCodeAt(0))
+}
+
+const readLocalTextFile = async (path: string): Promise<string> =>
+  new TextDecoder().decode(await readLocalFile(path))
 
 interface UseDragAndDropImagesOptions {
   /** Whether drag-and-drop is disabled */
@@ -32,10 +34,9 @@ interface UseDragAndDropImagesResult {
 /**
  * Hook to handle drag-and-drop of image files.
  *
- * In Tauri, native onDragDropEvent provides direct file paths when enabled.
- * When Tauri native drag/drop is disabled (required for native browser DnD
- * libraries like Pragmatic drag and drop), this falls back to browser
- * DataTransfer.files and saves files through the same pasted-image path.
+ * Reads the browser's DataTransfer.files and saves them through the same
+ * pasted-image path, in the desktop window too: MyGo hands file drops to the
+ * page's own drop listeners.
  */
 export function useDragAndDropImages(
   sessionId: string | undefined,
@@ -99,97 +100,6 @@ export function useDragAndDropImages(
     }
   }, [sessionId, options?.disabled])
 
-  useEffect(() => {
-    if (options?.disabled || !isLocalBackend()) return
-
-    let cancelled = false
-    let unlisten: (() => void) | null = null
-
-    const setup = async () => {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window')
-      const appWindow = getCurrentWindow()
-
-      let lastDropTime = 0
-      const unlistenFn = await appWindow.onDragDropEvent(event => {
-        if (event.payload.type === 'enter') {
-          // Files entered the window
-          setIsDragging(true)
-        } else if (event.payload.type === 'over') {
-          // Files are hovering - keep drag state active
-          // Note: 'over' event only has position, not paths
-        } else if (event.payload.type === 'drop') {
-          // Files dropped
-          setIsDragging(false)
-
-          // Guard against duplicate drop events (macOS can fire twice)
-          const now = Date.now()
-          if (now - lastDropTime < 500) return
-          lastDropTime = now
-
-          if (!sessionId) {
-            toast.error('No active session')
-            return
-          }
-
-          const paths = [...new Set(event.payload.paths)]
-          const imagePaths: string[] = []
-          const svgPaths: string[] = []
-          const textPaths: string[] = []
-          const filePaths: string[] = []
-          for (const path of paths) {
-            const ext = path.split('.').pop()?.toLowerCase() ?? ''
-            if (ALLOWED_IMAGE_EXTENSIONS.includes(ext)) imagePaths.push(path)
-            else if (ext === SVG_EXTENSION) svgPaths.push(path)
-            else if (isTextFilename(path) || isClippingFilename(path))
-              textPaths.push(path)
-            else filePaths.push(path)
-          }
-
-          // Process raster images
-          for (const sourcePath of imagePaths) {
-            processDroppedImage(sourcePath, sessionId)
-          }
-
-          // Process SVGs as text files
-          for (const sourcePath of svgPaths) {
-            processDroppedSvg(sourcePath, sessionId)
-          }
-
-          for (const sourcePath of textPaths) {
-            processDroppedText(sourcePath, sessionId)
-          }
-
-          const { addPendingFile } = useChatStore.getState()
-          for (const sourcePath of filePaths) {
-            const filename = sourcePath.split(/[/\\]/).pop() ?? sourcePath
-            addPendingFile(sessionId, {
-              id: `file-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              relativePath: sourcePath,
-              extension: filename.split('.').pop()?.toLowerCase() ?? '',
-              isDirectory: false,
-            })
-          }
-        } else if (event.payload.type === 'leave') {
-          // Files left the window
-          setIsDragging(false)
-        }
-      })
-
-      if (!cancelled) {
-        unlisten = unlistenFn
-      } else {
-        unlistenFn()
-      }
-    }
-
-    setup()
-
-    return () => {
-      cancelled = true
-      unlisten?.()
-    }
-  }, [sessionId, options?.disabled])
-
   return { isDragging }
 }
 
@@ -205,8 +115,7 @@ export async function processDroppedSvg(
   processingPaths.add(sourcePath)
 
   try {
-    const { readTextFile } = await import('@tauri-apps/plugin-fs')
-    const svgText = await readTextFile(sourcePath)
+    const svgText = await readLocalTextFile(sourcePath)
 
     const result = await invoke<SaveTextResponse>('save_pasted_text', {
       content: svgText,
@@ -240,10 +149,9 @@ export async function processDroppedText(
   processingPaths.add(sourcePath)
 
   try {
-    const { readFile, readTextFile } = await import('@tauri-apps/plugin-fs')
     const content = isClippingFilename(sourcePath)
-      ? readClipping(await readFile(sourcePath))
-      : await readTextFile(sourcePath)
+      ? readClipping(await readLocalFile(sourcePath))
+      : await readLocalTextFile(sourcePath)
     if (content === undefined) {
       throw new Error('This clipping has no text Jean can read')
     }

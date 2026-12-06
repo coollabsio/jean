@@ -1,4 +1,5 @@
 import { isNativeApp } from './environment'
+import { nativeInvoke } from './native-bridge'
 
 function isInsecureWebContext(): boolean {
   // Browsers only treat HTTPS and loopback HTTP (localhost / 127.0.0.1 / ::1)
@@ -11,15 +12,14 @@ function isInsecureWebContext(): boolean {
  * Copy text to clipboard with fallback for insecure contexts (HTTP).
  *
  * Fallback chain:
- * 1. Native app → Tauri clipboard plugin
+ * 1. Native app → system clipboard through the Go core
  * 2. Insecure HTTP → sync document.execCommand('copy') first (preserves user gesture)
  * 3. Secure context → navigator.clipboard.writeText()
  * 4. Remaining fallback → execCommand
  */
 export async function copyToClipboard(text: string): Promise<void> {
   if (isNativeApp()) {
-    const { writeText } = await import('@tauri-apps/plugin-clipboard-manager')
-    await writeText(text)
+    await nativeInvoke('write_clipboard_text', { text })
     return
   }
 
@@ -58,13 +58,12 @@ export async function copyToClipboard(text: string): Promise<void> {
  * Read text from the clipboard.
  *
  * Fallback chain:
- * 1. Native app → Tauri clipboard plugin
+ * 1. Native app → system clipboard through the Go core
  * 2. Secure context → navigator.clipboard.readText()
  */
 export async function readFromClipboard(): Promise<string> {
   if (isNativeApp()) {
-    const { readText } = await import('@tauri-apps/plugin-clipboard-manager')
-    const text = await readText()
+    const text = await nativeInvoke<string>('read_clipboard_text')
     return typeof text === 'string' ? text : ''
   }
 
@@ -192,21 +191,9 @@ export async function copyImageToClipboard(src: string): Promise<void> {
     context.drawImage(image, 0, 0)
 
     if (isNativeApp()) {
-      const [{ Image }, { writeImage }] = await Promise.all([
-        import('@tauri-apps/api/image'),
-        import('@tauri-apps/plugin-clipboard-manager'),
-      ])
-      const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
-      const nativeImage = await Image.new(
-        new Uint8Array(pixels.data.buffer),
-        canvas.width,
-        canvas.height
-      )
-      try {
-        await writeImage(nativeImage)
-      } finally {
-        await nativeImage.close()
-      }
+      const dataUrl = canvas.toDataURL('image/png')
+      const pngBase64 = dataUrl.slice(dataUrl.indexOf(',') + 1)
+      await nativeInvoke('clipboard_write_image', { pngBase64 })
       return
     }
 

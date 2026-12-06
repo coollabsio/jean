@@ -1,17 +1,21 @@
 import type { ChatMessage } from '@/types/chat'
 
 /**
- * Format milliseconds as seconds when under a minute, otherwise mm:ss.
- * Examples: "0s", "23s", "02:25"
+ * Format milliseconds as seconds when under a minute, mm:ss under an hour,
+ * otherwise h:mm:ss.
+ * Examples: "0s", "23s", "02:25", "1:10:25"
  */
 export function formatDuration(ms: number): string {
   const totalSeconds = Math.floor(ms / 1000)
-  const minutes = Math.floor(totalSeconds / 60)
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor(totalSeconds / 60) % 60
   const seconds = totalSeconds % 60
+  const pad = (n: number) => String(n).padStart(2, '0')
 
+  if (hours > 0) return `${hours}:${pad(minutes)}:${pad(seconds)}`
   if (minutes === 0) return `${seconds}s`
 
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+  return `${pad(minutes)}:${pad(seconds)}`
 }
 
 /**
@@ -19,7 +23,7 @@ export function formatDuration(ms: number): string {
  *
  * Prefer the in-memory completed duration for the just-finished final assistant
  * response. After reload, fall back to the persisted user→assistant timestamp
- * delta when it looks like a single prompt run.
+ * delta (a user message directly followed by an assistant message is one run).
  */
 export function getAssistantDurationMs(
   messages: ChatMessage[],
@@ -39,7 +43,7 @@ export function getAssistantDurationMs(
   if (prevMessage?.role !== 'user') return null
 
   const deltaSecs = message.timestamp - prevMessage.timestamp
-  if (deltaSecs <= 0 || deltaSecs >= 3600) return null
+  if (deltaSecs <= 0) return null
 
   return deltaSecs * 1000
 }

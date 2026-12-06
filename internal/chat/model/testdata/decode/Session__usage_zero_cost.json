@@ -1,0 +1,50 @@
+{
+  "id": "s",
+  "name": "Session 1",
+  "order": 0,
+  "created_at": 1,
+  "updated_at": 2,
+  "messages": [
+    {
+      "id": "m",
+      "session_id": "s",
+      "role": "assistant",
+      "content": "c   <x>",
+      "timestamp": 9,
+      "tool_calls": [
+        {
+          "id": "t",
+          "name": "Edit",
+          "input": {
+            "z": 1,
+            "a": 2
+          }
+        }
+      ],
+      "content_blocks": [
+        {
+          "type": "text",
+          "text": "a"
+        },
+        {
+          "type": "tool_use",
+          "tool_call_id": "t"
+        }
+      ],
+      "cancelled": true,
+      "plan_approved": true,
+      "model": "opus",
+      "backend": "codex",
+      "execution_mode": "plan",
+      "thinking_level": "off",
+      "effort_level": "max",
+      "custom_profile_name": "p",
+      "recovered": true,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cost_usd": 0
+      }
+    }
+  ]
+}

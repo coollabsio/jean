@@ -128,8 +128,8 @@ export function CloneProjectModal() {
     }
 
     try {
-      const { save } = await import('@tauri-apps/plugin-dialog')
-      const selected = await save({
+      const { nativeInvoke } = await import('@/lib/native-bridge')
+      const selected = await nativeInvoke<string | null>('dialog_save', {
         title: 'Choose clone destination',
         defaultPath: destination || repoName || 'repo',
       })

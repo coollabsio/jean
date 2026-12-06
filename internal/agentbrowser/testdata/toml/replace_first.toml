@@ -1,0 +1,6 @@
+[mcp_servers.agent-browser] # mine
+command = "x"
+env = { AGENT_BROWSER_RESTORE = "jean" }
+
+[other]
+k = 1

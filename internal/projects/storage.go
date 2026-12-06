@@ -1,0 +1,409 @@
+package projects
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+
+	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/platform"
+)
+
+// projectsMu serializes reads and writes of projects.json within the process,
+// like PROJECTS_LOCK in storage.rs. It does not cover a caller's
+// load-modify-save sequence, exactly as in Rust.
+var projectsMu sync.Mutex
+
+const projectsBackupCount = 3
+
+// restoreBaseSessions brings back chat sessions preserved when an older Jean
+// closed a base session. The chat package installs it; until then a recreated
+// base session starts empty.
+var restoreBaseSessions func(rt *core.Runtime, projectID, worktreeID string) error
+
+// SetBaseSessionRestorer installs the hook LoadProjectsData calls for each base
+// session record it recreates (chat::restore_base_sessions in Rust). Call it
+// from init().
+func SetBaseSessionRestorer(fn func(rt *core.Runtime, projectID, worktreeID string) error) {
+	restoreBaseSessions = fn
+}
+
+// ProjectsPath is <data dir>/projects.json. It creates the data directory.
+func ProjectsPath(rt *core.Runtime) (string, error) {
+	if err := os.MkdirAll(rt.DataDir, 0o755); err != nil {
+		return "", fmt.Errorf("Failed to create app data directory: %v", err)
+	}
+	return filepath.Join(rt.DataDir, "projects.json"), nil
+}
+
+// WorktreesBaseDir is ~/jean, created if missing.
+//
+// Rust also supports a WSL base directory on Windows; that mode is not ported.
+func WorktreesBaseDir() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", errors.New("Failed to get home directory")
+	}
+	dir := filepath.Join(home, "jean")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", fmt.Errorf("Failed to create jean directory: %v", err)
+	}
+	return dir, nil
+}
+
+// ProjectWorktreesDir is <base>/<sanitized project name>, created if missing.
+// The base is customBaseDir, or ~/jean when it is "".
+func ProjectWorktreesDir(projectName, customBaseDir string) (string, error) {
+	base := customBaseDir
+	if base == "" {
+		var err error
+		if base, err = WorktreesBaseDir(); err != nil {
+			return "", err
+		}
+	}
+	dir := filepath.Join(base, SanitizeDirectoryName(projectName))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", fmt.Errorf("Failed to create project worktrees directory: %v", err)
+	}
+	return dir, nil
+}
+
+// SanitizeDirectoryName keeps letters, digits, '-' and '_' and turns every
+// other character into '-'.
+func SanitizeDirectoryName(name string) string {
+	return strings.Map(func(r rune) rune {
+		if isRustAlphanumeric(r) || r == '-' || r == '_' {
+			return r
+		}
+		return '-'
+	}, name)
+}
+
+// SanitizeFolderName keeps Unicode alphanumerics and '-' and turns every other
+// character (including '/', '\' and '.') into '_', so a worktree folder never
+// leaves its parent directory. Rust: projects::sanitize_folder_name.
+func SanitizeFolderName(name string) string {
+	return strings.Map(func(r rune) rune {
+		if isRustAlphanumeric(r) || r == '-' {
+			return r
+		}
+		return '_'
+	}, name)
+}
+
+// isRustAlphanumeric matches Rust's char::is_alphanumeric (Alphabetic or Numeric).
+func isRustAlphanumeric(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.Is(unicode.Other_Alphabetic, r)
+}
+
+// LoadProjectsData reads projects.json, recovering from a backup when it is
+// corrupt. It drops worktrees whose path is gone (unless created in the last
+// five minutes), recreates missing base sessions, and saves when it changed
+// anything.
+func LoadProjectsData(rt *core.Runtime) (*ProjectsData, error) {
+	projectsMu.Lock()
+	defer projectsMu.Unlock()
+	return loadProjectsDataLocked(rt)
+}
+
+// SaveProjectsData writes projects.json durably and keeps the previous
+// versions as projects.json.bak, .bak.1 and .bak.2.
+func SaveProjectsData(rt *core.Runtime, data *ProjectsData) error {
+	projectsMu.Lock()
+	defer projectsMu.Unlock()
+	path, err := ProjectsPath(rt)
+	if err != nil {
+		return err
+	}
+	return saveProjectsDataFile(path, data)
+}
+
+func loadProjectsDataLocked(rt *core.Runtime) (*ProjectsData, error) {
+	path, err := ProjectsPath(rt)
+	if err != nil {
+		return nil, err
+	}
+	data, err := loadProjectsFileWithRecovery(path)
+	if err != nil {
+		return nil, err
+	}
+	for i := range data.Worktrees {
+		data.Worktrees[i].NormalizeLabels()
+	}
+
+	now := core.NowSecs()
+	fiveMinutesAgo := now - min(now, 300)
+	kept := data.Worktrees[:0]
+	for _, w := range data.Worktrees {
+		// Recently created worktrees may still be initializing in the background.
+		if platform.Exists(w.Path) || w.CreatedAt > fiveMinutesAgo {
+			kept = append(kept, w)
+			continue
+		}
+		log.Printf("Removing orphaned worktree '%s' - path does not exist: %s", w.Name, w.Path)
+	}
+	removed := len(data.Worktrees) - len(kept)
+	data.Worktrees = kept
+
+	archivedBases := 0
+	for _, w := range data.Worktrees {
+		if w.SessionType == SessionBase && w.ArchivedAt != nil {
+			archivedBases++
+		}
+	}
+
+	// The base session is permanent: recreate it for any project without one.
+	added := data.EnsureBaseSessions(platform.Exists, core.NewUUID, now)
+
+	if removed > 0 || archivedBases > 0 || len(added) > 0 {
+		if err := saveProjectsDataFile(path, data); err != nil {
+			return nil, err
+		}
+	}
+
+	if restoreBaseSessions != nil {
+		for _, a := range added {
+			if err := restoreBaseSessions(rt, a.ProjectID, a.WorktreeID); err != nil {
+				log.Printf("Failed to restore preserved base sessions for %s: %v", a.ProjectID, err)
+			}
+		}
+	}
+	return data, nil
+}
+
+func saveProjectsDataFile(path string, data *ProjectsData) error {
+	content, err := marshalJSON(data, "  ")
+	if err != nil {
+		return fmt.Errorf("Failed to serialize projects data: %v", err)
+	}
+	if _, statErr := os.Stat(path); statErr == nil {
+		current, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("Failed to read projects file before saving: %v", err)
+		}
+		if err := rotateProjectsBackups(path, current); err != nil {
+			return err
+		}
+	}
+	if err := writeFileDurably(path, content); err != nil {
+		return fmt.Errorf("Failed to finalize projects file: %v", err)
+	}
+	return nil
+}
+
+func projectsBackupPath(path string, generation int) string {
+	if generation == 0 {
+		return path + ".bak"
+	}
+	return fmt.Sprintf("%s.bak.%d", path, generation)
+}
+
+func rotateProjectsBackups(path string, current []byte) error {
+	for generation := projectsBackupCount - 1; generation >= 1; generation-- {
+		source := projectsBackupPath(path, generation-1)
+		if !platform.Exists(source) {
+			continue
+		}
+		contents, err := os.ReadFile(source)
+		if err != nil {
+			return fmt.Errorf("Failed to read projects backup %s: %v", source, err)
+		}
+		target := projectsBackupPath(path, generation)
+		if err := writeFileDurably(target, contents); err != nil {
+			return fmt.Errorf("Failed to rotate projects backup %s: %v", target, err)
+		}
+	}
+	latest := projectsBackupPath(path, 0)
+	if err := writeFileDurably(latest, current); err != nil {
+		return fmt.Errorf("Failed to write projects backup %s: %v", latest, err)
+	}
+	return nil
+}
+
+func parseProjectsBytes(contents []byte) (*ProjectsData, error) {
+	var data ProjectsData
+	if err := json.Unmarshal(contents, &data); err != nil {
+		return nil, fmt.Errorf("Failed to parse projects data: %v", err)
+	}
+	return &data, nil
+}
+
+// recoveryCandidates lists the files a corrupt projects.json can be restored
+// from, best first: backups, the legacy .tmp file, then interrupted temp
+// files, newest first.
+func recoveryCandidates(path string) []string {
+	var candidates []string
+	for generation := 0; generation < projectsBackupCount; generation++ {
+		candidates = append(candidates, projectsBackupPath(path, generation))
+	}
+	if info, err := os.Stat(path + ".tmp"); err == nil && info.Mode().IsRegular() {
+		candidates = append(candidates, path+".tmp")
+	}
+
+	prefix := filepath.Base(path) + ".tmp-"
+	entries, err := os.ReadDir(filepath.Dir(path))
+	if err != nil {
+		return candidates
+	}
+	type tempFile struct {
+		path    string
+		modTime time.Time
+	}
+	var temps []tempFile
+	for _, e := range entries {
+		if !strings.HasPrefix(e.Name(), prefix) {
+			continue
+		}
+		full := filepath.Join(filepath.Dir(path), e.Name())
+		info, err := os.Stat(full)
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		temps = append(temps, tempFile{full, info.ModTime()})
+	}
+	sort.SliceStable(temps, func(i, j int) bool { return temps[i].modTime.After(temps[j].modTime) })
+	for _, t := range temps {
+		candidates = append(candidates, t.path)
+	}
+	return candidates
+}
+
+func preserveCorruptProjectsFile(path string, contents []byte) string {
+	corrupt := fmt.Sprintf("%s.corrupt-%d-%s", path, core.NowSecs(), core.NewUUID())
+	if err := writeFileDurably(corrupt, contents); err != nil {
+		log.Printf("Failed to preserve corrupt projects file %s: %v", path, err)
+		return ""
+	}
+	return corrupt
+}
+
+func loadProjectsFileWithRecovery(path string) (*ProjectsData, error) {
+	primary, readErr := os.ReadFile(path)
+	var primaryErr error
+	primaryMissing := false
+	if readErr == nil {
+		data, err := parseProjectsBytes(primary)
+		if err == nil {
+			return data, nil
+		}
+		primaryErr = err
+	} else {
+		primary = nil
+		primaryErr = fmt.Errorf("Failed to read projects file: %v", readErr)
+		primaryMissing = errors.Is(readErr, fs.ErrNotExist)
+	}
+
+	recoverySourceFound := false
+	for _, candidate := range recoveryCandidates(path) {
+		contents, err := os.ReadFile(candidate)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		recoverySourceFound = true
+		if err != nil {
+			log.Printf("Failed to read projects recovery candidate %s: %v", candidate, err)
+			continue
+		}
+		data, err := parseProjectsBytes(contents)
+		if err != nil {
+			log.Printf("Ignoring invalid projects recovery candidate %s", candidate)
+			continue
+		}
+
+		corrupt := ""
+		if primary != nil {
+			corrupt = preserveCorruptProjectsFile(path, primary)
+		}
+		if err := writeFileDurably(path, contents); err != nil {
+			return nil, fmt.Errorf("Recovered projects data from %s but failed to restore %s: %v", candidate, path, err)
+		}
+		note := ""
+		if corrupt != "" {
+			note = "; preserved corrupt file at " + corrupt
+		}
+		log.Printf("Recovered projects data from %s into %s%s", candidate, path, note)
+		return data, nil
+	}
+
+	if primaryMissing && !recoverySourceFound {
+		return &ProjectsData{}, nil
+	}
+	return nil, fmt.Errorf("Projects data is corrupt at %s: %v. No valid backup could be recovered; the original file was left untouched.", path, primaryErr)
+}
+
+// writeFileDurably writes contents to a unique sibling temp file named
+// <name>.tmp-<uuid> (the name recoveryCandidates looks for, in both Go and
+// Rust), syncs it, renames it over path and syncs the directory. The old file
+// is never opened for writing, so a crash cannot leave it half written.
+func writeFileDurably(path string, contents []byte) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	tmp := fmt.Sprintf("%s.tmp-%s", path, core.NewUUID())
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	err = func() error {
+		if _, err := f.Write(contents); err != nil {
+			f.Close()
+			return err
+		}
+		if err := f.Sync(); err != nil {
+			f.Close()
+			return err
+		}
+		if err := f.Close(); err != nil {
+			return err
+		}
+		if err := os.Rename(tmp, path); err != nil {
+			return err
+		}
+		return syncDir(dir)
+	}()
+	if err != nil {
+		os.Remove(tmp)
+	}
+	return err
+}
+
+// syncDir flushes a directory entry update. Windows cannot open directories
+// for syncing, as in Rust.
+func syncDir(dir string) error {
+	if runtime.GOOS == "windows" {
+		return nil
+	}
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	return d.Sync()
+}
+
+// marshalJSON encodes like serde_json: no HTML escaping, no trailing newline.
+// A non-empty indent pretty-prints like to_string_pretty.
+func marshalJSON(v any, indent string) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if indent != "" {
+		enc.SetIndent("", indent)
+	}
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+}

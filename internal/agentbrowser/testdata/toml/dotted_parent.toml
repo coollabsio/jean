@@ -1,0 +1,4 @@
+mcp_servers.other.command = "x"
+
+[foo]
+a = 1

@@ -8,6 +8,10 @@
 
 Jean is a Tauri v2 + React desktop app (with web access and mobile views) for running AI coding agents (Claude, Codex, Cursor, OpenCode, Pi, and others) in parallel, each in its own git worktree. Shared Rust logic lives in `jean-core/`; the Tauri shell is `src-tauri/`.
 
+## Go Rewrite (branch in progress)
+
+Jean is being rewritten in Go on [MyGo](https://mygo.run). Read `docs/go-rewrite/PLAN.md` before you change `cmd/`, `internal/`, or `src/lib/native-bridge.ts`. The Rust code (`jean-core/`, `src-tauri/`, `src-server/`) is the reference: do not change it in this branch. Check progress with `bun run go:status` and `bun run go:parity`.
+
 ## Core Rules
 
 ### Codex App Server schema

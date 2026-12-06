@@ -1,12 +1,10 @@
 import { memo, useEffect, useLayoutEffect, useRef } from 'react'
-import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
   BROWSER_ENSURE_WEBVIEW_EVENT,
   browserBackend,
   failBrowserLoad,
 } from '@/hooks/useBrowserPane'
 import { useBrowserStore } from '@/store/browser-store'
-import { isNativeApp } from '@/lib/environment'
 
 interface BrowserTabContentProps {
   tabId: string
@@ -45,7 +43,7 @@ async function parkAndHideIfActive(tabId: string): Promise<void> {
 
 /**
  * Renders an empty placeholder div whose bounding rect drives the position of
- * the underlying native child Webview. The webview itself lives in Rust.
+ * the native browser page over it. The page itself lives in the backend.
  *
  * Lifecycle:
  *   1. On mount: read the persisted URL for this tab, call `browser_create`.
@@ -76,7 +74,7 @@ export const BrowserTabContent = memo(function BrowserTabContent({
     isActiveRef.current = isActive
   })
 
-  // Read URL once at mount (subsequent updates handled by Rust → React events)
+  // Read URL once at mount (subsequent updates handled by backend events)
   const initialUrl = useBrowserStore(
     state =>
       state.tabs[
@@ -86,10 +84,9 @@ export const BrowserTabContent = memo(function BrowserTabContent({
       ]?.find(t => t.id === tabId)?.url ?? ''
   )
 
-  // Returns PHYSICAL pixels. Rust side uses PhysicalPosition/PhysicalSize
-  // because Tauri's scale_factor() can disagree with WKWebView's
-  // window.devicePixelRatio under fractional macOS display scaling
-  // ("More Space" modes on Retina). Sending physical bypasses the conversion.
+  // Returns CSS pixels of the main window's page. The backend turns them into
+  // screen coordinates with the page's zoom, so display scale changes need no
+  // re-measure.
   const measure = (): {
     x: number
     y: number
@@ -99,12 +96,11 @@ export const BrowserTabContent = memo(function BrowserTabContent({
     const el = placeholderRef.current
     if (!el) return null
     const rect = el.getBoundingClientRect()
-    const dpr = window.devicePixelRatio || 1
     return {
-      x: Math.round(rect.left * dpr),
-      y: Math.round(Math.max(rect.top, TOP_SAFETY) * dpr),
-      width: Math.round(Math.max(rect.width, 1) * dpr),
-      height: Math.round(Math.max(rect.height, 1) * dpr),
+      x: Math.round(rect.left),
+      y: Math.round(Math.max(rect.top, TOP_SAFETY)),
+      width: Math.round(Math.max(rect.width, 1)),
+      height: Math.round(Math.max(rect.height, 1)),
     }
   }
 
@@ -210,7 +206,7 @@ export const BrowserTabContent = memo(function BrowserTabContent({
       if (rafId != null) cancelAnimationFrame(rafId)
     }
     // initialUrl is read once at mount; subsequent URL changes flow through
-    // Rust → React events which update the store but should not re-create
+    // backend events which update the store but should not re-create
     // the webview. Intentionally omit it from deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabId, relayoutNonce])
@@ -302,43 +298,12 @@ export const BrowserTabContent = memo(function BrowserTabContent({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabId])
 
-  // On unmount: park off-screen + hide (keeps webview alive in Rust for re-mount)
+  // On unmount: park off-screen + hide (keeps the page alive in the backend for re-mount)
   useEffect(() => {
     return () => {
       void parkAndHideIfActive(tabId)
     }
   }, [tabId])
-
-  // Listen for display scale changes (window dragged to different-DPI screen).
-  // JS resize events don't always fire on pure DPR changes, but Tauri's
-  // onScaleChanged does. Re-flush so bounds re-measure under new dpr.
-  useEffect(() => {
-    if (!isNativeApp()) return
-    const win = getCurrentWindow()
-    let unlisten: (() => void) | null = null
-    let cancelled = false
-
-    const dispose = (listener: () => void) => {
-      try {
-        void Promise.resolve(listener()).catch(() => undefined)
-      } catch {
-        // Tauri can remove its JS listener registry before React cleanup runs.
-      }
-    }
-
-    void win
-      .onScaleChanged(() => scheduleFlush())
-      .then(fn => {
-        if (cancelled) dispose(fn)
-        else unlisten = fn
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-      if (unlisten) dispose(unlisten)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   return (
     <div
