@@ -157,3 +157,7 @@
 - Reproduce and time a slow path (browser probe or WS bench against a server) before you change code; revert fixes that an A/B does not prove.
 - Every WebSocket command already runs in its own goroutine (`internal/server/ws.go`; only the few `orderedCommands` run one after another). A blocking call inside a command does not starve other commands.
 - Load on-demand UI with `lazyWithPreload`. Plain `React.lazy` suspends on first render even when the chunk is loaded, and React holds the reveal for about 300 ms.
+
+## Desktop page origin
+
+- The desktop page's localStorage (remote hosts, themes, client settings) belongs to its origin, `tauri://localhost`. Never change the main window's scheme or host: users lose those settings.

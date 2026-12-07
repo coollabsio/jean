@@ -108,9 +108,12 @@ All are `core.CommandLocal` in `internal/desktop/contract.go`. Argument keys are
 
 Window control in the page uses MyGo's runtime (`globalThis.mygo.window`, enabled by `mygo.BindWindowControls()`), not commands. See `src/lib/native-window.ts`.
 
+The main window loads its page at `tauri://localhost/` (`http://tauri.localhost/` on Windows), not at MyGo's `mygo://localhost/` (`internal/desktop/window/origin.go`). The page keeps remote hosts, themes and other client settings in localStorage, which belongs to the origin. Jean 1.0 (Tauri) used this origin, so the settings of an updated install stay. Do not change the scheme: that empties the users' localStorage. Under `mygo dev` the window loads the Vite dev server.
+
+Local file images load from `asset://localhost/<path>` (`internal/desktop/window/asset.go`; `convertFileSrc` in `src/lib/transport.ts`).
+
 ### Known gaps in the desktop shell
 
-- Local file images in the desktop window: `convertFileSrc` in `src/lib/transport.ts` builds `asset://localhost/` URLs, and no Go handler serves that scheme yet.
 - `containNativeUnlisten` in `src/lib/transport.ts` is probably dead code. The MyGo bridge's unlisten cannot throw.
 
 ### Risks

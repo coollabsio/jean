@@ -61,13 +61,14 @@ func broadcastValue(event string, payload any) {
 //     resizes from the window edges.
 //   - Windows: native frame.
 func Options() mygo.WindowOptions {
-	return optionsFor(runtime.GOOS)
+	o := optionsFor(runtime.GOOS)
+	o.URL = pageURL(devServer())
+	return o
 }
 
 func optionsFor(goos string) mygo.WindowOptions {
 	o := mygo.WindowOptions{
 		Title:     "Jean",
-		URL:       "/",
 		Width:     1000,
 		Height:    700,
 		MinWidth:  1000,

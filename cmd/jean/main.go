@@ -88,6 +88,9 @@ func main() {
 	// Core events reach the page through the same channel as the window's.
 	rt.Subscribe(window.Broadcast)
 	window.InstallMenu()
+	if err := window.HandlePageScheme(); err != nil {
+		log.Fatal(err)
+	}
 	if err := window.HandleAssetScheme(rt); err != nil {
 		log.Fatal(err)
 	}

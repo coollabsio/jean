@@ -454,9 +454,10 @@ func staticCacheControl(relative string) string {
 	return "no-cache"
 }
 
-// nativeClientOrigins are always allowed by CORS: the MyGo desktop window
-// (WebView2 serves it as http://mygo.localhost), the Vite dev server, and
-// the Tauri origins of older desktop apps that connect to this server.
+// nativeClientOrigins are always allowed by CORS: the desktop window, which
+// keeps the Tauri origin of Jean 1.0 (internal/desktop/window/origin.go);
+// the MyGo origins of earlier Go builds (WebView2 serves them as
+// http://mygo.localhost); and the Vite dev server.
 var nativeClientOrigins = []string{
 	"mygo://localhost",
 	"http://mygo.localhost",

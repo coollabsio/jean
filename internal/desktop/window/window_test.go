@@ -109,6 +109,22 @@ func TestWindowOptions(t *testing.T) {
 	}
 }
 
+func TestPageKeepsTheOriginOfEarlierVersions(t *testing.T) {
+	// localStorage (remote hosts, themes) belongs to tauri://localhost.
+	if got := pageURL(""); got != "tauri://localhost/" {
+		t.Errorf("pageURL = %q, want tauri://localhost/", got)
+	}
+	if got := pageURL("http://localhost:1420"); got != "/" {
+		t.Errorf("pageURL under mygo dev = %q, want / (the dev server)", got)
+	}
+	if err := HandlePageScheme(); err != nil {
+		t.Fatal(err)
+	}
+	if !mygo.Protocol.IsHandled(PageScheme) {
+		t.Fatalf("%s:// is not handled", PageScheme)
+	}
+}
+
 func dispatch(t *testing.T, name string, args any) (json.RawMessage, error) {
 	t.Helper()
 	raw, err := json.Marshal(args)
