@@ -29,6 +29,7 @@ import {
   resolveMagicPromptBackend,
   resolveMagicPromptProvider,
   fromProviderAliasModel,
+  isKiroModel,
   toProviderAliasModel,
 } from './preferences'
 
@@ -361,5 +362,15 @@ describe('getProviderAliasModelOptions', () => {
       'Sonnet',
       'Haiku',
     ])
+  })
+})
+
+describe('isKiroModel', () => {
+  it('matches only kiro/ namespaced ids', () => {
+    expect(isKiroModel('kiro/auto')).toBe(true)
+    expect(isKiroModel('kiro/claude-sonnet-4.6')).toBe(true)
+    expect(isKiroModel('auto')).toBe(false)
+    expect(isKiroModel('opencode/auto')).toBe(false)
+    expect(isKiroModel('cursor/auto')).toBe(false)
   })
 })

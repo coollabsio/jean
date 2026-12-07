@@ -1,6 +1,11 @@
+// Vite resolves this relative to the test file, not the cwd.
+import rustLibSource from '../../../../jean-core/src/lib.rs?raw'
 import { describe, expect, it } from 'vitest'
+import { defaultPreferences } from '@/types/preferences'
+import { resolveDefaultModelForBackend } from '@/lib/session-defaults'
 import {
   DEVIN_MODEL_OPTIONS,
+  KIRO_MODEL_OPTIONS,
   ANTIGRAVITY_EFFORT_LEVEL_OPTIONS,
   EFFORT_LEVEL_OPTIONS,
   MUSE_EFFORT_LEVEL_OPTIONS,
@@ -50,6 +55,26 @@ describe('DEVIN_MODEL_OPTIONS', () => {
     expect(DEVIN_MODEL_OPTIONS).toEqual([
       { value: 'devin/default', label: 'Configured default' },
     ])
+  })
+})
+
+describe('KIRO_MODEL_OPTIONS', () => {
+  it('offers the namespaced kiro/auto default that TS and Rust both store', () => {
+    // Tolerant of rustfmt reflows and of `.to_string()` / `.into()` /
+    // `String::from(...)`. Line comments are stripped first because the
+    // function's comment quotes "auto".
+    const rustDefault = rustLibSource
+      .replace(/\/\/.*$/gm, '')
+      .match(
+        /fn\s+default_kiro_model\s*\(\s*\)\s*->\s*String\s*\{[^}]*?"([^"]+)"/
+      )?.[1]
+
+    expect(rustDefault).toBe('kiro/auto')
+    expect(defaultPreferences.selected_kiro_model).toBe(rustDefault)
+    expect(resolveDefaultModelForBackend('kiro', undefined)).toBe(rustDefault)
+    expect(KIRO_MODEL_OPTIONS.map(option => option.value)).toContain(
+      rustDefault
+    )
   })
 })
 

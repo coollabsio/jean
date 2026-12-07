@@ -2422,6 +2422,137 @@ mod tests {
     }
 
     #[test]
+    fn kiro_history_uses_acp_parser_for_agent_message_chunks() {
+        // Regression: Kiro runs must route to parse_kiro_run_to_message. The
+        // generic parser does not understand ACP session/update frames, so a
+        // completed Kiro turn rendered blank ("failed to respond").
+        let mut run = sample_run();
+        run.backend = Some(Backend::Kiro);
+        run.model = Some("kiro/auto".to_string());
+        let lines = vec![
+            r#"{"session_id":"sess_1","subtype":"init","type":"system"}"#.to_string(),
+            r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"sess_1","update":{"sessionUpdate":"agent_message_chunk","content":{"text":"Reviewed the ","type":"text"}}}}"#.to_string(),
+            r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"sess_1","update":{"sessionUpdate":"agent_message_chunk","content":{"text":"plan.","type":"text"}}}}"#.to_string(),
+            r#"{"type":"result","session_id":"sess_1","cancelled":false,"usage":null}"#.to_string(),
+        ];
+        assert!(run_uses_kiro_history_parser(&Backend::Kiro, &run));
+        let msg = super::super::kiro::parse_kiro_run_to_message(&lines, &run)
+            .expect("Kiro history message");
+        assert_eq!(msg.content, "Reviewed the plan.");
+        assert_eq!(msg.backend, Some(Backend::Kiro));
+    }
+
+    #[test]
+    fn attached_kiro_process_is_not_resumable_after_restart() {
+        let mut run = sample_run();
+        run.backend = Some(Backend::Kiro);
+        assert!(!run_can_resume_process(&Backend::Kiro, &run, true));
+        assert!(!run_can_resume_process(&Backend::Kiro, &run, false));
+        // Routed by the `kiro/` model prefix alone, still not resumable.
+        run.backend = None;
+        run.model = Some("kiro/auto".to_string());
+        assert!(!run_can_resume_process(&Backend::Claude, &run, true));
+        run.backend = Some(Backend::Codex);
+        assert!(run_can_resume_process(&Backend::Kiro, &run, true));
+        assert!(!run_can_resume_process(&Backend::Kiro, &run, false));
+    }
+
+    #[test]
+    fn kiro_history_parser_respects_run_backend_before_model_and_session() {
+        let mut run = sample_run();
+        run.backend = Some(Backend::Kiro);
+        run.model = Some("sonnet".to_string());
+        assert!(run_uses_kiro_history_parser(&Backend::Claude, &run));
+        // A non-Kiro run backend wins over a kiro/ model and Kiro metadata.
+        run.backend = Some(Backend::Opencode);
+        run.model = Some("kiro/auto".to_string());
+        assert!(!run_uses_kiro_history_parser(&Backend::Kiro, &run));
+        // Without a run backend the kiro/ model prefix decides.
+        run.backend = None;
+        assert!(run_uses_kiro_history_parser(&Backend::Claude, &run));
+        // A bare `auto` is not Kiro (it collided with OpenCode ids before namespacing).
+        run.model = Some("auto".to_string());
+        assert!(!run_uses_kiro_history_parser(&Backend::Kiro, &run));
+        // Metadata backend is the last fallback.
+        run.model = None;
+        assert!(run_uses_kiro_history_parser(&Backend::Kiro, &run));
+        assert!(!run_uses_kiro_history_parser(&Backend::Claude, &run));
+    }
+
+    #[test]
+    fn kiro_history_recovers_recorded_tool_calls_with_output() {
+        let mut run = sample_run();
+        run.backend = Some(Backend::Kiro);
+        run.model = Some("kiro/auto".to_string());
+        run.execution_mode = Some("build".to_string());
+        // Shape of a Kiro run log: init header, persisted session/update frames,
+        // then Jean's own result line (the raw prompt reply is not logged).
+        let mut lines = vec![
+            r#"{"session_id":"sess_kiro_fixture","subtype":"init","type":"system"}"#.to_string(),
+        ];
+        lines.extend(
+            include_str!("fixtures/kiro-acp-turn.jsonl")
+                .lines()
+                .filter(|line| line.contains(r#""method":"session/update""#))
+                .map(str::to_string),
+        );
+        lines.push(
+            r#"{"type":"result","session_id":"sess_kiro_fixture","cancelled":false,"usage":{"input_tokens":1200,"output_tokens":48,"cache_read_input_tokens":900,"cache_creation_input_tokens":16}}"#
+                .to_string(),
+        );
+        let msg = super::super::kiro::parse_kiro_run_to_message(&lines, &run)
+            .expect("Kiro history message");
+        assert_eq!(msg.id, "assistant-123");
+        assert!(msg.content.starts_with("hello.txt was read successfully"));
+        assert!(!msg.cancelled);
+        assert_eq!(msg.tool_calls.len(), 2);
+        assert_eq!(msg.tool_calls[0].id, "toolu_read_hello");
+        assert!(msg.tool_calls[0]
+            .output
+            .as_deref()
+            .unwrap()
+            .contains("hello from fixture"));
+        assert_eq!(msg.tool_calls[1].is_error, Some(true));
+        assert_eq!(
+            msg.usage.as_ref().map(|usage| usage.input_tokens),
+            Some(1200)
+        );
+        assert!(!should_inject_synthetic_exit_plan(
+            &Backend::Kiro,
+            &run,
+            &msg
+        ));
+    }
+
+    #[test]
+    fn restores_kiro_plan_approval_only_after_success() {
+        let mut run = sample_run();
+        run.backend = Some(Backend::Kiro);
+        let mut message = sample_assistant_message();
+        assert!(should_inject_synthetic_exit_plan(
+            &Backend::Kiro,
+            &run,
+            &message
+        ));
+        run.status = RunStatus::Cancelled;
+        assert!(!should_inject_synthetic_exit_plan(
+            &Backend::Kiro,
+            &run,
+            &message
+        ));
+        run.status = RunStatus::Completed;
+        inject_synthetic_exit_plan(&Backend::Kiro, &run.run_id, &mut message);
+        assert_eq!(message.tool_calls[0].name, "ExitPlanMode");
+        assert_eq!(message.tool_calls[0].input["source"], "kiro");
+        assert_eq!(message.tool_calls[0].input["plan"], message.content);
+        assert!(!should_inject_synthetic_exit_plan(
+            &Backend::Kiro,
+            &run,
+            &message
+        ));
+    }
+
+    #[test]
     fn injects_synthetic_exit_plan_for_recovered_antigravity_plan_runs() {
         let run = sample_run();
         let mut msg = sample_assistant_message();

@@ -1039,3 +1039,7 @@ mod tests {
         assert_eq!(resolved_mode(None, None), "vibe");
     }
 }
+
+#[cfg(test)]
+#[path = "kiro_tests.rs"]
+mod kiro_tests;
