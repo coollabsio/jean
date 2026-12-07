@@ -25,6 +25,7 @@ import { kimiCliQueryKeys } from '@/services/kimi-cli'
 import { devinCliQueryKeys } from '@/services/devin-cli'
 import { antigravityCliQueryKeys } from '@/services/antigravity-cli'
 import { museCliQueryKeys } from '@/services/muse-cli'
+import { kiroCliQueryKeys } from '@/services/kiro-cli'
 import { coderabbitCliQueryKeys } from '@/services/coderabbit-cli'
 import { githubQueryKeys } from '@/services/github'
 import {
@@ -152,9 +153,11 @@ function CliLoginModalContent({
                           ? 'Antigravity CLI'
                           : cliType === 'muse'
                             ? 'Muse CLI'
-                            : cliType === 'glab'
-                              ? 'GitLab CLI'
-                              : 'GitHub CLI'
+                            : cliType === 'kiro'
+                              ? 'Kiro CLI'
+                              : cliType === 'glab'
+                                ? 'GitLab CLI'
+                                : 'GitHub CLI'
   const cliTitle =
     cliType === 'cursor' ||
     cliType === 'pi' ||
@@ -167,7 +170,8 @@ function CliLoginModalContent({
     ) : cliType === 'kimi' ||
       cliType === 'devin' ||
       cliType === 'antigravity' ||
-      cliType === 'muse' ? (
+      cliType === 'muse' ||
+      cliType === 'kiro' ? (
       <BackendLabel backend={cliType} />
     ) : (
       cliName
@@ -249,6 +253,8 @@ function CliLoginModalContent({
           })
         } else if (cliType === 'muse') {
           queryClient.invalidateQueries({ queryKey: museCliQueryKeys.all })
+        } else if (cliType === 'kiro') {
+          queryClient.invalidateQueries({ queryKey: kiroCliQueryKeys.all })
         } else if (cliType === 'coderabbit') {
           queryClient.invalidateQueries({
             queryKey: coderabbitCliQueryKeys.all,
