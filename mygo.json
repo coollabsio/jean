@@ -3,10 +3,17 @@
   "slug": "jean",
   "identifier": "com.jean.desktop",
   "version": "1.0.20",
+  "copyright": "Copyright © 2025 Andras Bacsai. All rights reserved.",
+  "publisher": "Andras Bacsai",
   "main": "./cmd/jean",
   "devUrl": "http://localhost:1420",
   "devCommand": "bun run dev",
   "buildCommand": "bun run build",
   "out": "build",
+  "macos": {
+    "infoPlist": {
+      "LSApplicationCategoryType": "public.app-category.developer-tools"
+    }
+  },
   "linux": { "categories": ["Development"] }
 }

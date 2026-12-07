@@ -48,32 +48,48 @@ func ProjectsPath(rt *core.Runtime) (string, error) {
 // WorktreesBaseDir is ~/jean, created if missing.
 // There is no WSL base directory mode on Windows.
 func WorktreesBaseDir() (string, error) {
-	home, err := os.UserHomeDir()
+	dir, err := worktreesBasePath()
 	if err != nil {
-		return "", errors.New("Failed to get home directory")
+		return "", err
 	}
-	dir := filepath.Join(home, "jean")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", fmt.Errorf("Failed to create jean directory: %v", err)
 	}
 	return dir, nil
 }
 
-// ProjectWorktreesDir is <base>/<sanitized project name>, created if missing.
-// The base is customBaseDir, or ~/jean when it is "".
-func ProjectWorktreesDir(projectName, customBaseDir string) (string, error) {
-	base := customBaseDir
-	if base == "" {
-		var err error
-		if base, err = WorktreesBaseDir(); err != nil {
-			return "", err
-		}
+func worktreesBasePath() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", errors.New("Failed to get home directory")
 	}
-	dir := filepath.Join(base, SanitizeDirectoryName(projectName))
+	return filepath.Join(home, "jean"), nil
+}
+
+// ProjectWorktreesDir is ProjectWorktreesPath, created if missing.
+func ProjectWorktreesDir(projectName, customBaseDir string) (string, error) {
+	dir, err := ProjectWorktreesPath(projectName, customBaseDir)
+	if err != nil {
+		return "", err
+	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", fmt.Errorf("Failed to create project worktrees directory: %v", err)
 	}
 	return dir, nil
+}
+
+// ProjectWorktreesPath is the directory new worktrees of a project go in:
+// <base>/<sanitized project name>, with base customBaseDir, or ~/jean when
+// it is "". It creates nothing.
+func ProjectWorktreesPath(projectName, customBaseDir string) (string, error) {
+	base := customBaseDir
+	if base == "" {
+		var err error
+		if base, err = worktreesBasePath(); err != nil {
+			return "", err
+		}
+	}
+	return filepath.Join(base, SanitizeDirectoryName(projectName)), nil
 }
 
 // SanitizeDirectoryName keeps letters, digits, '-' and '_' and turns every
@@ -427,6 +443,36 @@ func KnownRoots(rt *core.Runtime) ([]string, error) {
 			continue
 		}
 		if c, err := filepath.EvalSymlinks(wt.Path); err == nil {
+			roots = append(roots, c)
+		}
+	}
+	return roots, nil
+}
+
+// ProjectWorktreesRoots returns the canonical ProjectWorktreesPath of every
+// project (not folders) that exists. A relative custom base is skipped.
+func ProjectWorktreesRoots(rt *core.Runtime) ([]string, error) {
+	data, err := LoadProjectsData(rt)
+	if err != nil {
+		return nil, err
+	}
+	var roots []string
+	for _, p := range data.Projects {
+		if p.IsFolder {
+			continue
+		}
+		base := ""
+		if p.WorktreesDir != nil {
+			base = *p.WorktreesDir
+		}
+		if base != "" && !filepath.IsAbs(base) {
+			continue
+		}
+		dir, err := ProjectWorktreesPath(p.Name, base)
+		if err != nil {
+			continue
+		}
+		if c, err := filepath.EvalSymlinks(dir); err == nil {
 			roots = append(roots, c)
 		}
 	}

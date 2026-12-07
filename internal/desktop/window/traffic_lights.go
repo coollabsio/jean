@@ -4,7 +4,8 @@ package window
 // SetZoomFactor scales the page's title bar, but AppKit keeps the window
 // buttons at their default place, and MyGo only places them at creation
 // (TrafficLightPosition). So the buttons move through AppKit directly, and
-// again after each resize, which makes AppKit lay the title bar out anew.
+// again after each resize and each change of the window's display scale,
+// which make AppKit lay the title bar out anew.
 
 // trafficDefaults is AppKit's own layout, read once before the first change.
 type trafficDefaults struct {

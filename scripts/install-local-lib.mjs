@@ -144,7 +144,9 @@ function quitApp(appPath) {
     if (appPids(appPath).length === 0) return
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000)
   }
-  throw new Error(`${appPath} did not quit within 20 seconds.`)
+  throw new Error(
+    `${appPath} did not quit within 20 seconds. Jean waits to quit while a session runs that would stop with it (for example an OpenCode 1.x turn). Let the session finish or cancel it, then run the install again.`
+  )
 }
 
 export function runSteps(steps, { dryRun }) {

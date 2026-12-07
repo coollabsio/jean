@@ -67,11 +67,18 @@ func windowSetCloseGuard(_ context.Context, _ *core.Runtime, a closeGuardArgs) (
 	return nil, nil
 }
 
-// windowDestroy closes the window without asking the close guard.
+// windowDestroy closes the window without asking the close guard. The page
+// calls it to quit, so the main window only hides while GuardQuit defers
+// quitting: a destroyed window could not come back on a Dock click.
 func windowDestroy(ctx context.Context, _ *core.Runtime, _ struct{}) (any, error) {
-	if w := target(ctx); w != nil {
-		w.Destroy()
+	w := target(ctx)
+	if w == nil {
+		return nil, nil
 	}
+	if g := mainQuitGuard.Load(); g != nil && w == mainWindow.Load() && g.deferQuit() {
+		return nil, nil
+	}
+	w.Destroy()
 	return nil, nil
 }
 

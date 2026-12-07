@@ -66,14 +66,21 @@ func Options() mygo.WindowOptions {
 	return o
 }
 
+// The main window's minimum size, which the Rust app had too, and the key
+// of its saved state, which was the Rust window's label.
+const (
+	minWidth, minHeight = 1000, 700
+	mainStateKey        = "main"
+)
+
 func optionsFor(goos string) mygo.WindowOptions {
 	o := mygo.WindowOptions{
 		Title:     "Jean",
-		Width:     1000,
-		Height:    700,
-		MinWidth:  1000,
-		MinHeight: 700,
-		StateKey:  "main",
+		Width:     minWidth,
+		Height:    minHeight,
+		MinWidth:  minWidth,
+		MinHeight: minHeight,
+		StateKey:  mainStateKey,
 	}
 	switch goos {
 	case "darwin":
@@ -158,8 +165,13 @@ func Install(rt *core.Runtime, win *mygo.Window) {
 		displayChanged()
 		reapplyTrafficLights(win)
 	})
-	win.OnMove(displayChanged)
-	mygo.Screen.OnDisplaysChanged(displayChanged)
+	// AppKit lays the title bar out anew on a display with another scale.
+	moved := func() {
+		displayChanged()
+		reapplyTrafficLightsOnScaleChange(win)
+	}
+	win.OnMove(moved)
+	mygo.Screen.OnDisplaysChanged(moved)
 	stateChanged()
 	displayChanged()
 

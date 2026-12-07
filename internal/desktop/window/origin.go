@@ -1,6 +1,7 @@
 package window
 
 import (
+	"net/http"
 	"os"
 
 	"github.com/egoist/mygo"
@@ -19,7 +20,25 @@ const PageScheme = "tauri"
 // the main window is created: MyGo gives a window only the schemes
 // registered then.
 func HandlePageScheme() error {
-	return mygo.Protocol.Handle(PageScheme, mygo.FileServer(jean.Frontend()))
+	return mygo.Protocol.Handle(PageScheme, withPageCSP(mygo.FileServer(jean.Frontend())))
+}
+
+// pageCSP is the main page's Content Security Policy, the one Jean 1.0 had
+// without Tauri's ipc: sources. MyGo's bridge (native message handlers and
+// script evaluation) is not subject to it. The page connects to remote Jean
+// servers (http:, ws:) and shows remote and local images (asset:, which
+// WebView2 serves as http://asset.localhost).
+const pageCSP = "default-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
+	"connect-src 'self' http: https: ws: wss:; " +
+	"img-src 'self' asset: http://asset.localhost data: blob: http: https:; " +
+	"script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
+	"style-src 'self' 'unsafe-inline'"
+
+func withPageCSP(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", pageCSP)
+		next.ServeHTTP(w, r)
+	})
 }
 
 // pageURL is the main window's URL: the dev server's under `mygo dev`, else

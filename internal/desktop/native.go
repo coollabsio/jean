@@ -86,8 +86,14 @@ func (*mygoShell) Notify(title, body string) error {
 			w.Focus()
 		}
 	})
-	return n.Show()
+	if err := n.Show(); errors.Is(err, mygo.ErrNotificationsDenied) {
+		return errNotificationsDenied
+	} else {
+		return err
+	}
 }
+
+var errNotificationsDenied = errors.New("Notifications are turned off for Jean. Turn them on in System Settings > Notifications > Jean.")
 
 func (s *mygoShell) CheckUpdate(ctx context.Context) (*UpdateInfo, error) {
 	up, err := mygo.Updater.Check(ctx)

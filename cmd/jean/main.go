@@ -15,11 +15,12 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/coollabsio/jean/internal/app"
+	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/logging"
 
 	// Desktop-only commands (RegisterLocal): never linked into jean-server.
-	_ "github.com/coollabsio/jean/internal/desktop"
+	"github.com/coollabsio/jean/internal/desktop"
 	_ "github.com/coollabsio/jean/internal/desktop/browser"
 	_ "github.com/coollabsio/jean/internal/desktop/sshtunnel"
 	"github.com/coollabsio/jean/internal/desktop/window"
@@ -96,8 +97,14 @@ func main() {
 	}
 
 	core.RunStartHooks(rt)
+	go desktop.AutoStartWebAccess(rt)
+	// A quit waits, with the window hidden, while it would kill a session.
+	window.GuardQuit(registry.HasNonsurvivableRunningSessions)
 	mygo.App.OnQuit(func() { core.RunStopHooks(rt) })
 	mygo.App.WhenReady(func() {
+		// Once, before MyGo restores the window: the size and position the
+		// Tauri app saved.
+		window.MigrateWindowState()
 		window.Install(rt, mygo.NewWindow(window.Options()))
 	})
 	if err := mygo.App.Run(); err != nil {

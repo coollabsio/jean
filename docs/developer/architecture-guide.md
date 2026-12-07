@@ -112,6 +112,14 @@ The main window loads its page at `tauri://localhost/` (`http://tauri.localhost/
 
 Local file images load from `asset://localhost/<path>` (`internal/desktop/window/asset.go`; `convertFileSrc` in `src/lib/transport.ts`).
 
+The page scheme handler sends a Content Security Policy (`pageCSP` in `origin.go`): Jean 1.0's policy without Tauri's `ipc:` sources. MyGo's bridge is not subject to it. A new kind of request from the page (an iframe, a font or a worker from another origin) needs a matching source in `pageCSP`.
+
+Desktop lifecycle (`cmd/jean/main.go`):
+
+- Web Access starts at launch when `http_server_auto_start` is on (`desktop.AutoStartWebAccess`). The headless server starts its own server and does not call it.
+- `window.GuardQuit` defers a quit, with the main window hidden, while `registry.HasNonsurvivableRunningSessions` is true, and quits when those sessions end. A Dock click shows the window and cancels the quit. A quit that the OS forces (logout) is not deferred.
+- `window.MigrateWindowState` copies the main window size and position from the Tauri `.window-state.json` into MyGo's state one time, when MyGo has none.
+
 ### Known gaps in the desktop shell
 
 - `containNativeUnlisten` in `src/lib/transport.ts` is probably dead code. The MyGo bridge's unlisten cannot throw.

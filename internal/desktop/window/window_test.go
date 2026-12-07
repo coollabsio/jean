@@ -3,6 +3,9 @@ package window
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo"
@@ -122,6 +125,23 @@ func TestPageKeepsTheOriginOfEarlierVersions(t *testing.T) {
 	}
 	if !mygo.Protocol.IsHandled(PageScheme) {
 		t.Fatalf("%s:// is not handled", PageScheme)
+	}
+}
+
+func TestPageResponsesCarryTheCSP(t *testing.T) {
+	h := withPageCSP(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("<!doctype html>"))
+	}))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "tauri://localhost/", nil))
+	if got := rec.Header().Get("Content-Security-Policy"); got != pageCSP {
+		t.Fatalf("Content-Security-Policy = %q, want pageCSP", got)
+	}
+	// The page reaches remote Jean servers and shows local images.
+	for _, src := range []string{"connect-src 'self' http: https: ws: wss:", "img-src 'self' asset: http://asset.localhost"} {
+		if !strings.Contains(pageCSP, src) {
+			t.Errorf("pageCSP lacks %q", src)
+		}
 	}
 }
 

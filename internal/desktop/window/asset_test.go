@@ -2,7 +2,6 @@ package window
 
 import (
 	"context"
-	"iter"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,6 +12,9 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo"
+
+	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/projects"
 )
 
 // assetFixture lays out an allowed root with an image, a text file, a
@@ -85,7 +87,7 @@ func TestResolveAsset(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, _, status := resolveAsset(tc.path, slices.Values(f.roots()))
+			_, _, status := resolveAsset(tc.path, assetScope{roots: slices.Values(f.roots())})
 			if status != tc.status {
 				t.Fatalf("resolveAsset(%q) = %d, want %d", tc.path, status, tc.status)
 			}
@@ -98,7 +100,7 @@ func TestAssetHandler(t *testing.T) {
 	handler := func(fromMain bool) *assetHandler {
 		return &assetHandler{
 			mainPage: func(*mygo.Page) bool { return fromMain },
-			roots:    func() iter.Seq[string] { return slices.Values(f.roots()) },
+			scope:    func() assetScope { return assetScope{roots: slices.Values(f.roots())} },
 		}
 	}
 	get := func(h *assetHandler, path string) *httptest.ResponseRecorder {
@@ -130,5 +132,141 @@ func TestAssetHandler(t *testing.T) {
 	}
 	if rec := get(handler(true), filepath.Join(f.outside, "secret.png")); rec.Code != http.StatusForbidden {
 		t.Errorf("outside root: status %d, want 403", rec.Code)
+	}
+}
+
+func writeImage(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("\x89PNG\r\n\x1a\nimage"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func canonical(t *testing.T, path string) string {
+	t.Helper()
+	c, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// Images pasted by old Jean versions into <dir>/.jean/images/ load from
+// anywhere below home, and nothing else there does.
+func TestResolveAssetLegacyImagesDir(t *testing.T) {
+	base := canonical(t, t.TempDir())
+	home := filepath.Join(base, "home")
+	outside := filepath.Join(base, "outside")
+	images := filepath.Join(home, "code", "app", ".jean", "images")
+	writeImage(t, filepath.Join(images, "a.png"))
+	writeImage(t, filepath.Join(images, "sub", "b.png"))
+	writeImage(t, filepath.Join(home, ".jean", "images", "c.png"))
+	writeImage(t, filepath.Join(images, "notes.txt"))
+	writeImage(t, filepath.Join(home, "code", ".jean", "imagesX", "a.png"))
+	writeImage(t, filepath.Join(home, "code", ".jeanX", "images", "a.png"))
+	writeImage(t, filepath.Join(home, "code", ".jean", "images.png"))
+	writeImage(t, filepath.Join(home, "code", "images", ".jean", "a.png"))
+	writeImage(t, filepath.Join(outside, ".jean", "images", "a.png"))
+	writeImage(t, filepath.Join(outside, "secret.png"))
+
+	type assetCase struct {
+		name   string
+		path   string
+		home   string
+		status int
+	}
+	cases := []assetCase{
+		{"image in .jean/images", filepath.Join(images, "a.png"), home, http.StatusOK},
+		{"image nested in .jean/images", filepath.Join(images, "sub", "b.png"), home, http.StatusOK},
+		{"image in ~/.jean/images", filepath.Join(home, ".jean", "images", "c.png"), home, http.StatusOK},
+		{"no home serves none", filepath.Join(images, "a.png"), "", http.StatusForbidden},
+		{"non-image in .jean/images", filepath.Join(images, "notes.txt"), home, http.StatusForbidden},
+		{".jean/imagesX", filepath.Join(home, "code", ".jean", "imagesX", "a.png"), home, http.StatusForbidden},
+		{".jeanX/images", filepath.Join(home, "code", ".jeanX", "images", "a.png"), home, http.StatusForbidden},
+		{"file named images.png in .jean", filepath.Join(home, "code", ".jean", "images.png"), home, http.StatusForbidden},
+		{"images/.jean reversed", filepath.Join(home, "code", "images", ".jean", "a.png"), home, http.StatusForbidden},
+		{".jean/images outside home", filepath.Join(outside, ".jean", "images", "a.png"), home, http.StatusForbidden},
+		{"dot-dot out of .jean/images", filepath.Join(images, "..", "..", "..", "..", "..", "outside", "secret.png"), home, http.StatusForbidden},
+	}
+	if runtime.GOOS != "windows" {
+		if err := os.Symlink(filepath.Join(outside, "secret.png"), filepath.Join(images, "evil.png")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(outside, filepath.Join(images, "link-out")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(outside, filepath.Join(home, "link-out")); err != nil {
+			t.Fatal(err)
+		}
+		cases = append(cases,
+			assetCase{"symlinked image out of home", filepath.Join(images, "evil.png"), home, http.StatusForbidden},
+			assetCase{"symlinked dir out of home", filepath.Join(images, "link-out", "secret.png"), home, http.StatusForbidden},
+			assetCase{"symlink to an outside .jean/images", filepath.Join(home, "link-out", ".jean", "images", "a.png"), home, http.StatusForbidden},
+		)
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, status := resolveAsset(tc.path, assetScope{roots: slices.Values([]string{}), home: tc.home})
+			if status != tc.status {
+				t.Fatalf("resolveAsset(%q) = %d, want %d", tc.path, status, tc.status)
+			}
+		})
+	}
+}
+
+// The directory each project's new worktrees go in is served, under ~/jean
+// or the project's worktrees_dir, and no other directory there.
+func TestAssetRootsServeProjectWorktreesDirs(t *testing.T) {
+	base := canonical(t, t.TempDir())
+	home := filepath.Join(base, "home")
+	custom := filepath.Join(base, "custom")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	rt, err := core.NewRuntime(filepath.Join(base, "data"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	project := filepath.Join(base, "src", "app")
+	if err := os.MkdirAll(project, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	data := &projects.ProjectsData{
+		Projects: []projects.Project{
+			{ID: "p1", Name: "My App", Path: project},
+			{ID: "p2", Name: "api", Path: project, WorktreesDir: &custom},
+			{ID: "f1", Name: "group", Path: project, IsFolder: true},
+		},
+	}
+	if err := projects.SaveProjectsData(rt, data); err != nil {
+		t.Fatal(err)
+	}
+	jean := filepath.Join(home, "jean")
+	cases := []struct {
+		name   string
+		path   string
+		status int
+	}{
+		{"default worktrees dir", filepath.Join(jean, "My-App", "old-wt", "a.png"), http.StatusOK},
+		{"custom worktrees dir", filepath.Join(custom, "api", "old-wt", "a.png"), http.StatusOK},
+		{"other dir in ~/jean", filepath.Join(jean, "other", "a.png"), http.StatusForbidden},
+		{"file directly in ~/jean", filepath.Join(jean, "a.png"), http.StatusForbidden},
+		{"other dir in custom base", filepath.Join(custom, "other", "a.png"), http.StatusForbidden},
+		{"custom project not under ~/jean", filepath.Join(jean, "api", "a.png"), http.StatusForbidden},
+		{"folder entries have no worktrees dir", filepath.Join(jean, "group", "a.png"), http.StatusForbidden},
+		{"sibling with worktrees dir as prefix", filepath.Join(jean, "My-App-other", "a.png"), http.StatusForbidden},
+	}
+	for _, tc := range cases {
+		writeImage(t, tc.path)
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, status := resolveAsset(tc.path, assetScope{roots: assetRoots(rt)})
+			if status != tc.status {
+				t.Fatalf("resolveAsset(%q) = %d, want %d", tc.path, status, tc.status)
+			}
+		})
 	}
 }

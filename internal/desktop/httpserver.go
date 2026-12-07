@@ -40,6 +40,23 @@ func init() {
 		})
 }
 
+// AutoStartWebAccess starts Web Access at desktop launch when the
+// http_server_auto_start preference is on. A failure is only logged. The
+// headless server starts its own server and must not call it.
+func AutoStartWebAccess(rt *core.Runtime) {
+	prefs, err := preferences.Load(rt)
+	if err != nil {
+		log.Printf("Failed to load preferences for HTTP server auto-start: %v", err)
+		return
+	}
+	if !prefs.HTTPServerAutoStart {
+		return
+	}
+	if _, err := startHTTPServer(context.Background(), rt, nil); err != nil {
+		log.Printf("Failed to auto-start HTTP server: %v", err)
+	}
+}
+
 func startHTTPServer(ctx context.Context, rt *core.Runtime, port *uint16) (ServerStatus, error) {
 	// Desktop-hosted Web Access can open local Finder/editor/terminal for clients.
 	platform.SetAllowNativeOpen(true)

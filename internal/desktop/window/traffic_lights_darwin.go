@@ -27,6 +27,7 @@ var (
 	selSetFrame             = objc.RegisterName("setFrame:")
 	selSetFrameOrigin       = objc.RegisterName("setFrameOrigin:")
 	selIsFlipped            = objc.RegisterName("isFlipped")
+	selBackingScaleFactor   = objc.RegisterName("backingScaleFactor")
 )
 
 // Main thread only: every access runs inside mygo.RunOnMain or a window
@@ -34,6 +35,7 @@ var (
 var (
 	lightDefaults *trafficDefaults
 	lightTarget   *[2]float64 // last (zoom, centerY); nil until the page sets one
+	lightScale    float64     // the window's backing scale at the last layout
 )
 
 func layoutTrafficLights(win *mygo.Window, zoom, centerY float64) (*float64, error) {
@@ -58,6 +60,21 @@ func reapplyTrafficLights(win *mygo.Window) {
 			return
 		}
 		if _, err := applyTrafficLights(objc.ID(win.NativeHandle()), lightTarget[0], lightTarget[1]); err != nil {
+			log.Printf("window: reposition traffic lights: %v", err)
+		}
+	})
+}
+
+// reapplyTrafficLightsOnScaleChange lays the buttons out again when the
+// window's backing scale differs from the last layout's: AppKit resets the
+// title bar when the window goes to a display with another scale.
+func reapplyTrafficLightsOnScaleChange(win *mygo.Window) {
+	mygo.RunOnMain(func() {
+		ns := objc.ID(win.NativeHandle())
+		if lightTarget == nil || ns == 0 || objc.Send[float64](ns, selBackingScaleFactor) == lightScale {
+			return
+		}
+		if _, err := applyTrafficLights(ns, lightTarget[0], lightTarget[1]); err != nil {
 			log.Printf("window: reposition traffic lights: %v", err)
 		}
 	})
@@ -117,5 +134,6 @@ func applyTrafficLights(ns objc.ID, zoom, centerY float64) (float64, error) {
 	for i, button := range buttons {
 		button.Send(selSetFrameOrigin, nsPoint{plan.buttonX[i], plan.buttonY})
 	}
+	lightScale = objc.Send[float64](ns, selBackingScaleFactor)
 	return lightDefaults.span, nil
 }
