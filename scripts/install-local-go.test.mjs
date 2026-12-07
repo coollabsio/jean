@@ -5,7 +5,7 @@ import test from 'node:test'
 import {
   describeStep,
   goInstallLdflags,
-  isAppRunningOutput,
+  appProcessPattern,
   parseArgs,
 } from './go-install.mjs'
 import * as macos from './install-local-go-macos.mjs'
@@ -210,7 +210,7 @@ test('macOS steps rename the bundle, re-sign it, then replace only Jean Go', () 
     '-',
     plan.stagedAppPath,
   ])
-  assert.equal(steps[quit].bundleId, 'com.jean.desktop.go')
+  assert.equal(steps[quit].appPath, '/Applications/Jean Go.app')
 
   // Nothing touches the Rust app.
   assert.equal(
@@ -230,8 +230,16 @@ test('describeStep prints runnable shell commands', () => {
     }),
     "$ CGO_ENABLED=0 go build -ldflags '-X a=b -X c=d'"
   )
-  assert.equal(isAppRunningOutput('true\n'), true)
-  assert.equal(isAppRunningOutput('false\n'), false)
+})
+
+test('appProcessPattern matches only the app bundle executable', () => {
+  const pattern = new RegExp(appProcessPattern('/Applications/Jean Go.app'))
+  assert.ok(pattern.test('/Applications/Jean Go.app/Contents/MacOS/Jean'))
+  assert.ok(!pattern.test('/Applications/Jean.app/Contents/MacOS/Jean'))
+  assert.ok(!pattern.test('/Applications/Jean Gooapp/Contents/MacOS/Jean'))
+  assert.ok(
+    !pattern.test("ditto /tmp/x '/Applications/Jean Go.app/Contents/MacOS/'")
+  )
 })
 
 test('both installers dry-run without building or installing', () => {

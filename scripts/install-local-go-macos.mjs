@@ -84,7 +84,7 @@ export function installSteps(plan) {
       command: 'codesign',
       args: ['--force', '--deep', '-s', '-', plan.stagedAppPath],
     },
-    { kind: 'quit-app', bundleId: plan.bundleId },
+    { kind: 'quit-app', appPath: plan.installAppPath },
     { kind: 'run', command: 'rm', args: ['-rf', swap] },
     { kind: 'run', command: 'ditto', args: [plan.stagedAppPath, swap] },
     { kind: 'run', command: 'rm', args: ['-rf', plan.installAppPath] },

@@ -52,7 +52,7 @@ export function parseArgs(args) {
 //   { kind: 'run', command, args, env? }
 //   { kind: 'install-file', from, to }  atomic rename over `to`, mode 755
 //   { kind: 'write-file', path, content }
-//   { kind: 'quit-app', bundleId }      macOS: quit the app if it runs
+//   { kind: 'quit-app', appPath }       macOS: quit the app if it runs
 export function describeStep(step) {
   switch (step.kind) {
     case 'run': {
@@ -66,7 +66,7 @@ export function describeStep(step) {
     case 'write-file':
       return `write ${step.path}:\n${step.content.replace(/^/gm, '    ')}`
     case 'quit-app':
-      return `quit app id ${step.bundleId} if running`
+      return `quit ${step.appPath} if running`
   }
   throw new Error(`Unknown install step: ${step.kind}`)
 }
@@ -114,39 +114,46 @@ function runStep(step) {
       writeFileSync(step.path, step.content)
       return
     case 'quit-app':
-      quitApp(step.bundleId)
+      quitApp(step.appPath)
       return
   }
 }
 
-export function isAppRunningOutput(output) {
-  return output.trim() === 'true'
+// appProcessPattern matches, for pgrep -f, the processes run from the
+// executable of the app bundle at appPath. By path, not by name: "Jean Go"
+// runs the executable "Jean", like the Rust Jean.app. pgrep needs no
+// Automation permission, which System Events needs.
+export function appProcessPattern(appPath) {
+  return `^${appPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/Contents/MacOS/`
 }
 
-// By bundle identifier, not by name: "Jean Go" runs the executable "Jean",
-// and AppleScript compares process names without case, so a name would
-// also match the Rust Jean.
-function appIsRunning(bundleId) {
-  return isAppRunningOutput(
-    run(
-      'osascript',
-      [
-        '-e',
-        `tell application "System Events" to (count of (processes whose bundle identifier is "${bundleId}")) > 0`,
-      ],
-      { capture: true }
-    )
-  )
+function appPids(appPath) {
+  const result = spawnSync('pgrep', ['-f', appProcessPattern(appPath)], {
+    encoding: 'utf8',
+  })
+  if (result.status === 1) return [] // no process matched
+  if (result.status !== 0) {
+    throw new Error(`pgrep failed: ${result.stderr || result.error || ''}`)
+  }
+  return result.stdout.split('\n').filter(Boolean).map(Number)
 }
 
-function quitApp(bundleId) {
-  if (!appIsRunning(bundleId)) return
-  run('osascript', ['-e', `quit app id "${bundleId}"`], { capture: true })
+// quitApp sends SIGTERM, which MyGo apps handle like Quit, and waits.
+function quitApp(appPath) {
+  const pids = appPids(appPath)
+  if (pids.length === 0) return
+  for (const pid of pids) {
+    try {
+      process.kill(pid, 'SIGTERM')
+    } catch {
+      // already exited
+    }
+  }
   for (let attempt = 0; attempt < 20; attempt += 1) {
-    if (!appIsRunning(bundleId)) return
+    if (appPids(appPath).length === 0) return
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000)
   }
-  throw new Error(`${bundleId} did not quit within 20 seconds.`)
+  throw new Error(`${appPath} did not quit within 20 seconds.`)
 }
 
 export function runSteps(steps, { dryRun }) {
