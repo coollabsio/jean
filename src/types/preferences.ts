@@ -1459,6 +1459,8 @@ export interface AppPreferences {
   selected_devin_model?: DevinModel // Default Devin model
   selected_antigravity_model?: AntigravityModel // Default Antigravity CLI model
   selected_muse_model?: MuseModel // Default Muse Code model
+  selected_kiro_model?: string // Default Kiro CLI model (Kiro proxies Claude models)
+  selected_kiro_agent?: string | null // Selected Kiro agent config (ACP mode selector); empty/undefined = Kiro default
   default_codex_reasoning_effort: CodexReasoningEffort // Default reasoning effort for Codex: 'low' | 'medium' | 'high' | 'xhigh'
   default_codex_model_verbosity: CodexModelVerbosity // Default model verbosity for Codex chat: 'low' | 'medium' | 'high'
   default_grok_reasoning_effort: GrokReasoningEffort // Default reasoning effort for Grok: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
@@ -1500,6 +1502,7 @@ export interface AppPreferences {
   devin_cli_source?: 'jean' | 'path' // Devin CLI source: 'jean' (managed) or 'path' (system PATH)
   antigravity_cli_source?: 'jean' | 'path' // Antigravity CLI source: 'jean' (managed) or 'path' (system PATH)
   muse_cli_source?: 'jean' | 'path' // Muse Code CLI source: 'jean' (managed) or 'path' (system PATH)
+  kiro_cli_source?: 'jean' | 'path' // Kiro CLI source: 'jean' (managed) or 'path' (system PATH)
   gh_cli_source: 'jean' | 'path' // GitHub CLI source: 'jean' (managed) or 'path' (system PATH)
   glab_cli_source: 'jean' | 'path' // GitLab CLI source: 'jean' (managed) or 'path' (system PATH)
   pi_cli_source: 'jean' | 'path' // PI CLI source: 'jean' (managed) or 'path' (system PATH)
@@ -2446,6 +2449,11 @@ export function isMuseModel(model: string): model is MuseModel {
   return model.startsWith('muse/')
 }
 
+/** Check if a model string identifies a Kiro CLI model */
+export function isKiroModel(model: string): boolean {
+  return model.startsWith('kiro/')
+}
+
 /** Check if a model string identifies a Devin model */
 export function isDevinModel(model: string): model is DevinModel {
   return model.startsWith('devin/')
@@ -2516,6 +2524,7 @@ export type CliBackend =
   | 'devin'
   | 'antigravity'
   | 'muse'
+  | 'kiro'
 
 export const backendOptions: { value: CliBackend; label: string }[] = [
   { value: 'claude', label: 'Claude' },
@@ -2529,6 +2538,7 @@ export const backendOptions: { value: CliBackend; label: string }[] = [
   { value: 'antigravity', label: 'Antigravity CLI (Beta)' },
   { value: 'muse', label: 'Muse (Beta)' },
   { value: 'devin', label: 'Devin (Beta)' },
+  { value: 'kiro', label: 'Kiro' },
 ]
 
 export type TerminalApp =
@@ -2645,6 +2655,7 @@ export const newSessionKindOptions: {
   { value: 'antigravity', label: 'Antigravity CLI (Beta)' },
   { value: 'muse', label: 'Muse (Beta)' },
   { value: 'devin', label: 'Devin (Beta)' },
+  { value: 'kiro', label: 'Kiro' },
 ]
 
 export function getNewSessionKindLabel(
@@ -2925,6 +2936,8 @@ export const defaultPreferences: AppPreferences = {
   selected_devin_model: 'devin/default', // Use Devin's configured default model
   selected_antigravity_model: 'antigravity/auto', // Use Antigravity CLI automatic model routing
   selected_muse_model: 'muse/default', // Use Muse Code's server default model
+  selected_kiro_model: 'kiro/auto', // Matches Rust default_kiro_model (Kiro task-router)
+  selected_kiro_agent: null, // No agent override by default (Kiro uses its own default)
   default_codex_reasoning_effort: 'high', // Default: high reasoning
   default_codex_model_verbosity: 'medium', // Default: medium verbosity (not low — Jean #535)
   default_grok_reasoning_effort: 'high', // Default: high reasoning
@@ -2963,6 +2976,7 @@ export const defaultPreferences: AppPreferences = {
   devin_cli_source: 'jean', // Default: Jean-managed Devin CLI
   antigravity_cli_source: 'jean', // Default: Jean-managed
   muse_cli_source: 'jean', // Default: Jean-managed
+  kiro_cli_source: 'jean', // Default: Jean-managed
   gh_cli_source: 'jean', // Default: Jean-managed
   glab_cli_source: 'jean', // Default: Jean-managed
   pi_cli_source: 'jean', // Default: Jean-managed

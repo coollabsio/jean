@@ -606,6 +606,7 @@ pub fn start_run(
         grok_session_id: None,
         kimi_session_id: None,
         devin_session_id: None,
+        kiro_session_id: None,
         antigravity_session_id: None,
         muse_session_id: None,
         checkpoint_id: None,
@@ -1468,7 +1469,8 @@ fn should_inject_synthetic_exit_plan(
         | Backend::Kimi
         | Backend::Devin
         | Backend::Antigravity
-        | Backend::Muse => base_match,
+        | Backend::Muse
+        | Backend::Kiro => base_match,
         // Grok owns live injection in grok.rs; recover plan tool on history reload
         // only when assistant text looks like a real plan (not research preamble).
         Backend::Grok => {
@@ -1544,6 +1546,14 @@ fn inject_synthetic_exit_plan(backend: &Backend, run_id: &str, assistant_msg: &m
             serde_json::json!({
                 "plan": assistant_msg.content,
                 "source": "grok",
+            }),
+        )
+    } else if matches!(backend, Backend::Kiro) {
+        (
+            "ExitPlanMode",
+            serde_json::json!({
+                "plan": assistant_msg.content,
+                "source": "kiro",
             }),
         )
     } else {
@@ -1657,8 +1667,10 @@ fn run_uses_kimi_history_parser(metadata_backend: &Backend, run: &RunEntry) -> b
 }
 
 fn run_can_resume_process(metadata_backend: &Backend, run: &RunEntry, process_alive: bool) -> bool {
-    // Devin has an attached ACP process, not a host that Jean can reconnect to.
-    process_alive && !run_uses_devin_history_parser(metadata_backend, run)
+    // Devin/Kiro have an attached ACP process, not a host that Jean can reconnect to.
+    let uses_history_parser = run_uses_devin_history_parser(metadata_backend, run)
+        || run_uses_kiro_history_parser(metadata_backend, run);
+    process_alive && !uses_history_parser
 }
 
 fn run_uses_devin_history_parser(metadata_backend: &Backend, run: &RunEntry) -> bool {
@@ -1669,6 +1681,16 @@ fn run_uses_devin_history_parser(metadata_backend: &Backend, run: &RunEntry) -> 
         .as_deref()
         .map(crate::is_devin_model)
         .unwrap_or(metadata_backend == &Backend::Devin)
+}
+
+fn run_uses_kiro_history_parser(metadata_backend: &Backend, run: &RunEntry) -> bool {
+    if let Some(backend) = run.backend.as_ref() {
+        return backend == &Backend::Kiro;
+    }
+    run.model
+        .as_deref()
+        .map(|model| model.starts_with("kiro/"))
+        .unwrap_or(metadata_backend == &Backend::Kiro)
 }
 
 fn run_uses_antigravity_history_parser(metadata_backend: &Backend, run: &RunEntry) -> bool {
@@ -1851,6 +1873,8 @@ pub fn load_session_messages_window(
                 super::antigravity::parse_antigravity_run_to_message(&lines, run)
             } else if run_uses_muse_history_parser(&metadata.backend, run) {
                 super::muse::parse_muse_run_to_message(&lines, run)
+            } else if run_uses_kiro_history_parser(&metadata.backend, run) {
+                super::kiro::parse_kiro_run_to_message(&lines, run)
             } else {
                 parse_run_to_message(&lines, run)
             };
@@ -2007,6 +2031,7 @@ mod tests {
             grok_session_id: None,
             kimi_session_id: None,
             devin_session_id: None,
+            kiro_session_id: None,
             antigravity_session_id: None,
             muse_session_id: None,
             checkpoint_id: None,
@@ -3191,6 +3216,7 @@ Move services between instances without downtime.
             grok_session_id: None,
             kimi_session_id: None,
             devin_session_id: None,
+            kiro_session_id: None,
             antigravity_session_id: None,
             muse_session_id: None,
             checkpoint_id: None,

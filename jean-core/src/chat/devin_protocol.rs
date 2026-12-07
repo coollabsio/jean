@@ -36,6 +36,17 @@ pub(crate) fn config_selection(
     category_or_id: &str,
     requested: &str,
 ) -> Result<Option<(String, String)>, String> {
+    config_selection_for("Devin", config_options, category_or_id, requested)
+}
+
+/// Shared by every ACP backend that speaks the v1 config-option shape.
+/// `agent` brands the error text (e.g. "Devin", "Kiro").
+pub(crate) fn config_selection_for(
+    agent: &str,
+    config_options: &Value,
+    category_or_id: &str,
+    requested: &str,
+) -> Result<Option<(String, String)>, String> {
     let Some(options) = config_options.as_array() else {
         return Ok(None);
     };
@@ -52,7 +63,7 @@ pub(crate) fn config_selection(
     };
     let id = option["id"]
         .as_str()
-        .ok_or("Devin ACP returned a configuration option without an ID")?;
+        .ok_or_else(|| format!("{agent} ACP returned a configuration option without an ID"))?;
     let valid = option["type"].as_str() == Some("select")
         && option["options"].as_array().is_some_and(|values| {
             values.iter().any(|value| {
@@ -66,7 +77,7 @@ pub(crate) fn config_selection(
         });
     if !valid {
         return Err(format!(
-            "Devin ACP does not offer '{requested}' for '{id}'."
+            "{agent} ACP does not offer '{requested}' for '{id}'."
         ));
     }
     Ok(Some((id.to_string(), requested.to_string())))
@@ -80,6 +91,16 @@ pub(crate) fn prompt_blocks(
     image_paths: &[String],
     init: &Value,
 ) -> Result<Value, String> {
+    prompt_blocks_for("Devin", message, image_paths, init)
+}
+
+/// Shared by every ACP backend; `agent` brands the error text.
+pub(crate) fn prompt_blocks_for(
+    agent: &str,
+    message: &str,
+    image_paths: &[String],
+    init: &Value,
+) -> Result<Value, String> {
     use base64::Engine;
     use std::io::Read;
     const MAX_IMAGE_BYTES: u64 = 20 * 1024 * 1024;
@@ -89,7 +110,7 @@ pub(crate) fn prompt_blocks(
             .and_then(Value::as_bool)
             != Some(true)
     {
-        return Err("This Devin ACP server does not support images.".into());
+        return Err(format!("This {agent} ACP server does not support images."));
     }
     let mut blocks = vec![json!({"type":"text", "text":message})];
     let mut remaining = MAX_IMAGE_BYTES;
@@ -103,14 +124,18 @@ pub(crate) fn prompt_blocks(
             return Err(format!("Image '{path}' is not a regular file."));
         }
         if metadata.len() > remaining {
-            return Err("Devin image attachments exceed the 20 MiB limit.".into());
+            return Err(format!(
+                "{agent} image attachments exceed the 20 MiB limit."
+            ));
         }
         let mut bytes = Vec::new();
         file.take(remaining + 1)
             .read_to_end(&mut bytes)
             .map_err(|error| format!("Cannot read image '{path}': {error}"))?;
         if bytes.len() as u64 > remaining {
-            return Err("Devin image attachments exceed the 20 MiB limit.".into());
+            return Err(format!(
+                "{agent} image attachments exceed the 20 MiB limit."
+            ));
         }
         remaining -= bytes.len() as u64;
         let mime = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
@@ -133,15 +158,24 @@ pub(crate) fn prompt_blocks(
 
 /// Translate Jean's MCP map to ACP v1 server entries.
 pub(crate) fn acp_mcp_servers(config: Option<&str>, init: &Value) -> Result<Value, String> {
+    acp_mcp_servers_for("Devin", config, init)
+}
+
+/// Shared by every ACP backend; `agent` brands the error text.
+pub(crate) fn acp_mcp_servers_for(
+    agent: &str,
+    config: Option<&str>,
+    init: &Value,
+) -> Result<Value, String> {
     let Some(config) = config else {
         return Ok(json!([]));
     };
     let config: Value = serde_json::from_str(config)
-        .map_err(|error| format!("Invalid Devin MCP configuration: {error}"))?;
+        .map_err(|error| format!("Invalid {agent} MCP configuration: {error}"))?;
     let servers = config
         .get("mcpServers")
         .and_then(Value::as_object)
-        .ok_or("Devin MCP configuration must contain an mcpServers object")?;
+        .ok_or_else(|| format!("{agent} MCP configuration must contain an mcpServers object"))?;
     let mut result = Vec::new();
     for (name, server) in servers {
         if server.get("disabled").and_then(Value::as_bool) == Some(true) {
@@ -183,7 +217,7 @@ pub(crate) fn acp_mcp_servers(config: Option<&str>, init: &Value) -> Result<Valu
                     != Some(true)
                 {
                     return Err(format!(
-                        "Devin ACP does not support '{transport}' MCP server '{name}'."
+                        "{agent} ACP does not support '{transport}' MCP server '{name}'."
                     ));
                 }
                 let url = required_string("url")?;
@@ -230,11 +264,21 @@ pub(crate) fn embed_text_files(
     paths: &[String],
     init: &Value,
 ) -> Result<(), String> {
+    embed_text_files_for("Devin", blocks, paths, init)
+}
+
+/// Shared by every ACP backend; `agent` brands the error text.
+pub(crate) fn embed_text_files_for(
+    agent: &str,
+    blocks: &mut Value,
+    paths: &[String],
+    init: &Value,
+) -> Result<(), String> {
     use base64::Engine;
     use std::io::Read;
     let blocks = blocks
         .as_array_mut()
-        .ok_or("Devin prompt blocks must be an array")?;
+        .ok_or_else(|| format!("{agent} prompt blocks must be an array"))?;
     let embedded = init
         .pointer("/result/agentCapabilities/promptCapabilities/embeddedContext")
         .and_then(Value::as_bool)
@@ -251,14 +295,14 @@ pub(crate) fn embed_text_files(
             return Err(format!("Text attachment '{path}' is not a regular file."));
         }
         if metadata.len() > remaining {
-            return Err("Devin text attachments exceed the 2 MiB limit.".into());
+            return Err(format!("{agent} text attachments exceed the 2 MiB limit."));
         }
         let mut text = String::new();
         file.take(remaining + 1)
             .read_to_string(&mut text)
             .map_err(|error| format!("Cannot read text attachment '{path}': {error}"))?;
         if text.len() as u64 > remaining {
-            return Err("Devin text attachments exceed the 2 MiB limit.".into());
+            return Err(format!("{agent} text attachments exceed the 2 MiB limit."));
         }
         remaining -= text.len() as u64;
         attachments.push(if embedded {

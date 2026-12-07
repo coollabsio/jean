@@ -21,6 +21,8 @@ pub(crate) mod grok;
 pub(crate) mod handoff;
 pub mod jean_mcp;
 pub(crate) mod kimi;
+pub(crate) mod kiro;
+mod kiro_protocol;
 mod mcp_auth;
 pub mod mcp_external;
 pub(crate) mod muse;

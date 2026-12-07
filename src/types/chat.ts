@@ -63,6 +63,7 @@ export type Backend =
   | 'devin'
   | 'antigravity'
   | 'muse'
+  | 'kiro'
 
 /** Wire-compatible execution policies. Plan remains a read-only workflow. */
 export type ExecutionMode = 'plan' | 'build' | 'yolo' | 'supervised' | 'auto'

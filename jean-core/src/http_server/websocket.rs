@@ -14,6 +14,41 @@ use crate::background_tasks::{BackgroundTaskManager, UiClient};
 
 static NEXT_WS_CLIENT_ID: AtomicU64 = AtomicU64::new(1);
 
+fn command_should_run_on_blocking_pool(command: &str) -> bool {
+    matches!(
+        command,
+        "get_sessions"
+            | "bootstrap_project"
+            | "get_recent_worktrees"
+            | "list_all_sessions"
+            | "get_unread_session_count"
+            | "list_unread_sessions"
+            | "list_native_cli_sessions"
+            | "create_commit_with_ai"
+            | "create_pr_with_ai_content"
+            | "run_review_with_ai"
+            | "generate_release_notes"
+            | "execute_summarization"
+            | "install_claude_cli"
+            | "install_codex_cli"
+            | "install_missing_codex_code_mode_host"
+            | "install_opencode_cli"
+            | "install_pi_cli"
+            | "install_grok_cli"
+            | "update_grok_cli"
+            | "install_kiro_cli"
+            | "update_kiro_cli"
+            | "install_gh_cli"
+            | "install_glab_cli"
+            | "install_coderabbit_cli"
+            | "update_coderabbit_cli"
+            | "install_agent_browser"
+            | "check_agent_browser_update"
+            | "run_coderabbit_review"
+            | "trigger_coderabbit_pr_review"
+    )
+}
+
 /// Commands that must preserve WebSocket receive order.
 ///
 /// Terminal input is the critical case: xterm.js emits small `onData` chunks

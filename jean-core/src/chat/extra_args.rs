@@ -27,6 +27,7 @@ pub fn backend_key(backend: &Backend) -> &'static str {
         Backend::Commandcode => "commandcode",
         Backend::Grok => "grok",
         Backend::Kimi => "kimi",
+        Backend::Kiro => "kiro",
         Backend::Devin => "devin",
         Backend::Antigravity => "antigravity",
         Backend::Muse => "muse",
@@ -134,6 +135,7 @@ fn reserved_flags(backend: &Backend) -> &'static [&'static str] {
             "--session",
             "--continue",
         ],
+        Backend::Kiro => &[],
         Backend::Devin => &[
             "-p",
             "--print",

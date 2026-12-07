@@ -152,6 +152,7 @@ pub enum Backend {
     Devin,
     Antigravity,
     Muse,
+    Kiro,
 }
 
 impl<'de> Deserialize<'de> for Backend {
@@ -176,6 +177,7 @@ impl<'de> Deserialize<'de> for Backend {
             "devin" => Backend::Devin,
             "antigravity" | "gemini" => Backend::Antigravity,
             "muse" => Backend::Muse,
+            "kiro" => Backend::Kiro,
             "claude" | "" => Backend::Claude,
             other => {
                 log::warn!("Unknown chat backend '{other}', falling back to claude");
@@ -218,6 +220,12 @@ mod backend_tests {
     fn legacy_gemini_backend_migrates_to_antigravity() {
         let backend: Backend = serde_json::from_str("\"gemini\"").unwrap();
         assert_eq!(backend, Backend::Antigravity);
+    }
+
+    #[test]
+    fn backend_deserializes_kiro() {
+        let backend: Backend = serde_json::from_str("\"kiro\"").unwrap();
+        assert_eq!(backend, Backend::Kiro);
     }
 }
 
@@ -907,6 +915,9 @@ pub struct Session {
     pub devin_config_options: Option<serde_json::Value>,
     #[serde(default)]
     pub devin_config_overrides: HashMap<String, String>,
+    /// Kiro CLI ACP session ID for resuming conversations
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kiro_session_id: Option<String>,
     /// Antigravity CLI conversation ID for resuming conversations.
     #[serde(
         default,
@@ -1326,6 +1337,7 @@ impl Session {
             devin_location: DevinLocation::Local,
             devin_config_options: None,
             devin_config_overrides: HashMap::new(),
+            kiro_session_id: None,
             antigravity_session_id: None,
             muse_session_id: None,
             selected_model: None,
@@ -1731,6 +1743,7 @@ impl SessionMetadata {
             devin_location: self.devin_location,
             devin_config_options: self.devin_config_options.clone(),
             devin_config_overrides: self.devin_config_overrides.clone(),
+            kiro_session_id: self.kiro_session_id.clone(),
             antigravity_session_id: self.antigravity_session_id.clone(),
             muse_session_id: self.muse_session_id.clone(),
             selected_model: self.selected_model.clone(),
@@ -1811,6 +1824,7 @@ impl SessionMetadata {
         self.devin_location = session.devin_location;
         self.devin_config_options = session.devin_config_options.clone();
         self.devin_config_overrides = session.devin_config_overrides.clone();
+        self.kiro_session_id = session.kiro_session_id.clone();
         self.antigravity_session_id = session.antigravity_session_id.clone();
         self.muse_session_id = session.muse_session_id.clone();
         self.selected_model = session.selected_model.clone();
@@ -2144,6 +2158,9 @@ pub struct RunEntry {
     /// Devin CLI ACP session ID — persisted per-run for conversation continuity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub devin_session_id: Option<String>,
+    /// Kiro CLI ACP session ID — persisted per-run for conversation continuity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kiro_session_id: Option<String>,
     /// Antigravity CLI conversation ID for resuming conversations.
     #[serde(
         default,
@@ -2277,6 +2294,9 @@ pub struct SessionMetadata {
     pub devin_config_options: Option<serde_json::Value>,
     #[serde(default)]
     pub devin_config_overrides: HashMap<String, String>,
+    /// Kiro CLI ACP session ID for resuming conversations
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kiro_session_id: Option<String>,
     /// Antigravity CLI conversation ID for resuming conversations.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub antigravity_session_id: Option<String>,
@@ -2602,6 +2622,9 @@ pub struct SessionDebugInfo {
     pub kimi_session_id: Option<String>,
     /// Devin CLI ACP session ID (if any)
     pub devin_session_id: Option<String>,
+    /// Kiro CLI ACP session ID (if any)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kiro_session_id: Option<String>,
     /// Antigravity CLI conversation ID for resuming conversations.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub antigravity_session_id: Option<String>,
@@ -2643,6 +2666,7 @@ impl SessionMetadata {
             devin_location: DevinLocation::Local,
             devin_config_options: None,
             devin_config_overrides: HashMap::new(),
+            kiro_session_id: None,
             antigravity_session_id: None,
             muse_session_id: None,
             selected_model: None,
@@ -2879,6 +2903,7 @@ mod tests {
             cursor_chat_id: None,
             grok_session_id: None,
             kimi_session_id: None,
+            kiro_session_id: None,
             devin_session_id: None,
             antigravity_session_id: None,
             muse_session_id: None,
@@ -3599,6 +3624,25 @@ mod tests {
     }
 
     #[test]
+    fn test_kiro_session_id_roundtrip_via_update_from_session() {
+        let mut session = Session::new("Kiro ACP support".to_string(), 0, Backend::Kiro);
+        session.kiro_session_id = Some("kiro-acp-1".to_string());
+
+        let mut metadata = SessionMetadata::new(
+            session.id.clone(),
+            "wt-kiro".to_string(),
+            session.name.clone(),
+            session.order,
+        );
+        metadata.update_from_session(&session);
+
+        assert_eq!(metadata.kiro_session_id.as_deref(), Some("kiro-acp-1"));
+        let restored = metadata.to_session();
+        assert_eq!(restored.kiro_session_id.as_deref(), Some("kiro-acp-1"));
+        assert_eq!(restored.backend, Backend::Kiro);
+    }
+
+    #[test]
     fn test_muse_session_id_roundtrip_via_update_from_session() {
         let mut session = Session::new("Muse MSP support".to_string(), 0, Backend::Muse);
         session.muse_session_id = Some("01a14f1f-c834-7492-baab-0dbc3634ef84".to_string());
@@ -3779,6 +3823,7 @@ mod tests {
             grok_session_id: None,
             kimi_session_id: None,
             devin_session_id: None,
+            kiro_session_id: None,
             antigravity_session_id: None,
             muse_session_id: None,
             checkpoint_id: None,
@@ -3828,6 +3873,7 @@ mod tests {
             grok_session_id: None,
             kimi_session_id: None,
             devin_session_id: None,
+            kiro_session_id: None,
             antigravity_session_id: None,
             muse_session_id: None,
             checkpoint_id: None,
@@ -3868,6 +3914,7 @@ mod tests {
             cursor_chat_id: None,
             grok_session_id: None,
             kimi_session_id: None,
+            kiro_session_id: None,
             devin_session_id: None,
             antigravity_session_id: None,
             muse_session_id: None,
@@ -3960,6 +4007,7 @@ mod tests {
             grok_session_id: None,
             kimi_session_id: None,
             devin_session_id: None,
+            kiro_session_id: None,
             antigravity_session_id: None,
             muse_session_id: None,
             checkpoint_id: None,
@@ -4059,6 +4107,7 @@ mod tests {
             grok_session_id: None,
             kimi_session_id: None,
             devin_session_id: None,
+            kiro_session_id: None,
             antigravity_session_id: None,
             muse_session_id: None,
             checkpoint_id: None,
@@ -4090,6 +4139,7 @@ mod tests {
             grok_session_id: None,
             kimi_session_id: None,
             devin_session_id: None,
+            kiro_session_id: None,
             antigravity_session_id: None,
             muse_session_id: None,
             checkpoint_id: None,
@@ -4139,6 +4189,7 @@ mod tests {
             grok_session_id: None,
             kimi_session_id: None,
             devin_session_id: None,
+            kiro_session_id: None,
             antigravity_session_id: None,
             muse_session_id: None,
             checkpoint_id: None,
@@ -4174,6 +4225,7 @@ mod tests {
             grok_session_id: None,
             kimi_session_id: None,
             devin_session_id: None,
+            kiro_session_id: None,
             antigravity_session_id: None,
             muse_session_id: None,
             checkpoint_id: None,

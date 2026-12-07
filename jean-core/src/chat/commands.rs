@@ -351,6 +351,7 @@ pub(crate) fn resolve_default_backend(app: &AppHandle, worktree_id: Option<&str>
         "devin" => Backend::Devin,
         "antigravity" => Backend::Antigravity,
         "muse" => Backend::Muse,
+        "kiro" => Backend::Kiro,
         _ => Backend::Claude,
     };
 
@@ -373,6 +374,7 @@ pub(crate) fn resolve_default_backend(app: &AppHandle, worktree_id: Option<&str>
                         "devin" => Backend::Devin,
                         "antigravity" => Backend::Antigravity,
                         "muse" => Backend::Muse,
+                        "kiro" => Backend::Kiro,
                         "claude" => Backend::Claude,
                         _ => resolved,
                     };
@@ -405,6 +407,9 @@ pub(crate) fn resolve_magic_prompt_backend(
             "devin" => return Backend::Claude,
             "antigravity" => return Backend::Antigravity,
             "muse" => return Backend::Muse,
+            // Kiro ACP is wired for interactive chat. One-shot JSON magic
+            // prompts fall back to Claude until a Kiro extractor is added.
+            "kiro" => return Backend::Claude,
             "codex" => return Backend::Codex,
             "claude" => return Backend::Claude,
             _ => {}
@@ -412,6 +417,7 @@ pub(crate) fn resolve_magic_prompt_backend(
     }
     match resolve_default_backend(app, worktree_id) {
         Backend::Devin => Backend::Claude,
+        Backend::Kiro => Backend::Claude,
         backend => backend,
     }
 }
@@ -431,6 +437,8 @@ fn infer_backend_from_model(model: &str, fallback: Backend) -> Backend {
         Backend::Kimi
     } else if model.starts_with("devin/") {
         Backend::Devin
+    } else if model.starts_with("kiro/") {
+        Backend::Kiro
     } else if model.starts_with("antigravity/") {
         Backend::Antigravity
     } else if crate::is_muse_model(model) {
@@ -524,6 +532,7 @@ pub(crate) fn default_model_for_backend(
         Backend::Devin => &preferences.selected_devin_model,
         Backend::Antigravity => &preferences.selected_antigravity_model,
         Backend::Muse => &preferences.selected_muse_model,
+        Backend::Kiro => &preferences.selected_kiro_model,
         Backend::Claude => &preferences.selected_model,
     };
 
@@ -2893,6 +2902,7 @@ fn persist_salvaged_resume_id(session: &mut Session, backend: &Backend, sid: &st
         Backend::Devin => session.devin_session_id = Some(sid.to_string()),
         Backend::Antigravity => session.antigravity_session_id = Some(sid.to_string()),
         Backend::Muse => session.muse_session_id = Some(sid.to_string()),
+        Backend::Kiro => session.kiro_session_id = Some(sid.to_string()),
     }
 }
 
@@ -3418,6 +3428,9 @@ async fn send_chat_message_inner(
     let devin_session_id = sessions
         .find_session(&session_id)
         .and_then(|s| s.devin_session_id.clone());
+    let kiro_session_id = sessions
+        .find_session(&session_id)
+        .and_then(|s| s.kiro_session_id.clone());
     let antigravity_session_id = sessions
         .find_session(&session_id)
         .and_then(|s| s.antigravity_session_id.clone());
@@ -3573,6 +3586,11 @@ async fn send_chat_message_inner(
         None
     } else {
         devin_session_id
+    };
+    let kiro_session_id = if clear_target_resume && effective_backend == Backend::Kiro {
+        None
+    } else {
+        kiro_session_id
     };
     let antigravity_session_id = if clear_target_resume && effective_backend == Backend::Antigravity
     {
@@ -3765,6 +3783,7 @@ async fn send_chat_message_inner(
             Backend::Devin => {}
             Backend::Antigravity => {}
             Backend::Muse => {}
+            Backend::Kiro => {}
         }
     }
     let allowed_tools_for_cli = if final_allowed_tools.is_empty() {
@@ -3807,6 +3826,7 @@ async fn send_chat_message_inner(
     let thread_grok_session_id = grok_session_id.clone();
     let thread_kimi_session_id = kimi_session_id.clone();
     let thread_devin_session_id = devin_session_id.clone();
+    let thread_kiro_session_id = kiro_session_id.clone();
     let thread_antigravity_session_id = antigravity_session_id.clone();
     let thread_muse_session_id = muse_session_id.clone();
     let thread_commandcode_resume_id = commandcode_resume_id.clone();
@@ -3814,6 +3834,11 @@ async fn send_chat_message_inner(
     let thread_execution_mode = execution_mode.clone();
     let thread_thinking_level = thinking_level.clone();
     let thread_effort_level = effort_level.clone();
+    // Bare agent name (no namespace prefix) feeding Kiro's `mode` selector.
+    let thread_kiro_agent = prefs
+        .as_ref()
+        .and_then(|p| p.selected_kiro_agent.clone())
+        .filter(|a| !a.trim().is_empty());
     let thread_allowed_tools = allowed_tools_for_cli.clone();
     let thread_parallel_prompt = parallel_execution_prompt.clone();
     let thread_ai_language = ai_language.clone();
@@ -5347,6 +5372,63 @@ async fn send_chat_message_inner(
                     Err(error) => Err(error),
                 }
             }
+            Backend::Kiro => {
+                let system_prompt = build_kimi_system_prompt(
+                    &thread_app,
+                    &thread_worktree_id,
+                    thread_ai_language.as_deref(),
+                    thread_parallel_prompt.as_deref(),
+                    thread_include_recap,
+                    true,
+                );
+                let loaded_context = super::context_instructions::build_loaded_context_content(
+                    &thread_app,
+                    &thread_session_id,
+                    &thread_worktree_id,
+                );
+                let system_prompt = Some(
+                    [system_prompt.unwrap_or_default(), loaded_context]
+                        .into_iter()
+                        .filter(|part| !part.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("\n\n"),
+                );
+                let effort = thread_effort_level
+                    .as_ref()
+                    .and_then(|value| value.effort_value());
+                match super::kiro::execute_kiro(super::kiro::KiroExecutionOptions {
+                    app: &thread_app,
+                    jean_session_id: &thread_session_id,
+                    worktree_id: &thread_worktree_id,
+                    working_dir: std::path::Path::new(&thread_working_dir),
+                    existing_kiro_session_id: thread_kiro_session_id.as_deref(),
+                    mcp_config: thread_mcp_config.as_deref(),
+                    output_file: &thread_output_file,
+                    model: thread_model.as_deref(),
+                    execution_mode: thread_execution_mode.as_deref(),
+                    effort_level: effort,
+                    agent: thread_kiro_agent.as_deref(),
+                    message: &thread_message,
+                    system_prompt: system_prompt.as_deref(),
+                    pid_callback: Some(make_pid_callback()),
+                }) {
+                    Ok(response) => Ok((
+                        0,
+                        UnifiedResponse {
+                            content: response.content,
+                            resume_id: response.session_id,
+                            tool_calls: response.tool_calls,
+                            content_blocks: response.content_blocks,
+                            cancelled: response.cancelled,
+                            waiting_for_plan: false,
+                            error_emitted: false,
+                            usage: response.usage,
+                            backend: Backend::Kiro,
+                        },
+                    )),
+                    Err(error) => Err(error),
+                }
+            }
             Backend::Antigravity => {
                 let system_prompt = build_kimi_system_prompt(
                     &thread_app,
@@ -5772,6 +5854,9 @@ async fn send_chat_message_inner(
                         Backend::Muse => {
                             session.muse_session_id = Some(resume_id_for_log.clone());
                         }
+                        Backend::Kiro => {
+                            session.kiro_session_id = Some(resume_id_for_log.clone());
+                        }
                     }
                 }
                 // Remove user message (undo send) - allows frontend to restore to input field
@@ -5926,6 +6011,9 @@ async fn send_chat_message_inner(
                     }
                     Backend::Muse => {
                         session.muse_session_id = Some(resume_id_for_log.clone());
+                    }
+                    Backend::Kiro => {
+                        session.kiro_session_id = Some(resume_id_for_log.clone());
                     }
                 }
             }
@@ -8577,6 +8665,7 @@ pub async fn get_session_debug_info(
     let grok_session_id = session.and_then(|s| s.grok_session_id.clone());
     let kimi_session_id = session.and_then(|s| s.kimi_session_id.clone());
     let devin_session_id = session.and_then(|s| s.devin_session_id.clone());
+    let kiro_session_id = session.and_then(|s| s.kiro_session_id.clone());
 
     // Try to find Claude CLI's JSONL file
     let claude_jsonl_file = claude_session_id.as_ref().and_then(|sid| {
@@ -8667,6 +8756,7 @@ pub async fn get_session_debug_info(
         grok_session_id,
         kimi_session_id,
         devin_session_id,
+        kiro_session_id,
         antigravity_session_id: session.and_then(|s| s.antigravity_session_id.clone()),
         muse_session_id: session.and_then(|s| s.muse_session_id.clone()),
         claude_jsonl_file,
@@ -11607,6 +11697,7 @@ mod tests {
             cursor_chat_id: None,
             grok_session_id: None,
             kimi_session_id: None,
+            kiro_session_id: None,
             devin_session_id: None,
             antigravity_session_id: None,
             muse_session_id: None,

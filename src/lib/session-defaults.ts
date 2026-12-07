@@ -14,6 +14,7 @@ interface BackendModelPreferences {
   selected_devin_model?: string
   selected_antigravity_model?: string
   selected_muse_model?: string
+  selected_kiro_model?: string
 }
 
 export interface ModelOption {
@@ -77,6 +78,9 @@ export function resolveDefaultModelForBackend(
   }
   if (backend === 'muse') {
     return preferences?.selected_muse_model ?? 'muse/default'
+  }
+  if (backend === 'kiro') {
+    return preferences?.selected_kiro_model ?? 'kiro/auto'
   }
   return preferences?.selected_model ?? DEFAULT_MODEL
 }

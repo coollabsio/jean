@@ -3011,7 +3011,9 @@ const ChatWindowContent = memo(function ChatWindowContent({
                                   title={
                                     selectedBackend === 'devin'
                                       ? 'Devin requests permission'
-                                      : undefined
+                                      : selectedBackend === 'kiro'
+                                        ? 'Kiro requests permission'
+                                        : undefined
                                   }
                                   onApprove={() =>
                                     handleCodexCommandApproval(

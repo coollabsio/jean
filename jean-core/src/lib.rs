@@ -61,6 +61,7 @@ pub mod jean_mcp_core;
 pub mod jean_mcp_socket;
 pub mod jean_mcp_stdio;
 mod kimi_cli;
+mod kiro_cli;
 mod muse_cli;
 mod opencode_cli;
 mod opencode_server;
@@ -358,6 +359,10 @@ pub struct AppPreferences {
     pub selected_antigravity_model: String, // Default Antigravity CLI model
     #[serde(default = "default_muse_model")]
     pub selected_muse_model: String, // Default Muse Code model
+    #[serde(default = "default_kiro_model")]
+    pub selected_kiro_model: String, // Default Kiro CLI model
+    #[serde(default)]
+    pub selected_kiro_agent: Option<String>, // Default Kiro agent (rides the `mode` selector); None = no override
     #[serde(default = "default_codex_reasoning_effort")]
     pub default_codex_reasoning_effort: String, // Codex reasoning effort: low, medium, high, xhigh
     #[serde(default = "default_codex_model_verbosity")]
@@ -436,6 +441,8 @@ pub struct AppPreferences {
     pub antigravity_cli_source: String, // Antigravity CLI source: "jean" (managed) or "path" (system PATH)
     #[serde(default = "default_cli_source")]
     pub muse_cli_source: String, // Muse Code CLI source: "jean" (managed) or "path" (system PATH)
+    #[serde(default = "default_cli_source")]
+    pub kiro_cli_source: String, // Kiro CLI source: "jean" (managed) or "path" (system PATH)
     #[serde(default = "default_cli_source")]
     pub gh_cli_source: String, // GitHub CLI source: "jean" (managed) or "path" (system PATH)
     #[serde(default = "default_cli_source")]
@@ -860,6 +867,13 @@ fn default_antigravity_model() -> String {
 
 fn default_muse_model() -> String {
     muse_cli::DEFAULT_MODEL_ID.to_string()
+}
+
+fn default_kiro_model() -> String {
+    // Namespaced `kiro/` so the id round-trips through the backend-model picker
+    // without colliding with other backends' `auto`. The ACP engine strips the
+    // prefix; "auto" lets Kiro's harness route each task to an optimal model.
+    "kiro/auto".to_string()
 }
 
 fn default_grok_cli_source() -> String {
@@ -3501,6 +3515,7 @@ fn selected_model_for_backend(preferences: &AppPreferences, backend: &str) -> St
         "devin" => preferences.selected_devin_model.clone(),
         "antigravity" => preferences.selected_antigravity_model.clone(),
         "muse" => preferences.selected_muse_model.clone(),
+        "kiro" => preferences.selected_kiro_model.clone(),
         _ => preferences.selected_model.clone(),
     }
 }
@@ -3717,6 +3732,8 @@ impl Default for AppPreferences {
             selected_devin_model: default_devin_model(),
             selected_antigravity_model: default_antigravity_model(),
             selected_muse_model: default_muse_model(),
+            selected_kiro_model: default_kiro_model(),
+            selected_kiro_agent: None,
             default_codex_reasoning_effort: default_codex_reasoning_effort(),
             default_codex_model_verbosity: default_codex_model_verbosity(),
             default_grok_reasoning_effort: default_grok_reasoning_effort(),
@@ -3755,6 +3772,7 @@ impl Default for AppPreferences {
             devin_cli_source: default_devin_cli_source(),
             antigravity_cli_source: default_cli_source(),
             muse_cli_source: default_cli_source(),
+            kiro_cli_source: default_cli_source(),
             gh_cli_source: default_cli_source(),
             glab_cli_source: default_cli_source(),
             wsl_mode_chosen: false,

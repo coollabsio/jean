@@ -64,6 +64,11 @@ import {
   useDevinPathDetection,
 } from '@/services/devin-cli'
 import {
+  useKiroCliAuth,
+  useKiroCliSetup,
+  useKiroPathDetection,
+} from '@/services/kiro-cli'
+import {
   useGhCliAuth,
   useGhCliSetup,
   useGhPathDetection,
@@ -88,6 +93,7 @@ export type AIBackend =
   | 'antigravity'
   | 'muse'
   | 'devin'
+  | 'kiro'
 export type CliType = AIBackend | 'gh' | 'glab'
 
 export const AI_BACKENDS: AIBackend[] = [
@@ -102,6 +108,7 @@ export const AI_BACKENDS: AIBackend[] = [
   'antigravity',
   'muse',
   'devin',
+  'kiro',
 ]
 
 export interface CliProgress {
@@ -212,6 +219,7 @@ const SOURCE_KEYS: Record<Exclude<CliType, 'cursor'>, SourceKey> = {
   antigravity: 'antigravity_cli_source',
   muse: 'muse_cli_source',
   devin: 'devin_cli_source',
+  kiro: 'kiro_cli_source',
   gh: 'gh_cli_source',
   glab: 'glab_cli_source',
 }
@@ -366,6 +374,7 @@ export function useCliSetupFlows(): Record<CliType, CliFlow> {
   const antigravitySetup = useAntigravityCliSetup()
   const museSetup = useMuseCliSetup()
   const devinSetup = useDevinCliSetup()
+  const kiroSetup = useKiroCliSetup()
   const ghSetup = useGhCliSetup()
   const glabSetup = useGlabCliSetup()
 
@@ -380,6 +389,7 @@ export function useCliSetupFlows(): Record<CliType, CliFlow> {
   const antigravityPath = useAntigravityPathDetection()
   const musePath = useMusePathDetection()
   const devinPath = useDevinPathDetection()
+  const kiroPath = useKiroPathDetection()
   const ghPath = useGhPathDetection()
   const glabPath = useGlabPathDetection()
 
@@ -404,6 +414,7 @@ export function useCliSetupFlows(): Record<CliType, CliFlow> {
   })
   const museAuth = useMuseCliAuth({ enabled: !!museSetup.status?.installed })
   const devinAuth = useDevinCliAuth({ enabled: !!devinSetup.status?.installed })
+  const kiroAuth = useKiroCliAuth({ enabled: !!kiroSetup.status?.installed })
   const ghAuth = useGhCliAuth({ enabled: !!ghSetup.status?.installed })
   const glabAuth = useGlabCliAuth({ enabled: !!glabSetup.status?.installed })
 
@@ -436,6 +447,7 @@ export function useCliSetupFlows(): Record<CliType, CliFlow> {
     ),
     muse: m('muse', museSetup, museAuth, musePath),
     devin: m('devin', devinSetup, devinAuth, devinPath),
+    kiro: m('kiro', kiroSetup, kiroAuth, kiroPath),
     gh: m('gh', ghSetup, ghAuth, ghPath),
     glab: m('glab', glabSetup, glabAuth, glabPath),
   }

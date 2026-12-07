@@ -120,6 +120,15 @@ export const MUSE_MODEL_OPTIONS: { value: string; label: string }[] = [
   { value: 'muse/muse-spark-1.2', label: 'Muse Spark 1.2' },
 ]
 
+/**
+ * Kiro CLI resolves its model list dynamically via `list_kiro_models`
+ * (see useAvailableKiroModels). This static list is only the fallback used
+ * where a synchronous options array is required (e.g. agent config defaults).
+ */
+export const KIRO_MODEL_OPTIONS: { value: string; label: string }[] = [
+  { value: 'kiro/auto', label: 'Auto (task-routed)' },
+]
+
 export const KIMI_EFFORT_LEVEL_OPTIONS: {
   value: EffortLevel
   label: string
