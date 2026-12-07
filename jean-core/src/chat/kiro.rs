@@ -873,6 +873,11 @@ pub fn execute_kiro(mut options: KiroExecutionOptions<'_>) -> Result<KiroRespons
             .env("JEAN_WORKTREE_ID", options.worktree_id);
         let (key, value) = super::jean_mcp::child_depth_env();
         command.env(key, value);
+        super::extra_args::apply_extra_args(
+            options.app,
+            &super::types::Backend::Kiro,
+            &mut command,
+        )?;
         let mut child = command
             .spawn()
             .map_err(|e| format!("Cannot start Kiro ACP: {e}"))?;

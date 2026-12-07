@@ -135,7 +135,22 @@ fn reserved_flags(backend: &Backend) -> &'static [&'static str] {
             "--session",
             "--continue",
         ],
-        Backend::Kiro => &[],
+        // From `kiro-cli acp --help` (kiro-cli 2.33.0). The trust flags would
+        // bypass Jean's permission prompts. Jean sets the agent, model, and
+        // effort over ACP, so the argv forms would fail the V3 spawn
+        // (`--agent`) or be silently overridden (`--model`, `--effort`).
+        Backend::Kiro => &[
+            "acp",
+            "--agent-engine",
+            "--auth-method",
+            "--authMethod",
+            "-a",
+            "--trust-all-tools",
+            "--trust-tools",
+            "--agent",
+            "--model",
+            "--effort",
+        ],
         Backend::Devin => &[
             "-p",
             "--print",
@@ -182,6 +197,28 @@ fn repeatable_flags(backend: &Backend) -> &'static [&'static str] {
         Backend::Muse => &["-c", "--config"],
         _ => &[],
     }
+}
+
+/// Backends whose CLI parses single-dash clusters (`-av` = `-a -v`) and
+/// whose short flags take no value, so every character after the dash is a
+/// flag. Other backends have short flags with attached values (Codex
+/// `-ckey=value`), where a character scan would drop valid input.
+fn has_boolean_short_clusters(backend: &Backend) -> bool {
+    matches!(backend, Backend::Kiro)
+}
+
+/// True when `name` is a short-flag cluster (`-av`) that contains a reserved
+/// short flag (`-a`).
+fn cluster_has_reserved(name: &str, reserved: &[&str]) -> bool {
+    let Some(cluster) = name.strip_prefix('-') else {
+        return false;
+    };
+    if cluster.starts_with('-') || cluster.chars().count() < 2 {
+        return false;
+    }
+    cluster
+        .chars()
+        .any(|c| reserved.iter().any(|flag| *flag == format!("-{c}")))
 }
 
 fn is_flag(token: &str) -> bool {
@@ -251,8 +288,9 @@ pub fn filter_extra_args(
             continue;
         }
         let name = flag_name(&token);
-        dropping =
-            reserved.contains(&name) || (jean_flags.contains(&name) && !repeatable.contains(&name));
+        dropping = reserved.contains(&name)
+            || (jean_flags.contains(&name) && !repeatable.contains(&name))
+            || (has_boolean_short_clusters(backend) && cluster_has_reserved(name, reserved));
         if dropping {
             log::warn!(
                 "Ignoring extra {} CLI argument '{name}': Jean controls this flag",
@@ -466,6 +504,52 @@ mod tests {
         assert!(build_extra_args(None, &[], &Backend::Cursor)
             .unwrap()
             .is_empty());
+    }
+
+    #[test]
+    fn build_kiro_acp_args_drop_engine_auth_and_trust_overrides() {
+        // Same Jean args as the `execute_kiro` spawn; both `=` and spaced
+        // forms of the Jean-owned flags must go, other flags stay.
+        let jean = strings(&["acp", "--agent-engine=v3", "--auth-method=cli"]);
+        let kept = build_extra_args(
+            Some("--agent-engine v2 --auth-method=client --verbose --model x"),
+            &jean,
+            &Backend::Kiro,
+        )
+        .unwrap();
+        assert_eq!(kept, strings(&["--verbose"]));
+        // Jean sets agent, model, and effort over ACP.
+        let kept = build_extra_args(
+            Some("--agent dev --model=x --effort high --verbose"),
+            &jean,
+            &Backend::Kiro,
+        )
+        .unwrap();
+        assert_eq!(kept, strings(&["--verbose"]));
+        let kept = build_extra_args(
+            Some("--authMethod client -a --trust-all-tools --trust-tools fs_read -v"),
+            &jean,
+            &Backend::Kiro,
+        )
+        .unwrap();
+        assert_eq!(kept, strings(&["-v"]));
+    }
+
+    #[test]
+    fn kiro_drops_short_clusters_that_contain_trust_all_tools() {
+        // clap reads `-av` and `-va` as `-a -v`, which enables
+        // `--trust-all-tools`. A cluster without `-a` stays.
+        let jean = strings(&["acp", "--agent-engine=v3", "--auth-method=cli"]);
+        let kept = build_extra_args(Some("-av -va -vv"), &jean, &Backend::Kiro).unwrap();
+        assert_eq!(kept, strings(&["-vv"]));
+    }
+
+    #[test]
+    fn non_kiro_short_tokens_with_attached_values_are_not_scanned() {
+        // Codex reserves `-o` and `-s`; `-cmodel=x` is `-c` with an attached
+        // value, not a cluster, so it must stay.
+        let kept = filter_extra_args(strings(&["-cmodel=x"]), &[], &Backend::Codex);
+        assert_eq!(kept, strings(&["-cmodel=x"]));
     }
 
     #[test]
