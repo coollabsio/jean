@@ -4,7 +4,7 @@ Users can give extra flags to each backend CLI in **Settings > Backends > <backe
 
 ## Storage
 
-- `AppPreferences.cli_extra_args`: a map from the backend id (`claude`, `codex`, `opencode`, `cursor`, `pi`, `commandcode`, `grok`, `kimi`, `devin`, `antigravity`, `muse`) to one string. snake_case, `#[serde(default)]`.
+- `AppPreferences.cli_extra_args`: a map from the backend id (`claude`, `codex`, `opencode`, `cursor`, `pi`, `commandcode`, `grok`, `kimi`, `devin`, `antigravity`, `muse`, `kiro`) to one string. snake_case, `#[serde(default)]`.
 - TypeScript: `cli_extra_args: Partial<Record<CliBackend, string>>` in `src/types/preferences.ts`.
 - UI: `src/components/preferences/panes/CliExtraArgsSection.tsx`, shown on every CLI backend tab by `BackendsPane.tsx`. It saves through `patch_preferences`, so web access needs no new dispatch arm.
 
@@ -15,6 +15,7 @@ Users can give extra flags to each backend CLI in **Settings > Backends > <backe
 3. **Jean wins**: a user flag is dropped (with its value) when:
    - it is in the backend's reserved list (`reserved_flags`), or
    - Jean already passes the same flag on this spawn, unless the flag is repeatable (`repeatable_flags`, for example Codex and Muse `-c`, Claude `--add-dir`).
+     For Kiro, whose short flags take no value, a single-dash cluster (`-av`) is also dropped when it contains a reserved short flag (`-a`). Other backends are not scanned, because their short flags can carry an attached value (Codex `-ckey=value`).
      A dropped flag is logged as a warning.
 4. **No shell**: the result is passed as separate argv items. Detached spawns (`spawn_detached_process`, `spawn_detached_claude`) already shell-escape each argv item.
 5. **Errors**: an invalid value fails the run with `Invalid extra CLI arguments for <backend> (Settings > Backends): ...`. Jean does not silently run without the flags.
@@ -36,6 +37,7 @@ These are reserved and always dropped, because Jean parses the output, controls 
 | Devin        | `-p/--print`, `--output-format`, `--permission-mode`, `--dangerously-skip-permissions`, `--resume`, `--continue`, `--cloud`                                                                                                                                                                                             |
 | Antigravity  | `-p/--print/--prompt`, `--output-format`, `--mode`, `--sandbox`, `--dangerously-skip-permissions`, `-r/--resume/--conversation`, `--json-schema`                                                                                                                                                                        |
 | Muse         | `--json`, `--permission-profile`, `--output-schema`, `--trust-workspace`, `--disable-request-user-input`, `--disable-sandbox`, `--yolo`                                                                                                                                                                                 |
+| Kiro         | `acp`, `--agent-engine`, `--auth-method`, `--authMethod`, `-a`, `--trust-all-tools`, `--trust-tools`, `--agent`, `--model`, `--effort`                                                                                                                                                                                  |
 
 Flags Jean sets on a spawn, such as `--model`, `--effort`, `--tools` or `--max-turns`, are also dropped on that spawn. Use Jean's model and effort pickers for those.
 
@@ -58,6 +60,7 @@ Add the args at every new spawn site of a backend CLI, after Jean's flags and be
 | Devin        | `chat/devin.rs` (`devin acp`)                                     | none (Devin has no one-shot path)                                                                                                                             |
 | Antigravity  | `chat/antigravity.rs`                                             | `chat/antigravity.rs`                                                                                                                                         |
 | Muse         | `chat/muse.rs` (`muse serve`, host argv `--muse-arg`)             | `chat/muse.rs` (`muse exec`)                                                                                                                                  |
+| Kiro         | `chat/kiro.rs` (`kiro-cli acp`)                                   | none (magic prompts fall back to Claude)                                                                                                                      |
 
 Shared servers (OpenCode server, Codex app-server) read the value when they start. A change applies after the server restarts.
 
