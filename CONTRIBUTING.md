@@ -84,8 +84,8 @@ Jean keeps its data in the `com.jean.desktop` app-data directory. Set `JEAN_DATA
 
 ### Install a local build
 
-- **macOS**: `bun run install:local:go` builds the app and installs it as `/Applications/Jean Go.app`.
-- **Linux server**: `bun run install:local:server:go` builds the server, installs it as `/usr/local/bin/jean-server-go`, and restarts the `jean-go.service` systemd unit.
+- **macOS**: `bun run install:local` builds the app and installs it as `/Applications/Jean.app`. It replaces the installed Jean and uses its data.
+- **Linux server**: `bun run install:local:server` builds the server, replaces `/usr/local/bin/jean-server`, and restarts the `jean-server.service` systemd unit. `bun run install:local:dev` does the same for `/usr/local/bin/jean-server-dev` and `jean-dev.service`.
 
 ## Code Style
 

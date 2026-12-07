@@ -27,5 +27,5 @@ Jean is pure Go (no cgo) plus a Vite frontend. You need Go (the version in `go.m
 
 ## Install a local build
 
-- macOS: `bun run install:local:go` builds the app and installs it as `/Applications/Jean Go.app`.
-- Linux server: `bun run install:local:server:go` installs `/usr/local/bin/jean-server-go` and the `jean-go.service` unit.
+- macOS: `bun run install:local` builds the app and installs it as `/Applications/Jean.app`.
+- Linux server: `bun run install:local:server` replaces `/usr/local/bin/jean-server` and restarts `jean-server.service`.

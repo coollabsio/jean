@@ -194,12 +194,15 @@ warning in **Settings → Codex** when bubblewrap is missing.
 On a Linux host, run:
 
 ```bash
-bun run install:local:server:go
+bun run install:local:server
 ```
 
-The command builds the frontend and the server, installs the binary as
-`/usr/local/bin/jean-server-go`, and restarts the `jean-go.service` systemd
-unit. The browser connection disconnects for a short time while the service
+The command builds the frontend and the server, replaces
+`/usr/local/bin/jean-server`, and restarts the `jean-server.service` systemd
+unit. The unit must exist: create it first with `install-jean-server.sh`.
+`bun run install:local:dev` does the same for a second server,
+`/usr/local/bin/jean-server-dev` and `jean-dev.service`, which keeps the MCP
+server name `jean-dev`. The browser connection disconnects for a short time while the service
 restarts.
 
 ## Options and environment

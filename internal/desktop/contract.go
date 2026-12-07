@@ -204,9 +204,8 @@ func init() {
 		return home, nil
 	})
 
-	// A local build (dev BuildMode, e.g. "Jean Go.app") has its own MCP name
-	// and data dir; a release app in its place would use the release ones
-	// and fight the user's release install, so it never updates itself.
+	// A dev build (dev BuildMode, e.g. `bun run mygo:dev`) never updates
+	// itself: the update would replace the build from source with a release.
 	core.CommandLocal("updater_check", func(ctx context.Context, _ *core.Runtime, _ struct{}) (*UpdateInfo, error) {
 		if jeanmcp.CurrentMode() != jeanmcp.ModeProd {
 			return nil, nil

@@ -17,12 +17,12 @@ log.Printf("Failed to remove worktree after merge: %v", err)
 
 ### Where Go logs go
 
-| How Jean runs                                         | Where the log goes                                      |
-| ----------------------------------------------------- | ------------------------------------------------------- |
-| `bun run mygo:dev`                                    | `Jean.log`, and the terminal with the prefix `app │`    |
-| Installed desktop app                                 | `Jean.log` ("Open log directory" in Settings → General) |
-| `bun run go:server`, `jean --headless`                | stderr only: the terminal                               |
-| `jean-go.service` (`bun run install:local:server:go`) | stderr only: `journalctl -u jean-go.service`            |
+| How Jean runs                                          | Where the log goes                                      |
+| ------------------------------------------------------ | ------------------------------------------------------- |
+| `bun run mygo:dev`                                     | `Jean.log`, and the terminal with the prefix `app │`    |
+| Installed desktop app                                  | `Jean.log` ("Open log directory" in Settings → General) |
+| `bun run go:server`, `jean --headless`                 | stderr only: the terminal                               |
+| `jean-server.service` (`bun run install:local:server`) | stderr only: `journalctl -u jean-server.service`        |
 
 The desktop app (`cmd/jean/main.go`) calls `logging.ToFile(rt.LogDir)` (`internal/logging`). `Runtime.LogDir` (`internal/core/runtime.go`) follows Tauri's `app_log_dir`, with `core.DataDirName` as the identifier, so a side-by-side build keeps its own log:
 

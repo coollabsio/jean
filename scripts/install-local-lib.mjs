@@ -1,10 +1,6 @@
-// Shared by the local Go installers (install-local-go-server.mjs,
-// install-local-go-macos.mjs). Each installer turns its options into a list
-// of steps; runSteps runs them, or prints them with --dry-run.
-//
-// Go installs run next to the Rust installs on the same machine: they keep
-// the dev BuildMode (MCP server name "jean-dev", never the Rust "jean") and
-// their own data dir.
+// Shared by the local installers (install-local-macos.mjs,
+// install-local-server.mjs). Each installer turns its options into a list of
+// steps; runSteps runs them, or prints them with --dry-run.
 
 import { spawn, spawnSync } from 'node:child_process'
 import {
@@ -15,7 +11,6 @@ import {
   readFileSync,
   renameSync,
   rmSync,
-  writeFileSync,
 } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,14 +18,15 @@ import { fileURLToPath } from 'node:url'
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 const GO_MODULE = 'github.com/coollabsio/jean'
-export const GO_INSTALL_DATA_DIR_NAME = 'com.jean.desktop.go'
 const CHILD_FLAG = '--install-child'
 
-export function goInstallLdflags(version) {
-  return [
-    `-X ${GO_MODULE}/internal/app.Version=${version}`,
-    `-X ${GO_MODULE}/internal/core.DataDirName=${GO_INSTALL_DATA_DIR_NAME}`,
-  ].join(' ')
+// installLdflags sets the version. A release install also gets the prod
+// BuildMode: the MCP server name "jean", as release builds. A dev install
+// keeps "jean-dev" and never updates itself.
+export function installLdflags(version, { dev = false } = {}) {
+  const flags = [`-X ${GO_MODULE}/internal/app.Version=${version}`]
+  if (!dev) flags.push(`-X ${GO_MODULE}/internal/jeanmcp.BuildMode=prod`)
+  return flags.join(' ')
 }
 
 export function packageVersion() {
@@ -51,7 +47,6 @@ export function parseArgs(args) {
 // Step kinds:
 //   { kind: 'run', command, args, env? }
 //   { kind: 'install-file', from, to }  atomic rename over `to`, mode 755
-//   { kind: 'write-file', path, content }
 //   { kind: 'quit-app', appPath }       macOS: quit the app if it runs
 export function describeStep(step) {
   switch (step.kind) {
@@ -63,8 +58,6 @@ export function describeStep(step) {
     }
     case 'install-file':
       return `install ${step.from} -> ${step.to} (atomic, 0755)`
-    case 'write-file':
-      return `write ${step.path}:\n${step.content.replace(/^/gm, '    ')}`
     case 'quit-app':
       return `quit ${step.appPath} if running`
   }
@@ -109,22 +102,20 @@ function runStep(step) {
       }
       return
     }
-    case 'write-file':
-      mkdirSync(dirname(step.path), { recursive: true })
-      writeFileSync(step.path, step.content)
-      return
     case 'quit-app':
       quitApp(step.appPath)
       return
   }
 }
 
-// appProcessPattern matches, for pgrep -f, the processes run from the
-// executable of the app bundle at appPath. By path, not by name: "Jean Go"
-// runs the executable "Jean", like the Rust Jean.app. pgrep needs no
-// Automation permission, which System Events needs.
+// appProcessPattern matches, for pgrep -f, the main process of the app
+// bundle at appPath: its executable without arguments. Detached chat hosts
+// and the MCP stdio server run the same executable with arguments, and must
+// survive the install. By path, not by name: other Jean builds also run an
+// executable named "Jean". pgrep needs no Automation permission, which
+// System Events needs.
 export function appProcessPattern(appPath) {
-  return `^${appPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/Contents/MacOS/`
+  return `^${appPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/Contents/MacOS/[^/ ]+$`
 }
 
 function appPids(appPath) {
