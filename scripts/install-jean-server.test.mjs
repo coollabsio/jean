@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
-import { readFileSync, accessSync, constants } from 'node:fs'
+import {
+  readFileSync,
+  accessSync,
+  constants,
+  mkdtempSync,
+  rmSync,
+} from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import test from 'node:test'
+import { tmpdir } from 'node:os'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -44,6 +51,36 @@ test('install-jean-server.sh script covers download, verify, systemd, env file',
   assert.match(source, /atomic_install_binary|mv -f/)
   assert.match(source, /--user-install/)
   assert.match(source, /--uninstall/)
+})
+
+test('generated systemd units preserve agent child processes', () => {
+  const source = readFileSync(script, 'utf8')
+  for (const name of ['write_systemd_unit', 'write_user_systemd_unit']) {
+    const definition = source.match(
+      new RegExp(`${name}\\(\\) \\{[\\s\\S]*?\\n\\}`)
+    )
+    assert.ok(definition, `Missing ${name}`)
+    const dir = mkdtempSync(resolve(tmpdir(), 'jean-unit-'))
+    try {
+      const unit = resolve(dir, 'jean.service')
+      const result = spawnSync(
+        'bash',
+        [
+          '-c',
+          `${definition[0]}\nREPO=test/repo\n${name} "$1" /usr/bin/jean /tmp/jean.env test`,
+          'bash',
+          unit,
+        ],
+        {
+          encoding: 'utf8',
+        }
+      )
+      assert.equal(result.status, 0, result.stderr)
+      assert.match(readFileSync(unit, 'utf8'), /^KillMode=process$/m)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
 })
 
 test('install-jean-server.sh installs only the binary: it embeds the frontend', () => {

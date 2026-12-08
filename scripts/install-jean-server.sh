@@ -278,6 +278,8 @@ Type=simple
 User=${user}
 EnvironmentFile=-${env_file}
 ExecStart=${binary} --headless
+# Preserve agent child processes when the service restarts.
+KillMode=process
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=20
@@ -304,6 +306,8 @@ Wants=network-online.target
 Type=simple
 EnvironmentFile=-${env_file}
 ExecStart=${binary} --headless
+# Preserve agent child processes when the service restarts.
+KillMode=process
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=20
