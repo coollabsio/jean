@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -44,6 +45,7 @@ func newEnv(t *testing.T) *env {
 		e.mu.Lock()
 		e.events = append(e.events, event{name, append(json.RawMessage(nil), payload...)})
 		e.mu.Unlock()
+		activity.Add(1)
 	})
 	t.Cleanup(unsubscribe)
 	must(t, projects.SaveProjectsData(rt, &projects.ProjectsData{
@@ -72,10 +74,27 @@ func must(t *testing.T, err error) {
 	}
 }
 
+// activity counts the events and sends the tests observe. It is the
+// progress signal of eventually.
+var activity atomic.Int64
+
+// stallTimeout is how long eventually waits without any activity.
+const stallTimeout = 5 * time.Second
+
+// eventually waits for cond. It fails when nothing happened for
+// stallTimeout, not after a fixed time: every queue change is a synced
+// metadata write, so the time a drain takes depends on the disk, and a
+// loaded CI disk is slow. A drain that is stuck stops emitting, and that is
+// what the timeout detects.
 func eventually(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	seen := activity.Load()
+	deadline := time.Now().Add(stallTimeout)
 	for !cond() {
+		if now := activity.Load(); now != seen {
+			seen = now
+			deadline = time.Now().Add(stallTimeout)
+		}
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %s", what)
 		}
@@ -179,6 +198,7 @@ func (f *fakeSender) send(_ context.Context, _ *core.Runtime, req backend.SendRe
 	f.requests = append(f.requests, req)
 	result := f.result
 	f.mu.Unlock()
+	activity.Add(1)
 	time.Sleep(time.Millisecond)
 	var err error
 	if result != nil {
@@ -196,7 +216,12 @@ func (f *fakeSender) reset(t *testing.T, result func(req backend.SendRequest) er
 	f.requests, f.active, f.maxSeen, f.result = nil, 0, 0, result
 	f.mu.Unlock()
 	backend.SetSender(f.send)
-	t.Cleanup(func() { backend.SetSender(nil) })
+	// Cleanups run last-in first-out, and this one runs before newEnv's: a
+	// drain that is still running must keep its sender until it ends.
+	t.Cleanup(func() {
+		defer backend.SetSender(nil)
+		waitIdle(t)
+	})
 }
 
 func (f *fakeSender) sent() []backend.SendRequest {
