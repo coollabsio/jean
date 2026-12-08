@@ -94,6 +94,8 @@ Data stays where Jean 1.0 kept it:
 
 Linux AppImages do not get the Go app, because MyGo makes no AppImage. The bridge gives them the last Tauri AppImage (v1.0.21, `tauri_last` in the job), with the signature that the v1.0.21 release already has. Jean 1.0.21 shows a notice with a link to jean.build when a newer release exists, and it never installs the Go app as an AppImage. If v1.0.21 has no AppImage, the job shows a warning, and those apps stay on their version.
 
+The Go app needs macOS 12 or later (Go 1.27 and MyGo). Jean 1.0 supports macOS 10.15 and later. The Tauri updater cannot check the macOS version, so on macOS 10.15 and 11 the bridge installs an app that does not open. This is an accepted cost: these users download Jean 1.0.21 again from the [v1.0.21 release](https://github.com/coollabsio/jean/releases/tag/v1.0.21). The Homebrew cask for 1.1 and later requires `:monterey`.
+
 After the bridge, deb and rpm users update by hand (see [Apps that cannot update themselves](#apps-that-cannot-update-themselves)). The Tauri rpm update fails on systems that accept only signed packages (Fedora 45 sets `_pkgverify_level` to `all`); Jean 1.0 rpm updates fail there too.
 
 Keep the bridge job until most users have moved, then remove it, `scripts/tauri-bridge-latest-json.mjs`, and the Tauri secrets. Keep `scripts/windows/installer.nsh` longer: users who install the Go app by hand over Jean 1.0 also need it.
