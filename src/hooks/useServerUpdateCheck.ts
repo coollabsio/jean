@@ -107,7 +107,10 @@ export function useServerUpdateCheck() {
         !useUIStore.getState().pendingUpdateVersion &&
         useUIStore.getState().updateModalVersion !== version
       ) {
-        useUIStore.getState().setUpdateModalVersion(version, status.notes)
+        // canUpdate is false when the host cannot update itself (deb/rpm).
+        useUIStore
+          .getState()
+          .setUpdateModalVersion(version, status.notes, !status.canUpdate)
       }
       return
     }

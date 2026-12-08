@@ -67,3 +67,8 @@ export async function fetchGitHubReleaseNotes(
   const release = (await response.json()) as { body?: unknown }
   return normalizeReleaseNotes(release.body)
 }
+
+/** Release page of a Jean version: where users of a deb/rpm install download it. */
+export function releasePageUrl(version: string): string {
+  return `https://github.com/coollabsio/jean/releases/tag/v${version}`
+}

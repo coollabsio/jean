@@ -7,6 +7,8 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
+
+	"github.com/coollabsio/jean/internal/serverupdate"
 )
 
 // shell is the part of MyGo the desktop commands use. Every MyGo call needs a
@@ -32,11 +34,14 @@ type shell interface {
 	InstallUpdate(ctx context.Context, progress func(downloaded, total int64)) error
 }
 
-// UpdateInfo is the result of updater_check.
+// UpdateInfo is the result of updater_check. Manual: the app cannot update
+// itself (a deb or rpm install, or an app folder the user cannot write), so
+// the page sends the user to the download page instead of installing.
 type UpdateInfo struct {
 	Version string `json:"version"`
 	Notes   string `json:"notes"`
 	Date    string `json:"date"`
+	Manual  bool   `json:"manual"`
 }
 
 var native shell = &mygoShell{}
@@ -98,9 +103,17 @@ var errNotificationsDenied = errors.New("Notifications are turned off for Jean. 
 func (s *mygoShell) CheckUpdate(ctx context.Context) (*UpdateInfo, error) {
 	up, err := mygo.Updater.Check(ctx)
 	if errors.Is(err, mygo.ErrUpdatesDisabled) {
-		// Development builds and package-manager installs never update
-		// themselves: report "up to date".
-		up, err = nil, nil
+		// Package-manager installs and app folders the user cannot write
+		// never update themselves: tell the user about a newer release.
+		// (Development builds never get here: updater_check stops them.)
+		s.mu.Lock()
+		s.pending = nil
+		s.mu.Unlock()
+		manual, err := serverupdate.NewerRelease(ctx, mygo.App.Version())
+		if err != nil || manual == nil {
+			return nil, err
+		}
+		return &UpdateInfo{Version: manual.Version, Notes: manual.Notes, Manual: true}, nil
 	}
 	if err != nil {
 		return nil, err

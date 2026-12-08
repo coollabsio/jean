@@ -46,16 +46,20 @@ Manual checks:
 
 MyGo reads the update settings from the `updates` section of `mygo.json`: the public key and where releases are published (`github` or `url`). `mygo build` signs the update archives with the private key in `MYGO_UPDATER_PRIVATE_KEY`, and writes one manifest per platform (`update-<os>-<arch>.json`).
 
-`mygo.json` has no `updates` section now. Until it has one, every build reports that no update is available.
+Jean's `mygo.json` has `updates.publicKey` and `updates.github: coollabsio/jean`. Apps read `update-<os>-<arch>.json` (for example `update-darwin-universal.json`) from the latest GitHub release. The private key is the GitHub organization secret `MYGO_UPDATER_PRIVATE_KEY`. `.github/workflows/release.yml` gives it to `mygo build`, fails when it is missing, and uploads the manifests after the archives and deltas. If the private key is lost, installed apps can never update again: keep a backup offline.
 
 See `updates.md` in the MyGo docs (`$(go env GOMODCACHE)/github.com/egoist/mygo@v0.11.1/docs/`) for key generation (`mygo keygen`), publishing, delta updates, and where an app can update itself. See [releases.md](./releases.md) for the release process.
+
+## Apps that cannot update themselves
+
+MyGo turns updates off when the app cannot write where it is installed: deb and rpm installs in `/opt/jean`, or a Mac app in `/Applications` for a user who is not an administrator. Then `updater_check` asks `serverupdate.NewerRelease`, which reads `server-latest.json` of the latest release, and returns the newer version with `manual: true`. The update modal then says that Jean cannot update this install, and its button opens the release page (`releasePageUrl` in `src/lib/app-update.ts`). Web access clients of such a host get `canUpdate: false` from `check_server_update`, and `apply_server_update` refuses.
 
 ## Web access and headless hosts
 
 `internal/serverupdate` registers `check_server_update` and `apply_server_update` for web access clients. `src/hooks/useServerUpdateCheck.ts` calls them.
 
 - **Headless server** (`jean --headless`, `jean-server`): reads `server-latest.json` from the latest GitHub release, downloads the archive for its platform, checks the SHA-256, replaces the binary, and restarts through systemd or re-exec. It does not update in a container.
-- **Desktop host:** reads the desktop `latest.json` from the latest GitHub release. `apply_server_update` emits `host:install-desktop-update`, and the native shell runs its own updater (`runNativeDesktopUpdateInstall` in `src/App.tsx`).
+- **Desktop host:** asks the MyGo updater (`serverupdate.CheckDesktopUpdate`, set by `internal/desktop`), so web clients see the same update as the native shell. `apply_server_update` emits `host:install-desktop-update`, and the native shell runs its own updater (`runNativeDesktopUpdateInstall` in `src/App.tsx`).
 
 ## Background CLI upgrades
 
@@ -65,6 +69,30 @@ Login commands stay modal because they can require user input. Only terminal act
 
 ## Troubleshooting
 
-- **No update found:** make sure `mygo.json` has an `updates` section, that the build was signed (`MYGO_UPDATER_PRIVATE_KEY` was set), and that the release is published (not a draft).
+- **No update found:** make sure the release has `update-<os>-<arch>.json` files (the build had `MYGO_UPDATER_PRIVATE_KEY`), that the release is published (not a draft, not a prerelease), and that the release is the latest one.
 - **`updater_check` always returns `null` in development:** expected. Development builds cannot update.
 - **Install fails:** the app must be able to write where it is installed. Package-manager installs (for example the Debian package) are updated by the package manager.
+
+## Jean 1.0 (Tauri) bridge
+
+Jean 1.0 apps use the Tauri updater: they read `latest.json` from the latest GitHub release and accept only files signed with the Tauri key (secrets `TAURI_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`). The `tauri-bridge` job in `.github/workflows/release.yml` runs after the desktop uploads. It signs the Go app's files with the Tauri key, and `scripts/tauri-bridge-latest-json.mjs` writes `latest.json` that points to them. After the update, the app uses only the MyGo manifests.
+
+| Platform                      | `latest.json` key                             | File                                                       | What the Tauri updater does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------------- | --------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS                         | `darwin-{aarch64,x86_64}[-app]`               | `jean-<version>-darwin-universal.tar.gz`                   | Unpacks it, replaces the installed `Jean.app`, and starts the executable that `Info.plist` names.                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Windows (NSIS or MSI install) | `windows-x86_64-{nsis,msi}`, `windows-x86_64` | `jean-setup-<version>-amd64.exe`                           | Runs it as an installer (Tauri picks the method from the file, not the install type) and quits. The MyGo installer installs to `%LOCALAPPDATA%\Programs\Jean`, then `scripts/windows/installer.nsh` removes Jean 1.0: the NSIS install (`%LOCALAPPDATA%\Jean`) with its uninstaller in silent mode, the MSI install (Program Files, found by name `Jean` and publisher `Andras Bacsai`) with `msiexec /x`, which asks for administrator rights. If the user says no, the installer tells them to remove it in Settings. |
+| Linux deb / rpm               | `linux-{x86_64,aarch64}-{deb,rpm}`            | `jean_<version>_<arch>.deb`, `jean-<version>-1.<arch>.rpm` | Installs it with `pkexec dpkg -i` / `pkexec rpm -U`. Both packages are named `jean`, so the package manager replaces Jean 1.0. `linux.command: "jean"` keeps `/usr/bin/jean`, which Tauri restarts.                                                                                                                                                                                                                                                                                                                     |
+
+Data stays where Jean 1.0 kept it:
+
+- App data: the same `com.jean.desktop` folders.
+- localStorage: the page keeps the Jean 1.0 origin (`internal/desktop/window/origin.go`). On Windows, `ApplyWindowsWebView2Env` sets `WEBVIEW2_USER_DATA_FOLDER` to `%LOCALAPPDATA%\com.jean.desktop`, where Tauri kept WebView2 data. MyGo's default would be `%LOCALAPPDATA%\Jean\WebView2`.
+- The Jean 1.0 NSIS uninstaller deletes user data only when the user ticks a box on its confirm page. The silent run (`/S`) shows no pages, so it keeps the data. The Jean 1.0 MSI has no step that deletes data.
+
+Not bridged (their Jean 1.0 apps find no entry, fail the check silently, and stay on 1.0):
+
+- **Linux AppImages:** MyGo makes no AppImage.
+
+After the bridge, deb and rpm users update by hand (see [Apps that cannot update themselves](#apps-that-cannot-update-themselves)). The Tauri rpm update fails on systems that accept only signed packages (Fedora 45 sets `_pkgverify_level` to `all`); Jean 1.0 rpm updates fail there too.
+
+Keep the bridge job until most users have moved, then remove it, `scripts/tauri-bridge-latest-json.mjs`, and the Tauri secrets. Keep `scripts/windows/installer.nsh` longer: users who install the Go app by hand over Jean 1.0 also need it.

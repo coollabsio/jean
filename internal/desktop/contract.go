@@ -15,6 +15,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/jeanmcp"
+	"github.com/coollabsio/jean/internal/serverupdate"
 )
 
 // The desktop command contract (docs/developer/architecture-guide.md, Go
@@ -212,6 +213,15 @@ func init() {
 		}
 		return native.CheckUpdate(ctx)
 	})
+
+	// Web Access clients see the same update as the native shell.
+	serverupdate.CheckDesktopUpdate = func(ctx context.Context) (*serverupdate.DesktopUpdate, error) {
+		info, err := native.CheckUpdate(ctx)
+		if err != nil || info == nil {
+			return nil, err
+		}
+		return &serverupdate.DesktopUpdate{Version: info.Version, Notes: info.Notes, Manual: info.Manual}, nil
+	}
 
 	core.CommandLocal("updater_install", func(ctx context.Context, rt *core.Runtime, _ struct{}) (any, error) {
 		if jeanmcp.CurrentMode() != jeanmcp.ModeProd {

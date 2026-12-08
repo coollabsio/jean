@@ -309,7 +309,7 @@ func TestUpdaterCheckAndInstallEmitsProgress(t *testing.T) {
 		t.Errorf("up to date = %s", got)
 	}
 	fake.update = &UpdateInfo{Version: "2.0.0", Notes: "new", Date: "2026-12-01T00:00:00Z"}
-	if got := mustInvoke(t, rt, "updater_check", nil); got != `{"version":"2.0.0","notes":"new","date":"2026-12-01T00:00:00Z"}` {
+	if got := mustInvoke(t, rt, "updater_check", nil); got != `{"version":"2.0.0","notes":"new","date":"2026-12-01T00:00:00Z","manual":false}` {
 		t.Errorf("check = %s", got)
 	}
 	var events []string

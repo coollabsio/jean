@@ -26,7 +26,7 @@ import {
 } from '@/lib/environment'
 import { useNativeWindowCloseGuard } from '@/hooks/useNativeWindowCloseGuard'
 import { QuitConfirmationDialog } from '@/components/layout/QuitConfirmationDialog'
-import { setServerPlatform } from '@/lib/platform'
+import { openExternal, setServerPlatform } from '@/lib/platform'
 import { nativeInvoke, nativeListen } from '@/lib/native-bridge'
 import { projectsQueryKeys } from '@/services/projects'
 import { chatQueryKeys } from '@/services/chat'
@@ -73,6 +73,7 @@ import { useUIStore } from './store/ui-store'
 import {
   resolveInstallPendingAction,
   normalizeReleaseNotes,
+  releasePageUrl,
   shouldOfferUpdateCheck,
 } from './lib/app-update'
 import type { AppPreferences } from './types/preferences'
@@ -128,6 +129,8 @@ interface AppUpdate {
   version: string
   notes: string
   date: string
+  /** The app cannot update itself (deb/rpm install): open the download page. */
+  manual: boolean
 }
 
 /** Payload of the `updater:progress` event while `updater_install` runs. */
@@ -256,12 +259,21 @@ function App() {
   }, [])
 
   const relaunchApp = useCallback(async () => {
-    await relaunchAfterUIStateSave(() => nativeInvoke<undefined>('app_relaunch'))
+    await relaunchAfterUIStateSave(() =>
+      nativeInvoke<undefined>('app_relaunch')
+    )
   }, [])
 
   const installAppUpdate = useCallback(
     async (update: AppUpdate) => {
       const ui = useUIStore.getState()
+
+      if (update.manual) {
+        ui.setUpdateModalVersion(null)
+        ui.setPendingUpdateVersion(update.version)
+        await openExternal(releasePageUrl(update.version))
+        return
+      }
 
       // Already installed this session — only relaunch is needed (#507).
       if (ui.updateReadyVersion) {
@@ -1337,7 +1349,8 @@ function App() {
             .getState()
             .setUpdateModalVersion(
               update.version,
-              normalizeReleaseNotes(update.notes)
+              normalizeReleaseNotes(update.notes),
+              update.manual
             )
         }
       } catch (checkError) {

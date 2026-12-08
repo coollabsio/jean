@@ -15,5 +15,15 @@
       "LSApplicationCategoryType": "public.app-category.developer-tools"
     }
   },
-  "linux": { "categories": ["Development"] }
+  "linux": {
+    "categories": ["Development"],
+    "command": "jean"
+  },
+  "updates": {
+    "publicKey": "ijDXICKLnpecBQhuIXO0jBzO67Yz/QmVbdczT6ed7os=",
+    "github": "coollabsio/jean"
+  },
+  "windows": {
+    "installerInclude": "scripts/windows/installer.nsh"
+  }
 }

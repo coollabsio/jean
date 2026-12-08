@@ -49,6 +49,7 @@ interface AppUpdate {
   version: string
   notes: string | null
   date: string | null
+  manual: boolean
 }
 
 const PLAN_DIALOG_APPROVAL_ACTIONS = new Set<KeybindingAction>([
@@ -1320,7 +1321,8 @@ export function useMainWindowEventListeners() {
                 .getState()
                 .setUpdateModalVersion(
                   update.version,
-                  normalizeReleaseNotes(update.notes)
+                  normalizeReleaseNotes(update.notes),
+                  update.manual
                 )
             } else {
               commandContextRef.current.showToast(

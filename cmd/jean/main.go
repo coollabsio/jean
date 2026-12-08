@@ -76,6 +76,7 @@ func main() {
 		return
 	}
 	window.ApplyLinuxWebKitEnv()
+	window.ApplyWindowsWebView2Env()
 	app.Init()
 	rt, err := core.RuntimeFromEnvironment()
 	if err != nil {

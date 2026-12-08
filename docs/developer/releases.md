@@ -49,7 +49,7 @@ Scripts:
 1. Runs `buildCommand` (`bun run build`), which builds the frontend into `dist/`.
 2. Compiles `cmd/jean`. The root package `jean` (`webdist.go`) embeds `dist/`, and `internal/desktop` serves it in the window (`mygo.SetFrontend`) and through Web Access. `mygo.json` has no `frontendDist`, so MyGo does not embed a second copy. The build is pure Go (no cgo), so one machine can compile for all platforms.
 3. Packages the app in `build/<os>-<arch>/`.
-4. Signs what it can. With updates configured, it also writes signed update archives and per-platform manifests.
+4. Signs what it can. With `MYGO_UPDATER_PRIVATE_KEY` set (the release workflow sets it from the organization secret), it also writes signed update archives, deltas, and per-platform manifests (`update-<os>-<arch>.json`). See [auto-updates.md](./auto-updates.md).
 
 | Platform | Output in `build/<os>-<arch>/`                                                                                 |
 | -------- | -------------------------------------------------------------------------------------------------------------- |

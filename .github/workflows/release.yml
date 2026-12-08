@@ -129,11 +129,20 @@ jobs:
             fs.writeFileSync("mygo.json", JSON.stringify(config, null, 2) + "\n")
           '
 
+      # The key signs the update archives and manifests; installed apps
+      # accept only updates signed with it. GH_TOKEN lets mygo read earlier
+      # releases' manifests for delta updates.
       - name: Build
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PLATFORM: ${{ matrix.platform }}
         run: |
+          if [ -z "$MYGO_UPDATER_PRIVATE_KEY" ]; then
+            echo "MYGO_UPDATER_PRIVATE_KEY is not set: the release would have no update manifests"
+            exit 1
+          fi
           if [ "$RUNNER_OS" = "macOS" ]; then
             go tool mygo build -platform "$PLATFORM" -sign "$APPLE_SIGNING_IDENTITY"
           else
@@ -141,13 +150,16 @@ jobs:
           fi
 
       # PKGBUILD has the same name for every architecture, so it stays out.
+      # Manifests go last, so installed apps never see a manifest whose
+      # archive is not uploaded yet.
       - name: Upload to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
         run: |
           shopt -s nullglob
-          files=(build/*/*.dmg build/*/*.deb build/*/*.rpm build/*/*.tar.gz build/*/*-setup-*.exe)
+          files=(build/*/*.dmg build/*/*.deb build/*/*.rpm build/*/*.tar.gz build/*/*.delta build/*/*-setup-*.exe)
+          manifests=(build/*/update-*.json)
           if [ "$RUNNER_OS" = "Linux" ]; then
             files+=(build/linux-amd64/install.sh)
           fi
@@ -155,8 +167,86 @@ jobs:
             echo "No release files under build/"
             exit 1
           fi
+          if [ ${#manifests[@]} -eq 0 ]; then
+            echo "No update manifests under build/"
+            exit 1
+          fi
           printf 'Uploading %s\n' "${files[@]}"
           gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
+          printf 'Uploading %s\n' "${manifests[@]}"
+          gh release upload "$RELEASE_TAG" "${manifests[@]}" --clobber
+
+  # Jean 1.0 (Tauri) apps read latest.json and accept only files signed
+  # with the Tauri key. Sign the Go app's files with it, so those apps
+  # update to the Go app. Runs after the uploads, so latest.json never names
+  # a file that is not there yet. Not bridged (no entry, they stay on 1.0):
+  # Linux AppImages.
+  tauri-bridge:
+    name: Jean 1.0 (Tauri) bridge
+    needs: [prepare-release, publish-desktop]
+    if: ${{ !cancelled() && needs.prepare-release.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Sign and upload latest.json
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
+          VERSION: ${{ needs.prepare-release.outputs.version }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "TAURI_PRIVATE_KEY is not set: Jean 1.0 apps would not update to this release"
+            exit 1
+          fi
+          base="https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG"
+          mkdir -p bridge
+          args=()
+          # Tauri platform keys and the file each gets:
+          # - macOS: the update archive holds Jean.app, which Tauri swaps in.
+          # - Windows: Tauri runs any .exe as an installer, for NSIS and MSI
+          #   installs alike. The installer removes Jean 1.0
+          #   (scripts/windows/installer.nsh; the MSI needs UAC). Jean 1.0
+          #   was x64 only. windows-x86_64 is the key without a bundle type.
+          # - deb/rpm: Tauri installs the package with pkexec. Both are named
+          #   "jean", so the package manager replaces Jean 1.0.
+          # A platform whose build failed is left out; its Jean 1.0 apps
+          # stay where they are until a release has it.
+          bridge=(
+            "darwin-aarch64,darwin-x86_64,darwin-aarch64-app,darwin-x86_64-app jean-$VERSION-darwin-universal.tar.gz"
+            "windows-x86_64-nsis,windows-x86_64-msi,windows-x86_64 jean-setup-$VERSION-amd64.exe"
+            "linux-x86_64-deb jean_${VERSION}_amd64.deb"
+            "linux-aarch64-deb jean_${VERSION}_arm64.deb"
+            "linux-x86_64-rpm jean-$VERSION-1.x86_64.rpm"
+            "linux-aarch64-rpm jean-$VERSION-1.aarch64.rpm"
+          )
+          for entry in "${bridge[@]}"; do
+            keys="${entry%% *}"
+            file="${entry#* }"
+            if gh release download "$RELEASE_TAG" -p "$file" -D bridge --clobber; then
+              bunx @tauri-apps/cli@2.13.0 signer sign "bridge/$file"
+              args+=("$keys" "$base/$file" "bridge/$file.sig")
+            else
+              echo "::warning::$file is not in the release: Jean 1.0 apps for $keys are not bridged"
+            fi
+          done
+          if [ ${#args[@]} -eq 0 ]; then
+            echo "No files to bridge"
+            exit 1
+          fi
+          gh release view "$RELEASE_TAG" --json body -q .body > bridge/notes.md
+          node scripts/tauri-bridge-latest-json.mjs "$VERSION" bridge/notes.md "${args[@]}" > bridge/latest.json
+          cat bridge/latest.json
+          gh release upload "$RELEASE_TAG" bridge/latest.json --clobber
 
   update-homebrew-tap:
     name: Update Homebrew Tap

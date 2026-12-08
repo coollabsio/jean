@@ -132,12 +132,11 @@ func TestPlatformKeyShape(t *testing.T) {
 	}
 }
 
-// fakeRelease serves server-latest.json, latest.json and the tarball, and
-// points the package at it for the test.
+// fakeRelease serves server-latest.json and the tarball, and points the
+// package at it for the test.
 type fakeRelease struct {
-	serverManifest  string
-	desktopManifest string
-	archive         []byte
+	serverManifest string
+	archive        []byte
 }
 
 func (f *fakeRelease) start(t *testing.T) {
@@ -150,8 +149,6 @@ func (f *fakeRelease) start(t *testing.T) {
 		switch r.URL.Path {
 		case "/server-latest.json":
 			_, _ = w.Write([]byte(strings.ReplaceAll(f.serverManifest, "{{base}}", "http://"+r.Host)))
-		case "/latest.json":
-			_, _ = w.Write([]byte(f.desktopManifest))
 		case "/jean-server.tar.gz":
 			_, _ = w.Write(f.archive)
 		default:
@@ -160,7 +157,6 @@ func (f *fakeRelease) start(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	setVar(t, &manifestURL, srv.URL+"/server-latest.json")
-	setVar(t, &desktopManifestURL, srv.URL+"/latest.json")
 }
 
 func setVar[T any](t *testing.T, p *T, v T) {
@@ -204,7 +200,8 @@ func dispatchJSON(t *testing.T, rt *core.Runtime, cmd string) (string, error) {
 func TestDesktopHostCheckAndApply(t *testing.T) {
 	t.Setenv("JEAN_HEADLESS", "")
 	setAppVersion(t, "0.1.0")
-	(&fakeRelease{desktopManifest: `{"version":"v0.1.70","notes":" ","pub_date":"2026-07-20T10:49:34.137Z","platforms":{"darwin-aarch64":{"signature":"sig","url":"u"}}}`}).start(t)
+	update := &DesktopUpdate{Version: "v0.1.70", Notes: " "}
+	setVar(t, &CheckDesktopUpdate, func(context.Context) (*DesktopUpdate, error) { return update, nil })
 	rt, events := recordEvents(t)
 
 	got, err := dispatchJSON(t, rt, "check_server_update")
@@ -222,7 +219,13 @@ func TestDesktopHostCheckAndApply(t *testing.T) {
 		t.Fatalf("events = %v", ev)
 	}
 
+	// The MyGo updater reports no update once Jean is current.
 	setAppVersion(t, "0.1.70")
+	update = nil
+	got, err = dispatchJSON(t, rt, "check_server_update")
+	if err != nil || got != `{"updateAvailable":false,"currentVersion":"0.1.70","latestVersion":"0.1.70","notes":null,"canUpdate":false,"reason":null,"channel":"desktop"}` {
+		t.Fatalf("check when current = %s, %v", got, err)
+	}
 	got, err = dispatchJSON(t, rt, "apply_server_update")
 	if err != nil || got != `{"success":true,"version":"0.1.70","message":"Already running the latest version","restartScheduled":false}` {
 		t.Fatalf("apply when current = %s, %v", got, err)
@@ -364,9 +367,8 @@ func TestDevBuildsRefuseToUpdate(t *testing.T) {
 	sum := sha256.Sum256(archive)
 	platforms := `"linux-amd64":{"url":"{{base}}/jean-server.tar.gz","sha256":"` + hex.EncodeToString(sum[:]) + `"},"linux-arm64":{"url":"{{base}}/jean-server.tar.gz","sha256":"` + hex.EncodeToString(sum[:]) + `"}`
 	(&fakeRelease{
-		serverManifest:  `{"version":"9.0.0","platforms":{` + platforms + `}}`,
-		desktopManifest: `{"version":"9.0.0"}`,
-		archive:         archive,
+		serverManifest: `{"version":"9.0.0","platforms":{` + platforms + `}}`,
+		archive:        archive,
 	}).start(t)
 	rt, events := recordEvents(t)
 
@@ -390,5 +392,48 @@ func TestDevBuildsRefuseToUpdate(t *testing.T) {
 	}
 	if ev := events(); len(ev) != 0 {
 		t.Fatalf("events = %v", ev)
+	}
+}
+
+// A host that cannot update itself (deb/rpm install) reports the update but
+// refuses to apply it: the user downloads it on the host.
+func TestDesktopHostManualUpdate(t *testing.T) {
+	t.Setenv("JEAN_HEADLESS", "")
+	setAppVersion(t, "0.1.0")
+	setVar(t, &CheckDesktopUpdate, func(context.Context) (*DesktopUpdate, error) {
+		return &DesktopUpdate{Version: "0.2.0", Manual: true}, nil
+	})
+	rt, events := recordEvents(t)
+
+	got, err := dispatchJSON(t, rt, "check_server_update")
+	want := `{"updateAvailable":true,"currentVersion":"0.1.0","latestVersion":"0.2.0","notes":null,"canUpdate":false,"reason":"The host Jean desktop app cannot update itself. Download the new version on the host.","channel":"desktop"}`
+	if err != nil || got != want {
+		t.Fatalf("check = %s, %v", got, err)
+	}
+	if _, err := dispatchJSON(t, rt, "apply_server_update"); err == nil || err.Error() != "The host Jean desktop app cannot update itself. Download the new version on the host." {
+		t.Fatalf("apply: %v", err)
+	}
+	if ev := events(); len(ev) != 0 {
+		t.Fatalf("events = %v", ev)
+	}
+}
+
+func TestNewerRelease(t *testing.T) {
+	(&fakeRelease{serverManifest: `{"version":"v1.2.0","notes":"new","platforms":{}}`}).start(t)
+	for _, tc := range []struct {
+		current string
+		want    *DesktopUpdate
+	}{
+		{"1.1.0", &DesktopUpdate{Version: "1.2.0", Notes: "new", Manual: true}},
+		{"1.2.0", nil},
+		{"1.3.0", nil},
+	} {
+		got, err := NewerRelease(context.Background(), tc.current)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.current, err)
+		}
+		if (got == nil) != (tc.want == nil) || (got != nil && *got != *tc.want) {
+			t.Errorf("%s: got %+v, want %+v", tc.current, got, tc.want)
+		}
 	}
 }

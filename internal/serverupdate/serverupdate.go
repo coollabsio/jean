@@ -28,11 +28,41 @@ import (
 
 const userAgent = "jean-server-updater"
 
-// Release manifest URLs. Variables only so tests can point them at a local server.
-var (
-	manifestURL        = "https://github.com/coollabsio/jean/releases/latest/download/server-latest.json"
-	desktopManifestURL = "https://github.com/coollabsio/jean/releases/latest/download/latest.json"
-)
+// manifestURL is a variable only so tests can point it at a local server.
+var manifestURL = "https://github.com/coollabsio/jean/releases/latest/download/server-latest.json"
+
+// DesktopUpdate is a newer desktop release. Manual: the app cannot update
+// itself (a deb or rpm install, or an app folder the user cannot write), so
+// the user downloads and installs it.
+type DesktopUpdate struct {
+	Version string
+	Notes   string
+	Manual  bool
+}
+
+// CheckDesktopUpdate asks the desktop app's own updater (MyGo) for a newer
+// release, or returns nil when Jean is up to date. internal/desktop sets it;
+// it stays nil on headless hosts, which never call it.
+var CheckDesktopUpdate func(ctx context.Context) (*DesktopUpdate, error)
+
+// NewerRelease returns the latest release when it is newer than current,
+// or nil. It reads server-latest.json, which every release publishes from
+// the same tag as the desktop app.
+func NewerRelease(ctx context.Context, current string) (*DesktopUpdate, error) {
+	manifest, err := fetchManifest(ctx)
+	if err != nil {
+		return nil, err
+	}
+	latest := normalizeVersion(manifest.Version)
+	if !isNewerVersion(latest, current) {
+		return nil, nil
+	}
+	update := &DesktopUpdate{Version: latest, Manual: true}
+	if manifest.Notes != nil {
+		update.Notes = *manifest.Notes
+	}
+	return update, nil
+}
 
 // Process hooks, replaced in tests so they never touch the test binary or exit.
 var (
@@ -111,8 +141,8 @@ func init() {
 }
 
 // CheckServerUpdate looks for a newer host release without installing it.
-// Headless hosts read server-latest.json; desktop hosts read the desktop
-// latest.json so web clients show the same badge as the native shell.
+// Headless hosts read server-latest.json; desktop hosts ask the MyGo updater,
+// so web clients show the same badge as the native shell.
 func CheckServerUpdate(ctx context.Context) (ServerUpdateStatus, error) {
 	if reason := devBuildRefusal(); reason != "" {
 		channel := ChannelDesktop
@@ -163,24 +193,29 @@ func checkHeadlessServerUpdate(ctx context.Context) (ServerUpdateStatus, error) 
 
 func checkDesktopHostUpdate(ctx context.Context) (ServerUpdateStatus, error) {
 	current := appcmds.AppVersion()
-	var manifest struct {
-		Version *string `json:"version"`
-		Notes   *string `json:"notes"`
+	if CheckDesktopUpdate == nil {
+		return ServerUpdateStatus{}, errors.New("This Jean has no desktop updater")
 	}
-	if err := fetchJSON(ctx, desktopManifestURL, "desktop update manifest", &manifest); err != nil {
-		return ServerUpdateStatus{}, err
+	update, err := CheckDesktopUpdate(ctx)
+	if err != nil {
+		return ServerUpdateStatus{}, fmt.Errorf("Failed to check for desktop updates: %w", err)
 	}
-	if manifest.Version == nil {
-		return ServerUpdateStatus{}, errors.New("Invalid desktop update manifest: missing field `version`")
+	latest := current
+	var notes *string
+	if update != nil {
+		latest = normalizeVersion(update.Version)
+		if strings.TrimSpace(update.Notes) != "" {
+			notes = &update.Notes
+		}
 	}
-	latest := normalizeVersion(*manifest.Version)
 	available := isNewerVersion(latest, current)
-	notes := manifest.Notes
-	if notes != nil && strings.TrimSpace(*notes) == "" {
-		notes = nil
-	}
+	canUpdate := available
 	var reason *string
-	if available {
+	switch {
+	case available && update.Manual:
+		canUpdate = false
+		reason = core.Ptr("The host Jean desktop app cannot update itself. Download the new version on the host.")
+	case available:
 		reason = core.Ptr("Install runs on the host Jean desktop app (native updater)")
 	}
 	return ServerUpdateStatus{
@@ -189,7 +224,7 @@ func checkDesktopHostUpdate(ctx context.Context) (ServerUpdateStatus, error) {
 		LatestVersion:   &latest,
 		Notes:           notes,
 		// The native shell installs it via host:install-desktop-update.
-		CanUpdate: available,
+		CanUpdate: canUpdate,
 		Reason:    reason,
 		Channel:   ChannelDesktop,
 	}, nil
@@ -274,6 +309,9 @@ func applyDesktopHostUpdate(ctx context.Context, rt *core.Runtime) (ServerUpdate
 	}
 	if !status.UpdateAvailable {
 		return ServerUpdateApplyResult{Success: true, Version: status.CurrentVersion, Message: "Already running the latest version"}, nil
+	}
+	if !status.CanUpdate {
+		return ServerUpdateApplyResult{}, errors.New(*status.Reason)
 	}
 	latest := *status.LatestVersion
 	// The native shell listens and runs its updater.
