@@ -73,7 +73,13 @@ import {
   resolveInstallPendingAction,
   normalizeReleaseNotes,
   shouldOfferUpdateCheck,
+  needsManualDownload,
 } from './lib/app-update'
+import {
+  currentBundleType,
+  noticeIfNewerRelease,
+  showJeanDownloadNotice,
+} from './lib/jean-download-notice'
 import type { AppPreferences } from './types/preferences'
 import { useChatStore } from './store/chat-store'
 import { useProjectsStore } from './store/projects-store'
@@ -336,17 +342,12 @@ function App() {
         store.setIsUpdateInstalling(false)
         // Restore title-bar badge so the user can retry without waiting for re-check
         store.setPendingUpdateVersion(update.version)
-        if (errorStr.includes('invalid updater binary format')) {
-          toast.error(
-            `Auto-update not supported for this installation type. Please update manually.`,
-            { id: toastId, duration: 8000 }
-          )
-        } else {
-          toast.error(`Update failed: ${errorStr}`, {
-            id: toastId,
-            duration: 8000,
-          })
-        }
+        // The update did not happen: point to jean.build.
+        toast.error(`Update failed: ${errorStr}`, {
+          id: toastId,
+          duration: 8000,
+        })
+        showJeanDownloadNotice(update.version)
       }
     },
     [relaunchApp]
@@ -368,11 +369,16 @@ function App() {
         useUIStore.getState().setUpdateModalVersion(null)
         return
       }
+      if (needsManualDownload(update.version, await currentBundleType())) {
+        showJeanDownloadNotice(update.version)
+        return
+      }
       pendingUpdateRef.current = update
       await installAppUpdate(update)
     } catch (error) {
       logger.error('Host-requested desktop update failed', { error })
       toast.error(`Update failed: ${String(error)}`, { duration: 8000 })
+      void noticeIfNewerRelease()
     }
   }, [installAppUpdate])
 
@@ -1334,6 +1340,16 @@ function App() {
             return
           }
 
+          if (needsManualDownload(update.version, await currentBundleType())) {
+            try {
+              await update.close?.()
+            } catch {
+              // Resource may already be released
+            }
+            showJeanDownloadNotice(update.version)
+            return
+          }
+
           logger.info(`Update available: ${update.version}`)
           pendingUpdateRef.current = update
           useUIStore
@@ -1345,7 +1361,9 @@ function App() {
         }
       } catch (checkError) {
         logger.error(`Update check failed: ${String(checkError)}`)
-        // Silent fail for update checks - don't bother user with network issues
+        // Silent for network issues. A newer release that this install has
+        // no update for (an AppImage) points to jean.build.
+        void noticeIfNewerRelease()
       }
     }
 
