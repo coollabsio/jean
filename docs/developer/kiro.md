@@ -7,11 +7,15 @@ Jean's args, filtered by `proc.ExtraArgsFor`: Jean drops `--agent-engine`,
 `--auth-method` (`--authMethod`), and the tool-trust flags `-a`,
 `--trust-all-tools`, and `--trust-tools`, which would bypass Jean's permission
 prompts, including clusters such as `-av`. It also drops `--agent`, `--model`,
-and `--effort`: Jean sets these over ACP. See
+and `--effort`: Jean sets these over ACP, and `--login`, which logs in and
+exits instead of serving ACP. `--workspace-trust` (kiro-cli 3.9.0+) passes
+through. See
 [CLI extra arguments](./cli-extra-args.md).
 
 The recorded test fixture (`internal/chat/kiro/testdata/kiro-acp-turn.jsonl`)
-was captured from kiro-cli **2.33.0**. Kiro shares its ACP client with the
+was captured from kiro-cli **2.33.0**. The CLI commands and the ACP
+`initialize` handshake were also checked against kiro-cli **3.9.0** while
+logged out (see "Known limitations"). Kiro shares its ACP client with the
 [Devin backend](./devin.md): `internal/chat/acpwire` holds the JSON helpers, the
 stdout reader, the connection and prompt loop, the `session/update` parser, and
 the prompt and MCP helpers. Each backend passes its own label, so errors name
@@ -151,6 +155,11 @@ Jean's own copy. The auth check runs `kiro-cli whoami --format json`. Login runs
 - **Runs do not survive a Jean restart.** The Kiro ACP process is attached to
   Jean; there is no detached host. `runCanResumeProcess` returns false for Kiro
   runs. The saved Kiro session can be loaded for a later turn.
+- **Resume is unverified on kiro-cli 3.9.0.** Logged out, 3.9.0 advertises
+  `loadSession: false` (and no image or embedded-context support) in
+  `initialize`. If a logged-in server also says `false`, every follow-up turn
+  fails with "Kiro ACP cannot load the saved session". Check this with a
+  logged-in account.
 - **No mid-turn steering.** Kiro does not implement `backend.Steerer`. Queued
   messages wait for the turn.
 

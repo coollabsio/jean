@@ -224,7 +224,8 @@ func TestKiroDropsEngineAuthTrustAndACPOwnedFlags(t *testing.T) {
 		"--agent-engine v2 --auth-method=client --verbose --model x":        {"--verbose"},
 		"--agent dev --model=x --effort high --verbose":                     {"--verbose"},
 		"--authMethod client -a --trust-all-tools --trust-tools fs_read -v": {"-v"},
-		"-av -va -vv": {"-vv"},
+		"--login --workspace-trust untrusted":                               {"--workspace-trust", "untrusted"},
+		"-av -va -vv":                                                       {"-vv"},
 	} {
 		got, err := BuildExtraArgs(raw, jean, model.BackendKiro)
 		if err != nil {

@@ -69,13 +69,14 @@ var reservedFlags = map[model.Backend][]string{
 		"-p", "--print", "--prompt", "--output-format", "--mode", "--sandbox",
 		"--dangerously-skip-permissions", "-r", "--resume", "--conversation", "--json-schema",
 	},
-	// From `kiro-cli acp --help` (kiro-cli 2.33.0). The trust flags bypass
+	// From `kiro-cli acp --help` (kiro-cli 3.9.0). The trust flags bypass
 	// Jean's permission prompts. Jean sets the agent, model and effort over
 	// ACP: `--agent` fails the V3 spawn, `--model` and `--effort` would be
-	// overridden.
+	// overridden. `--login` logs in and exits instead of serving ACP.
 	model.BackendKiro: {
 		"acp", "--agent-engine", "--auth-method", "--authMethod", "-a",
 		"--trust-all-tools", "--trust-tools", "--agent", "--model", "--effort",
+		"--login",
 	},
 	model.BackendMuse: {
 		"--json", "--permission-profile", "--output-schema", "--trust-workspace",
