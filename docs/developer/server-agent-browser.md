@@ -6,7 +6,7 @@ On **jean-server** (and Web Access without a desktop display), let the user
 **log into accounts manually once**, then let coding agents **drive the same
 browser** for authenticated workflows (Gmail, admin panels, SaaS apps, etc.).
 
-This is **not** Jean's desktop embedded browser (Tauri child Webviews + React
+This is **not** Jean's desktop embedded browser (MyGo child pages + React
 Grab). That path is desktop-only and has no server equivalent.
 
 ## Engine choice
@@ -29,9 +29,9 @@ writing backend MCP configs.
 
 | Capability | Where | Server-friendly? |
 | --- | --- | --- |
-| Embedded Browser panel (tabs, grab DOM) | `src-tauri/src/browser/*` | **No** — Tauri Webview |
+| Embedded Browser panel (tabs, grab DOM) | `internal/desktop/browser/` | **No** — desktop web view |
 | Claude Chrome integration (`--chrome`) | `chrome_enabled` prefs | Desktop + Claude extension only |
-| Agent browser (this feature) | `jean-core/src/agent_browser/` | **Yes** |
+| Agent browser (this feature) | `internal/agentbrowser/` | **Yes** |
 | MCP discovery / enable | Settings → MCP | **Yes** |
 
 ## Architecture
@@ -55,7 +55,7 @@ writing backend MCP configs.
 
 ### Why not re-use the embedded browser?
 
-- jean-server has **no Tauri, WebView, GTK, or display server**.
+- jean-server has **no MyGo, WebView, GTK, or display server**.
 - Agents need a local automation surface (CDP), not a React-hosted iframe.
 
 ### Why agent-browser over Playwright MCP?
@@ -87,9 +87,9 @@ session gets its own agent-browser session:
 - A screenshot taken without a path goes to `$JEAN_APP_DATA/browser-screenshots/`.
   The system prompt (when Agent Browser is on) tells agents not to give a path.
 - The folder is under app data, so the chat `screenshots` gallery loads the
-  files through the asset protocol.
+  files as app-data files (`convertFileSrc` in `src/lib/transport.ts`).
 - On startup Jean deletes files in this folder older than 30 days
-  (`prune_old_screenshots`). Old chat galleries then show missing images.
+  (`pruneOldScreenshots` in `internal/agentbrowser/agentbrowser.go`). Old chat galleries then show missing images.
 - The MCP `agent_browser_screenshot` tool always returns the path and the image
   inline. Jean cannot make the inline image opt-in.
 
@@ -99,7 +99,7 @@ session gets its own agent-browser session:
   a session's browser closes (also on idle shutdown) and loads the newest saved
   state when the next session starts. A login made in one session reaches
   sessions that start after it closes, not sessions already running.
-- Per-run env: Claude (`env_vars` in `chat/claude.rs`), Cursor, Kimi, Grok.
+- Per-run env (`agentbrowser.SessionEnv`): Claude (`internal/chat/claude/args.go`), Cursor, Kimi, Grok, Muse.
   Codex runs one shared app-server, but starts MCP servers per thread, so
   `thread/start` / `thread/resume` get the dotted config override
   `mcp_servers.agent-browser.env.AGENT_BROWSER_SESSION`. Jean adds it only when
@@ -123,7 +123,7 @@ token auth.
 | `install_agent_browser` | npm install into `$app_data/agent-browser-cli`, then `agent-browser install` (Chromium) |
 | `install_agent_browser_mcp` | Upsert MCP entry into Claude/Codex/OpenCode/Cursor/Grok/Kimi configs; auto-enable in Jean prefs |
 
-Registered in `http_server/dispatch.rs` (native + web access).
+Registered with `core.Command` in `internal/agentbrowser` (one registry serves desktop and web access).
 
 MCP entry shape (Claude):
 

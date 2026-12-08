@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  compareVersions,
   fetchGitHubReleaseNotes,
-  fetchLatestReleaseVersion,
-  needsManualDownload,
   normalizeReleaseNotes,
   resolveInstallPendingAction,
   shouldOfferUpdateCheck,
@@ -150,48 +147,5 @@ describe('fetchGitHubReleaseNotes', () => {
     await expect(
       fetchGitHubReleaseNotes('9.9.9', fetchMock as typeof fetch)
     ).resolves.toBeNull()
-  })
-})
-
-describe('compareVersions', () => {
-  it('compares dotted versions numerically', () => {
-    expect(compareVersions('1.1.0', '1.0.21')).toBe(1)
-    expect(compareVersions('v1.0.21', '1.0.21')).toBe(0)
-    expect(compareVersions('1.0.9', '1.0.10')).toBe(-1)
-    expect(compareVersions('1.1.0-beta.1', '1.1.0')).toBe(0)
-  })
-})
-
-describe('needsManualDownload', () => {
-  it('sends AppImages offered the Go app to jean.build', () => {
-    expect(needsManualDownload('1.1.0', 'appimage')).toBe(true)
-    expect(needsManualDownload('2.0.0', 'appimage')).toBe(true)
-  })
-
-  it('lets AppImages take Jean 1.0 updates', () => {
-    expect(needsManualDownload('1.0.21', 'appimage')).toBe(false)
-  })
-
-  it('lets other installs take the Go app', () => {
-    for (const bundle of ['nsis', 'msi', 'deb', 'rpm', 'app', null]) {
-      expect(needsManualDownload('1.1.0', bundle)).toBe(false)
-    }
-  })
-})
-
-describe('fetchLatestReleaseVersion', () => {
-  it('reads the tag of the latest release', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ tag_name: 'v1.1.0' }),
-    })
-    expect(await fetchLatestReleaseVersion(fetchMock)).toBe('1.1.0')
-  })
-
-  it('returns null when GitHub cannot be reached', async () => {
-    const fetchMock = vi.fn().mockRejectedValue(new TypeError('offline'))
-    expect(await fetchLatestReleaseVersion(fetchMock)).toBeNull()
-    const notOk = vi.fn().mockResolvedValue({ ok: false })
-    expect(await fetchLatestReleaseVersion(notOk)).toBeNull()
   })
 })

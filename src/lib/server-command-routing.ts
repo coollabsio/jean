@@ -214,7 +214,7 @@ export function resolveServerCommand(
  * - `routeBy`: only these keys name the owning server. Other ids are data;
  *   their scope is stripped only when they belong to that same server.
  *
- * `server-command-routing.test.ts` fails when a dispatch command reads an
+ * `server-command-routing.commands.test.ts` fails when a command reads an
  * owner-looking key that neither the key scan nor this table covers.
  */
 export const COMMAND_OWNERS: Record<

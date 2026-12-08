@@ -21,7 +21,7 @@ export function blankTabUrl(): string {
 
 // Treat any data: URL as blank — WebKit normalizes the placeholder URL
 // (drops ;charset=utf-8, percent-encodes, splits the literal `#` as a fragment)
-// and Tauri injects a CSP <meta>, so equality with blankTabUrl() fails.
+// and the webview may inject a CSP <meta>, so equality with blankTabUrl() fails.
 // Users cannot navigate to data: URLs in this app (normalizeUrl rejects them).
 export const isBlankTabUrl = (u: string): boolean =>
   !u || u === 'about:blank' || u.startsWith('data:')

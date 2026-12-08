@@ -6,7 +6,9 @@
 
 ## Overview
 
-Jean is a Tauri v2 + React desktop app (with web access and mobile views) for running AI coding agents (Claude, Codex, Cursor, OpenCode, Pi, and others) in parallel, each in its own git worktree. Shared Rust logic lives in `jean-core/`; the Tauri shell is `src-tauri/`.
+Jean is a Go + React desktop app (with web access and mobile views) for running AI coding agents (Claude, Codex, Cursor, OpenCode, Pi, and others) in parallel, each in its own git worktree. The desktop shell uses [MyGo](https://mygo.run). The backend is Go: `cmd/jean` (desktop app; `jean --headless` runs the server only), `cmd/jean-server` (headless web access server), and one package per module under `internal/`. The React frontend is in `src/`.
+
+Read the "Go Backend" section of `docs/developer/architecture-guide.md` before you change `cmd/`, `internal/`, `src/lib/transport.ts`, or `src/lib/native-bridge.ts`.
 
 ## Core Rules
 
@@ -25,13 +27,13 @@ If you need to check some codex app-server related things, use "codex app-server
 
 1. **Follow Established Patterns**: Use patterns from this file and `docs/developer`
 2. **Test Coverage**: Write tests for business logic
-3. **Quality Gates**: Run `bun run check:all` after significant changes
-4. **Dev Server**: You may start the dev server (`bun run tauri dev`) when needed
+3. **Quality Gates**: Run `bun run check:all` after significant changes. For Go only: `bun run go:test` (`go vet ./... && go test ./...`)
+4. **Dev Server**: You may start the desktop dev app (`bun run mygo:dev`) or the headless server (`bun run go:server`) when needed
 5. **No Unsolicited Commits**: Only when explicitly requested
 6. **Documentation**: Update relevant `docs/developer/` files for new patterns
 7. **Removing files**: Use `rm -f`
 
-Use Tauri v2 docs only (the app is on Tauri 2). Use inline format args in Rust: `format!("{variable}")`
+Format Go code with `gofmt`. Keep `go vet ./...` clean. For MyGo APIs, read https://mygo.run (local copy: `$(go env GOMODCACHE)/github.com/egoist/mygo@<version from go.mod>/docs/`).
 
 ## Architecture Patterns
 
@@ -61,48 +63,51 @@ const handleAction = useCallback(() => {
 
 ### Event-Driven Bridge
 
-- **Rust → React**: `app.emit("event-name", data)` → `listen("event-name", handler)`
-- **React → Rust**: `invoke("command_name", args)` with TanStack Query
+- **Go → React**: `rt.Emit("event-name", payload)` → `listen("event-name", handler)` from `@/lib/transport`
+- **React → Go**: `invoke("command_name", args)` from `@/lib/transport`, with TanStack Query
+- **Transport**: desktop calls go through the MyGo bridge (`Jean.Invoke`, events on `jean:event`, see `src/lib/native-bridge.ts`); web access uses the WebSocket `/ws`. Both reach the same `core.Dispatch` registry.
 - **Commands**: All actions flow through centralized command system
 
 ### Documentation & Versions
 
 - **Context7 First**: Always use Context7 for framework docs before WebSearch
-- **Version Requirements**: Tauri v2.x, shadcn/ui v4.x, Tailwind v4.x, React 19.x, Zustand v5.x, Vite v7.x, Vitest v4.x
+- **Version Requirements**: Go (version in `go.mod`), MyGo (version in `go.mod`), shadcn/ui v4.x, Tailwind v4.x, React 19.x, Zustand v5.x, Vite v7.x, Vitest v4.x
 
 ### Important Findings & Learnings
 
 **Document discoveries here.** When encountering major/minor findings during development, ask the user if they should be saved to this file for future reference.
 
-#### Rust-TypeScript Serialization Convention
+#### Go-TypeScript Serialization Convention
 
-**CRITICAL:** There are two patterns for Rust-TypeScript serialization. Pick ONE per struct and be consistent.
+**CRITICAL:** The frontend sees the `json` tags of Go structs. There are two patterns. Pick ONE per struct and be consistent.
 
 **Pattern A: snake_case (for persisted/settings data)**
 
-- Used for: `AppPreferences`, `UIState`, and other persisted data
-- Rust structs use snake_case by default (e.g., `active_worktree_id`)
+- Used for: `AppPreferences`, `UIState` (`internal/preferences/types_gen.go`), `Project` (`internal/projects/types.go`), and other persisted data
+- Go fields use snake_case tags (e.g., `json:"active_worktree_id"`)
 - TypeScript interfaces must match exactly (e.g., `active_worktree_id`, NOT `activeWorktreeId`)
 - See `src/types/preferences.ts` and `src/types/ui-state.ts` for examples
+- The files on disk keep these names. Do not rename a tag: old data files stop loading.
 
-**Pattern B: camelCase with `#[serde(rename_all = "camelCase")]` (for API/command data)**
+**Pattern B: camelCase (for API/command data)**
 
-- Used for: Data passed between frontend and Tauri commands (e.g., `IssueContext`, `PullRequestContext`)
-- Add `#[serde(rename_all = "camelCase")]` to Rust struct
+- Used for: command arguments, and data passed between frontend and commands (e.g., `IssueContext`, `PullRequestContext` in `internal/integrations/github`)
+- Go fields use camelCase tags (e.g., `json:"headRefName"`)
 - TypeScript uses standard camelCase (e.g., `headRefName`, `baseRefName`)
-- See `jean-core/src/projects/github_issues.rs` for examples
 
-**Common error:** `invalid args for command: missing field 'field_name'`
+**Command arguments:** `core.Dispatch` converts top-level argument keys to camelCase before it decodes them, so the frontend can send `worktree_id` or `worktreeId`. Declare camelCase tags only on argument structs (`json:"worktreeId"`). Nested objects are not converted.
 
-- This means Rust expects snake_case but frontend sent camelCase (or vice versa)
-- Fix: Add `#[serde(rename_all = "camelCase")]` to the Rust struct, OR change TypeScript to snake_case
+**Common error:** `Missing field: field_name`
+
+- `core.CommandRequired` lists the required keys in snake_case and returns this error when one is absent or `null`
+- Fix: send the field from the frontend, or remove it from the required list if it is optional
 
 #### UI State Persistence Pattern
 
-Session-specific UI state (e.g., answered questions, fixed review findings) must be persisted via the existing Tauri backend system, not Zustand middleware:
+Session-specific UI state (e.g., answered questions, fixed review findings) must be persisted via the existing backend system, not Zustand middleware:
 
 1. **Add fields to** `src/types/ui-state.ts` (TypeScript interface, use `snake_case`)
-2. **Add fields to** `jean-core/src/lib.rs` (Rust `UIState` struct with `#[serde(default)]`)
+2. **Add fields to** the `UIState` struct in `internal/preferences/types_gen.go` (snake_case `json` tag; give a missing field a safe zero value or a default)
 3. **Update** `src/hooks/useUIStatePersistence.ts`:
    - Extract state in `getCurrentUIState()` (map camelCase store → snake_case UIState, convert Sets to arrays)
    - Restore state in initialization effect (map snake_case UIState → camelCase store, convert arrays back to Sets)
@@ -184,16 +189,16 @@ To diagnose unnecessary re-renders, temporarily install [why-did-you-render](htt
 
 #### PI CLI JSON Output Format
 
-**Read this before changing PI chat parsing** (`jean-core/src/chat/pi.rs`).
+**Read this before changing PI chat parsing** (`internal/chat/pi`).
 
 Interactive Jean chat runs PI through Jean's detached PI RPC host on Unix/macOS:
-Jean launches itself with `--jean-pi-rpc-host`; that host owns a `pi --mode rpc`
-child, keeps stdin open after Jean quits, writes PI stdout JSONL into Jean's
-run log, and accepts local socket commands for `prompt`, `steer`, and `abort`.
-The socket lives under Jean's app-data directory with a short filename to stay
-within macOS Unix socket path limits. This is required because PI RPC exits when
-stdin closes. Windows/non-detached fallbacks may still use direct child
-execution and are non-survivable.
+Jean launches itself with `--jean-pi-rpc-host` (registered with `core.RegisterHostMode`);
+that host owns a `pi --mode rpc` child, keeps stdin open after Jean quits, writes
+PI stdout JSONL into Jean's run log, and accepts local socket commands for
+`prompt`, `steer`, and `abort`. The socket lives under Jean's app-data directory
+with a short filename (`backend.HostSocketPath`) to stay within macOS Unix
+socket path limits. This is required because PI RPC exits when stdin closes.
+Windows/non-detached fallbacks use direct child execution and are non-survivable.
 
 Jean persists its own session/run JSONL (run logs) — PI's event/session format
 is only used to parse PI output before writing Jean history. References:
@@ -211,36 +216,37 @@ https://pi.dev/docs/latest/rpc and https://pi.dev/docs/latest/session-format
   entry's `id`. This becomes Jean's `pi_session_id` resume id.
 - **Usage** is read from `usage` / `token_usage` on `message`, `message_end`,
   `turn_end`, `agent_end`, or `result` events.
-- **Steering** uses the RPC `steer` command through `steer_pi_turn`. Only plain
-  queued prompts (no files/images/skills/text attachments) are steerable.
+- **Steering** uses the `steer_pi_turn` command, which sends the RPC `steer`
+  command. Only plain queued prompts (no files/images/skills/text attachments)
+  are steerable.
 - **Background recovery** mirrors Codex's survivable app-server pattern:
   host-backed PI runs store the host PID on the run, are treated as detached
-  survivable sessions, and `resume_session` tails the run JSONL with the PI
-  parser after Jean restarts. The host appends a synthetic `type: "result"`
-  marker when the run ends, so completed-while-closed runs recover as
-  completed. The tailer stops only at that marker.
+  survivable sessions, and resume tails the run JSONL with the PI parser after
+  Jean restarts. The host appends a synthetic `type: "result"` marker when the
+  run ends, so completed-while-closed runs recover as completed. The tailer
+  stops only at that marker.
 - **Run end** is `agent_settled`, not `agent_end`. `agent_end` ends one
   low-level run; PI can still retry, compact, or run follow-ups after it.
   PI before 0.80.4 has no `agent_settled`: there the host ends at `agent_end`
-  unless it has `willRetry: true` (`pi_line_ends_run`, issue #966).
+  unless it has `willRetry: true` (`lineEndsRun` in `internal/chat/pi/parse.go`, issue #966).
 
-**Parsing is incremental:** `merge_pi_line()` merges one parsed line into the
-accumulating `PiResponse`. Both the batch parser (`parse_pi_json_stream_inner`)
-and the live streaming parser (`parse_pi_stream`) call it per line — never
+**Parsing is incremental:** `streamer.merge()` (`internal/chat/pi/stream.go`)
+merges one parsed line into the accumulating response. Both the live parser
+(`parseStream`) and the run-log tailer (`tailOutput`) call it per line — never
 re-parse the whole accumulated buffer (avoids O(n²) on long sessions).
 
 #### OpenCode 1.x and 2.x
 
-**Read this before changing OpenCode code.** OpenCode 2.x (2.2.0+) has a different HTTP API, auth, event stream and MCP config shape than 1.x. 1.x stays in `jean-core/src/chat/opencode.rs`; 2.x turns are in `jean-core/src/chat/opencode_v2/`. Branch on `OpenCodeServer.api` from `opencode_server::acquire_server`; never add 2.x paths to the 1.x code. Details, and the steps to support a new 2.x minor: `docs/developer/architecture-guide.md` → "OpenCode 1.x and 2.x".
+**Read this before changing OpenCode code.** OpenCode 2.x (2.2.0+) has a different HTTP API, auth, event stream and MCP config shape than 1.x. Both live in `internal/chat/opencode`: 1.x in the `v1_*.go` files, 2.x in the `v2_*.go` files. The shared server process is `internal/opencodeserver`. Branch on the server's API version; never add 2.x paths to the 1.x code. Details, and the steps to support a new 2.x minor: `docs/developer/architecture-guide.md` → "OpenCode 1.x and 2.x".
 
 #### Claude CLI Mid-Turn Steering (Detached Host)
 
-**Read this before changing Claude run spawning or `tail_claude_output`.**
+**Read this before changing Claude run spawning or the Claude run-log tailer (`internal/chat/claude/tail.go`).**
 
-When `claude_auto_steer_enabled` is on (Unix only, CLI must list `--replay-user-messages`), Claude runs go through Jean's detached Claude host (`jean-core/src/chat/claude_host.rs`, argv `--jean-claude-host`) instead of `cat input | claude`. The host keeps Claude's stdin open and accepts `steer` requests on `<app_data>/r/c<sid8><run8>.sock` (`steer_claude_turn`).
+When `claude_auto_steer_enabled` is on (Unix only, CLI must list `--replay-user-messages`), Claude runs go through Jean's detached Claude host (`internal/chat/claude/host.go`, argv `--jean-claude-host`) instead of `cat input | claude`. The host keeps Claude's stdin open and accepts `steer` requests on `<app_data>/r/c<sid8><run8>.sock` (`steer_claude_turn`).
 
 - The host writes `steered_user_message` to the run log when it accepts a steer (the CLI can consume it minutes later, after the current tool), so reloads and other clients see it at once. It drops all replayed user lines (`isReplay: true`: the initial prompt and steer echoes). Never parse replayed user lines elsewhere.
-- The host closes stdin on `result` only when no steer is pending, then writes `jean_claude_host_exit`. The tailer treats runs with `jean_claude_host_start` as host-backed and ends at the exit marker, not the first `result`.
+- The host closes stdin on `result` only when no steer is pending, then writes `jean_claude_host_exit`. The tailer treats runs with `jean_claude_host_start` as host-backed and ends at the exit marker, not the first `result` (`store.ClaudeHostStartType` / `ClaudeHostExitType`).
 - `steer_claude_turn` emits `chat:steered` as soon as the host accepts the steer. It marks the text as announced first, so the tailer skips its own `chat:steered` for the host's line. After a Jean restart nothing is marked, so recovered runs emit from the tailer.
 - Details and limitations: `docs/developer/architecture-guide.md` → "Claude CLI mid-turn steering".
 
@@ -272,18 +278,18 @@ When `claude_auto_steer_enabled` is on (Unix only, CLI must list `--replay-user-
 }
 ```
 
-**Extraction pattern** (shared helper `extract_claude_structured_output` in `jean-core/src/chat/claude.rs`):
+**Extraction pattern** (shared helper `extractStructuredOutput` in `internal/chat/claude/oneshot.go`):
 
 - Prefer the final `result` event's `structured_output` field (the CLI validates it against the schema)
 - Fall back to the LAST `StructuredOutput` tool_use input (the model may retry after a validation failure, so the first call can be invalid)
 
 **Usage in this codebase:**
 
-- Context summarization: `execute_summarization_claude()` uses `--json-schema` to get `{summary, slug}`
-  - Schema constant: `CONTEXT_SUMMARY_SCHEMA` in `jean-core/src/chat/commands.rs`
-- PR content generation: `generate_pr_content()` uses `--json-schema` to get `{title, body}`
-  - Schema constant: `PR_CONTENT_SCHEMA` in `jean-core/src/projects/commands.rs`
-  - Tauri command: `create_pr_with_ai_content` - creates PR with AI-generated title/body
+- Context summarization (`internal/chat/naming/summary.go`) uses `--json-schema` to get `{summary, slug}`
+  - Schema constant: `contextSummarySchema` in `internal/chat/naming/prompts.go`
+- PR content generation uses `--json-schema` to get `{title, body}`
+  - Schema constant: `prContentSchema` in `internal/projects/aiops/pr.go`
+  - Command: `create_pr_with_ai_content` - creates PR with AI-generated title/body
 
 #### Background Operations with Toast Notifications
 
@@ -314,15 +320,15 @@ const [isLoading, setIsLoading] = useState(false)
 **Key points:**
 
 - Use `toast.loading()` at start, update with `toast.success/error()` using same `id`
-- For opening URLs in Tauri, use `openUrl` from `@tauri-apps/plugin-opener` (not `window.open`)
+- For opening URLs, use `openExternal` from `@/lib/platform` (not `window.open`). It uses the system opener in the native app.
 - Close modals immediately after dispatching action (don't wait for completion)
 - Invalidate TanStack Query caches after mutations to refresh UI
 
-**Current background operations using this pattern:**
+**Current background operations using this pattern** (in `src/components/chat/hooks/useGitOperations.ts`):
 
-- `handleOpenPr` in `ChatWindow.tsx` - creates PR with AI-generated title/body
-- `handleCommit` in `ChatWindow.tsx` - creates commit with AI-generated message (uses `create_commit_with_ai` command with JSON schema)
-- `handleReview` in `ChatWindow.tsx` - runs AI code review, stores results in Zustand/UI state, shows in ReviewResultsPanel (uses `run_review_with_ai` command with JSON schema)
+- `handleOpenPr` - creates PR with AI-generated title/body
+- `handleCommit` - creates commit with AI-generated message (uses `create_commit_with_ai` command with JSON schema)
+- `handleReview` - runs AI code review, stores results in Zustand/UI state, shows in ReviewResultsPanel (uses `run_review_with_ai` command with JSON schema)
 
 **Toast action buttons:**
 
@@ -331,45 +337,45 @@ toast.success('PR created', {
   id: toastId,
   action: {
     label: 'Open',
-    onClick: () => openUrl(result.url), // Use Tauri plugin, not window.open
+    onClick: () => openExternal(result.url), // Not window.open
   },
 })
 ```
 
 #### Windows Console Window Flash Prevention
 
-**CRITICAL:** On Windows, every `std::process::Command::new()` call opens a visible console window that briefly flashes on screen unless `CREATE_NO_WINDOW` (0x08000000) is set via `creation_flags()`.
+**CRITICAL:** On Windows, every `exec.Command()` child opens a visible console window that briefly flashes on screen unless `CREATE_NO_WINDOW` is set.
 
-**Use `silent_command()` for all background operations:**
+**Use `platform.SilentCommand()` for all background operations:**
 
-```rust
-use crate::platform::silent_command;
+```go
+import "github.com/coollabsio/jean/internal/platform"
 
 // ✅ GOOD: No console window flash
-let output = silent_command("git")
-    .args(["status", "--porcelain"])
-    .current_dir(repo_path)
-    .output()?;
+cmd := platform.SilentCommand("git", "status", "--porcelain")
+cmd.Dir = repoPath
+out, err := cmd.Output()
 
 // ❌ BAD: Flashes a console window on Windows
-let output = Command::new("git")
-    .args(["status", "--porcelain"])
-    .current_dir(repo_path)
-    .output()?;
+cmd := exec.Command("git", "status", "--porcelain")
 ```
 
-**Keep `Command::new()` ONLY for commands that intentionally open UI:**
+`SilentCommand` also loads the login-shell `PATH` on macOS first, so CLIs installed by the user resolve.
+
+**Keep `exec.Command()` ONLY for commands that intentionally open UI:**
 
 - File managers: `open`, `explorer`, `xdg-open`
 - Terminals: `wt`, `powershell`, `cmd`, terminal emulators
 - Editors: `code`, `cursor`, `xed`
 - macOS automation: `osascript`
 
-**For detached processes** that need both `CREATE_NO_WINDOW` and `CREATE_NEW_PROCESS_GROUP`: use `silent_command()` but re-set both flags via `creation_flags()` (it replaces, doesn't merge).
+**For detached processes:** use `proc.SpawnDetachedProcess` (`internal/chat/proc/detached.go`). It sets the OS detach attributes on top of `SilentCommand`.
 
-**For opening URLs in the browser:** use `open_url_in_browser()` (not raw `cmd /c start`). On Windows the shell-association path still uses `cmd /c start`, but only through `silent_command()` so the intermediary console never flashes (issue #588).
+**For opening URLs in the browser:** use `platform.OpenURLInBrowser()` (not raw `cmd /c start`).
 
-The helpers are defined in `jean-core/src/platform/process.rs` and re-exported via `pub use process::*` in `platform/mod.rs` (`open_url_in_browser` is also re-exported from `jean_core`).
+**To stop a child:** use `platform.KillAndReap()`, or set `cmd.WaitDelay`. Go's `Wait` waits for output pipes that a grandchild can still hold.
+
+The helpers are in `internal/platform/process.go` (OS-specific parts in `process_windows.go` and `process_unix.go`).
 
 #### Canvas Views Architecture
 
@@ -394,7 +400,7 @@ The helpers are defined in `jean-core/src/platform/process.rs` and re-exported v
 
 **CRITICAL:** A feature added to the native app must also work in web access mode.
 
-- Every new Tauri command also needs a WebSocket dispatch arm (see "Adding New Tauri Commands (Web Access Dispatch)").
+- Commands registered with `core.Command` work in both. Commands registered with `core.CommandLocal` (desktop-only, `internal/desktop/...`) answer `Unknown command` over WebSocket: give web access its own path for them.
 - Magic menu (`src/components/magic/MagicModal.tsx`): a new native action must also be available and work in web access.
 - Mobile has its own UI, different from native desktop. Add the feature to the mobile views separately, and verify it there. Do not assume the desktop component is used on mobile.
 - Verify the change in native desktop, web access, and mobile before you mark it done.
@@ -411,12 +417,12 @@ Keyboard-only affordances are native-desktop only by default:
 
 #### Image Processing on Paste/Drop
 
-Images pasted or dropped into chat are processed before saving (`process_image()` in `jean-core/src/chat/commands.rs`):
+Images pasted or dropped into chat are processed before saving (`processImage()` in `internal/chat/files/image.go`):
 
 - **Resize**: Max 1568px on longest side (Claude's internal limit — anything larger gets downscaled by Claude anyway, wasting bandwidth). Images below 200px on any edge may degrade Claude's vision performance.
 - **Compress**: Opaque PNGs → JPEG at 85% quality (typically 5-10x smaller). PNGs with transparency stay PNG.
 - **Skip**: GIFs (may be animated), images < 50KB, already-compressed formats (JPEG/WebP below 1568px).
-- **Performance**: Uses `Triangle` (bilinear) filter for resize, runs in `spawn_blocking` to avoid blocking async runtime.
+- **Performance**: Uses a bilinear filter (`draw.BiLinear` from `golang.org/x/image/draw`) for resize.
 - **Token cost**: `(width × height) / 750` tokens per image. Max optimal size (~1568×1568) ≈ 3,280 tokens.
 - **Reference**: https://platform.claude.com/docs/en/build-with-claude/vision
 
@@ -429,11 +435,11 @@ Two files need updating when adding a new model option:
 
 `src/store/chat-store.ts` re-exports `ClaudeModel` from `src/types/preferences.ts`; no change needed there.
 
-No Rust changes needed — model is stored as `String` in `AppPreferences` and passed directly to `--model` CLI flag.
+No Go changes needed — model is stored as `string` in `AppPreferences` and passed directly to `--model` CLI flag.
 
 #### Adding a New AI Backend
 
-When adding a backend like Claude, Codex, OpenCode, Cursor, Pi, Command Code, or a future CLI/API backend, verify the integration is complete across Rust, TypeScript, UI, persistence, and web access.
+When adding a backend like Claude, Codex, OpenCode, Cursor, Pi, Command Code, or a future CLI/API backend, verify the integration is complete across Go, TypeScript, UI, persistence, and web access. The package rules (which package may import which) are in `docs/developer/architecture-guide.md` → "Go Backend"; the per-backend contract is in `internal/chat/backend/doc.go`.
 
 **Backend capability classification:**
 
@@ -446,19 +452,19 @@ When adding a backend like Claude, Codex, OpenCode, Cursor, Pi, Command Code, or
 
 **Backend identity and preferences:**
 
-- [ ] Add backend enum/type in Rust (`jean-core/src/chat/types.rs`) and TypeScript (`src/types/chat.ts`, `src/types/preferences.ts`)
+- [ ] Add backend enum value in Go (`model.Backend` in `internal/chat/model/enums.go`) and TypeScript (`src/types/chat.ts`, `src/types/preferences.ts`)
 - [ ] Add backend label/icon/model options (`src/components/ui/backend-label.tsx`, `src/components/icons/`, `ChatToolbar.tsx`)
 - [ ] Add persisted preferences for default backend, selected model, reasoning/effort, source (`jean` vs `path`) when applicable
 - [ ] Add project-level `default_backend` support and build/yolo backend/model/effort overrides
-- [ ] Keep persisted preference fields in `snake_case` and provide serde/default migration safety
+- [ ] Keep persisted preference fields in `snake_case` and give new fields a safe default (`internal/preferences/types_gen.go`, `defaults.go`, `migrations.go`)
 
 **Install, status, auth, and login:**
 
-- [ ] Add CLI module (`jean-core/src/<backend>_cli/`) with config/status/auth/install/update commands as needed
+- [ ] Add CLI package (`internal/cli/<backend>/`) with config/status/auth/install/update commands as needed, and export `ResolveBinary(rt *core.Runtime) string`
 - [ ] Avoid binary-name ambiguity; support canonical binary and documented aliases when applicable (e.g. `cmd`, `command-code`)
 - [ ] For npm-distributed CLIs, decide PATH-only vs Jean-managed npm install/update/uninstall before adding Settings controls
 - [ ] Detect whether backend is installed before checking auth
-- [ ] Add auth status command and frontend hook/types (e.g. `check_<backend>_auth`, `use<Backend>CliAuth`, `src/types/<backend>-cli.ts`)
+- [ ] Add auth status command and frontend hook/types (e.g. `check_<backend>_cli_auth`, `use<Backend>CliAuth`, `src/types/<backend>-cli.ts`)
 - [ ] Auth result distinguishes installed+authenticated, installed+unauthenticated, not installed, command failed, and unknown/error
 - [ ] Add login/relogin commands if the backend supports them
 - [ ] If login requires terminal/browser, open the terminal login command, auth URL, or backend-native login flow
@@ -466,23 +472,23 @@ When adding a backend like Claude, Codex, OpenCode, Cursor, Pi, Command Code, or
 - [ ] Re-fetch auth status after login/relogin
 - [ ] Include backend auth readiness in onboarding; do not mark backend ready unless installed and authenticated
 - [ ] Support both Jean-managed binary and system PATH binary login flows
-- [ ] Register every status/auth/login command in both `src-tauri/src/lib.rs` and `jean-core/src/http_server/dispatch.rs`
+- [ ] Register CLI detection with `preferences.RegisterCLISourceDetector` if the backend has a `jean`/`path` source
 - [ ] Add tests/mocks for authenticated, unauthenticated, not installed, login failure, and `jean` vs `path` source
 
 **Main chat execution:**
 
-- [ ] Create execution module (`jean-core/src/chat/<backend>.rs`) and export it from `chat/mod.rs`
-- [ ] Return the common response shape: content, backend resume id, tool calls, content blocks, cancelled flag, usage, and error state if needed
-- [ ] Route backend in `jean-core/src/chat/commands.rs` send-message match
-- [ ] Store backend resume id on Rust/TS `Session` and persist/restore it
-- [ ] Map backend streaming to common events: `chat:chunk`, `chat:tool-use`, `chat:tool-result`, `chat:tool-block`, `chat:thinking`, `chat:done`, `chat:error`, `chat:cancelled`
+- [ ] Create backend package (`internal/chat/<backend>/`). Implement `backend.Backend` and register it with `backend.Register(model.Backend<Name>, impl)` in `init()`. Add a blank import in `internal/modules/modules.go`
+- [ ] Return the common `backend.TurnResult`: content, backend resume id, tool calls, content blocks, cancelled flag, usage, and error state if needed
+- [ ] Store backend resume id on the Go and TS `Session` (`internal/chat/model`, `src/types/chat.ts`) and persist/restore it
+- [ ] Map backend streaming to the common events in `internal/chat/backend/events.go`: `chat:chunk`, `chat:tool_use`, `chat:tool_result`, `chat:tool_block`, `chat:thinking`, `chat:done`, `chat:error`, `chat:cancelled`
 - [ ] Preserve ordered `ContentBlock[]`, normalize tool call IDs/names, and attach outputs to matching tool calls
-- [ ] Add cancellation support in `jean-core/src/chat/registry.rs` (process kill, interrupt request, or cancel flag)
-- [ ] Update run logs, incomplete-run recovery, synthetic plan injection, and session resume behavior
+- [ ] Add cancellation support through `internal/chat/registry` (process kill, interrupt request, or cancel flag)
+- [ ] Register a run-log parser with `store.RegisterBackendLog` in `init()`. Update incomplete-run recovery (`backend.Resumer`), synthetic plan injection, and session resume behavior
+- [ ] If the backend needs a detached helper process, register it with `core.RegisterHostMode` and start it with `proc.SpawnDetachedProcess`
 
 **System prompts, modes, and context:**
 
-- [ ] Assemble prompts with project custom prompt, global system prompt, execution-mode instruction, `RECAP_INSTRUCTION`, language preference, and parallel-execution prompt (always on)
+- [ ] Assemble prompts with project custom prompt, global system prompt, execution-mode instruction, `RECAP_INSTRUCTION`, language preference, and parallel-execution prompt (always on) (`internal/chat/prompts.go`)
 - [ ] Use the backend-native system prompt mechanism when available; otherwise use a safe fallback
 - [ ] Map Jean execution modes (`plan`, `build`, `yolo`) to backend-native sandbox/approval controls
 - [ ] Update `getSupportedExecutionModes`, `isExecutionModeSupported`, and `normalizeExecutionModeForBackend`
@@ -493,93 +499,73 @@ When adding a backend like Claude, Codex, OpenCode, Cursor, Pi, Command Code, or
 
 **Permissions, magic prompts, providers, MCP, and UI:**
 
-- [ ] Add permission/user-input approval structs, events, UI, persistence, and approve/deny commands if backend supports them
-- [ ] Add one-shot execution support for all magic prompt operations (session naming, context summary, PR content, commit message, code review, resolve conflicts, release notes, investigations, review comments)
-- [ ] Add robust structured JSON extraction for one-shot outputs; define the backend-specific strategy (native JSON schema/tool call, strict JSON text, repair pass, or unsupported-with-UI-disable)
+- [ ] Add permission/user-input approval structs, events, UI, persistence, and approve/deny commands if backend supports them (`backend.PermissionAsker`)
+- [ ] Add one-shot execution support for all magic prompt operations (session naming, context summary, PR content, commit message, code review, resolve conflicts, release notes, investigations, review comments) (`backend.OneShotter`, `backend.NamingOneShotter`)
+- [ ] Add robust structured JSON extraction for one-shot outputs; define the backend-specific strategy (native JSON schema/tool call, strict JSON text, repair pass, or unsupported-with-UI-disable). `backend.ExtractJSONObject` is the shared tolerant extractor
 - [ ] For non-JSON-capable backends, wrap prompts with strict JSON instructions and implement tolerant extraction/failure messages
 - [ ] Update Magic Prompts UI backend/model/default presets and per-prompt backend/provider/model/effort resolution
 - [ ] Add provider/profile support if backend supports custom routing; respect project/global/per-prompt provider precedence
-- [ ] Add MCP discovery/health/toggle support if backend supports MCP, including settings-pane grouping, chat status dots, and backend-specific auth hints
+- [ ] Add MCP discovery/health/toggle support if backend supports MCP (`internal/chat/mcp`), including settings-pane grouping, chat status dots, and backend-specific auth hints
 - [ ] Update frontend chat/settings/onboarding/usage UI and backend-specific pending request components
 - [ ] Add backend to favorite models and fast-mode model handling if relevant
 - [ ] Update toolbar/model picker behavior for backend tabs, locked sessions, search scoping, keyboard shortcuts, favorites, and fast-mode controls
 
 **Web access, tests, and docs:**
 
-- [ ] Register every new `#[tauri::command]` in both native `generate_handler![]` and WebSocket dispatch
-- [ ] Use dispatch helpers (`field`, `field_opt`, `from_field`, `from_field_opt`, `to_value`) and emit cache invalidation for mutations
-- [ ] Use `silent_command()` for background processes to avoid Windows console flashes
-- [ ] Add the user's extra CLI args (`cli_extra_args`) at every chat and one-shot spawn site, and list the backend's reserved flags (`docs/developer/cli-extra-args.md`)
-- [ ] Add Rust tests for parsing, default backend resolution, cancellation, one-shot JSON extraction, and auth/login
+- [ ] Register every new command once with `core.Command` / `core.CommandRequired` (see "Adding New Commands" below); call `rt.EmitCacheInvalidation(...)` for mutations
+- [ ] Use `platform.SilentCommand()` for background processes to avoid Windows console flashes
+- [ ] Add the user's extra CLI args (`cli_extra_args`, `proc.BuildExtraArgs`) at every chat and one-shot spawn site, and list the backend's reserved flags (`docs/developer/cli-extra-args.md`)
+- [ ] Add Go tests for parsing, default backend resolution, cancellation, one-shot JSON extraction, and auth/login (a fake CLI script in the test, as in `internal/chat/claude/fake_test.go`)
 - [ ] Add TS/component/E2E tests for preferences, auth/login UI, execution mode normalization, backend selection, plan approval, cancellation, and magic prompt overrides
 - [ ] Update developer docs, user docs, troubleshooting, and all comments that list supported backends
 
 #### Per-Project Worktrees Location
 
-Projects have an optional `worktrees_dir: Option<String>` field that overrides the default `~/jean` base directory for worktree creation.
+Projects have an optional `worktrees_dir` field that overrides the default `~/jean` base directory for worktree creation.
 
-- **Rust**: `Project.worktrees_dir` in `jean-core/src/projects/types.rs`
+- **Go**: `Project.WorktreesDir *string` (`json:"worktrees_dir"`) in `internal/projects/types.go`
 - **TypeScript**: `Project.worktrees_dir` in `src/types/projects.ts`
-- **Path resolution**: `get_project_worktrees_dir(name, custom_base_dir)` in `jean-core/src/projects/storage.rs`
-  - When `Some(dir)` → `<dir>/<project-name>/<worktree-name>`
-  - When `None` → `~/jean/<project-name>/<worktree-name>`
+- **Path resolution**: `projects.ProjectWorktreesDir(projectName, customBaseDir)` in `internal/projects/storage.go`
+  - When set → `<dir>/<project-name>/<worktree-name>`
+  - When empty → `~/jean/<project-name>/<worktree-name>`
   - The `<project-name>` subdirectory is always appended to prevent collisions when multiple projects share the same custom base dir
 - **UI**: "Worktrees Location" section in `src/components/projects/panes/GeneralPane.tsx` (Browse + Save + Reset)
-- **Saved via**: `update_project_settings` Tauri command, `worktrees_dir: Option<Option<String>>` param (outer Option = not updating, inner Option = clear/set)
+- **Saved via**: `update_project_settings` command, `worktreesDir` arg: absent = not updating, empty string = clear, value = set
 
-#### Adding New Tauri Commands (Web Access Dispatch)
+#### Adding New Commands (Web Access Dispatch)
 
-**CRITICAL:** Every new `#[tauri::command]` must ALSO be registered in the WebSocket dispatch handler, or it will only work in the native app and fail with `"Unknown command"` in web access.
+One registry (`core.Dispatch` in `internal/core/dispatch.go`) serves the desktop MyGo bridge and the WebSocket server. Register a command once; it works in both. There is no second registration.
 
-**Two places to register every command:**
+```go
+// In the module package, e.g. internal/projects/commands.go
+func init() {
+	core.CommandRequired("my_new_command", []string{"worktree_id", "name"}, myNewCommand)
+}
 
-1. **`src-tauri/src/lib.rs`** — `tauri::generate_handler![...]` (native Tauri IPC)
-2. **`jean-core/src/http_server/dispatch.rs`** — `dispatch_command()` match arms (WebSocket transport)
+type myNewCommandArgs struct {
+	WorktreeID string  `json:"worktreeId"` // camelCase tags only
+	Name       string  `json:"name"`
+	Model      *string `json:"model"`      // optional
+}
 
-**Dispatch pattern:**
-
-```rust
-// In dispatch.rs — match arm inside dispatch_command()
-"my_new_command" => {
-    // Use field() for camelCase/snake_case dual-key extraction
-    let worktree_id: String = field(&args, "worktreeId", "worktree_id")?;
-    // Use from_field() for single-key extraction
-    let name: String = from_field(&args, "name")?;
-    // Use from_field_opt() / field_opt() for Option<T>
-    let model: Option<String> = from_field_opt(&args, "model")?;
-
-    let result = crate::my_module::my_new_command(app.clone(), worktree_id, name, model).await?;
-    to_value(result) // or Ok(Value::Null) for () return
+func myNewCommand(ctx context.Context, rt *core.Runtime, a myNewCommandArgs) (*Result, error) {
+	// ...
+	rt.EmitCacheInvalidation("sessions", "session") // if other clients must refresh
+	return result, nil
 }
 ```
 
-**Helper functions in dispatch.rs:**
+**Registration helpers** (`internal/core/dispatch.go`):
 
-- `to_value(result)` — Serialize return value to `serde_json::Value`
-- `from_field(&args, "key")` — Extract required field (single key)
-- `from_field_opt(&args, "key")` — Extract optional field (single key)
-- `field(&args, "camelKey", "snake_key")` — Extract required field (tries camelCase first, then snake_case)
-- `field_opt(&args, "camelKey", "snake_key")` — Extract optional field (dual-key)
-- `emit_cache_invalidation(app, &["sessions", "session"])` — Broadcast cache invalidation to all clients
-
-**Module path rules** (use re-exports, NOT private `::commands::` paths):
-
-- `crate::chat::` — chat commands (re-exported via `pub use commands::*`)
-- `crate::codex_cli::` — codex CLI commands (re-exported via `pub use commands::*`)
-- `crate::projects::` — project/git/github/linear commands (re-exported via `pub use commands::*`, `pub use github_issues::*`, etc.)
-- `crate::background_tasks::commands::` — background task commands (public module, direct access)
-- `crate::` — top-level commands defined in `lib.rs` (e.g., `save_cli_profile`)
-
-**For `State<'_, T>` params** (e.g., `BackgroundTaskManager`): extract via `app.state::<T>()`:
-
-```rust
-let state = app.state::<crate::background_tasks::BackgroundTaskManager>();
-crate::background_tasks::commands::my_command(state, arg)?;
-```
+- `core.Command(name, fn)` — typed handler; args decode from JSON, the result encodes to JSON
+- `core.CommandRequired(name, requiredSnakeKeys, fn)` — same, and returns `Missing field: <key>` when a required key is absent or `null`
+- `core.CommandLocal(name, fn)` / `core.RegisterLocal(name, h)` — desktop-only commands (dialogs, clipboard, window, opener). Put them under `internal/desktop/...`. Over WebSocket they answer `Unknown command`
+- `core.Register(name, h)` — raw handler that gets `json.RawMessage`
 
 **Checklist for new commands:**
 
-- [ ] Add `#[tauri::command]` function
-- [ ] Register in `lib.rs` `generate_handler![]`
-- [ ] Add match arm in `dispatch.rs` `dispatch_command()`
-- [ ] Add `emit_cache_invalidation()` if the command mutates data that other clients should refresh
+- [ ] Register the command in an `init()` of its package
+- [ ] If the package is new, add a blank import in `internal/modules/modules.go` (desktop-only packages: in `cmd/jean/main.go`)
+- [ ] Use camelCase `json` tags on the argument struct
+- [ ] Call `rt.EmitCacheInvalidation()` if the command mutates data that other clients should refresh
+- [ ] Never start goroutines from `init()`. Use `core.OnStart(fn)` for pollers and startup scans, and `core.OnStop(fn)` for exit cleanup

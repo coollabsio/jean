@@ -1,22 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-const invoke = vi.fn()
-
-vi.mock('./environment', () => ({
-  isNativeApp: () => true,
-}))
-
-vi.mock('@tauri-apps/api/core', () => ({
-  invoke: (...args: unknown[]) => invoke(...args),
-}))
-
-vi.mock('@tauri-apps/api/event', () => ({
-  listen: vi.fn(async () => () => undefined),
-}))
+import { beforeEach, describe, expect, it } from 'vitest'
+import {
+  installNativeBridge,
+  type FakeNativeBridge,
+} from '@/test/native-bridge'
 
 describe('ssh tunnel transport', () => {
+  let bridge: FakeNativeBridge
+
   beforeEach(async () => {
-    invoke.mockReset()
+    bridge = installNativeBridge()
     const connections = await import('./remote-connections')
     for (const connection of connections.getRemoteConnections()) {
       connections.removeRemoteConnection(connection.id)
@@ -40,7 +32,7 @@ describe('ssh tunnel transport', () => {
 
     expect(tunnels.getTransportConnections()).toEqual([])
 
-    invoke.mockImplementation(async (command: string) => {
+    bridge.onInvoke(command => {
       if (command === 'list_ssh_tunnel_status') {
         return [
           {
@@ -92,7 +84,7 @@ describe('ssh tunnel transport', () => {
       host: '10.0.0.8',
       hostKeyFingerprint: 'SHA256:abc',
     })
-    invoke.mockImplementation(async (command: string) => {
+    bridge.onInvoke(command => {
       if (command === 'list_ssh_tunnel_status') {
         return [
           {
@@ -110,7 +102,8 @@ describe('ssh tunnel transport', () => {
 
     await tunnels.reconcileSshTunnels()
 
-    expect(invoke).not.toHaveBeenCalledWith(
+    expect(bridge.call).not.toHaveBeenCalledWith(
+      'Jean.Invoke',
       'start_ssh_tunnel',
       expect.anything()
     )

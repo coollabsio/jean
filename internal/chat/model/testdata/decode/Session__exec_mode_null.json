@@ -1,0 +1,13 @@
+{
+  "id": "s",
+  "name": "Session 1",
+  "order": 0,
+  "created_at": 1,
+  "updated_at": 2,
+  "selected_execution_mode": null,
+  "selected_thinking_level": null,
+  "selected_effort_level": null,
+  "claude_session_id": null,
+  "devin_config_options": null,
+  "enabled_mcp_servers": null
+}

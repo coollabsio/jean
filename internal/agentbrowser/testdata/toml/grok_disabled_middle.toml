@@ -1,0 +1,3 @@
+disabled_mcp_servers = ["x", "agent-browser", "y"] # note
+[a]
+b = 1

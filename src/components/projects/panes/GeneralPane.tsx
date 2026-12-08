@@ -217,10 +217,9 @@ export function GeneralPane({
       return
     }
 
-    const { open } = await import('@tauri-apps/plugin-dialog')
-    const selected = await open({
+    const { nativeInvoke } = await import('@/lib/native-bridge')
+    const selected = await nativeInvoke<string | null>('dialog_open', {
       directory: true,
-      multiple: false,
       title: 'Select worktrees base directory',
     })
     if (selected) saveWorktreesDir(selected)

@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { installNativeBridge } from '@/test/native-bridge'
 import {
   getPreferenceSearchEntries,
   searchPreferenceEntries,
@@ -25,27 +26,8 @@ const paneSources = import.meta.glob<string>(
   { query: '?raw', import: 'default', eager: true }
 )
 
-const setTauriInternals = (enabled: boolean) => {
-  if (enabled) {
-    Object.defineProperty(window, '__TAURI_INTERNALS__', {
-      configurable: true,
-      value: { invoke: () => undefined },
-    })
-  } else {
-    delete (window as Window & { __TAURI_INTERNALS__?: unknown })
-      .__TAURI_INTERNALS__
-  }
-}
-
 describe('preferences search index', () => {
-  afterEach(() => {
-    delete (window as Window & { __TAURI_INTERNALS__?: unknown })
-      .__TAURI_INTERNALS__
-  })
-
   it('omits native-only sections in browser builds', () => {
-    setTauriInternals(false)
-
     nativeOnlyEntryIds.forEach(id => {
       expect(getPreferenceSearchEntries().some(entry => entry.id === id)).toBe(
         false
@@ -60,7 +42,7 @@ describe('preferences search index', () => {
   })
 
   it('includes native-only sections in the desktop app', () => {
-    setTauriInternals(true)
+    installNativeBridge()
 
     nativeOnlyEntryIds.forEach(id => {
       expect(getPreferenceSearchEntries().some(entry => entry.id === id)).toBe(
@@ -76,8 +58,6 @@ describe('preferences search index', () => {
   })
 
   it('finds the server preview hostname in web access', () => {
-    setTauriInternals(false)
-
     expect(
       searchPreferenceEntries('preview hostname').some(
         entry => entry.id === 'general-browser'
@@ -86,7 +66,7 @@ describe('preferences search index', () => {
   })
 
   it('routes backend searches to dedicated backend panes', () => {
-    setTauriInternals(true)
+    installNativeBridge()
 
     expect(searchPreferenceEntries('claude model')[0]?.pane).toBe('claude')
     expect(searchPreferenceEntries('codex reasoning')[0]?.pane).toBe('codex')
@@ -105,7 +85,7 @@ describe('preferences search index', () => {
   })
 
   it('routes terminal searches to the dedicated terminal pane', () => {
-    setTauriInternals(true)
+    installNativeBridge()
 
     expect(searchPreferenceEntries('terminal renderer')[0]?.pane).toBe(
       'terminal'
@@ -114,8 +94,6 @@ describe('preferences search index', () => {
   })
 
   it('finds chat file-path and spellcheck settings', () => {
-    setTauriInternals(false)
-
     expect(
       searchPreferenceEntries('spellcheck').some(
         entry => entry.id === 'general-chat'
@@ -129,15 +107,12 @@ describe('preferences search index', () => {
   })
 
   it('returns relevant appearance hits for font queries', () => {
-    setTauriInternals(false)
     const results = searchPreferenceEntries('appearance font')
 
     expect(results.some(entry => entry.id === 'appearance-fonts')).toBe(true)
   })
 
   it('finds the collapsed sidebar edge setting', () => {
-    setTauriInternals(false)
-
     expect(searchPreferenceEntries('screen edge')[0]?.id).toBe(
       'appearance-sidebar'
     )
@@ -147,9 +122,8 @@ describe('preferences search index', () => {
     const renderedAnchors = Object.values(paneSources).flatMap(source =>
       [...source.matchAll(/anchorId="(pref-[a-z0-9-]+)"/g)].map(m => m[1])
     )
-    setTauriInternals(true)
     const indexed = new Set(getPreferenceSearchEntries().map(e => e.anchorId))
-    setTauriInternals(false)
+    installNativeBridge()
     getPreferenceSearchEntries().forEach(e => indexed.add(e.anchorId))
 
     expect(renderedAnchors.length).toBeGreaterThan(0)
@@ -157,17 +131,16 @@ describe('preferences search index', () => {
   })
 
   it('shows the web access sign-out section only in web access', () => {
-    setTauriInternals(false)
     expect(searchPreferenceEntries('sign out')[0]?.id).toBe('general-session')
 
-    setTauriInternals(true)
+    installNativeBridge()
     expect(
       getPreferenceSearchEntries().some(entry => entry.id === 'general-session')
     ).toBe(false)
   })
 
   it('finds settings that were missing from the index', () => {
-    setTauriInternals(true)
+    installNativeBridge()
 
     expect(searchPreferenceEntries('sentry auth token')[0]?.id).toBe(
       'integrations-sentry'

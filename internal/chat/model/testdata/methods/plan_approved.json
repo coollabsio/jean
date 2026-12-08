@@ -1,0 +1,24 @@
+{
+  "id": "s1",
+  "worktree_id": "w1",
+  "name": "Plan work",
+  "order": 2,
+  "created_at": 100,
+  "waiting_for_input_type": "plan",
+  "pending_plan_message_id": "m2",
+  "approved_plan_message_ids": [
+    "m2"
+  ],
+  "runs": [
+    {
+      "run_id": "r1",
+      "user_message_id": "u-r1",
+      "user_message": "do r1",
+      "started_at": 110,
+      "status": "completed",
+      "ended_at": 120,
+      "assistant_message_id": "a1",
+      "execution_mode": "plan"
+    }
+  ]
+}

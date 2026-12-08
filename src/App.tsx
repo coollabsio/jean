@@ -26,7 +26,8 @@ import {
 } from '@/lib/environment'
 import { useNativeWindowCloseGuard } from '@/hooks/useNativeWindowCloseGuard'
 import { QuitConfirmationDialog } from '@/components/layout/QuitConfirmationDialog'
-import { setServerPlatform } from '@/lib/platform'
+import { openExternal, setServerPlatform } from '@/lib/platform'
+import { nativeInvoke, nativeListen } from '@/lib/native-bridge'
 import { projectsQueryKeys } from '@/services/projects'
 import { chatQueryKeys } from '@/services/chat'
 import {
@@ -72,14 +73,9 @@ import { useUIStore } from './store/ui-store'
 import {
   resolveInstallPendingAction,
   normalizeReleaseNotes,
+  JEAN_DOWNLOAD_URL,
   shouldOfferUpdateCheck,
-  needsManualDownload,
 } from './lib/app-update'
-import {
-  currentBundleType,
-  noticeIfNewerRelease,
-  showJeanDownloadNotice,
-} from './lib/jean-download-notice'
 import type { AppPreferences } from './types/preferences'
 import { useChatStore } from './store/chat-store'
 import { useProjectsStore } from './store/projects-store'
@@ -127,6 +123,21 @@ import { dismissTransientUi } from './lib/dismiss-transient-ui'
 import { JeanLoadingScreen } from './components/shared/JeanLoadingScreen'
 import { NetworkOfflineScreen } from './components/shared/NetworkOfflineScreen'
 import { relaunchAfterUIStateSave } from './lib/ui-state-relaunch'
+
+/** A newer Jean found by the Go `updater_check` command. */
+interface AppUpdate {
+  version: string
+  notes: string
+  date: string
+  /** The app cannot update itself (deb/rpm install): open the download page. */
+  manual: boolean
+}
+
+/** Payload of the `updater:progress` event while `updater_install` runs. */
+interface UpdaterProgress {
+  downloaded: number
+  total: number
+}
 
 interface AutoFixStoppedEvent {
   projectId: string
@@ -217,9 +228,9 @@ function App() {
   // Linux: route OS file drops (intercepted in Rust) to a terminal or the chat.
   useLinuxFileDrop()
 
-  // Holds the update object so the title bar indicator can trigger install later
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const pendingUpdateRef = useRef<any>(null)
+  // Holds the update found by `updater_check` so the title bar indicator can
+  // trigger install later
+  const pendingUpdateRef = useRef<AppUpdate | null>(null)
 
   useEffect(() => {
     invoke<'mac' | 'windows' | 'linux'>('get_server_platform')
@@ -248,17 +259,21 @@ function App() {
   }, [])
 
   const relaunchApp = useCallback(async () => {
-    const { relaunch } = await import('@tauri-apps/plugin-process')
-    await relaunchAfterUIStateSave(relaunch)
+    await relaunchAfterUIStateSave(() =>
+      nativeInvoke<undefined>('app_relaunch')
+    )
   }, [])
 
   const installAppUpdate = useCallback(
-    async (update: {
-      version: string
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      downloadAndInstall: (cb: (event: any) => void) => Promise<void>
-    }) => {
+    async (update: AppUpdate) => {
       const ui = useUIStore.getState()
+
+      if (update.manual) {
+        ui.setUpdateModalVersion(null)
+        ui.setPendingUpdateVersion(update.version)
+        await openExternal(JEAN_DOWNLOAD_URL)
+        return
+      }
 
       // Already installed this session — only relaunch is needed (#507).
       if (ui.updateReadyVersion) {
@@ -269,8 +284,6 @@ function App() {
         return
       }
 
-      let totalBytes = 0
-      let downloadedBytes = 0
       const toastId = toast.loading(
         `Downloading update ${update.version} (Local)...`
       )
@@ -283,27 +296,25 @@ function App() {
       ui.setUpdateModalVersion(null)
 
       try {
-        await update.downloadAndInstall(event => {
-          switch (event.event) {
-            case 'Started':
-              totalBytes = event.data.contentLength ?? 0
-              logger.info(`Downloading ${totalBytes} bytes`)
-              break
-            case 'Progress':
-              downloadedBytes += event.data.chunkLength
-              if (totalBytes > 0) {
-                const percent = Math.round((downloadedBytes / totalBytes) * 100)
-                toast.loading(`Downloading update (Local)... ${percent}%`, {
-                  id: toastId,
-                })
-              }
-              break
-            case 'Finished':
-              logger.info('Download complete, installing...')
+        const unlistenProgress = await nativeListen<UpdaterProgress>(
+          'updater:progress',
+          ({ payload: { downloaded, total } }) => {
+            if (total <= 0) return
+            if (downloaded >= total) {
               toast.loading('Installing update (Local)...', { id: toastId })
-              break
+              return
+            }
+            const percent = Math.round((downloaded / total) * 100)
+            toast.loading(`Downloading update (Local)... ${percent}%`, {
+              id: toastId,
+            })
           }
-        })
+        )
+        try {
+          await nativeInvoke('updater_install')
+        } finally {
+          unlistenProgress()
+        }
 
         // Jean-managed Codex 0.147+ needs a sibling code-mode host. Older Jean
         // versions did not install it, so repair only that missing helper after
@@ -342,18 +353,23 @@ function App() {
         store.setIsUpdateInstalling(false)
         // Restore title-bar badge so the user can retry without waiting for re-check
         store.setPendingUpdateVersion(update.version)
-        // The update did not happen: point to jean.build.
-        toast.error(`Update failed: ${errorStr}`, {
-          id: toastId,
-          duration: 8000,
-        })
-        showJeanDownloadNotice(update.version)
+        if (errorStr.includes('invalid updater binary format')) {
+          toast.error(
+            `Auto-update not supported for this installation type. Please update manually.`,
+            { id: toastId, duration: 8000 }
+          )
+        } else {
+          toast.error(`Update failed: ${errorStr}`, {
+            id: toastId,
+            duration: 8000,
+          })
+        }
       }
     },
     [relaunchApp]
   )
 
-  /** Native shell: run Tauri updater when a web client requests desktop install. */
+  /** Native shell: run the desktop updater when a web client requests desktop install. */
   const runNativeDesktopUpdateInstall = useCallback(async () => {
     if (!isNativeApp()) return
     try {
@@ -361,16 +377,11 @@ function App() {
         await installAppUpdate(pendingUpdateRef.current)
         return
       }
-      const { check } = await import('@tauri-apps/plugin-updater')
-      const update = await check()
+      const update = await nativeInvoke<AppUpdate | null>('updater_check')
       if (!update) {
         toast.success('You are running the latest version')
         useUIStore.getState().setPendingUpdateVersion(null)
         useUIStore.getState().setUpdateModalVersion(null)
-        return
-      }
-      if (needsManualDownload(update.version, await currentBundleType())) {
-        showJeanDownloadNotice(update.version)
         return
       }
       pendingUpdateRef.current = update
@@ -378,7 +389,6 @@ function App() {
     } catch (error) {
       logger.error('Host-requested desktop update failed', { error })
       toast.error(`Update failed: ${String(error)}`, { duration: 8000 })
-      void noticeIfNewerRelease()
     }
   }, [installAppUpdate])
 
@@ -1319,9 +1329,7 @@ function App() {
       }
 
       try {
-        const { check } = await import('@tauri-apps/plugin-updater')
-
-        const update = await check()
+        const update = await nativeInvoke<AppUpdate | null>('updater_check')
         if (update) {
           // Re-check guards after the async network call — install may have started
           const after = useUIStore.getState()
@@ -1332,21 +1340,6 @@ function App() {
               isUpdateInstalling: after.isUpdateInstalling,
             })
           ) {
-            try {
-              await update.close?.()
-            } catch {
-              // Resource may already be released
-            }
-            return
-          }
-
-          if (needsManualDownload(update.version, await currentBundleType())) {
-            try {
-              await update.close?.()
-            } catch {
-              // Resource may already be released
-            }
-            showJeanDownloadNotice(update.version)
             return
           }
 
@@ -1356,14 +1349,13 @@ function App() {
             .getState()
             .setUpdateModalVersion(
               update.version,
-              normalizeReleaseNotes(update.body)
+              normalizeReleaseNotes(update.notes),
+              update.manual
             )
         }
       } catch (checkError) {
         logger.error(`Update check failed: ${String(checkError)}`)
-        // Silent for network issues. A newer release that this install has
-        // no update for (an AppImage) points to jean.build.
-        void noticeIfNewerRelease()
+        // Silent fail for update checks - don't bother user with network issues
       }
     }
 
@@ -1402,7 +1394,7 @@ function App() {
 
     // Listen for update object from manual "Check for Updates" menu
     const handleUpdateAvailable = (e: Event) => {
-      pendingUpdateRef.current = (e as CustomEvent).detail
+      pendingUpdateRef.current = (e as CustomEvent<AppUpdate>).detail
     }
     window.addEventListener('update-available', handleUpdateAvailable)
 
@@ -1602,7 +1594,7 @@ function App() {
   }, [webBackend, queryClient])
 
   // Web clients request desktop install via apply_server_update → this event.
-  // Only the *host* native shell should run Tauri's updater (not a remote client
+  // Only the *host* native shell should run the desktop updater (not a remote client
   // that happens to receive the same event over the WebSocket).
   useEffect(() => {
     if (!isNativeApp()) return

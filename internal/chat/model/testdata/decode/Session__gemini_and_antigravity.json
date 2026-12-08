@@ -1,0 +1,9 @@
+{
+  "id": "s",
+  "name": "Session 1",
+  "order": 0,
+  "created_at": 1,
+  "updated_at": 2,
+  "gemini_session_id": "g",
+  "antigravity_session_id": "a"
+}

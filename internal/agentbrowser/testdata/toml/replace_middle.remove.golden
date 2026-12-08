@@ -1,0 +1,8 @@
+[mcp_servers.a]
+c = 1
+
+[mcp_servers.z]
+c = 2
+
+[other]
+x = 1

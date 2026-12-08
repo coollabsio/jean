@@ -1,6 +1,6 @@
 # Architecture Guide
 
-High-level architectural overview and mental models for the Jean desktop application (Tauri + React).
+High-level architecture and mental models for Jean. Jean is a desktop app with a Go core and a React frontend. The desktop shell uses [MyGo](https://mygo.run) (`github.com/egoist/mygo`). The same Go core also runs as a headless server for web access.
 
 ## Philosophy
 
@@ -9,6 +9,126 @@ High-level architectural overview and mental models for the Jean desktop applica
 3. **Performance by Design** - Patterns that prevent common performance pitfalls
 4. **Security First** - Built-in security patterns for file system operations
 5. **Extensible Foundation** - Easy to add new features without refactoring
+
+## Go Backend
+
+### Architecture
+
+```
+React (src/)  ── src/lib/transport.ts ──┬── MyGo bridge: call("Jean.Invoke", cmd, args), on("jean:event")   (desktop)
+                                        └── WebSocket /ws  {type:"invoke"|"response"|"error"|"event"}      (web access)
+                                                      │
+                                             core.Dispatch(ctx, rt, cmd, args)
+                                                      │
+                                   internal/<module> handlers, registered in init()
+```
+
+- One command registry serves both transports. `cmd/jean/main.go` binds one MyGo service, `Jean.Invoke`, that calls `core.Dispatch`. The WebSocket server (`internal/server/ws.go`) calls the same function.
+- One event stream. `rt.Emit(event, payload)` sends each event to the MyGo window (`jean:event` with `{event, payload}`) and to every WebSocket client (`{type:"event", event, payload}`).
+- The frontend calls `invoke` and `listen` from `@/lib/transport`. The desktop bridge is `src/lib/native-bridge.ts`.
+- The data directory is `com.jean.desktop` under the user data directory (`core.RuntimeFromEnvironment`). `JEAN_DATA_DIR` overrides it.
+
+### Package layout
+
+| Path                                       | Contents                                                                                                                                                                                         |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `go.mod`                                   | Module `github.com/coollabsio/jean`                                                                                                                                                              |
+| `mygo.json`                                | MyGo app config: identifier, dev server, frontend build command                                                                                                                                  |
+| `webdist.go`                               | Package `jean`: embeds the built frontend (`dist/`) for the window and Web Access. The server serves `JEAN_DIST_DIR` instead when set                                                            |
+| `cmd/jean/`                                | Desktop app (MyGo window). `jean --headless` runs the web access server only                                                                                                                     |
+| `cmd/jean-server/`                         | Headless server binary, with no webview dependency                                                                                                                                               |
+| `internal/app/`                            | Startup: CLI args (`ParseCLIArgs`), `RunHeadless`                                                                                                                                                |
+| `internal/core/`                           | Runtime (data paths, events), command registry, lifecycle hooks, helper-process modes                                                                                                            |
+| `internal/server/`                         | HTTP server, WebSocket protocol, auth, file routes, event replay                                                                                                                                 |
+| `internal/modules/`                        | Blank imports of every module package, so their `init()` functions run                                                                                                                           |
+| `internal/platform/`                       | OS helpers: processes, CLI detection, WSL, atomic writes                                                                                                                                         |
+| `internal/preferences/`                    | App preferences and UI state                                                                                                                                                                     |
+| `internal/projects/`                       | Projects, worktrees, git. `aiops/` (PR, commit, review with AI) and `chatops/` (worktree lifecycle that needs chat)                                                                              |
+| `internal/chat/`                           | Chat orchestrator (send, cancel, resume, prompts). Subpackages: `model`, `store`, `registry`, `proc`, `queue`, `sessions`, `naming`, `files`, `mcp`, `backend`, and one package per chat backend |
+| `internal/cli/<name>/`                     | CLI install, status, auth, and binary resolution per backend (`claude`, `codex`, `gh`, ...)                                                                                                      |
+| `internal/integrations/`                   | GitHub, GitLab, Linear, Plane, Sentry                                                                                                                                                            |
+| `internal/terminal/`                       | PTY terminals                                                                                                                                                                                    |
+| `internal/background/`                     | Git and PR polling, focus state                                                                                                                                                                  |
+| `internal/autofix/`                        | Mr. Robot                                                                                                                                                                                        |
+| `internal/mcpserver/`, `internal/jeanmcp/` | Jean MCP server, and MCP config install for the CLIs                                                                                                                                             |
+| `internal/desktop/`                        | Desktop-only commands: dialogs, opener, clipboard, updater, window, embedded browser, SSH tunnels                                                                                                |
+
+`internal/chat/backend/doc.go` lists each chat backend package, the interfaces it implements, and the hooks it installs.
+
+### Commands
+
+- Register a command once, in an `init()` of its package, with `core.Command` (typed args), `core.CommandRequired` (typed args plus required argument names), or `core.Register` (raw JSON). There is no second registration for web access.
+- Add a blank import of a new package to `internal/modules/modules.go`. `cmd/jean` imports the desktop packages itself.
+- `core.Dispatch` changes top-level argument keys to camelCase before it decodes them. Declare camelCase `json` tags on argument structs. `CommandRequired` takes the required names in snake_case and returns `Missing field: <name>` when one is absent.
+- Persisted structs (`AppPreferences`, `UIState`) keep snake_case `json` tags.
+- An unknown command returns `Unknown command: <name>`. The frontend checks for this text to detect older servers.
+- Mutations that other clients must see call `rt.EmitCacheInvalidation(keys...)`. This emits `cache:invalidate`.
+
+### Package rules
+
+- **No import cycles.** Lower packages never import higher ones. Order, low to high: `core`, `platform` → `preferences`, `chat/registry`, `chat/mcp`, `chat/model` → `projects`, `cli/*` → `integrations/*` → chat storage and backends → `chat` (orchestrator), `terminal`, `mcpserver`, `server` extras.
+- **Up-calls use hooks.** When a low package must call up, it exposes a hook (`SetXxx(func...)` or an exported `var Xxx func(...)`). The higher package installs it in `init()`. Examples: `preferences.RegisterCLISourceDetector`, `preferences.OnBeforeSave` / `OnAfterSave`, `projects.SetBaseSessionRestorer`, `terminal.SetSessionNamer`, `background.SetWakeupFirer`.
+- **Backend parsers register up.** `store.RegisterBackendLog(backend, store.BackendLog{...})` installs a backend's run-log parser. Each backend calls it from `init()`. Use the same pattern for any other "call every backend" switch.
+- **CLI packages** (`internal/cli/<name>`) export `ResolveBinary(rt *core.Runtime) string`. Chat backends call it to find the binary.
+- **Desktop-only commands** (dialogs, clipboard, file reads, window control, opener) use `core.CommandLocal` or `core.RegisterLocal`. They live under `internal/desktop/...`, which only `cmd/jean` imports. Over WebSocket they return `Unknown command`.
+- **Module versions** are pinned in `go.mod`. Do not add a dependency without a reason.
+- **Lifecycle.** Use `core.OnStart(fn)` for pollers, startup scans, and recovery. Use `core.OnStop(fn)` for exit cleanup. Both binaries run them (`RunStartHooks`, `RunStopHooks`). Do not start goroutines from `init()`.
+- **Helper processes.** A module that relaunches Jean as a helper registers `core.RegisterHostMode(flag, fn)`. Flags: `--jean-pi-rpc-host`, `--jean-claude-host`, `--jean-grok-acp-host`, `--jean-kimi-acp-host`, `--jean-muse-msp-host`, `--jean-mcp-stdio`. Both binaries call `core.RunHostMode` first. Use `proc.HostExecutable` to find the current executable.
+- **Background processes** use `platform.SilentCommand` (no console window on Windows). Open URLs with `platform.OpenURLInBrowser`.
+
+### Implementation notes
+
+- **Shared helpers live low.** Use `core.NewUUID`, `core.Ptr`, `core.NowSecs`, `core.OptionalString`, `platform.Exists`, `platform.IsFile`, `platform.Lossy`, `store.AppendSyntheticReply`, and `projects.SanitizeFolderName`. Do not copy them into a package.
+- **Encoding.** `Dispatch` results and `rt.Emit` payloads do not escape `<`, `>`, and `&`.
+- **Headless args.** `app.ParseCLIArgs` reads the environment first, then the flags. It ignores unknown flags. The headless server reuses the saved `http_server_token` and saves a generated one. It does not save a `--token` value.
+- **Killed children.** After a kill, Go `Wait` waits for output pipes that a grandchild can hold open. Use `platform.KillAndReap` or set `cmd.WaitDelay`.
+- **Jean MCP build mode.** `jeanmcp.BuildMode` is `dev` unless the release build sets `prod` (`bun run mygo:build` does). A dev server started with the real `HOME` writes the real CLI MCP configs.
+- **Linux file drop.** WebKitGTK gives no `Files` for file-manager drags, so MyGo's drop events do not fire. `internal/desktop/window/file_drop_linux.go` takes GTK `text/uri-list` drops and emits `linux-file-drop` in CSS pixels.
+
+### Desktop command contract
+
+All are `core.CommandLocal` in `internal/desktop/contract.go`. Argument keys are camelCase.
+
+| Command                     | Args                                                                          | Result                                                  | Purpose                                  |
+| --------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------- |
+| `dialog_open`               | `title?, directory?, multiple?, defaultPath?, filters?: [{name, extensions}]` | `string \| null`, or `string[] \| null` when `multiple` | Open-file or folder dialog               |
+| `dialog_save`               | `title?, defaultPath?, filters?`                                              | `string \| null`                                        | Save dialog                              |
+| `dialog_ask`                | `title?, message, kind?: info\|warning\|error, okLabel?, cancelLabel?`        | `boolean`                                               | Confirm dialog                           |
+| `dialog_message`            | `title?, message, kind?`                                                      | `null`                                                  | Message dialog                           |
+| `opener_open_url`           | `url`                                                                         | `null`                                                  | Open an `http`, `https`, or `mailto` URL |
+| `opener_open_path`          | `path`                                                                        | `null`                                                  | Open a file with its default app         |
+| `opener_reveal_path`        | `path`                                                                        | `null`                                                  | Show a file in the file manager          |
+| `clipboard_write_image`     | `pngBase64`                                                                   | `null`                                                  | Copy an image                            |
+| `fs_read_file_base64`       | `path`                                                                        | `string`                                                | Read a dropped file                      |
+| `app_get_version`           | —                                                                             | `string`                                                | App version                              |
+| `app_relaunch` / `app_exit` | — / `code?`                                                                   | `null`                                                  | Restart or quit                          |
+| `path_home_dir`             | —                                                                             | `string`                                                | Home directory                           |
+| `updater_check`             | —                                                                             | `{version, notes, date} \| null`                        | Check for an update                      |
+| `updater_install`           | —                                                                             | `null`; emits `updater:progress` `{downloaded, total}`  | Download and install the update          |
+
+Window control in the page uses MyGo's runtime (`globalThis.mygo.window`, enabled by `mygo.BindWindowControls()`), not commands. See `src/lib/native-window.ts`.
+
+The main window loads its page at `tauri://localhost/` (`http://tauri.localhost/` on Windows), not at MyGo's `mygo://localhost/` (`internal/desktop/window/origin.go`). The page keeps remote hosts, themes and other client settings in localStorage, which belongs to the origin. Jean 1.0 (Tauri) used this origin, so the settings of an updated install stay. Do not change the scheme: that empties the users' localStorage. Under `mygo dev` the window loads the Vite dev server.
+
+Local file images load from `asset://localhost/<path>` (`internal/desktop/window/asset.go`; `convertFileSrc` in `src/lib/transport.ts`).
+
+The page scheme handler sends a Content Security Policy (`pageCSP` in `origin.go`): Jean 1.0's policy without Tauri's `ipc:` sources. MyGo's bridge is not subject to it. A new kind of request from the page (an iframe, a font or a worker from another origin) needs a matching source in `pageCSP`.
+
+Desktop lifecycle (`cmd/jean/main.go`):
+
+- Web Access starts at launch when `http_server_auto_start` is on (`desktop.AutoStartWebAccess`). The headless server starts its own server and does not call it.
+- `window.GuardQuit` stops a quit and hides the main window while `registry.HasNonsurvivableRunningSessions` is true, as Jean 1.0 did. Jean does not quit later on its own: a Dock click shows the window, and the user quits again after those sessions end. A quit that the OS forces (logout) is not stopped.
+- `window.MigrateWindowState` copies the main window size and position from the Tauri `.window-state.json` into MyGo's state one time, when MyGo has none.
+
+### Known gaps in the desktop shell
+
+- `containNativeUnlisten` in `src/lib/transport.ts` is probably dead code. The MyGo bridge's unlisten cannot throw.
+
+### Risks
+
+- MyGo is pre-1.0 (v0.11.1). API changes are likely. Local docs: `$(go env GOMODCACHE)/github.com/egoist/mygo@v0.11.1/docs/`.
+- On Linux, the desktop app needs WebKitGTK 4.1. The headless server needs nothing.
+- The data directory is the same one that older Jean installs use. Do not run two Jean versions on it at the same time. A build can set another folder with `-ldflags "-X github.com/coollabsio/jean/internal/core.DataDirName=..."`.
 
 ## Mental Models
 
@@ -54,22 +174,22 @@ See [state-management.md](./state-management.md) for detailed patterns.
 
 ### Event-Driven Bridge Architecture
 
-The Rust backend is the only consumer of persisted queued chat prompts. It
+The Go backend is the only consumer of persisted queued chat prompts. It
 starts the next prompt after a run ends and resumes a queued session when that
 session is opened after a restart. Frontend clients display `queue:updated` and
 `chat:sending` events but must not dequeue or send queued prompts themselves.
 
-Rust and React communicate through three patterns:
+Go and React communicate through three patterns:
 
 ```
 1. User Actions:
    Menu Click / Keyboard Shortcut / Command Palette → Command Execution → State Update
 
 2. Frontend → Backend:
-   React → invoke("command_name", args) → Rust handler → Response
+   React → invoke("command_name", args) → core.Dispatch → Go handler → Response
 
 3. Backend → Frontend:
-   Rust background task → app.emit("event-name", data) → React listen() handler → State Update
+   Go background task → rt.Emit("event-name", payload) → React listen() handler → State Update
    (Used by git status polling, PR status updates, worktree events)
 ```
 
@@ -77,57 +197,57 @@ The `chat:backend_retry` event is emitted before each provider backoff wait
 (rate limit, overload) so a long backoff does not look like a hung run.
 OpenCode is the only emitter: it retries internally and reports each wait as
 an SSE `session.status` event with `status.type == "retry"`; the shared SSE
-listener in `jean-core/src/chat/opencode.rs` maps it to `chat:backend_retry`
+listener in `internal/chat/opencode/v1_sse.go` maps it to `chat:backend_retry`
 (child/subagent retries fan in to the parent run). The frontend shows a
 replaceable toast (one id per session) with the retry number, wait duration,
 and reason; the toast is dismissed when the run ends (`chat:done`,
-`chat:error`, or `chat:cancelled`). The event is registered as replayable in
-the HTTP server so web access clients also receive it after a reconnect.
+`chat:error`, or `chat:cancelled`). The event is replayable in the HTTP
+server (`internal/server/replay.go`), so web access clients also receive it
+after a reconnect.
 
 **User turn outcome.** The backend owns a typed prompt from the moment
-`run_log::start_run` records it. `chat:cancelled` and `chat:error` are stop
+`store.StartRun` records it. `chat:cancelled` and `chat:error` are stop
 signals: they end the live turn in the UI but never decide what happens to the
 prompt. `send_chat_message` emits one `chat:user-turn` event at every exit after
-`start_run`, after the run log and session state are final, with
+`StartRun`, after the run log and session state are final, with
 `user_turn: "persisted" | "withdrawn"` derived from
-`RunEntry::user_turn_outcome()` (the same rule history rendering uses) and
+`RunEntry.UserTurnOutcome()` (the same rule history rendering uses) and
 `restore_draft` (true for `withdrawn`). A rejected `send_chat_message` invoke
 means `not_accepted`: the prompt was never recorded. The frontend
 (`useStreamingEvents` `chat:user-turn` handler, `useSendMessage.onError`)
 restores the composer and drops the optimistic user message only on
 `not_accepted` or `withdrawn`; on `persisted` it leaves the composer alone and
-refetches. Internally `send_chat_message_inner` returns `SendError { message,
-user_turn }` so the backend queue drain requeues exactly the prompts the
-composer would restore.
+refetches. Internally `sendInner` (`internal/chat/send.go`) returns
+`*backend.SendError{Message, UserTurn}`, so the backend queue drain requeues
+exactly the prompts the composer would restore.
 
 **Chat-to-chat delegation (Jean MCP).** A chat session that calls the Jean MCP
 `send_chat_message` tool gets the end of that run back as a message queued
-into its own session (`jean-core/src/chat/delegation.rs`). The MCP send arms a
+into its own session (`internal/chat/queue/delegation.go`). The MCP send arms a
 `delegated_by` link on the child (`SessionDelegation`: origin ids, `hop`,
 `armed`) before dispatching. `hop` is the caller's own hop plus one while the
 caller's link is armed (it is working for someone); a caller whose link was
 reported or never armed is a root and the child gets hop 1. A chain deeper
-than `MAX_HOPS` (3) is rejected, so at most three armed links stack at once.
+than `MaxHops` (3) is rejected, so at most three armed links stack at once.
 Ping-pong across turns (A sends to B, B's update makes A send again) is not
 bounded by the hop count; each round needs the model to call the tool again,
 nothing re-sends on its own. A target whose link is armed for a different
 origin refuses the send with a tool error; the same origin may re-arm it.
-`report_run_end` runs from the `send_chat_message` wrapper after every exit,
-from the queue drain after each run it starts, from a drop guard in each
-resume tail, and once at startup for runs that ended while Jean was closed.
-Each path reports before the session's next queued prompt starts, so the
-report sees the run as finished. It disarms under the metadata lock first and
-records a `DelegationOutcome` (status, error plus last reply of 1500 chars,
-`ended_at`, `reported_at`) on the link, so a repeat call records nothing;
-`waiting_plan` and `question` outcomes keep the link armed so the run after
-the user's answer reports too. Runs the user types into the child, and runs
-started by the update message itself, are not armed and never report. If the
-child was busy and the MCP message was rejected or steered, the link stays
-armed and the run already going reports when it ends. Manual MCP clients
-(`manual-dev`, `manual-prod`) and agents (`__agent_*__` worktrees, which use
-`agents::mcp::record_delegation`) never arm a link.
+`ReportRunEnd` runs from the `send_chat_message` wrapper after every exit,
+from the queue drain after each run it starts, from each resume tail, and once
+at startup for runs that ended while Jean was closed
+(`ReportArmedLinksOnStartup`). Each path reports before the session's next
+queued prompt starts, so the report sees the run as finished. It disarms under
+the metadata lock first and records a `DelegationOutcome` (status, error plus
+last reply of 1500 chars, `ended_at`, `reported_at`) on the link, so a repeat
+call records nothing; `waiting_plan` and `question` outcomes keep the link
+armed so the run after the user's answer reports too. Runs the user types into
+the child, and runs started by the update message itself, are not armed and
+never report. If the child was busy and the MCP message was rejected or
+steered, the link stays armed and the run already going reports when it ends.
+Manual MCP clients (`manual-dev`, `manual-prod`) never arm a link.
 
-Outcomes reach the lead in batches (`flush_lead`, serialized by one mutex):
+Outcomes reach the lead in batches (`flushLead`, serialized by one mutex):
 after a child records its outcome, the lead gets one queued message carrying
 every child outcome with no `reported_at` yet, but only when no sibling is
 still working (armed and not waiting for the user) or when this child needs
@@ -135,119 +255,125 @@ the user. Outcomes are marked reported before the push, so a crash in between
 drops that update instead of resending it on every restart; the startup sweep
 also flushes leads whose children hold unreported outcomes. A different lead
 arming a child first flushes the previous lead's pending outcome. The queued
-message carries `includeRecap: false`, which the drain passes to
-`send_chat_message_inner`, so the update turn writes no recap table. The text
-is one block per child (`[Jean session update]`, `session`, `worktree`,
-`name` and `status` header lines, `---`, then the error and last reply)
-joined by blank lines, then a footer telling the model to reply briefly. The
-frontend (`session-update.ts`) parses every block; the chat shows the update
-as one muted line, and the lead's sub-sessions (same worktree, read from the
-session list with live store status) live in `SubSessionPanel.tsx`: a column
-docked right of the messages when the chat is at least `@4xl` wide, otherwise
-a strip above the composer.
+message carries `includeRecap: false`, which the drain passes to the send, so
+the update turn writes no recap table. The text is one block per child
+(`[Jean session update]`, `session`, `worktree`, `name` and `status` header
+lines, `---`, then the error and last reply) joined by blank lines, then a
+footer telling the model to reply briefly. The frontend
+(`src/components/chat/session-update.ts`) parses every block; the chat shows
+the update as one muted line, and the lead's sub-sessions (same worktree, read
+from the session list with live store status) live in `SubSessionPanel.tsx`: a
+column docked right of the messages when the chat is at least `@4xl` wide,
+otherwise a strip above the composer.
 
 **Versioned run state.** The backend is the single source of run state. Each
-`SessionMetadata` carries `status_version: u64`, bumped in one place:
-`storage.rs` `save_metadata_internal` compares the on-disk copy's
-`run_state_signature()` (per-run status, cancel and assistant flags, waiting
-flags) with the copy being written and advances the version when they differ,
-never below either side. Every transition path (`start_run`, complete, cancel,
-crash, `finish_orphaned_runs`, `recover_incomplete_runs`, resume, waiting-flag
-updates, session sync) persists through that path, so none can forget to bump
-it, and a stale in-memory copy cannot lower it. `SessionMetadata::run_state()`
-builds the `RunState` snapshot (`status: running | resumable | cancelled |
-error | idle`, `statusVersion`, `runId`, `startedAt`, `executionMode`,
-`waitingForInput`); `get_session_status` and `get_run_states(sessionIds?)`
-share it. With no ids, `get_run_states` repairs orphaned runs
-(`recover_incomplete_runs_for`, idempotent) and returns only live sessions, so
-a client treats every other session it owns as idle; `/api/init` ships the
-same list as `runStates` and `bootstrap_project` as `runStates`. `chat:done`
-(central emit), `chat:cancelled`, and `chat:user-turn` carry `status_version`
-where the emitter can read it. Frontend: `chat-store` keeps
-`runStateVersions`; `acceptRunStateVersion` drops versioned events older than
-what was applied, `applyRunStateSnapshot` reconciles sending, streaming,
-executing-mode, and waiting indicators from a snapshot (a local send that
-started after the snapshot was requested is left to its own events).
-`services/run-states.ts` `refreshRunStates` runs on socket connect and
-reconnect, remote reconnect (that server only), `ws:resync`, window focus and
-visibility (throttled), and session open (that one id). Native desktop asks
-the local core and every online remote and scopes ids per server; Web Access
-asks its origin only.
+`SessionMetadata` carries `status_version` (`uint64`), bumped in one place:
+`saveMetadataLocked` (`internal/chat/store/storage.go`) compares the on-disk
+copy's `RunStateStamp()` (per-run status, cancel and assistant flags, waiting
+flags) with the copy being written and advances the version through
+`NextStatusVersion` when they differ, never below either side. Every
+transition path (`StartRun`, complete, cancel, crash, orphan repair,
+`RecoverIncompleteRunsFor`, resume, waiting-flag updates, session sync)
+persists through that path, so none can forget to bump it, and a stale
+in-memory copy cannot lower it. `SessionMetadata.RunState()` builds the
+`RunState` snapshot (`status: running | resumable | cancelled | error | idle`,
+`statusVersion`, `runId`, `startedAt`, `executionMode`, `waitingForInput`);
+`get_session_status` and `get_run_states(sessionIds?)` share it. With no ids,
+`get_run_states` repairs orphaned runs (`RecoverIncompleteRunsFor`,
+idempotent) and returns only live sessions, so a client treats every other
+session it owns as idle; `/api/init` ships the same list as `runStates` and
+`bootstrap_project` as `runStates`. `chat:done` (central emit),
+`chat:cancelled`, and `chat:user-turn` carry `status_version` where the
+emitter can read it. Frontend: `chat-store` keeps `runStateVersions`;
+`acceptRunStateVersion` drops versioned events older than what was applied,
+`applyRunStateSnapshot` reconciles sending, streaming, executing-mode, and
+waiting indicators from a snapshot (a local send that started after the
+snapshot was requested is left to its own events). `services/run-states.ts`
+`refreshRunStates` runs on socket connect and reconnect, remote reconnect
+(that server only), `ws:resync`, window focus and visibility (throttled), and
+session open (that one id). Native desktop asks the local core and every
+online remote and scopes ids per server; Web Access asks its origin only.
 
-Three rules keep snapshots honest. `waitingForInput` in `run_state()` uses
-`SessionMetadata::has_pending_approval()` (Codex command, permission,
+Three rules keep snapshots honest. `waitingForInput` in `RunState()` uses
+`SessionMetadata.HasPendingApproval()` (Codex command, permission,
 user-input, MCP elicitation and dynamic tool requests, OpenCode and ACP
 approvals, permission denials), the same predicate the session payload uses,
-and every count is part of `run_state_signature()`, so a mid-turn approval
-badge survives a snapshot. Only `running` is live on the client; `resumable`
-means nobody is tailing the run yet, so its partial reply stays in the
-transcript. Each server resumes its own resumable runs at startup
-(`initialize_runtime` → `resume_recovered_runs` → `resume_session`), so a
-headless server with no client, or one reached only from a remote native
-desktop, picks up a surviving detached host; `resume_session` holds a
-per-session `ResumeGuard`, and a client's `check_resumable_sessions` call
-no-ops once the tail is registered. A snapshot that ends a run while streamed
-output is still on screen (its `chat:done` was missed) returns that session
-from `applyRunStateSnapshot`, and `refreshRunStates` refetches it so the
-persisted reply replaces the stream. A send this client started
-(`addSendingSession` sets `localSendIds`) is not ended by a snapshot until the
-backend acknowledges it with streamed output or a versioned event, or ten
-seconds pass; the open-session refresh otherwise lands between
-`addSendingSession` and the send invoke. Orphan repair
-(`recover_incomplete_runs_for`) reads, judges and writes each session under
-its metadata lock with the registry re-checked inside it, and resume tails
+and every count is part of `RunStateStamp()`, so a mid-turn approval badge
+survives a snapshot. Only `running` is live on the client; `resumable` means
+nobody is tailing the run yet, so its partial reply stays in the transcript.
+Each server resumes its own resumable runs at startup (the startup pass calls
+`resumeRecoveredRuns`, which calls `resume_session`), so a headless server
+with no client, or one reached only from a remote native desktop, picks up a
+surviving detached host; `resume_session` holds a per-session resume guard
+(`acquireResumeGuard` in `internal/chat/resume.go`), and a client's
+`check_resumable_sessions` call no-ops once the tail is registered. A snapshot
+that ends a run while streamed output is still on screen (its `chat:done` was
+missed) returns that session from `applyRunStateSnapshot`, and
+`refreshRunStates` refetches it so the persisted reply replaces the stream. A
+send this client started (`addSendingSession` sets `localSendIds`) is not
+ended by a snapshot until the backend acknowledges it with streamed output or
+a versioned event, or ten seconds pass; the open-session refresh otherwise
+lands between `addSendingSession` and the send invoke. Orphan repair
+(`RecoverIncompleteRunsFor`) reads, judges and writes each session under its
+metadata lock with the registry re-checked inside it, and resume tails
 finalize the run before they unregister, so a snapshot in that gap never
 marks a finished run crashed.
 
 **Run-state index and the startup pass.** `get_run_states` does not read
-session files. `chat/run_state_index.rs` keeps one `PersistedRunState` per
-session in memory (per `RuntimeContext`). `storage.rs` updates it in the two
-places every metadata change passes through: `save_metadata_file` records the
-written copy and `delete_session_data` forgets the session, both under the
-session's metadata lock. Never write or delete a session's `metadata.json`
-outside those two functions, or the index goes stale. `RunState` is built by
-`PersistedRunState::resolve(actively_managed)`; `SessionMetadata::run_state()`
-calls the same function. Orphan repair, `check_resumable_sessions`,
-`has_incomplete_opencode_turns` and `has_incomplete_codex_runs` read only the
-sessions the index marks unfinished.
+session files. `internal/chat/store/runstate.go` keeps one `PersistedRunState`
+per session in memory (per `core.Runtime`, `store.RunStateIndexFor`). The
+store updates it in the two places every metadata change passes through:
+`saveMetadataFile` records the written copy and `DeleteSessionData` forgets
+the session, both under the session's metadata lock. Never write or delete a
+session's `metadata.json` outside those two functions, or the index goes
+stale. `RunState` is built by `PersistedRunState.Resolve(activelyManaged)`;
+`SessionMetadata.RunState()` calls the same function. Orphan repair,
+`check_resumable_sessions`, `store.HasIncompleteOpencodeTurns` and the Codex
+server's incomplete-run check read only the sessions the index marks
+unfinished.
 
-The index is filled by one scan at startup. `initialize_runtime` calls
-`chat::startup_scan::start`, which claims the index and runs the pass on a
-blocking thread: `storage::scan_all_metadata` parses each `metadata.json` once
-and feeds the index, `wakeup::restore`, run recovery and resume, and the
-delegation sweep. The index reports "loading" until the whole pass ends, so
-`get_run_states`, `check_resumable_sessions`, `/api/init` and the orphaned
-server cleanups wait for the result. `run_headless` awaits
-`startup_scan::finished` before it binds the port. A context with no startup
-pass (tests) scans on first read. A new consumer of all session metadata at
-startup belongs in `StartupScan::visit`, not in another directory scan.
+The index is filled by one scan at startup. The chat package registers a
+`core.OnStart` hook (`startStartupScan` in `internal/chat/hooks.go`). It
+claims the index (`ClaimLoad`) and runs the pass in a goroutine:
+`store.ScanAllMetadata` parses each `metadata.json` once and feeds the index,
+`queue.RestoreWakeups`, run recovery and resume, and the delegation sweep. The
+index reports "loading" until the whole pass ends, so `get_run_states`,
+`check_resumable_sessions`, `/api/init` and the orphaned server cleanups wait
+for the result. `app.RunHeadless` runs the start hooks before it binds the
+port, so the claim exists before any client connects. A runtime with no
+startup pass (tests) scans on first read. A new consumer of all session
+metadata at startup belongs in the visit callback of `runStartupScan`, not in
+another directory scan.
 
 ### Backend-Owned Long-Running Jobs
 
 Long-running operations that must survive web/mobile WebSocket disconnects
-should be owned by Rust, not by a pending frontend `invoke()` response. The
-frontend should start the job and receive an immediate job id; Rust
-should run the process, persist the final state, and emit best-effort progress
-events. After a reconnect or a page reload, the frontend recovers from
-persisted session/project data or job query commands instead of relying on the
-original WebSocket response.
+should be owned by the Go backend, not by a pending frontend `invoke()`
+response. The frontend should start the job and receive an immediate job id;
+the backend should run the process, persist the final state, and emit
+best-effort progress events. After a reconnect or a page reload, the frontend
+recovers from persisted session/project data or job query commands instead of
+relying on the original WebSocket response.
 
-Current example: review magic uses `start_review_job`, which creates a Code
-Review session with a running indicator and starts the AI/CodeRabbit review in a
-Rust background task. AI review supports up to five distinct backend/model pairs
-per worktree; each pair has its own model-compatible reasoning level. A batch of
+Current example: review magic uses `start_review_job`
+(`internal/projects/aiops/reviewjobs.go`), which creates a Code Review session
+with a running indicator and starts the AI/CodeRabbit review in a background
+goroutine. AI review supports up to five distinct backend/model pairs per
+worktree; each pair has its own model-compatible reasoning level. A batch of
 AI reviews shares one Code Review session, and `review_results` stores the
 backend/model results together so the review panel can switch between them;
 entries are created with a running status so the dropdown can show loading
-state before each result arrives.
+state before each result arrives. Duplicate pairs are rejected while running.
+Job progress emits `review-job:updated`.
 
 ### MCP sign-in
 
 MCP rows in global and project settings offer **Sign in** for Claude and Codex
-servers that need authentication. `prepare_mcp_login` resolves the configured
-backend binary, validates the server name, and checks `mcp login --help` for
-`--no-browser` support. The command is registered in the shared core dispatch,
-which serves both native `dispatch_core_command` and Web Access.
+servers that need authentication. `prepare_mcp_login`
+(`internal/chat/mcp/auth.go`) resolves the configured backend binary,
+validates the server name, and checks `mcp login --help` for `--no-browser`
+support. The command is in the shared registry, so it works in the native app
+and in Web Access.
 
 Reuse `CliLoginModal` and `StandaloneTerminalSurface`; do not implement a second
 OAuth credential store. The backend CLI owns credentials, state/PKCE validation,
@@ -279,10 +405,11 @@ Config-file discovery misses servers the CLI resolves itself: claude.ai
 connectors and plugins (`claude mcp list`), Codex plugins and ChatGPT apps
 (`codex_apps`, app-server `mcpServerStatus/list`), Grok plugins and gateways
 (`grok mcp doctor --json`), and servers from other Cursor/OpenCode sources
-(`mcp list`). `jean-core/src/chat/mcp_external.rs` caches them per backend and
-worktree and appends them to each `*_cli::mcp::get_mcp_servers`.
-`get_mcp_servers` refreshes the cache in the background (at most every 5
-minutes), and health checks refresh it at once. A change emits
+(`mcp list`). `internal/chat/mcp/external.go` caches them per backend and
+worktree. Each backend installs its list command with `mcp.RegisterRefresher`,
+and `mcp.Append` adds the cached entries to the server list of
+`get_mcp_servers`. `get_mcp_servers` refreshes the cache in the background (at
+most every 5 minutes), and health checks refresh it at once. A change emits
 `cache:invalidate` with `mcp-servers`.
 
 External entries have `config: { "jeanExternal": true, "target": ... }`. Never
@@ -373,12 +500,11 @@ older server; native Jean then keeps that server's pins in its local UI state
 and moves them to the server after the server is updated.
 
 Servers expose `get_server_preferences`, `update_server_preferences`, and
-`get_server_capabilities`. Server preference responses omit client fields and
-redact secrets to configured flags. Updates use an opaque revision string to
-detect concurrent edits. Capabilities provide the server-owned Magic Prompt
-catalog/defaults; the React UI retains bundled fallbacks for older servers.
-Duplicate pairs are rejected while running. Job progress emits
-`review-job:updated`.
+`get_server_capabilities` (`internal/preferences/commands.go`). Server
+preference responses omit client fields and redact secrets to configured
+flags. Updates use an opaque revision string to detect concurrent edits.
+Capabilities provide the server-owned Magic Prompt catalog/defaults; the React
+UI retains bundled fallbacks for older servers.
 
 ### Claude and Codex logins
 
@@ -418,7 +544,7 @@ Each major system has focused documentation:
 - **[Data Persistence](./data-persistence.md)** - Disk storage patterns
 - **[State Management](./state-management.md)** - Zustand + TanStack Query patterns
 - **[Notifications](./notifications.md)** - Toast and native notifications
-- **[Logging](./logging.md)** - Rust and TypeScript logging
+- **[Logging](./logging.md)** - Go and TypeScript logging
 - **[Performance](./performance-patterns.md)** - Render optimization patterns
 - **[Testing](./testing.md)** - Quality gates and test patterns
 - **[Releases](./releases.md)** - Automated release process
@@ -429,29 +555,31 @@ Additional systems (no dedicated docs yet):
 
 - **Jean-managed CLI terminal access** - When a backend uses a Jean-managed
   CLI and no independent executable is available on `PATH`, Jean exposes the
-  managed binary to normal terminals. Unix and WSL use stable links in
-  `~/.local/bin`; Windows uses a launcher in the per-user `WindowsApps`
-  directory, which is on the standard user `PATH`. Jean repairs these launchers
-  on startup and after managed installs or upgrades. A real system `PATH`
-  installation always takes precedence.
+  managed binary to normal terminals (`platform.EnsureManagedCLILink`). Unix
+  and WSL use stable links in `~/.local/bin`; Windows uses a launcher in the
+  per-user `WindowsApps` directory, which is on the standard user `PATH`. Jean
+  repairs these launchers on startup and after managed installs or upgrades. A
+  real system `PATH` installation always takes precedence.
 
 - **Agent integrations** - Jean MCP is a mandatory runtime service. Startup
   always enables the Jean MCP socket and repairs the supported CLI config
-  entries. Legacy `jean_mcp_enabled: false` values are migrated to `true`.
-  These global entries carry only a `manual-dev`/`manual-prod` session label.
-  Native CLI sessions (terminal sessions with a `session_id`) get the real
-  session: the PTY sets `JEAN_SESSION_ID`, and the stdio helper uses it in place
-  of a manual label (`calling_session` in `jean_mcp_stdio.rs`). Codex does not
-  pass the parent env to MCP servers, so a native Codex terminal also gets
+  entries (`internal/jeanmcp`). Legacy `jean_mcp_enabled: false` values are
+  migrated to `true`. These global entries carry only a
+  `manual-dev`/`manual-prod` session label. Native CLI sessions (terminal
+  sessions with a `session_id`) get the real session: the PTY sets
+  `JEAN_SESSION_ID`, and the stdio helper uses it in place of a manual label
+  (`callingSession` in `internal/mcpserver/stdio.go`). Codex does not pass the
+  parent env to MCP servers, so a native Codex terminal also gets
   `-c mcp_servers.<name>.env.JEAN_MCP_SESSION=…` (`start_terminal`). Then
   `get_current_context` and `create_worktree` work as in chat sessions (#981).
-  Agent Browser is on by default through `agent_browser_enabled` (default
-  `true`; a saved `false` stays off), Settings → MCP Servers → Agent Browser). When it is on, startup installs
-  Agent Browser plus Chrome for Testing when they are missing and repairs its
-  MCP entries. When it is off, startup removes the Jean-written
-  `agent-browser` MCP entries from the CLI configs. Jean identifies its own
-  entries by `AGENT_BROWSER_RESTORE = "jean"` and keeps user-added entries.
-  When it is off, `apply_agent_browser_preference()` also removes every
+  Agent Browser (`internal/agentbrowser`) is on by default through
+  `agent_browser_enabled` (default `true`; a saved `false` stays off), Settings
+  → MCP Servers → Agent Browser. When it is on, startup installs Agent Browser
+  plus Chrome for Testing when they are missing and repairs its MCP entries.
+  When it is off, startup removes the Jean-written `agent-browser` MCP entries
+  from the CLI configs. Jean identifies its own entries by
+  `AGENT_BROWSER_RESTORE = "jean"` and keeps user-added entries. When it is
+  off, the chat prompt assembly (`internal/chat/prompts.go`) also removes every
   global system prompt line that mentions Agent Browser before Jean sends it
   to any backend.
   These repairs run in the background so the UI and HTTP server do not wait
@@ -467,7 +595,7 @@ Additional systems (no dedicated docs yet):
   notification with **Update** and **Later** actions. Jean does not update the
   browser until the user selects **Update**.
 
-- **Terminal** - Built-in PTY terminal emulator (`src-tauri/src/terminal/`).
+- **Terminal** - Built-in PTY terminal emulator (`internal/terminal/`).
   On Unix, terminals launched with a command run it through the user's
   interactive login shell so package scripts and native CLI sessions inherit
   the same PATH as a normally opened terminal. Structured command arguments
@@ -489,10 +617,11 @@ Additional systems (no dedicated docs yet):
   `codex resume <id>`, or `opencode --session <id>` while preserving global
   permission/yolo flags. Legacy native terminal sessions without either a typed
   ID or persisted resume arguments show the native-history picker instead of
-  silently launching an unrelated conversation. The native CLI picker also merges
-  backend-owned history from local stores where stable (`~/.codex/sessions/**`
-  and `~/.claude/projects/<escaped-cwd>/**`) and imports a chosen history row as
-  a Jean terminal session running the backend's native resume command. Resumable
+  silently launching an unrelated conversation. The native CLI picker
+  (`internal/chat/nativehistory`) also merges backend-owned history from local
+  stores where stable (`~/.codex/sessions/**` and
+  `~/.claude/projects/<escaped-cwd>/**`) and imports a chosen history row as a
+  Jean terminal session running the backend's native resume command. Resumable
   Jean chat sessions can likewise be duplicated into a separate native-client
   terminal session from the session-tab context menu; the original chat session
   remains unchanged. When an OpenCode chat run fails with a thread error or panic, the
@@ -512,9 +641,9 @@ Additional systems (no dedicated docs yet):
   **Terminal attention.** Full-screen Codex and Claude terminals report their
   turn lifecycle into a terminal-scoped signal file
   (`<app_data>/terminal-notifications/{terminal}.jsonl`, one NDJSON line per
-  event — keyed by terminal, not session, because the tailer thread that deletes
-  the file lives and dies with its terminal). Codex gets a `notify` override for
-  the official `agent-turn-complete`
+  event — keyed by terminal, not session, because the tailer that deletes
+  the file lives and dies with its terminal; `internal/terminal/attention.go`).
+  Codex gets a `notify` override for the official `agent-turn-complete`
   event; Claude gets `UserPromptSubmit` / `Stop` / `StopFailure` / `Notification`
   (`permission_prompt|worker_permission_prompt` — plain-word matchers are exact,
   not regex) / `SessionEnd` hooks injected as inline `--settings`
@@ -539,18 +668,15 @@ Additional systems (no dedicated docs yet):
   Jean itself launches is instrumented; one the user starts _by hand_ in that
   terminal carries no hook and does not report.
 
-  **Web-mode persistence.** In web access (Axum HTTP server + WebSocket),
-  panel/side/drawer and modal terminals survive a full browser refresh. Three
-  pieces cooperate:
-
   **Native remote UI.** When the desktop app selects a remote Jean, it keeps
   running its bundled React UI and routes shared backend commands and events to
   that server over authenticated HTTP/WebSocket transport. Local shell
   operations such as clipboard access, external URL opening, native menus, and
-  notifications continue to use the local Tauri runtime. When the preferred
-  editor is Zed, "Open in Editor" also stays local: Jean rewrites the remote
-  filesystem path to `ssh://[user@]host[:port]/path` and launches the local
-  `zed` CLI (SSH fields live on the remote connection profile).
+  notifications continue to use the local desktop commands
+  (`core.CommandLocal`). When the preferred editor is Zed, "Open in Editor"
+  also stays local: Jean rewrites the remote filesystem path to
+  `ssh://[user@]host[:port]/path` and launches the local `zed` CLI (SSH fields
+  live on the remote connection profile).
 
   **Native multi-server scope.** The desktop client can create independent
   background transports for enabled remote profiles. Each transport is
@@ -561,9 +687,47 @@ Additional systems (no dedicated docs yet):
 
   **SSH tunnel profiles.** A remote profile is either a direct Web Access URL
   or a desktop-managed `ssh -N` local forward to a loopback-only jean-server.
-  The supervisor lives in `src-tauri/src/ssh_tunnel/` and is not dispatched
-  through jean-core or MCP. See `docs/developer/ssh-tunnel.md`. Notifications
-  such as ntfy are not part of this transport.
+  The supervisor lives in `internal/desktop/sshtunnel/`. Its commands are
+  desktop-only (`core.CommandLocal`), so neither WebSocket clients nor MCP can
+  call them. See `docs/developer/ssh-tunnel.md`. Notifications such as ntfy are
+  not part of this transport.
+
+  **Web-mode persistence.** In web access (Go HTTP server + WebSocket),
+  panel/side/drawer and modal terminals survive a full browser refresh. Three
+  pieces cooperate:
+  1. **Backend PTY registry** (`registry` in `internal/terminal/terminal.go`)
+     keeps the real PTY process (`github.com/creack/pty` on Unix) alive, keyed
+     by `terminal_id`. The frontend is a viewer; refresh never kills the PTY.
+
+  2. **Event replay buffer** (`internal/server/replay.go`,
+     `terminalBufferMaxEvents = 12000` events/terminal and
+     `terminalBufferMaxBytes = 3MB` per terminal) holds the most
+     recent `terminal:output` and `terminal:started` envelopes with monotonic
+     sequence numbers. After a full-page refresh (`requestTerminalReplay`)
+     or a reconnect, the frontend asks for events after a given `last_seq` and
+     the backend streams the buffered slice.
+
+  3. **UI state hydration** (`src/hooks/useUIStatePersistence.ts`,
+     `restoreTerminalRuntimeState`) is web-only. On load it reads
+     `terminal_instances` / `terminal_active_ids` / `terminal_panel_open` /
+     `terminal_visible` from `ui_state.json`, then asks the backend for
+     `get_active_terminals`. Only persisted terminals whose IDs are still live
+     survive the filter; dead-PTY entries are cleared along with their
+     `sessionTerminalIds` mappings.
+
+  The frontend module-level Map in `src/lib/terminal-instances.ts` is the
+  xterm.js cache; it survives React mount/unmount but not page refresh. After a
+  refresh, `attachToContainer` checks `has_active_terminal` and, if true, calls
+  `requestTerminalReplay(terminalId, 0)` so the buffered output is painted back
+  into a fresh xterm.
+
+  **Ordering pitfall.** `TerminalView`'s auto-create-default-shell effect is
+  gated by `useUIStore.uiStateInitialized`. That flag flips to `true` only
+  after `useUIStatePersistence` finishes its async hydrate — otherwise the
+  effect would race `restoreTerminalRuntimeState`, spawn a phantom shell that
+  gets overwritten when restore completes, and leave an orphan PTY in the
+  backend registry. Don't remove the `uiStateInitialized` guard without
+  re-checking the race.
 
   **Web Access reconnect.** When an established WebSocket drops, the page
   stays and `WsTransport` (`src/lib/transport.ts`) opens a new socket: backoff
@@ -590,51 +754,17 @@ Additional systems (no dedicated docs yet):
     `sessionStorage` so the same session header is restored.
 
   **Dead-socket detection.** The server sends an app-level heartbeat when a
-  socket opens and every 5s after that
-  (`jean-core/src/http_server/websocket.rs`). The client checks every second
-  and closes a socket with no inbound frame for two intervals, about 10-11s.
-  Until the first heartbeat the limit is 25s, for servers that send no
-  heartbeat on connect; a heartbeat without `interval_ms` keeps 50s.
-  1. **Backend PTY registry** (`src-tauri/src/terminal/registry.rs`) keeps the
-     real `portable_pty` process alive in `TERMINAL_SESSIONS` keyed by
-     `terminal_id`. The frontend is a viewer; refresh never kills the PTY.
+  socket opens and every 5s after that (`pingInterval` in
+  `internal/server/ws.go`). The client checks every second and closes a socket
+  with no inbound frame for two intervals, about 10-11s. Until the first
+  heartbeat the limit is 25s, for servers that send no heartbeat on connect; a
+  heartbeat without `interval_ms` keeps 50s.
 
-  2. **Event replay buffer** (`src-tauri/src/http_server/mod.rs`,
-     `TERMINAL_BUFFER_MAX_EVENTS = 12000` events/terminal and
-     `TERMINAL_BUFFER_MAX_BYTES = 3MB` per terminal) holds the most
-     recent `terminal:output` and `terminal:started` envelopes with monotonic
-     sequence numbers. After a full-page refresh (`requestTerminalReplay`)
-     or a reconnect, the frontend asks for events after a given `last_seq` and
-     the backend streams the buffered slice.
-
-  3. **UI state hydration** (`src/hooks/useUIStatePersistence.ts`,
-     `restoreTerminalRuntimeState`) is web-only. On load it reads
-     `terminal_instances` / `terminal_active_ids` / `terminal_panel_open` /
-     `terminal_visible` from `ui_state.json`, then asks the backend for
-     `get_active_terminals`. Only persisted terminals whose IDs are still live
-     survive the filter; dead-PTY entries are cleared along with their
-     `sessionTerminalIds` mappings.
-
-  The frontend module-level Map in `src/lib/terminal-instances.ts` is the
-  xterm.js cache; it survives React mount/unmount but not page refresh. After a
-  refresh, `attachToContainer` checks `has_active_terminal` and, if true, calls
-  `requestTerminalReplay(terminalId, 0)` so the buffered output is painted back
-  into a fresh xterm.
-
-  **Ordering pitfall.** `TerminalView`'s auto-create-default-shell effect is
-  gated by `useUIStore.uiStateInitialized`. That flag flips to `true` only
-  after `useUIStatePersistence` finishes its async hydrate — otherwise the
-  effect would race `restoreTerminalRuntimeState`, spawn a phantom shell that
-  gets overwritten when restore completes, and leave an orphan PTY in
-  `TERMINAL_SESSIONS`. Don't remove the `uiStateInitialized` guard without
-  re-checking the race.
-
-- **Background Tasks** - Git/PR polling with focus-aware intervals (`src-tauri/src/background_tasks/`); Auto Fix (Mr. Robot) issue polling/planning/yolo handoff and scheduler active-hours window via `chrono` local time with midnight-crossing support (`jean-core/src/auto_fix/`). Scans list only issue numbers + labels; worktrees are never auto-deleted; closed/ineligible ones stop using capacity, get their queued or running plan-mode investigation stopped, and never go to yolo; failed starts/yolo runs give up after 3 attempts; GitHub rate limits defer the project 15 min. Runtime status (last scan, errors, failed issues) is in memory and exposed via `get_auto_fix_status` / `clear_auto_fix_failures`. See [Mr. Robot workspace](./mr-robot.md) for the canvas controls, preview, activity, and view separation.
-- **HTTP Server** - Tauri-free Axum server + WebSocket from `jean-core`; `src-server` provides the standalone Tokio adapter. See [server-architecture.md](./server-architecture.md).
-- **Diagnostics** - CPU/memory monitoring panel (`src-tauri/src/diagnostics/`)
-- **MCP** - Model Context Protocol server integration with per-project overrides (`src/services/mcp.ts`). First-party **Jean MCP** (`jean-core/src/jean_mcp_core.rs`) exposes project/worktree/session tools, usage + session model controls (`get_usage`, `set_session_model`), Run-command / panel-command dev environments (`get_run_environments`: running state, worktree/base session, startup command, ports, URL), plus the ship loop: `create_commit`, `push_worktree`, `detect_open_pr`, `link_worktree_pr`, `unlink_worktree_pr`, `create_pull_request`, `merge_pull_request`, `run_review` (thin wrappers over existing project commands). MCP `create_session` reuses an empty, idle chat session in the worktree before it creates another session; terminal, queued, running, closed, or previously used sessions are never reused. PR tools resolve repository paths from Jean's worktree ID; creation and linking persist the PR number and URL on the worktree. `link_session_issue` loads a GitHub issue as a context of the given session (repository resolved from the session's worktree) and emits `contexts` cache invalidation so the chat shows it. The default global prompt ("Jean Links") tells agents to call these link tools after they open a PR or issue themselves. `request_secret` asks the user for a secret in a chat card (`SecretRequestCard.tsx`) without blocking: the tool returns at once, the card sends the value to `save_secret_request`, which writes it to an owner-only file under `<app_data>/secrets/` (`jean-core/src/chat/secrets.rs`, no encryption), and the chat gets only the file path as the next user message. The file name comes from the session and tool call ids, so the card can show (`secret_request_status`) and delete (`forget_secret_request`) it. The user picks the retention on the card: until forgotten (default, for periodic tasks) or 24 hours (`-24h` suffix, removed by the hourly sweep). A `<stem>.json` file beside each value holds its label and ids. `list_secrets` shows every saved secret in a chat card (`SecretListCard.tsx`) with Delete buttons (`delete_secret`); the agent gets labels only, never values or paths. Secrets are scoped to an owner (`ownerId` in the info file): `project:<id>` for worktree sessions, `agent:<id>` for an agent's chat and task sessions (their `__agent_*__` worktrees are outside any project). `list_secrets` shows only that owner (the card can switch to all), and `get_secret(label)` returns the path of a saved secret of the same owner, so new sessions and scheduled tasks can reuse it. Scope is not a security wall: all agents run as the same OS user.
+- **Background Tasks** - Git/PR polling with focus-aware intervals (`internal/background/`); Auto Fix (Mr. Robot) issue polling/planning/yolo handoff and scheduler active-hours window in local time with midnight-crossing support (`internal/autofix/`). Scans list only issue numbers + labels; worktrees are never auto-deleted; closed/ineligible ones stop using capacity, get their queued or running plan-mode investigation stopped, and never go to yolo; failed starts/yolo runs give up after 3 attempts; GitHub rate limits defer the project 15 min. Runtime status (last scan, errors, failed issues) is in memory and exposed via `get_auto_fix_status` / `clear_auto_fix_failures`. See [Mr. Robot workspace](./mr-robot.md) for the canvas controls, preview, activity, and view separation.
+- **HTTP Server** - Go HTTP server + WebSocket (`internal/server/`). `cmd/jean-server` and `jean --headless` run it. See [server-architecture.md](./server-architecture.md).
+- **MCP** - Model Context Protocol server integration with per-project overrides (`src/services/mcp.ts`). First-party **Jean MCP** (`internal/mcpserver/`, tool list in `tools.json`) exposes project/worktree/session tools, usage + session model controls (`get_usage`, `set_session_model`), Run-command / panel-command dev environments (`get_run_environments`: running state, worktree/base session, startup command, ports, URL), plus the ship loop: `create_commit`, `push_worktree`, `detect_open_pr`, `link_worktree_pr`, `unlink_worktree_pr`, `create_pull_request`, `merge_pull_request`, `run_review` (thin wrappers over existing project commands). MCP `create_session` reuses an empty, idle chat session in the worktree before it creates another session; terminal, queued, running, closed, or previously used sessions are never reused. PR tools resolve repository paths from Jean's worktree ID; creation and linking persist the PR number and URL on the worktree. `link_session_issue` loads a GitHub issue as a context of the given session (repository resolved from the session's worktree) and emits `contexts` cache invalidation so the chat shows it. The default global prompt ("Jean Links") tells agents to call these link tools after they open a PR or issue themselves. `request_secret` asks the user for a secret in a chat card (`SecretRequestCard.tsx`) without blocking: the tool returns at once, the card sends the value to `save_secret_request`, which writes it to an owner-only file under `<app_data>/secrets/` (`internal/chat/secrets/`, no encryption), and the chat gets only the file path as the next user message. The file name comes from the session and tool call ids, so the card can show (`secret_request_status`) and delete (`forget_secret_request`) it. The user picks the retention on the card: until forgotten (default, for periodic tasks) or 24 hours (`-24h` suffix, removed by the hourly sweep). A `<stem>.json` file beside each value holds its label and ids. `list_secrets` shows every saved secret in a chat card (`SecretListCard.tsx`) with Delete buttons (`delete_secret`); the agent gets labels only, never values or paths. Secrets are scoped to the project of the session's worktree (`ownerId` = `project:<id>` in the info file). `list_secrets` shows only that owner (the card can switch to all), and `get_secret(label)` returns the path of a saved secret of the same owner, so new sessions and scheduled tasks can reuse it. Scope is not a security wall: all agents run as the same OS user.
 - **Model Catalog** - CDN-driven model lists and reasoning capabilities with bundled offline fallback ([model-catalog.md](./model-catalog.md))
-- **CLI Management** - Claude CLI, Codex CLI, Cursor CLI, OpenCode, PI, Command Code, Grok, Kimi Code, Antigravity, Muse, and gh CLI installation/versioning (backend-specific modules under `src-tauri/src/`)
+- **CLI Management** - Claude CLI, Codex CLI, Cursor CLI, OpenCode, PI, Command Code, Grok, Kimi Code, Antigravity, Muse, and gh CLI installation/versioning (one package per CLI under `internal/cli/`)
 
 Cursor-specific notes:
 
@@ -645,17 +775,17 @@ Cursor-specific notes:
 - Cursor `plan` runs synthesize an `EnterPlanMode` timeline item from Jean so the native plan banner/instructions survive streaming + JSONL reload
 - Cursor history repair should prefer complete message snapshots / repeated-prefix cleanup; avoid destructive suffix trimming during reload
 
-Grok-specific notes:
+Grok-specific notes (`internal/chat/grok/`):
 
-- Grok chat uses ACP over stdio (`grok --no-auto-update agent --leader stdio`) instead of `grok -p`, because headless `-p` streaming JSON does not expose reliable tool-call events. `--leader` attaches that client to Grok's shared leader (`~/.grok/leader.sock`), which Grok starts if needed. MCP and the agent backend are shared across Jean sessions; each session still has its own stdio client and ACP session.
-- On Unix, one detached Grok ACP host stays alive per Jean session and accepts follow-up prompts on a stable socket. `keep_ai_servers_warm` gates it: on, the host idle-stops after 10 minutes; off, it exits when the turn finishes. Those hosts share one Grok leader, so a new session attaches to the already-running backend instead of starting a private agent and a private MCP set. A model, effort, execution-mode, working-directory, or MCP change replaces that session's host and reloads via persisted `grok_session_id`. Cancelling a turn sends ACP `session/cancel` and leaves the host up when that prompt finishes.
+- Grok chat uses ACP over stdio (`grok --no-auto-update --no-plan --permission-mode <policy> agent ... stdio`) instead of `grok -p`, because headless `-p` streaming JSON does not expose reliable tool-call events. Plan and yolo sessions pass `--leader`, which attaches the client to Grok's shared leader (`~/.grok/leader.sock`); Grok starts it if needed, and MCP and the agent backend are shared across those Jean sessions. Build, supervised, and auto sessions pass `--no-leader` and get their own agent, so the shared leader cannot carry an always-approve setting into them. Each session still has its own stdio client and ACP session.
+- On Unix, one detached Grok ACP host (`--jean-grok-acp-host`) stays alive per Jean session and accepts follow-up prompts on a stable socket. `keep_ai_servers_warm` gates it: on, the host idle-stops after 10 minutes; off, it exits when the turn finishes. A model, effort, execution-mode, working-directory, or MCP change replaces that session's host and reloads via persisted `grok_session_id`. Cancelling a turn sends ACP `session/cancel` and leaves the host up when that prompt finishes.
 - ACP `session/update` chunks are mapped to Jean's common chat stream events (`chat:chunk`, `chat:tool_use`, `chat:tool_result`, `chat:done`), and ACP session ids are persisted as `grok_session_id` for later `session/load`.
-- Jean implements the minimal ACP client surface Grok needs for headless tool execution: `session/request_permission`, `terminal/*`, and text-file read/write requests. Plan mode auto-approves research tools (`read`/`search`/`think`/`fetch`/`execute`, including `run_terminal_command` / `terminal/*`) so investigations can use `gh`/`git`/`rg`/etc., and denies mutating file tools (`edit`/`delete`/`move`/`write`) plus hard-blocks `fs/write`; build/yolo auto-approve via ACP/CLI flags. Synthetic ExitPlanMode is only injected for plan-like content (not short research preambles).
-- **All modes** launch Grok ACP with `--no-plan`. Grok's native `exit_plan_mode` requires the TUI approval surface ACP cannot show; leaving native plan enabled caused Jean plan-mode turns to hang after research. Jean plan mode is enforced with a plan-mode system instruction, mutation-blocking tool permissions, and synthetic ExitPlanMode. Build/yolo also pass `--always-approve`.
-- Grok CLI currently advertises `promptCapabilities.image: false`. Jean rejects raster image attachments before saving or sending them, preserves already-pending images so the user can switch backends, and also validates Grok messages in Rust to prevent binary files from reaching ACP text-file reads. SVG attachments remain supported as text files.
+- Jean implements the minimal ACP client surface Grok needs for headless tool execution: `session/request_permission` and `terminal/*`. Jean does not advertise file-system capabilities, because Grok would then send binary image reads through the text-only `fs/read_text_file`. Plan mode auto-approves research tools (`read`/`search`/`think`/`fetch`/`execute`, including `run_terminal_command` / `terminal/*`) so investigations can use `gh`/`git`/`rg`/etc., and denies mutating file tools (`edit`/`delete`/`move`/`write`); build/yolo auto-approve via ACP/CLI flags. Synthetic ExitPlanMode is only injected for plan-like content (not short research preambles).
+- **All modes** launch Grok ACP with `--no-plan`. Grok's native `exit_plan_mode` requires the TUI approval surface ACP cannot show; leaving native plan enabled caused Jean plan-mode turns to hang after research. Jean plan mode is enforced with a plan-mode system instruction, mutation-blocking tool permissions, and synthetic ExitPlanMode. Yolo also passes `--always-approve`.
+- Image attachments go to Grok inline: `buildACPPrompt` sends the text block first, then each attached image as a base64 ACP `image` block.
 - **MCP:** Jean discovers Grok-visible servers from `~/.grok/config.toml` / project `.grok/config.toml`, plus Claude/Cursor/`.mcp.json` compat sources (same merge set as grok-build). Health uses `grok mcp doctor --json`. On each turn Jean (1) temporarily syncs `disabled_mcp_servers` so only session-enabled servers auto-load, (2) passes enabled configs as ACP `mcpServers` on `session/new`/`session/load`, then (3) restores the previous disabled list when the turn ends. Unix detached hosts receive MCP via `--mcp-servers-file`.
 
-Kimi Code-specific notes:
+Kimi Code-specific notes (`internal/chat/kimi/`):
 
 - Jean manages the official `@moonshot-ai/kimi-code` npm package or uses a `kimi` binary from `PATH`.
 - Interactive chat uses the official `kimi acp` stdio protocol. Jean maps ACP text, thinking, tool, image, session-resume, cancellation, and permission-mode behavior into the shared chat event model.
@@ -745,7 +875,7 @@ src/
 │   ├── magic/             # MagicModal, LoadContextModal, ReleaseNotesDialog, UpdatePrDialog
 │   ├── onboarding/        # OnboardingDialog, FeatureTourDialog, JeanConfigWizard
 │   ├── open-in/           # OpenInSubmenu, ScriptsSubmenu, OpenInModal
-│   ├── preferences/       # PreferencesDialog, DiagnosticsPanel, settings panes (BackendsPane groups CLI backends)
+│   ├── preferences/       # PreferencesDialog, settings panes (BackendsPane groups CLI backends)
 │   ├── projects/          # ProjectTree, WorktreeList, AddProjectDialog, ProjectSettingsDialog
 │   ├── shared/            # GhAuthError, GlabAuthError, LinearAuthError, WorkflowRunsModal
 │   ├── titlebar/          # TitleBar, platform-specific window controls
@@ -760,12 +890,14 @@ src/
 │   ├── useTerminal.ts                # PTY terminal lifecycle
 │   └── ...                           # useGhLogin, useSessionPrefetch, etc.
 ├── lib/
-│   ├── commands/          # Command system (registry + 6 domain command files)
+│   ├── commands/          # Command system (registry + domain command files)
+│   ├── transport.ts       # invoke/listen over the MyGo bridge or WebSocket
+│   ├── native-bridge.ts   # MyGo bridge (Jean.Invoke, jean:event)
 │   ├── query-client.ts    # TanStack Query client configuration
 │   ├── logger.ts          # Frontend logging
 │   ├── sounds.ts          # Audio feedback
 │   └── ...                # utils, platform detection, theme, recovery
-├── services/              # TanStack Query hooks + Tauri invoke wrappers
+├── services/              # TanStack Query hooks + invoke wrappers
 │   ├── chat.ts            # Session/message queries and mutations
 │   ├── claude-cli.ts      # Claude CLI queries
 │   ├── projects.ts        # Project/worktree queries
@@ -783,73 +915,19 @@ src/
 └── types/                 # Shared TypeScript types
     ├── chat.ts, preferences.ts, projects.ts, ui-state.ts
     ├── github.ts, gh-cli.ts, claude-cli.ts, pr-status.ts
-    └── diagnostics.ts, keybindings.ts, terminal.ts, commands.ts
-```
-
-## Rust Backend Modules
-
-```
-src-tauri/src/
-├── lib.rs                 # App setup, AppState, AppPreferences, UIState structs, command registration
-├── main.rs                # Entry point
-├── chat/                  # Session lifecycle management
-│   ├── commands.rs        # Tauri commands (send message, create session, image processing)
-│   ├── claude.rs          # Claude CLI process spawning and management
-│   ├── claude_host.rs     # Detached Claude host for mid-turn steering (Unix)
-│   ├── pi.rs              # PI RPC host/stream parsing/steering integration
-│   ├── detached.rs        # Detached process recovery (survives app quit via nohup)
-│   ├── registry.rs        # Active session registry
-│   ├── storage.rs         # Session data on disk
-│   ├── tail.rs            # JSONL output file tailing for real-time streaming
-│   ├── naming.rs          # AI-powered session naming
-│   ├── run_log.rs         # Run history logging
-│   └── types.rs           # Chat domain types
-├── projects/              # Project and worktree management
-│   ├── commands.rs        # Tauri commands (CRUD, git ops, PR creation)
-│   ├── git.rs             # Git operations (commit, branch, worktree management)
-│   ├── git_status.rs      # Git status parsing
-│   ├── github_issues.rs   # GitHub Issues API
-│   ├── github_actions.rs  # GitHub Actions API
-│   ├── pr_status.rs       # PR status tracking
-│   ├── saved_contexts.rs  # Context saving with AI summarization
-│   ├── storage.rs         # Project data on disk
-│   └── types.rs           # Project domain types
-├── background_tasks/      # Background polling manager
-│   └── commands.rs        # Focus-aware git/PR polling with tiered intervals
-├── http_server/           # Embedded web server for headless mode
-│   ├── server.rs          # Axum HTTP server setup
-│   ├── websocket.rs       # WebSocket for real-time events
-│   ├── dispatch.rs        # Request routing to Tauri commands
-│   └── auth.rs            # Bearer token authentication
-├── terminal/              # Built-in terminal emulator
-│   ├── commands.rs        # Tauri commands (create, write, resize)
-│   ├── pty.rs             # Platform PTY implementation
-│   ├── registry.rs        # Terminal instance registry
-│   └── types.rs           # Terminal types
-├── diagnostics/           # System monitoring
-│   └── commands.rs        # CPU/memory sampling via sysinfo crate
-├── claude_cli/            # Claude CLI binary management
-│   ├── commands.rs        # Install, version check, path resolution
-│   └── config.rs          # CLI configuration
-├── gh_cli/                # GitHub CLI binary management
-│   ├── commands.rs        # Install, version check, auth status
-│   └── config.rs          # GH CLI configuration
-└── platform/              # Platform abstractions
-    ├── process.rs         # silent_command() - prevents Windows console flash
-    └── shell.rs           # Default shell detection
+    └── keybindings.ts, terminal.ts, commands.ts
 ```
 
 ### Session deletion and purge
 
 Closing a session is a soft delete. The session leaves the UI at once, but its
-data stays on disk for 30 days (`DELETED_ITEM_RETENTION_DAYS`, not
-configurable). There is no restore UI. The persisted `archived_at` field on a
-session keeps its old name and now means "deleted at". `cleanup_deleted_items`
-in `jean-core/src/projects/commands.rs` purges expired sessions. The backend
-runs it at startup and every 24 hours from `initialize_runtime` in
-`jean-core/src/lib.rs`. Worktrees archived by an older Jean release are purged
-30 days after their archive time. Closing a worktree deletes the git worktree
-and its branch immediately.
+data stays on disk for 30 days (`lcRetentionDays`, not configurable). There is
+no restore UI. The persisted `archived_at` field on a session keeps its old
+name and now means "deleted at". `cleanup_deleted_items` in
+`internal/projects/chatops/cleanup.go` purges expired sessions. The backend
+runs it at startup and every 24 hours (`lcStartPurgeLoop`). Worktrees archived
+by an older Jean release are purged 30 days after their archive time. Closing a
+worktree deletes the git worktree and its branch immediately.
 
 ## Performance Patterns
 
@@ -877,28 +955,20 @@ See [performance-patterns.md](./performance-patterns.md) for complete patterns.
 
 ## Security Architecture
 
-### Rust-First Security
+### Backend-First Security
 
-All file operations happen in Rust with built-in validation:
+File operations happen in Go, and Go validates the paths:
 
-```rust
-// Path validation prevents traversal attacks
-fn is_blocked_directory(path: &Path) -> bool {
-    let blocked_patterns = ["/System/", "/usr/", "/etc/", "/.ssh/"];
-    blocked_patterns.iter().any(|pattern| path.starts_with(pattern))
-}
-```
+- `/api/files/` serves only files inside the app data directory. `/api/project-files/` serves only files inside known project roots. `internal/server/files.go` resolves symlinks before it checks containment (`resolveAppDataFilePath`, `pathWithin`).
+- Desktop-only file commands (`fs_read_file_base64`, dialogs, opener) are `core.CommandLocal`. WebSocket clients cannot call them.
+- `opener_open_url` opens only `http`, `https`, and `mailto` URLs.
 
 ### Input Sanitization
 
-```rust
-// Filename sanitization
-pub fn sanitize_filename(filename: &str) -> String {
-    filename.chars()
-        .filter(|c| !['/', '\\', ':', '*', '?', '"', '<', '>', '|'].contains(c))
-        .collect()
-}
-```
+Use the shared sanitizers. Do not write a new one:
+
+- `store.SanitizeFilename` keeps letters, digits, `-`, and `_`, and replaces every other character with `-`.
+- `projects.SanitizeFolderName` and `projects.SanitizeDirectoryName` make worktree and project folder names.
 
 ## Integration Patterns
 
@@ -915,17 +985,11 @@ handleCommand('open-preferences') → commandContext.openPreferences()
 
 ### Atomic File Operations
 
-All disk writes use atomic operations to prevent corruption:
-
-```rust
-// Write to temp file, then rename (atomic)
-std::fs::write(&temp_path, content)?;
-std::fs::rename(&temp_path, &final_path)?;
-```
+All disk writes are atomic. Use `platform.WriteFileAtomically` (temp file, then rename). Use `platform.WriteFileAtomicallyWithBackup` when the old file must stay as a backup.
 
 ### Image Processing
 
-Images pasted, dropped, or selected from the native file picker into chat are processed in Rust before saving:
+Images pasted, dropped, or selected from the native file picker into chat are processed in Go before saving (`processImage` in `internal/chat/files/image.go`):
 
 - **Resize**: Max 1568px on longest side (Claude's internal limit)
 - **Compress**: Opaque PNGs → JPEG at 85% quality (typically 5-10x smaller)
@@ -934,24 +998,24 @@ Images pasted, dropped, or selected from the native file picker into chat are pr
 
 ### GitHub API quota for background calls
 
-GitHub gives REST (`core`) and GraphQL (`graphql`) separate hourly quotas. Agents' own `gh pr create/view/checks` calls spend the GraphQL quota too. `jean-core/src/gh_cli/quota.rs` keeps one in-memory quota book for each resource, shared by Jean's background `gh` calls:
+GitHub gives REST (`core`) and GraphQL (`graphql`) separate hourly quotas. Agents' own `gh pr create/view/checks` calls spend the GraphQL quota too. `internal/cli/gh/quota.go` keeps one in-memory quota book for each resource, shared by Jean's background `gh` calls:
 
 - **Reserve**: background calls stop when less than 10% of a quota is left, until the reset. User actions are not gated.
 - **Pause**: a "rate limit" error pauses that resource until the known reset. A secondary limit pauses it for 60 s. Otherwise the pause is 15 min.
-- **REST polling**: `background_rest_get` runs `gh api -i`, reads the `x-ratelimit-*` headers, and sends the cached ETag. A `304` costs no quota.
-- **GraphQL subcommands** (`gh issue list`) do not show headers. Call `quota::refresh` first, which reads `GET /rate_limit` (free).
+- **REST polling**: `gh.BackgroundRESTGet` runs `gh api -i`, reads the `x-ratelimit-*` headers, and sends the cached ETag. A `304` costs no quota.
+- **GraphQL subcommands** (`gh issue list`) do not show headers. Call `gh.Refresh` first, which reads `GET /rate_limit` (free).
 
-Background git status (`projects/git_status.rs`) fetches each remote branch at most once per 60 s per repository. The key is the git common dir, so one fetch serves all worktrees of a project. Failed fetches count too. Fetches run with `GIT_TERMINAL_PROMPT=0`, so they never wait for credentials. A fetch that runs longer than 30 s is stopped with its whole process tree (`platform::output_with_timeout`), so a stalled connection cannot block the poll loop. Untracked files larger than 1 MB count as one added line, so polls do not read them again and again.
+Background git status (`internal/projects/gitstatus.go`) fetches each remote branch at most once per 25 s per repository (`gsFetchTTL`). The key is the git common dir, so one fetch serves all worktrees of a project. Failed fetches count too. Fetches run with `GIT_TERMINAL_PROMPT=0`, so they never wait for credentials. A fetch that runs longer than 30 s is stopped with its whole process tree (`platform.OutputWithTimeout`), so a stalled connection cannot block the poll loop. Untracked files larger than 1 MB count as one added line, so polls do not read them again and again.
 
-PR status polling (`projects/pr_status.rs`) uses REST. It does not use `gh pr view`. REST has no `reviewDecision`, so Jean takes the result from each reviewer's latest review. Mr. Robot scans use the GraphQL reserve and pause.
+PR status polling (`internal/integrations/github/prstatus.go`) uses REST. It does not use `gh pr view`. REST has no `reviewDecision`, so Jean takes the result from each reviewer's latest review. Mr. Robot scans use the GraphQL reserve and pause.
 
 ### Headless Mode
 
-The embedded Axum HTTP server enables running Jean without the native window:
+The Go HTTP server (`internal/server`) runs Jean without the native window. Start it with `jean --headless` or `cmd/jean-server`:
 
-- Serves the bundled frontend via `ServeDir`
-- WebSocket provides real-time event streaming (mirrors Tauri's `emit`/`listen` pattern)
-- Bearer token authentication; configurable port; localhost-only by default
+- Serves the bundled frontend
+- WebSocket `/ws` carries commands and real-time events (the same registry and event stream as the desktop bridge)
+- Bearer token or session-cookie authentication; configurable host and port; localhost-only by default
 
 ## Development Workflow
 
@@ -960,18 +1024,11 @@ The embedded Axum HTTP server enables running Jean without the native window:
 Before any changes are committed:
 
 ```bash
-bun run check:all  # Runs all checks
+bun run check:all  # Frontend checks: types, lint, format, tests
+bun run go:test    # go vet ./... && go test ./...
 ```
 
-This includes:
-
-- TypeScript type checking
-- ESLint linting
-- Prettier formatting
-- Vitest tests
-- Rust formatting (cargo fmt)
-- Rust linting (clippy)
-- Rust tests
+Run the app with `bun run mygo:dev` (desktop) or `bun run go:server` (headless). Build the desktop app with `bun run mygo:build`.
 
 ### Documentation-Driven Development
 
@@ -1007,54 +1064,55 @@ When adding entirely new systems:
 2. **Commands everywhere** - Route all actions through the command system
 3. **Performance first** - Use `getState()` pattern to avoid cascades
 4. **Security by default** - Validate all inputs, especially file paths
-5. **Event-driven bridges** - Keep Rust and React loosely coupled
+5. **Event-driven bridges** - Keep Go and React loosely coupled
 6. **Test everything** - Use quality gates to maintain code health
 7. **Document patterns** - Keep docs current as patterns evolve
 
 ### Cross-platform CLI resolution and launch
 
-When resolving external CLIs from PATH, use `crate::platform::detect_cli_in_path()` or
-`crate::platform::find_cli_in_host_path()` instead of parsing `where`/`which` output manually.
+When resolving external CLIs from PATH, use `platform.DetectCLIInPath` or
+`platform.FindCLIInHostPath` instead of parsing `where`/`which` output manually.
 On Windows, npm installs can return an extensionless Unix shim before the runnable `.cmd`/`.exe`
-shim; the shared selector ranks `.exe`, `.cmd`, `.bat`, extensionless, then `.ps1`.
+shim; the shared selector (`platform.SelectCLICandidate`) ranks `.exe`, `.cmd`, `.bat`,
+extensionless, then `.ps1`.
 
-When launching a resolved CLI path, use `crate::platform::cli_command()` instead of
-`silent_command()` directly. It keeps `CREATE_NO_WINDOW`, redirects an extensionless Windows shim to
+When launching a resolved CLI path, use `platform.CLICommand` instead of
+`platform.SilentCommand` directly. It keeps `CREATE_NO_WINDOW`, redirects an extensionless Windows shim to
 its `.exe`/`.cmd`/`.bat` sibling, and routes commands through WSL when WSL mode is enabled. Pass the
 working directory as the `cwd` argument so WSL launches receive `wsl.exe --cd ...` rather than a
-host-only cwd. Use `host_cli_command()` instead when the arguments are host paths that a Linux CLI
+host-only cwd. Use `platform.HostCLICommand` instead when the arguments are host paths that a Linux CLI
 inside the WSL distro could not act on, such as `npm install --prefix <app data dir>`.
 
 A `.cmd`/`.bat` shim cannot be launched by `CreateProcessW` directly, and the two ways to launch one
-are not interchangeable. `cli_command()` wraps it in `cmd.exe /C`, which tolerates arguments
+are not interchangeable. `CLICommand` wraps it in `cmd.exe /C`, which tolerates arguments
 containing newlines — agent backends pass whole chat prompts and pretty-printed JSON schemas as
-arguments, so they need this. `host_cli_command()` instead leaves the shim as the program so
-`std::process` builds the `cmd.exe` line, escaping each argument for batch parsing, quoting the line
-so a spaced shim path such as `C:\Program Files\nodejs\npm.cmd` still parses, and passing `/d` so
-AutoRun cannot run. `std` rejects CR/LF in batch arguments, so only use `host_cli_command()` where
-arguments are simple values such as package names and paths. Do not hand-roll either wrap at a call
-site.
+arguments, so they need this. `HostCLICommand` instead builds the `cmd.exe` line itself
+(`makeBatCommandLine` in `internal/platform/batch.go`): it escapes each argument for batch parsing,
+quotes the line so a spaced shim path such as `C:\Program Files\nodejs\npm.cmd` still parses, and
+passes `/d` so AutoRun cannot run. It rejects CR/LF in batch arguments, so only use
+`HostCLICommand` where arguments are simple values such as package names and paths. Pass every
+argument to the constructor: arguments appended to `cmd.Args` later are ignored for a batch shim.
+Do not hand-roll either wrap at a call site.
 
 To launch a tool by bare name from PATH (`npm`, `npx`, `node`), use
-`crate::platform::path_tool_command()`. Windows `PATH` search only appends `.exe`, so spawning bare
+`platform.PathToolCommand`. Windows `PATH` search only appends `.exe`, so spawning bare
 `npm` cannot find the `npm.cmd` a stock Node.js install ships (issue #675). A test in
-`platform/cli_detect.rs` fails the build if `npm`/`npx` are ever spawned by bare name again.
+`internal/platform/process_test.go` fails if `npm`/`npx` are ever spawned by bare name again.
 
-When opening a URL in the system browser, use `crate::platform::open_url_in_browser()` (also
-re-exported as `jean_core::open_url_in_browser`). On Windows it runs `cmd /c start` through
-`silent_command()` so the intermediary console never flashes. Do not call raw
-`Command::new("cmd")` with `/c start`.
+When opening a URL in the system browser, use `platform.OpenURLInBrowser`. On Windows it runs
+`cmd /c start` through `platform.SilentCommand` so the intermediary console never flashes. Do not
+build a raw `cmd /c start` command.
 
 ## Claude CLI mid-turn steering
 
-Claude runs normally use `cat input.jsonl | nohup claude --print --input-format stream-json ... >> run.jsonl`. stdin closes after the first message, so nothing can reach a running turn. When `claude_auto_steer_enabled` is on (default off), on Unix, and the resolved CLI lists `--replay-user-messages` in `--help`, Jean starts a detached **Claude host** instead (`jean-core/src/chat/claude_host.rs`, modeled on the PI RPC host).
+Claude runs normally pipe the input file into a detached `claude --print --input-format stream-json ...` process that appends to `run.jsonl` (`proc.SpawnDetachedClaude`). stdin closes after the first message, so nothing can reach a running turn. When `claude_auto_steer_enabled` is on (default off), on Unix, and the resolved CLI lists `--replay-user-messages` in `--help` (`useHost` in `internal/chat/claude/args.go`), Jean starts a detached **Claude host** instead (`internal/chat/claude/host.go`, `hostproc_unix.go`, modeled on the PI RPC host).
 
-- Jean launches itself with `--jean-claude-host` via `spawn_detached_process_with_env` (`set -m; nohup`, own process group). The host owns the `claude` child, writes the initial prompt, keeps stdin open, and appends child stdout/stderr to the run JSONL. The run survives Jean quitting.
-- Socket: `<app_data>/r/c<sid8><run8>.sock`. Request `{"type":"steer","message":...}`; reply `{"ok":true}` or `{"ok":false,"error":...}`. `steer_claude_turn` returns the error and the frontend falls back to the queue.
-- Finish rule (pure `ClaudeHostState`): on `result`, close stdin (CLI exits) unless a steer was written that the CLI has not echoed yet. A safety net closes stdin 30 s after a `result` when a pending steer is never consumed.
-- Echo filter: with `--replay-user-messages` the CLI re-emits each consumed stdin message as `{"type":"user","isReplay":true,...}`. The host drops all of them. It writes `{"type":"steered_user_message","text":...}` itself when it accepts a steer, so a page reload or another web client sees the steer before the CLI consumes it. No parser sees a replayed user line, so the prompt never shows twice. `parse_run_to_message` already maps `steered_user_message` to `ContentBlock::UserInput`.
-- Markers: the host writes `{"type":"jean_claude_host_start"}` first and `{"type":"jean_claude_host_exit","code":N}` last. `tail_claude_output` sees the start marker and then ends only at the exit marker (or on cancel / dead process), not at the first `result`. Usage is summed over all `result` lines. `steer_claude_turn` emits `chat:steered` when the host accepts the steer, so the prompt shows at once. The tailer emits `chat:steered` on `steered_user_message` only for steers that this Jean process did not announce (for example after a restart). Live and history show the steer at the accept point. Runs from hosts started by older Jean builds still write it at the consumption point.
-- Recovery and cancel are unchanged: `run.pid` is the host PID, `recover_incomplete_runs` uses liveness + `type:"result"`, and `kill_process_tree` reaps the host process group (host + `claude` + MCP children).
+- Jean launches itself with `--jean-claude-host` through `proc.SpawnDetachedProcess` (own session, `setsid`). The host owns the `claude` child, writes the initial prompt, keeps stdin open, and appends child stdout/stderr to the run JSONL. The run survives Jean quitting.
+- Socket: `<app_data>/r/c<sid8><run8>.sock` (`hostSocketPath`). Request `{"type":"steer","message":...}`; reply `{"ok":true}` or `{"ok":false,"error":...}`. `steer_claude_turn` returns the error and the frontend falls back to the queue.
+- Finish rule (pure `hostState`): on `result`, close stdin (CLI exits) unless a steer was written that the CLI has not echoed yet. A safety net closes stdin 30 s after a `result` when a pending steer is never consumed (`pendingSteerGrace`).
+- Echo filter: with `--replay-user-messages` the CLI re-emits each consumed stdin message as `{"type":"user","isReplay":true,...}`. The host drops all of them. It writes `{"type":"steered_user_message","text":...}` itself when it accepts a steer, so a page reload or another web client sees the steer before the CLI consumes it. No parser sees a replayed user line, so the prompt never shows twice. `store.ParseRunToMessage` maps `steered_user_message` to a user-input content block.
+- Markers: the host writes `{"type":"jean_claude_host_start"}` first and `{"type":"jean_claude_host_exit","code":N}` last (`store.ClaudeHostStartType`, `store.ClaudeHostExitType`). The tailer (`internal/chat/claude/tail.go`) sees the start marker and then ends only at the exit marker (or on cancel / dead process), not at the first `result`. Usage is summed over all `result` lines. `steer_claude_turn` emits `chat:steered` when the host accepts the steer, so the prompt shows at once. The tailer emits `chat:steered` on `steered_user_message` only for steers that this Jean process did not announce (for example after a restart; `markSteerAnnounced`, `takeAnnouncedSteer`). Live and history show the steer at the accept point. Runs from hosts started by older Jean builds still write it at the consumption point.
+- Recovery and cancel are unchanged: `run.pid` is the host PID, `store.RecoverIncompleteRunsFor` uses liveness + `type:"result"`, and `platform.KillProcessTree` reaps the host process group (host + `claude` + MCP children).
 
 Known limitations:
 
@@ -1067,13 +1125,15 @@ Known limitations:
 ## OpenCode 1.x and 2.x
 
 OpenCode 2.x (from 2.2.0) replaced the 1.x HTTP API (issue #896). Jean
-supports both. The 1.x code in `jean-core/src/chat/opencode.rs` is unchanged;
-2.x turns run in `jean-core/src/chat/opencode_v2/`.
+supports both in one package, `internal/chat/opencode/`. The 1.x code is in
+the `v1_*.go` files; 2.x turns run in the `v2_*.go` files. Never add 2.x paths
+to the 1.x files.
 
-- **Detection**: `opencode_server::acquire_server` returns
-  `OpenCodeServer { url, api, password }`. A JSON answer on `/global/health`
-  is 1.x. Otherwise `GET /api/info` with HTTP Basic auth (user `opencode`)
-  must report a 2.x version. Branch on `server.api`; do not probe again.
+- **Detection**: `opencodeserver.Acquire` returns an `opencodeserver.Server`
+  with the URL, the API version, and the password. A JSON answer on
+  `/global/health` is 1.x. Otherwise `GET /api/info` with HTTP Basic auth
+  (user `opencode`) must report a 2.x version. Branch on the server's API
+  field; do not probe again.
 - **Auth**: 2.x requires a password on every `/api` call. Jean starts a
   managed 2.x server with a random `OPENCODE_SERVER_PASSWORD`. For an
   unmanaged 2.x server, Jean reads `OPENCODE_SERVER_PASSWORD` from its own
@@ -1086,9 +1146,9 @@ supports both. The 1.x code in `jean-core/src/chat/opencode.rs` is unchanged;
   `session.execution.succeeded|failed|interrupted` on the global
   `GET /api/event` stream, but only after every inbox id Jean sent was
   delivered (`session.inbox.delivered`). A steer delivered after the end
-  starts a new execution. `turn.rs` holds this as a pure state machine; keep
-  it free of I/O so it stays unit-tested.
-- **Steering** (`steer.rs`): a steer posts only while the turn is
+  starts a new execution. `v2_turn.go` holds this as a pure state machine
+  (`v2TurnState`); keep it free of I/O so it stays unit-tested.
+- **Steering** (`v2_steer.go`): a steer posts only while the turn is
   registered, and the turn unregisters only when no steer is pending, under
   one lock. A failed steer is sent as a normal message.
 - **Permissions**: the same action names as 1.x (`read`, `edit`, `glob`,
@@ -1105,31 +1165,32 @@ supports both. The 1.x code in `jean-core/src/chat/opencode.rs` is unchanged;
   use. 2.x has no structured output, so Jean asks for strict JSON text.
 - **MCP config**: 2.x reads `mcp.servers.<name>` with a `disabled` flag;
   1.x reads `mcp.<name>` with `enabled`. Jean writes the shape of the
-  installed CLI (`opencode_cli::is_opencode_v2`) and reads both.
+  installed CLI (`opencode.IsV2` in `internal/cli/opencode`) and reads both.
 - **Restarts** (Unix): a 2.x turn survives Jean quitting or crashing.
   - When the prompt is queued, the run stores `opencode_turn` (session id
     and prompt inbox id), and the turn no longer blocks quit
-    (`registry::mark_cancel_flag_survivable`).
+    (`registry.MarkCancelFlagSurvivable`).
   - The managed 2.x server writes to `opencode-server.log`, not to pipes,
     and its PID file (mode 0600) holds the password. While unfinished 2.x
-    turns exist, quit and startup cleanup keep the server, and the next
-    `ensure_running` adopts it (`adopt_server`).
+    turns exist (`store.HasIncompleteOpencodeTurns`), quit and startup
+    cleanup keep the server, and the next start adopts it (`adopt` in
+    `internal/opencodeserver/pidfile.go`).
   - Recovery marks such runs `Resumable`. `resume_session` calls
-    `opencode_v2::resume_turn`: it shows pending permissions and question
+    `resumeTurnV2` (`v2_run.go`): it shows pending permissions and question
     forms again, streams the rest of the turn, and rebuilds the whole reply
     from `GET /api/session/{id}/message` (at most 200 items, the 2.x page
     limit). If the server that ran the turn is gone (no running execution,
     nothing queued, no end in history), the turn ends as interrupted.
-- **Versions**: `opencode_cli` lists and installs 1.x and tested 2.x minors
-  only (`MAX_TESTED_OPENCODE_2_MINOR`). Update checks never move an OpenCode
-  install to another major version, because 1.x and 2.x configs differ.
-  When a new 2.x minor comes out, compare its `/openapi.json` with the
-  tested one, run the ignored live tests `live_v2_turn` and
-  `live_v2_interactions`, then raise the cap.
+- **Versions**: `internal/cli/opencode` lists and installs 1.x and tested 2.x
+  minors only (`maxTested2Minor` in `install.go`). Update checks never move an
+  OpenCode install to another major version, because 1.x and 2.x configs
+  differ. When a new 2.x minor comes out, compare its `/openapi.json` with the
+  tested one, run a real 2.x turn and its interactions (permission, question,
+  steer) against the new server, then raise the cap.
 
 ## Antigravity CLI backend
 
-Jean integrates Google's native `agy` executable through its documented headless interface. Interactive turns use `agy -p --output-format stream-json`; structured one-shot operations use `--output-format json --json-schema`. Jean maps Plan to `--mode plan`, Build to `--mode accept-edits`, and Yolo to `--mode accept-edits --dangerously-skip-permissions`.
+Jean integrates Google's native `agy` executable through its documented headless interface (`internal/chat/antigravity/`). Interactive turns use `agy -p --output-format stream-json`; structured one-shot operations use `--output-format json --json-schema`. Jean maps Plan to `--mode plan`, Build to `--mode accept-edits`, and Yolo to `--mode accept-edits --dangerously-skip-permissions`.
 
 Antigravity conversation IDs are stored in `antigravity_session_id`. Follow-up turns resume with `--conversation`. Jean stores the NDJSON output in its run log, maps text, thinking, tool, result, and usage events to the common chat model, and cancels by stopping the registered process tree.
 
@@ -1152,7 +1213,7 @@ Current official references:
 
 ## Muse Code backend
 
-Jean runs Meta's Muse Code CLI (`muse`) through its MSP server, `muse serve`, which speaks JSON-RPC 2.0 with one JSON message per line on stdio. Each turn runs in a detached host process (`--jean-muse-msp-host`, modeled on the Kimi ACP host). The host starts `muse serve` in the worktree, sends `initialize`, starts or resumes the Muse session, sends `turn/start`, and reads notifications until `turn/completed`. Cancel sends `turn/cancel`.
+Jean runs Meta's Muse Code CLI (`muse`) through its MSP server, `muse serve`, which speaks JSON-RPC 2.0 with one JSON message per line on stdio (`internal/chat/muse/`). Each turn runs in a detached host process (`--jean-muse-msp-host`, modeled on the Kimi ACP host). The host starts `muse serve` in the worktree, sends `initialize`, starts or resumes the Muse session, sends `turn/start`, and reads notifications until `turn/completed`. Cancel sends `turn/cancel`.
 
 The Muse session ID from `session/start` is stored in `muse_session_id`. Follow-up turns call `session/resume` with that ID. Jean maps `item/*` notifications to the common chat model: `agentMessage` items become text, `reasoning` items become thinking, and `toolCall` items become tool calls with their `visibleOutput` as the result. Usage comes from `session/tokenUsage` and `turn/completed`.
 
@@ -1180,13 +1241,13 @@ To test without a Meta account, start Jean with `JEAN_MUSE_PROVIDER=echo`. The h
 
 ## Web access authentication
 
-Browsers do not keep the web access token. Code: `jean-core/src/http_server/session.rs` (session store) and `server.rs` (`authorize`, `require_auth`, `auth_handler`, `logout_handler`).
+Browsers do not keep the web access token. Code: `internal/server/session.go` (session store) and `internal/server/server.go` (`authorize`, `requireAuth`, `handleAuth`, `handleLogout`).
 
 - **Sign-in:** the browser calls `/api/auth?token=…` once, from a `?token=` link, the sign-in form, or a token that an older version saved in `localStorage`. If the request is same-origin, the server sets a cookie `jean_session_<port>` (`HttpOnly`, `SameSite=Lax`, `Path=/`, 30 days). The client then deletes the token from `localStorage` and from the URL.
 - **No `Secure` flag:** web access also runs on plain `http://` (LAN, Tailscale), where browsers drop `Secure` cookies.
 - **Port in the cookie name:** cookies ignore ports, so two Jean servers on one host would otherwise overwrite each other.
 - **Storage:** `<app_data>/web-sessions.json` keeps only SHA-256 hashes of session IDs, so sessions survive restarts. Each session is bound to a hash of the token. Regenerating the token signs out every browser. Expiry slides: 30 days after last use.
-- **Protected routes** go through the `require_auth` middleware. It accepts the token (`?token=` or `Authorization: Bearer`) or the cookie. Remote connections from the desktop app and `JEAN_TOKEN` scripts keep using the token, because their requests are cross-site and cannot use a `SameSite` cookie.
+- **Protected routes** go through `requireAuth`. It accepts the token (`?token=` or `Authorization: Bearer`) or the cookie. Remote connections from the desktop app and `JEAN_TOKEN` scripts keep using the token, because their requests are cross-site and cannot use a `SameSite` cookie.
 - **Origin check:** a cookie is accepted only if `Origin` is missing or matches `Host`, `X-Forwarded-Host`, or `JEAN_ALLOWED_ORIGINS`. This blocks CSRF and cross-site WebSocket hijacking.
 - **Rate limit:** 10 failed tokens per IP per minute, then HTTP 429.
 - **Sign out:** `POST /api/logout` revokes the session and clears the cookie.
@@ -1196,14 +1257,15 @@ Browsers do not keep the web access token. Code: `jean-core/src/http_server/sess
 Settings → MCP Servers accepts an HTTP(S) endpoint and defaults to global
 configuration for installed harnesses with MCP config support. Advanced settings
 allow a custom name, HTTP headers, and harness selection. The
-`add_remote_mcp_server` core dispatch command runs config writes off the async
-runtime and returns a result per harness. Native and Web Access use the same
-core dispatcher; remote settings route the command to the selected server.
+`add_remote_mcp_server` command (`internal/jeanmcp/config.go`) writes the
+configs and returns a result per harness. Native and Web Access use the same
+command registry; remote settings route the command to the selected server.
 
-The installer in `jean_mcp_config.rs` reuses the config file locks, JSONC source
-patcher, and atomic writes with backups. Duplicate names fail without replacement.
-Authentication stays per harness through the existing MCP sign-in flow. Adding a
-server does not modify running sessions; start a new session to use it.
+The installer (`internal/jeanmcp/remote.go`) reuses the config file locks, JSONC
+source patcher, and atomic writes with backups. Duplicate names fail without
+replacement. Authentication stays per harness through the existing MCP sign-in
+flow. Adding a server does not modify running sessions; start a new session to
+use it.
 
 Endpoint setup also offers browser-free bearer-token and API-key authentication
 under Advanced settings. Users supply credentials issued for that MCP server;

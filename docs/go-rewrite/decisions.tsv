@@ -1,0 +1,14 @@
+date	decision	why	evidence	result
+2026-12-05	Go module at repo root (github.com/coollabsio/jean), binaries in cmd/jean and cmd/jean-server	MyGo web layout keeps go.mod beside the frontend; mygo.json "main" points at ./cmd/jean	mygo cmd/mygo/config.go Main field; no .go files in node_modules	builds for linux, darwin, windows with CGO_ENABLED=0
+2026-12-05	One command registry (core.Dispatch) for both transports	Rust already funnels native IPC through dispatch_core_command; one registry keeps desktop and web identical	src-tauri/src/lib.rs dispatch_core_command; transport.ts	desktop = mygo bound Jean.Invoke, web = same WS protocol
+2026-12-05	One MyGo event (jean:event {event,payload}) instead of one NewEvent per name	Jean emits many dynamic event names; frontend listen() keys by name	mygo ipc.go NewEvent/Broadcast	native-bridge.ts dispatches by name
+2026-12-05	Camelize top-level arg keys before decode	Rust field() accepted camelCase and snake_case; Go handlers then declare camelCase tags only	dispatch.rs field()/field_opt()	core tests: snake, camel, both (camel wins)
+2026-12-05	Keep wire format, file formats, data dir (com.jean.desktop) identical to Rust	users keep their data; Rust stays the reference	parity harness	18/18 cases match on a copy of real data
+2026-12-05	Refuse cross-site Origin on /ws when no token is required	Rust allowed it; prevents WebSocket hijacking from a malicious page on a --no-token localhost server	server.go requireAuth	deliberate deviation from Rust
+2026-12-05	Preferences structs generated from Rust source (internal/preferences/gen)	144 fields by hand drift; goldens dumped from Rust Default	preferences worker report	byte-identical defaults; real files decode identically
+2026-12-05	Parity harness copies only top-level data files by default	real data dir is 5.9 GB (CLIs, sessions)	du	--dirs adds dirs such as sessions
+2026-12-05	Planted failures for each gate	a gate counts only after it turns red on a known break	unknown-command text change; unported command case; bridge method rename (worker)	all three went red
+2026-12-06	Parity servers get a temp HOME; jeanmcp.BuildMode defaults to dev	Go parity server rewrote 9 real CLI MCP configs with /tmp paths	restored byte-exact from .bak; sha256 checks after every run	release sets prod via MYGO_LDFLAGS
+2026-12-06	KillAndReap sets WaitDelay; 6 more kill sites bounded	Cursor test hung 10 min: grandchild held stderr waiting for stdin EOF	regression tests hang without fix	Rust Child::wait closes stdin first
+2026-12-06	Headless args ported from parse_cli_args_from; saved token reused	Go generated a new token each start	ported Rust tests; parity 53/53	--token never saved
+2026-12-06	Helpers deduplicated into core/platform/store/projects	16 newUUID copies and 7 other groups	go test ./... pass	getCurrentBranch copies kept: WSL-aware vs projects not

@@ -1,0 +1,1 @@
+ERROR: invalid type: string "session", expected struct Session at line 1 column 9

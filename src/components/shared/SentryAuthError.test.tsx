@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { SentryAuthError } from './SentryAuthError'
 
 describe('SentryAuthError', () => {
-  it('renders a native Tauri string rejection without crashing', () => {
+  it('renders a native bridge string rejection without crashing', () => {
     render(
       <SentryAuthError
         projectId="project-1"

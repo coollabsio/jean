@@ -1,0 +1,11 @@
+{
+  "id": "s",
+  "name": "n",
+  "order": 1,
+  "message_count": 4,
+  "archived_at": 5,
+  "unread_summary": {
+    "updated_at": 1,
+    "has_unread_activity": false
+  }
+}

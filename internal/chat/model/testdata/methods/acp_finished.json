@@ -1,0 +1,30 @@
+{
+  "id": "s1",
+  "worktree_id": "w1",
+  "name": "Plan work",
+  "order": 2,
+  "created_at": 100,
+  "backend": "kimi",
+  "waiting_for_input": true,
+  "pending_acp_permission_requests": [
+    {
+      "request_id": "q",
+      "backend": "kimi",
+      "run_id": "r2",
+      "title": "Edit",
+      "kind": "edit",
+      "options": []
+    }
+  ],
+  "runs": [
+    {
+      "run_id": "r2",
+      "user_message_id": "u-r2",
+      "user_message": "do r2",
+      "started_at": 130,
+      "status": "completed",
+      "ended_at": 140,
+      "backend": "kimi"
+    }
+  ]
+}

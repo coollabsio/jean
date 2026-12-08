@@ -3,7 +3,6 @@ import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { invoke as transportInvoke } from '@/lib/transport'
-import { invoke as tauriInvoke } from '@tauri-apps/api/core'
 import { setWsConnected } from '@/lib/environment'
 import { useCliVersionCheck } from './useCliVersionCheck'
 
@@ -230,8 +229,6 @@ describe('useCliVersionCheck', () => {
     vi.useRealTimers()
     queryClient.clear()
     setWsConnected(false)
-    delete (window as Window & { __TAURI_INTERNALS__?: unknown })
-      .__TAURI_INTERNALS__
   })
 
   it('runs mobile-safe CLI updates through the shared transport invoke', async () => {
@@ -254,7 +251,6 @@ describe('useCliVersionCheck', () => {
       args: ['upgrade'],
       cliType: 'opencode',
     })
-    expect(tauriInvoke).not.toHaveBeenCalled()
   })
 
   it('runs Jean-managed PI updates through the shared transport invoke', async () => {
@@ -275,7 +271,6 @@ describe('useCliVersionCheck', () => {
     expect(transportInvoke).toHaveBeenCalledWith('install_pi_cli', {
       version: '1.1.0',
     })
-    expect(tauriInvoke).not.toHaveBeenCalled()
   })
 
   it('runs PI PATH updates through the PI self-update command', async () => {
@@ -310,7 +305,6 @@ describe('useCliVersionCheck', () => {
       args: ['update', '--self'],
       cliType: 'pi',
     })
-    expect(tauriInvoke).not.toHaveBeenCalled()
   })
 
   it('auto-updates Jean-managed Command Code', async () => {

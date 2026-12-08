@@ -1,140 +1,53 @@
-# E2E Testing Setup for Local Tauri App
+# E2E testing setup for the local desktop app
 
 ## Overview
 
-Set up E2E testing to test real UI workflows with a running Tauri app locally.
+Set up E2E tests that run real UI workflows against a running Jean app.
 
-## Platform Limitation
+## Option A: Playwright with mocked backend (done)
 
-**WebDriver desktop testing**: Linux/Windows only - **macOS not supported** by Tauri's WebDriver approach.
+Jean already has this setup in `e2e/`:
 
----
+- `e2e/playwright.config.ts` starts `bun run dev:e2e` and runs the specs in `e2e/tests/`.
+- `e2e/stubs/` replaces native modules in the browser build.
+- Run it with `bun run test:e2e`.
 
-## Option A: Playwright + Tauri Mocks (Recommended for macOS)
+These tests run on every platform, but they do not run the Go backend.
 
-Tests frontend with mocked IPC - fast, works on all platforms.
+## Option B: full E2E with the Go backend (to do)
 
-### Install
+Drive the built MyGo app, so the tests also run the Go backend. MyGo has an
+automation plugin for this (`github.com/egoist/mygo/plugins/automation`). See
+`docs/plugins/automation.md` in the MyGo module
+(`$(go env GOMODCACHE)/github.com/egoist/mygo@<version>/docs/`).
 
-```bash
-bun add --dev @playwright/test
-npx playwright install chromium
-```
+1. Add a file to `cmd/jean` that imports the plugin under a build tag, so that release builds do not include it:
 
-### Files to create
+   ```go
+   //go:build e2e
 
-**`playwright.config.ts`:**
+   package main
 
-```typescript
-import { defineConfig } from '@playwright/test'
+   import _ "github.com/egoist/mygo/plugins/automation"
+   ```
 
-export default defineConfig({
-  testDir: './e2e',
-  webServer: {
-    command: 'bun run dev',
-    url: 'http://localhost:1420',
-    reuseExistingServer: true,
-    env: { VITE_PLAYWRIGHT: 'true' },
-  },
-})
-```
+2. Build and start the app with the automation socket:
 
-**`src/main.tsx` addition:**
+   ```bash
+   bun run build
+   go build -tags e2e -o /tmp/jean-e2e ./cmd/jean
+   MYGO_AUTOMATION=/tmp/jean-e2e.sock JEAN_DATA_DIR=/tmp/jean-e2e-data /tmp/jean-e2e
+   ```
 
-```typescript
-if (import.meta.env.VITE_PLAYWRIGHT === 'true') {
-  const { mockIPC } = await import('@tauri-apps/api/mocks')
-  mockIPC((cmd) => {
-    if (cmd === 'load_preferences') return { theme: 'system', ... }
-    // Add more mocks as needed
-  })
-}
-```
+3. Write a test client that sends the plugin's JSON protocol over the socket, or use the `mygo-automation` command-line client.
+4. Use a separate `JEAN_DATA_DIR` for each run, so tests do not change real data.
 
-**`e2e/chat.spec.ts`:**
+The plugin works on macOS, Linux, and Windows.
 
-```typescript
-import { test, expect } from '@playwright/test'
-
-test('chat interface loads', async ({ page }) => {
-  await page.goto('http://localhost:1420')
-  await expect(page.locator('[data-testid="chat-input"]')).toBeVisible()
-})
-```
-
-### Run
-
-```bash
-npx playwright test
-```
-
----
-
-## Option B: WebdriverIO + tauri-driver (Full E2E - Linux/Windows only)
-
-Tests actual Rust backend. Requires built app.
-
-### Install
-
-```bash
-cargo install tauri-driver --locked
-bun add --dev @wdio/cli @wdio/local-runner @wdio/mocha-framework
-```
-
-### Files to create
-
-**`wdio.conf.js`:**
-
-```javascript
-import { spawn } from 'child_process'
-
-let tauriDriver
-
-export const config = {
-  runner: 'local',
-  port: 4444,
-  specs: ['./e2e/**/*.wdio.ts'],
-
-  beforeSession: () => {
-    tauriDriver = spawn('tauri-driver', [], { stdio: 'inherit' })
-  },
-
-  afterSession: () => tauriDriver?.kill(),
-
-  capabilities: [
-    {
-      'tauri:options': {
-        application: './src-tauri/target/debug/jean',
-      },
-    },
-  ],
-}
-```
-
-### Run
-
-```bash
-bun run tauri:build -- --debug  # Build first
-npx wdio run wdio.conf.js
-```
-
----
-
-## Recommendation
-
-For **macOS**, use **Option A (Playwright + mocks)**:
-
-- Works on macOS
-- Tests UI workflows with controlled backend responses
-- Fast iteration (no full build needed)
-
-For true E2E with real backend, test on Linux VM or CI pipeline.
-
----
+Alternative for the browser UI only: start `jean-server` and point Playwright at
+the Web Access URL. This runs the Go backend without the desktop window.
 
 ## References
 
-- [Tauri v2 Testing Overview](https://v2.tauri.app/develop/tests/)
-- [Tauri WebDriver Setup](https://v2.tauri.app/develop/tests/webdriver/)
-- [Tauri API Mocking](https://v2.tauri.app/develop/tests/mocking/)
-- [WebdriverIO Example](https://v2.tauri.app/develop/tests/webdriver/example/webdriverio/)
+- [MyGo documentation](https://mygo.run)
+- [Playwright](https://playwright.dev/)

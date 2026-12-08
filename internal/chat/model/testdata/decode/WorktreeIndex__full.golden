@@ -1,0 +1,15 @@
+{
+  "worktree_id": "w",
+  "active_session_id": "s",
+  "sessions": [
+    {
+      "id": "s",
+      "name": "n",
+      "order": 0,
+      "message_count": 1
+    }
+  ],
+  "version": 2,
+  "branch_naming_completed": true,
+  "deleted_session_activity_at": 9
+}

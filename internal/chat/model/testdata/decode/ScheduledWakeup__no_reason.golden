@@ -1,0 +1,8 @@
+{
+  "fire_at_unix": 1,
+  "scheduled_at_unix": 2,
+  "delay_seconds": 60,
+  "prompt": "p",
+  "reason": "",
+  "tool_call_id": "t"
+}

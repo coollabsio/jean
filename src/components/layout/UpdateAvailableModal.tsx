@@ -11,7 +11,8 @@ import { Button } from '@/components/ui/button'
 import { Markdown } from '@/components/ui/markdown'
 import { useUIStore } from '@/store/ui-store'
 import { isNativeApp } from '@/lib/environment'
-import { fetchGitHubReleaseNotes } from '@/lib/app-update'
+import { JEAN_DOWNLOAD_URL, fetchGitHubReleaseNotes } from '@/lib/app-update'
+import { openExternal } from '@/lib/platform'
 
 function handleUpdateLater() {
   const modalVersion = useUIStore.getState().updateModalVersion
@@ -29,6 +30,7 @@ export function UpdateAvailableModal() {
   const readyVersion = useUIStore(state => state.updateReadyVersion)
   const isInstalling = useUIStore(state => state.isUpdateInstalling)
   const manifestNotes = useUIStore(state => state.updateModalNotes)
+  const manual = useUIStore(state => state.updateModalManual)
   const { data: releaseNotes } = useQuery({
     queryKey: ['app-update-release-notes', version],
     queryFn: () => fetchGitHubReleaseNotes(version ?? ''),
@@ -42,6 +44,13 @@ export function UpdateAvailableModal() {
 
   const handleUpdate = () => {
     const targetVersion = version
+    if (manual && targetVersion) {
+      // A deb/rpm install cannot update itself: the user installs the new
+      // package. Keep the badge until they run the new version.
+      handleUpdateLater()
+      void openExternal(JEAN_DOWNLOAD_URL)
+      return
+    }
     useUIStore.getState().setUpdateModalVersion(null)
     // Keep sticky version so web/host apply can read it if the native
     // pendingUpdateRef is empty. If already installed, install-pending-update
@@ -55,15 +64,21 @@ export function UpdateAvailableModal() {
   const isReady = readyVersion !== null && readyVersion === version
   const primaryLabel = isReady
     ? 'Restart Now'
-    : isInstalling
-      ? 'Downloading…'
-      : 'Update Now'
+    : manual
+      ? 'Open Download Page'
+      : isInstalling
+        ? 'Downloading…'
+        : 'Update Now'
 
   const description = isReady
     ? `Version ${version} is installed. Restart to apply it.`
-    : native
-      ? `Version ${version} is ready to install.`
-      : `Version ${version} is ready on the host Jean app. Updating will download and install there, then restart the host.`
+    : manual
+      ? native
+        ? `Version ${version} is available. Jean cannot update this install itself (for example, a deb or rpm package). Download and install the new version from jean.build.`
+        : `Version ${version} is available. The host Jean app cannot update itself. Download the new version from jean.build and install it on the host.`
+      : native
+        ? `Version ${version} is ready to install.`
+        : `Version ${version} is ready on the host Jean app. Updating will download and install there, then restart the host.`
 
   return (
     <Dialog

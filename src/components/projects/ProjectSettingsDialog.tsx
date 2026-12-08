@@ -118,7 +118,7 @@ function ProjectSettingsDialogContent({
         >
           <div
             className="flex h-14 shrink-0 items-center px-4 text-sm font-semibold"
-            data-tauri-drag-region
+            data-drag-region
             data-settings-title
           >
             Project settings
@@ -152,7 +152,7 @@ function ProjectSettingsDialogContent({
 
         <main className="flex flex-1 flex-col overflow-hidden">
           <header
-            data-tauri-drag-region
+            data-drag-region
             className="flex h-14 shrink-0 items-center gap-2"
           >
             <div className="flex flex-1 items-center gap-2 px-4">

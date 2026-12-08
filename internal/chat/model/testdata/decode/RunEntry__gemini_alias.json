@@ -1,0 +1,8 @@
+{
+  "run_id": "r",
+  "user_message_id": "u",
+  "user_message": "hi",
+  "started_at": 1,
+  "status": "running",
+  "gemini_session_id": "g"
+}

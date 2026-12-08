@@ -160,7 +160,7 @@ async function invokeDesktop<T>(
   command: string,
   args?: Record<string, unknown>
 ): Promise<T> {
-  const { invoke } = await import('@tauri-apps/api/core')
+  const { nativeInvoke: invoke } = await import('./native-bridge')
   return invoke<T>(command, args)
 }
 
@@ -296,7 +296,7 @@ async function forgetSshProfile(profileId: string): Promise<void> {
 export async function startSshTunnelEvents(): Promise<void> {
   if (!isNativeApp() || eventsStarted) return
   eventsStarted = true
-  const { listen } = await import('@tauri-apps/api/event')
+  const { nativeListen: listen } = await import('./native-bridge')
   unlistenEvents = await listen<SshTunnelRuntime>(
     'ssh-tunnel:status',
     event => {

@@ -25,7 +25,7 @@ import type { WorktreeBranchExistsEvent } from '@/types/projects'
  * - Create a new branch with a suggested alternative name
  *
  * Listens for the 'branch-conflict-detected' custom DOM event dispatched
- * by the worktree:branch_exists Tauri event listener in projects.ts.
+ * by the worktree:branch_exists event listener in projects.ts.
  */
 export function BranchConflictDialog() {
   const [open, setOpen] = useState(false)

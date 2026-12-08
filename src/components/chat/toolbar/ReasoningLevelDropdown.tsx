@@ -186,9 +186,9 @@ export function ReasoningLevelList({
                 checked && 'bg-accent/60 text-accent-foreground'
               )}
             >
-              <span className="min-w-0 flex-1 truncate">{option.label}</span>
+              <span className="flex-1 whitespace-nowrap">{option.label}</span>
               {hint && (
-                <span className="shrink-0 text-xs text-muted-foreground">
+                <span className="min-w-0 truncate text-xs text-muted-foreground">
                   {hint}
                 </span>
               )}

@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/tauri-mock'
+import { test, expect } from '../fixtures/backend-mock'
 import { project, worktree1, worktree2 } from '../fixtures/invoke-handlers'
 import { createSession } from '../fixtures/mock-data'
 

@@ -1,8 +1,0 @@
-[package]
-name = "jean-server"
-version = "1.0.21"
-edition = "2021"
-
-[dependencies]
-jean-core = { path = "../jean-core" }
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

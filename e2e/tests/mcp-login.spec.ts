@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/tauri-mock'
+import { test, expect } from '../fixtures/backend-mock'
 
 const cases = (
   ['native desktop', 'web desktop', 'mobile web'] as const
@@ -52,11 +52,12 @@ for (const { mode, surface } of cases) {
               (args?: Record<string, unknown>) => unknown
             >
           }
-          __TAURI_INTERNALS__?: {
-            invoke: (
-              command: string,
-              args?: Record<string, unknown>
-            ) => Promise<unknown>
+          mygo?: {
+            call: (method: string, ...args: unknown[]) => Promise<unknown>
+            on: (
+              name: string,
+              listener: (payload: unknown) => void
+            ) => () => void
           }
           __mcpStarted?: Record<string, unknown>
         }
@@ -68,18 +69,15 @@ for (const { mode, surface } of cases) {
           return null
         }
         if (native) {
-          w.__TAURI_INTERNALS__ = {
-            invoke: async (command, args) => {
-              const name =
-                command === 'dispatch_core_command'
-                  ? (args?.command as string)
-                  : command
-              const payload =
-                command === 'dispatch_core_command'
-                  ? (args?.args as Record<string, unknown>)
-                  : args
-              return handlers[name]?.(payload) ?? null
-            },
+          // The MyGo desktop window's page runtime (src/lib/native-bridge.ts).
+          w.mygo = {
+            call: async (method, command, args) =>
+              method === 'Jean.Invoke'
+                ? (handlers[command as string]?.(
+                    args as Record<string, unknown>
+                  ) ?? null)
+                : null,
+            on: () => () => undefined,
           }
         }
       }, mode === 'native desktop')
@@ -137,10 +135,14 @@ for (const { mode, surface } of cases) {
         .toEqual(['mcp', 'login', '--no-browser', 'orbit-dev'])
       const terminal = login.getByTestId('standalone-terminal-surface')
       const terminalId = await terminal.getAttribute('data-terminal-id')
-      if (mode !== 'native desktop') {
-        await login
-          .getByRole('textbox', { name: 'Login code or URL' })
-          .fill('http://localhost/callback?code=test&state=test')
+      const codeInput = login.getByRole('textbox', {
+        name: 'Login code or URL',
+      })
+      if (mode === 'native desktop') {
+        // The desktop window types into the terminal; no paste box.
+        await expect(codeInput).toHaveCount(0)
+      } else {
+        await codeInput.fill('http://localhost/callback?code=test&state=test')
         await login.getByRole('button', { name: 'Send', exact: true }).click()
       }
       await mockPage.evaluate(() => {

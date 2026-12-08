@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { FALLBACK_APP_VERSION } from './app-version'
 import type * as TransportNamespace from './transport'
+import { installNativeBridge } from '@/test/native-bridge'
 
 const setWsConnectedMock = vi.fn()
 
@@ -71,9 +72,8 @@ async function loadTransportModule() {
   return trackTransport(await import('./transport'))
 }
 
-async function loadNativeTransportModule(
-  tauriInvoke: ReturnType<typeof vi.fn>
-) {
+/** Callers that reach the native bridge install it with installNativeBridge(). */
+async function loadNativeTransportModule() {
   vi.resetModules()
   vi.doMock('./environment', () => ({
     isNativeApp: () => true,
@@ -81,7 +81,6 @@ async function loadNativeTransportModule(
     setWsConnected: setWsConnectedMock,
     setWebAccessEnabled: vi.fn(),
   }))
-  vi.doMock('@tauri-apps/api/core', () => ({ invoke: tauriInvoke }))
   return trackTransport(await import('./transport'))
 }
 
@@ -95,7 +94,6 @@ async function loadRemoteNativeTransportModule(
     sshHost?: string
     sshPort?: number
   },
-  tauriInvoke?: ReturnType<typeof vi.fn>,
   options?: { nativeOpenAllowed?: boolean }
 ) {
   vi.resetModules()
@@ -116,9 +114,6 @@ async function loadRemoteNativeTransportModule(
       },
     getRemoteConnections: () => (remote ? [remote] : []),
   }))
-  if (tauriInvoke) {
-    vi.doMock('@tauri-apps/api/core', () => ({ invoke: tauriInvoke }))
-  }
   return trackTransport(await import('./transport'))
 }
 
@@ -149,8 +144,6 @@ describe('transport bootstrap', () => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
     vi.doUnmock('./environment')
-    vi.doUnmock('@tauri-apps/api/core')
-    vi.doUnmock('@tauri-apps/api/event')
     vi.doUnmock('./remote-connections')
     vi.doUnmock('./server-connections')
   })
@@ -158,7 +151,7 @@ describe('transport bootstrap', () => {
   it('routes composite resource commands to their owning server', async () => {
     const invokeOnServer = vi.fn(async () => [{ id: 'w1', project_id: 'p1' }])
     vi.doMock('./server-connections', () => ({ invokeOnServer }))
-    const transport = await loadNativeTransportModule(vi.fn())
+    const transport = await loadNativeTransportModule()
 
     const result = await transport.invoke('list_worktrees', {
       projectId: 'remote%3Aone:project%2F1',
@@ -182,7 +175,7 @@ describe('transport bootstrap', () => {
   it('strips scoped ids from commands sent straight to a server', async () => {
     const invokeOnServer = vi.fn(async () => ({ id: 'p9' }))
     vi.doMock('./server-connections', () => ({ invokeOnServer }))
-    const transport = await loadNativeTransportModule(vi.fn())
+    const transport = await loadNativeTransportModule()
 
     await transport.invokeForServer('remote-1', 'add_project', {
       path: '/srv/qrcode',
@@ -198,7 +191,7 @@ describe('transport bootstrap', () => {
   it('sends a pasted-text read to the server of the session that owns it', async () => {
     const invokeOnServer = vi.fn(async () => ({ content: 'notes', size: 5 }))
     vi.doMock('./server-connections', () => ({ invokeOnServer }))
-    const transport = await loadNativeTransportModule(vi.fn())
+    const transport = await loadNativeTransportModule()
 
     await transport.invoke('read_pasted_text', {
       path: '/srv/jean/pasted-texts/a.txt',
@@ -215,7 +208,7 @@ describe('transport bootstrap', () => {
   it('rejects a path command that does not say which server owns the path', async () => {
     const invokeOnServer = vi.fn()
     vi.doMock('./server-connections', () => ({ invokeOnServer }))
-    const transport = await loadNativeTransportModule(vi.fn())
+    const transport = await loadNativeTransportModule()
 
     await expect(
       transport.invoke('read_pasted_text', { path: '/tmp/a.txt' })
@@ -228,7 +221,7 @@ describe('transport bootstrap', () => {
   it('routes path-only Git and GitHub commands to a remote owner', async () => {
     const invokeOnServer = vi.fn(async () => ({ issues: [], totalCount: 0 }))
     vi.doMock('./server-connections', () => ({ invokeOnServer }))
-    const transport = await loadNativeTransportModule(vi.fn())
+    const transport = await loadNativeTransportModule()
     const { registerServerResourcePath } =
       await import('./server-command-routing')
     registerServerResourcePath('remote-1', '/srv/project')
@@ -271,33 +264,35 @@ describe('transport bootstrap', () => {
   })
 
   it('keeps native menu listeners on the local shell for remote connections', async () => {
-    const tauriListen = vi.fn().mockResolvedValue(() => {
-      /* noop cleanup */
-    })
-    vi.doMock('@tauri-apps/api/event', () => ({ listen: tauriListen }))
+    const bridge = installNativeBridge()
     const transport = await loadRemoteNativeTransportModule()
     const handler = vi.fn()
 
     await transport.listenLocal('menu-quick-menu', handler)
+    bridge.emit('menu-quick-menu', { item: 'quick' })
 
-    expect(tauriListen).toHaveBeenCalledWith('menu-quick-menu', handler)
+    expect(handler).toHaveBeenCalledWith({
+      event: 'menu-quick-menu',
+      payload: { item: 'quick' },
+    })
     expect(MockWebSocket.instances).toHaveLength(0)
   })
 
-  it('makes native listener cleanup idempotent and contains teardown errors', async () => {
-    const cleanup = vi
-      .fn()
-      .mockRejectedValue(new Error('listener already gone'))
-    const tauriListen = vi.fn().mockResolvedValue(cleanup)
-    vi.doMock('@tauri-apps/api/event', () => ({ listen: tauriListen }))
-    const transport = await loadNativeTransportModule(vi.fn())
+  it('makes native listener cleanup idempotent', async () => {
+    const bridge = installNativeBridge()
+    const transport = await loadNativeTransportModule()
+    const handler = vi.fn()
 
-    const unlisten = await transport.listen('chat:chunk', vi.fn())
+    const unlisten = await transport.listen('chat:chunk', handler)
+    bridge.emit('chat:chunk', { content: 'first' })
 
     expect(unlisten()).toBeUndefined()
     expect(unlisten()).toBeUndefined()
-    await flushAsync()
-    expect(cleanup).toHaveBeenCalledTimes(1)
+    bridge.emit('chat:chunk', { content: 'after unlisten' })
+    expect(handler).toHaveBeenCalledExactlyOnceWith({
+      event: 'chat:chunk',
+      payload: { content: 'first' },
+    })
   })
 
   it('explains how to troubleshoot a reachable remote rejected by the desktop client', async () => {
@@ -419,27 +414,33 @@ describe('transport bootstrap', () => {
     expect(result.current).toBeNull()
   })
 
-  it('routes shared native commands through the jean-core dispatcher', async () => {
-    const tauriInvoke = vi.fn().mockResolvedValue([{ id: 'project-1' }])
-    const transport = await loadNativeTransportModule(tauriInvoke)
+  it('routes shared native commands to the local core over the native bridge', async () => {
+    const bridge = installNativeBridge()
+    bridge.call.mockResolvedValue([{ id: 'project-1' }])
+    const transport = await loadNativeTransportModule()
 
-    await transport.invoke('list_projects')
+    await expect(transport.invoke('list_projects')).resolves.toEqual([
+      { id: 'project-1' },
+    ])
 
-    expect(tauriInvoke).toHaveBeenCalledWith('dispatch_core_command', {
-      command: 'list_projects',
-      args: {},
-    })
+    expect(bridge.call).toHaveBeenCalledWith('Jean.Invoke', 'list_projects', {})
   })
 
-  it('keeps desktop-only commands on their native Tauri handlers', async () => {
-    const tauriInvoke = vi.fn().mockResolvedValue(undefined)
-    const transport = await loadNativeTransportModule(tauriInvoke)
+  it('keeps desktop-only commands on the local native bridge with a remote connection', async () => {
+    const bridge = installNativeBridge()
+    const transport = await loadRemoteNativeTransportModule()
 
     await transport.invoke('set_window_vibrancy', { enabled: true })
 
-    expect(tauriInvoke).toHaveBeenCalledWith('set_window_vibrancy', {
-      enabled: true,
-    })
+    expect(MockWebSocket.instances).toHaveLength(0)
+
+    expect(bridge.call).toHaveBeenCalledWith(
+      'Jean.Invoke',
+      'set_window_vibrancy',
+      {
+        enabled: true,
+      }
+    )
   })
 
   it.each([
@@ -454,23 +455,23 @@ describe('transport bootstrap', () => {
       { worktreePath: '/Users/jean/project', terminal: 'ghostty' },
     ],
   ])(
-    'keeps explicitly local %s on its native Tauri handler',
+    'keeps explicitly local %s on the native bridge',
     async (command, args) => {
-      const tauriInvoke = vi.fn().mockResolvedValue(undefined)
+      const bridge = installNativeBridge()
       const invokeOnServer = vi.fn()
       vi.doMock('./server-connections', () => ({ invokeOnServer }))
-      const transport = await loadNativeTransportModule(tauriInvoke)
+      const transport = await loadNativeTransportModule()
 
       await transport.invokeForOptionalServer('local', command, args)
 
-      expect(tauriInvoke).toHaveBeenCalledWith(command, args)
+      expect(bridge.call).toHaveBeenCalledWith('Jean.Invoke', command, args)
       expect(invokeOnServer).not.toHaveBeenCalled()
     }
   )
 
-  it('keeps path-routed local Open In commands on native Tauri handlers', async () => {
-    const tauriInvoke = vi.fn().mockResolvedValue(undefined)
-    const transport = await loadNativeTransportModule(tauriInvoke)
+  it('keeps path-routed local Open In commands on the native bridge', async () => {
+    const bridge = installNativeBridge()
+    const transport = await loadNativeTransportModule()
     const { registerServerResourcePath } =
       await import('./server-command-routing')
     registerServerResourcePath('local', '/Users/jean/project')
@@ -479,9 +480,13 @@ describe('transport bootstrap', () => {
       worktreePath: '/Users/jean/project',
     })
 
-    expect(tauriInvoke).toHaveBeenCalledWith('open_worktree_in_finder', {
-      worktreePath: '/Users/jean/project',
-    })
+    expect(bridge.call).toHaveBeenCalledWith(
+      'Jean.Invoke',
+      'open_worktree_in_finder',
+      {
+        worktreePath: '/Users/jean/project',
+      }
+    )
   })
 
   it('keeps local IDs raw for commands routed by a base-session path', async () => {
@@ -490,8 +495,9 @@ describe('transport bootstrap', () => {
       active_session_id: 'session-1',
       sessions: [{ id: 'session-1', worktree_id: 'worktree-1' }],
     }
-    const tauriInvoke = vi.fn().mockResolvedValue(sessions)
-    const transport = await loadNativeTransportModule(tauriInvoke)
+    const bridge = installNativeBridge()
+    bridge.call.mockResolvedValue(sessions)
+    const transport = await loadNativeTransportModule()
     const { registerServerResourcePath } =
       await import('./server-command-routing')
     registerServerResourcePath('local', '/Users/jean/project')
@@ -505,104 +511,104 @@ describe('transport bootstrap', () => {
   })
 
   it('opens remote worktrees in local Zed via ssh:// targets', async () => {
-    const tauriInvoke = vi.fn().mockResolvedValue(undefined)
-    const transport = await loadRemoteNativeTransportModule(
-      {
-        id: 'remote-1',
-        name: 'Server',
-        url: 'https://jean.example.com',
-        token: 'secret',
-        sshUser: 'ubuntu',
-        sshHost: '192.168.1.50',
-      },
-      tauriInvoke
-    )
+    const bridge = installNativeBridge()
+    const transport = await loadRemoteNativeTransportModule({
+      id: 'remote-1',
+      name: 'Server',
+      url: 'https://jean.example.com',
+      token: 'secret',
+      sshUser: 'ubuntu',
+      sshHost: '192.168.1.50',
+    })
 
     await transport.invoke('open_worktree_in_editor', {
       worktreePath: '/home/ubuntu/jean/app/feature',
       editor: 'zed',
     })
 
-    expect(tauriInvoke).toHaveBeenCalledWith('open_worktree_in_editor', {
-      worktreePath: 'ssh://ubuntu@192.168.1.50/home/ubuntu/jean/app/feature',
-      editor: 'zed',
-    })
+    expect(bridge.call).toHaveBeenCalledWith(
+      'Jean.Invoke',
+      'open_worktree_in_editor',
+      {
+        worktreePath: 'ssh://ubuntu@192.168.1.50/home/ubuntu/jean/app/feature',
+        editor: 'zed',
+      }
+    )
   })
 
   it('opens an explicitly owned remote file in local Zed via ssh', async () => {
-    const tauriInvoke = vi.fn().mockResolvedValue(undefined)
+    const bridge = installNativeBridge()
     const invokeOnServer = vi.fn()
     vi.doMock('./server-connections', () => ({ invokeOnServer }))
-    const transport = await loadRemoteNativeTransportModule(
-      {
-        id: 'remote-1',
-        name: 'Server',
-        url: 'https://jean.example.com',
-        token: 'secret',
-        sshUser: 'ubuntu',
-        sshHost: '192.168.1.50',
-      },
-      tauriInvoke
-    )
+    const transport = await loadRemoteNativeTransportModule({
+      id: 'remote-1',
+      name: 'Server',
+      url: 'https://jean.example.com',
+      token: 'secret',
+      sshUser: 'ubuntu',
+      sshHost: '192.168.1.50',
+    })
 
     await transport.invokeForServer('remote-1', 'open_file_in_default_app', {
       path: '/home/ubuntu/jean/app/src/main.ts',
       editor: 'zed',
     })
 
-    expect(tauriInvoke).toHaveBeenCalledWith('open_file_in_default_app', {
-      path: 'ssh://ubuntu@192.168.1.50/home/ubuntu/jean/app/src/main.ts',
-      editor: 'zed',
-      line: undefined,
-      column: undefined,
-    })
+    expect(bridge.call).toHaveBeenCalledWith(
+      'Jean.Invoke',
+      'open_file_in_default_app',
+      {
+        path: 'ssh://ubuntu@192.168.1.50/home/ubuntu/jean/app/src/main.ts',
+        editor: 'zed',
+        line: undefined,
+        column: undefined,
+      }
+    )
     expect(invokeOnServer).not.toHaveBeenCalled()
   })
 
   it('opens remote worktrees in a local terminal through SSH', async () => {
-    const tauriInvoke = vi.fn().mockResolvedValue(undefined)
-    const transport = await loadRemoteNativeTransportModule(
-      {
-        id: 'remote-1',
-        name: 'Server',
-        url: 'https://jean.example.com',
-        token: 'secret',
-        sshUser: 'ubuntu',
-        sshHost: '192.168.1.50',
-        sshPort: 2222,
-      },
-      tauriInvoke
-    )
+    const bridge = installNativeBridge()
+    const transport = await loadRemoteNativeTransportModule({
+      id: 'remote-1',
+      name: 'Server',
+      url: 'https://jean.example.com',
+      token: 'secret',
+      sshUser: 'ubuntu',
+      sshHost: '192.168.1.50',
+      sshPort: 2222,
+    })
 
     await transport.invoke('open_worktree_in_terminal', {
       worktreePath: '/home/ubuntu/jean/app/feature',
       terminal: 'ghostty',
     })
 
-    expect(tauriInvoke).toHaveBeenCalledWith('open_worktree_in_terminal', {
-      worktreePath: '/home/ubuntu/jean/app/feature',
-      terminal: 'ghostty',
-      sshUser: 'ubuntu',
-      sshHost: '192.168.1.50',
-      sshPort: 2222,
-    })
+    expect(bridge.call).toHaveBeenCalledWith(
+      'Jean.Invoke',
+      'open_worktree_in_terminal',
+      {
+        worktreePath: '/home/ubuntu/jean/app/feature',
+        terminal: 'ghostty',
+        sshUser: 'ubuntu',
+        sshHost: '192.168.1.50',
+        sshPort: 2222,
+      }
+    )
   })
 
   it('opens an owned remote worktree in local Zed instead of its headless server', async () => {
-    const tauriInvoke = vi.fn().mockResolvedValue(undefined)
+    const bridge = installNativeBridge()
     const invokeOnServer = vi.fn()
     vi.doMock('./server-connections', () => ({ invokeOnServer }))
-    const transport = await loadRemoteNativeTransportModule(
-      {
-        id: 'remote-1',
-        name: 'Server',
-        url: 'https://jean.example.com',
-        token: 'secret',
-        sshUser: 'ubuntu',
-        sshHost: '192.168.1.50',
-      },
-      tauriInvoke
-    )
+    const transport = await loadRemoteNativeTransportModule({
+      id: 'remote-1',
+      name: 'Server',
+      url: 'https://jean.example.com',
+      token: 'secret',
+      sshUser: 'ubuntu',
+      sshHost: '192.168.1.50',
+    })
     const { registerServerResourcePath } =
       await import('./server-command-routing')
     registerServerResourcePath('remote-1', '/home/ubuntu/jean/app/feature')
@@ -612,17 +618,21 @@ describe('transport bootstrap', () => {
       editor: 'zed',
     })
 
-    expect(tauriInvoke).toHaveBeenCalledWith('open_worktree_in_editor', {
-      worktreePath: 'ssh://ubuntu@192.168.1.50/home/ubuntu/jean/app/feature',
-      editor: 'zed',
-    })
+    expect(bridge.call).toHaveBeenCalledWith(
+      'Jean.Invoke',
+      'open_worktree_in_editor',
+      {
+        worktreePath: 'ssh://ubuntu@192.168.1.50/home/ubuntu/jean/app/feature',
+        editor: 'zed',
+      }
+    )
     expect(invokeOnServer).not.toHaveBeenCalled()
   })
 
   it('prefers backend native-open over ssh:// remap when the remote allows it', async () => {
     // WSL/--allow-native-open headless: editor must go through WebSocket
     // dispatch (same as Finder/Terminal), not local Windows-side ssh://.
-    const tauriInvoke = vi.fn().mockResolvedValue(undefined)
+    const bridge = installNativeBridge()
     const transport = await loadRemoteNativeTransportModule(
       {
         id: 'remote-1',
@@ -630,7 +640,6 @@ describe('transport bootstrap', () => {
         url: 'http://127.0.0.1:3456',
         token: 'secret',
       },
-      tauriInvoke,
       { nativeOpenAllowed: true }
     )
 
@@ -653,22 +662,19 @@ describe('transport bootstrap', () => {
     ws.receive({ type: 'response', id: sent.id, data: null })
     await request
 
-    expect(tauriInvoke).not.toHaveBeenCalled()
+    expect(bridge.call).not.toHaveBeenCalled()
   })
 
   it('rejects non-Zed remote editor opens with a clear error', async () => {
-    const tauriInvoke = vi.fn().mockResolvedValue(undefined)
-    const transport = await loadRemoteNativeTransportModule(
-      {
-        id: 'remote-1',
-        name: 'Server',
-        url: 'https://jean.example.com',
-        token: 'secret',
-        sshUser: 'ubuntu',
-        sshHost: '192.168.1.50',
-      },
-      tauriInvoke
-    )
+    const bridge = installNativeBridge()
+    const transport = await loadRemoteNativeTransportModule({
+      id: 'remote-1',
+      name: 'Server',
+      url: 'https://jean.example.com',
+      token: 'secret',
+      sshUser: 'ubuntu',
+      sshHost: '192.168.1.50',
+    })
 
     await expect(
       transport.invoke('open_worktree_in_editor', {
@@ -676,7 +682,7 @@ describe('transport bootstrap', () => {
         editor: 'vscode',
       })
     ).rejects.toThrow(/Zed/)
-    expect(tauriInvoke).not.toHaveBeenCalled()
+    expect(bridge.call).not.toHaveBeenCalled()
   })
 
   it('does not open websocket until bootstrap explicitly connects it', async () => {
@@ -1405,6 +1411,28 @@ describe('transport bootstrap', () => {
     ).toBe(
       'https://jean.example.com/api/files/%2Fhome%2Fjean%2F.local%2Fshare%2Fcom.jean.desktop%2Fpasted-images%2Fimage.png?token=secret%20token'
     )
+  })
+
+  it('builds asset-scheme URLs for local files in the desktop window', async () => {
+    const transport = await loadNativeTransportModule()
+    const { setServerPlatform } = await import('./platform')
+    const pasted =
+      '/home/jean/.local/share/com.jean.desktop/pasted-images/a b.png'
+
+    setServerPlatform('linux')
+    expect(transport.convertServerFileSrc(undefined, pasted)).toBe(
+      'asset://localhost/%2Fhome%2Fjean%2F.local%2Fshare%2Fcom.jean.desktop%2Fpasted-images%2Fa%20b.png'
+    )
+    expect(
+      transport.convertProjectFileSrc('local', '/home/jean/project/icon.png')
+    ).toBe('asset://localhost/%2Fhome%2Fjean%2Fproject%2Ficon.png')
+
+    // WebView2 serves custom schemes at http://<scheme>.localhost.
+    setServerPlatform('windows')
+    expect(
+      transport.convertServerFileSrc(undefined, 'C:\\Users\\jean\\a.png')
+    ).toBe('http://asset.localhost/C%3A%5CUsers%5Cjean%5Ca.png')
+    setServerPlatform('linux')
   })
 
   it('notifies recovery listeners of a disconnect synchronously', async () => {

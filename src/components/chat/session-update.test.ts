@@ -17,7 +17,7 @@ const ONE = [
   FOOTER,
 ].join('\n')
 
-/** Exact text `jean-core/src/chat/delegation.rs` queues for two children. */
+/** Exact text `internal/chat/queue/delegation.go` queues for two children. */
 const TWO = [
   '[Jean session update]',
   'session: a',

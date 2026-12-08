@@ -55,7 +55,7 @@ Jean can also offer a native Gemini terminal session. Gemini has `--resume`, `--
 | Jean capability | Gemini CLI capability | Result and required work |
 |---|---|---|
 | Install, update, uninstall | Official npm package, Homebrew, MacPorts; Node 20+ | Full. Jean can manage npm like Kimi. PATH mode is also possible. Check macOS, Windows, Linux, and WSL. |
-| Installed/version status | `gemini --version` | Full. Use a short timeout and `silent_command()`. |
+| Installed/version status | `gemini --version` | Full. Use a short timeout and `platform.SilentCommand()`. |
 | Authentication | Google OAuth, Gemini API key, Vertex AI, gateway; ACP advertises four auth methods | Full with work. Use ACP `authenticate` or open the native login terminal. A simple non-interactive `auth status` command does not exist, so Jean must validate selected settings plus a safe API/ACP initialization. |
 | Google account entitlement | Native CLI owns OAuth and quotas | Likely full. Jean launches the official CLI and does not copy OAuth tokens. ACP is an official IDE integration surface. Validate this with a real Google account before release. |
 | Main chat streaming | ACP `agent_message_chunk` | Full. Map to `chat:chunk`. |
@@ -87,8 +87,8 @@ Jean can also offer a native Gemini terminal session. Gemini has `--resume`, `--
 | Checkpoints/undo | Gemini has shadow-git checkpoints, disabled by default, controlled in settings | Optional. Jean does not need this for backend parity. Do not silently enable or expose Gemini restore in the first release. It relates to Jean issue #37. |
 | Native CLI history picker | Project-scoped JSONL sessions and `--list-sessions`/`--resume` | Full with work. Parse the stable local store only if the format is tested. Prefer the CLI list command when it has a machine-readable form; current documented output is text. |
 | Terminal attention notification | No checked equivalent to Codex `notify` | Partial. A Jean terminal wrapper can watch process output, but it is less reliable. Keep this out of the first release or mark it unsupported. |
-| Web access transport | Jean owns WebSocket dispatch | Full. Every new Tauri command must also be in `jean-core/src/http_server/dispatch.rs`. ACP continues on the server host. |
-| Windows no-console behavior | CLI is Node-based | Full with Jean platform work. Use `silent_command()` for background checks and correct `.cmd` resolution. |
+| Web access transport | Jean owns WebSocket dispatch | Full. Commands registered once with `core.Command` work over WebSocket too. ACP continues on the server host. |
+| Windows no-console behavior | CLI is Node-based | Full with Jean platform work. Use `platform.SilentCommand()` for background checks and correct `.cmd` resolution. |
 | Provider profiles | Gemini API key, Vertex AI, Google OAuth, gateway | Feasible but not identical to Jean provider profiles. First release should use the CLI's selected auth. Add explicit provider UI only after auth tests. |
 | Extensions, skills, agents, hooks | Gemini supports all four | Optional. Gemini should first consume Jean's attached skill text and normal context. Native Gemini extensions/skills can be discovered later. |
 
@@ -124,7 +124,7 @@ Jean can also offer a native Gemini terminal session. Gemini has `--resume`, `--
 
 ### Stage 0: acceptance probe, no product UI
 
-Build a test-only ACP client or Rust integration harness. It must prove:
+Build a test-only ACP client or Go integration harness. It must prove:
 
 - Google OAuth and API-key authentication.
 - New session and two-turn memory.
@@ -159,9 +159,9 @@ If resume fails, do not ship ACP resume as supported. Either pin a fixed minimum
 
 ## Architecture recommendation
 
-- Add `Backend::Gemini` and `gemini_session_id` to the Rust and TypeScript session contracts.
-- Add `jean-core/src/gemini_cli/` for install, status, auth, config, and MCP discovery.
-- Add `jean-core/src/chat/gemini.rs` for ACP mapping.
+- Add `model.BackendGemini` and `gemini_session_id` to the Go and TypeScript session contracts.
+- Add `internal/cli/gemini/` for install, status, auth, config, and MCP discovery.
+- Add `internal/chat/gemini/` for ACP mapping.
 - Reuse or extract only the small, proven common parts of the Kimi/Grok ACP host: JSON-RPC transport, reverse permission request routing, detached log/socket lifecycle, and ordered content accumulation.
 - Keep Gemini-specific mode names, model discovery, auth, attachments, session replay, and tool normalization inside the Gemini module.
 - Use the CLI's native plan mode. Convert its plan approval to Jean's standard `ExitPlanMode` presentation.
@@ -173,7 +173,7 @@ If resume fails, do not ship ACP resume as supported. Either pin a fixed minimum
 This is not a small backend addition. A staff-level estimate is:
 
 - Stage 0 research harness: 2–4 engineering days.
-- Stage 1 complete backend: 2–4 weeks, including Rust, React, persistence, web dispatch, all magic prompts, tests, and documentation.
+- Stage 1 complete backend: 2–4 weeks, including Go, React, persistence, web dispatch, all magic prompts, tests, and documentation.
 - Stage 2 parity work: 1–3 additional weeks, with part of the schedule dependent on upstream ACP fixes.
 
 The main cost is not the ACP parser. It is the complete Jean integration surface and the verification of auth, restart recovery, permissions, planning, MCP, magic prompts, web access, and all platforms.

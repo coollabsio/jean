@@ -1,0 +1,107 @@
+{
+  "id": "s1",
+  "worktree_id": "w1",
+  "name": "Plan work",
+  "order": 2,
+  "created_at": 100,
+  "backend": "devin",
+  "devin_location": "cloud",
+  "devin_session_id": "d1",
+  "devin_config_options": [
+    {
+      "id": "mdl",
+      "category": "model",
+      "currentValue": "devin/swe-1",
+      "options": [
+        {
+          "value": "devin/swe-1"
+        },
+        {
+          "group": "g",
+          "options": [
+            {
+              "value": "claude"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mode",
+      "category": "mode",
+      "options": [
+        {
+          "value": "fast"
+        }
+      ]
+    }
+  ],
+  "devin_config_overrides": {
+    "mdl": "devin/claude"
+  },
+  "delegated_by": {
+    "origin_session_id": "o",
+    "origin_worktree_id": "ow",
+    "hop": 1,
+    "armed": true,
+    "created_at": 50,
+    "outcome": {
+      "status": "question",
+      "body": "b",
+      "ended_at": 60
+    }
+  },
+  "label": "legacy label",
+  "queued_messages": [
+    {
+      "id": "q1"
+    }
+  ],
+  "answered_questions": [
+    "t1"
+  ],
+  "submitted_answers": {
+    "t1": [
+      1
+    ]
+  },
+  "table_checked_rows": {
+    "m:1": [
+      1
+    ]
+  },
+  "pinned_tables": [
+    {
+      "key": "m:1",
+      "markdown": "|a|"
+    }
+  ],
+  "scheduled_wakeup": {
+    "fire_at_unix": 1,
+    "scheduled_at_unix": 2,
+    "delay_seconds": 60,
+    "prompt": "p",
+    "tool_call_id": "t"
+  },
+  "pending_permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "u",
+      "tool_input": {
+        "command": "ls"
+      }
+    }
+  ],
+  "runs": [
+    {
+      "run_id": "r1",
+      "user_message_id": "u-r1",
+      "user_message": "do r1",
+      "started_at": 110,
+      "status": "completed",
+      "ended_at": 115,
+      "assistant_message_id": "a1",
+      "backend": "devin"
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "activity_at": 0,
+  "devin_cloud_model": "devin/default",
+  "ops": [
+    {
+      "op": "set_execution_policy Some(\"plan\")",
+      "selected_execution_mode": "plan",
+      "selected_permission_mode": "build"
+    },
+    {
+      "op": "set_execution_policy Some(\"build\")",
+      "selected_execution_mode": "build",
+      "selected_permission_mode": "build"
+    },
+    {
+      "op": "set_execution_policy Some(\"plan\")",
+      "selected_execution_mode": "plan",
+      "selected_permission_mode": "build"
+    },
+    {
+      "op": "set_execution_policy None",
+      "selected_execution_mode": null,
+      "selected_permission_mode": "build"
+    },
+    {
+      "op": "set_execution_policy Some(\"yolo\")",
+      "selected_execution_mode": "yolo",
+      "selected_permission_mode": "yolo"
+    },
+    {
+      "devin_cloud_model": "devin/default",
+      "devin_config_overrides": {},
+      "op": "set_devin_config model claude",
+      "result": "err: Configuration is only available for Devin sessions"
+    },
+    {
+      "devin_cloud_model": "devin/default",
+      "devin_config_overrides": {},
+      "op": "set_devin_config model nope",
+      "result": "err: Configuration is only available for Devin sessions"
+    },
+    {
+      "devin_cloud_model": "devin/default",
+      "devin_config_overrides": {},
+      "op": "set_devin_config mode fast",
+      "result": "err: Configuration is only available for Devin sessions"
+    },
+    {
+      "devin_cloud_model": "devin/default",
+      "devin_config_overrides": {},
+      "op": "set_devin_config effort high",
+      "result": "err: Configuration is only available for Devin sessions"
+    },
+    {
+      "devin_cloud_model": "devin/default",
+      "devin_config_overrides": {},
+      "op": "set_devin_config missing x",
+      "result": "err: Configuration is only available for Devin sessions"
+    },
+    {
+      "devin_config_options": null,
+      "devin_config_overrides": {},
+      "devin_location": "local",
+      "op": "set_devin_location Local",
+      "result": "ok"
+    },
+    {
+      "devin_config_options": null,
+      "devin_config_overrides": {},
+      "devin_location": "local",
+      "op": "set_devin_location Cloud",
+      "result": "err: Location is only available for Devin sessions"
+    }
+  ]
+}

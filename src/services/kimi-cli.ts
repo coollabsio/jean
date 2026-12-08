@@ -16,8 +16,6 @@ import type {
   KimiReleaseInfo,
 } from '@/types/kimi-cli'
 
-const isTauri = hasBackendTransport
-
 export const kimiCliQueryKeys = {
   all: ['kimi-cli'] as const,
   status: () => [...kimiCliQueryKeys.all, 'status'] as const,
@@ -41,7 +39,7 @@ export function useKimiPathDetection(options?: { enabled?: boolean }) {
       version: string | null
       packageManager: string | null
     }> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return {
           found: false,
           path: null,
@@ -76,7 +74,8 @@ export function useKimiCliStatus(options?: {
   return useQuery({
     queryKey: [...kimiCliQueryKeys.status(), serverId ?? 'local'],
     queryFn: async (): Promise<KimiCliStatus> => {
-      if (!isTauri()) return { installed: false, version: null, path: null }
+      if (!hasBackendTransport())
+        return { installed: false, version: null, path: null }
       try {
         return await invokeForOptionalServer<KimiCliStatus>(
           serverId,
@@ -99,10 +98,10 @@ export function useKimiCliAuth(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...kimiCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<KimiAuthStatus> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return {
           authenticated: false,
-          error: 'Not in Tauri context',
+          error: 'No backend connection',
           timedOut: false,
         }
       }
@@ -135,7 +134,7 @@ export function useAvailableKimiModels(options?: {
   return useQuery({
     queryKey: [...kimiCliQueryKeys.models(), serverId ?? 'local'],
     queryFn: async (): Promise<KimiModelInfo[]> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return [{ id: 'default', label: 'Configured default', isDefault: true }]
       }
       try {
@@ -162,7 +161,7 @@ export function useAvailableKimiVersions(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...kimiCliQueryKeys.versions(), serverId ?? 'local'],
     queryFn: async (): Promise<KimiReleaseInfo[]> => {
-      if (!isTauri()) return fallbackKimiVersions
+      if (!hasBackendTransport()) return fallbackKimiVersions
       try {
         const versions = await invokeForOptionalServer<
           {

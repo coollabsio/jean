@@ -44,18 +44,3 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
     }
   } as unknown as typeof ResizeObserver
 }
-
-// Mock Tauri APIs for tests
-vi.mock('@tauri-apps/api/core', () => ({
-  invoke: vi.fn().mockResolvedValue({ theme: 'system' }),
-}))
-
-vi.mock('@tauri-apps/api/event', () => ({
-  listen: vi.fn().mockResolvedValue(() => {
-    // Mock unlisten function
-  }),
-}))
-
-vi.mock('@tauri-apps/plugin-updater', () => ({
-  check: vi.fn().mockResolvedValue(null),
-}))

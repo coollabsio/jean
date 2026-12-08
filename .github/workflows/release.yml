@@ -11,8 +11,8 @@ on:
         type: string
 
 env:
-  CARGO_TERM_COLOR: always
-  RUST_BACKTRACE: 1
+  # Release builds name Jean's MCP server "jean" (dev builds: "jean-dev").
+  MYGO_LDFLAGS: -X github.com/coollabsio/jean/internal/jeanmcp.BuildMode=prod
 
 jobs:
   prepare-release:
@@ -42,8 +42,8 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Preparing release $RELEASE_TAG ($VERSION)"
 
-  publish-tauri:
-    name: Publish Tauri (${{ matrix.platform }})
+  publish-desktop:
+    name: Publish desktop (${{ matrix.platform }})
     needs: prepare-release
     permissions:
       contents: write
@@ -51,48 +51,30 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: 'macos-latest'
-            args: '--target universal-apple-darwin --bundles app,dmg'
-          - platform: 'ubuntu-22.04'
-            args: '--bundles deb,rpm'
-          - platform: 'ubuntu-22.04-arm'
-            args: '--bundles deb,rpm'
-          - platform: 'windows-latest'
-            args: '--bundles msi,nsis'
+          # Signing, notarizing and the disk image need macOS.
+          - runner: macos-latest
+            platform: darwin/universal
+          # MyGo needs no cgo: one runner builds both Linux architectures.
+          - runner: ubuntu-latest
+            platform: linux/amd64,linux/arm64
+          # On Windows mygo build downloads NSIS for the installer.
+          - runner: windows-latest
+            platform: windows/amd64,windows/arm64
 
-    runs-on: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v5
 
       - name: Assert release version
         run: node scripts/assert-release-version.js "${{ needs.prepare-release.outputs.tag }}"
 
-      - name: Install Linux dependencies
-        if: startsWith(matrix.platform, 'ubuntu')
-        run: |
-          sudo apt-get update
-          # GitHub-hosted Ubuntu 22.04 runners ship LLVM libunwind-*-dev packages
-          # that conflict with system libunwind-dev required by libgstreamer1.0-dev.
-          # Without this, apt fails with "held broken packages".
-          # See: https://github.com/orgs/community/discussions/113480
-          sudo apt-get remove -y 'libunwind-*-dev' || true
-          # gstreamer packages are required when bundleMediaFramework is true so
-          # AppImage ships plugins WebKit needs (appsrc/appsink/autoaudiosink).
-          # See: https://github.com/coollabsio/jean/issues/100
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
-            librsvg2-dev \
-            patchelf \
-            xdg-utils \
-            libfuse2 \
-            libunwind-dev \
-            libgstreamer1.0-dev \
-            libgstreamer-plugins-base1.0-dev \
-            gstreamer1.0-plugins-base \
-            gstreamer1.0-plugins-good \
-            gstreamer1.0-plugins-bad \
-            gstreamer1.0-libav
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -107,120 +89,190 @@ jobs:
           restore-keys: |
             bun-${{ runner.os }}-
 
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Install macOS universal targets
-        if: matrix.platform == 'macos-latest'
-        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
-
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: './src-tauri -> target'
-          shared-key: preflight-${{ matrix.platform }}
-
       - name: Install frontend dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build and release
-        uses: tauri-apps/tauri-action@v0
+      - name: Import Apple signing certificate and notary credentials
+        if: runner.os == 'macOS'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        with:
-          tauriScript: bun run tauri
-          tagName: ${{ needs.prepare-release.outputs.tag }}
-          releaseId: ${{ github.event.release.id }}
-          includeUpdaterJson: true
-          args: ${{ matrix.args }} -vv
+        run: |
+          keychain="$RUNNER_TEMP/jean-signing.keychain-db"
+          keychain_password="$(openssl rand -hex 16)"
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$APPLE_CERTIFICATE_PASSWORD" \
+            -A -t cert -f pkcs12 -k "$keychain"
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" >/dev/null
+          # shellcheck disable=SC2046
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          xcrun notarytool store-credentials jean-notary \
+            --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" \
+            --keychain "$keychain"
+          echo "NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
 
-      # Build AppImage separately with the custom AppRun script that fixes
-      # WebKitGTK/GLib compatibility on Ubuntu 24.04+ and rolling-release distros.
-      # The Tauri action builds deb/rpm above; this step handles AppImage with
-      # the LD_LIBRARY_PATH fix that prevents white screen crashes.
-      # See: https://github.com/coollabsio/jean/issues/54
-      - name: Build AppImage with WebKitGTK fix
-        if: startsWith(matrix.platform, 'ubuntu')
+      # Local builds stay ad hoc; only the release notarizes.
+      - name: Enable notarization
+        if: runner.os == 'macOS'
+        run: |
+          node -e '
+            const fs = require("fs")
+            const config = JSON.parse(fs.readFileSync("mygo.json", "utf8"))
+            config.macos = { ...config.macos, notarize: { keychainProfile: "jean-notary", keychain: process.env.NOTARY_KEYCHAIN } }
+            fs.writeFileSync("mygo.json", JSON.stringify(config, null, 2) + "\n")
+          '
+
+      # The key signs the update archives and manifests; installed apps
+      # accept only updates signed with it. GH_TOKEN lets mygo read earlier
+      # releases' manifests for delta updates.
+      - name: Build
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          if [ -z "$MYGO_UPDATER_PRIVATE_KEY" ]; then
+            echo "MYGO_UPDATER_PRIVATE_KEY is not set: the release would have no update manifests"
+            exit 1
+          fi
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            go tool mygo build -platform "$PLATFORM" -sign "$APPLE_SIGNING_IDENTITY"
+          else
+            go tool mygo build -platform "$PLATFORM"
+          fi
+
+      # PKGBUILD has the same name for every architecture, so it stays out.
+      # Manifests go last, so installed apps never see a manifest whose
+      # archive is not uploaded yet.
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
+        run: |
+          shopt -s nullglob
+          files=(build/*/*.dmg build/*/*.deb build/*/*.rpm build/*/*.tar.gz build/*/*.delta build/*/*-setup-*.exe)
+          manifests=(build/*/update-*.json)
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            files+=(build/linux-amd64/install.sh)
+          fi
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No release files under build/"
+            exit 1
+          fi
+          if [ ${#manifests[@]} -eq 0 ]; then
+            echo "No update manifests under build/"
+            exit 1
+          fi
+          printf 'Uploading %s\n' "${files[@]}"
+          gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
+          printf 'Uploading %s\n' "${manifests[@]}"
+          gh release upload "$RELEASE_TAG" "${manifests[@]}" --clobber
+
+  # Jean 1.0 (Tauri) apps read latest.json and accept only files signed
+  # with the Tauri key. Sign the Go app's files with it, so those apps
+  # update to the Go app. Runs after the uploads, so latest.json never names
+  # a file that is not there yet. Not bridged (no entry, they stay on 1.0):
+  # Linux AppImages.
+  tauri-bridge:
+    name: Jean 1.0 (Tauri) bridge
+    needs: [prepare-release, publish-desktop]
+    if: ${{ !cancelled() && needs.prepare-release.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Sign and upload latest.json
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: bash scripts/build-appimage.sh
-
-      - name: Upload AppImage to release
-        if: startsWith(matrix.platform, 'ubuntu')
-        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
+          VERSION: ${{ needs.prepare-release.outputs.version }}
         run: |
-          VERSION="${RELEASE_TAG#v}"
-          BUNDLE_DIR="src-tauri/target/release/bundle/appimage"
-          APPIMAGE=$(find "$BUNDLE_DIR" -name "Jean_${VERSION}_*.AppImage" ! -name "*.tar.gz" -print -quit 2>/dev/null)
-          if [ -n "$APPIMAGE" ] && [ -f "$APPIMAGE" ]; then
-            gh release upload "$RELEASE_TAG" "$APPIMAGE" --clobber
-            # Upload updater artifacts (.tar.gz + .sig)
-            if [ -f "${APPIMAGE}.tar.gz" ]; then
-              gh release upload "$RELEASE_TAG" "${APPIMAGE}.tar.gz" --clobber
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "TAURI_PRIVATE_KEY is not set: Jean 1.0 apps would not update to this release"
+            exit 1
+          fi
+          base="https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG"
+          mkdir -p bridge
+          args=()
+          # Tauri platform keys and the file each gets:
+          # - macOS: the update archive holds Jean.app, which Tauri swaps in.
+          # - Windows: Tauri runs any .exe as an installer, for NSIS and MSI
+          #   installs alike. The installer removes Jean 1.0
+          #   (scripts/windows/installer.nsh; the MSI needs UAC). Jean 1.0
+          #   was x64 only. windows-x86_64 is the key without a bundle type.
+          # - deb/rpm: Tauri installs the package with pkexec. Both are named
+          #   "jean", so the package manager replaces Jean 1.0.
+          # A platform whose build failed is left out; its Jean 1.0 apps
+          # stay where they are until a release has it.
+          bridge=(
+            "darwin-aarch64,darwin-x86_64,darwin-aarch64-app,darwin-x86_64-app jean-$VERSION-darwin-universal.tar.gz"
+            "windows-x86_64-nsis,windows-x86_64-msi,windows-x86_64 jean-setup-$VERSION-amd64.exe"
+            "linux-x86_64-deb jean_${VERSION}_amd64.deb"
+            "linux-aarch64-deb jean_${VERSION}_arm64.deb"
+            "linux-x86_64-rpm jean-$VERSION-1.x86_64.rpm"
+            "linux-aarch64-rpm jean-$VERSION-1.aarch64.rpm"
+          )
+          for entry in "${bridge[@]}"; do
+            keys="${entry%% *}"
+            file="${entry#* }"
+            if gh release download "$RELEASE_TAG" -p "$file" -D bridge --clobber; then
+              bunx @tauri-apps/cli@2.13.0 signer sign "bridge/$file"
+              args+=("$keys" "$base/$file" "bridge/$file.sig")
+            else
+              echo "::warning::$file is not in the release: Jean 1.0 apps for $keys are not bridged"
             fi
-            if [ -f "${APPIMAGE}.tar.gz.sig" ]; then
-              gh release upload "$RELEASE_TAG" "${APPIMAGE}.tar.gz.sig" --clobber
+          done
+          if [ ${#args[@]} -eq 0 ]; then
+            echo "No files to bridge"
+            exit 1
+          fi
+          # The Go app has no AppImage. Jean 1.0 AppImages get the last
+          # Tauri AppImage instead, which tells the user to download the
+          # new Jean from jean.build. Tauri signed these files already.
+          tauri_last=v1.0.21
+          for entry in \
+            "linux-x86_64,linux-x86_64-appimage Jean_${tauri_last#v}_amd64.AppImage.tar.gz" \
+            "linux-aarch64,linux-aarch64-appimage Jean_${tauri_last#v}_arm64.AppImage.tar.gz"; do
+            keys="${entry%% *}"
+            file="${entry#* }"
+            if gh release download "$tauri_last" -p "$file.sig" -D bridge --clobber; then
+              args+=("$keys" "https://github.com/${{ github.repository }}/releases/download/$tauri_last/$file" "bridge/$file.sig")
+            else
+              echo "::warning::$file.sig is not in $tauri_last: Jean 1.0 AppImages for $keys are not bridged"
             fi
-          fi
-
-      - name: Patch latest.json for AppImage updater
-        if: startsWith(matrix.platform, 'ubuntu')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: |
-          VERSION="${RELEASE_TAG#v}"
-          BUNDLE_DIR="src-tauri/target/release/bundle/appimage"
-          ARCH_LABEL="amd64"
-          PLATFORM_KEY="linux-x86_64"
-          if [ "$(uname -m)" = "aarch64" ]; then
-            # Convention: "arm64" (not "aarch64") — must match jean.build download page
-            ARCH_LABEL="arm64"
-            PLATFORM_KEY="linux-aarch64"
-          fi
-
-          APPIMAGE_TAR="Jean_${VERSION}_${ARCH_LABEL}.AppImage.tar.gz"
-          SIG_FILE="${BUNDLE_DIR}/${APPIMAGE_TAR}.sig"
-
-          if [ ! -f "$SIG_FILE" ]; then
-            echo "No signature file found at $SIG_FILE, skipping latest.json patch"
-            exit 0
-          fi
-
-          SIGNATURE=$(cat "$SIG_FILE")
-          URL="https://github.com/coollabsio/jean/releases/download/${RELEASE_TAG}/${APPIMAGE_TAR}"
-
-          # Download current latest.json, patch Linux platform entry, re-upload
-          gh release download "$RELEASE_TAG" -p "latest.json" -D /tmp --clobber
-
-          SIG_CONTENT="$SIGNATURE" node -e "
-            const fs = require('fs');
-            const data = JSON.parse(fs.readFileSync('/tmp/latest.json', 'utf8'));
-            data.platforms = data.platforms || {};
-            data.platforms['${PLATFORM_KEY}'] = {
-              signature: process.env.SIG_CONTENT,
-              url: '${URL}'
-            };
-            fs.writeFileSync('/tmp/latest.json', JSON.stringify(data, null, 2));
-          "
-
-          gh release upload "$RELEASE_TAG" /tmp/latest.json --clobber
-          echo "Patched latest.json: ${PLATFORM_KEY} -> ${URL}"
+          done
+          # Jean 1.0 shows these notes in its update modal. Some installs
+          # cannot take the update (an rpm on a system that accepts only
+          # signed packages, a refused installer): tell them where to go.
+          {
+            echo '> If this update does not install, download the latest Jean from [jean.build](https://jean.build).'
+            echo
+            gh release view "$RELEASE_TAG" --json body -q .body
+          } > bridge/notes.md
+          node scripts/tauri-bridge-latest-json.mjs "$VERSION" bridge/notes.md "${args[@]}" > bridge/latest.json
+          cat bridge/latest.json
+          gh release upload "$RELEASE_TAG" bridge/latest.json --clobber
 
   update-homebrew-tap:
     name: Update Homebrew Tap
-    needs: [prepare-release, publish-tauri]
+    needs: [prepare-release, publish-desktop]
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'release' && github.event.action == 'published')
 
@@ -229,7 +281,7 @@ jobs:
         run: |
           TAG="${{ needs.prepare-release.outputs.tag }}"
           VERSION="${TAG#v}"
-          DMG_URL="https://github.com/coollabsio/jean/releases/download/$TAG/Jean_${VERSION}_universal.dmg"
+          DMG_URL="https://github.com/coollabsio/jean/releases/download/$TAG/jean-${VERSION}.dmg"
 
           echo "Waiting for DMG at: $DMG_URL"
           for i in $(seq 1 30); do

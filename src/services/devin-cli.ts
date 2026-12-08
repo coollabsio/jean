@@ -18,8 +18,6 @@ import type {
   DevinReleaseInfo,
 } from '@/types/devin-cli'
 
-const isTauri = hasBackendTransport
-
 export const devinCliQueryKeys = {
   all: ['devin-cli'] as const,
   status: () => [...devinCliQueryKeys.all, 'status'] as const,
@@ -42,7 +40,7 @@ export function useDevinPathDetection(options?: { enabled?: boolean }) {
       version: string | null
       packageManager: string | null
     }> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return { found: false, path: null, version: null, packageManager: null }
       }
       try {
@@ -65,7 +63,8 @@ export function useDevinCliStatus(options?: {
   return useQuery({
     queryKey: [...devinCliQueryKeys.status(), options?.serverId ?? 'local'],
     queryFn: async (): Promise<DevinCliStatus> => {
-      if (!isTauri()) return { installed: false, version: null, path: null }
+      if (!hasBackendTransport())
+        return { installed: false, version: null, path: null }
       try {
         return await invokeForOptionalServer<DevinCliStatus>(
           options?.serverId,
@@ -87,10 +86,10 @@ export function useDevinCliAuth(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: devinCliQueryKeys.auth(),
     queryFn: async (): Promise<DevinAuthStatus> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return {
           authenticated: false,
-          error: 'Not in Tauri context',
+          error: 'No backend connection',
           timedOut: false,
         }
       }
@@ -115,7 +114,7 @@ export function useAvailableDevinModels(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: devinCliQueryKeys.models(),
     queryFn: async (): Promise<DevinModelInfo[]> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return [{ id: 'default', label: 'Configured default', isDefault: true }]
       }
       try {
@@ -139,7 +138,7 @@ export function useAvailableDevinVersions(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...devinCliQueryKeys.versions(), serverId ?? 'local'],
     queryFn: async (): Promise<DevinReleaseInfo[]> => {
-      if (!isTauri()) return fallbackDevinVersions
+      if (!hasBackendTransport()) return fallbackDevinVersions
       try {
         const versions = await invokeForOptionalServer<
           (DevinReleaseInfo & {
@@ -196,7 +195,7 @@ export function useDevinInstallProgress(): [
   const resetProgress = useCallback(() => setProgress(null), [])
 
   useEffect(() => {
-    if (!isTauri()) return
+    if (!hasBackendTransport()) return
     let unlistenFn: (() => void) | null = null
     const setup = async () => {
       unlistenFn = await listen<DevinInstallProgress>(

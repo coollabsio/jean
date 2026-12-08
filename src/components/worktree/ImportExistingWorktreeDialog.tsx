@@ -173,10 +173,9 @@ export function ImportExistingWorktreeDialog() {
     }
 
     try {
-      const { open: openDialog } = await import('@tauri-apps/plugin-dialog')
-      const picked = await openDialog({
+      const { nativeInvoke } = await import('@/lib/native-bridge')
+      const picked = await nativeInvoke<string | null>('dialog_open', {
         directory: true,
-        multiple: false,
         title: 'Select a git worktree',
       })
       if (typeof picked === 'string' && picked) addPath(picked)

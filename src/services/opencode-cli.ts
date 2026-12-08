@@ -17,8 +17,6 @@ import type {
 import { hasBackendTransport } from '@/lib/environment'
 import { useOptionalSettingsTargetServerId } from '@/lib/settings-target'
 
-const isTauri = hasBackendTransport
-
 export const opencodeCliQueryKeys = {
   all: ['opencode-cli'] as const,
   status: () => [...opencodeCliQueryKeys.all, 'status'] as const,
@@ -47,7 +45,7 @@ export function useOpencodePathDetection(options?: { enabled?: boolean }) {
       version: string | null
       package_manager: string | null
     }> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return {
           found: false,
           path: null,
@@ -90,7 +88,8 @@ export function useOpencodeCliStatus(options?: {
   return useQuery({
     queryKey: [...opencodeCliQueryKeys.status(), serverId ?? 'local'],
     queryFn: async (): Promise<OpencodeCliStatus> => {
-      if (!isTauri()) return { installed: false, version: null, path: null }
+      if (!hasBackendTransport())
+        return { installed: false, version: null, path: null }
       try {
         console.debug('[ONBOARDING:SVC] opencode: checking installed status...')
         const status = await invokeForOptionalServer<OpencodeCliStatus>(
@@ -118,8 +117,8 @@ export function useOpencodeCliAuth(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...opencodeCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<OpencodeAuthStatus> => {
-      if (!isTauri()) {
-        return { authenticated: false, error: 'Not in Tauri context' }
+      if (!hasBackendTransport()) {
+        return { authenticated: false, error: 'No backend connection' }
       }
       try {
         console.debug('[ONBOARDING:SVC] opencode: checking auth status...')
@@ -150,7 +149,7 @@ export function useAvailableOpencodeVersions(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...opencodeCliQueryKeys.versions(), serverId ?? 'local'],
     queryFn: async (): Promise<OpencodeReleaseInfo[]> => {
-      if (!isTauri()) return []
+      if (!hasBackendTransport()) return []
       return await invokeForOptionalServer<OpencodeReleaseInfo[]>(
         serverId,
         'get_available_opencode_versions'
@@ -173,7 +172,7 @@ export function useAvailableOpencodeModels(options?: {
   return useQuery({
     queryKey: [...opencodeCliQueryKeys.models(), serverId ?? 'local'],
     queryFn: async (): Promise<string[]> => {
-      if (!isTauri()) return []
+      if (!hasBackendTransport()) return []
       try {
         return await invokeForOptionalServer<string[]>(
           serverId,
@@ -201,7 +200,7 @@ export function useRefreshOpencodeModels() {
 
   return useMutation({
     mutationFn: async (): Promise<string[]> => {
-      if (!isTauri()) return []
+      if (!hasBackendTransport()) return []
       try {
         return await invokeForOptionalServer<string[]>(
           serverId,
@@ -248,7 +247,7 @@ export function useOpencodeInstallProgress(): [
   const resetProgress = useCallback(() => setProgress(null), [])
 
   useEffect(() => {
-    if (!isTauri()) return
+    if (!hasBackendTransport()) return
     let unlistenFn: (() => void) | null = null
 
     const setup = async () => {

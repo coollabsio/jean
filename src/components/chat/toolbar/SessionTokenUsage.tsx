@@ -39,7 +39,7 @@ function Row({
         <span className="w-4 shrink-0" />
       )}
       <span className="text-muted-foreground">{label}</span>
-      <span className="ml-auto pl-3 font-mono tabular-nums">{value}</span>
+      <span className="ml-auto pl-3 tabular-nums">{value}</span>
     </div>
   )
 }

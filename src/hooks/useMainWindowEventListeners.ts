@@ -42,12 +42,15 @@ import {
 } from '@/types/keybindings'
 import { installWindowKeyboardFocusRestore } from '@/lib/restore-keyboard-focus'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { needsManualDownload, normalizeReleaseNotes } from '@/lib/app-update'
-import {
-  currentBundleType,
-  noticeIfNewerRelease,
-  showJeanDownloadNotice,
-} from '@/lib/jean-download-notice'
+import { normalizeReleaseNotes } from '@/lib/app-update'
+
+/** `updater_check` result (desktop command contract, docs/go-rewrite/PLAN.md). */
+interface AppUpdate {
+  version: string
+  notes: string | null
+  date: string | null
+  manual: boolean
+}
 
 const PLAN_DIALOG_APPROVAL_ACTIONS = new Set<KeybindingAction>([
   'approve_plan',
@@ -180,10 +183,8 @@ export function useWindowKeyboardFocusRestore() {
     if (!isNativeApp() || isMobile) return
     return installWindowKeyboardFocusRestore({
       subscribeToNativeFocus: async handler => {
-        const { getCurrentWindow } = await import('@tauri-apps/api/window')
-        return getCurrentWindow().onFocusChanged(event => {
-          handler(event.payload)
-        })
+        const { onWindowFocusChanged } = await import('@/lib/native-window')
+        return onWindowFocusChanged(handler)
       },
     })
   }, [isMobile])
@@ -1278,16 +1279,14 @@ export function useMainWindowEventListeners() {
         listenLocal('menu-about', async () => {
           logger.debug('About menu event received')
           if (!isNativeApp()) return
-          const [{ getVersion }, { message }] = await Promise.all([
-            import('@tauri-apps/api/app'),
-            import('@tauri-apps/plugin-dialog'),
-          ])
+          const { nativeInvoke } = await import('@/lib/native-bridge')
           // Show simple about dialog with dynamic version
-          const appVersion = await getVersion()
-          await message(
-            `Jean\n\nVersion: ${appVersion}\n\nBuilt with Tauri v2 + React + TypeScript`,
-            { title: 'About Jean', kind: 'info' }
-          )
+          const appVersion = await nativeInvoke<string>('app_get_version')
+          await nativeInvoke('dialog_message', {
+            title: 'About Jean',
+            message: `Jean\n\nVersion: ${appVersion}\n\nBuilt with Go + React + TypeScript`,
+            kind: 'info',
+          })
         }),
 
         listenLocal('menu-check-updates', async () => {
@@ -1310,14 +1309,9 @@ export function useMainWindowEventListeners() {
             return
           }
           try {
-            const { check } = await import('@tauri-apps/plugin-updater')
-            const update = await check()
-            if (
-              update &&
-              needsManualDownload(update.version, await currentBundleType())
-            ) {
-              showJeanDownloadNotice(update.version)
-            } else if (update) {
+            const { nativeInvoke } = await import('@/lib/native-bridge')
+            const update = await nativeInvoke<AppUpdate | null>('updater_check')
+            if (update) {
               // Pass update object to App.tsx for installation handling
               window.dispatchEvent(
                 new CustomEvent('update-available', { detail: update })
@@ -1327,7 +1321,8 @@ export function useMainWindowEventListeners() {
                 .getState()
                 .setUpdateModalVersion(
                   update.version,
-                  normalizeReleaseNotes(update.body)
+                  normalizeReleaseNotes(update.notes),
+                  update.manual
                 )
             } else {
               commandContextRef.current.showToast(
@@ -1337,12 +1332,10 @@ export function useMainWindowEventListeners() {
             }
           } catch (error) {
             logger.error('Update check failed:', { error: String(error) })
-            if (!(await noticeIfNewerRelease())) {
-              commandContextRef.current.showToast(
-                'Failed to check for updates',
-                'error'
-              )
-            }
+            commandContextRef.current.showToast(
+              'Failed to check for updates',
+              'error'
+            )
           }
         }),
 

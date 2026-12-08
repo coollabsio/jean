@@ -1,0 +1,16 @@
+{
+  "project_id": "p",
+  "project_name": "P",
+  "worktree_id": "w",
+  "worktree_name": "W",
+  "worktree_path": "/w",
+  "sessions": [
+    {
+      "id": "s",
+      "name": "Session 1",
+      "order": 0,
+      "created_at": 1,
+      "updated_at": 2
+    }
+  ]
+}

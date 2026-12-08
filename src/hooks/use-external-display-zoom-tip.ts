@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { usePreferences, usePatchPreferences } from '@/services/preferences'
 import { isNativeApp } from '@/lib/environment'
 import { useClientZoom } from '@/lib/client-zoom'
+import { onDisplayScaleChanged } from '@/lib/native-window'
 
 export const EXTERNAL_DISPLAY_ZOOM_TIP_TOAST_ID = 'external-display-zoom-tip'
 
@@ -123,23 +124,22 @@ export function useExternalDisplayZoomTip() {
     let cancelled = false
     let lastDpr = window.devicePixelRatio
 
-    void (async () => {
-      try {
-        const { getCurrentWindow } = await import('@tauri-apps/api/window')
-        if (cancelled) return
-        unlisten = await getCurrentWindow().onScaleChanged(() => {
-          lastDpr = window.devicePixelRatio
-          // Allow re-show only if the tip was never dismissed and conditions
-          // become true after moving to a 1× display.
-          if (!hasSeenTip) {
-            shownRef.current = false
-          }
-          evaluate()
-        })
-      } catch {
-        // Non-fatal: scale listener is best-effort.
+    onDisplayScaleChanged(() => {
+      lastDpr = window.devicePixelRatio
+      // Allow re-show only if the tip was never dismissed and conditions
+      // become true after moving to a 1× display.
+      if (!hasSeenTip) {
+        shownRef.current = false
       }
-    })()
+      evaluate()
+    })
+      .then(stop => {
+        if (cancelled) stop()
+        else unlisten = stop
+      })
+      .catch(() => {
+        // Non-fatal: scale listener is best-effort.
+      })
 
     const onResize = () => {
       const next = window.devicePixelRatio

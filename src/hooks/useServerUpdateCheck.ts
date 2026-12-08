@@ -3,7 +3,7 @@
  *
  * Two channels from `check_server_update`:
  * - **desktop**: host is native Jean (incl. macOS/Windows). Present the same
- *   modal + sticky title-bar badge as the local Tauri updater. Install asks
+ *   modal + sticky title-bar badge as the local desktop updater. Install asks
  *   the host desktop shell via `apply_server_update` → `host:install-desktop-update`.
  * - **server**: headless jean-server. Sticky title-bar control + toast; apply
  *   replaces the binary and restarts the server.
@@ -107,7 +107,10 @@ export function useServerUpdateCheck() {
         !useUIStore.getState().pendingUpdateVersion &&
         useUIStore.getState().updateModalVersion !== version
       ) {
-        useUIStore.getState().setUpdateModalVersion(version, status.notes)
+        // canUpdate is false when the host cannot update itself (deb/rpm).
+        useUIStore
+          .getState()
+          .setUpdateModalVersion(version, status.notes, !status.canUpdate)
       }
       return
     }

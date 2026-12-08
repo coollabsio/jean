@@ -12,13 +12,13 @@
  */
 
 import { hasBackend, isNativeApp } from './environment'
+import { destroyWindow } from './native-window'
 import { invoke } from './transport'
 
 export const SESSION_CHECK_TIMEOUT_MS = 1500
 
 export async function destroyAppWindow(): Promise<void> {
-  const { getCurrentWindow } = await import('@tauri-apps/api/window')
-  await getCurrentWindow().destroy()
+  await destroyWindow()
 }
 
 /**

@@ -1,0 +1,8 @@
+{
+  "rpc_id": 2,
+  "item_id": "i",
+  "thread_id": "t",
+  "turn_id": "u",
+  "available_decisions": [],
+  "proposed_execpolicy_amendment": []
+}

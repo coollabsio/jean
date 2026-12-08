@@ -1,0 +1,4 @@
+x = 1
+
+[ mcp_servers . agent-browser ]
+command = "x"

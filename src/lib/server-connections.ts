@@ -69,8 +69,8 @@ async function invokeLocalCore(
   command: string,
   args?: Record<string, unknown>
 ): Promise<unknown> {
-  const { invoke } = await import('@tauri-apps/api/core')
-  return invoke('dispatch_core_command', { command, args: args ?? {} })
+  const { nativeInvoke } = await import('./native-bridge')
+  return nativeInvoke(command, args)
 }
 
 function createRemoteAdapter(connection: RemoteConnection): ServerAdapter {

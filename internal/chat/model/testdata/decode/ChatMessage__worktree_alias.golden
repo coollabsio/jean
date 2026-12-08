@@ -1,0 +1,11 @@
+{
+  "id": "m",
+  "session_id": "w",
+  "role": "user",
+  "content": "",
+  "timestamp": 1,
+  "tool_calls": [],
+  "cancelled": false,
+  "plan_approved": false,
+  "recovered": false
+}

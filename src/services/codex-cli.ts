@@ -27,7 +27,6 @@ import type {
 import { hasBackendTransport } from '@/lib/environment'
 import { useOptionalSettingsTargetServerId } from '@/lib/settings-target'
 
-const isTauri = hasBackendTransport
 const USAGE_REFRESH_MS = 1000 * 60 * 5
 
 // Query keys for Codex CLI
@@ -52,7 +51,7 @@ export function useCodexPathDetection(options?: { enabled?: boolean }) {
       version: string | null
       package_manager: string | null
     }> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return {
           found: false,
           path: null,
@@ -109,7 +108,7 @@ export function useCodexCliStatus(options?: {
   return useQuery({
     queryKey: [...codexCliQueryKeys.status(), serverId ?? 'local'],
     queryFn: async (): Promise<CodexCliStatus> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return { installed: false, version: null, path: null }
       }
 
@@ -142,8 +141,8 @@ export function useCodexCliAuth(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...codexCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<CodexAuthStatus> => {
-      if (!isTauri()) {
-        return { authenticated: false, error: 'Not in Tauri context' }
+      if (!hasBackendTransport()) {
+        return { authenticated: false, error: 'No backend connection' }
       }
 
       try {
@@ -177,8 +176,8 @@ export function useCodexUsage(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...codexCliQueryKeys.usage(), serverId ?? 'local'],
     queryFn: async (): Promise<CodexUsageSnapshot> => {
-      if (!isTauri()) {
-        throw new Error('Codex usage is only available in Tauri context')
+      if (!hasBackendTransport()) {
+        throw new Error('Codex usage is needs a backend connection')
       }
       return invokeForOptionalServer<CodexUsageSnapshot>(
         serverId,
@@ -241,7 +240,7 @@ export function useAvailableCodexVersions(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...codexCliQueryKeys.versions(), serverId ?? 'local'],
     queryFn: async (): Promise<CodexReleaseInfo[]> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return []
       }
 
@@ -316,7 +315,7 @@ export function useCodexInstallProgress(): [
   }, [])
 
   useEffect(() => {
-    if (!isTauri()) return
+    if (!hasBackendTransport()) return
 
     let unlistenFn: (() => void) | null = null
     const listenerId = Math.random().toString(36).substring(7)

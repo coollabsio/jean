@@ -10,8 +10,10 @@ export const JEAN_SPONSOR_URL = 'https://jean.build/sponsorships/'
 
 async function appVersion(): Promise<string> {
   if (!isNativeApp()) return FALLBACK_APP_VERSION
-  const { getVersion } = await import('@tauri-apps/api/app')
-  return getVersion().catch(() => FALLBACK_APP_VERSION)
+  const { nativeInvoke } = await import('@/lib/native-bridge')
+  return nativeInvoke<string>('app_get_version')
+    .then(version => version || FALLBACK_APP_VERSION)
+    .catch(() => FALLBACK_APP_VERSION)
 }
 
 export const jeanCommands: AppCommand[] = [

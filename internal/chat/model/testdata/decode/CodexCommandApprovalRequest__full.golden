@@ -1,0 +1,41 @@
+{
+  "rpc_id": 2,
+  "item_id": "i",
+  "thread_id": "t",
+  "turn_id": "u",
+  "approval_id": "a",
+  "command": "ls",
+  "command_actions": [
+    {
+      "command": "ls",
+      "type": "read",
+      "name": "n",
+      "query": "q"
+    }
+  ],
+  "cwd": "/",
+  "reason": "r",
+  "network_approval_context": {
+    "host": "h",
+    "protocol": "p"
+  },
+  "additional_permissions": {
+    "a": 2,
+    "b": 1
+  },
+  "available_decisions": [
+    "accept",
+    {
+      "x": 1
+    }
+  ],
+  "proposed_execpolicy_amendment": [
+    "ls"
+  ],
+  "proposed_network_policy_amendments": [
+    {
+      "action": "a",
+      "host": "h"
+    }
+  ]
+}

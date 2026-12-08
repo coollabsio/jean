@@ -1,0 +1,29 @@
+{
+  "name": "Jean",
+  "slug": "jean",
+  "identifier": "com.jean.desktop",
+  "version": "1.1.0",
+  "copyright": "Copyright © 2025 Andras Bacsai. All rights reserved.",
+  "publisher": "Andras Bacsai",
+  "main": "./cmd/jean",
+  "devUrl": "http://localhost:1420",
+  "devCommand": "bun run dev",
+  "buildCommand": "bun run build",
+  "out": "build",
+  "macos": {
+    "infoPlist": {
+      "LSApplicationCategoryType": "public.app-category.developer-tools"
+    }
+  },
+  "linux": {
+    "categories": ["Development"],
+    "command": "jean"
+  },
+  "updates": {
+    "publicKey": "ijDXICKLnpecBQhuIXO0jBzO67Yz/QmVbdczT6ed7os=",
+    "github": "coollabsio/jean"
+  },
+  "windows": {
+    "installerInclude": "scripts/windows/installer.nsh"
+  }
+}

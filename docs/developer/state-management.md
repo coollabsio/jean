@@ -14,11 +14,11 @@ Transient global state related to the UI (e.g., `isSidebarVisible`, `isCommandPa
 
 ### All Persisted State -> Tanstack Query
 
-Data that originates from outside of the react app, either from the Rust backend (eg read from disk) or from external services and APIs uses TanStack Query. All `invoke` calls should be wrapped in `useQuery` or `useMutation` hooks within the `src/services/` directory. This handles loading, error, and caching states automatically.
+Data that originates from outside of the react app, either from the Go backend (eg read from disk) or from external services and APIs uses TanStack Query. All `invoke` calls should be wrapped in `useQuery` or `useMutation` hooks within the `src/services/` directory. This handles loading, error, and caching states automatically.
 
 ### Data on local disk
 
-Certain settings data should be persisted to local storage (in addition to or instead of to any remote backend system). This should usually be written to the applications support directory (eg. ``~/Library/Application Support/com.myapp.app/recovery/` on macOS). This is handled by Tauri's [filesystem plugin](https://v2.tauri.app/plugin/file-system/) and should be accessed and written in the same way as any other state which is not "owned" by the React App... ie via Tanstack Query.
+Certain settings data should be persisted to local storage (in addition to or instead of to any remote backend system). This should usually be written to Jean's data directory (eg. `~/Library/Application Support/com.jean.desktop/` on macOS). Go commands read and write these files, so access them in the same way as any other state which is not "owned" by the React App... ie via Tanstack Query.
 
 ## The "Onion" Pattern: Three-Layer State Architecture
 
@@ -28,7 +28,7 @@ The most critical architectural decision is how to organize state management. We
 
 Use TanStack Query for state that:
 
-- Comes from the Tauri backend (file system, external APIs)
+- Comes from the Go backend (file system, external APIs)
 - Benefits from caching and automatic refetching
 - Needs to be synchronized across components
 - Has loading, error, and success states
@@ -184,11 +184,11 @@ export const useUIStore = create<UIState>()(
 )
 ```
 
-### TanStack Query with Tauri Commands
+### TanStack Query with Go Commands
 
 ```typescript
 import { useQuery, useMutation } from '@tanstack/react-query'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from '@/lib/transport'
 
 // Query hook
 export function useUserProfile(userId: string) {

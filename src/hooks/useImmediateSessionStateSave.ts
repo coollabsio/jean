@@ -238,7 +238,7 @@ async function saveSessionStatus(
 
   try {
     // Send explicit null to remove, or the label object to set
-    // Use undefined for label when we want to set/clear to avoid Tauri treating null as missing
+    // Use undefined for label when we want to set/clear to avoid the backend treating null as missing
     const labelValue = updates.label ?? undefined
     const clearLabel = 'label' in updates && updates.label === null
     // statusOverride: undefined = leave unchanged, null = clear, string = set

@@ -3,8 +3,8 @@ import { toEpochMs } from './usage-format'
 /**
  * Detect whether a chat error string is an AI usage / rate-limit error (vs a
  * generic failure). Backends pass limit text through `chat:error` verbatim, so
- * this mirrors the keyword set the Rust Grok classifier uses
- * (`format_grok_user_error` in jean-core/src/chat/grok.rs).
+ * this mirrors the keyword set the Grok classifier uses
+ * (`formatGrokUserError` in internal/chat/grok/errors.go).
  *
  * Used to decide whether to offer "Auto-continue when limit resets".
  */

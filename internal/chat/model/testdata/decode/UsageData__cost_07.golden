@@ -1,0 +1,7 @@
+{
+  "input_tokens": 1,
+  "output_tokens": 2,
+  "cache_read_input_tokens": 3,
+  "cache_creation_input_tokens": 4,
+  "cost_usd": -0.0
+}

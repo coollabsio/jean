@@ -15,3 +15,6 @@
 *.icns binary
 *.woff binary
 *.woff2 binary
+
+# Test fixture that must keep CRLF line endings
+internal/agentbrowser/testdata/toml/crlf.toml -text

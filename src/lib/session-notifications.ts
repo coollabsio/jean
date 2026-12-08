@@ -8,10 +8,35 @@
  *   the in-app UI + optional waiting sound already cover it.
  */
 
+import { toast } from 'sonner'
+
 import { invoke } from '@/lib/transport'
 import { isNativeApp } from './environment'
+import { isWindowActive } from './native-window'
 import { useChatStore } from '@/store/chat-store'
 import { useUIStore } from '@/store/ui-store'
+
+let warnedAboutFailure = false
+
+/**
+ * Sends an OS banner. The first failure of an app run (for example, the user
+ * turned notifications off for Jean) shows one warning toast; later failures
+ * are silent.
+ */
+function sendNotification(title: string, body?: string): void {
+  void invoke('send_native_notification', { title, body }).catch(error => {
+    if (warnedAboutFailure) return
+    warnedAboutFailure = true
+    toast.warning('Jean cannot show notifications', {
+      description: error instanceof Error ? error.message : String(error),
+    })
+  })
+}
+
+/** Test only: forget that the failure toast was shown. */
+export function resetNotificationFailureWarning(): void {
+  warnedAboutFailure = false
+}
 
 /**
  * Fire a native OS banner only when the app is unfocused.
@@ -19,19 +44,14 @@ import { useUIStore } from '@/store/ui-store'
  */
 export function notifyIfBackground(title: string, body?: string): void {
   if (!isNativeApp()) return
-  if (document.hasFocus()) return // sound already covers the focused case
-  void invoke('send_native_notification', { title, body }).catch(
-    () => undefined
-  )
+  if (isWindowActive()) return // sound already covers the focused case
+  sendNotification(title, body)
 }
 
 /** Whether the given session is currently open in the full chat view or modal. */
 export function isSessionCurrentlyViewed(sessionId: string): boolean {
-  const {
-    activeWorktreeId,
-    activeSessionIds,
-    sessionWorktreeMap,
-  } = useChatStore.getState()
+  const { activeWorktreeId, activeSessionIds, sessionWorktreeMap } =
+    useChatStore.getState()
   const worktreeId = sessionWorktreeMap[sessionId]
   if (!worktreeId) return false
 
@@ -62,12 +82,10 @@ export function notifySessionNeedsAttention(
   if (!isNativeApp()) return
 
   const viewingThisSession = isSessionCurrentlyViewed(sessionId)
-  if (document.hasFocus() && viewingThisSession) {
+  if (isWindowActive() && viewingThisSession) {
     // User can already see the approval UI; sound (if configured) is enough.
     return
   }
 
-  void invoke('send_native_notification', { title, body }).catch(
-    () => undefined
-  )
+  sendNotification(title, body)
 }

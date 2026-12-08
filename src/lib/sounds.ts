@@ -4,7 +4,7 @@
  *
  * Playback goes through the Web Audio API (decode into an AudioBuffer, then
  * play through a shared AudioContext) rather than an `<audio>` element. On
- * Linux, Tauri's WebKitGTK webview blocks `HTMLMediaElement.play()` that isn't
+ * Linux, the WebKitGTK webview blocks `HTMLMediaElement.play()` that isn't
  * triggered by a user gesture (and fails to play these clips even from the
  * settings preview), which made every option collapse to the same fallback
  * beep. The Web Audio path is not subject to that media-element gate, and the
