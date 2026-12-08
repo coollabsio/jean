@@ -67,3 +67,63 @@ export async function fetchGitHubReleaseNotes(
   const release = (await response.json()) as { body?: unknown }
   return normalizeReleaseNotes(release.body)
 }
+
+/** Where users download Jean when this install cannot update itself. */
+export const JEAN_DOWNLOAD_URL = 'https://jean.build'
+
+/**
+ * The first Go release. Jean 1.0 updates to it through its own updater on
+ * macOS, Windows and Linux deb/rpm. The Go app ships no AppImage: an AppImage
+ * gets this release (1.0.21) under the Go version instead, so it must not
+ * install that version again.
+ */
+const FIRST_GO_VERSION = '1.1.0'
+
+/** Compares dotted numeric versions (a leading `v` and a `-suffix` are ignored). */
+export function compareVersions(a: string, b: string): number {
+  const parts = (v: string) =>
+    v
+      .replace(/^v/, '')
+      .replace(/-.*$/, '')
+      .split('.')
+      .map(p => Number.parseInt(p, 10) || 0)
+  const pa = parts(a)
+  const pb = parts(b)
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0)
+    if (d !== 0) return Math.sign(d)
+  }
+  return 0
+}
+
+/**
+ * Whether an offered update must be downloaded from jean.build instead of
+ * installed: an AppImage offered the Go app.
+ */
+export function needsManualDownload(
+  version: string,
+  bundleType: string | null
+): boolean {
+  return (
+    bundleType === 'appimage' && compareVersions(version, FIRST_GO_VERSION) >= 0
+  )
+}
+
+/** Version of the latest GitHub release, or null when it cannot be read. */
+export async function fetchLatestReleaseVersion(
+  fetchImpl: typeof fetch = fetch
+): Promise<string | null> {
+  try {
+    const response = await fetchImpl(
+      'https://api.github.com/repos/coollabsio/jean/releases/latest',
+      { headers: { Accept: 'application/vnd.github+json' } }
+    )
+    if (!response.ok) return null
+    const release = (await response.json()) as { tag_name?: unknown }
+    return typeof release.tag_name === 'string'
+      ? release.tag_name.replace(/^v/, '')
+      : null
+  } catch {
+    return null
+  }
+}

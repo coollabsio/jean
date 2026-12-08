@@ -2521,7 +2521,7 @@ dependencies = [
 
 [[package]]
 name = "jean"
-version = "1.0.20"
+version = "1.0.21"
 dependencies = [
  "arboard",
  "base64 0.22.1",
@@ -2557,7 +2557,7 @@ dependencies = [
 
 [[package]]
 name = "jean-core"
-version = "1.0.20"
+version = "1.0.21"
 dependencies = [
  "axum",
  "base64 0.22.1",

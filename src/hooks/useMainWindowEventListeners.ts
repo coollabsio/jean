@@ -42,7 +42,12 @@ import {
 } from '@/types/keybindings'
 import { installWindowKeyboardFocusRestore } from '@/lib/restore-keyboard-focus'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { normalizeReleaseNotes } from '@/lib/app-update'
+import { needsManualDownload, normalizeReleaseNotes } from '@/lib/app-update'
+import {
+  currentBundleType,
+  noticeIfNewerRelease,
+  showJeanDownloadNotice,
+} from '@/lib/jean-download-notice'
 
 const PLAN_DIALOG_APPROVAL_ACTIONS = new Set<KeybindingAction>([
   'approve_plan',
@@ -1307,7 +1312,12 @@ export function useMainWindowEventListeners() {
           try {
             const { check } = await import('@tauri-apps/plugin-updater')
             const update = await check()
-            if (update) {
+            if (
+              update &&
+              needsManualDownload(update.version, await currentBundleType())
+            ) {
+              showJeanDownloadNotice(update.version)
+            } else if (update) {
               // Pass update object to App.tsx for installation handling
               window.dispatchEvent(
                 new CustomEvent('update-available', { detail: update })
@@ -1327,10 +1337,12 @@ export function useMainWindowEventListeners() {
             }
           } catch (error) {
             logger.error('Update check failed:', { error: String(error) })
-            commandContextRef.current.showToast(
-              'Failed to check for updates',
-              'error'
-            )
+            if (!(await noticeIfNewerRelease())) {
+              commandContextRef.current.showToast(
+                'Failed to check for updates',
+                'error'
+              )
+            }
           }
         }),
 
