@@ -250,9 +250,11 @@ export function TitleBar({
                 className="flex items-center empty:hidden"
               />
             )}
-            <div className="min-w-0">
-              <UnreadBell title={title} hideTitle={hideTitle} />
-            </div>
+            {!hideTitle && (
+              <span className="block min-w-0 truncate text-sm font-medium text-foreground/80">
+                {title}
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -287,6 +289,7 @@ export function TitleBar({
             </TooltipContent>
           </Tooltip>
         )}
+        {!mobileZen && <UnreadBell />}
         {!zenMode && (
           <div className="flex items-center gap-1">
             <UpdatesIndicator />

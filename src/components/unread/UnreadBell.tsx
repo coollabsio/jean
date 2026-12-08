@@ -159,12 +159,7 @@ function getSessionStatus(session: Session, isSending: boolean) {
   return null
 }
 
-interface UnreadBellProps {
-  title: string
-  hideTitle?: boolean
-}
-
-export function UnreadBell({ title, hideTitle }: UnreadBellProps) {
+export function UnreadBell() {
   const [open, setOpen] = useState(false)
   const [focusedIndex, setFocusedIndex] = useState(-1)
   const [snapshotItems, setSnapshotItems] = useState<UnreadItem[] | null>(null)
@@ -472,17 +467,9 @@ export function UnreadBell({ title, hideTitle }: UnreadBellProps) {
       ?.scrollIntoView({ block: 'nearest' })
   }, [focusedIndex])
 
-  // No unread → show normal title (or nothing if hideTitle).
   // Keep trigger mounted while popover is open so a queued prompt restarting a
   // session mid-interaction can't yank the trigger out and detach the popover.
-  if (unreadCount === 0 && !open) {
-    if (hideTitle) return null
-    return (
-      <span className="block truncate text-sm font-medium text-foreground/80">
-        {title}
-      </span>
-    )
-  }
+  if (unreadCount === 0 && !open) return null
 
   // Display count: prefer snapshot length while popover is open so the trigger
   // label matches what's actually shown inside the popover (and stays > 0 after
@@ -523,7 +510,7 @@ export function UnreadBell({ title, hideTitle }: UnreadBellProps) {
       </PopoverTrigger>
       <PopoverContent
         ref={contentRef}
-        align="center"
+        align="end"
         sideOffset={6}
         collisionPadding={16}
         className={cn(
