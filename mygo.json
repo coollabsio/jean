@@ -2,7 +2,7 @@
   "name": "Jean",
   "slug": "jean",
   "identifier": "com.jean.desktop",
-  "version": "1.0.20",
+  "version": "1.1.0",
   "copyright": "Copyright © 2025 Andras Bacsai. All rights reserved.",
   "publisher": "Andras Bacsai",
   "main": "./cmd/jean",
