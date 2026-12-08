@@ -95,7 +95,7 @@ describe('useServerUpdateCheck', () => {
       latestVersion: '1.2.0',
       canUpdate: false,
       reason:
-        'The host Jean desktop app cannot update itself. Download the new version on the host.',
+        'The host Jean desktop app cannot update itself. Download the new version from https://jean.build on the host.',
       channel: 'desktop',
     })
 

@@ -406,11 +406,11 @@ func TestDesktopHostManualUpdate(t *testing.T) {
 	rt, events := recordEvents(t)
 
 	got, err := dispatchJSON(t, rt, "check_server_update")
-	want := `{"updateAvailable":true,"currentVersion":"0.1.0","latestVersion":"0.2.0","notes":null,"canUpdate":false,"reason":"The host Jean desktop app cannot update itself. Download the new version on the host.","channel":"desktop"}`
+	want := `{"updateAvailable":true,"currentVersion":"0.1.0","latestVersion":"0.2.0","notes":null,"canUpdate":false,"reason":"The host Jean desktop app cannot update itself. Download the new version from https://jean.build on the host.","channel":"desktop"}`
 	if err != nil || got != want {
 		t.Fatalf("check = %s, %v", got, err)
 	}
-	if _, err := dispatchJSON(t, rt, "apply_server_update"); err == nil || err.Error() != "The host Jean desktop app cannot update itself. Download the new version on the host." {
+	if _, err := dispatchJSON(t, rt, "apply_server_update"); err == nil || err.Error() != "The host Jean desktop app cannot update itself. Download the new version from https://jean.build on the host." {
 		t.Fatalf("apply: %v", err)
 	}
 	if ev := events(); len(ev) != 0 {

@@ -243,7 +243,14 @@ jobs:
             echo "No files to bridge"
             exit 1
           fi
-          gh release view "$RELEASE_TAG" --json body -q .body > bridge/notes.md
+          # Jean 1.0 shows these notes in its update modal. Some installs
+          # cannot take the update (an rpm on a system that accepts only
+          # signed packages, a refused installer): tell them where to go.
+          {
+            echo '> If this update does not install, download the latest Jean from [jean.build](https://jean.build).'
+            echo
+            gh release view "$RELEASE_TAG" --json body -q .body
+          } > bridge/notes.md
           node scripts/tauri-bridge-latest-json.mjs "$VERSION" bridge/notes.md "${args[@]}" > bridge/latest.json
           cat bridge/latest.json
           gh release upload "$RELEASE_TAG" bridge/latest.json --clobber

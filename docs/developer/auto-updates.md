@@ -52,7 +52,7 @@ See `updates.md` in the MyGo docs (`$(go env GOMODCACHE)/github.com/egoist/mygo@
 
 ## Apps that cannot update themselves
 
-MyGo turns updates off when the app cannot write where it is installed: deb and rpm installs in `/opt/jean`, or a Mac app in `/Applications` for a user who is not an administrator. Then `updater_check` asks `serverupdate.NewerRelease`, which reads `server-latest.json` of the latest release, and returns the newer version with `manual: true`. The update modal then says that Jean cannot update this install, and its button opens the release page (`releasePageUrl` in `src/lib/app-update.ts`). Web access clients of such a host get `canUpdate: false` from `check_server_update`, and `apply_server_update` refuses.
+MyGo turns updates off when the app cannot write where it is installed: deb and rpm installs in `/opt/jean`, or a Mac app in `/Applications` for a user who is not an administrator. Then `updater_check` asks `serverupdate.NewerRelease`, which reads `server-latest.json` of the latest release, and returns the newer version with `manual: true`. The update modal then says that Jean cannot update this install, and its button opens jean.build (`JEAN_DOWNLOAD_URL` in `src/lib/app-update.ts`). Web access clients of such a host get `canUpdate: false` from `check_server_update`, and `apply_server_update` refuses.
 
 ## Web access and headless hosts
 
@@ -86,7 +86,10 @@ Jean 1.0 apps use the Tauri updater: they read `latest.json` from the latest Git
 Data stays where Jean 1.0 kept it:
 
 - App data: the same `com.jean.desktop` folders.
-- localStorage: the page keeps the Jean 1.0 origin (`internal/desktop/window/origin.go`). On Windows, `ApplyWindowsWebView2Env` sets `WEBVIEW2_USER_DATA_FOLDER` to `%LOCALAPPDATA%\com.jean.desktop`, where Tauri kept WebView2 data. MyGo's default would be `%LOCALAPPDATA%\Jean\WebView2`.
+- localStorage: the page keeps the Jean 1.0 origin (`internal/desktop/window/origin.go`). On Windows, `ApplyWindowsWebView2Env` sets `WEBVIEW2_USER_DATA_FOLDER` to `%LOCALAPPDATA%\com.jean.desktop`, where Tauri kept WebView2 data. MyGo's default would be `%LOCALAPPDATA%\Jean\WebView2`. On Linux, Tauri kept WebKitGTK data in `~/.local/share/com.jean.desktop`, and WebKitGTK keeps the Go app's in `~/.local/share/<executable name>` (`jean`). `MigrateLinuxWebKitData` copies `localstorage/` and `storage/` once, at startup, when the Go app has none yet.
+- Worktrees: `~/jean`, or in WSL mode `~/jean` inside the distro (`projects.WorktreesBaseDir`), as in Jean 1.0.
+- Window position and size: migrated once from Tauri's `.window-state.json` (`MigrateWindowState`).
+- Jean MCP entries in other CLIs' configs (`~/.claude.json`, `~/.codex/config.toml`, …): the Go app rewrites them at startup with its own executable path.
 - The Jean 1.0 NSIS uninstaller deletes user data only when the user ticks a box on its confirm page. The silent run (`/S`) shows no pages, so it keeps the data. The Jean 1.0 MSI has no step that deletes data.
 
 Not bridged (their Jean 1.0 apps find no entry, fail the check silently, and stay on 1.0):

@@ -45,12 +45,25 @@ func ProjectsPath(rt *core.Runtime) (string, error) {
 	return filepath.Join(rt.DataDir, "projects.json"), nil
 }
 
-// WorktreesBaseDir is ~/jean, created if missing.
-// There is no WSL base directory mode on Windows.
+// WorktreesBaseDir is ~/jean, created if missing. In WSL mode (Windows) it
+// is ~/jean inside the distro, as a UNC path
+// (\\wsl.localhost\<distro>\home\<user>\jean), as in Jean 1.0.
 func WorktreesBaseDir() (string, error) {
 	dir, err := worktreesBasePath()
 	if err != nil {
 		return "", err
+	}
+	if wsl := platform.GetWSLConfig(); wsl.Enabled {
+		// mkdir on a UNC path can fail: create it inside the distro.
+		home, err := wslHomeDir(wsl.Distro)
+		if err != nil {
+			return "", err
+		}
+		out, err := platform.SilentCommand("wsl.exe", "-d", wsl.Distro, "--", "mkdir", "-p", home+"/jean").CombinedOutput()
+		if err != nil {
+			return "", fmt.Errorf("Failed to create WSL worktrees base dir: %v: %s", err, strings.TrimSpace(string(out)))
+		}
+		return dir, nil
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", fmt.Errorf("Failed to create jean directory: %v", err)
@@ -58,7 +71,17 @@ func WorktreesBaseDir() (string, error) {
 	return dir, nil
 }
 
+// wslHomeDir is a variable so tests can fake WSL.
+var wslHomeDir = platform.GetWSLHomeDir
+
 func worktreesBasePath() (string, error) {
+	if wsl := platform.GetWSLConfig(); wsl.Enabled {
+		home, err := wslHomeDir(wsl.Distro)
+		if err != nil {
+			return "", err
+		}
+		return platform.WSLToWinPath(home+"/jean", wsl.Distro), nil
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", errors.New("Failed to get home directory")

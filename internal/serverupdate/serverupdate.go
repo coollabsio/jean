@@ -214,7 +214,7 @@ func checkDesktopHostUpdate(ctx context.Context) (ServerUpdateStatus, error) {
 	switch {
 	case available && update.Manual:
 		canUpdate = false
-		reason = core.Ptr("The host Jean desktop app cannot update itself. Download the new version on the host.")
+		reason = core.Ptr("The host Jean desktop app cannot update itself. Download the new version from https://jean.build on the host.")
 	case available:
 		reason = core.Ptr("Install runs on the host Jean desktop app (native updater)")
 	}

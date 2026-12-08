@@ -73,7 +73,7 @@ import { useUIStore } from './store/ui-store'
 import {
   resolveInstallPendingAction,
   normalizeReleaseNotes,
-  releasePageUrl,
+  JEAN_DOWNLOAD_URL,
   shouldOfferUpdateCheck,
 } from './lib/app-update'
 import type { AppPreferences } from './types/preferences'
@@ -271,7 +271,7 @@ function App() {
       if (update.manual) {
         ui.setUpdateModalVersion(null)
         ui.setPendingUpdateVersion(update.version)
-        await openExternal(releasePageUrl(update.version))
+        await openExternal(JEAN_DOWNLOAD_URL)
         return
       }
 

@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Markdown } from '@/components/ui/markdown'
 import { useUIStore } from '@/store/ui-store'
 import { isNativeApp } from '@/lib/environment'
-import { fetchGitHubReleaseNotes, releasePageUrl } from '@/lib/app-update'
+import { JEAN_DOWNLOAD_URL, fetchGitHubReleaseNotes } from '@/lib/app-update'
 import { openExternal } from '@/lib/platform'
 
 function handleUpdateLater() {
@@ -48,7 +48,7 @@ export function UpdateAvailableModal() {
       // A deb/rpm install cannot update itself: the user installs the new
       // package. Keep the badge until they run the new version.
       handleUpdateLater()
-      void openExternal(releasePageUrl(targetVersion))
+      void openExternal(JEAN_DOWNLOAD_URL)
       return
     }
     useUIStore.getState().setUpdateModalVersion(null)
@@ -74,8 +74,8 @@ export function UpdateAvailableModal() {
     ? `Version ${version} is installed. Restart to apply it.`
     : manual
       ? native
-        ? `Version ${version} is available. Jean cannot update this install itself (for example, a deb or rpm package). Download and install the new version.`
-        : `Version ${version} is available. The host Jean app cannot update itself. Download and install the new version on the host.`
+        ? `Version ${version} is available. Jean cannot update this install itself (for example, a deb or rpm package). Download and install the new version from jean.build.`
+        : `Version ${version} is available. The host Jean app cannot update itself. Download the new version from jean.build and install it on the host.`
       : native
         ? `Version ${version} is ready to install.`
         : `Version ${version} is ready on the host Jean app. Updating will download and install there, then restart the host.`
