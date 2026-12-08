@@ -347,6 +347,14 @@ func TestRunCancelKillsTurn(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	// Cancel after the partial text arrived: the process starts before it
+	// prints, and the test checks that the partial text is kept.
+	for len(rec.named(backend.EventChunk)) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("partial text never streamed")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	if _, err := registry.CancelProcess(rt, req.SessionID, req.WorktreeID); err != nil {
 		t.Fatal(err)
 	}
