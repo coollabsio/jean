@@ -243,6 +243,21 @@ jobs:
             echo "No files to bridge"
             exit 1
           fi
+          # The Go app has no AppImage. Jean 1.0 AppImages get the last
+          # Tauri AppImage instead, which tells the user to download the
+          # new Jean from jean.build. Tauri signed these files already.
+          tauri_last=v1.0.21
+          for entry in \
+            "linux-x86_64,linux-x86_64-appimage Jean_${tauri_last#v}_amd64.AppImage.tar.gz" \
+            "linux-aarch64,linux-aarch64-appimage Jean_${tauri_last#v}_arm64.AppImage.tar.gz"; do
+            keys="${entry%% *}"
+            file="${entry#* }"
+            if gh release download "$tauri_last" -p "$file.sig" -D bridge --clobber; then
+              args+=("$keys" "https://github.com/${{ github.repository }}/releases/download/$tauri_last/$file" "bridge/$file.sig")
+            else
+              echo "::warning::$file.sig is not in $tauri_last: Jean 1.0 AppImages for $keys are not bridged"
+            fi
+          done
           # Jean 1.0 shows these notes in its update modal. Some installs
           # cannot take the update (an rpm on a system that accepts only
           # signed packages, a refused installer): tell them where to go.

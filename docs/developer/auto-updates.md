@@ -92,9 +92,7 @@ Data stays where Jean 1.0 kept it:
 - Jean MCP entries in other CLIs' configs (`~/.claude.json`, `~/.codex/config.toml`, …): the Go app rewrites them at startup with its own executable path.
 - The Jean 1.0 NSIS uninstaller deletes user data only when the user ticks a box on its confirm page. The silent run (`/S`) shows no pages, so it keeps the data. The Jean 1.0 MSI has no step that deletes data.
 
-Not bridged (their Jean 1.0 apps find no entry, fail the check silently, and stay on 1.0):
-
-- **Linux AppImages:** MyGo makes no AppImage.
+Linux AppImages do not get the Go app, because MyGo makes no AppImage. The bridge gives them the last Tauri AppImage (v1.0.21, `tauri_last` in the job), with the signature that the v1.0.21 release already has. Jean 1.0.21 shows a notice with a link to jean.build when a newer release exists, and it never installs the Go app as an AppImage. If v1.0.21 has no AppImage, the job shows a warning, and those apps stay on their version.
 
 After the bridge, deb and rpm users update by hand (see [Apps that cannot update themselves](#apps-that-cannot-update-themselves)). The Tauri rpm update fails on systems that accept only signed packages (Fedora 45 sets `_pkgverify_level` to `all`); Jean 1.0 rpm updates fail there too.
 
