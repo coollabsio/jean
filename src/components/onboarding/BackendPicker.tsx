@@ -1,5 +1,4 @@
 import { Checkbox } from '@/components/ui/checkbox'
-import { Check } from '@/components/icons/reicon'
 import { BackendLabel, getBackendIcon } from '@/components/ui/backend-label'
 import { cn } from '@/lib/utils'
 import { AI_BACKENDS, type AIBackend, type CliFlow } from './cli-setup-flows'
@@ -35,7 +34,7 @@ export function BackendPicker({
   loading,
 }: BackendPickerProps) {
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <div className="grid gap-0.5 sm:grid-cols-2 sm:gap-x-2">
       {AI_BACKENDS.map(backend => {
         const id = `backend-${backend}`
         const checked = selected.includes(backend)
@@ -47,31 +46,24 @@ export function BackendPicker({
             key={backend}
             htmlFor={id}
             className={cn(
-              'relative flex cursor-pointer items-center gap-2.5 rounded-lg border p-3 transition-colors',
-              checked
-                ? 'border-primary bg-primary/5'
-                : 'hover:border-muted-foreground/40 hover:bg-accent/40'
+              'flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-sm transition-colors md:h-8',
+              checked ? 'bg-accent' : 'hover:bg-accent/60'
             )}
           >
             <Checkbox
               id={id}
               checked={checked}
               onCheckedChange={value => onToggle(backend, value === true)}
-              className="sr-only"
             />
-            <Icon className="size-5 shrink-0" />
-            <BackendLabel
-              backend={backend}
-              className="min-w-0 truncate text-sm font-medium"
-            />
+            <Icon className="size-4 shrink-0" />
+            <BackendLabel backend={backend} className="min-w-0 truncate" />
             {detection === 'ready' && (
-              <span className="ml-auto flex shrink-0 items-center gap-1 text-2xs text-success">
-                <Check className="size-3.5" />
+              <span className="ml-auto shrink-0 text-xs text-success">
                 Ready
               </span>
             )}
             {detection === 'found' && (
-              <span className="ml-auto shrink-0 text-2xs text-muted-foreground">
+              <span className="ml-auto shrink-0 text-xs text-muted-foreground">
                 Found
               </span>
             )}

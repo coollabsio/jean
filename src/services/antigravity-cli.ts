@@ -14,8 +14,6 @@ import type {
   AntigravityReleaseInfo,
 } from '@/types/antigravity-cli'
 
-const isTauri = hasBackendTransport
-
 export const antigravityCliQueryKeys = {
   all: ['antigravity-cli'] as const,
   status: () => [...antigravityCliQueryKeys.all, 'status'] as const,
@@ -44,7 +42,7 @@ export function useAntigravityPathDetection(options?: { enabled?: boolean }) {
       version: string | null
       packageManager: string | null
     }> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return {
           found: false,
           path: null,
@@ -82,7 +80,8 @@ export function useAntigravityCliStatus(options?: {
   return useQuery({
     queryKey: [...antigravityCliQueryKeys.status(), serverId ?? 'local'],
     queryFn: async (): Promise<AntigravityCliStatus> => {
-      if (!isTauri()) return { installed: false, version: null, path: null }
+      if (!hasBackendTransport())
+        return { installed: false, version: null, path: null }
       try {
         return await invokeForOptionalServer<AntigravityCliStatus>(
           serverId,
@@ -105,10 +104,10 @@ export function useAntigravityCliAuth(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...antigravityCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<AntigravityAuthStatus> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return {
           authenticated: false,
-          error: 'Not in Tauri context',
+          error: 'No backend connection',
           timedOut: false,
         }
       }
@@ -141,7 +140,7 @@ export function useAvailableAntigravityModels(options?: {
   return useQuery({
     queryKey: [...antigravityCliQueryKeys.models(), serverId ?? 'local'],
     queryFn: async (): Promise<AntigravityModelInfo[]> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return [{ id: 'default', label: 'Configured default', isDefault: true }]
       }
       try {
@@ -170,7 +169,7 @@ export function useAvailableAntigravityVersions(options?: {
   return useQuery({
     queryKey: [...antigravityCliQueryKeys.versions(), serverId ?? 'local'],
     queryFn: async (): Promise<AntigravityReleaseInfo[]> => {
-      if (!isTauri()) return fallbackAntigravityVersions
+      if (!hasBackendTransport()) return fallbackAntigravityVersions
       try {
         const versions = await invokeForOptionalServer<
           {

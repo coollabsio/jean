@@ -263,6 +263,7 @@ interface PluginStatus {
   unsupported_reason?: string
   backends?: BackendPluginStatus[]
   latest_version?: string | null
+  installed_version?: string | null
 }
 
 interface BackendPluginStatus {
@@ -346,17 +347,21 @@ function PluginCard({
   const installUnsupported = status?.install_supported === false
   const canUninstall = plugin.scope === 'ai-backends'
   const busy = installing || uninstalling
+  // Skill packs report covered backends in `version`, and their release in
+  // `installed_version`; system-wide tools report their release in `version`.
+  const installedVersion =
+    plugin.scope === 'ai-backends' ? status?.installed_version : status?.version
+  const versionParts = [
+    installedVersion ? `v${installedVersion.replace(/^v/, '')}` : null,
+    plugin.scope === 'ai-backends' ? status?.version : null,
+  ].filter(Boolean)
   const versionText =
-    present && status?.version
-      ? plugin.scope === 'ai-backends'
-        ? ` (${status.version})`
-        : ` (v${status.version.replace(/^v/, '')})`
-      : null
+    present && versionParts.length > 0 ? ` (${versionParts.join(' · ')})` : null
   const updateVersion =
     present &&
-    status?.version &&
-    status.latest_version &&
-    isNewerVersion(status.latest_version, status.version)
+    installedVersion &&
+    status?.latest_version &&
+    isNewerVersion(status.latest_version, installedVersion)
       ? status.latest_version
       : null
 
@@ -435,7 +440,7 @@ function PluginCard({
                 Update to v{updateVersion}
               </Button>
             )}
-            {plugin.scope === 'ai-backends' && (
+            {plugin.scope === 'ai-backends' && !updateVersion && (
               <Button
                 variant={hasMissingBackend ? 'default' : 'outline'}
                 size="sm"

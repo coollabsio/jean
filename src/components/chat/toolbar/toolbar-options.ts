@@ -109,21 +109,10 @@ export const DEVIN_MODEL_OPTIONS: { value: string; label: string }[] = [
   { value: 'devin/default', label: 'Configured default' },
 ]
 
+// agy model ids change often and differ per account. Real ids come from
+// `agy models`; this fallback lists only automatic routing.
 export const ANTIGRAVITY_MODEL_OPTIONS: { value: string; label: string }[] = [
   { value: 'antigravity/auto', label: 'Auto' },
-  {
-    value: 'antigravity/gemini-3.6-flash-high',
-    label: 'Gemini 3.6 Flash (High)',
-  },
-  {
-    value: 'antigravity/gemini-3.6-flash-medium',
-    label: 'Gemini 3.6 Flash (Medium)',
-  },
-  {
-    value: 'antigravity/gemini-3.5-flash-medium',
-    label: 'Gemini 3.5 Flash (Medium)',
-  },
-  { value: 'antigravity/gemini-3.1-pro-high', label: 'Gemini 3.1 Pro (High)' },
 ]
 
 export const MUSE_MODEL_OPTIONS: { value: string; label: string }[] = [
@@ -178,11 +167,11 @@ export const EFFORT_LEVEL_OPTIONS: {
   },
 ]
 
-/** Exact values accepted by Antigravity CLI 1.1.x: --effort low|medium|high. */
+/** Exact values accepted by Antigravity CLI 1.5.x: --effort low|medium|high|xhigh|max. */
 export const ANTIGRAVITY_EFFORT_LEVEL_OPTIONS = [
   ADAPTIVE_EFFORT_OPTION,
   ...EFFORT_LEVEL_OPTIONS.filter(option =>
-    ['low', 'medium', 'high'].includes(option.value)
+    ['low', 'medium', 'high', 'xhigh', 'max'].includes(option.value)
   ),
 ]
 

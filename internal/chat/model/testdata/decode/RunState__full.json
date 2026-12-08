@@ -1,0 +1,12 @@
+{
+  "sessionId": "s",
+  "worktreeId": "w",
+  "status": "resumable",
+  "statusVersion": 3,
+  "activelyManaged": false,
+  "runId": "r",
+  "startedAt": 1,
+  "executionMode": "plan",
+  "waitingForInput": true,
+  "waitingForInputType": "plan"
+}

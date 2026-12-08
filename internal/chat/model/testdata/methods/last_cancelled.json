@@ -1,0 +1,29 @@
+{
+  "id": "s1",
+  "worktree_id": "w1",
+  "name": "n",
+  "order": 0,
+  "created_at": 100,
+  "runs": [
+    {
+      "run_id": "r1",
+      "user_message_id": "u",
+      "user_message": "m",
+      "started_at": 110,
+      "status": "completed",
+      "ended_at": 111,
+      "assistant_message_id": "a"
+    },
+    {
+      "run_id": "r2",
+      "user_message_id": "u",
+      "user_message": "m",
+      "started_at": 110,
+      "status": "cancelled",
+      "ended_at": 120,
+      "assistant_message_id": "a2",
+      "execution_mode": "build"
+    }
+  ],
+  "last_opened_at": 119
+}

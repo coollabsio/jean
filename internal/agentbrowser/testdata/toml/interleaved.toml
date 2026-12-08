@@ -1,0 +1,7 @@
+[mcp_servers.a]
+c = 1
+[foo]
+x = 1
+[mcp_servers.b]
+c = 2
+# trailing

@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { installNativeBridge } from '@/test/native-bridge'
 import {
   canOpenInEditor,
   canOpenInFinder,
@@ -22,14 +23,9 @@ import {
   selectConnection,
 } from './remote-connections'
 
-const clearInternals = () => {
-  delete (window as Window & { __TAURI_INTERNALS__?: unknown })
-    .__TAURI_INTERNALS__
-}
-
 describe('environment detection', () => {
   afterEach(() => {
-    clearInternals()
+    delete (globalThis as { mygo?: unknown }).mygo
     setWsConnected(false)
     setWebAccessEnabled(false)
     setNativeOpenAllowed(false)
@@ -43,21 +39,15 @@ describe('environment detection', () => {
     expect(webAccessServerLabel()).toBe('Dev Server')
   })
 
-  it('does not treat partial Tauri internals as native', () => {
-    Object.defineProperty(window, '__TAURI_INTERNALS__', {
-      configurable: true,
-      value: {},
-    })
+  it('does not treat a native bridge without call as native', () => {
+    ;(globalThis as { mygo?: unknown }).mygo = {}
 
     expect(isNativeApp()).toBe(false)
     expect(hasBackend()).toBe(false)
   })
 
-  it('treats Tauri internals with invoke as native', () => {
-    Object.defineProperty(window, '__TAURI_INTERNALS__', {
-      configurable: true,
-      value: { invoke: vi.fn() },
-    })
+  it('treats a native bridge with call as native', () => {
+    installNativeBridge()
 
     expect(isNativeApp()).toBe(true)
     expect(isLocalBackend()).toBe(true)
@@ -65,10 +55,7 @@ describe('environment detection', () => {
   })
 
   it('treats a native shell on a remote connection as non-local backend', () => {
-    Object.defineProperty(window, '__TAURI_INTERNALS__', {
-      configurable: true,
-      value: { invoke: vi.fn() },
-    })
+    installNativeBridge()
     const remote = addRemoteConnection({
       name: 'Remote host',
       url: 'https://remote.example.com',
@@ -93,10 +80,7 @@ describe('environment detection', () => {
   })
 
   it('does not open remote-owned paths in the local file manager', () => {
-    Object.defineProperty(window, '__TAURI_INTERNALS__', {
-      configurable: true,
-      value: { invoke: vi.fn() },
-    })
+    installNativeBridge()
 
     expect(canOpenInFinder()).toBe(true)
     expect(canOpenInFinder('local')).toBe(true)
@@ -104,10 +88,7 @@ describe('environment detection', () => {
   })
 
   it('prefers host-native open over local ssh:// remap when remote allows it', () => {
-    Object.defineProperty(window, '__TAURI_INTERNALS__', {
-      configurable: true,
-      value: { invoke: vi.fn() },
-    })
+    installNativeBridge()
     const remote = addRemoteConnection({
       name: 'WSL Jean',
       url: 'http://127.0.0.1:3456',
@@ -143,10 +124,7 @@ describe('environment detection', () => {
     setWebAccessServerName('Dev Server')
     expect(updateTargetLabel()).toBe('Remote: Dev Server')
 
-    Object.defineProperty(window, '__TAURI_INTERNALS__', {
-      configurable: true,
-      value: { invoke: vi.fn() },
-    })
+    installNativeBridge()
     const remote = addRemoteConnection({
       name: 'devbox',
       url: 'https://devbox.example.com',

@@ -14,8 +14,6 @@ import type {
   CodeRabbitReleaseInfo,
 } from '@/types/coderabbit-cli'
 
-const isTauri = hasBackendTransport
-
 export const coderabbitCliQueryKeys = {
   all: ['coderabbit-cli'] as const,
   status: () => [...coderabbitCliQueryKeys.all, 'status'] as const,
@@ -29,7 +27,7 @@ export function useCodeRabbitPathDetection(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: coderabbitCliQueryKeys.pathDetection(),
     queryFn: async (): Promise<CodeRabbitPathDetection> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return {
           found: false,
           path: null,
@@ -59,7 +57,8 @@ export function useCodeRabbitCliStatus(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: coderabbitCliQueryKeys.status(),
     queryFn: async (): Promise<CodeRabbitCliStatus> => {
-      if (!isTauri()) return { installed: false, version: null, path: null }
+      if (!hasBackendTransport())
+        return { installed: false, version: null, path: null }
       try {
         return invoke<CodeRabbitCliStatus>('check_coderabbit_cli_installed')
       } catch (error) {
@@ -78,8 +77,8 @@ export function useCodeRabbitCliAuth(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: coderabbitCliQueryKeys.auth(),
     queryFn: async (): Promise<CodeRabbitAuthStatus> => {
-      if (!isTauri())
-        return { authenticated: false, error: 'Not in Tauri context' }
+      if (!hasBackendTransport())
+        return { authenticated: false, error: 'No backend connection' }
       try {
         return invoke<CodeRabbitAuthStatus>('check_coderabbit_cli_auth')
       } catch (error) {
@@ -99,7 +98,7 @@ export function useAvailableCodeRabbitVersions(options?: {
   return useQuery({
     queryKey: coderabbitCliQueryKeys.versions(),
     queryFn: async (): Promise<CodeRabbitReleaseInfo[]> => {
-      if (!isTauri()) return []
+      if (!hasBackendTransport()) return []
       try {
         const versions = await invoke<
           {
@@ -178,7 +177,7 @@ export function useCodeRabbitInstallProgress(): [
   const resetProgress = useCallback(() => setProgress(null), [])
 
   useEffect(() => {
-    if (!isTauri()) return
+    if (!hasBackendTransport()) return
     let unlistenFn: (() => void) | null = null
     const setup = async () => {
       unlistenFn = await listen<CodeRabbitInstallProgress>(

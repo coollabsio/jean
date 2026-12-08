@@ -1,6 +1,6 @@
 /**
  * Types for the embedded browser pane (per-worktree multi-tab native webview).
- * Mirror Rust event payload shapes from src-tauri/src/browser/types.rs
+ * Mirror the event payload shapes in internal/desktop/browser/types.go
  */
 
 export interface BrowserTab {
@@ -64,10 +64,9 @@ export interface BrowserGrabContextEvent {
 }
 
 /**
- * Bounds passed to `browser_create` / `browser_set_bounds`, in physical pixels
- * (CSS pixels × `devicePixelRatio`). `BrowserTabContent` measures the
- * placeholder that way, and Rust applies `PhysicalPosition` / `PhysicalSize`
- * without a second `scale_factor()` conversion.
+ * Bounds passed to `browser_create` / `browser_set_bounds`, in CSS pixels of
+ * the main window's page (`getBoundingClientRect`). The backend places the
+ * browser page on screen with the page's zoom.
  */
 export interface BrowserBounds {
   x: number

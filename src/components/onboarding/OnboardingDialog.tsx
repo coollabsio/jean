@@ -12,12 +12,13 @@ const dbg = (...args: unknown[]) => console.debug('[ONBOARDING]', ...args)
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogHeader,
   DialogTitle,
+  PREVIEW_DIALOG_FOOTER_BUTTON_CLASS,
+  PREVIEW_DIALOG_FOOTER_PRIMARY_BUTTON_CLASS,
 } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
 import { useUIStore } from '@/store/ui-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { AuthLoginState } from './CliSetupComponents'
@@ -45,8 +46,9 @@ import {
   type MagicPromptBackends,
   type MagicPromptModels,
 } from '@/types/preferences'
-import { isServerWindows } from '@/lib/platform'
+import { isServerWindows, openExternal } from '@/lib/platform'
 import { isNativeApp } from '@/lib/environment'
+import { cn } from '@/lib/utils'
 import {
   getActiveConnectionId,
   getRemoteConnections,
@@ -58,8 +60,7 @@ import { LOCAL_SERVER_ID, type ServerId } from '@/types/server-resource'
 import { WslSetupStep } from './WslSetupStep'
 import { UsageModeStep, type OnboardingUsageMode } from './UsageModeStep'
 import { RemoteSetupStep } from './RemoteSetupStep'
-import { ArrowLeft, Loader2 } from '@/components/icons/reicon'
-import { openUrl } from '@tauri-apps/plugin-opener'
+import { ArrowLeft, Loader2, AlertTriangle, X } from '@/components/icons/reicon'
 import {
   checkSystemPrerequisites,
   type SystemPrerequisites,
@@ -683,26 +684,27 @@ function OnboardingDialogContent({
   const renderPrimary = () => {
     if (step === 'backends') {
       return (
-        <Button
+        <button
+          type="button"
           onClick={handleBackendsContinue}
           disabled={backendsBusy || missingPrereqs}
+          className={PREVIEW_DIALOG_FOOTER_PRIMARY_BUTTON_CLASS}
         >
-          {backendsBusy ? (
-            <>
-              <Loader2 className="mr-2 size-4 animate-spin" />
-              Checking backends…
-            </>
-          ) : (
-            'Continue'
-          )}
-        </Button>
+          {backendsBusy && <Loader2 className="size-3.5 animate-spin" />}
+          {backendsBusy ? 'Checking backends…' : 'Continue'}
+        </button>
       )
     }
     if (step === 'setup') {
       return (
-        <Button onClick={() => setStep('complete')} disabled={!canFinish}>
+        <button
+          type="button"
+          onClick={() => setStep('complete')}
+          disabled={!canFinish}
+          className={PREVIEW_DIALOG_FOOTER_PRIMARY_BUTTON_CLASS}
+        >
           Finish
-        </Button>
+        </button>
       )
     }
     return null
@@ -711,19 +713,40 @@ function OnboardingDialogContent({
   return (
     <Dialog open={onboardingOpen} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="sm:max-w-2xl max-h-[85vh] flex flex-col"
+        showCloseButton={false}
         preventClose
-      >
-        {step !== 'complete' && (
-          <OnboardingProgress labels={progressLabels} current={progressIndex} />
+        // Focus the dialog, not the header close button
+        onOpenAutoFocus={e => {
+          e.preventDefault()
+          ;(e.currentTarget as HTMLElement | null)?.focus()
+        }}
+        className={cn(
+          'h-dvh max-h-none max-w-none gap-0 overflow-hidden rounded-none border-0 p-0 sm:h-[min(85vh,560px)] sm:max-w-2xl sm:rounded-lg sm:border',
+          step === 'complete' && 'sm:h-fit'
         )}
+      >
+        <div className="flex h-10 shrink-0 items-center gap-3 border-b border-border px-3">
+          <DialogTitle className="min-w-0 flex-1 truncate text-sm font-medium">
+            {header.title}
+          </DialogTitle>
+          {step !== 'complete' && (
+            <OnboardingProgress
+              labels={progressLabels}
+              current={progressIndex}
+            />
+          )}
+          <DialogClose
+            aria-label="Close"
+            className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-3.5" />
+          </DialogClose>
+        </div>
 
-        <DialogHeader>
-          <DialogTitle className="text-xl">{header.title}</DialogTitle>
-          <DialogDescription>{header.description}</DialogDescription>
-        </DialogHeader>
-
-        <div className="overflow-y-auto py-2">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+          <DialogDescription className="mb-3 text-xs">
+            {header.description}
+          </DialogDescription>
           <div
             key={step}
             className="animate-in fade-in-0 slide-in-from-right-2 duration-200 motion-reduce:animate-none"
@@ -733,17 +756,18 @@ function OnboardingDialogContent({
         </div>
 
         {step !== 'complete' && (
-          <div className="flex items-center justify-between border-t pt-3 mt-auto">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={goBack}
-              disabled={!canGoBack}
-            >
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Back
-            </Button>
-            {renderPrimary()}
+          <div className="flex shrink-0 items-center gap-2 border-t border-border px-3 py-2">
+            {canGoBack && (
+              <button
+                type="button"
+                onClick={goBack}
+                className={PREVIEW_DIALOG_FOOTER_BUTTON_CLASS}
+              >
+                <ArrowLeft className="size-3.5" />
+                Back
+              </button>
+            )}
+            <div className="ml-auto">{renderPrimary()}</div>
           </div>
         )}
       </DialogContent>
@@ -760,40 +784,47 @@ function PrerequisiteSetupState({
   onAutomaticInstall: () => void
   onRecheck: () => void
 }) {
+  const linkClass =
+    'text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline'
   return (
-    <div className="space-y-3 rounded-lg border p-3">
-      <div>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-warning/10 px-3 py-2">
+      <AlertTriangle className="size-4 shrink-0 text-warning" />
+      <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">Install prerequisites first</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Git: {status.gitVersion ?? 'missing'} · Node.js:{' '}
           {status.nodeVersion ?? 'missing'} · npm:{' '}
           {status.npmVersion ?? 'missing'}
         </p>
+        <div className="mt-1 flex gap-3">
+          <button
+            type="button"
+            className={linkClass}
+            onClick={() => void openExternal(status.manualInstallUrl)}
+          >
+            Node.js help
+          </button>
+          <button
+            type="button"
+            className={linkClass}
+            onClick={() => void openExternal('https://git-scm.com/downloads')}
+          >
+            Git help
+          </button>
+          <button type="button" className={linkClass} onClick={onRecheck}>
+            Recheck
+          </button>
+        </div>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {status.automaticInstallSupported && (
-          <Button size="sm" onClick={onAutomaticInstall}>
-            Install automatically
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => openUrl(status.manualInstallUrl)}
+      {status.automaticInstallSupported && (
+        <button
+          type="button"
+          onClick={onAutomaticInstall}
+          className={PREVIEW_DIALOG_FOOTER_PRIMARY_BUTTON_CLASS}
         >
-          Node.js help
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => openUrl('https://git-scm.com/downloads')}
-        >
-          Git help
-        </Button>
-        <Button size="sm" variant="ghost" onClick={onRecheck}>
-          Recheck
-        </Button>
-      </div>
+          Install automatically
+        </button>
+      )}
     </div>
   )
 }

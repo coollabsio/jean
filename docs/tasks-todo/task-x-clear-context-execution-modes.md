@@ -1,5 +1,13 @@
 # Task: Add "Clear Context" Execution Modes (Build + Yolo)
 
+## Status
+
+Partly covered. Plan approval already offers **Clear context** for build and
+yolo (`onClearContextApproval` and `onClearContextBuildApproval` in
+`src/components/chat/ExitPlanModeButton.tsx`). This task adds the same choice
+as execution modes in the toolbar. Decide if that is still needed before you
+start.
+
 ## Overview
 
 Extend execution mode system with two new modes:
@@ -36,43 +44,21 @@ export const EXECUTION_MODE_CYCLE: ExecutionMode[] = ['plan', 'build', 'yolo']
 
 ### 2. Backend: Permission Mode Mapping
 
-**File: `src-tauri/src/chat/claude.rs:185`**
+**File: `internal/chat/claude/args.go`**
 
-```rust
-let perm_mode = match execution_mode.unwrap_or("plan") {
-    "build" | "build-clear" => "acceptEdits",
-    "yolo" | "yolo-clear" => "bypassPermissions",
-    _ => "plan",
-};
-```
+In `claudePermissionMode`, map `build-clear` to `acceptEdits` and `yolo-clear`
+to `bypassPermissions`, the same as `build` and `yolo`. Do the same for the
+other backends that map execution modes.
 
 ### 3. Backend: Get Session Transcript Path Command
 
-**File: `src-tauri/src/chat/commands.rs`**
+**File: `internal/chat/commands.go`**
 
-Add new Tauri command:
-
-```rust
-#[tauri::command]
-pub fn get_session_transcript_path(
-    app: AppHandle,
-    session_id: String,
-) -> Result<Option<String>, String> {
-    use super::manifest::{get_session_directory, load_manifest};
-
-    let manifest = load_manifest(&app, &session_id)?;
-    if let Some(m) = manifest {
-        if let Some(last_run) = m.runs.last() {
-            let session_dir = get_session_directory(&app, &session_id)?;
-            let ndjson_path = session_dir.join(format!("{}.ndjson", last_run.run_id));
-            return Ok(Some(ndjson_path.to_string_lossy().to_string()));
-        }
-    }
-    Ok(None)
-}
-```
-
-Register in `lib.rs` `invoke_handler`.
+Add a `get_session_transcript_path` command with `core.CommandRequired`. It
+takes `session_id` and returns the path of the run log of the last run, or
+`null` when the session has no runs. Use `store.SessionDir` in
+`internal/chat/store/paths.go` to find the session directory. A command that
+`core.CommandRequired` registers works in the desktop app and in Web Access.
 
 ### 4. Frontend: Service Function
 
@@ -82,7 +68,6 @@ Register in `lib.rs` `invoke_handler`.
 export async function getSessionTranscriptPath(
   sessionId: string
 ): Promise<string | null> {
-  if (!isTauri()) throw new Error('Not in Tauri context')
   return invoke<string | null>('get_session_transcript_path', { sessionId })
 }
 ```
@@ -252,9 +237,8 @@ Update command context type in `src/lib/commands/types.ts` to add `hasPlan`.
 | File                                     | Change                                               |
 | ---------------------------------------- | ---------------------------------------------------- |
 | `src/types/chat.ts`                      | Add `'build-clear' \| 'yolo-clear'` to ExecutionMode |
-| `src-tauri/src/chat/claude.rs`           | Map clear modes to permission modes                  |
-| `src-tauri/src/chat/commands.rs`         | Add `get_session_transcript_path` command            |
-| `src-tauri/src/lib.rs`                   | Register new command                                 |
+| `internal/chat/claude/args.go`           | Map clear modes to permission modes                  |
+| `internal/chat/commands.go`              | Add `get_session_transcript_path` command            |
 | `src/services/chat.ts`                   | Add `getSessionTranscriptPath()`                     |
 | `src/components/chat/tool-call-utils.ts` | Add `findPlanFileFromMessages()`                     |
 | `src/components/chat/ChatWindow.tsx`     | Handle clear modes in submit, pass `hasPlan`         |
@@ -265,7 +249,7 @@ Update command context type in `src/lib/commands/types.ts` to add `hasPlan`.
 
 ## Verification
 
-1. `cargo build` - Rust compiles
+1. `bun run go:test` passes
 2. `bun run check:all` - TS/lint passes
 3. Manual test:
    - Open Jean, no plan → Clear modes hidden

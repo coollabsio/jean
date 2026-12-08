@@ -88,18 +88,6 @@ describe('SessionChatModal removal behavior', () => {
     expect(source).toContain('onPointerDown={e => e.stopPropagation()}')
   })
 
-  it('creates and opens an empty session after the last session is removed', () => {
-    const commandSource = readSource('jean-core/src/chat/commands.rs')
-    const closeStart = commandSource.indexOf('pub async fn close_session(')
-    const closeEnd = commandSource.indexOf('pub async fn', closeStart + 1)
-    const closeSession = commandSource.slice(closeStart, closeEnd)
-
-    expect(closeStart).toBeGreaterThan(-1)
-    expect(closeSession).toContain('if new_active.is_none()')
-    expect(closeSession).toContain('let session = create_session(')
-    expect(closeSession).toContain('return Ok(Some(session.id))')
-  })
-
   it('hides session tabs and top action chrome when zen mode is active', () => {
     const source = readSource('src/components/chat/SessionChatModal.tsx')
 

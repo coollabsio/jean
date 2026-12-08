@@ -1,0 +1,10 @@
+{
+  "run_id": "r",
+  "user_message_id": "u",
+  "user_message": "hi",
+  "started_at": 1,
+  "status": "running",
+  "cancelled": false,
+  "provider_rejected": false,
+  "recovered": false
+}

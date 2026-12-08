@@ -1,0 +1,11 @@
+{
+  "rpc_id": 4,
+  "server_name": "s",
+  "message": "m",
+  "mode": "url",
+  "requested_schema": {
+    "type": "object"
+  },
+  "url": "https://x",
+  "elicitation_id": "e"
+}

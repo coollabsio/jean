@@ -1,0 +1,163 @@
+{
+  "projects": [
+    {
+      "id": "p-full",
+      "name": "acme <api> & \"web\"",
+      "path": "/srv/acme/api",
+      "default_branch": "main",
+      "added_at": 1767225600,
+      "order": 2,
+      "parent_id": "folder-1",
+      "is_folder": false,
+      "avatar_path": "avatars/p-full.png",
+      "enabled_mcp_servers": [],
+      "known_mcp_servers": [
+        "github",
+        "linear"
+      ],
+      "custom_system_prompt": "Line one\nLine two\twith tab \u0001 and café ✓",
+      "default_provider": "OpenRouter",
+      "default_backend": "codex",
+      "worktrees_dir": "/data/worktrees",
+      "linear_api_key": "lin_api_x",
+      "linear_team_id": "team-1",
+      "plane": {
+        "api_key": "plane-key",
+        "workspace_slug": "acme"
+      },
+      "sentry_auth_token": "sntrys_x",
+      "sentry_organization_slug": "acme",
+      "sentry_project_slug": "api",
+      "sentry_projects": [
+        {
+          "organization_slug": "acme",
+          "project_slug": "api"
+        },
+        {
+          "organization_slug": "acme",
+          "project_slug": "web"
+        }
+      ],
+      "sentry_base_url": "https://de.sentry.io",
+      "linked_project_ids": [
+        "p-plain"
+      ],
+      "auto_fix_settings": {
+        "enabled": true,
+        "interval_minutes": 15,
+        "issue_limit": 3,
+        "max_parallel_worktrees": 2,
+        "included_labels": [],
+        "excluded_labels": [
+          "wontfix"
+        ],
+        "planning_backend": "claude",
+        "planning_model": "opus",
+        "auto_yolo_enabled": false,
+        "yolo_backend": "codex",
+        "yolo_provider": "OpenRouter",
+        "active_hours_enabled": true,
+        "active_hours_start": 20,
+        "active_hours_end": 8
+      },
+      "server": {
+        "host": "10.0.0.5",
+        "user": "root",
+        "port": 2222,
+        "identity_file": "/home/u/.ssh/id_ed25519",
+        "forward_agent": true
+      }
+    },
+    {
+      "id": "p-plain",
+      "name": "plain",
+      "path": "/srv/plain",
+      "default_branch": "next",
+      "added_at": 1,
+      "order": 0,
+      "is_folder": false,
+      "linked_project_ids": [
+        "p-full"
+      ],
+      "server": {
+        "host": "localhost",
+        "local": true
+      }
+    },
+    {
+      "id": "folder-1",
+      "name": "Work",
+      "path": "",
+      "default_branch": "",
+      "added_at": 2,
+      "order": 1,
+      "is_folder": true
+    }
+  ],
+  "worktrees": [
+    {
+      "id": "base-1",
+      "project_id": "p-plain",
+      "name": "next",
+      "path": "/srv/plain",
+      "branch": "next",
+      "created_at": 3,
+      "session_type": "base",
+      "order": 0
+    },
+    {
+      "id": "wt-full",
+      "project_id": "p-full",
+      "name": "fuzzy-tiger",
+      "path": "/home/u/jean/acme-api/fuzzy-tiger",
+      "branch": "fuzzy-tiger",
+      "base_branch": "main",
+      "base_remote": "fork",
+      "created_at": 4294967296,
+      "setup_output": "ok\n",
+      "setup_script": "bun install",
+      "setup_success": true,
+      "session_type": "worktree",
+      "pr_number": 42,
+      "pr_url": "https://github.com/acme/api/pull/42",
+      "issue_number": 7,
+      "linear_issue_identifier": "ENG-1",
+      "sentry_issue_short_id": "API-9",
+      "plane_work_item_identifier": "PROJ-3",
+      "security_alert_number": 5,
+      "security_alert_url": "https://github.com/acme/api/security/dependabot/5",
+      "advisory_ghsa_id": "GHSA-xxxx-yyyy-zzzz",
+      "advisory_url": "https://github.com/acme/api/security/advisories/GHSA-xxxx-yyyy-zzzz",
+      "cached_pr_status": "open",
+      "cached_check_status": "success",
+      "cached_behind_count": 0,
+      "cached_ahead_count": 2,
+      "cached_status_at": 1767225601,
+      "cached_uncommitted_added": 10,
+      "cached_uncommitted_removed": 1,
+      "cached_branch_diff_added": 30,
+      "cached_branch_diff_removed": 4,
+      "cached_base_branch_ahead_count": 0,
+      "cached_base_branch_behind_count": 1,
+      "cached_worktree_ahead_count": 2,
+      "cached_unpushed_count": 0,
+      "pr_push_remote": "contributor",
+      "pr_push_branch": "fix/thing",
+      "order": 3,
+      "origin": "auto_fix",
+      "labels": [
+        {
+          "name": "Needs testing",
+          "color": "#eab308"
+        },
+        {
+          "name": "Pinned",
+          "color": "#22c55e",
+          "pinned": true
+        }
+      ],
+      "archived_at": 99,
+      "last_opened_at": 1767225700
+    }
+  ]
+}

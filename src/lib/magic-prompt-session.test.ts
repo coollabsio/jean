@@ -71,4 +71,29 @@ describe('resolveMagicPromptSessionTarget', () => {
       })
     ).toEqual({ surface: 'chat' })
   })
+
+  it('starts Antigravity with agy flags, not the old Gemini CLI flags', () => {
+    expect(
+      resolveMagicPromptSessionTarget({
+        newSessionKind: 'antigravity',
+        promptBackend: 'claude',
+        executionMode: 'yolo',
+      })
+    ).toEqual({
+      surface: 'terminal',
+      backend: 'antigravity',
+      commandArgs: ['--mode', 'accept-edits', '--dangerously-skip-permissions'],
+    })
+    expect(
+      resolveMagicPromptSessionTarget({
+        newSessionKind: 'antigravity',
+        promptBackend: 'claude',
+        executionMode: 'plan',
+      })
+    ).toEqual({
+      surface: 'terminal',
+      backend: 'antigravity',
+      commandArgs: ['--mode', 'plan'],
+    })
+  })
 })

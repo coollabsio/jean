@@ -1,0 +1,12 @@
+{
+  "origin_session_id": "o",
+  "origin_worktree_id": "w",
+  "hop": 1,
+  "armed": true,
+  "created_at": 2,
+  "outcome": {
+    "status": "done",
+    "body": "b",
+    "ended_at": 3
+  }
+}

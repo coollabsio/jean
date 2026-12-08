@@ -1,7 +1,7 @@
 /**
  * Git hosting provider for a project.
  *
- * Mirrors the Rust `GitProvider` enum (`src-tauri/src/projects/provider.rs`).
+ * Mirrors the provider values in `internal/projects/provider.go`.
  * A project's provider is resolved from its `jean.json` `provider` block, or
  * auto-detected from the origin remote, defaulting to GitHub.
  */

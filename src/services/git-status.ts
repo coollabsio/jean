@@ -231,7 +231,7 @@ export async function gitPull(
   remote?: string
 ): Promise<string> {
   if (!isTauri()) {
-    throw new Error('Git pull only available in Tauri')
+    throw new Error('Git pull needs a backend connection')
   }
   return invoke<string>('git_pull', {
     worktreeId,
@@ -249,7 +249,7 @@ export async function gitStash(
   worktreePath: string
 ): Promise<string> {
   if (!isTauri()) {
-    throw new Error('Git stash only available in Tauri')
+    throw new Error('Git stash needs a backend connection')
   }
   return invoke<string>('git_stash', { worktreeId, worktreePath })
 }
@@ -262,7 +262,7 @@ export async function gitStashPop(
   worktreePath: string
 ): Promise<string> {
   if (!isTauri()) {
-    throw new Error('Git stash pop only available in Tauri')
+    throw new Error('Git stash pop needs a backend connection')
   }
   return invoke<string>('git_stash_pop', { worktreeId, worktreePath })
 }
@@ -560,7 +560,7 @@ export async function gitPush(
   ownerId?: string
 ): Promise<GitPushResponse> {
   if (!isTauri()) {
-    throw new Error('Git push only available in Tauri')
+    throw new Error('Git push needs a backend connection')
   }
   const endGitSync = beginGitSync(ownerId)
   try {
@@ -710,7 +710,7 @@ export async function getGitDiff(
   worktreeId?: string
 ): Promise<GitDiff> {
   if (!isTauri()) {
-    throw new Error('Git diff only available in Tauri')
+    throw new Error('Git diff needs a backend connection')
   }
   const diff = await invoke<GitDiff>(
     'get_git_diff',
@@ -781,7 +781,7 @@ export async function getCommitHistory(
   worktreeId?: string
 ): Promise<CommitHistoryResult> {
   if (!isTauri()) {
-    throw new Error('Commit history only available in Tauri')
+    throw new Error('Commit history needs a backend connection')
   }
   return invoke<CommitHistoryResult>(
     'get_commit_history',
@@ -806,7 +806,7 @@ export async function getCommitDiff(
   worktreeId?: string
 ): Promise<GitDiff> {
   if (!isTauri()) {
-    throw new Error('Commit diff only available in Tauri')
+    throw new Error('Commit diff needs a backend connection')
   }
   return invoke<GitDiff>(
     'get_commit_diff',
@@ -825,7 +825,7 @@ export async function getRepoBranches(
   worktreeId?: string
 ): Promise<string[]> {
   if (!isTauri()) {
-    throw new Error('Branch listing only available in Tauri')
+    throw new Error('Branch listing needs a backend connection')
   }
   return invoke<string[]>(
     'get_repo_branches',
@@ -843,7 +843,7 @@ export async function revertFile(
   worktreeId?: string
 ): Promise<void> {
   if (!isTauri()) {
-    throw new Error('Revert file only available in Tauri')
+    throw new Error('Revert file needs a backend connection')
   }
   return invoke(
     'revert_file',

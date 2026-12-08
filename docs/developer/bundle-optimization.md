@@ -1,37 +1,20 @@
 # Bundle Optimization Guide
 
-This guide covers bundle size optimization for your Tauri React application, from the template's built-in optimizations to advanced techniques for production apps.
+This guide covers the size of the desktop app: the Go binary and the frontend bundle that MyGo embeds in it.
 
-## Template's Current Optimizations
+## Current Optimizations
 
-This template includes several bundle size optimizations out of the box:
+### Go Binary
 
-### Rust Binary Optimizations (20-30% size reduction)
+`mygo build` (`bun run mygo:build`) compiles `cmd/jean` with `-trimpath` and `-ldflags "-s -w"`, which removes the symbol table and DWARF debug data. There is no other size setting to configure.
 
-**File**: `src-tauri/Cargo.toml`
+To check the size of a build, use the `-max-size` flag of `mygo build`. It fails the build when the executable is larger than the given number of MB:
 
-```toml
-[profile.release]
-codegen-units = 1        # Better LLVM optimization (slower build, smaller binary)
-lto = true               # Link-time optimizations
-opt-level = "s"          # Optimize for size over speed
-panic = "abort"          # Don't include panic unwinding code
-strip = true             # Remove debug symbols
+```bash
+bun run mygo:build -max-size <MB>
 ```
 
-### Tauri Build Optimizations
-
-**File**: `src-tauri/tauri.conf.json`
-
-```json
-{
-  "build": {
-    "removeUnusedCommands": true
-  }
-}
-```
-
-This removes any Tauri commands that aren't actually called from your frontend.
+Desktop-only packages (`internal/desktop/...`) are linked into `cmd/jean` only. `cmd/jean-server` does not import them.
 
 ### Vite Configuration
 
@@ -375,10 +358,9 @@ Add bundle size monitoring to your GitHub Actions:
 ### Measuring Impact
 
 ```bash
-# Test build size
-cd src-tauri
-cargo build --release
-ls -lah target/release/tauri-app
+# Test the Go binary size (build/<os>-<arch>/)
+bun run mygo:build
+ls -lah build/*/
 
 # Test bundle size
 bun run build
@@ -395,31 +377,12 @@ performance.mark('app-ready')
 performance.measure('app-load-time', 'app-start', 'app-ready')
 ```
 
-## Tauri-Specific Optimizations
+## Go Dependencies
 
-### Plugin Optimization
+Each Go module that `cmd/jean` imports adds to the binary. Before you add a module, check that the standard library or a module already in `go.mod` cannot do the job. To list the packages outside the standard library that are linked into the binary:
 
-Only include plugins you use:
-
-```toml
-# src-tauri/Cargo.toml - Remove unused plugins
-[dependencies]
-# tauri-plugin-fs = "2"        # Remove if not used
-# tauri-plugin-dialog = "2"    # Remove if not used
-```
-
-### Capability Permissions
-
-Minimize permissions in `src-tauri/capabilities/desktop.json`:
-
-```json
-{
-  "permissions": [
-    "core:default",
-    // Only include what you actually use
-    "fs:read-file"
-  ]
-}
+```bash
+go list -deps ./cmd/jean | grep '\.'
 ```
 
 ## Conclusion

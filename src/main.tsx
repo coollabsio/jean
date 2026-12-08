@@ -6,11 +6,9 @@ import { queryClient } from './lib/query-client'
 import { installModifierHints } from './lib/modifier-hints'
 import { installSpinnerPhaseSync } from './lib/spinner-phase-sync'
 import { selectLocalConnectionForNativeClient } from './lib/remote-connections'
+import { hasNativeBridge } from './lib/native-bridge'
 
-selectLocalConnectionForNativeClient(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  typeof (window as any).__TAURI_INTERNALS__?.invoke === 'function'
-)
+selectLocalConnectionForNativeClient(hasNativeBridge())
 
 installModifierHints()
 installSpinnerPhaseSync()

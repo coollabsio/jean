@@ -250,6 +250,8 @@ interface UIState {
   updateModalVersion: string | null
   /** Release notes (markdown) from the update manifest, shown in the update modal */
   updateModalNotes: string | null
+  /** The app cannot update itself (deb/rpm install): the modal links to the download page */
+  updateModalManual: boolean
   /**
    * App update package installed but not applied yet — title bar shows Restart.
    * Prevents re-download loops while the old binary is still running (#507).
@@ -393,7 +395,11 @@ interface UIState {
   setMcpServersModalOpen: (open: boolean) => void
   setUIStateInitialized: (initialized: boolean) => void
   setPendingUpdateVersion: (version: string | null) => void
-  setUpdateModalVersion: (version: string | null, notes?: string | null) => void
+  setUpdateModalVersion: (
+    version: string | null,
+    notes?: string | null,
+    manual?: boolean
+  ) => void
   setUpdateReadyVersion: (version: string | null) => void
   setIsUpdateInstalling: (installing: boolean) => void
   setPendingServerUpdate: (update: PendingServerUpdate | null) => void
@@ -521,6 +527,7 @@ export const useUIStore = create<UIState>()(
       pendingUpdateVersion: null,
       updateModalVersion: null,
       updateModalNotes: null,
+      updateModalManual: false,
       updateReadyVersion: null,
       isUpdateInstalling: false,
       pendingServerUpdate: null,
@@ -1676,13 +1683,22 @@ export const useUIStore = create<UIState>()(
           'setPendingUpdateVersion'
         ),
 
-      setUpdateModalVersion: (version: string | null, notes = null) =>
+      setUpdateModalVersion: (
+        version: string | null,
+        notes = null,
+        manual = false
+      ) =>
         set(
           state =>
             state.updateModalVersion === version &&
-            state.updateModalNotes === notes
+            state.updateModalNotes === notes &&
+            state.updateModalManual === manual
               ? state
-              : { updateModalVersion: version, updateModalNotes: notes },
+              : {
+                  updateModalVersion: version,
+                  updateModalNotes: notes,
+                  updateModalManual: manual,
+                },
           undefined,
           'setUpdateModalVersion'
         ),

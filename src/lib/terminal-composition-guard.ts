@@ -1,5 +1,5 @@
 /**
- * WebKitGTK (Tauri's Linux webview) with an ibus input method routes ALL text
+ * WebKitGTK (the Linux desktop webview) with an ibus input method routes ALL text
  * input through the input-method layer, which breaks xterm.js's hidden
  * textarea bookkeeping twice over (every fact below is trace-proven on a
  * live WebKitGTK build):

@@ -1,9 +1,10 @@
 # Jean Headless Server
 
-Jean can run as a browser-accessible Tokio/Axum server with no Tauri, WebView,
-GTK, or display-server dependency. `jean-core` owns shared state, commands,
-events, persistence, projects, chat backends, terminals, background work, and
-the HTTP/WebSocket protocol. `src-server` is the standalone server adapter.
+Jean can run as a server that you use from a browser. The server needs no
+WebView, no GTK, and no display server. The `cmd/jean-server` binary runs it.
+`jean --headless` runs the same server from the desktop binary. The HTTP and
+WebSocket server is in `internal/server`. `internal/app/cliargs.go` parses the
+command-line flags.
 
 ## Agent browser (AI + manual login)
 
@@ -57,36 +58,36 @@ flow, then verifies `git`, `node`, and `npm` versions.
 
 ## Start locally
 
-When running a debug binary directly, build the browser bundle first. Jean
-embeds `dist/` into the server binary at compile time, so production deploys
-only need the compiled binary.
+The server serves the browser UI embedded in its binary. `go build` embeds
+the `dist/` directory of the checkout, so build the frontend first. Without
+it, the server answers 404 for the UI. Then start the server from the
+repository root:
 
 ```bash
+bun install
 bun run build
-cargo build --manifest-path src-server/Cargo.toml
-```
-
-```bash
-env -u DISPLAY -u WAYLAND_DISPLAY ./src-server/target/debug/jean-server --host 127.0.0.1 --port 3456
+go run ./cmd/jean-server --host 127.0.0.1 --port 3456
 curl http://127.0.0.1:3456/healthz
 ```
 
-You can also run the server entrypoint when packaged/available:
+`bun run go:server` runs the same `go run` command.
 
-```bash
-jean-server --host 127.0.0.1 --port 3456
-```
-
-For a production single-binary server:
+To build a binary, run:
 
 ```bash
 bun run build
-cargo build --release --manifest-path src-server/Cargo.toml
-./src-server/target/release/jean-server --host 0.0.0.0 --port 3456 --token "$JEAN_TOKEN"
+go build -o jean-server ./cmd/jean-server
+./jean-server --host 0.0.0.0 --port 3456 --token "$JEAN_TOKEN"
 ```
 
-After the release build finishes, `dist/` is no longer needed on the target
-server. Re-run `bun run build` before compiling whenever frontend code changes.
+The binary needs no files next to it. Build it again after you run
+`bun run build`, or set `JEAN_DIST_DIR` to a built `dist/` directory to serve
+it from disk instead (for frontend development). A `JEAN_DIST_DIR` without
+`index.html` is ignored.
+
+Self-update (the title-bar update control) works only on release builds.
+A local build refuses to replace itself with a release binary. Rebuild it
+from source to update it.
 
 ## Install on a server (release binary + systemd)
 
@@ -194,56 +195,19 @@ warning in **Settings → Codex** when bubblewrap is missing.
 
 ## Install the local development build
 
-Install the Linux build dependencies once on Ubuntu:
-
-```bash
-sudo apt-get update
-sudo apt-get install -y libssl-dev pkg-config
-```
-
-On a Linux host where `jean-server.service` already runs the binary at
-`/usr/local/bin/jean-server`, use:
+On a Linux host, run:
 
 ```bash
 bun run install:local:server
-tail -f tmp/install-local-server.log
 ```
 
-The command runs in the background by default. It builds and embeds the current
-frontend, compiles `src-server` in release mode, atomically replaces the binary,
-and queues a systemd restart. The browser connection will briefly disconnect
-while the service restarts. Use `bun run install:local:server:foreground` to
-keep build output in the current terminal.
-
-Override the defaults when the service uses a different unit or binary path:
-
-```bash
-JEAN_SERVER_INSTALL_PATH=/opt/jean/jean-server \
-JEAN_SERVER_SERVICE=jean-dev.service \
-bun run install:local:server
-```
-
-### Separate local development service
-
-On the local development host, `jean-dev.service` runs at
-`http://100.110.234.18:3457/`. It uses `/usr/local/bin/jean-server-dev` and
-`/root/.local/share/com.jean.dev`. Its separate login token is in
-`/etc/jean-dev.env` (readable only by root). It starts with no production projects
-or sessions.
-
-To rebuild and restart only this development service, use:
-
-```bash
-bun run install:local:dev
-tail -f tmp/install-local-server.log
-```
-
-This command does not restart `jean-server.service` on port `3456`.
-The development unit uses `KillMode=process` so a restart does not terminate
-child agent processes. Those processes can remain active after the service stops;
-see the [systemd kill documentation](https://github.com/systemd/systemd/blob/main/man/systemd.kill.xml).
-Separate app data is not a security boundary: both services run as the same user.
-If you add the same repository to both services, both can change its files.
+The command builds the frontend and the server, replaces
+`/usr/local/bin/jean-server`, and restarts the `jean-server.service` systemd
+unit. The unit must exist: create it first with `install-jean-server.sh`.
+`bun run install:local:dev` does the same for a second server,
+`/usr/local/bin/jean-server-dev` and `jean-dev.service`, which keeps the MCP
+server name `jean-dev`. The browser connection disconnects for a short time while the service
+restarts.
 
 ## Options and environment
 
@@ -252,14 +216,17 @@ If you add the same repository to both services, both can change its files.
 | `--headless`              | `JEAN_HEADLESS=1`              | off                                    |
 | `--host <addr>`           | `JEAN_HOST`                    | saved preference, normally `127.0.0.1` |
 | `--port <port>`           | `JEAN_PORT`                    | `3456`                                 |
-| `--name <name>`           | `JEAN_SERVER_NAME`             | Web Access host                        |
+| n/a                       | `JEAN_SERVER_NAME`             | Web Access host                        |
 | `--token <token>`         | `JEAN_TOKEN`                   | saved/generated token                  |
 | `--no-token`              | `JEAN_NO_TOKEN=1`              | off                                    |
 | `--allow-unsafe-no-token` | `JEAN_ALLOW_UNSAFE_NO_TOKEN=1` | off                                    |
 | `--allow-native-open`     | `JEAN_ALLOW_NATIVE_OPEN=1`     | off (auto-on under WSL)                |
 | n/a                       | `JEAN_ALLOWED_ORIGINS`         | same-origin only                       |
+| n/a                       | `JEAN_DATA_DIR`                | `<user data dir>/com.jean.desktop`     |
 
 By default a token is required (using `--token`, `JEAN_TOKEN`, or an auto-generated one); pass `--no-token` to disable it. `--token` and `--no-token` are mutually exclusive. Jean rejects `--no-token` with `--host 0.0.0.0` or `--host ::` unless `--allow-unsafe-no-token` is also set.
+
+The server writes logs to stderr. Under systemd, read the logs with `journalctl --user -u <unit>` (or `journalctl -u <unit>` for a system unit). Under Docker, use `docker logs`.
 
 ### Native open actions (editor / file manager / terminal)
 

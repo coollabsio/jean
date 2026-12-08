@@ -13,7 +13,7 @@ describe('ANTIGRAVITY_EFFORT_LEVEL_OPTIONS', () => {
   it('matches the agy --effort contract', () => {
     expect(
       ANTIGRAVITY_EFFORT_LEVEL_OPTIONS.map(option => option.value)
-    ).toEqual(['adaptive', 'low', 'medium', 'high'])
+    ).toEqual(['adaptive', 'low', 'medium', 'high', 'xhigh', 'max'])
   })
 })
 

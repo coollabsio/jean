@@ -1,0 +1,3545 @@
+{
+  "add_github_comment": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "add_project": {
+    "args": [
+      "parentId",
+      "path"
+    ]
+  },
+  "add_remote_mcp_server": {
+    "args": [
+      "request"
+    ]
+  },
+  "analyze_ai_checkpoint_restore": {
+    "args": [
+      "checkpointId",
+      "worktreeId"
+    ]
+  },
+  "answer_opencode_question": {
+    "args": [
+      "answers",
+      "toolCallId",
+      "worktreePath"
+    ]
+  },
+  "app_exit": {
+    "local": true,
+    "args": [
+      "code"
+    ]
+  },
+  "app_get_version": {
+    "local": true,
+    "args": []
+  },
+  "app_relaunch": {
+    "local": true,
+    "args": []
+  },
+  "apply_ai_checkpoint_restore_proposal": {
+    "args": [
+      "alsoRestoreCleanPaths",
+      "checkpointId",
+      "files",
+      "worktreeId"
+    ]
+  },
+  "apply_server_update": {
+    "args": []
+  },
+  "approve_codex_command": {
+    "args": [
+      "decision",
+      "rpcId",
+      "sessionId"
+    ]
+  },
+  "attach_loaded_context_to_session": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "attach_saved_context": {
+    "args": [
+      "contextSlug",
+      "sessionId",
+      "slug",
+      "sourcePath"
+    ]
+  },
+  "attach_session_reference": {
+    "args": [
+      "projectName",
+      "sessionName",
+      "sourceSessionId",
+      "targetSessionId",
+      "worktreeName"
+    ]
+  },
+  "bind_native_cli_session": {
+    "args": [
+      "backend",
+      "nativeSessionId",
+      "sessionId"
+    ]
+  },
+  "bootstrap_project": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "broadcast_session_setting": {
+    "args": [
+      "key",
+      "sessionId",
+      "value"
+    ]
+  },
+  "browse_directory": {
+    "args": [
+      "path"
+    ]
+  },
+  "browser_back": {
+    "local": true,
+    "args": [
+      "tabId"
+    ]
+  },
+  "browser_close": {
+    "local": true,
+    "args": [
+      "tabId"
+    ]
+  },
+  "browser_create": {
+    "local": true,
+    "args": [
+      "height",
+      "tabId",
+      "url",
+      "width",
+      "x",
+      "y"
+    ]
+  },
+  "browser_enable_grab": {
+    "local": true,
+    "args": [
+      "tabId",
+      "theme"
+    ]
+  },
+  "browser_forward": {
+    "local": true,
+    "args": [
+      "tabId"
+    ]
+  },
+  "browser_get_url": {
+    "local": true,
+    "args": [
+      "tabId"
+    ]
+  },
+  "browser_navigate": {
+    "local": true,
+    "args": [
+      "tabId",
+      "url"
+    ]
+  },
+  "browser_reload": {
+    "local": true,
+    "args": [
+      "tabId"
+    ]
+  },
+  "browser_report_grab_context": {
+    "local": true,
+    "args": [
+      "context",
+      "tabId"
+    ]
+  },
+  "browser_report_title": {
+    "local": true,
+    "args": [
+      "tabId",
+      "title"
+    ]
+  },
+  "browser_set_bounds": {
+    "local": true,
+    "args": [
+      "height",
+      "tabId",
+      "width",
+      "x",
+      "y"
+    ]
+  },
+  "browser_set_focus": {
+    "local": true,
+    "args": [
+      "tabId"
+    ]
+  },
+  "browser_set_visible": {
+    "local": true,
+    "args": [
+      "tabId",
+      "visible"
+    ]
+  },
+  "browser_stop": {
+    "local": true,
+    "args": [
+      "tabId"
+    ]
+  },
+  "cancel_chat_message": {
+    "args": [
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "cancel_create_pr_with_ai_content": {
+    "args": [
+      "worktreePath"
+    ]
+  },
+  "cancel_review_job": {
+    "args": [
+      "jobId"
+    ]
+  },
+  "cancel_review_with_ai": {
+    "args": [
+      "reviewRunId"
+    ]
+  },
+  "cancel_session_wakeup": {
+    "args": [
+      "edit",
+      "message",
+      "messageId",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "check_agent_browser_update": {
+    "args": []
+  },
+  "check_antigravity_cli_auth": {
+    "args": null
+  },
+  "check_antigravity_cli_installed": {
+    "args": null
+  },
+  "check_antigravity_cli_version_exists": {
+    "args": null
+  },
+  "check_claude_cli_auth": {
+    "args": []
+  },
+  "check_claude_cli_installed": {
+    "args": []
+  },
+  "check_claude_cli_version_exists": {
+    "args": null
+  },
+  "check_coderabbit_cli_auth": {
+    "args": null
+  },
+  "check_coderabbit_cli_installed": {
+    "args": null
+  },
+  "check_coderabbit_cli_version_exists": {
+    "args": null
+  },
+  "check_codex_cli_auth": {
+    "args": []
+  },
+  "check_codex_cli_installed": {
+    "args": []
+  },
+  "check_codex_cli_version_exists": {
+    "args": null
+  },
+  "check_commandcode_cli_auth": {
+    "args": null
+  },
+  "check_commandcode_cli_installed": {
+    "args": null
+  },
+  "check_commandcode_cli_version_exists": {
+    "args": null
+  },
+  "check_cursor_cli_auth": {
+    "args": []
+  },
+  "check_cursor_cli_installed": {
+    "args": []
+  },
+  "check_devin_cli_auth": {
+    "args": null
+  },
+  "check_devin_cli_installed": {
+    "args": null
+  },
+  "check_devin_cli_version_exists": {
+    "args": null
+  },
+  "check_gh_cli_auth": {
+    "args": []
+  },
+  "check_gh_cli_installed": {
+    "args": []
+  },
+  "check_gh_cli_version_exists": {
+    "args": [
+      "version"
+    ]
+  },
+  "check_git_identity": {
+    "args": []
+  },
+  "check_glab_cli_auth": {
+    "args": [
+      "host",
+      "hostname"
+    ]
+  },
+  "check_glab_cli_installed": {
+    "args": []
+  },
+  "check_glab_cli_version_exists": {
+    "args": [
+      "version"
+    ]
+  },
+  "check_grok_cli_auth": {
+    "args": null
+  },
+  "check_grok_cli_installed": {
+    "args": null
+  },
+  "check_grok_cli_version_exists": {
+    "args": null
+  },
+  "check_kimi_cli_auth": {
+    "args": null
+  },
+  "check_kimi_cli_installed": {
+    "args": null
+  },
+  "check_kimi_cli_version_exists": {
+    "args": null
+  },
+  "check_mcp_health": {
+    "args": [
+      "backend",
+      "worktreePath"
+    ]
+  },
+  "check_muse_cli_auth": {
+    "args": null
+  },
+  "check_muse_cli_installed": {
+    "args": null
+  },
+  "check_opencode_cli_auth": {
+    "args": []
+  },
+  "check_opencode_cli_installed": {
+    "args": []
+  },
+  "check_opencode_cli_version_exists": {
+    "args": [
+      "version"
+    ]
+  },
+  "check_opinionated_plugin_status": {
+    "args": null
+  },
+  "check_pi_cli_auth": {
+    "args": null
+  },
+  "check_pi_cli_installed": {
+    "args": null
+  },
+  "check_pi_cli_version_exists": {
+    "args": null
+  },
+  "check_resumable_sessions": {
+    "args": []
+  },
+  "check_server_update": {
+    "args": []
+  },
+  "check_system_prerequisites": {
+    "args": []
+  },
+  "check_wsl_tool": {
+    "args": [
+      "distro",
+      "tool"
+    ]
+  },
+  "checkout_pr": {
+    "args": [
+      "prNumber",
+      "projectId"
+    ]
+  },
+  "cleanup_combined_contexts": {
+    "args": []
+  },
+  "cleanup_deleted_items": {
+    "args": []
+  },
+  "cleanup_old_recovery_files": {
+    "args": []
+  },
+  "clear_auto_fix_failures": {
+    "args": null
+  },
+  "clear_message_queue": {
+    "args": [
+      "edit",
+      "message",
+      "messageId",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "clear_session_history": {
+    "args": [
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "clear_worktree_pr": {
+    "args": [
+      "worktreeId"
+    ]
+  },
+  "clipboard_write_image": {
+    "local": true,
+    "args": [
+      "pngBase64"
+    ]
+  },
+  "clone_project": {
+    "args": [
+      "parentId",
+      "path",
+      "url"
+    ]
+  },
+  "close_session": {
+    "args": [
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "codex_goal_clear": {
+    "args": [
+      "objective",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "codex_goal_get": {
+    "args": [
+      "objective",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "codex_goal_set": {
+    "args": [
+      "objective",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "commit_changes": {
+    "args": [
+      "message",
+      "stageAll",
+      "worktreeId"
+    ]
+  },
+  "create_ai_checkpoint": {
+    "args": [
+      "runId",
+      "sessionId",
+      "userMessage",
+      "userMessageId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "create_base_session": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "create_commit_with_ai": {
+    "args": [
+      "customProfileName",
+      "customPrompt",
+      "model",
+      "prNumber",
+      "push",
+      "reasoningEffort",
+      "remote",
+      "specificFiles",
+      "worktreePath"
+    ]
+  },
+  "create_folder": {
+    "args": [
+      "name",
+      "parentId"
+    ]
+  },
+  "create_pr_with_ai_content": {
+    "args": [
+      "customProfileName",
+      "customPrompt",
+      "model",
+      "reasoningEffort",
+      "sessionId",
+      "worktreePath"
+    ]
+  },
+  "create_session": {
+    "args": [
+      "backend",
+      "name",
+      "nativeSessionId",
+      "primarySurface",
+      "terminalCommand",
+      "terminalCommandArgs",
+      "terminalLabel",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "create_worktree": {
+    "args": [
+      "advisoryContext",
+      "autoOpenInJean",
+      "baseBranch",
+      "customName",
+      "discussionContext",
+      "issueContext",
+      "linearContext",
+      "origin",
+      "planeContext",
+      "prContext",
+      "projectId",
+      "securityContext",
+      "sentryContext"
+    ]
+  },
+  "create_worktree_from_existing_branch": {
+    "args": [
+      "advisoryContext",
+      "autoOpenInJean",
+      "branchName",
+      "issueContext",
+      "linearContext",
+      "prContext",
+      "projectId",
+      "securityContext"
+    ]
+  },
+  "delete_ai_checkpoint": {
+    "args": [
+      "checkpointId",
+      "worktreeId"
+    ]
+  },
+  "delete_cli_profile": {
+    "args": [
+      "name"
+    ]
+  },
+  "delete_context_file": {
+    "args": [
+      "path"
+    ]
+  },
+  "delete_folder": {
+    "args": [
+      "folderId"
+    ]
+  },
+  "delete_pasted_image": {
+    "args": [
+      "path"
+    ]
+  },
+  "delete_pasted_text": {
+    "args": [
+      "path"
+    ]
+  },
+  "delete_pi_provider": {
+    "args": null
+  },
+  "delete_secret": {
+    "args": [
+      "id"
+    ]
+  },
+  "delete_ssh_profile_secret": {
+    "local": true,
+    "args": [
+      "profileId"
+    ]
+  },
+  "delete_worktree": {
+    "args": [
+      "skipTeardown",
+      "worktreeId"
+    ]
+  },
+  "dequeue_message": {
+    "args": [
+      "edit",
+      "message",
+      "messageId",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "detect_and_link_pr": {
+    "args": [
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "detect_antigravity_in_path": {
+    "args": null
+  },
+  "detect_claude_in_path": {
+    "args": []
+  },
+  "detect_coderabbit_in_path": {
+    "args": null
+  },
+  "detect_codex_in_path": {
+    "args": []
+  },
+  "detect_commandcode_in_path": {
+    "args": null
+  },
+  "detect_cursor_in_path": {
+    "args": []
+  },
+  "detect_devin_in_path": {
+    "args": null
+  },
+  "detect_gh_in_path": {
+    "args": []
+  },
+  "detect_glab_in_path": {
+    "args": []
+  },
+  "detect_grok_in_path": {
+    "args": null
+  },
+  "detect_kimi_in_path": {
+    "args": null
+  },
+  "detect_muse_in_path": {
+    "args": null
+  },
+  "detect_open_pr_for_branch": {
+    "args": [
+      "worktreePath"
+    ]
+  },
+  "detect_opencode_in_path": {
+    "args": []
+  },
+  "detect_pi_in_path": {
+    "args": null
+  },
+  "dialog_ask": {
+    "local": true,
+    "args": [
+      "cancelLabel",
+      "kind",
+      "message",
+      "okLabel",
+      "title"
+    ]
+  },
+  "dialog_message": {
+    "local": true,
+    "args": [
+      "kind",
+      "message",
+      "title"
+    ]
+  },
+  "dialog_open": {
+    "local": true,
+    "args": [
+      "defaultPath",
+      "directory",
+      "filters",
+      "multiple",
+      "title"
+    ]
+  },
+  "dialog_save": {
+    "local": true,
+    "args": [
+      "defaultPath",
+      "filters",
+      "title"
+    ]
+  },
+  "enqueue_message": {
+    "args": [
+      "edit",
+      "message",
+      "messageId",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "ensure_local_server_project": {
+    "args": []
+  },
+  "ensure_ssh_preview_forward": {
+    "local": true,
+    "args": [
+      "profileId",
+      "remotePort"
+    ]
+  },
+  "fetch_and_merge_base": {
+    "args": [
+      "worktreeId"
+    ]
+  },
+  "fetch_qwencloud_models": {
+    "args": [
+      "apiKeyEnv",
+      "baseUrl"
+    ]
+  },
+  "fetch_worktrees_status": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "finalize_ai_checkpoint": {
+    "args": [
+      "checkpointId",
+      "worktreeId"
+    ]
+  },
+  "forget_secret_request": {
+    "args": [
+      "sessionId",
+      "toolCallId"
+    ]
+  },
+  "fork_session_to_worktree": {
+    "args": [
+      "sourceSessionId",
+      "sourceWorktreeId"
+    ]
+  },
+  "fs_read_file_base64": {
+    "local": true,
+    "args": [
+      "path"
+    ]
+  },
+  "generate_context_from_session": {
+    "args": [
+      "customProfileName",
+      "customPrompt",
+      "magicPrompt",
+      "model",
+      "projectName",
+      "reasoningEffort",
+      "sessionId",
+      "sourceSessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "generate_release_notes": {
+    "args": [
+      "customProfileName",
+      "customPrompt",
+      "model",
+      "projectPath",
+      "reasoningEffort",
+      "releaseName",
+      "tag"
+    ]
+  },
+  "get_acp_permission_requests": {
+    "args": [
+      "sessionId"
+    ]
+  },
+  "get_active_browser_tabs": {
+    "local": true,
+    "args": []
+  },
+  "get_active_terminals": {
+    "args": []
+  },
+  "get_advisory_context_content": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "get_agent_browser_status": {
+    "args": []
+  },
+  "get_ai_checkpoint": {
+    "args": [
+      "checkpointId",
+      "worktreeId"
+    ]
+  },
+  "get_ai_checkpoint_diff": {
+    "args": [
+      "checkpointId",
+      "scope",
+      "worktreeId"
+    ]
+  },
+  "get_antigravity_install_command": {
+    "args": null
+  },
+  "get_app_data_dir": {
+    "args": []
+  },
+  "get_auto_fix_status": {
+    "args": null
+  },
+  "get_available_antigravity_versions": {
+    "args": null
+  },
+  "get_available_cli_versions": {
+    "args": []
+  },
+  "get_available_coderabbit_versions": {
+    "args": null
+  },
+  "get_available_codex_versions": {
+    "args": []
+  },
+  "get_available_commandcode_versions": {
+    "args": null
+  },
+  "get_available_devin_versions": {
+    "args": null
+  },
+  "get_available_gh_versions": {
+    "args": []
+  },
+  "get_available_glab_versions": {
+    "args": []
+  },
+  "get_available_grok_versions": {
+    "args": null
+  },
+  "get_available_kimi_versions": {
+    "args": null
+  },
+  "get_available_opencode_versions": {
+    "args": []
+  },
+  "get_available_pi_versions": {
+    "args": null
+  },
+  "get_claude_usage": {
+    "args": []
+  },
+  "get_codex_usage": {
+    "args": []
+  },
+  "get_commandcode_install_command": {
+    "args": null
+  },
+  "get_commit_diff": {
+    "args": [
+      "commitSha",
+      "worktreePath"
+    ]
+  },
+  "get_commit_history": {
+    "args": [
+      "branch",
+      "limit",
+      "skip",
+      "worktreePath"
+    ]
+  },
+  "get_commit_job": {
+    "args": [
+      "jobId"
+    ]
+  },
+  "get_context_link_usage": {
+    "args": [
+      "projectId",
+      "projectPath"
+    ]
+  },
+  "get_cursor_install_command": {
+    "args": []
+  },
+  "get_dependabot_alert": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "get_devin_cli_binary_path": {
+    "args": null
+  },
+  "get_devin_install_command": {
+    "args": null
+  },
+  "get_diff_viewed_files": {
+    "args": [
+      "diffType",
+      "hash",
+      "path",
+      "viewed",
+      "worktreeId"
+    ]
+  },
+  "get_discussion_context_content": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "get_git_diff": {
+    "args": [
+      "baseBranch",
+      "baseRemote",
+      "diffType",
+      "worktreePath"
+    ]
+  },
+  "get_git_provider": {
+    "args": [
+      "projectPath"
+    ]
+  },
+  "get_git_remotes": {
+    "args": [
+      "repoPath"
+    ]
+  },
+  "get_github_branch_url": {
+    "args": [
+      "branch",
+      "repoPath"
+    ]
+  },
+  "get_github_discussion": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "get_github_issue": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "get_github_issue_by_number": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "get_github_pr": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "get_github_pr_by_number": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "get_github_remotes": {
+    "args": [
+      "repoPath"
+    ]
+  },
+  "get_github_repo_url": {
+    "args": [
+      "repoPath"
+    ]
+  },
+  "get_grok_install_command": {
+    "args": null
+  },
+  "get_grok_usage": {
+    "args": null
+  },
+  "get_http_server_status": {
+    "args": []
+  },
+  "get_issue_context_content": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "get_jean_config": {
+    "args": [
+      "projectPath"
+    ]
+  },
+  "get_jean_mcp_config_snippet": {
+    "args": []
+  },
+  "get_kimi_install_command": {
+    "args": null
+  },
+  "get_linear_issue": {
+    "args": [
+      "issueId",
+      "projectId"
+    ]
+  },
+  "get_linear_issue_by_number": {
+    "args": [
+      "issueNumber",
+      "projectId"
+    ]
+  },
+  "get_linear_issue_context_contents": {
+    "args": [
+      "projectId",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "get_mcp_servers": {
+    "args": [
+      "backend",
+      "worktreePath"
+    ]
+  },
+  "get_merge_conflicts": {
+    "args": [
+      "worktreeId"
+    ]
+  },
+  "get_muse_install_command": {
+    "args": null
+  },
+  "get_native_client_id": {
+    "args": null
+  },
+  "get_opencode_server_status": {
+    "args": []
+  },
+  "get_package_scripts": {
+    "args": [
+      "worktreePath"
+    ]
+  },
+  "get_pinned_recent_session_ids": {
+    "args": null
+  },
+  "get_plane_work_item": {
+    "args": [
+      "identifier",
+      "projectId"
+    ]
+  },
+  "get_plane_work_item_context_contents": {
+    "args": [
+      "projectId",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "get_ports": {
+    "args": [
+      "worktreePath"
+    ]
+  },
+  "get_pr_context_content": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "get_pr_prompt": {
+    "args": [
+      "worktreePath"
+    ]
+  },
+  "get_pr_review_comments": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "get_project_branches": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "get_recent_worktrees": {
+    "args": [
+      "activeSince",
+      "includeSessionIds",
+      "limit",
+      "offset",
+      "projectIds"
+    ]
+  },
+  "get_repo_branches": {
+    "args": [
+      "repoPath"
+    ]
+  },
+  "get_repository_advisory": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "get_review_job": {
+    "args": [
+      "jobId"
+    ]
+  },
+  "get_review_prompt": {
+    "args": [
+      "worktreePath"
+    ]
+  },
+  "get_run_environments": {
+    "args": [
+      "projectId",
+      "worktreeId"
+    ]
+  },
+  "get_run_scripts": {
+    "args": [
+      "worktreePath"
+    ]
+  },
+  "get_run_states": {
+    "args": [
+      "sessionIds"
+    ]
+  },
+  "get_saved_context_content": {
+    "args": [
+      "contextSlug",
+      "sessionId",
+      "slug",
+      "sourcePath"
+    ]
+  },
+  "get_scheduled_wakeup": {
+    "args": [
+      "edit",
+      "message",
+      "messageId",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "get_security_context_content": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "get_sentry_issue": {
+    "args": [
+      "issueId",
+      "projectId"
+    ]
+  },
+  "get_sentry_issue_context_contents": {
+    "args": [
+      "projectId",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "get_server_capabilities": {
+    "args": null
+  },
+  "get_server_platform": {
+    "args": null
+  },
+  "get_server_preferences": {
+    "args": null
+  },
+  "get_session": {
+    "args": [
+      "limit",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "get_session_debug_info": {
+    "args": [
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "get_session_status": {
+    "args": [
+      "sessionId"
+    ]
+  },
+  "get_sessions": {
+    "args": [
+      "includeMessageCounts",
+      "worktreeId"
+    ]
+  },
+  "get_terminal_listening_ports": {
+    "args": []
+  },
+  "get_unread_session_count": {
+    "args": []
+  },
+  "get_usage_summary": {
+    "args": [
+      "days"
+    ]
+  },
+  "get_worktree": {
+    "args": [
+      "worktreeId"
+    ]
+  },
+  "get_worktree_changes": {
+    "args": [
+      "maxFiles",
+      "worktreeId"
+    ]
+  },
+  "get_worktree_diff": {
+    "args": [
+      "diffType",
+      "maxBytes",
+      "path",
+      "worktreeId"
+    ]
+  },
+  "get_wsl_home_dir": {
+    "args": [
+      "distro"
+    ]
+  },
+  "git_pull": {
+    "args": [
+      "baseBranch",
+      "remote",
+      "worktreePath"
+    ]
+  },
+  "git_push": {
+    "args": [
+      "prNumber",
+      "remote",
+      "worktreePath"
+    ]
+  },
+  "git_stash": {
+    "args": [
+      "worktreePath"
+    ]
+  },
+  "git_stash_pop": {
+    "args": [
+      "worktreePath"
+    ]
+  },
+  "greet": {
+    "args": [
+      "name"
+    ]
+  },
+  "has_active_browser_tab": {
+    "local": true,
+    "args": [
+      "tabId"
+    ]
+  },
+  "has_active_terminal": {
+    "args": [
+      "terminalId"
+    ]
+  },
+  "has_running_sessions": {
+    "args": []
+  },
+  "has_uncommitted_changes": {
+    "args": [
+      "worktreeId"
+    ]
+  },
+  "import_worktree": {
+    "args": [
+      "path",
+      "projectId"
+    ]
+  },
+  "init_git_in_folder": {
+    "args": [
+      "path"
+    ]
+  },
+  "init_project": {
+    "args": [
+      "parentId",
+      "path"
+    ]
+  },
+  "install_agent_browser": {
+    "args": []
+  },
+  "install_agent_browser_mcp": {
+    "args": [
+      "backends"
+    ]
+  },
+  "install_antigravity_cli": {
+    "args": null
+  },
+  "install_claude_cli": {
+    "args": null
+  },
+  "install_coderabbit_cli": {
+    "args": null
+  },
+  "install_codex_cli": {
+    "args": null
+  },
+  "install_commandcode_cli": {
+    "args": null
+  },
+  "install_devin_cli": {
+    "args": null
+  },
+  "install_gh_cli": {
+    "args": [
+      "version"
+    ]
+  },
+  "install_glab_cli": {
+    "args": [
+      "version"
+    ]
+  },
+  "install_grok_cli": {
+    "args": [
+      "version"
+    ]
+  },
+  "install_jean_mcp_config": {
+    "args": [
+      "backends",
+      "mode"
+    ]
+  },
+  "install_kimi_cli": {
+    "args": [
+      "version"
+    ]
+  },
+  "install_missing_codex_code_mode_host": {
+    "args": []
+  },
+  "install_muse_cli": {
+    "args": null
+  },
+  "install_opencode_cli": {
+    "args": [
+      "version"
+    ]
+  },
+  "install_opinionated_plugin": {
+    "args": null
+  },
+  "install_pi_cli": {
+    "args": null
+  },
+  "install_remote_jean_server": {
+    "local": true,
+    "args": [
+      "host",
+      "hostKeyFingerprint",
+      "identityFile",
+      "jeanPort",
+      "name",
+      "profileId",
+      "sshPort",
+      "user",
+      "userInstall",
+      "viaTunnel"
+    ]
+  },
+  "is_wsl_available": {
+    "args": []
+  },
+  "kill_all_terminals": {
+    "args": []
+  },
+  "link_worktree_pr": {
+    "args": [
+      "prNumber",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "list_ai_checkpoints": {
+    "args": [
+      "worktreeId"
+    ]
+  },
+  "list_all_sessions": {
+    "args": []
+  },
+  "list_antigravity_models": {
+    "args": null
+  },
+  "list_attached_saved_contexts": {
+    "args": [
+      "contextSlug",
+      "sessionId",
+      "slug",
+      "sourcePath"
+    ]
+  },
+  "list_claude_commands": {
+    "args": [
+      "worktreePath"
+    ]
+  },
+  "list_claude_skills": {
+    "args": [
+      "worktreePath"
+    ]
+  },
+  "list_codex_skills": {
+    "args": [
+      "worktreePath"
+    ]
+  },
+  "list_commandcode_models": {
+    "args": null
+  },
+  "list_commandcode_skills": {
+    "args": []
+  },
+  "list_cursor_models": {
+    "args": []
+  },
+  "list_cursor_skills": {
+    "args": []
+  },
+  "list_dependabot_alerts": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "list_devin_models": {
+    "args": null
+  },
+  "list_github_discussions": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "list_github_issues": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "list_github_issues_by_number": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "list_github_labels": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "list_github_prs": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "list_github_prs_by_number": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "list_github_releases": {
+    "args": [
+      "projectPath"
+    ]
+  },
+  "list_grok_models": {
+    "args": null
+  },
+  "list_grok_skills": {
+    "args": []
+  },
+  "list_http_bind_host_options": {
+    "args": []
+  },
+  "list_kimi_models": {
+    "args": null
+  },
+  "list_linear_issues": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "list_linear_teams": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "list_loaded_advisory_contexts": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "list_loaded_discussion_contexts": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "list_loaded_issue_contexts": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "list_loaded_linear_issue_contexts": {
+    "args": [
+      "projectId",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "list_loaded_plane_work_item_contexts": {
+    "args": [
+      "projectId",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "list_loaded_pr_contexts": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "list_loaded_security_contexts": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "list_muse_models": {
+    "args": null
+  },
+  "list_native_cli_sessions": {
+    "args": [
+      "backend",
+      "resultLimit",
+      "searchQuery",
+      "worktreePath"
+    ]
+  },
+  "list_opencode_models": {
+    "args": []
+  },
+  "list_opencode_skills": {
+    "args": []
+  },
+  "list_pending_wakeups": {
+    "args": []
+  },
+  "list_pi_models": {
+    "args": null
+  },
+  "list_pi_skills": {
+    "args": []
+  },
+  "list_plane_projects": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "list_plane_work_items": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "list_plugin_skills": {
+    "args": []
+  },
+  "list_projects": {
+    "args": []
+  },
+  "list_remotes_with_branch": {
+    "args": [
+      "branch",
+      "repoPath"
+    ]
+  },
+  "list_repository_advisories": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "list_review_jobs": {
+    "args": [
+      "worktreeId"
+    ]
+  },
+  "list_saved_contexts": {
+    "args": []
+  },
+  "list_secrets": {
+    "args": [
+      "allOwners",
+      "sessionId"
+    ]
+  },
+  "list_sentry_issues": {
+    "args": [
+      "projectId",
+      "query"
+    ]
+  },
+  "list_sentry_projects": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "list_sessions_summary": {
+    "args": [
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "list_ssh_config_hosts": {
+    "local": true,
+    "args": []
+  },
+  "list_ssh_public_keys": {
+    "args": []
+  },
+  "list_ssh_tunnel_status": {
+    "local": true,
+    "args": []
+  },
+  "list_unmanaged_worktrees": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "list_unread_sessions": {
+    "args": []
+  },
+  "list_workflow_runs": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "list_worktree_branches": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "list_worktree_files": {
+    "args": [
+      "maxFiles",
+      "worktreePath"
+    ]
+  },
+  "list_worktrees": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "list_wsl_distros": {
+    "args": []
+  },
+  "load_advisory_context": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "load_discussion_context": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "load_emergency_data": {
+    "args": [
+      "filename"
+    ]
+  },
+  "load_issue_context": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "load_linear_issue_context": {
+    "args": [
+      "issueId",
+      "projectId",
+      "sessionId"
+    ]
+  },
+  "load_older_session_messages": {
+    "args": [
+      "beforeRunIndex",
+      "limit",
+      "sessionId"
+    ]
+  },
+  "load_plane_work_item_context": {
+    "args": [
+      "identifier",
+      "projectId",
+      "sessionId"
+    ]
+  },
+  "load_pr_context": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "load_preferences": {
+    "args": null
+  },
+  "load_security_alert_context": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "load_sentry_issue_context": {
+    "args": [
+      "issueId",
+      "projectId",
+      "sessionId"
+    ]
+  },
+  "load_ssh_profile_secrets": {
+    "local": true,
+    "args": [
+      "profileIds"
+    ]
+  },
+  "load_ui_state": {
+    "args": null
+  },
+  "login_antigravity_cli_device": {
+    "args": null
+  },
+  "login_grok_cli_device": {
+    "args": null
+  },
+  "login_kimi_cli_device": {
+    "args": null
+  },
+  "mark_plan_approved": {
+    "args": [
+      "messageId",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "merge_github_pr": {
+    "args": [
+      "worktreePath"
+    ]
+  },
+  "merge_worktree_to_base": {
+    "args": [
+      "mergeType",
+      "worktreeId"
+    ]
+  },
+  "move_item": {
+    "args": [
+      "itemId",
+      "newParentId",
+      "targetIndex"
+    ]
+  },
+  "move_queued_message_front": {
+    "args": [
+      "edit",
+      "message",
+      "messageId",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "open_branch_on_github": {
+    "args": [
+      "branch",
+      "repoPath"
+    ]
+  },
+  "open_file_in_default_app": {
+    "args": [
+      "column",
+      "editor",
+      "line",
+      "path"
+    ]
+  },
+  "open_log_directory": {
+    "args": []
+  },
+  "open_project_on_github": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "open_project_worktrees_folder": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "open_pull_request": {
+    "args": [
+      "body",
+      "draft",
+      "title",
+      "worktreeId"
+    ]
+  },
+  "open_worktree_in_editor": {
+    "args": [
+      "editor",
+      "worktreePath"
+    ]
+  },
+  "open_worktree_in_finder": {
+    "args": [
+      "worktreePath"
+    ]
+  },
+  "open_worktree_in_terminal": {
+    "args": [
+      "sshForwardAgent",
+      "sshHost",
+      "sshIdentityFile",
+      "sshPort",
+      "sshUser",
+      "terminal",
+      "worktreePath"
+    ]
+  },
+  "opener_open_path": {
+    "local": true,
+    "args": [
+      "path"
+    ]
+  },
+  "opener_open_url": {
+    "local": true,
+    "args": [
+      "url"
+    ]
+  },
+  "opener_reveal_path": {
+    "local": true,
+    "args": [
+      "path"
+    ]
+  },
+  "patch_preferences": {
+    "args": null
+  },
+  "path_home_dir": {
+    "local": true,
+    "args": []
+  },
+  "prepare_backend_terminal_context": {
+    "args": [
+      "backend",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "prepare_mcp_login": {
+    "args": [
+      "backend",
+      "serverName",
+      "worktreePath"
+    ]
+  },
+  "preview_auto_fix_issues": {
+    "args": null
+  },
+  "preview_ssh_host_key": {
+    "local": true,
+    "args": [
+      "host",
+      "hostKeyFingerprint",
+      "identityFile",
+      "sshPort",
+      "user"
+    ]
+  },
+  "propose_ai_checkpoint_restore": {
+    "args": [
+      "checkpointId",
+      "model",
+      "reasoningEffort",
+      "worktreeId"
+    ]
+  },
+  "read_clipboard_image": {
+    "local": true,
+    "args": []
+  },
+  "read_clipboard_text": {
+    "local": true,
+    "args": []
+  },
+  "read_context_file": {
+    "args": [
+      "path"
+    ]
+  },
+  "read_file_base64": {
+    "args": [
+      "path"
+    ]
+  },
+  "read_file_content": {
+    "args": [
+      "path"
+    ]
+  },
+  "read_pasted_text": {
+    "args": [
+      "path"
+    ]
+  },
+  "read_plan_file": {
+    "args": [
+      "path"
+    ]
+  },
+  "rebase_worktree": {
+    "args": [
+      "commitMessage",
+      "worktreeId"
+    ]
+  },
+  "refresh_opencode_models": {
+    "args": []
+  },
+  "regenerate_http_token": {
+    "args": []
+  },
+  "regenerate_session_name": {
+    "args": [
+      "customProfileName",
+      "customPrompt",
+      "model",
+      "reasoningEffort",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "release_ssh_preview_forwards": {
+    "local": true,
+    "args": [
+      "keepProfileId"
+    ]
+  },
+  "remove_advisory_context": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "remove_agent_browser_mcp": {
+    "args": []
+  },
+  "remove_discussion_context": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "remove_git_remote": {
+    "args": [
+      "remoteName",
+      "repoPath"
+    ]
+  },
+  "remove_issue_context": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "remove_linear_issue_context": {
+    "args": [
+      "identifier",
+      "projectId",
+      "sessionId"
+    ]
+  },
+  "remove_mcp_server": {
+    "args": [
+      "backend",
+      "name"
+    ]
+  },
+  "remove_plane_work_item_context": {
+    "args": [
+      "identifier",
+      "projectId",
+      "sessionId"
+    ]
+  },
+  "remove_pr_context": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "remove_project": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "remove_project_avatar": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "remove_queued_message": {
+    "args": [
+      "edit",
+      "message",
+      "messageId",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "remove_saved_context": {
+    "args": [
+      "contextSlug",
+      "sessionId",
+      "slug",
+      "sourcePath"
+    ]
+  },
+  "remove_security_context": {
+    "args": [
+      "alertNumber",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "remove_sentry_issue_context": {
+    "args": [
+      "issueId",
+      "projectId",
+      "sessionId"
+    ]
+  },
+  "remove_server_project": {
+    "args": [
+      "projectId"
+    ]
+  },
+  "rename_folder": {
+    "args": [
+      "folderId",
+      "name"
+    ]
+  },
+  "rename_saved_context": {
+    "args": [
+      "filename",
+      "newName"
+    ]
+  },
+  "rename_session": {
+    "args": [
+      "newName",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "rename_worktree": {
+    "args": [
+      "newName",
+      "worktreeId"
+    ]
+  },
+  "reorder_items": {
+    "args": [
+      "itemIds",
+      "parentId"
+    ]
+  },
+  "reorder_projects": {
+    "args": [
+      "projectIds"
+    ]
+  },
+  "reorder_sessions": {
+    "args": [
+      "sessionIds",
+      "worktreeId"
+    ]
+  },
+  "reorder_worktrees": {
+    "args": [
+      "projectId",
+      "worktreeIds"
+    ]
+  },
+  "request_auto_fix_scan": {
+    "args": null
+  },
+  "resolve_claude_command": {
+    "args": [
+      "commandPath",
+      "workingDir"
+    ]
+  },
+  "respond_acp_permission": {
+    "args": [
+      "optionId",
+      "requestId",
+      "sessionId"
+    ]
+  },
+  "respond_claude_permission": {
+    "args": [
+      "approved",
+      "rpcId",
+      "sessionId"
+    ]
+  },
+  "respond_codex_command_approval": {
+    "args": [
+      "response",
+      "rpcId",
+      "sessionId"
+    ]
+  },
+  "respond_codex_dynamic_tool_call": {
+    "args": [
+      "contentItems",
+      "rpcId",
+      "sessionId",
+      "success"
+    ]
+  },
+  "respond_codex_file_change_approval": {
+    "args": [
+      "decision",
+      "rpcId",
+      "sessionId"
+    ]
+  },
+  "respond_codex_mcp_elicitation": {
+    "args": [
+      "action",
+      "content",
+      "meta",
+      "rpcId",
+      "sessionId"
+    ]
+  },
+  "respond_codex_permissions_request": {
+    "args": [
+      "permissions",
+      "rpcId",
+      "scope",
+      "sessionId"
+    ]
+  },
+  "respond_codex_user_input_request": {
+    "args": [
+      "answers",
+      "rpcId",
+      "sessionId"
+    ]
+  },
+  "respond_opencode_permission": {
+    "args": [
+      "apiVersion",
+      "message",
+      "opencodeSessionId",
+      "reply",
+      "requestId",
+      "worktreePath"
+    ]
+  },
+  "restore_ai_checkpoint": {
+    "args": [
+      "checkpointId",
+      "worktreeId"
+    ]
+  },
+  "restore_ai_checkpoint_file": {
+    "args": [
+      "checkpointId",
+      "filePath",
+      "worktreeId"
+    ]
+  },
+  "restore_ai_checkpoint_turn": {
+    "args": [
+      "checkpointId",
+      "mode",
+      "worktreeId"
+    ]
+  },
+  "restore_session": {
+    "args": [
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "resume_session": {
+    "args": [
+      "sessionId",
+      "worktreeId"
+    ]
+  },
+  "revert_file": {
+    "args": [
+      "filePath",
+      "fileStatus",
+      "worktreePath"
+    ]
+  },
+  "revert_last_local_commit": {
+    "args": [
+      "worktreePath"
+    ]
+  },
+  "run_cli_path_update": {
+    "args": null
+  },
+  "run_coderabbit_review": {
+    "args": [
+      "reviewRunId",
+      "reviewType",
+      "worktreePath"
+    ]
+  },
+  "run_review_with_ai": {
+    "args": [
+      "backend",
+      "customProfileName",
+      "customPrompt",
+      "model",
+      "reasoningEffort",
+      "reviewRunId",
+      "worktreePath"
+    ]
+  },
+  "save_cancelled_message": {
+    "args": [
+      "content",
+      "contentBlocks",
+      "sessionId",
+      "toolCalls",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "save_cli_profile": {
+    "args": [
+      "name",
+      "settingsJson"
+    ]
+  },
+  "save_context_file": {
+    "args": [
+      "content",
+      "slug",
+      "worktreePath"
+    ]
+  },
+  "save_dropped_image": {
+    "args": [
+      "sourcePath"
+    ]
+  },
+  "save_emergency_data": {
+    "args": [
+      "data",
+      "filename"
+    ]
+  },
+  "save_file_as": {
+    "local": true,
+    "args": [
+      "sourcePath"
+    ]
+  },
+  "save_jean_config": {
+    "args": [
+      "config",
+      "projectPath"
+    ]
+  },
+  "save_pasted_file": {
+    "args": [
+      "data",
+      "filename"
+    ]
+  },
+  "save_pasted_image": {
+    "args": [
+      "data",
+      "mimeType"
+    ]
+  },
+  "save_pasted_text": {
+    "args": [
+      "content",
+      "filename"
+    ]
+  },
+  "save_preferences": {
+    "args": null
+  },
+  "save_secret_request": {
+    "args": [
+      "label",
+      "retention",
+      "secret",
+      "sessionId",
+      "toolCallId"
+    ]
+  },
+  "save_server_project": {
+    "args": [
+      "name",
+      "parentId",
+      "projectId",
+      "server",
+      "systemPrompt"
+    ]
+  },
+  "save_ui_state": {
+    "args": null
+  },
+  "save_worktree_pr": {
+    "args": [
+      "prNumber",
+      "prUrl",
+      "worktreeId"
+    ]
+  },
+  "search_github_discussions": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "search_github_issues": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "search_github_prs": {
+    "args": [
+      "after",
+      "alertNumber",
+      "body",
+      "branch",
+      "discussionNumber",
+      "ghsaId",
+      "issueNumber",
+      "kind",
+      "number",
+      "prNumber",
+      "projectPath",
+      "query",
+      "repo",
+      "state"
+    ]
+  },
+  "search_linear_issues": {
+    "args": [
+      "projectId",
+      "query"
+    ]
+  },
+  "search_plane_work_items": {
+    "args": [
+      "projectId",
+      "query"
+    ]
+  },
+  "search_session_messages": {
+    "args": [
+      "limit",
+      "query"
+    ]
+  },
+  "secret_request_status": {
+    "args": [
+      "sessionId",
+      "toolCallId"
+    ]
+  },
+  "send_chat_message": {
+    "args": [
+      "aiLanguage",
+      "allowedTools",
+      "backend",
+      "chromeEnabled",
+      "customProfileName",
+      "effortLevel",
+      "executionMode",
+      "includeRecap",
+      "mcpConfig",
+      "message",
+      "model",
+      "parallelExecutionPrompt",
+      "sessionId",
+      "thinkingLevel",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "send_native_notification": {
+    "args": [
+      "body",
+      "title"
+    ]
+  },
+  "server_user_setup_script": {
+    "args": [
+      "access",
+      "publicKey",
+      "user"
+    ]
+  },
+  "set_active_session": {
+    "args": [
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "set_active_worktree_for_polling": {
+    "args": null
+  },
+  "set_all_worktrees_for_polling": {
+    "args": null
+  },
+  "set_app_focus_state": {
+    "args": null
+  },
+  "set_diff_file_viewed": {
+    "args": [
+      "diffType",
+      "hash",
+      "path",
+      "viewed",
+      "worktreeId"
+    ]
+  },
+  "set_git_identity": {
+    "args": [
+      "email",
+      "name"
+    ]
+  },
+  "set_pr_worktrees_for_polling": {
+    "args": null
+  },
+  "set_project_avatar": {
+    "args": [
+      "data",
+      "mimeType",
+      "projectId"
+    ]
+  },
+  "set_recent_session_pinned": {
+    "args": null
+  },
+  "set_session_backend": {
+    "args": [
+      "backend",
+      "configId",
+      "effortLevel",
+      "location",
+      "model",
+      "provider",
+      "sessionId",
+      "thinkingLevel",
+      "value",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "set_session_devin_config": {
+    "args": [
+      "backend",
+      "configId",
+      "effortLevel",
+      "location",
+      "model",
+      "provider",
+      "sessionId",
+      "thinkingLevel",
+      "value",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "set_session_devin_location": {
+    "args": [
+      "backend",
+      "configId",
+      "effortLevel",
+      "location",
+      "model",
+      "provider",
+      "sessionId",
+      "thinkingLevel",
+      "value",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "set_session_effort_level": {
+    "args": [
+      "backend",
+      "configId",
+      "effortLevel",
+      "location",
+      "model",
+      "provider",
+      "sessionId",
+      "thinkingLevel",
+      "value",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "set_session_last_opened": {
+    "args": [
+      "sessionId"
+    ]
+  },
+  "set_session_model": {
+    "args": [
+      "backend",
+      "configId",
+      "effortLevel",
+      "location",
+      "model",
+      "provider",
+      "sessionId",
+      "thinkingLevel",
+      "value",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "set_session_provider": {
+    "args": [
+      "backend",
+      "configId",
+      "effortLevel",
+      "location",
+      "model",
+      "provider",
+      "sessionId",
+      "thinkingLevel",
+      "value",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "set_session_thinking_level": {
+    "args": [
+      "backend",
+      "configId",
+      "effortLevel",
+      "location",
+      "model",
+      "provider",
+      "sessionId",
+      "thinkingLevel",
+      "value",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "set_sessions_last_opened_bulk": {
+    "args": [
+      "sessionIds"
+    ]
+  },
+  "set_traffic_light_zoom": {
+    "local": true,
+    "args": [
+      "centerY",
+      "zoom"
+    ]
+  },
+  "set_window_vibrancy": {
+    "local": true,
+    "args": [
+      "enabled"
+    ]
+  },
+  "set_worktree_last_opened": {
+    "args": [
+      "worktreeId"
+    ]
+  },
+  "setup_server_user": {
+    "args": [
+      "access",
+      "projectId",
+      "publicKey",
+      "rootUser",
+      "user"
+    ]
+  },
+  "start_background_investigation": {
+    "args": [
+      "aiLanguage",
+      "backend",
+      "chromeEnabled",
+      "customProfileName",
+      "effortLevel",
+      "executionMode",
+      "forceNewSession",
+      "issueContext",
+      "message",
+      "model",
+      "parallelExecutionPrompt",
+      "provider",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "start_commit_job": {
+    "args": [
+      "customProfileName",
+      "customPrompt",
+      "jobId",
+      "model",
+      "prNumber",
+      "push",
+      "reasoningEffort",
+      "remote",
+      "specificFiles",
+      "worktreePath"
+    ]
+  },
+  "start_http_server": {
+    "args": [
+      "port"
+    ]
+  },
+  "start_opencode_server": {
+    "args": []
+  },
+  "start_prompt_on_models": {
+    "args": [
+      "executionMode",
+      "projectId",
+      "prompt",
+      "targets"
+    ]
+  },
+  "start_review_job": {
+    "args": [
+      "backend",
+      "customProfileName",
+      "customPrompt",
+      "model",
+      "reasoningEffort",
+      "reviewRunId",
+      "reviewType",
+      "sessionId",
+      "source",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "start_ssh_tunnel": {
+    "local": true,
+    "args": [
+      "host",
+      "hostKeyFingerprint",
+      "identityFile",
+      "localPort",
+      "profileId",
+      "remoteHost",
+      "remotePort",
+      "sshPort",
+      "user"
+    ]
+  },
+  "start_terminal": {
+    "args": [
+      "cols",
+      "command",
+      "commandArgs",
+      "rows",
+      "sessionId",
+      "terminalId",
+      "worktreePath"
+    ]
+  },
+  "steer_claude_turn": {
+    "args": [
+      "message",
+      "queuedMessage",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "steer_codex_turn": {
+    "args": [
+      "message",
+      "queuedMessage",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "steer_grok_turn": {
+    "args": [
+      "message",
+      "queuedMessage",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "steer_opencode_turn": {
+    "args": [
+      "message",
+      "queuedMessage",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "steer_pi_turn": {
+    "args": [
+      "message",
+      "queuedMessage",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "stop_http_server": {
+    "args": []
+  },
+  "stop_opencode_server": {
+    "args": []
+  },
+  "stop_ssh_tunnel": {
+    "local": true,
+    "args": [
+      "profileId"
+    ]
+  },
+  "stop_terminal": {
+    "args": [
+      "terminalId"
+    ]
+  },
+  "store_ssh_profile_secret": {
+    "local": true,
+    "args": [
+      "profileId",
+      "token"
+    ]
+  },
+  "terminal_resize": {
+    "args": [
+      "cols",
+      "rows",
+      "terminalId"
+    ]
+  },
+  "terminal_write": {
+    "args": [
+      "data",
+      "terminalId"
+    ]
+  },
+  "test_sentry_auth_token": {
+    "args": [
+      "authToken"
+    ]
+  },
+  "test_ssh_connection": {
+    "local": true,
+    "args": [
+      "host",
+      "sshPort",
+      "user"
+    ]
+  },
+  "test_ssh_tunnel_auth": {
+    "local": true,
+    "args": [
+      "host",
+      "hostKeyFingerprint",
+      "identityFile",
+      "sshPort",
+      "user"
+    ]
+  },
+  "track_native_cli_session": {
+    "args": [
+      "backend",
+      "sessionId",
+      "worktreePath"
+    ]
+  },
+  "trigger_coderabbit_pr_review": {
+    "args": [
+      "prNumber",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "trigger_immediate_git_poll": {
+    "args": null
+  },
+  "trigger_immediate_remote_poll": {
+    "args": null
+  },
+  "trust_ssh_host_key": {
+    "local": true,
+    "args": [
+      "canonicalHost",
+      "fingerprint",
+      "host",
+      "keyType",
+      "port",
+      "publicKey"
+    ]
+  },
+  "uninstall_antigravity_cli": {
+    "args": null
+  },
+  "uninstall_claude_cli": {
+    "args": []
+  },
+  "uninstall_coderabbit_cli": {
+    "args": null
+  },
+  "uninstall_codex_cli": {
+    "args": []
+  },
+  "uninstall_commandcode_cli": {
+    "args": null
+  },
+  "uninstall_devin_cli": {
+    "args": null
+  },
+  "uninstall_gh_cli": {
+    "args": []
+  },
+  "uninstall_glab_cli": {
+    "args": []
+  },
+  "uninstall_grok_cli": {
+    "args": null
+  },
+  "uninstall_kimi_cli": {
+    "args": null
+  },
+  "uninstall_muse_cli": {
+    "args": null
+  },
+  "uninstall_opencode_cli": {
+    "args": []
+  },
+  "uninstall_opinionated_plugin": {
+    "args": null
+  },
+  "uninstall_pi_cli": {
+    "args": null
+  },
+  "update_antigravity_cli": {
+    "args": null
+  },
+  "update_coderabbit_cli": {
+    "args": null
+  },
+  "update_commandcode_cli": {
+    "args": null
+  },
+  "update_devin_cli": {
+    "args": null
+  },
+  "update_grok_cli": {
+    "args": null
+  },
+  "update_kimi_cli": {
+    "args": null
+  },
+  "update_muse_cli": {
+    "args": null
+  },
+  "update_pasted_text": {
+    "args": [
+      "content",
+      "path"
+    ]
+  },
+  "update_project_plane_settings": {
+    "args": [
+      "projectId",
+      "settings"
+    ]
+  },
+  "update_project_settings": {
+    "args": [
+      "autoFixSettings",
+      "customSystemPrompt",
+      "defaultBackend",
+      "defaultBranch",
+      "defaultProvider",
+      "enabledMcpServers",
+      "knownMcpServers",
+      "linearApiKey",
+      "linearTeamId",
+      "linkedProjectIds",
+      "name",
+      "projectId",
+      "sentryAuthToken",
+      "sentryOrganizationSlug",
+      "sentryProjectSlug",
+      "sentryProjects",
+      "worktreesDir"
+    ]
+  },
+  "update_queued_message": {
+    "args": [
+      "edit",
+      "message",
+      "messageId",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "update_server_preferences": {
+    "args": null
+  },
+  "update_session_state": {
+    "args": [
+      "answeredQuestions",
+      "clearLabel",
+      "deniedMessageContext",
+      "enabledMcpServers",
+      "fixedFindings",
+      "hiddenTableChecklists",
+      "isReviewing",
+      "pendingCodexCommandApprovalRequests",
+      "pendingCodexDynamicToolCallRequests",
+      "pendingCodexMcpElicitationRequests",
+      "pendingCodexPermissionRequests",
+      "pendingCodexUserInputRequests",
+      "pendingOpencodePermissionRequests",
+      "pendingPermissionDenials",
+      "pendingPlanMessageId",
+      "pinnedTables",
+      "planFilePath",
+      "reviewResults",
+      "selectedExecutionMode",
+      "selectedPermissionMode",
+      "sessionId",
+      "submittedAnswers",
+      "tableCheckedRows",
+      "waitingForInput",
+      "waitingForInputType",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
+  "update_worktree_cached_status": {
+    "args": [
+      "aheadCount",
+      "baseBranch",
+      "baseBranchAheadCount",
+      "baseBranchBehindCount",
+      "behindCount",
+      "branch",
+      "branchDiffAdded",
+      "branchDiffRemoved",
+      "checkStatus",
+      "prStatus",
+      "uncommittedAdded",
+      "uncommittedRemoved",
+      "unpushedCount",
+      "worktreeAheadCount",
+      "worktreeId"
+    ]
+  },
+  "update_worktree_label": {
+    "args": [
+      "label",
+      "worktreeId"
+    ]
+  },
+  "update_worktree_labels": {
+    "args": [
+      "labels",
+      "worktreeId"
+    ]
+  },
+  "updater_check": {
+    "local": true,
+    "args": []
+  },
+  "updater_install": {
+    "local": true,
+    "args": []
+  },
+  "upsert_pi_provider": {
+    "args": null
+  },
+  "validate_http_bind_host": {
+    "args": [
+      "host"
+    ]
+  },
+  "window_destroy": {
+    "local": true,
+    "args": []
+  },
+  "window_set_close_guard": {
+    "local": true,
+    "args": [
+      "enabled"
+    ]
+  },
+  "window_set_zoom": {
+    "local": true,
+    "args": [
+      "factor"
+    ]
+  },
+  "write_clipboard_text": {
+    "local": true,
+    "args": [
+      "text"
+    ]
+  },
+  "write_file_content": {
+    "args": [
+      "content",
+      "path"
+    ]
+  }
+}

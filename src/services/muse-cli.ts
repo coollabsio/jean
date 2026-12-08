@@ -14,8 +14,6 @@ import type {
   MusePathDetection,
 } from '@/types/muse-cli'
 
-const isTauri = hasBackendTransport
-
 export const museCliQueryKeys = {
   all: ['muse-cli'] as const,
   status: () => [...museCliQueryKeys.all, 'status'] as const,
@@ -64,7 +62,7 @@ export function useMusePathDetection(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...museCliQueryKeys.pathDetection(), serverId ?? 'local'],
     queryFn: async (): Promise<MusePathDetection> => {
-      if (!isTauri()) return NOT_FOUND
+      if (!hasBackendTransport()) return NOT_FOUND
       try {
         return await invokeForOptionalServer<MusePathDetection>(
           serverId,
@@ -90,7 +88,8 @@ export function useMuseCliStatus(options?: {
   return useQuery({
     queryKey: [...museCliQueryKeys.status(), serverId ?? 'local'],
     queryFn: async (): Promise<MuseCliStatus> => {
-      if (!isTauri()) return { installed: false, version: null, path: null }
+      if (!hasBackendTransport())
+        return { installed: false, version: null, path: null }
       try {
         return await invokeForOptionalServer<MuseCliStatus>(
           serverId,
@@ -113,10 +112,10 @@ export function useMuseCliAuth(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...museCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<MuseAuthStatus> => {
-      if (!isTauri()) {
+      if (!hasBackendTransport()) {
         return {
           authenticated: false,
-          error: 'Not in Tauri context',
+          error: 'No backend connection',
           timedOut: false,
         }
       }
@@ -149,7 +148,7 @@ export function useAvailableMuseModels(options?: {
   return useQuery({
     queryKey: [...museCliQueryKeys.models(), serverId ?? 'local'],
     queryFn: async (): Promise<MuseModelInfo[]> => {
-      if (!isTauri()) return MUSE_FALLBACK_MODELS
+      if (!hasBackendTransport()) return MUSE_FALLBACK_MODELS
       try {
         const models = await invokeForOptionalServer<MuseModelInfo[]>(
           serverId,

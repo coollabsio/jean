@@ -1,50 +1,40 @@
-import { test, expect, activateWorktree } from '../fixtures/tauri-mock'
+import {
+  test,
+  expect,
+  activateWorktree,
+  newChatSession,
+} from '../fixtures/backend-mock'
 
 test.describe('Model Selection', () => {
+  test.beforeEach(async ({ mockPage }) => {
+    await activateWorktree(mockPage, 'fuzzy-tiger')
+    await newChatSession(mockPage)
+  })
+
   test('model selector shows current model in chat toolbar', async ({
     mockPage,
   }) => {
-    await expect(mockPage.getByText('Test Project')).toBeVisible({
-      timeout: 5000,
-    })
-
-    // Navigate to a worktree chat view
-    await activateWorktree(mockPage, 'fuzzy-tiger')
-
-    // The default model is "sonnet" — toolbar should show "Sonnet" in a combobox
-    const modelCombobox = mockPage.locator('button[role="combobox"]', {
-      hasText: 'Sonnet',
-    })
-    await expect(modelCombobox).toBeVisible({ timeout: 3000 })
+    // The preferences select the "sonnet" alias.
+    await expect(
+      mockPage.getByRole('button', { name: 'Choose backend and model' })
+    ).toContainText('Sonnet')
   })
 
   test('changing model updates the selector value', async ({ mockPage }) => {
-    await expect(mockPage.getByText('Test Project')).toBeVisible({
-      timeout: 5000,
+    const picker = mockPage.getByRole('button', {
+      name: 'Choose backend and model',
     })
+    await picker.click()
 
-    await activateWorktree(mockPage, 'fuzzy-tiger')
+    const opus = mockPage
+      .getByRole('listbox', { name: 'Suggestions' })
+      .getByRole('option', { name: /^Opus/ })
+      .first()
+    const opusName = (await opus.innerText()).split('\n')[0]!
+    await opus.click()
+    await mockPage.keyboard.press('Escape')
 
-    // Create a session first (model change requires an active session)
-    await mockPage.locator('button[aria-label="New session"]').click()
-    await mockPage.waitForTimeout(500)
-
-    // Click the model selector combobox
-    const modelCombobox = mockPage.locator('button[role="combobox"]', {
-      hasText: 'Sonnet',
-    })
-    await expect(modelCombobox).toBeVisible({ timeout: 3000 })
-    await modelCombobox.click()
-    await mockPage.waitForTimeout(200)
-
-    // Select "Opus 4.6"
-    await mockPage.getByRole('option', { name: 'Opus 4.6' }).click()
-    await mockPage.waitForTimeout(500)
-
-    // Verify the selector now shows Opus 4.6
-    const updatedCombobox = mockPage.locator('button[role="combobox"]', {
-      hasText: 'Opus 4.6',
-    })
-    await expect(updatedCombobox).toBeVisible({ timeout: 3000 })
+    await expect(picker).toContainText(opusName)
+    await expect(picker).not.toContainText('Sonnet')
   })
 })

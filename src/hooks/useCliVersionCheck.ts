@@ -633,9 +633,9 @@ async function runBackgroundUpdate(
         return
       }
     } else {
-      const tauriCmd = JEAN_INSTALL_COMMANDS[update.type]
+      const installCommand = JEAN_INSTALL_COMMANDS[update.type]
       try {
-        await invoke(tauriCmd, { version: update.latestVersion })
+        await invoke(installCommand, { version: update.latestVersion })
       } catch (err) {
         const msg = String(err)
         logger.warn('Background jean-managed update failed', {

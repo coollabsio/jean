@@ -1,0 +1,15 @@
+[mcp_servers.a]
+c = 1
+
+# about agent-browser
+[mcp_servers.agent-browser]
+command = "old"
+
+[mcp_servers.agent-browser.env]
+AGENT_BROWSER_RESTORE = "jean"
+
+[mcp_servers.z]
+c = 2
+
+[other]
+x = 1

@@ -12,11 +12,11 @@
     <meta name="theme-color" content="#101010" />
     <script>
       ;(() => {
-        let savedTheme = 'system'
+        let savedTheme = 'dark'
         try {
-          savedTheme = localStorage.getItem('ui-theme') || 'system'
+          savedTheme = localStorage.getItem('ui-theme') || 'dark'
         } catch {
-          // Fall back to the OS theme when storage is unavailable.
+          // Fall back to dark when storage is unavailable.
         }
         const resolvedTheme =
           savedTheme === 'system'

@@ -49,7 +49,8 @@ function nativeArgsForExecutionMode(
   if (executionMode === 'yolo') return NATIVE_CLI_YOLO_ARGS[backend] ?? []
   if (executionMode === 'plan') {
     // https://code.claude.com/docs/en/permission-modes
-    return backend === 'claude' ? ['--permission-mode', 'plan'] : null
+    if (backend === 'claude') return ['--permission-mode', 'plan']
+    return backend === 'antigravity' ? ['--mode', 'plan'] : null
   }
   return []
 }

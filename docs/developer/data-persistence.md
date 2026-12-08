@@ -38,129 +38,81 @@ const recoveryData = await invoke('load_emergency_data', {
 })
 ```
 
+`invoke` comes from `@/lib/transport`. The frontend helpers for emergency data are in `src/lib/recovery.ts`.
+
 ## Architecture
 
-### File System Organization
+### Data directory
 
-Data is stored in the app's data directory:
+All data is in one directory, resolved by `core.RuntimeFromEnvironment` (`internal/core/runtime.go`):
+
+- `JEAN_DATA_DIR`, when set.
+- Otherwise `<user data dir>/com.jean.desktop`:
+  - macOS: `~/Library/Application Support/com.jean.desktop`
+  - Windows: `%APPDATA%\com.jean.desktop`
+  - Linux: `$XDG_DATA_HOME/com.jean.desktop`, or `~/.local/share/com.jean.desktop`
+
+Commands get the path as `rt.DataDir`. Do not compute it again in a package.
 
 ```
-~/Library/Application Support/com.myapp.app/  (macOS)
-├── preferences.json                          # App preferences
-└── recovery/                                 # Emergency data
-    ├── unsaved-work.json
-    ├── crash-report-2024-01-15.json
-    └── ...
+<data dir>/
+├── preferences.json          # App preferences (internal/preferences)
+├── ui-state.json             # Shared UI state: pins, canvas labels
+├── ui-clients/<client>.json  # Navigation state per client
+├── projects.json             # Project registry (internal/projects), with .bak rotation
+└── recovery/                 # Emergency data (internal/appcmds/recovery.go)
 ```
 
-### Rust Backend Implementation
+The Go backend does all file operations. The frontend never writes files directly.
 
-All file operations are handled by Rust for security and reliability:
+## Atomic Writes
 
-```rust
-// src-tauri/src/lib.rs
-fn get_preferences_path(app: &AppHandle) -> Result<PathBuf, String> {
-    let app_data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("Failed to get app data directory: {e}"))?;
+Use `platform.WriteFileAtomically(path, data)` (`internal/platform/fs.go`) for every file that Jean persists. It:
 
-    // Ensure the directory exists
-    std::fs::create_dir_all(&app_data_dir)
-        .map_err(|e| format!("Failed to create app data directory: {e}"))?;
+- Writes to a unique sibling temp file (`<name>.tmp-<random>`).
+- Keeps the mode of an existing file.
+- Calls `Sync` on the temp file, renames it over the destination, and syncs the parent directory.
+- On Windows, uses `ReplaceFileW`, because a plain rename cannot replace an existing file there.
 
-    Ok(app_data_dir.join("preferences.json"))
-}
-```
+A rename replaces a symlink itself, so `WriteFileAtomically` first resolves a symlinked destination (`platform.ResolveWriteTarget`) and replaces the link target. Dangling links and cycles return an error and leave the link unchanged. For user config files that need a backup (MCP installers), use `platform.WriteFileAtomicallyWithBackup`. It puts a timestamped `.bak` copy next to the resolved target.
+
+Do not use `os.WriteFile` for persisted data. A crash during the write leaves a partial file.
+
+### Durable Writes and Recovery for Critical Data
+
+For user data where a lost file makes the application look empty, use the stronger pattern of the project registry (`projects.json`, `SaveProjectsData` and `LoadProjectsData` in `internal/projects/storage.go`):
+
+- Write to a unique sibling temporary file, sync it, and replace the destination atomically. Sync the parent directory.
+- Keep three rotating backups (`projects.json.bak`, `.bak.1`, and `.bak.2`).
+- If the primary JSON is invalid, validate the backups and leftover temporary files, keep the corrupt primary, and restore the first valid candidate.
+- If recovery is impossible, return an error. Never change a failed read into an empty collection in the UI or an API response.
+
+Use this pattern for other critical persisted data. Do not silently fall back to defaults after a parse failure.
 
 ## Preferences System
 
 ### Data Structure
 
-Define preferences as a Rust struct:
+`AppPreferences` is in `internal/preferences/types_gen.go`. The file name is historical: the file is maintained by hand. Persisted structs use snake_case `json` tags, because the files on disk and the TypeScript types (`src/types/preferences.ts`) use snake_case:
 
-```rust
-// src-tauri/src/lib.rs
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AppPreferences {
-    pub theme: String,
-    // Add new persistent preferences here:
-    // pub auto_save: bool,
-    // pub language: String,
-}
-
-impl Default for AppPreferences {
-    fn default() -> Self {
-        Self {
-            theme: "system".to_string(),
-            // Add defaults for new preferences here
-        }
-    }
+```go
+type AppPreferences struct {
+	Theme         string `json:"theme"`
+	SelectedModel string `json:"selected_model"`
+	// ...
 }
 ```
 
-### Atomic Write Pattern
+To add a preference:
 
-All file writes use atomic operations to prevent corruption:
-
-```rust
-#[tauri::command]
-async fn save_preferences(app: AppHandle, preferences: AppPreferences) -> Result<(), String> {
-    let prefs_path = get_preferences_path(&app)?;
-
-    let json_content = serde_json::to_string_pretty(&preferences)
-        .map_err(|e| format!("Failed to serialize preferences: {e}"))?;
-
-    crate::platform::write_file_atomically(&prefs_path, json_content.as_bytes())?;
-
-    Ok(())
-}
-```
-
-`write_file_atomically` creates a unique sibling temp file, flushes it, and replaces the destination. It uses the native Windows replacement APIs because `std::fs::rename` cannot overwrite an existing file on Windows; using `std::fs::rename` directly causes every save after the first one to fail.
-
-A rename replaces a symlink itself, so `write_file_atomically` first resolves a symlinked destination (`resolve_write_target`) and replaces the link target instead. Dangling links and cycles return an error and leave the link unchanged. For user config files that need a backup (MCP installers), use `write_file_atomically_with_backup`; it puts the `.bak` copy next to the resolved target.
-
-### Durable Writes and Recovery for Critical Data
-
-For user data where losing the file can make the application appear empty, an atomic
-rename alone is not sufficient: the temporary file must be flushed before it becomes
-the live file. The project registry (`projects.json`) uses the stronger pattern in
-`jean-core/src/projects/storage.rs`:
-
-- Write to a unique sibling temporary file with `create_new`.
-- Call `sync_all` before atomically replacing the destination; also sync the parent
-  directory on Unix and use write-through replacement on Windows.
-- Keep three rotating backups (`projects.json.bak`, `.bak.1`, and `.bak.2`).
-- If the primary JSON is invalid, validate backups and leftover temporary files,
-  preserve the corrupt primary, and restore the first valid candidate.
-- If recovery is impossible, return an error. Never convert a failed read into an
-  empty collection in the UI or an API response.
-
-Use this pattern for other critical persisted data instead of silently falling back
-to defaults after a parse failure.
+1. Add the field to `AppPreferences` in `internal/preferences/types_gen.go`.
+2. Give it a default in `defaultAppPreferences()` in the same file. `AppPreferences.UnmarshalJSON` uses the defaults for keys that are missing, so old `preferences.json` files still load.
+3. Add the field to `src/types/preferences.ts` with the same snake_case name.
+4. Run `go test ./internal/preferences/...`.
 
 ### Loading with Defaults
 
-```rust
-#[tauri::command]
-async fn load_preferences(app: AppHandle) -> Result<AppPreferences, String> {
-    let prefs_path = get_preferences_path(&app)?;
-
-    if !prefs_path.exists() {
-        log::info!("Preferences file not found, using defaults");
-        return Ok(AppPreferences::default());
-    }
-
-    let contents = std::fs::read_to_string(&prefs_path)
-        .map_err(|e| format!("Failed to read preferences file: {e}"))?;
-
-    let preferences: AppPreferences = serde_json::from_str(&contents)
-        .map_err(|e| format!("Failed to parse preferences: {e}"))?;
-
-    Ok(preferences)
-}
-```
+`preferences.Load(rt)` (`internal/preferences/preferences.go`) returns `preferences.Default()` when `preferences.json` does not exist. A file that cannot be parsed is an error, not a silent reset.
 
 ### React Integration
 
@@ -169,7 +121,7 @@ Use TanStack Query for preferences management:
 ```typescript
 // src/services/preferences.ts
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from '@/lib/transport'
 
 export interface AppPreferences {
   theme: string
@@ -196,40 +148,25 @@ export function useUpdatePreferences() {
 }
 ```
 
+The `save_preferences` command also calls `rt.EmitCacheInvalidation("preferences")`, so other clients (web access, other windows) refetch.
+
 ## Emergency Data Recovery
 
 ### Use Cases
 
-- Save unsaved work before app crashes
+- Save unsaved work before the app crashes
 - Store temporary data during long operations
-- Backup user data before risky operations
+- Back up user data before risky operations
 
 ### Implementation
 
-```rust
-// src-tauri/src/lib.rs
-#[tauri::command]
-async fn save_emergency_data(
-    app: AppHandle,
-    filename: String,
-    data: Value
-) -> Result<(), String> {
-    // Validate filename (basic safety check)
-    if filename.contains("..") || filename.contains("/") || filename.contains("\\") {
-        return Err("Invalid filename".to_string());
-    }
+`internal/appcmds/recovery.go` implements the three commands:
 
-    let recovery_dir = get_recovery_dir(&app)?;
-    let file_path = recovery_dir.join(format!("{filename}.json"));
-
-    let json_content = serde_json::to_string_pretty(&data)
-        .map_err(|e| format!("Failed to serialize emergency data: {e}"))?;
-
-    crate::platform::write_file_atomically(&file_path, json_content.as_bytes())?;
-
-    Ok(())
-}
-```
+| Command                      | What it does                                                                                                |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `save_emergency_data`        | Validates `filename`, then writes `<data dir>/recovery/<filename>.json` with `platform.WriteFileAtomically` |
+| `load_emergency_data`        | Reads `<data dir>/recovery/<filename>.json`                                                                 |
+| `cleanup_old_recovery_files` | Removes `.json` files in `recovery/` that are older than 7 days. Returns the number removed                 |
 
 ### React Usage
 
@@ -265,57 +202,6 @@ const checkForRecoveryData = async () => {
 
 ## Cleanup Strategies
 
-### Automatic Cleanup
-
-Clean up old recovery files to prevent disk bloat:
-
-```rust
-#[tauri::command]
-async fn cleanup_old_recovery_files(app: AppHandle) -> Result<u32, String> {
-    let recovery_dir = get_recovery_dir(&app)?;
-    let mut removed_count = 0;
-
-    // Calculate cutoff time (7 days ago)
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|e| format!("Failed to get current time: {e}"))?
-        .as_secs();
-    let seven_days_ago = now - (7 * 24 * 60 * 60);
-
-    let entries = std::fs::read_dir(&recovery_dir)
-        .map_err(|e| format!("Failed to read recovery directory: {e}"))?;
-
-    for entry in entries {
-        let entry = entry.map_err(|e| format!("Failed to read directory entry: {e}"))?;
-        let path = entry.path();
-
-        // Only process JSON files
-        if path.extension().is_none_or(|ext| ext != "json") {
-            continue;
-        }
-
-        let metadata = std::fs::metadata(&path)
-            .map_err(|e| format!("Failed to get file metadata: {e}"))?;
-
-        let modified = metadata.modified()
-            .map_err(|e| format!("Failed to get file modification time: {e}"))?;
-
-        let modified_secs = modified.duration_since(UNIX_EPOCH)
-            .map_err(|e| format!("Failed to convert modification time: {e}"))?
-            .as_secs();
-
-        // Remove if older than 7 days
-        if modified_secs < seven_days_ago {
-            std::fs::remove_file(&path)
-                .map_err(|e| format!("Failed to remove old recovery file: {e}"))?;
-            removed_count += 1;
-        }
-    }
-
-    Ok(removed_count)
-}
-```
-
 ### Scheduled Cleanup
 
 ```typescript
@@ -338,109 +224,72 @@ useEffect(() => {
 }, [])
 ```
 
+Cleanup that does not need the UI goes in a Go start hook instead: `core.OnStart(fn)` in the package `init()`. Both binaries run the start hooks. Never start goroutines from `init()` itself.
+
 ## Security Considerations
 
 ### Filename Validation
 
-Always validate filenames to prevent path traversal attacks:
+Validate every file name that comes from a client, to prevent path traversal. `validateFilename` in `internal/appcmds/recovery.go` is the pattern:
 
-```rust
-// Comprehensive filename validation using regex
-fn validate_filename(filename: &str) -> Result<(), String> {
-    // Regex pattern: only alphanumeric, dash, underscore, dot
-    let filename_pattern = Regex::new(r"^[a-zA-Z0-9_-]+(\.[a-zA-Z0-9]+)?$")
-        .map_err(|e| format!("Regex compilation error: {e}"))?;
+```go
+var filenamePattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+(\.[a-zA-Z0-9]+)?$`)
 
-    if filename.is_empty() {
-        return Err("Filename cannot be empty".to_string());
-    }
-
-    if filename.len() > 100 {
-        return Err("Filename too long (max 100 characters)".to_string());
-    }
-
-    if !filename_pattern.is_match(filename) {
-        return Err(
-            "Invalid filename: only alphanumeric characters, dashes, underscores, and dots allowed"
-                .to_string(),
-        );
-    }
-
-    Ok(())
-}
-
-// Theme validation
-fn validate_theme(theme: &str) -> Result<(), String> {
-    match theme {
-        "light" | "dark" | "system" => Ok(()),
-        _ => Err("Invalid theme: must be 'light', 'dark', or 'system'".to_string()),
-    }
-}
-
-// Generic string input validation
-fn validate_string_input(input: &str, max_len: usize, field_name: &str) -> Result<(), String> {
-    if input.len() > max_len {
-        return Err(format!("{field_name} too long (max {max_len} characters)"));
-    }
-    Ok(())
+func validateFilename(filename string) error {
+	switch {
+	case filename == "":
+		return errors.New("Filename cannot be empty")
+	case len(filename) > 100:
+		return errors.New("Filename too long (max 100 characters)")
+	case !filenamePattern.MatchString(filename):
+		return errors.New("Invalid filename: only alphanumeric characters, dashes, underscores, and dots allowed")
+	}
+	return nil
 }
 ```
 
-### Directory Permissions
+### Directory Creation
 
-Ensure proper directory creation and permissions:
+Create a directory before the first write, and return the error:
 
-```rust
-fn get_recovery_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let app_data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("Failed to get app data directory: {e}"))?;
-
-    let recovery_dir = app_data_dir.join("recovery");
-
-    // Ensure the recovery directory exists
-    std::fs::create_dir_all(&recovery_dir)
-        .map_err(|e| format!("Failed to create recovery directory: {e}"))?;
-
-    Ok(recovery_dir)
+```go
+dir := filepath.Join(rt.DataDir, "recovery")
+if err := os.MkdirAll(dir, 0o755); err != nil {
+	return "", fmt.Errorf("Failed to create recovery directory: %v", err)
 }
 ```
 
 ## Adding New Data Types
 
-### Step 1: Define Rust Struct
+### Step 1: Define the Go struct
 
-```rust
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct MyDataType {
-    pub field1: String,
-    pub field2: i32,
-}
+Use snake_case `json` tags, because this is persisted data:
 
-impl Default for MyDataType {
-    fn default() -> Self {
-        Self {
-            field1: "default".to_string(),
-            field2: 0,
-        }
-    }
+```go
+type MyDataType struct {
+	Field1 string `json:"field1"`
+	Field2 int    `json:"field2"`
 }
 ```
 
-### Step 2: Add Tauri Commands
+### Step 2: Register commands
 
-```rust
-#[tauri::command]
-async fn load_my_data(app: AppHandle) -> Result<MyDataType, String> {
-    // Implementation similar to load_preferences
-}
-
-#[tauri::command]
-async fn save_my_data(app: AppHandle, data: MyDataType) -> Result<(), String> {
-    // Implementation similar to save_preferences
+```go
+func init() {
+	core.Command("load_my_data", func(_ context.Context, rt *core.Runtime, _ struct{}) (MyDataType, error) {
+		// Read <rt.DataDir>/my-data.json. Return defaults when the file does not exist.
+	})
+	core.CommandRequired("save_my_data", []string{"data"}, func(_ context.Context, rt *core.Runtime, a struct {
+		Data MyDataType `json:"data"`
+	}) (any, error) {
+		// Encode a.Data and write it with platform.WriteFileAtomically.
+		rt.EmitCacheInvalidation("my-data")
+		return nil, nil
+	})
 }
 ```
+
+For a new package, add a blank import to `internal/modules/modules.go`. See [command-system.md](./command-system.md).
 
 ### Step 3: Create React Hooks
 
@@ -465,17 +314,6 @@ export function useUpdateMyData() {
 }
 ```
 
-### Step 4: Register Commands
-
-```rust
-// src-tauri/src/lib.rs
-.invoke_handler(tauri::generate_handler![
-    // ... existing commands
-    load_my_data,
-    save_my_data,
-])
-```
-
 ## UI State Persistence
 
 The app persists UI state (sidebar sizes, active worktree, expanded folders) across restarts using the `useUIStatePersistence` hook.
@@ -498,7 +336,7 @@ The app persists UI state (sidebar sizes, active worktree, expanded folders) acr
                             │ invoke('save_ui_state', { clientId })
                             ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│                 Tauri Backend (Rust)                             │
+│                 Go backend (internal/preferences)                │
 │  ui-clients/<client-id>.json  navigation for this client        │
 │  ui-state.json                shared pins and canvas labels     │
 └─────────────────────────────────────────────────────────────────┘
@@ -566,13 +404,10 @@ function migrateKeybindings(
 
 ## Best Practices
 
-1. **Use durable atomic writes**: Flush the temp file before replacing the destination, and sync the parent directory where supported
+1. **Use durable atomic writes**: `platform.WriteFileAtomically` for all persisted files
 2. **Validate inputs**: Check filenames and data before writing
-3. **Handle defaults**: Provide sensible defaults when files don't exist
-4. **Log operations**: Log all file operations for debugging
-5. **Use TanStack Query**: Let TanStack Query handle caching and state management
-6. **Regular cleanup**: Implement cleanup for temporary/recovery data
-7. **Error handling**: Provide meaningful error messages
-8. **Security first**: Validate all user inputs and file paths
-
-The data persistence system provides a robust, secure foundation for saving application state and user data while maintaining performance and reliability.
+3. **Handle defaults**: Provide defaults when files don't exist, but return an error when a file cannot be parsed
+4. **Use TanStack Query**: Let TanStack Query handle caching and state management
+5. **Invalidate caches**: Call `rt.EmitCacheInvalidation` after a mutation, so other clients refetch
+6. **Regular cleanup**: Remove old temporary and recovery data
+7. **Error handling**: Return clear error messages

@@ -1,0 +1,6 @@
+[mcp_servers]
+agent-browser = { command = "x", env = { AGENT_BROWSER_RESTORE = "jean" } }
+other = 1
+
+[next]
+q = 1

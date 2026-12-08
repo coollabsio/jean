@@ -1,5 +1,5 @@
-import { openUrl } from '@tauri-apps/plugin-opener'
 import { isNativeApp } from './environment'
+import { nativeInvoke } from './native-bridge'
 
 export type PlatformName = 'mac' | 'windows' | 'linux'
 
@@ -39,7 +39,7 @@ export function isServerWindows(): boolean {
  * On mobile/web, calling window.open() after an async operation (e.g. WebSocket invoke)
  * gets blocked by popup blockers. Call this BEFORE the async work, then pass the
  * returned window to openExternal().
- * Returns null on native Tauri (uses system opener instead).
+ * Returns null in the native app (it uses the system opener instead).
  */
 export function preOpenWindow(): Window | null {
   return isNativeApp() ? null : window.open('', '_blank')
@@ -50,9 +50,8 @@ export async function openExternal(
   preOpenedWindow?: Window | null
 ): Promise<void> {
   if (isNativeApp()) {
-    // Do not pass `inAppBrowser`: Tauri opener defaults to the OS/browser app on
-    // mobile, while `inAppBrowser` is the embedded-browser behavior we avoid.
-    await openUrl(url)
+    // The Go side opens http(s) and mailto links in the OS default app.
+    await nativeInvoke('opener_open_url', { url })
     return
   }
 

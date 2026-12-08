@@ -1,19 +1,22 @@
 # Server architecture
 
-Jean's browser/headless backend is split into a Tauri-free shared core and thin
-runtime adapters:
+Jean's browser/headless backend and the desktop app share one Go core. Only the
+entry points differ:
 
 ```text
-jean-core  -> runtime context, typed state, event bus, domains, dispatcher, Axum
-src-server -> Tokio process bootstrap and shutdown handling
-src-tauri  -> native desktop adapter and desktop-only OS integrations
+internal/core    -> runtime (paths, events), command registry, argument decoding
+internal/server  -> HTTP server, WebSocket protocol, auth, static files
+internal/app     -> startup shared by both binaries (module loading, CLI args, headless run)
+cmd/jean-server  -> headless binary (web access server only)
+cmd/jean         -> desktop binary (MyGo window); `jean --headless` runs the server
 ```
 
-`RuntimeContext` supplies application paths, typed managed state, and local
-events without depending on a window runtime. The WebSocket broadcaster mirrors
-those events to browser clients and retains the existing replay behavior. The
-shared dispatcher remains the protocol compatibility boundary for browser
-commands.
+`core.Runtime` supplies application paths and the event stream without
+depending on a window. `rt.Emit` sends each event to the desktop page and to
+every WebSocket client. The server keeps replay buffers for clients that
+reconnect (`internal/server/replay.go`). The command registry
+(`core.Dispatch`) is the protocol compatibility boundary for browser
+commands. See [architecture-guide.md](./architecture-guide.md).
 
 When browser Web Access returns from the background, it keeps the current view
 mounted but blocks input until a short WebSocket command gets a reply. A socket
@@ -22,7 +25,9 @@ If the check fails, the client closes the socket and uses the normal full-page
 reload to restore server state.
 
 Native window, embedded browser, clipboard, picker, notification, and menu
-operations stay desktop-only. Finder/editor/terminal open commands are gated:
+operations stay desktop-only (`core.CommandLocal`, in `internal/desktop/...`,
+which only `cmd/jean` imports). Finder/editor/terminal open commands are gated
+(`platform.EnsureNativeOpenAllowed` in `internal/platform/platform.go`):
 
 - allowed automatically under WSL (Windows host tools via `explorer.exe` / CLI)
 - allowed with `--allow-native-open` / `JEAN_ALLOW_NATIVE_OPEN=1`
@@ -77,11 +82,11 @@ selector and continues to use only its serving server.
 ## Required server gates
 
 ```bash
-cargo tree --manifest-path src-server/Cargo.toml -p jean-server
-env -u DISPLAY -u WAYLAND_DISPLAY jean-server --host 127.0.0.1 --port 3456
+go list -deps ./cmd/jean-server | grep -i mygo   # must print nothing
+env -u DISPLAY -u WAYLAND_DISPLAY go run ./cmd/jean-server --host 127.0.0.1 --port 3456
 curl http://127.0.0.1:3456/readyz
 ldd jean-server
 ```
 
-The dependency tree and dynamic-library list must not contain Tauri, wry,
-WebKitGTK, GTK, or AppIndicator.
+The dependency list must not contain MyGo, and the dynamic-library list must
+not contain WebKitGTK, GTK, or AppIndicator.

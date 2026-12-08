@@ -1,0 +1,376 @@
+{
+  "compaction": [
+    {
+      "in": "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.",
+      "is_summary": true
+    },
+    {
+      "in": "  \nThis session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation. more",
+      "is_summary": true
+    },
+    {
+      "in": "This session is being continued",
+      "is_summary": false
+    },
+    {
+      "in": "",
+      "is_summary": false
+    }
+  ],
+  "compaction_prefix": "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.",
+  "delegation": [
+    {
+      "in": "done",
+      "label": "done",
+      "needs_user": false
+    },
+    {
+      "in": "failed",
+      "label": "failed",
+      "needs_user": false
+    },
+    {
+      "in": "cancelled",
+      "label": "cancelled",
+      "needs_user": false
+    },
+    {
+      "in": "waiting_plan",
+      "label": "waiting_plan",
+      "needs_user": true
+    },
+    {
+      "in": "question",
+      "label": "question",
+      "needs_user": true
+    }
+  ],
+  "effort": [
+    {
+      "as_str": "off",
+      "claude_effort_flag": null,
+      "effort_value": null,
+      "in": "off",
+      "is_claude_ultracode": false,
+      "json": "off"
+    },
+    {
+      "as_str": "adaptive",
+      "claude_effort_flag": null,
+      "effort_value": null,
+      "in": "adaptive",
+      "is_claude_ultracode": false,
+      "json": "adaptive"
+    },
+    {
+      "as_str": "think",
+      "claude_effort_flag": null,
+      "effort_value": "think",
+      "in": "think",
+      "is_claude_ultracode": false,
+      "json": "think"
+    },
+    {
+      "as_str": "megathink",
+      "claude_effort_flag": null,
+      "effort_value": "megathink",
+      "in": "megathink",
+      "is_claude_ultracode": false,
+      "json": "megathink"
+    },
+    {
+      "as_str": "ultrathink",
+      "claude_effort_flag": null,
+      "effort_value": "ultrathink",
+      "in": "ultrathink",
+      "is_claude_ultracode": false,
+      "json": "ultrathink"
+    },
+    {
+      "as_str": "minimal",
+      "claude_effort_flag": "low",
+      "effort_value": "minimal",
+      "in": "minimal",
+      "is_claude_ultracode": false,
+      "json": "minimal"
+    },
+    {
+      "as_str": "low",
+      "claude_effort_flag": "low",
+      "effort_value": "low",
+      "in": "low",
+      "is_claude_ultracode": false,
+      "json": "low"
+    },
+    {
+      "as_str": "med",
+      "claude_effort_flag": "medium",
+      "effort_value": "med",
+      "in": "med",
+      "is_claude_ultracode": false,
+      "json": "med"
+    },
+    {
+      "as_str": "medium",
+      "claude_effort_flag": "medium",
+      "effort_value": "medium",
+      "in": "medium",
+      "is_claude_ultracode": false,
+      "json": "medium"
+    },
+    {
+      "as_str": "high",
+      "claude_effort_flag": "high",
+      "effort_value": "high",
+      "in": "high",
+      "is_claude_ultracode": false,
+      "json": "high"
+    },
+    {
+      "as_str": "xhigh",
+      "claude_effort_flag": "xhigh",
+      "effort_value": "xhigh",
+      "in": "xhigh",
+      "is_claude_ultracode": false,
+      "json": "xhigh"
+    },
+    {
+      "as_str": "max",
+      "claude_effort_flag": "max",
+      "effort_value": "max",
+      "in": "max",
+      "is_claude_ultracode": false,
+      "json": "max"
+    },
+    {
+      "as_str": "ultracode",
+      "claude_effort_flag": null,
+      "effort_value": "ultracode",
+      "in": "ultracode",
+      "is_claude_ultracode": true,
+      "json": "ultracode"
+    },
+    {
+      "as_str": "",
+      "claude_effort_flag": null,
+      "effort_value": "",
+      "in": "",
+      "is_claude_ultracode": false,
+      "json": ""
+    },
+    {
+      "as_str": "4000",
+      "claude_effort_flag": null,
+      "effort_value": "4000",
+      "in": "4000",
+      "is_claude_ultracode": false,
+      "json": "4000"
+    },
+    {
+      "as_str": " MED ",
+      "claude_effort_flag": "medium",
+      "effort_value": " MED ",
+      "in": " MED ",
+      "is_claude_ultracode": false,
+      "json": " MED "
+    },
+    {
+      "as_str": "Max",
+      "claude_effort_flag": "max",
+      "effort_value": "Max",
+      "in": "Max",
+      "is_claude_ultracode": false,
+      "json": "Max"
+    },
+    {
+      "as_str": "weird",
+      "claude_effort_flag": null,
+      "effort_value": "weird",
+      "in": "weird",
+      "is_claude_ultracode": false,
+      "json": "weird"
+    }
+  ],
+  "run_state_status": [
+    {
+      "in": "running",
+      "is_live": true
+    },
+    {
+      "in": "resumable",
+      "is_live": true
+    },
+    {
+      "in": "cancelled",
+      "is_live": false
+    },
+    {
+      "in": "error",
+      "is_live": false
+    },
+    {
+      "in": "idle",
+      "is_live": false
+    }
+  ],
+  "thinking": [
+    {
+      "in": "off",
+      "is_enabled": false,
+      "json": "off",
+      "omits_thinking_settings": false,
+      "thinking_tokens": null,
+      "thinking_value": "off"
+    },
+    {
+      "in": "adaptive",
+      "is_enabled": false,
+      "json": "adaptive",
+      "omits_thinking_settings": true,
+      "thinking_tokens": null,
+      "thinking_value": "adaptive"
+    },
+    {
+      "in": "think",
+      "is_enabled": true,
+      "json": "think",
+      "omits_thinking_settings": false,
+      "thinking_tokens": 4000,
+      "thinking_value": "think"
+    },
+    {
+      "in": "megathink",
+      "is_enabled": true,
+      "json": "megathink",
+      "omits_thinking_settings": false,
+      "thinking_tokens": 10000,
+      "thinking_value": "megathink"
+    },
+    {
+      "in": "ultrathink",
+      "is_enabled": true,
+      "json": "ultrathink",
+      "omits_thinking_settings": false,
+      "thinking_tokens": 31999,
+      "thinking_value": "ultrathink"
+    },
+    {
+      "in": "minimal",
+      "is_enabled": true,
+      "json": "minimal",
+      "omits_thinking_settings": false,
+      "thinking_tokens": null,
+      "thinking_value": "minimal"
+    },
+    {
+      "in": "low",
+      "is_enabled": true,
+      "json": "low",
+      "omits_thinking_settings": false,
+      "thinking_tokens": null,
+      "thinking_value": "low"
+    },
+    {
+      "in": "med",
+      "is_enabled": true,
+      "json": "med",
+      "omits_thinking_settings": false,
+      "thinking_tokens": null,
+      "thinking_value": "med"
+    },
+    {
+      "in": "medium",
+      "is_enabled": true,
+      "json": "medium",
+      "omits_thinking_settings": false,
+      "thinking_tokens": null,
+      "thinking_value": "medium"
+    },
+    {
+      "in": "high",
+      "is_enabled": true,
+      "json": "high",
+      "omits_thinking_settings": false,
+      "thinking_tokens": null,
+      "thinking_value": "high"
+    },
+    {
+      "in": "xhigh",
+      "is_enabled": true,
+      "json": "xhigh",
+      "omits_thinking_settings": false,
+      "thinking_tokens": null,
+      "thinking_value": "xhigh"
+    },
+    {
+      "in": "max",
+      "is_enabled": true,
+      "json": "max",
+      "omits_thinking_settings": false,
+      "thinking_tokens": null,
+      "thinking_value": "max"
+    },
+    {
+      "in": "ultracode",
+      "is_enabled": true,
+      "json": "ultracode",
+      "omits_thinking_settings": false,
+      "thinking_tokens": null,
+      "thinking_value": "ultracode"
+    },
+    {
+      "in": "",
+      "is_enabled": true,
+      "json": "",
+      "omits_thinking_settings": false,
+      "thinking_tokens": null,
+      "thinking_value": ""
+    },
+    {
+      "in": "4000",
+      "is_enabled": true,
+      "json": "4000",
+      "omits_thinking_settings": false,
+      "thinking_tokens": 4000,
+      "thinking_value": "4000"
+    },
+    {
+      "in": " MED ",
+      "is_enabled": true,
+      "json": " MED ",
+      "omits_thinking_settings": false,
+      "thinking_tokens": null,
+      "thinking_value": " MED "
+    },
+    {
+      "in": "Max",
+      "is_enabled": true,
+      "json": "Max",
+      "omits_thinking_settings": false,
+      "thinking_tokens": null,
+      "thinking_value": "Max"
+    },
+    {
+      "in": "weird",
+      "is_enabled": true,
+      "json": "weird",
+      "omits_thinking_settings": false,
+      "thinking_tokens": null,
+      "thinking_value": "weird"
+    }
+  ],
+  "user_turn_outcome": [
+    {
+      "in": "not_accepted",
+      "restore_draft": true
+    },
+    {
+      "in": "withdrawn",
+      "restore_draft": true
+    },
+    {
+      "in": "persisted",
+      "restore_draft": false
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "rpc_id": 3,
+  "item_id": "i",
+  "questions": [
+    {
+      "id": "q",
+      "question": "?"
+    }
+  ],
+  "thread_id": "t"
+}

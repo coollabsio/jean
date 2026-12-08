@@ -969,7 +969,7 @@ export function useCreateSession() {
       nativeSessionId?: string
     }): Promise<Session> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Creating session', { worktreeId, name })
@@ -1033,7 +1033,7 @@ export function useRenameSession() {
       newName: string
     }): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Renaming session', { sessionId, newName })
@@ -1181,7 +1181,7 @@ export function useUpdateSessionState() {
       pinnedTables?: PinnedTable[]
     }): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       await invoke('update_session_state', {
@@ -1247,7 +1247,7 @@ export function useCloseSession() {
       sessionId: string
     }): Promise<string | null> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Closing session', { sessionId })
@@ -1510,7 +1510,7 @@ export function useReorderSessions() {
       sessionIds: string[]
     }): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Reordering sessions', { sessionIds })
@@ -1596,7 +1596,7 @@ export function useSetActiveSession() {
       sessionId: string
     }): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Setting active session', { sessionId })
@@ -1923,7 +1923,7 @@ export function useSendMessage() {
       includeRecap?: boolean
     }): Promise<ChatMessage> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       // Snapshot the exact send args so a background auto-continue (after a
@@ -2157,10 +2157,10 @@ export function useSendMessage() {
     onError: async (error, variables, context) => {
       const { sessionId, worktreeId } = variables
       endOwnSend(sessionId)
-      // Check for cancellation - Tauri errors may not be Error instances
+      // Check for cancellation - invoke errors may not be Error instances
       // so we check both the stringified error and the message property
       const errorStr = String(error)
-      // Tauri invoke errors are strings, not Error instances — extract from both
+      // invoke errors are strings, not Error instances — extract from both
       const errorMessage =
         error instanceof Error
           ? error.message
@@ -2318,7 +2318,7 @@ export function useClearSessionHistory() {
       sessionId: string
     }): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Clearing session history', { sessionId })
@@ -2373,7 +2373,7 @@ export function useClearChatHistory() {
       worktreePath: string
     }): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Clearing chat history', { worktreeId })
@@ -2422,7 +2422,7 @@ export function useSetSessionModel() {
       model: string
     }): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Setting session model', { sessionId, model })
@@ -2492,7 +2492,7 @@ export function useSetSessionBackend() {
       backend: string
     }): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Setting session backend', { sessionId, backend })
@@ -2539,7 +2539,7 @@ export function useSetSessionProvider() {
       provider: string | null
     }): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Setting session provider', { sessionId, provider })
@@ -2592,7 +2592,7 @@ export function useSetSessionThinkingLevel() {
       thinkingLevel: ThinkingLevel
     }): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Setting session thinking level', {
@@ -2648,7 +2648,7 @@ export function useSetSessionEffortLevel() {
       effortLevel: EffortLevel
     }): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Setting session effort level', {
@@ -2703,7 +2703,7 @@ export function useSetWorktreeModel() {
       model: string
     }): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Setting worktree model', { worktreeId, model })
@@ -2750,7 +2750,7 @@ export function useSetWorktreeThinkingLevel() {
       thinkingLevel: ThinkingLevel
     }): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Setting worktree thinking level', {
@@ -2918,7 +2918,7 @@ export async function readPlanFile(
   sessionId: string
 ): Promise<string> {
   if (!isTauri()) {
-    throw new Error('Not in Tauri context')
+    throw new Error('No backend connection')
   }
 
   return invoke<string>('read_plan_file', { path, sessionId })

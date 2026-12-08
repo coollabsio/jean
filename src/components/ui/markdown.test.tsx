@@ -600,6 +600,13 @@ describe('Markdown', () => {
     expect(screen.getByText('5 / 5')).toBeTruthy()
     const last = await screen.findByAltText('e.png')
     expect(last.getAttribute('src')).toBe('https://x.dev/e.png')
+
+    // Arrow keys step while open, and reach the app again after close
+    const right = () => fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    expect(right()).toBe(false)
+    expect(screen.getByText('1 / 5')).toBeTruthy()
+    act(() => usePreviewStore.getState().closePreview())
+    expect(right()).toBe(true)
   })
 
   it('opens content images full screen but keeps small icons inline', async () => {

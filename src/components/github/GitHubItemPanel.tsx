@@ -5,7 +5,6 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  CircleDashed,
   CircleDot,
   Clock,
   ExternalLink,
@@ -363,7 +362,11 @@ const CHECK_ICON: Record<
   { icon: typeof Check; color: string; label: string }
 > = {
   failure: { icon: X, color: 'text-destructive', label: 'Failed' },
-  pending: { icon: CircleDashed, color: 'text-warning', label: 'Pending' },
+  pending: {
+    icon: Loader2,
+    color: 'animate-spin text-warning',
+    label: 'Pending',
+  },
   success: { icon: Check, color: 'text-success', label: 'Passed' },
   skipped: {
     icon: MinusCircle,
@@ -476,7 +479,7 @@ function PRContent({
               {failing ? (
                 <X className="size-3.5" />
               ) : pending ? (
-                <CircleDashed className="size-3.5" />
+                <Loader2 className="size-3.5 animate-spin" />
               ) : (
                 <Check className="size-3.5" />
               )}

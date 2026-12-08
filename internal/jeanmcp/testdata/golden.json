@@ -1,0 +1,182 @@
+[
+  {
+    "container": "mcpServers",
+    "input": "{}",
+    "key": "jean",
+    "name": "patch/empty-object",
+    "op": "patch",
+    "want": "{\n  \"mcpServers\": {\n    \"jean\": {\n      \"args\": [\n        \"--jean-mcp-stdio\"\n      ],\n      \"command\": \"/c\",\n      \"env\": {\n        \"A\": \"1\",\n        \"B\": \"<&>\"\n      },\n      \"type\": \"stdio\"\n    }\n  }\n}"
+  },
+  {
+    "container": "mcp",
+    "input": "{\n  // keep this\n  \"mcp\": {\n    \"existing\": { \"url\": \"x\" } // existing comment\n  }\n}",
+    "key": "jean-dev",
+    "name": "patch/comments",
+    "op": "patch",
+    "want": "{\n  // keep this\n  \"mcp\": {\n    \"existing\": { \"url\": \"x\" } // existing comment\n  ,\n    \"jean-dev\": {\n          \"args\": [\n            \"--jean-mcp-stdio\"\n          ],\n          \"command\": \"/c\",\n          \"env\": {\n            \"A\": \"1\",\n            \"B\": \"<&>\"\n          },\n          \"type\": \"stdio\"\n        }\n  }\n}"
+  },
+  {
+    "container": "mcp.servers",
+    "input": "{\n// Keep me\n\"mcp\": {\"legacy\": {\"type\":\"remote\"}}\n}",
+    "key": "orbit",
+    "name": "patch/nested-missing",
+    "op": "patch",
+    "want": "{\n// Keep me\n\"mcp\": {\"legacy\": {\"type\":\"remote\"},\n  \"servers\": {\n    \"orbit\": {\n      \"args\": [\n        \"--jean-mcp-stdio\"\n      ],\n      \"command\": \"/c\",\n      \"env\": {\n        \"A\": \"1\",\n        \"B\": \"<&>\"\n      },\n      \"type\": \"stdio\"\n    }\n  }\n}\n}"
+  },
+  {
+    "container": "mcpServers",
+    "input": "{\n\t\"mcpServers\": {\n\t\t\"jean\": {\"old\": 1},\n\t\t\"b\": 2\n\t}\n}\n",
+    "key": "jean",
+    "name": "patch/replace-tabs",
+    "op": "patch",
+    "want": "{\n\t\"mcpServers\": {\n\t\t\"jean\": {\n\t\t  \"args\": [\n\t\t    \"--jean-mcp-stdio\"\n\t\t  ],\n\t\t  \"command\": \"/c\",\n\t\t  \"env\": {\n\t\t    \"A\": \"1\",\n\t\t    \"B\": \"<&>\"\n\t\t  },\n\t\t  \"type\": \"stdio\"\n\t\t},\n\t\t\"b\": 2\n\t}\n}\n"
+  },
+  {
+    "container": "mcpServers",
+    "input": "{\"a\": 1,}",
+    "key": "jean",
+    "name": "patch/trailing-comma",
+    "op": "patch",
+    "want": "{\"a\": 1,\n  \"mcpServers\": {\n    \"jean\": {\n      \"args\": [\n        \"--jean-mcp-stdio\"\n      ],\n      \"command\": \"/c\",\n      \"env\": {\n        \"A\": \"1\",\n        \"B\": \"<&>\"\n      },\n      \"type\": \"stdio\"\n    }\n  }\n}"
+  },
+  {
+    "container": "mcp.servers",
+    "input": "{\"theme\":\"x\"}",
+    "key": "jean",
+    "name": "patch/missing-two",
+    "op": "patch",
+    "want": "{\"theme\":\"x\",\n  \"mcp\": {\n    \"servers\": {\n      \"jean\": {\n        \"args\": [\n          \"--jean-mcp-stdio\"\n        ],\n        \"command\": \"/c\",\n        \"env\": {\n          \"A\": \"1\",\n          \"B\": \"<&>\"\n        },\n        \"type\": \"stdio\"\n      }\n    }\n  }\n}"
+  },
+  {
+    "container": "mcpServers",
+    "input": "/* head */ {\n    \"x\": [1, 2], /* tail */\n    \"mcpServers\": {}\n}",
+    "key": "jean",
+    "name": "patch/block-comment",
+    "op": "patch",
+    "want": "/* head */ {\n    \"x\": [1, 2], /* tail */\n    \"mcpServers\": {\n      \"jean\": {\n              \"args\": [\n                \"--jean-mcp-stdio\"\n              ],\n              \"command\": \"/c\",\n              \"env\": {\n                \"A\": \"1\",\n                \"B\": \"<&>\"\n              },\n              \"type\": \"stdio\"\n            }\n    }\n}"
+  },
+  {
+    "container": "mcpServers",
+    "input": "{\"mcp\\u0053ervers\": {\"a\\\"b\": 1}}",
+    "key": "jean",
+    "name": "patch/escaped-key",
+    "op": "patch",
+    "want": "{\"mcp\\u0053ervers\": {\"a\\\"b\": 1,\n  \"jean\": {\n      \"args\": [\n        \"--jean-mcp-stdio\"\n      ],\n      \"command\": \"/c\",\n      \"env\": {\n        \"A\": \"1\",\n        \"B\": \"<&>\"\n      },\n      \"type\": \"stdio\"\n    }\n}}"
+  },
+  {
+    "container": "mcpServers",
+    "input": "{\n  // keep\n  \"mcpServers\": {\n    \"a\": {\"url\": \"x\"},\n    \"b\": {\"url\": \"y\"}\n  }\n}\n",
+    "key": "a",
+    "name": "remove/first",
+    "op": "remove",
+    "want": "{\n  // keep\n  \"mcpServers\": {\n    \"b\": {\"url\": \"y\"}\n  }\n}\n"
+  },
+  {
+    "container": "mcpServers",
+    "input": "{\"mcpServers\": {\"a\": 1 /* c */, \"b\": 2}}",
+    "key": "a",
+    "name": "remove/comment-after",
+    "op": "remove",
+    "want": "{\"mcpServers\": { \"b\": 2}}"
+  },
+  {
+    "container": "mcp.servers",
+    "input": "{\"mcp\": {\"servers\": {\"x\": {}, \"y\": {}}, \"x\": 1}}",
+    "key": "y",
+    "name": "remove/nested",
+    "op": "remove",
+    "want": "{\"mcp\": {\"servers\": {\"x\": {}}, \"x\": 1}}"
+  },
+  {
+    "clear": false,
+    "command": "/tmp/Jean Dev.app/Contents/MacOS/jean",
+    "input": "",
+    "name": "toml/empty",
+    "op": "toml-install",
+    "want": "[mcp_servers]\n\n[mcp_servers.jean]\ncommand = \"/tmp/Jean Dev.app/Contents/MacOS/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_TOKEN = \"tok\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
+  },
+  {
+    "clear": true,
+    "command": "/usr/bin/jean",
+    "input": "# keep me\ndisabled_mcp_servers = [\"jean\", \"other\"]\n\n[cli]\ninstaller = \"npm\"\n",
+    "name": "toml/grok-clear",
+    "op": "toml-install",
+    "want": "# keep me\ndisabled_mcp_servers = [ \"other\"]\n\n[cli]\ninstaller = \"npm\"\n\n[mcp_servers]\n\n[mcp_servers.jean]\ncommand = \"/usr/bin/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_TOKEN = \"tok\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
+  },
+  {
+    "clear": true,
+    "command": "/usr/bin/jean",
+    "input": "disabled_mcp_servers = [\n  \"other\", # why\n  \"jean\",\n]\nmodel = \"x\"\n",
+    "name": "toml/grok-clear-trailing",
+    "op": "toml-install",
+    "want": "disabled_mcp_servers = [\n  \"other\",\n]\nmodel = \"x\"\n\n[mcp_servers]\n\n[mcp_servers.jean]\ncommand = \"/usr/bin/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_TOKEN = \"tok\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
+  },
+  {
+    "clear": false,
+    "command": "/usr/bin/jean",
+    "input": "model = \"x\"\n\n[mcp_servers.jean]\ncommand = \"old\"\nenv = { A = \"1\" }\n\n# next\n[mcp_servers.fs]\ncommand = \"npx\"\n",
+    "name": "toml/replace-in-place",
+    "op": "toml-install",
+    "want": "model = \"x\"\n\n[mcp_servers.jean]\ncommand = \"/usr/bin/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_TOKEN = \"tok\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n\n# next\n[mcp_servers.fs]\ncommand = \"npx\"\n"
+  },
+  {
+    "clear": false,
+    "command": "/usr/bin/jean",
+    "input": "# global comment\nmodel = \"gpt-5.5\"\n\n# existing server\n[mcp_servers.filesystem]\ncommand = \"npx\"\n",
+    "name": "toml/append-after-servers",
+    "op": "toml-install",
+    "want": "# global comment\nmodel = \"gpt-5.5\"\n\n# existing server\n[mcp_servers.filesystem]\ncommand = \"npx\"\n\n[mcp_servers.jean]\ncommand = \"/usr/bin/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_TOKEN = \"tok\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
+  },
+  {
+    "clear": false,
+    "command": "/usr/bin/jean",
+    "input": "model = \"gpt-5\"",
+    "name": "toml/no-trailing-newline",
+    "op": "toml-install",
+    "want": "model = \"gpt-5\"\n\n[mcp_servers]\n\n[mcp_servers.jean]\ncommand = \"/usr/bin/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_TOKEN = \"tok\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
+  },
+  {
+    "clear": false,
+    "command": "C:\\Program Files\\Jean\\jean.exe",
+    "input": "",
+    "name": "toml/windows-path",
+    "op": "toml-install",
+    "want": "[mcp_servers]\n\n[mcp_servers.jean]\ncommand = 'C:\\Program Files\\Jean\\jean.exe'\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_TOKEN = \"tok\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
+  },
+  {
+    "backend": "codex",
+    "headers": true,
+    "input": "# Keep me\nother = true\n",
+    "name": "remote-toml/codex-headers",
+    "op": "toml-remote",
+    "want": "# Keep me\nother = true\n\n[mcp_servers]\n\n[mcp_servers.orbit]\nurl = \"https://orbit.test/mcp\"\n\n[mcp_servers.orbit.http_headers]\nAuthorization = \"Bearer t\"\n"
+  },
+  {
+    "backend": "grok",
+    "headers": true,
+    "input": "[mcp_servers.a]\nurl = \"x\"\n",
+    "name": "remote-toml/grok-headers",
+    "op": "toml-remote",
+    "want": "[mcp_servers.a]\nurl = \"x\"\n\n[mcp_servers.orbit]\nurl = \"https://orbit.test/mcp\"\n\n[mcp_servers.orbit.headers]\nAuthorization = \"Bearer t\"\n"
+  },
+  {
+    "backend": "codex",
+    "headers": false,
+    "input": "# Keep me\nother = true\n",
+    "name": "remote-toml/codex-plain",
+    "op": "toml-remote",
+    "want": "# Keep me\nother = true\n\n[mcp_servers]\n\n[mcp_servers.orbit]\nurl = \"https://orbit.test/mcp\"\n"
+  },
+  {
+    "input": "# Keep me\nother = true\n\n[mcp_servers.orbit]\nurl = \"a\"\n\n[mcp_servers.orbit.http_headers]\nA = \"b\"\n\n[mcp_servers.second]\nurl = \"b\"\n",
+    "name": "remove-toml/middle",
+    "op": "toml-remove",
+    "want": "# Keep me\nother = true\n\n[mcp_servers.second]\nurl = \"b\"\n"
+  },
+  {
+    "input": "disabled_mcp_servers = [\"orbit\"]\n[mcp_servers.second]\nurl = \"b\"\n[mcp_servers.orbit]\nurl = \"a\"\n",
+    "name": "remove-toml/disabled",
+    "op": "toml-remove",
+    "want": "disabled_mcp_servers = []\n[mcp_servers.second]\nurl = \"b\"\n"
+  }
+]

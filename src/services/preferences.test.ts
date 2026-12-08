@@ -50,6 +50,7 @@ import {
 } from '@/lib/client-preferences'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
 import { SettingsTargetProvider } from '@/lib/settings-target'
+import { installNativeBridge } from '@/test/native-bridge'
 
 vi.mock('@/lib/transport', () => ({
   invoke: vi.fn(),
@@ -367,11 +368,7 @@ describe('preferences service', () => {
     clearClientPreferencesForTests()
     queryClient = createTestQueryClient()
     vi.clearAllMocks()
-    // Mock Tauri environment
-    Object.defineProperty(window, '__TAURI_INTERNALS__', {
-      value: { invoke: vi.fn() },
-      configurable: true,
-    })
+    installNativeBridge()
     Object.defineProperty(globalThis, 'ResizeObserver', {
       value: class ResizeObserver {
         observe = vi.fn()
@@ -647,9 +644,9 @@ describe('preferences service', () => {
       expect(result.current.data?.jean_mcp_enabled).toBe(false)
     })
 
-    it('returns defaults when not in Tauri context', async () => {
-      // Remove Tauri context
-      delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__
+    it('returns defaults outside the native app', async () => {
+      const { invoke } = await import('@/lib/transport')
+      delete (globalThis as { mygo?: unknown }).mygo
 
       const { result } = renderHook(() => usePreferences(), {
         wrapper: createWrapper(queryClient),
@@ -657,10 +654,11 @@ describe('preferences service', () => {
 
       await waitFor(() => expect(result.current.isSuccess).toBe(true))
 
-      expect(result.current.data?.theme).toBe('system')
+      expect(result.current.data?.theme).toBe('dark')
       expect(result.current.data?.selected_model).toBe('claude-opus-5-5')
       expect(result.current.data?.jean_mcp_enabled).toBe(true)
       expect(result.current.data?.browser_default_host).toBeNull()
+      expect(invoke).not.toHaveBeenCalled()
     })
 
     it('reports backend errors instead of overwriting cached preferences', async () => {
@@ -1301,9 +1299,9 @@ describe('preferences service', () => {
       expect(loadResult.current.data?.window_vibrancy).toBe(true)
     })
 
-    it('skips persistence when not in Tauri context', async () => {
+    it('skips persistence outside the native app', async () => {
       const { invoke } = await import('@/lib/transport')
-      delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__
+      delete (globalThis as { mygo?: unknown }).mygo
 
       const newPrefs: AppPreferences = {
         theme: 'dark',

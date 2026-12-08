@@ -1,0 +1,13 @@
+{
+  "magic_code_review_configs": [{"backend": "codex", "model": "gpt-5"}],
+  "magic_prompt_modes": {"review_comments_mode": "yolo"},
+  "magic_prompt_models": {"final_review_model": "gpt-5"},
+  "custom_cli_profiles": [{"name": "Open Router", "settings_json": "{}", "file_path": "/x"}],
+  "custom_codex_providers": [{"name": "p", "provider_id": "id", "base_url": "u", "env_key": "K"}],
+  "custom_pi_providers": [{"name": "pi", "base_url": "u", "api": "openai", "models": [{"id": "m"}]}],
+  "magic_prompts": {"commit_message": "hi <b> & \"q\""},
+  "keybindings": {"z": "mod+z"},
+  "cli_extra_args": {"claude": "--verbose"},
+  "provider_accounts": [{"id": "acct-1"}],
+  "THEME": "light"
+}

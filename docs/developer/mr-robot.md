@@ -34,9 +34,9 @@ instead of choosing a model silently.
 
 ## Backend commands
 
-Native `dispatch_core_command` and Web Access share
-`jean-core/src/http_server/dispatch.rs`. No separate Tauri command registration
-is needed for these core dispatch commands.
+The commands are registered once with `core.Register` in `internal/autofix`
+(`commands.go`), and the scheduler starts from `core.OnStart`. The same
+registry serves the desktop bridge and Web Access.
 
 - `get_auto_fix_status`: scan state, timing, failures, scan summary, and recent
   activity. `activeNow` uses the owning server's local clock.
@@ -61,7 +61,7 @@ full capacity. Manual scan requests cannot clear rate-limit backoff.
 ## Verification
 
 - Unit tests: `bun run test:run src/components/dashboard/canvas-worktree-filters.test.ts src/components/dashboard/mr-robot-state.test.ts src/services/recent-worktrees.test.ts`
-- Rust scheduler: `cargo test --manifest-path jean-core/Cargo.toml auto_fix::scheduler::tests --lib`
+- Go scheduler: `go test ./internal/autofix/...`
 - Browser: `bunx playwright test e2e/tests/mr-robot.spec.ts --config e2e/playwright.config.ts`
   Uses the repository E2E mock backend at `http://localhost:1421`, on desktop
   and mobile viewports. Real GitHub/AI execution still needs a configured Jean
@@ -70,4 +70,3 @@ full capacity. Manual scan requests cannot clear rate-limit backoff.
 References:
 
 - [TanStack Query mutations](https://tanstack.com/query/latest/docs/framework/react/guides/mutations)
-- [Tauri v2 frontend commands](https://v2.tauri.app/develop/calling-rust/)

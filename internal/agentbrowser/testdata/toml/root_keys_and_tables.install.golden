@@ -1,0 +1,14 @@
+model = "gpt-5"
+
+[profiles.a]
+k = 1 # keep
+
+[mcp_servers]
+
+[mcp_servers.agent-browser]
+command = "/usr/bin/agent-browser"
+args = ["mcp"]
+env = { AGENT_BROWSER_RESTORE = "jean", AGENT_BROWSER_IDLE_TIMEOUT_MS = "900000", AGENT_BROWSER_SCREENSHOT_DIR = 'C:\Users\me\com.jean.desktop\browser-screenshots' }
+enabled = true
+
+# trailing comment

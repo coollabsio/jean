@@ -6,7 +6,7 @@ const NBSP = ' '
 const DEL = '\x7f'
 
 /**
- * Regression: WebKitGTK (Tauri Linux webview) + ibus commits composed
+ * Regression: WebKitGTK (Linux desktop webview) + ibus commits composed
  * characters (é, ç on AZERTY) by firing `compositionend` WITHOUT a preceding
  * `compositionstart`. xterm.js's CompositionHelper assumes balanced pairs:
  * an orphan `compositionend` makes it re-send the hidden textarea's

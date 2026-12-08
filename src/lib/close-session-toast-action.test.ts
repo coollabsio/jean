@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { useChatStore } from '@/store/chat-store'
+import { queryClient } from '@/lib/query-client'
+import { chatQueryKeys } from '@/services/chat'
 import {
   afterSuccessCloseOptions,
   CLOSE_SESSION_TOAST_DURATION_MS,
@@ -13,6 +15,15 @@ const target = {
   worktreeId: 'wt-1',
   worktreePath: '/repo/wt-1',
   sessionId: 's-1',
+}
+
+function cacheSessions(ids: string[]) {
+  queryClient.setQueryData(chatQueryKeys.sessions(target.worktreeId), {
+    worktree_id: target.worktreeId,
+    sessions: ids.map(id => ({ id })),
+    active_session_id: ids[0] ?? null,
+    version: 1,
+  })
 }
 
 function tapAction(options: { action?: unknown } | undefined) {
@@ -37,6 +48,8 @@ describe('closeSessionToastOptions', () => {
       sendingSessionIds: {},
       waitingForInputSessionIds: {},
     })
+    queryClient.clear()
+    cacheSessions([target.sessionId])
   })
 
   it('closes the captured session, then Undo restores it', () => {
@@ -61,6 +74,15 @@ describe('closeSessionToastOptions', () => {
         makeActions()
       )
     ).toEqual({})
+  })
+
+  it('offers nothing for a stale session ID the worktree no longer has', () => {
+    cacheSessions([])
+    expect(closeSessionToastOptions(target, makeActions())).toEqual({})
+
+    const actions = makeActions()
+    expect(afterSuccessCloseOptions(target, actions, true)).toEqual({})
+    expect(actions.close).not.toHaveBeenCalled()
   })
 
   it('offers nothing while the session runs or waits for input', () => {
@@ -93,6 +115,8 @@ describe('afterSuccessCloseOptions', () => {
       sendingSessionIds: {},
       waitingForInputSessionIds: {},
     })
+    queryClient.clear()
+    cacheSessions([target.sessionId])
   })
 
   it('closes at once when asked, with Undo and no toast action', () => {

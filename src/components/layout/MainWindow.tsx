@@ -22,7 +22,6 @@ import { ScriptsModal } from '@/components/open-in/ScriptsModal'
 import { BranchConflictDialog } from '@/components/worktree/BranchConflictDialog'
 import { ImportExistingWorktreeDialog } from '@/components/worktree/ImportExistingWorktreeDialog'
 import { TeardownOutputDialog } from '@/components/worktree/TeardownOutputDialog'
-import { WindowResizeHandles } from './WindowResizeHandles'
 
 // Lazy-loaded heavy modals (code splitting)
 const LeftSideBar = lazyWithPreload(() =>
@@ -236,7 +235,7 @@ import {
   useWorktreeEvents,
 } from '@/services/projects'
 import { isNativeApp } from '@/lib/environment'
-import { isLinux, isWindows } from '@/lib/platform'
+import { isWindows } from '@/lib/platform'
 
 // Left sidebar resize constraints (pixels)
 const MIN_SIDEBAR_WIDTH = 150
@@ -463,7 +462,7 @@ export function MainWindow() {
   // Handle CMD+N keybinding to create new worktree
   useCreateWorktreeKeybinding()
 
-  // Set browser tab title in web mode (native app sets window title via Tauri)
+  // Set browser tab title in web mode (the native app sets the window title)
   useEffect(() => {
     if (!isNativeApp()) {
       document.title = windowTitle
@@ -590,7 +589,6 @@ export function MainWindow() {
       )}
     >
       <UIStatePersistence onInitializedChange={setIsInitialized} />
-      {isNativeApp() && isLinux && <WindowResizeHandles />}
 
       {/* Touch swipe-down pull indicator */}
       {isTouch && swipeDown.isSwiping && (

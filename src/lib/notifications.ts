@@ -45,7 +45,7 @@ export async function notify(
 
   try {
     if (native) {
-      // Send native system notification via Tauri
+      // Send native system notification through the desktop app
       logger.debug('Sending native notification', { title, message, type })
       await invoke('send_native_notification', {
         title,

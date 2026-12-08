@@ -98,10 +98,11 @@ export default tseslint.config(
   {
     ignores: [
       'dist/**',
-      'src-tauri/dist/**',
+      'build/**',
+      // Go side: scripts embedded in the binary and MyGo's generated bindings.
+      'internal/**',
+      'mygo.ts',
       'node_modules/**',
-      'src-tauri/target/**',
-      'src-tauri/gen/**',
       'e2e/**',
       '*.config.js',
       '*.config.ts',

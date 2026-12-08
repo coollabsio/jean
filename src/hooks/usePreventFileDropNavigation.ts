@@ -4,9 +4,10 @@ import { dragHasFiles } from '@/lib/drag-drop-utils'
 /**
  * Global safety net for file drops.
  *
- * Tauri runs with `dragDropEnabled: false` (so the browser DataTransfer API
- * works for chat image drops). The trade-off: Tauri no longer stops the webview
- * from navigating to a dropped file. Any view WITHOUT its own drop handler
+ * The desktop window leaves file drops to the page (so the browser
+ * DataTransfer API works for chat image drops), and a browser tab does the
+ * same. Neither stops the webview from navigating to a dropped file, so any
+ * view WITHOUT its own drop handler
  * (terminal, settings, dashboard, onboarding…) would otherwise let a stray
  * image drop open it fullscreen as `file://`, locking the whole window.
  *

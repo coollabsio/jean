@@ -1,0 +1,1 @@
+ERROR: invalid type: floating point `1.0`, expected u64 at line 1 column 34

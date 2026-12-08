@@ -5,8 +5,6 @@ import path from 'path'
 import { execSync } from 'child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'fs'
 
-const host = process.env.TAURI_DEV_HOST
-
 function gitSha(): string {
   try {
     return execSync('git rev-parse --short=12 HEAD', {
@@ -101,32 +99,16 @@ export default defineConfig(async () => ({
           ) {
             return 'pierre-edit'
           }
-          if (id.includes('@tauri-apps')) return 'tauri'
-
           return undefined
         },
       },
     },
   },
-  // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
-  //
-  // 1. prevent vite from obscuring rust errors
+  // Keep `mygo dev` output (Go build errors) visible.
   clearScreen: false,
-  // 2. tauri expects a fixed port, fail if that port is not available
+  // mygo.json's devUrl expects this port; fail instead of moving.
   server: {
     port: 1420,
     strictPort: true,
-    host: host || false,
-    hmr: host
-      ? {
-          protocol: 'ws',
-          host,
-          port: 1421,
-        }
-      : undefined,
-    watch: {
-      // 3. tell vite to ignore watching `src-tauri`
-      ignored: ['**/src-tauri/**'],
-    },
   },
 }))
