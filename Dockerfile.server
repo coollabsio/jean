@@ -5,23 +5,26 @@ RUN bun install --frozen-lockfile
 COPY . .
 RUN bun run build
 
-FROM rust:1-bookworm AS builder
-WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    pkg-config \
-    libssl-dev \
-    && rm -rf /var/lib/apt/lists/*
-COPY jean-core ./jean-core
-COPY src-server ./src-server
+FROM golang:1.27-bookworm AS builder
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd ./cmd
+COPY internal ./internal
+# jean-server embeds the frontend (webdist.go).
+COPY webdist.go ./
 COPY --from=frontend /app/dist ./dist
-RUN cd src-server && RUSTC_WRAPPER= cargo build --release --locked
+# Release builds pass the tag's version; prod names the MCP server "jean".
+ARG VERSION=
+RUN ldflags="-s -w -X github.com/coollabsio/jean/internal/jeanmcp.BuildMode=prod" \
+    && if [ -n "$VERSION" ]; then ldflags="$ldflags -X github.com/coollabsio/jean/internal/app.Version=$VERSION"; fi \
+    && CGO_ENABLED=0 go build -trimpath -ldflags "$ldflags" -o /out/jean-server ./cmd/jean-server
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
     git \
-    libatomic1 \
     openssh-client \
     && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
         -o /usr/share/keyrings/githubcli-archive-keyring.gpg \
@@ -33,7 +36,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && useradd --create-home --shell /bin/bash jean \
     && mkdir -p /home/jean/.cache /home/jean/.config /home/jean/.local/share/com.jean.desktop \
     && chown -R jean:jean /home/jean
-COPY --from=builder /app/src-server/target/release/jean-server /usr/local/bin/jean-server
+COPY --from=builder /out/jean-server /usr/local/bin/jean-server
 COPY scripts/docker-entrypoint.sh /usr/local/bin/jean-server-entrypoint
 RUN chmod +x /usr/local/bin/jean-server-entrypoint
 USER jean

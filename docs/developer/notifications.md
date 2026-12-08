@@ -1,6 +1,6 @@
 # Notifications
 
-Simple notification system supporting both in-app toasts (Sonner) and native system notifications (Tauri).
+Simple notification system supporting both in-app toasts (Sonner) and native system notifications (MyGo desktop app).
 
 ## Quick Start
 
@@ -118,26 +118,15 @@ try {
 ### Frontend (TypeScript)
 
 - **Location**: `src/lib/notifications.ts`
-- **Dependencies**: Sonner for toasts, Tauri API for native notifications
+- **Dependencies**: Sonner for toasts, the `send_native_notification` command for native notifications
 - **Error handling**: Automatic fallback from native to toast
 - **Logging**: All notification actions are logged via logger utility
 
-### Backend (Rust)
+### Backend (Go)
 
-- **Command**: `send_native_notification`
-- **Plugin**: `tauri-plugin-notification`
-- **Platform support**: Desktop only (mobile shows error)
-- **Logging**: Comprehensive logging of notification attempts
-
-### Permissions
-
-Native notifications require the `notification:default` permission in `src-tauri/capabilities/default.json`:
-
-```json
-{
-  "permissions": ["notification:default"]
-}
-```
+- **Command**: `send_native_notification` (`internal/desktop/commands.go`)
+- **Implementation**: `mygo.NewNotification` in `internal/desktop/native.go`. A click on the notification brings Jean's window to the front.
+- **Platform support**: Desktop only. Web access and mobile get the error `Native notifications are only available in the desktop app`.
 
 ## Best Practices
 

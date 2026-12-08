@@ -84,7 +84,29 @@ describe('useServerUpdateCheck', () => {
 
     expect(useUIStore.getState().pendingServerUpdate).toBeNull()
     expect(useUIStore.getState().updateModalVersion).toBe('1.2.0')
+    expect(useUIStore.getState().updateModalManual).toBe(false)
     expect(useUIStore.getState().pendingUpdateVersion).toBeNull()
+  })
+
+  it('opens the desktop update modal in download mode when the host cannot update itself', async () => {
+    invokeMock.mockResolvedValue({
+      updateAvailable: true,
+      currentVersion: '1.0.0',
+      latestVersion: '1.2.0',
+      canUpdate: false,
+      reason:
+        'The host Jean desktop app cannot update itself. Download the new version from https://jean.build on the host.',
+      channel: 'desktop',
+    })
+
+    renderHook(() => useServerUpdateCheck())
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(8_000)
+    })
+
+    expect(useUIStore.getState().updateModalVersion).toBe('1.2.0')
+    expect(useUIStore.getState().updateModalManual).toBe(true)
   })
 
   it('passes host release notes to the desktop update modal', async () => {

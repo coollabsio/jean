@@ -1,6 +1,6 @@
 /**
  * Factory functions for E2E mock data.
- * Field names use snake_case to match Rust serialization (Pattern A).
+ * Field names use snake_case to match the Go json tags (Pattern A).
  */
 
 let counter = 0

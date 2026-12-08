@@ -79,9 +79,7 @@ export function getBackendLabel(backend: CliBackend): string {
 }
 
 export function isBetaBackend(backend: CliBackend): boolean {
-  return (
-    backend === 'antigravity' || backend === 'muse' || backend === 'devin'
-  )
+  return backend === 'antigravity' || backend === 'muse' || backend === 'devin'
 }
 
 export function getBackendPlainLabel(backend: CliBackend): string {

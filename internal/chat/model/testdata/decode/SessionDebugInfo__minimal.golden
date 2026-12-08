@@ -1,0 +1,20 @@
+{
+  "app_data_dir": "/a",
+  "sessions_file": "/s",
+  "runs_dir": "/r",
+  "manifest_file": null,
+  "claude_session_id": null,
+  "cursor_chat_id": null,
+  "pi_session_id": null,
+  "grok_session_id": null,
+  "kimi_session_id": null,
+  "devin_session_id": null,
+  "claude_jsonl_file": null,
+  "run_log_files": [],
+  "total_usage": {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

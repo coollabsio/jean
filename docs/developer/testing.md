@@ -1,6 +1,6 @@
 # Testing
 
-Testing patterns and utilities for both Rust and TypeScript code, with comprehensive test coverage and quality gates.
+Testing patterns and utilities for the Go backend and the TypeScript frontend, with quality gates.
 
 ## Quick Start
 
@@ -14,7 +14,7 @@ bun run check:all
 bun run test        # TypeScript tests (watch mode)
 bun run test:run    # TypeScript tests (single run)
 bun run test:e2e    # E2E browser tests (Playwright)
-bun run rust:test   # Rust tests
+bun run go:test     # Go tests: go vet ./... && go test ./...
 ```
 
 ### Writing a Simple Test
@@ -34,30 +34,25 @@ test('renders button with text', () => {
 
 ### Architecture
 
-E2E tests run **Playwright against a Vite dev server** (not the native Tauri app). Since macOS WKWebView doesn't expose WebDriver, we mock the Tauri transport layer in the browser:
+E2E tests run **Playwright against a Vite dev server**, not the desktop app and not the Go backend. The backend is mocked in the browser:
 
 1. Vite serves the React app on port **1421** using `e2e/vite.config.e2e.ts`
-2. Tauri plugin imports (`@tauri-apps/plugin-*`) are aliased to stubs
-3. `window.__JEAN_E2E_MOCK__` flag is set via `page.addInitScript()`
-4. `src/lib/transport.ts` detects the flag and routes `invoke()` / `listen()` to mock handlers instead of real Tauri IPC
+2. `window.__JEAN_E2E_MOCK__` flag is set via `page.addInitScript()`
+3. `src/lib/transport.ts` detects the flag and routes `invoke()` / `listen()` to mock handlers instead of the MyGo bridge or the WebSocket
 
 ### File Structure
 
 ```
 e2e/
 ├── fixtures/
-│   ├── tauri-mock.ts        # Playwright fixtures: mockPage, emitEvent, responseOverrides
-│   ├── invoke-handlers.ts   # Static command→response map (all Tauri commands)
+│   ├── backend-mock.ts      # Playwright fixtures: mockPage, emitEvent, responseOverrides
+│   ├── invoke-handlers.ts   # Static command→response map (all backend commands)
 │   └── mock-data.ts         # Mock preferences, worktrees, projects, models
 ├── tests/
 │   ├── app-loads.spec.ts
 │   ├── chat-messaging.spec.ts
-│   ├── keyboard-shortcuts.spec.ts
-│   ├── model-selection.spec.ts
-│   ├── navigation.spec.ts
-│   ├── preferences.spec.ts
-│   ├── session-management.spec.ts
-│   └── theme-switching.spec.ts
+│   ├── ...
+│   └── worktree-drag-reorder.spec.ts
 ├── playwright.config.ts
 └── vite.config.e2e.ts
 ```
@@ -74,7 +69,7 @@ The dev server starts automatically on port 1421. If you already have it running
 
 ### Seed Fixtures
 
-`tauri-mock.ts` can seed the `fuzzy-tiger` worktree with an opt-in fixture from `sessionFixtures` in `invoke-handlers.ts`. Open the page with a `fixture` query parameter:
+`backend-mock.ts` can seed the `fuzzy-tiger` worktree with an opt-in fixture from `sessionFixtures` in `invoke-handlers.ts`. Open the page with a `fixture` query parameter:
 
 - `/?fixture=delegation`: a lead session with one running and one finished sub-session (the finished one carries a reported `delegated_by.outcome`, shown in the lead's sub-session panel), plus one normal session. Also mocks `get_recent_worktrees` so Recent shows the rows.
 - `/?fixture=delegation-finished`: the same, with both sub-sessions finished, so the lead can collapse.
@@ -85,7 +80,7 @@ Without the parameter the worktree starts empty, so specs that count sessions ar
 
 ```typescript
 // e2e/tests/my-feature.spec.ts
-import { test, activateWorktree } from '../fixtures/tauri-mock'
+import { test, activateWorktree } from '../fixtures/backend-mock'
 import { expect } from '@playwright/test'
 
 test.describe('My Feature', () => {
@@ -104,11 +99,11 @@ test.describe('My Feature', () => {
 
 #### Static Handlers (`invoke-handlers.ts`)
 
-Every Tauri command needs an entry here, even if the response is `null`. This is the default response map:
+Every backend command that the app calls needs an entry here, even if the response is `null`. This is the default response map:
 
 ```typescript
 // e2e/fixtures/invoke-handlers.ts
-export const invokeHandlers: Record<string, unknown> = {
+export const defaultResponses: Record<string, unknown> = {
   load_preferences: null, // Overridden by mock-data.ts
   get_worktrees: [], // Overridden by mock-data.ts
   get_sessions: { sessions: [], active_session_id: null },
@@ -118,11 +113,11 @@ export const invokeHandlers: Record<string, unknown> = {
 }
 ```
 
-When adding a new Tauri command to the app, add its default response here or tests will fail with an unhandled invoke error.
+When adding a new backend command to the app, add its default response here or tests will fail with an unhandled invoke error.
 
-#### Dynamic Handlers (`tauri-mock.ts`)
+#### Dynamic Handlers (`backend-mock.ts`)
 
-Some commands need stateful behavior (e.g., creating sessions updates the session list). These are defined as dynamic handlers inside `tauri-mock.ts`'s `addInitScript`:
+Some commands need stateful behavior (e.g., creating sessions updates the session list). These are defined as dynamic handlers inside `backend-mock.ts`'s `addInitScript`:
 
 ```typescript
 // Inside addInitScript — runs in browser context
@@ -155,7 +150,7 @@ test.use({
 
 ### Event Simulation
 
-Tauri events (like chat streaming) are simulated via the `emitEvent` fixture:
+Backend events (like chat streaming) are simulated via the `emitEvent` fixture:
 
 ```typescript
 test('streaming response', async ({ mockPage, emitEvent }) => {
@@ -185,7 +180,7 @@ test('streaming response', async ({ mockPage, emitEvent }) => {
 Most tests need an active worktree before interacting with sessions/chat:
 
 ```typescript
-import { activateWorktree } from '../fixtures/tauri-mock'
+import { activateWorktree } from '../fixtures/backend-mock'
 
 await activateWorktree(mockPage, 'My Worktree')
 // Now the chat view is visible with session tabs, toolbar, textarea
@@ -300,24 +295,27 @@ test('toggles sidebar visibility', () => {
 })
 ```
 
-### Mocking Tauri APIs
+### Mocking the Backend
+
+Mock `@/lib/transport` in the test file. All backend calls go through it:
 
 ```typescript
-// src/test/setup.ts
 import { vi } from 'vitest'
 
-// Mock Tauri APIs for tests
-vi.mock('@tauri-apps/api/event', () => ({
-  listen: vi.fn().mockResolvedValue(() => {}),
+const mockInvoke = vi.fn()
+vi.mock('@/lib/transport', () => ({
+  invoke: mockInvoke,
 }))
+```
 
-vi.mock('@tauri-apps/plugin-updater', () => ({
-  check: vi.fn().mockResolvedValue(null),
-}))
+For code that uses the desktop window (desktop-only commands, `jean:event`, window controls), use `installNativeBridge()` from `src/test/native-bridge.ts`. It installs a fake MyGo bridge (`globalThis.mygo`) until the test finishes:
 
-vi.mock('@tauri-apps/api/core', () => ({
-  invoke: vi.fn(),
-}))
+```typescript
+import { installNativeBridge } from '@/test/native-bridge'
+
+const bridge = installNativeBridge()
+bridge.onInvoke(command => (command === 'app_get_version' ? '1.0.0' : null))
+bridge.emit('menu-preferences', null)
 ```
 
 ### Testing Async Operations
@@ -327,9 +325,10 @@ vi.mock('@tauri-apps/api/core', () => ({
 import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { vi } from 'vitest'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from '@/lib/transport'
 import { usePreferences } from './preferences'
 
+vi.mock('@/lib/transport', () => ({ invoke: vi.fn() }))
 const mockInvoke = vi.mocked(invoke)
 
 test('loads preferences successfully', async () => {
@@ -378,153 +377,74 @@ export default defineConfig({
 })
 ```
 
-## Rust Testing
+## Go Testing
 
-### Test Structure
+Go tests sit next to the code (`internal/<pkg>/*_test.go`) and use the standard `testing` package.
 
-```rust
-// src-tauri/src/lib.rs
-#[cfg(test)]
-mod tests {
-    use super::*;
+```bash
+bun run go:test                          # go vet ./... && go test ./...
+go test ./internal/projects/...          # one package and its subpackages
+go test ./internal/projects -run TestAddProject   # one test
+```
 
-    #[test]
-    fn test_preferences_default() {
-        let prefs = AppPreferences::default();
-        assert_eq!(prefs.theme, "system");
-    }
+### Runtime on a temporary data directory
 
-    #[tokio::test]
-    async fn test_save_emergency_data() {
-        // Create a test app handle (requires more setup)
-        // This is a simplified example
-        let filename = "test-data".to_string();
-        let data = serde_json::json!({"test": "value"});
+Never use the real data directory in a test. Create a runtime on `t.TempDir()`:
 
-        // Test the function logic
-        assert!(filename.len() > 0);
-        assert!(!filename.contains(".."));
-    }
+```go
+func newRuntime(t *testing.T) *core.Runtime {
+	t.Helper()
+	rt, err := core.NewRuntime(t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rt
 }
 ```
 
-### Integration Tests
+### Testing commands
 
-```rust
-// src-tauri/tests/integration_test.rs
-use tauri::test::{mock_app, mock_context};
+Call a command through `core.Dispatch`, as the bridge and the WebSocket server do. This tests the argument decoding (camelCase keys, required fields) and the JSON result that the frontend gets:
 
-#[tokio::test]
-async fn test_app_commands() {
-    let app = mock_app();
-    let context = mock_context();
-
-    // Test Tauri commands in isolation
-    // This requires more setup depending on your commands
-}
+```go
+out, err := core.Dispatch(context.Background(), rt, "list_worktrees",
+	json.RawMessage(`{"projectId":"p1"}`))
 ```
 
-#### Windows: avoid `tauri::test::mock_app` in lib unit tests
+Use `core.WithLocal(ctx)` to call a desktop-only command (`core.CommandLocal`). Without it, `Dispatch` answers `Unknown command`, as the WebSocket server does.
 
-Do **not** add `tauri = { features = ["test"] }` or `tauri::test::mock_app()` /
-`WebviewWindowBuilder` unit tests to this crate for Windows CI.
+### Testing events
 
-That path links Common Controls v6. The lib test harness does not get the app
-manifest that the main binary receives via `tauri-build`/winres, so the process
-fails to start with `STATUS_ENTRYPOINT_NOT_FOUND` (`0xc0000139`). Embedding a
-second manifest via `cargo:rustc-link-arg` then collides with winres on
-`bin "jean" test` (`CVT1100: duplicate resource`).
+Subscribe to the runtime to see what a command emits:
 
-Prefer pure unit tests of extractable logic (see
-`platform::notifications::toast_app_id_for_exe_dir`) instead of mock-window tests.
-
-### Testing File Operations
-
-```rust
-#[cfg(test)]
-mod file_tests {
-    use super::*;
-    use std::fs;
-    use tempfile::TempDir;
-
-    #[test]
-    fn test_filename_validation() {
-        // Test valid filenames
-        assert!(is_valid_filename("test-file"));
-        assert!(is_valid_filename("data123"));
-
-        // Test invalid filenames
-        assert!(!is_valid_filename("../etc/passwd"));
-        assert!(!is_valid_filename("test/file"));
-        assert!(!is_valid_filename("test\\file"));
-    }
-
-    #[tokio::test]
-    async fn test_file_operations() {
-        let temp_dir = TempDir::new().unwrap();
-        let file_path = temp_dir.path().join("test.json");
-
-        let test_data = serde_json::json!({"key": "value"});
-
-        // Test write operation
-        let content = serde_json::to_string_pretty(&test_data).unwrap();
-        fs::write(&file_path, content).unwrap();
-
-        // Test read operation
-        let read_content = fs::read_to_string(&file_path).unwrap();
-        let parsed_data: serde_json::Value = serde_json::from_str(&read_content).unwrap();
-
-        assert_eq!(parsed_data, test_data);
-    }
-}
-
-fn is_valid_filename(filename: &str) -> bool {
-    !filename.contains("..") && !filename.contains("/") && !filename.contains("\\")
-}
+```go
+unsubscribe := rt.Subscribe(func(name string, payload json.RawMessage) {
+	events <- event{name, string(payload)}
+})
+t.Cleanup(unsubscribe)
 ```
+
+See `newRuntime` and `waitFor` in `internal/chat/naming/naming_test.go`.
+
+### Fakes for the outside world
+
+- **Desktop shell:** `internal/desktop` calls MyGo through the package variable `native` (an interface). Tests replace it with a fake (`fakeShell` in `internal/desktop/desktop_test.go`), so they do not open dialogs or windows.
+- **Hooks:** lower packages expose `SetXxx` hooks or function variables (see [architecture-guide.md](./architecture-guide.md)). Tests can replace them and restore the old value with `t.Cleanup`.
+- **External CLIs and HTTP:** start a local server (`httptest`) or a fake binary in `t.TempDir()`. Do not call the network.
+
+### Golden files
+
+Some packages compare output with files in `testdata/` (for example `internal/chat/model/golden_test.go`). These files were recorded from the previous implementation and are now plain fixtures. Update a golden file only when the change in output is intended.
 
 ## Quality Gates
 
 ### The `check:all` Command
 
-```json
-// package.json
-{
-  "scripts": {
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,css,md}\"",
-    "rust:fmt:check": "cd src-tauri && cargo fmt --check",
-    "rust:clippy": "cd src-tauri && cargo clippy -- -D warnings",
-    "rust:test": "cd src-tauri && cargo test",
-    "test:run": "vitest run",
-    "check:all": "bun run typecheck && bun run lint && bun run format:check && bun run test:run && bun run rust:fmt:check && bun run rust:clippy && bun run rust:test"
-  }
-}
-```
+Run `bun run check:all` before you finish a significant change. It runs the TypeScript checks (typecheck, lint, Vitest) and the Go checks. See `package.json` for the exact list.
 
 ### CI Integration
 
-```yaml
-# .github/workflows/test.yml
-name: Test
-on: [push, pull_request]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '18'
-      - uses: actions-rs/toolchain@v1
-        with:
-          toolchain: stable
-
-      - run: bun install --frozen-lockfile
-      - run: bun run check:all
-```
+The GitHub Actions workflows in `.github/workflows/` run the same checks. See those files for the current jobs.
 
 ## Test Organization
 
@@ -551,11 +471,11 @@ src/
     └── mocks/            # Mock data
         └── preferences.ts
 
-src-tauri/
-├── src/
-│   └── lib.rs            # Includes #[cfg(test)] modules
-└── tests/
-    └── integration_test.rs
+internal/
+└── <pkg>/
+    ├── commands.go
+    ├── commands_test.go  # Go tests next to the code
+    └── testdata/         # Fixtures and golden files
 ```
 
 ### Test Utilities
@@ -661,18 +581,18 @@ test('handles API errors gracefully', async () => {
 ### TypeScript Testing
 
 1. **Use Testing Library**: Prefer user-centric testing with @testing-library
-2. **Mock external dependencies**: Mock Tauri APIs and external services
+2. **Mock external dependencies**: Mock `@/lib/transport` and external services
 3. **Test user interactions**: Focus on how users interact with components
 4. **Avoid implementation details**: Test behavior, not internal implementation
 5. **Use proper cleanup**: Ensure tests don't affect each other
 
-### Rust Testing
+### Go Testing
 
-1. **Unit test pure functions**: Test business logic in isolation
-2. **Use temporary directories**: For file system tests
-3. **Test error conditions**: Ensure proper error handling
-4. **Mock external dependencies**: Use dependency injection for testability
-5. **Test async code properly**: Use `#[tokio::test]` for async tests
+1. **Test through `core.Dispatch`**: Test what the frontend sees, not internal helpers only
+2. **Use temporary directories**: `t.TempDir()` for the data directory and other files
+3. **Test error conditions**: Check the exact error text when the frontend matches on it
+4. **Fake external dependencies**: Replace hooks and package variables, and restore them with `t.Cleanup`
+5. **Do not sleep to wait**: Wait for an event or a condition with a timeout (see `waitFor` in `internal/chat/naming/naming_test.go`)
 
 ### General Testing
 

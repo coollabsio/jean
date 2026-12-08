@@ -131,7 +131,7 @@ const DialogContent = React.forwardRef<
         }}
         onPointerDownOutside={e => {
           const target = e.target as HTMLElement
-          if (target?.closest?.('[data-tauri-drag-region]')) {
+          if (target?.closest?.('[data-drag-region]')) {
             e.preventDefault()
           }
           if (preventClose) {

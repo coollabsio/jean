@@ -1,10 +1,10 @@
 # Native Menu System
 
-Cross-platform native menu system that integrates with keyboard shortcuts and the command system, providing a consistent user experience across all interaction methods.
+Jean has a native menu bar on macOS only. Linux and Windows have no menu bar, so all actions there use keyboard shortcuts, the command palette, and the UI.
 
-## Quick Start
+The menu is defined in `internal/desktop/window/menu.go` with the MyGo menu API (`mygo.NewMenu`, `mygo.MenuItem`, `mygo.App.SetMenu`). `cmd/jean/main.go` calls `window.InstallMenu()` at startup. The headless server has no menu.
 
-### Current Menu Structure
+## Current menu structure
 
 ```
 Jean
@@ -14,390 +14,87 @@ Jean
 ├── ────────────────────
 ├── Preferences...           (Cmd+,)
 ├── ────────────────────
-├── Hide Jean                 (Cmd+H)
-├── Hide Others               (Cmd+Alt+H)
+├── Hide Jean                (Cmd+H)
+├── Hide Others              (Cmd+Alt+H)
 ├── Show All
 ├── ────────────────────
-└── Quit Jean                 (Cmd+Q)
+└── Quit Jean                (Cmd+Q)
 
 Edit
-├── Undo                      (Cmd+Z)
-├── Redo                      (Cmd+Shift+Z)
+├── Undo / Redo
 ├── ────────────────────
-├── Cut                       (Cmd+X)
-├── Copy                      (Cmd+C)
-├── Paste                     (Cmd+V)
-└── Select All                (Cmd+A)
+└── Cut / Copy / Paste / Select All
 
 View
 ├── Toggle Left Sidebar
-├── Toggle File Browser       (Cmd+Shift+B)
+├── Toggle File Browser      (Cmd+Shift+B)
 ├── Toggle Right Sidebar
-├── Toggle Terminal           (Cmd+`)
-└── Toggle Browser            (Cmd+Shift+`)
+├── ────────────────────
+├── Toggle Terminal          (Cmd+`)
+└── Toggle Browser           (Cmd+Shift+`)
 
-Git
-└── Open Pull Request...
+Window
+├── Magic Menu               (Cmd+M)
+├── Quick Menu               (Cmd+.)
+├── ────────────────────
+├── Minimize
+└── Zoom
 ```
 
-**Note:** View and Git menu items do not have accelerators because keybindings are user-configurable in preferences.
+`InstallMenu` replaces the default MyGo macOS menu, because the default View and Window menus take shortcuts that Jean uses (Cmd+M, Cmd+=, Cmd+0). For the same reason, Minimize is a plain item that calls `(*mygo.Window).Minimize`, not `mygo.RoleMinimize`.
 
-### Adding New Menu Items
+## How a menu click reaches React
 
-1. **Add to Rust menu structure**
-2. **Add event handler**
-3. **Connect to React**
+1. Each custom item calls `emit("menu-<action>")` in its `Click` function.
+2. `InstallMenu` sends the event to the window with `broadcastValue` (`internal/desktop/window/window.go`), on the same `jean:event` channel as core events.
+3. `src/hooks/useMainWindowEventListeners.ts` receives it with `listenLocal('menu-<action>', ...)` and runs the action.
 
-## Architecture
+Menu events go to the desktop window only. Web access clients do not receive them.
 
-### Rust Menu Definition
+Current events: `menu-about`, `menu-check-updates`, `menu-preferences`, `menu-toggle-left-sidebar`, `menu-toggle-file-browser`, `menu-toggle-right-sidebar`, `menu-toggle-terminal`, `menu-toggle-browser`, `menu-magic-menu`, `menu-quick-menu`.
 
-```rust
-// src-tauri/src/lib.rs
-fn create_app_menu(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    // Build the main application submenu
-    let app_submenu = SubmenuBuilder::new(app, "Jean")
-        .item(&MenuItemBuilder::with_id("about", "About Jean").build(app)?)
-        .separator()
-        .item(&MenuItemBuilder::with_id("check-updates", "Check for Updates...").build(app)?)
-        .separator()
-        .item(
-            &MenuItemBuilder::with_id("preferences", "Preferences...")
-                .accelerator("CmdOrCtrl+,")
-                .build(app)?,
-        )
-        .separator()
-        .item(&PredefinedMenuItem::hide(app, Some("Hide Jean"))?)
-        .item(&PredefinedMenuItem::hide_others(app, None)?)
-        .item(&PredefinedMenuItem::show_all(app, None)?)
-        .separator()
-        .item(&PredefinedMenuItem::quit(app, Some("Quit Jean"))?)
-        .build()?;
+## Item types
 
-    // Build the Edit submenu with standard clipboard operations
-    let edit_submenu = SubmenuBuilder::new(app, "Edit")
-        .item(&PredefinedMenuItem::undo(app, None)?)
-        .item(&PredefinedMenuItem::redo(app, None)?)
-        .separator()
-        .item(&PredefinedMenuItem::cut(app, None)?)
-        .item(&PredefinedMenuItem::copy(app, None)?)
-        .item(&PredefinedMenuItem::paste(app, None)?)
-        .item(&PredefinedMenuItem::select_all(app, None)?)
-        .build()?;
+```go
+// Custom item: sends an event to the page
+item("Toggle Terminal", "CmdOrCtrl+`", "menu-toggle-terminal")
 
-    // Build the View submenu
-    // Note: Accelerators removed since keybindings are user-configurable in preferences
-    let view_submenu = SubmenuBuilder::new(app, "View")
-        .item(&MenuItemBuilder::with_id("toggle-left-sidebar", "Toggle Left Sidebar").build(app)?)
-        .item(&MenuItemBuilder::with_id("toggle-right-sidebar", "Toggle Right Sidebar").build(app)?)
-        .build()?;
+// Role item: the system does the action
+{Role: mygo.RoleCopy}
+{Role: mygo.RoleQuit, Label: "Quit Jean"}
 
-    // Build the Git submenu
-    // Note: Accelerators removed since keybindings are user-configurable in preferences
-    let git_submenu = SubmenuBuilder::new(app, "Git")
-        .item(&MenuItemBuilder::with_id("open-pull-request", "Open Pull Request...").build(app)?)
-        .build()?;
-
-    let menu = MenuBuilder::new(app)
-        .item(&app_submenu)
-        .item(&edit_submenu)
-        .item(&view_submenu)
-        .item(&git_submenu)
-        .build()?;
-
-    app.set_menu(menu)?;
-    Ok(())
-}
+// Separator
+mygo.Separator()
 ```
 
-### Event Handling Pattern
+See `menus.md` in the MyGo docs (`$(go env GOMODCACHE)/github.com/egoist/mygo@v0.11.1/docs/`) for all roles, accelerators, and the per-platform menu bar rules.
 
-Menu clicks emit events to React:
+## Accelerators and user keybindings
 
-```rust
-// src-tauri/src/lib.rs - in setup()
-app.on_menu_event(move |app, event| {
-    log::debug!("Menu event received: {:?}", event.id());
+Do not give an accelerator to an action whose shortcut the user can change in preferences (for example Toggle Left Sidebar). A fixed accelerator in the menu does not show the user's binding, and it takes the key before the keybinding system gets it. See [keyboard-shortcuts.md](./keyboard-shortcuts.md).
 
-    match event.id().as_ref() {
-        "about" => {
-            let _ = app.emit("menu-about", ());
-        }
-        "check-updates" => {
-            let _ = app.emit("menu-check-updates", ());
-        }
-        "preferences" => {
-            let _ = app.emit("menu-preferences", ());
-        }
-        "toggle-left-sidebar" => {
-            let _ = app.emit("menu-toggle-left-sidebar", ());
-        }
-        "toggle-right-sidebar" => {
-            let _ = app.emit("menu-toggle-right-sidebar", ());
-        }
-        "open-pull-request" => {
-            let _ = app.emit("menu-open-pull-request", ());
-        }
-        _ => {
-            log::debug!("Unhandled menu event: {:?}", event.id());
-        }
-    }
-});
-```
+## Add a menu item
 
-### React Event Listeners
+1. Add the item to `menuTemplate` in `internal/desktop/window/menu.go`:
 
-```typescript
-// src/hooks/useMainWindowEventListeners.ts
-const setupMenuListeners = async () => {
-  const unlisteners = await Promise.all([
-    listen('menu-about', async () => {
-      const appVersion = await getVersion()
-      await message(
-        `Jean\n\nVersion: ${appVersion}\n\nBuilt with Tauri v2 + React + TypeScript`,
-        { title: 'About Jean', kind: 'info' }
-      )
-    }),
+   ```go
+   item("Open Pull Request...", "", "menu-open-pull-request"),
+   ```
 
-    listen('menu-check-updates', async () => {
-      const update = await check()
-      if (update) {
-        commandContext.showToast(`Update available: ${update.version}`, 'info')
-      } else {
-        commandContext.showToast(
-          'You are running the latest version',
-          'success'
-        )
-      }
-    }),
+2. Add the event name to the expected list in the menu test in `internal/desktop/window/window_test.go`. Run `go test ./internal/desktop/window/`.
 
-    listen('menu-preferences', () => {
-      commandContext.openPreferences()
-    }),
+3. Add a listener in `src/hooks/useMainWindowEventListeners.ts`:
 
-    listen('menu-toggle-left-sidebar', () => {
-      const { leftSidebarVisible, setLeftSidebarVisible } =
-        useUIStore.getState()
-      setLeftSidebarVisible(!leftSidebarVisible)
-    }),
+   ```typescript
+   listenLocal('menu-open-pull-request', () => {
+     commandContextRef.current.openPullRequest()
+   }),
+   ```
 
-    listen('menu-toggle-right-sidebar', () => {
-      const { rightSidebarVisible, setRightSidebarVisible } =
-        useUIStore.getState()
-      setRightSidebarVisible(!rightSidebarVisible)
-    }),
-
-    listen('menu-open-pull-request', () => {
-      commandContext.openPullRequest()
-    }),
-  ])
-
-  return unlisteners
-}
-```
-
-## Menu Types
-
-### Custom Menu Items
-
-For app-specific actions:
-
-```rust
-.item(&MenuItemBuilder::with_id("my-action", "My Action")
-    .accelerator("CmdOrCtrl+M")
-    .build(app)?)
-```
-
-### Predefined Menu Items
-
-Tauri provides common system menu items:
-
-```rust
-// Standard macOS/Windows menu items
-.item(&PredefinedMenuItem::about(app, None)?)
-.item(&PredefinedMenuItem::hide(app, Some("Hide App"))?)
-.item(&PredefinedMenuItem::hide_others(app, None)?)
-.item(&PredefinedMenuItem::show_all(app, None)?)
-.item(&PredefinedMenuItem::quit(app, Some("Quit App"))?)
-
-// Editing menu items
-.item(&PredefinedMenuItem::cut(app, None)?)
-.item(&PredefinedMenuItem::copy(app, None)?)
-.item(&PredefinedMenuItem::paste(app, None)?)
-.item(&PredefinedMenuItem::undo(app, None)?)
-.item(&PredefinedMenuItem::redo(app, None)?)
-.item(&PredefinedMenuItem::select_all(app, None)?)
-
-// Window management
-.item(&PredefinedMenuItem::minimize(app, None)?)
-.item(&PredefinedMenuItem::maximize(app, None)?)
-.item(&PredefinedMenuItem::fullscreen(app, None)?)
-.item(&PredefinedMenuItem::close_window(app, None)?)
-```
-
-### Separators
-
-Add visual separation between menu groups:
-
-```rust
-.item(&MenuItemBuilder::with_id("item1", "Item 1").build(app)?)
-.separator()
-.item(&MenuItemBuilder::with_id("item2", "Item 2").build(app)?)
-```
-
-## Why No Menu Accelerators for User-Configurable Shortcuts
-
-The View and Git menu items intentionally omit accelerators because their keyboard shortcuts are configurable in user preferences. Hardcoding accelerators would show static shortcuts in the menu that don't reflect the user's actual bindings.
-
-**Current approach:**
-
-- Only `Preferences...` has an accelerator (`Cmd+,`) since it's not user-configurable
-- Other actions trigger via the keybinding system (see `keyboard-shortcuts.md`)
-
-## Adding New Menu Items
-
-### Step 1: Add to Rust Menu
-
-```rust
-// src-tauri/src/lib.rs - in create_app_menu()
-let file_submenu = SubmenuBuilder::new(app, "File")
-    .item(&MenuItemBuilder::with_id("new-file", "New File")
-        .accelerator("CmdOrCtrl+N")
-        .build(app)?)
-    .item(&MenuItemBuilder::with_id("open-file", "Open File...")
-        .accelerator("CmdOrCtrl+O")
-        .build(app)?)
-    .build()?;
-
-// Add to main menu
-let menu = MenuBuilder::new(app)
-    .item(&app_submenu)
-    .item(&edit_submenu)
-    .item(&file_submenu) // Add new submenu
-    .item(&view_submenu)
-    .item(&git_submenu)
-    .build()?;
-```
-
-### Step 2: Add Event Handler
-
-```rust
-// src-tauri/src/lib.rs - in menu event handler
-match event.id().as_ref() {
-    "new-file" => {
-        let _ = app.emit("menu-new-file", ());
-    }
-    "open-file" => {
-        let _ = app.emit("menu-open-file", ());
-    }
-    // ... existing handlers
-}
-```
-
-### Step 3: Add React Listener
-
-```typescript
-// src/hooks/useMainWindowEventListeners.ts
-const setupMenuListeners = async () => {
-  const unlisteners = await Promise.all([
-    // ... existing listeners
-
-    listen('menu-new-file', () => {
-      commandContext.createNewFile()
-    }),
-
-    listen('menu-open-file', () => {
-      commandContext.openFileDialog()
-    }),
-  ])
-
-  return unlisteners
-}
-```
-
-### Step 4: Update Command Context (if needed)
-
-```typescript
-// src/hooks/use-command-context.ts
-export function useCommandContext(): CommandContext {
-  return {
-    // ... existing actions
-    createNewFile: () => {
-      // Implementation
-    },
-    openFileDialog: () => {
-      // Implementation
-    },
-  }
-}
-```
-
-## Platform Differences
-
-### macOS Behavior
-
-- App menu appears in system menu bar
-- Standard items (About, Hide, Quit) are expected
-- Cmd key accelerators
-
-### Windows/Linux Behavior
-
-- Menu appears in window title bar
-- Ctrl key accelerators
-- Different standard menu expectations
-
-### Cross-Platform Menu Structure
-
-```rust
-// Conditional menu items for different platforms
-let mut app_submenu_builder = SubmenuBuilder::new(app, "App");
-
-#[cfg(target_os = "macos")]
-{
-    app_submenu_builder = app_submenu_builder
-        .item(&PredefinedMenuItem::hide(app, None)?)
-        .item(&PredefinedMenuItem::hide_others(app, None)?)
-        .item(&PredefinedMenuItem::show_all(app, None)?);
-}
-
-#[cfg(not(target_os = "macos"))]
-{
-    // Windows/Linux specific items
-    app_submenu_builder = app_submenu_builder
-        .item(&MenuItemBuilder::with_id("exit", "Exit")
-            .accelerator("Ctrl+Q")
-            .build(app)?);
-}
-```
+4. Make the same action available outside the menu (command palette, shortcut, or a button). Linux, Windows, and web access have no menu bar.
 
 ## Troubleshooting
 
-### Menu Not Appearing
-
-1. **Check menu creation**: Ensure `create_app_menu()` is called in `setup()`
-2. **Verify menu structure**: Use proper `SubmenuBuilder` for nested menus
-3. **Check logs**: Menu creation errors are logged to console
-
-### Menu Clicks Not Working
-
-1. **Check event emission**: Verify `app.emit()` calls in event handler
-2. **Check React listeners**: Ensure `setupMenuListeners()` is called
-3. **Verify event names**: Match event names between Rust emit and React listen
-
-### Accelerators Not Working
-
-1. **Check accelerator format**: Use `"CmdOrCtrl+Key"` format
-2. **Verify keyboard shortcuts**: Ensure shortcuts work independently
-3. **Platform differences**: Test on both macOS and Windows/Linux
-
-## Best Practices
-
-1. **Follow platform conventions**: Use standard menu structures for each platform
-2. **Consistent naming**: Match menu item labels with command palette labels
-3. **Logical grouping**: Group related items in submenus
-4. **User-configurable shortcuts**: Don't hardcode accelerators for actions that users can customize
-5. **Event-driven integration**: Use events to decouple menu actions from implementations
-6. **Error handling**: Log menu creation and event handling errors
-7. **Cross-platform testing**: Test menus on all target platforms
-
-The menu system provides a native, platform-appropriate interface that integrates seamlessly with keyboard shortcuts and the command system, ensuring users can access functionality through their preferred interaction method.
+- **No menu on macOS:** make sure `cmd/jean/main.go` calls `window.InstallMenu()`.
+- **Click does nothing:** make sure the event name in `menu.go` and in `listenLocal` is the same.
+- **Shortcut does not work in the page:** a menu accelerator takes the key first. Remove the accelerator, or use another key.

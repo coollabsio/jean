@@ -38,18 +38,12 @@ describe('window close during loading (#530)', () => {
     )
   })
 
-  it('uses sync preventDefault and destroy for close handling', () => {
-    expect(guardSource).toContain('event.preventDefault()')
+  it('takes over closing and finishes with destroy', () => {
+    // The Go window keeps the close from happening synchronously while the
+    // guard is registered (internal/desktop/window), then asks the page.
+    expect(guardSource).toContain('onWindowCloseRequested')
     expect(guardSource).toContain('destroyAppWindow')
     expect(guardSource).toContain('checkHasRunningSessions')
-    // Inside the close callback, preventDefault must run before awaited work.
-    const callbackStart = guardSource.indexOf('async event => {')
-    expect(callbackStart).toBeGreaterThan(-1)
-    const callback = guardSource.slice(callbackStart, callbackStart + 500)
-    const preventIdx = callback.indexOf('event.preventDefault()')
-    const firstAwaitedCall = callback.indexOf('await checkHasRunningSessions')
-    expect(preventIdx).toBeGreaterThan(-1)
-    expect(firstAwaitedCall).toBeGreaterThan(preventIdx)
   })
 
   it('skips the session check when no backend is available', () => {

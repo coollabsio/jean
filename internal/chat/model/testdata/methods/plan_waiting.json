@@ -1,0 +1,36 @@
+{
+  "id": "s1",
+  "worktree_id": "w1",
+  "name": "Plan work",
+  "order": 2,
+  "created_at": 100,
+  "waiting_for_input_type": "plan",
+  "pending_plan_message_id": "m2",
+  "approved_plan_message_ids": [
+    "m1"
+  ],
+  "is_reviewing": true,
+  "selected_execution_mode": "plan",
+  "selected_permission_mode": "build",
+  "status_version": 4,
+  "runs": [
+    {
+      "run_id": "r1",
+      "user_message_id": "u-r1",
+      "user_message": "do r1",
+      "started_at": 110,
+      "status": "completed",
+      "ended_at": 120,
+      "assistant_message_id": "a1",
+      "execution_mode": "plan",
+      "claude_session_id": "c1",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 5,
+        "cache_read_input_tokens": 2,
+        "cache_creation_input_tokens": 1,
+        "cost_usd": 0.5
+      }
+    }
+  ]
+}

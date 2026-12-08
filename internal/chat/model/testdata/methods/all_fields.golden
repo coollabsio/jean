@@ -1,0 +1,546 @@
+=== facts
+{
+  "devin_cloud_model": "devin/claude",
+  "has_pending_acp_approval": false,
+  "has_pending_approval": true,
+  "has_pending_plan_waiting": false,
+  "latest_claude_session_id": "cs",
+  "metadata_unread_is_unread": true,
+  "next_status_version_changed": 8,
+  "next_status_version_higher_prior": 12,
+  "next_status_version_none": 7,
+  "next_status_version_same": 7,
+  "persisted_run_state": {
+    "has_unfinished_run": false,
+    "latest_run": {
+      "execution_mode": "plan",
+      "run_id": "r",
+      "started_at": 1,
+      "status": "completed"
+    },
+    "session_id": "s",
+    "status_version": 7,
+    "waiting_for_input": true,
+    "waiting_for_input_type": "question",
+    "worktree_id": "w"
+  },
+  "runs": [
+    {
+      "is_renderable_in_chat_history": true,
+      "rendered_message_count": 2,
+      "renders_assistant_message": true,
+      "run_id": "r",
+      "user_turn_failed": false,
+      "user_turn_outcome": "persisted"
+    }
+  ],
+  "session_activity_at": 2,
+  "session_unread_summary_is_unread": true,
+  "updated_at": 21
+}
+=== to_session
+{
+  "id": "s",
+  "name": "n",
+  "order": 0,
+  "created_at": 1,
+  "updated_at": 21,
+  "last_message_at": 2,
+  "messages": [],
+  "message_count": 2,
+  "total_usage": {
+    "input_tokens": 1,
+    "output_tokens": 2,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  },
+  "latest_usage": {
+    "input_tokens": 1,
+    "output_tokens": 2,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  },
+  "backend": "devin",
+  "claude_session_id": "c",
+  "codex_thread_id": "t",
+  "codex_goal": "g",
+  "opencode_session_id": "o",
+  "cursor_chat_id": "cu",
+  "pi_session_id": "pi",
+  "commandcode_session_id": "cc",
+  "grok_session_id": "gr",
+  "kimi_session_id": "ki",
+  "devin_session_id": "de",
+  "devin_location": "cloud",
+  "devin_config_options": [
+    {
+      "category": "model",
+      "currentValue": "swe",
+      "id": "model",
+      "options": [
+        {
+          "value": "swe"
+        }
+      ]
+    }
+  ],
+  "devin_config_overrides": {
+    "model": "claude"
+  },
+  "antigravity_session_id": "ag",
+  "muse_session_id": "mu",
+  "selected_model": "opus",
+  "selected_thinking_level": "think",
+  "selected_effort_level": "ultracode",
+  "selected_provider": "prov",
+  "selected_execution_mode": "build",
+  "selected_permission_mode": "build",
+  "session_naming_completed": true,
+  "archived_at": 10,
+  "last_opened_at": 11,
+  "primary_surface": "terminal",
+  "terminal_command": "bash",
+  "terminal_command_args": [
+    "-l"
+  ],
+  "terminal_label": "T",
+  "answered_questions": [
+    "q1"
+  ],
+  "submitted_answers": {
+    "q1": {
+      "answers": [
+        "a"
+      ],
+      "b": null
+    }
+  },
+  "fixed_findings": [
+    "f"
+  ],
+  "review_results": {
+    "reviews": [
+      {
+        "status": "done"
+      }
+    ]
+  },
+  "pending_permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "u",
+      "tool_input": {}
+    }
+  ],
+  "pending_codex_permission_requests": [
+    {
+      "rpc_id": 1,
+      "item_id": "i",
+      "permissions": {}
+    }
+  ],
+  "pending_opencode_permission_requests": [
+    {
+      "request_id": "r",
+      "opencode_session_id": "o",
+      "permission": "p",
+      "patterns": [],
+      "always": [],
+      "api_version": "v1"
+    }
+  ],
+  "pending_codex_command_approval_requests": [
+    {
+      "rpc_id": 2,
+      "item_id": "i",
+      "thread_id": "t",
+      "turn_id": "u"
+    }
+  ],
+  "pending_codex_user_input_requests": [
+    {
+      "rpc_id": 3,
+      "item_id": "i",
+      "questions": []
+    }
+  ],
+  "pending_codex_mcp_elicitation_requests": [
+    {
+      "rpc_id": 4,
+      "server_name": "s",
+      "message": "m",
+      "mode": "form"
+    }
+  ],
+  "pending_codex_dynamic_tool_call_requests": [
+    {
+      "rpc_id": 5,
+      "call_id": "c",
+      "tool": "t",
+      "arguments": {}
+    }
+  ],
+  "denied_message_context": {
+    "message": "m",
+    "model": "x",
+    "thinking_level": "off"
+  },
+  "is_reviewing": true,
+  "status_override": "review",
+  "waiting_for_input": true,
+  "waiting_for_input_type": "question",
+  "approved_plan_message_ids": [
+    "m1"
+  ],
+  "plan_file_path": "/plan.md",
+  "pending_plan_message_id": "m2",
+  "enabled_mcp_servers": [],
+  "table_checked_rows": {
+    "m:1": [
+      0,
+      2
+    ]
+  },
+  "hidden_table_checklists": [
+    "m:2"
+  ],
+  "pinned_tables": [
+    {
+      "key": "m:1",
+      "markdown": "|x|"
+    }
+  ],
+  "last_run_status": "completed",
+  "last_run_execution_mode": "plan",
+  "last_run_started_at": 1,
+  "label": {
+    "name": "L",
+    "color": "#000",
+    "pinned": true
+  },
+  "queued_messages": [
+    {
+      "a": "q",
+      "z": 1
+    }
+  ],
+  "total_runs": 1,
+  "loaded_run_start_index": 1,
+  "scheduled_wakeup": {
+    "fire_at_unix": 1,
+    "scheduled_at_unix": 2,
+    "delay_seconds": 60,
+    "prompt": "p",
+    "reason": "r",
+    "tool_call_id": "t"
+  },
+  "delegated_by": {
+    "origin_session_id": "o",
+    "origin_worktree_id": "w"
+  }
+}
+=== to_index_entry
+{
+  "id": "s",
+  "name": "n",
+  "order": 0,
+  "message_count": 2,
+  "archived_at": 10,
+  "unread_summary": {
+    "updated_at": 21,
+    "last_opened_at": 11,
+    "has_unread_activity": true
+  }
+}
+=== to_unread_summary
+{
+  "updated_at": 21,
+  "last_opened_at": 11,
+  "has_unread_activity": true
+}
+=== run_state_managed
+{
+  "sessionId": "s",
+  "worktreeId": "w",
+  "status": "running",
+  "statusVersion": 7,
+  "activelyManaged": true,
+  "runId": "r",
+  "waitingForInput": true,
+  "waitingForInputType": "question"
+}
+=== run_state_unmanaged
+{
+  "sessionId": "s",
+  "worktreeId": "w",
+  "status": "idle",
+  "statusVersion": 7,
+  "activelyManaged": false,
+  "runId": "r",
+  "waitingForInput": true,
+  "waitingForInputType": "question"
+}
+=== session_unread_summary
+{
+  "updated_at": 21,
+  "last_opened_at": 11,
+  "has_unread_activity": true
+}
+=== session_index_entry
+{
+  "id": "s",
+  "name": "n",
+  "order": 0,
+  "message_count": 2,
+  "archived_at": 10,
+  "unread_summary": {
+    "updated_at": 21,
+    "last_opened_at": 11,
+    "has_unread_activity": true
+  }
+}
+=== update_from_session
+{
+  "id": "s",
+  "worktree_id": "w",
+  "name": "n",
+  "order": 0,
+  "created_at": 1,
+  "backend": "devin",
+  "claude_session_id": "c",
+  "codex_thread_id": "t",
+  "codex_goal": "g",
+  "opencode_session_id": "o",
+  "cursor_chat_id": "cu",
+  "pi_session_id": "pi",
+  "commandcode_session_id": "cc",
+  "grok_session_id": "gr",
+  "kimi_session_id": "ki",
+  "devin_session_id": "de",
+  "devin_location": "cloud",
+  "devin_config_options": [
+    {
+      "category": "model",
+      "currentValue": "swe",
+      "id": "model",
+      "options": [
+        {
+          "value": "swe"
+        }
+      ]
+    }
+  ],
+  "devin_config_overrides": {
+    "model": "claude"
+  },
+  "antigravity_session_id": "ag",
+  "muse_session_id": "mu",
+  "selected_model": "opus",
+  "selected_thinking_level": "think",
+  "selected_effort_level": "ultracode",
+  "selected_provider": "prov",
+  "selected_execution_mode": "build",
+  "selected_permission_mode": "build",
+  "session_naming_completed": true,
+  "archived_at": 10,
+  "answered_questions": [
+    "q1"
+  ],
+  "submitted_answers": {
+    "q1": {
+      "answers": [
+        "a"
+      ],
+      "b": null
+    }
+  },
+  "fixed_findings": [
+    "f"
+  ],
+  "review_results": {
+    "reviews": [
+      {
+        "status": "done"
+      }
+    ]
+  },
+  "pending_permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "u",
+      "tool_input": {}
+    }
+  ],
+  "pending_codex_permission_requests": [
+    {
+      "rpc_id": 1,
+      "item_id": "i",
+      "permissions": {}
+    }
+  ],
+  "pending_opencode_permission_requests": [
+    {
+      "request_id": "r",
+      "opencode_session_id": "o",
+      "permission": "p",
+      "patterns": [],
+      "always": [],
+      "api_version": "v1"
+    }
+  ],
+  "pending_acp_permission_requests": [
+    {
+      "request_id": "a",
+      "backend": "kimi",
+      "run_id": "r",
+      "title": "t",
+      "kind": "edit",
+      "options": [
+        {
+          "kind": "allow_once",
+          "optionId": "o"
+        }
+      ]
+    }
+  ],
+  "pending_codex_command_approval_requests": [
+    {
+      "rpc_id": 2,
+      "item_id": "i",
+      "thread_id": "t",
+      "turn_id": "u"
+    }
+  ],
+  "pending_codex_user_input_requests": [
+    {
+      "rpc_id": 3,
+      "item_id": "i",
+      "questions": []
+    }
+  ],
+  "pending_codex_mcp_elicitation_requests": [
+    {
+      "rpc_id": 4,
+      "server_name": "s",
+      "message": "m",
+      "mode": "form"
+    }
+  ],
+  "pending_codex_dynamic_tool_call_requests": [
+    {
+      "rpc_id": 5,
+      "call_id": "c",
+      "tool": "t",
+      "arguments": {}
+    }
+  ],
+  "denied_message_context": {
+    "message": "m",
+    "model": "x",
+    "thinking_level": "off"
+  },
+  "is_reviewing": true,
+  "status_override": "review",
+  "waiting_for_input": true,
+  "waiting_for_input_type": "question",
+  "approved_plan_message_ids": [
+    "m1"
+  ],
+  "plan_file_path": "/plan.md",
+  "pending_plan_message_id": "m2",
+  "enabled_mcp_servers": [],
+  "table_checked_rows": {
+    "m:1": [
+      0,
+      2
+    ]
+  },
+  "hidden_table_checklists": [
+    "m:2"
+  ],
+  "pinned_tables": [
+    {
+      "key": "m:1",
+      "markdown": "|x|"
+    }
+  ],
+  "label": {
+    "name": "L",
+    "color": "#000",
+    "pinned": true
+  },
+  "queued_messages": [
+    {
+      "a": "q",
+      "z": 1
+    }
+  ],
+  "last_opened_at": 11,
+  "primary_surface": "terminal",
+  "terminal_command": "bash",
+  "terminal_command_args": [
+    "-l"
+  ],
+  "terminal_label": "T",
+  "terminal_activity_at": 20,
+  "review_activity_at": 21,
+  "runs": [
+    {
+      "run_id": "r",
+      "user_message_id": "u",
+      "user_message": "hi",
+      "model": "m",
+      "execution_mode": "plan",
+      "thinking_level": "think",
+      "effort_level": "high",
+      "backend": "opencode",
+      "custom_profile_name": "c",
+      "started_at": 1,
+      "ended_at": 2,
+      "status": "completed",
+      "assistant_message_id": "a",
+      "cancelled": false,
+      "provider_rejected": true,
+      "recovered": true,
+      "claude_session_id": "cs",
+      "pid": 42,
+      "usage": {
+        "input_tokens": 1,
+        "output_tokens": 2,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cost_usd": 1.0
+      },
+      "codex_thread_id": "ct",
+      "codex_turn_id": "tu",
+      "opencode_turn": {
+        "session_id": "s",
+        "prompt_id": "p"
+      },
+      "cursor_chat_id": "cc",
+      "grok_session_id": "g",
+      "kimi_session_id": "k",
+      "devin_session_id": "d",
+      "antigravity_session_id": "ag",
+      "muse_session_id": "mu",
+      "checkpoint_id": "cp"
+    }
+  ],
+  "scheduled_wakeup": {
+    "fire_at_unix": 1,
+    "scheduled_at_unix": 2,
+    "delay_seconds": 60,
+    "prompt": "p",
+    "reason": "r",
+    "tool_call_id": "t"
+  },
+  "delegated_by": {
+    "origin_session_id": "o",
+    "origin_worktree_id": "w",
+    "hop": 2,
+    "armed": false,
+    "created_at": 3
+  },
+  "status_version": 7,
+  "version": 1
+}

@@ -17,7 +17,7 @@ import { writePathsToTerminal } from '@/components/chat/hooks/useTerminalImageDr
 
 interface LinuxFileDropPayload {
   paths: string[]
-  /** Drop position in webview device pixels (from GTK drag-drop) */
+  /** Drop position in CSS pixels, like a DOM event's clientX/clientY */
   x: number
   y: number
 }
@@ -34,9 +34,7 @@ interface DropTarget {
 
 /** Resolve what is under the drop point: a terminal and/or a chat session. */
 function dropTargetAtPoint(x: number, y: number): DropTarget {
-  const cssX = x / window.devicePixelRatio
-  const cssY = y / window.devicePixelRatio
-  const el = document.elementFromPoint(cssX, cssY)
+  const el = document.elementFromPoint(x, y)
   return {
     terminalId:
       el?.closest('[data-terminal-id]')?.getAttribute('data-terminal-id') ??
@@ -86,12 +84,12 @@ function routeToChat(paths: string[], sessionId: string | undefined): void {
 /**
  * Handle OS file drops on Linux/WebKitGTK.
  *
- * On Linux, WebKitGTK handles file drops natively (DOM drag-drop does not
- * fire usable events — tauri-apps/tauri#12052), so the Rust side intercepts
- * the drop, prevents the default navigation, and emits `linux-file-drop` with
- * the file paths + drop position. Here we route by position: a drop over a
- * terminal writes the path into its pty; anywhere else attaches the image to
- * the active chat session.
+ * WebKitGTK gives the page a file drop without File objects, so the Go side
+ * (internal/desktop/window/file_drop_linux.go) takes the drop from GTK, which
+ * also stops the page navigating to the file, and emits `linux-file-drop` with
+ * the file paths + drop position. Only Linux emits it. Here we route by
+ * position: a drop over a terminal writes the path into its pty; anywhere else
+ * attaches the image to the active chat session.
  */
 export function useLinuxFileDrop(): void {
   useEffect(() => {
@@ -100,8 +98,8 @@ export function useLinuxFileDrop(): void {
     let unlisten: (() => void) | null = null
     let cancelled = false
 
-    import('@tauri-apps/api/event').then(({ listen }) => {
-      listen<LinuxFileDropPayload>('linux-file-drop', event => {
+    import('@/lib/native-bridge').then(({ nativeListen }) => {
+      nativeListen<LinuxFileDropPayload>('linux-file-drop', event => {
         const { paths, x, y } = event.payload
         if (!paths || paths.length === 0) return
 

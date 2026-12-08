@@ -1,0 +1,1 @@
+ERROR: unknown variant `nope`, expected one of `done`, `failed`, `cancelled`, `waiting_plan`, `question` at line 1 column 6

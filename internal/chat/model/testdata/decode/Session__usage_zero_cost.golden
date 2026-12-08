@@ -1,0 +1,85 @@
+{
+  "id": "s",
+  "name": "Session 1",
+  "order": 0,
+  "created_at": 1,
+  "updated_at": 2,
+  "messages": [
+    {
+      "id": "m",
+      "session_id": "s",
+      "role": "assistant",
+      "content": "c   <x>",
+      "timestamp": 9,
+      "tool_calls": [
+        {
+          "id": "t",
+          "name": "Edit",
+          "input": {
+            "a": 2,
+            "z": 1
+          }
+        }
+      ],
+      "content_blocks": [
+        {
+          "type": "text",
+          "text": "a"
+        },
+        {
+          "type": "tool_use",
+          "tool_call_id": "t"
+        }
+      ],
+      "cancelled": true,
+      "plan_approved": true,
+      "model": "opus",
+      "backend": "codex",
+      "execution_mode": "plan",
+      "thinking_level": "off",
+      "effort_level": "max",
+      "custom_profile_name": "p",
+      "recovered": true,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cost_usd": 0.0
+      }
+    }
+  ],
+  "backend": "claude",
+  "claude_session_id": null,
+  "codex_thread_id": null,
+  "opencode_session_id": null,
+  "cursor_chat_id": null,
+  "pi_session_id": null,
+  "grok_session_id": null,
+  "kimi_session_id": null,
+  "devin_session_id": null,
+  "devin_location": "local",
+  "devin_config_options": null,
+  "devin_config_overrides": {},
+  "selected_model": null,
+  "selected_thinking_level": null,
+  "selected_provider": null,
+  "selected_execution_mode": "plan",
+  "session_naming_completed": false,
+  "answered_questions": [],
+  "submitted_answers": {},
+  "fixed_findings": [],
+  "pending_permission_denials": [],
+  "pending_codex_permission_requests": [],
+  "pending_opencode_permission_requests": [],
+  "pending_codex_command_approval_requests": [],
+  "pending_codex_user_input_requests": [],
+  "pending_codex_mcp_elicitation_requests": [],
+  "pending_codex_dynamic_tool_call_requests": [],
+  "is_reviewing": false,
+  "waiting_for_input": false,
+  "approved_plan_message_ids": [],
+  "table_checked_rows": {},
+  "total_runs": 0,
+  "loaded_run_start_index": 0
+}

@@ -1,5 +1,5 @@
 // Vite resolves this relative to the test file, not the cwd.
-import rustLibSource from '../../../../jean-core/src/lib.rs?raw'
+import goPreferencesSource from '../../../../internal/preferences/types_gen.go?raw'
 import { describe, expect, it } from 'vitest'
 import { defaultPreferences } from '@/types/preferences'
 import { resolveDefaultModelForBackend } from '@/lib/session-defaults'
@@ -59,22 +59,17 @@ describe('DEVIN_MODEL_OPTIONS', () => {
 })
 
 describe('KIRO_MODEL_OPTIONS', () => {
-  it('offers the namespaced kiro/auto default that TS and Rust both store', () => {
-    // Tolerant of rustfmt reflows and of `.to_string()` / `.into()` /
-    // `String::from(...)`. Line comments are stripped first because the
-    // function's comment quotes "auto".
-    const rustDefault = rustLibSource
-      .replace(/\/\/.*$/gm, '')
-      .match(
-        /fn\s+default_kiro_model\s*\(\s*\)\s*->\s*String\s*\{[^}]*?"([^"]+)"/
-      )?.[1]
+  it('offers the namespaced kiro/auto default that TS and Go both store', () => {
+    const goDefaults = [
+      ...goPreferencesSource.matchAll(/SelectedKiroModel:\s*"([^"]+)"/g),
+    ].map(match => match[1])
+    const goDefault = goDefaults[0]
 
-    expect(rustDefault).toBe('kiro/auto')
-    expect(defaultPreferences.selected_kiro_model).toBe(rustDefault)
-    expect(resolveDefaultModelForBackend('kiro', undefined)).toBe(rustDefault)
-    expect(KIRO_MODEL_OPTIONS.map(option => option.value)).toContain(
-      rustDefault
-    )
+    expect(goDefaults.length).toBeGreaterThan(0)
+    expect(new Set(goDefaults)).toEqual(new Set(['kiro/auto']))
+    expect(defaultPreferences.selected_kiro_model).toBe(goDefault)
+    expect(resolveDefaultModelForBackend('kiro', undefined)).toBe(goDefault)
+    expect(KIRO_MODEL_OPTIONS.map(option => option.value)).toContain(goDefault)
   })
 })
 

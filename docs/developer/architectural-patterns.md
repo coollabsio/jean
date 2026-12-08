@@ -1,6 +1,6 @@
 # Architectural Patterns
 
-Core architectural patterns and their implementation in this Tauri + React template. This document serves as a reference for the key patterns that make the system work together cohesively.
+Core architectural patterns and their implementation in Jean (Go on MyGo + React). This document serves as a reference for the key patterns that make the system work together cohesively.
 
 ## State Management Patterns
 
@@ -71,53 +71,53 @@ export const myCommands: AppCommand[] = [
 
 ## Event-Driven Bridge Pattern
 
-Loose coupling between Rust and React through events:
+Loose coupling between Go and React through commands and events. One command registry serves the desktop bridge (MyGo `Jean.Invoke`, event `jean:event`) and the WebSocket `/ws` for web access. See [architecture-guide.md](./architecture-guide.md).
 
-### Rust → React
+### Go → React
 
-```rust
-// Menu click emits event
-app.on_menu_event(|app, event| {
-    let _ = app.emit("menu-preferences", ());
-});
+```go
+// A core event goes to the desktop page and to every WebSocket client
+rt.Emit("chat:done", payload)
+rt.EmitCacheInvalidation("sessions")
+
+// A macOS menu item sends a page-only event (internal/desktop/window/menu.go)
+item("Preferences...", "CmdOrCtrl+,", "menu-preferences")
 ```
 
-### React → Rust
+### React → Go
 
 ```typescript
-// Command invocation with error handling
+// Command invocation with error handling (src/lib/transport.ts)
 const result = await invoke<Result>('my_command', { args })
+```
+
+```go
+// Registered once in the package init() (internal/<module>)
+func init() {
+    core.Command("my_command", myCommand)
+}
 ```
 
 **See:** [menus.md](./menus.md) and [keyboard-shortcuts.md](./keyboard-shortcuts.md) for specific implementations.
 
 ## Security Patterns
 
-### Path Validation
+### Validate at the Command Boundary
 
-```rust
-fn is_blocked_directory(path: &Path) -> bool {
-    let blocked = ["/System/", "/usr/", "/etc/", "/.ssh/"];
-    blocked.iter().any(|pattern| path.starts_with(pattern))
-}
-```
+Command arguments decode into typed Go structs (camelCase `json` tags) before the handler runs. Check paths and other user input in the handler, then trust the typed values inside the module.
 
 ### Input Sanitization
 
-```rust
-pub fn sanitize_filename(filename: &str) -> String {
-    filename.chars()
-        .filter(|c| !['/', '\\', ':', '*', '?', '"', '<', '>', '|'].contains(c))
-        .collect()
-}
+```go
+// internal/projects/storage.go: keep letters, digits and '-'
+name := projects.SanitizeFolderName(input)
 ```
 
 ### Atomic File Operations
 
-```rust
-// Write to temp file, then rename (atomic)
-std::fs::write(&temp_path, content)?;
-std::fs::rename(&temp_path, &final_path)?;
+```go
+// internal/platform/fs.go: write a temp sibling, then replace (atomic)
+err := platform.WriteFileAtomically(path, data)
 ```
 
 **See:** [data-persistence.md](./data-persistence.md) for complete file operation patterns.
@@ -228,8 +228,8 @@ State Management
 └── Foundation for: All other systems
 
 Event-Driven Bridge
-├── Enables: Rust-React communication
-├── Supports: Security (validation in Rust)
+├── Enables: Go-React communication
+├── Supports: Security (validation in Go command handlers)
 └── Foundation for: Menus, Updates, Notifications
 ```
 
@@ -247,7 +247,7 @@ When you discover a new pattern:
 1. **State in wrong layer** - Always follow the onion model
 2. **Direct coupling** - Use command system and events
 3. **Subscription in callbacks** - Use `getState()` pattern
-4. **Skipping validation** - Always validate inputs in Rust
+4. **Skipping validation** - Always validate inputs in the Go command handler
 5. **Magic patterns** - Prefer explicit, clear code
 
 These patterns work together to create a maintainable, performant, and secure foundation for desktop applications.

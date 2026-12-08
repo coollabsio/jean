@@ -257,7 +257,8 @@ describe('PreferencesDialog', () => {
       within(desktopHeaderActions).getByPlaceholderText('Search settings...')
     await user.type(desktopSearchInput, 'provider')
 
-    const headerActions = dialog.querySelector<HTMLElement>('header div.ml-auto')
+    const headerActions =
+      dialog.querySelector<HTMLElement>('header div.ml-auto')
     if (!headerActions) {
       throw new Error('Expected header actions to be rendered')
     }

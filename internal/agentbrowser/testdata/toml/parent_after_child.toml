@@ -1,0 +1,6 @@
+[mcp_servers.a]
+c = 1
+[mcp_servers]
+x = 2
+[tail]
+t = 1

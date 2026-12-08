@@ -62,7 +62,8 @@ export function KiroPane() {
   // Keep a saved agent selectable before the live agent list has loaded (or
   // when it is no longer advertised), mirroring visibleModelOptions.
   const visibleAgentOptions =
-    selectedAgent && !agentOptions.some(option => option.value === selectedAgent)
+    selectedAgent &&
+    !agentOptions.some(option => option.value === selectedAgent)
       ? [...agentOptions, { value: selectedAgent, label: selectedAgent }]
       : agentOptions
   const managedBusy =
@@ -84,7 +85,7 @@ export function KiroPane() {
       <p className="text-sm text-muted-foreground">
         Kiro CLI, running over its Agent Client Protocol (ACP) server.
       </p>
-      <SettingsSection title="CLI source" >
+      <SettingsSection title="CLI source">
         <BackendCliSourceSelect
           value={source}
           onValueChange={setSource}
@@ -96,7 +97,7 @@ export function KiroPane() {
         />
       </SettingsSection>
 
-      <SettingsSection title="CLI installation" >
+      <SettingsSection title="CLI installation">
         {source === 'jean' ? (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -141,9 +142,7 @@ export function KiroPane() {
             {pathDetection.data?.found ? (
               `Using ${pathDetection.data.path}${pathDetection.data.version ? ` · ${pathDetection.data.version}` : ''}`
             ) : (
-              <>
-                Install Kiro CLI on your PATH, then select Refresh.
-              </>
+              <>Install Kiro CLI on your PATH, then select Refresh.</>
             )}
             <div>
               <Button
@@ -159,7 +158,7 @@ export function KiroPane() {
         )}
       </SettingsSection>
 
-      <SettingsSection title="Authentication" >
+      <SettingsSection title="Authentication">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-4 text-sm">
             <span>
@@ -170,7 +169,7 @@ export function KiroPane() {
                   : auth.data?.authenticated
                     ? 'Authenticated'
                     : auth.data?.timedOut
-                      ? 'Auth check timed out. Try again or run `kiro login` manually.'
+                      ? 'Auth check timed out. Try again or run `kiro-cli login` manually.'
                       : `Not authenticated${auth.data?.error ? ` · ${auth.data.error}` : ''}`}
             </span>
             {installed && (
@@ -190,7 +189,7 @@ export function KiroPane() {
                   onClick={() =>
                     openCliLoginModal(
                       'kiro',
-                      status.data?.path ?? 'kiro',
+                      status.data?.path ?? 'kiro-cli',
                       ['login'],
                       'login'
                     )
@@ -203,12 +202,13 @@ export function KiroPane() {
           </div>
           <p className="text-xs text-muted-foreground">
             Login runs{' '}
-            <code className="rounded bg-muted px-1 py-0.5">kiro login</code>.
+            <code className="rounded bg-muted px-1 py-0.5">kiro-cli login</code>
+            .
           </p>
         </div>
       </SettingsSection>
 
-      <SettingsSection title="Default model" >
+      <SettingsSection title="Default model">
         <select
           aria-label="Default model"
           className="h-9 w-full rounded-md border bg-background px-3 text-sm"
@@ -225,7 +225,7 @@ export function KiroPane() {
         </select>
       </SettingsSection>
 
-      <SettingsSection title="Default agent" >
+      <SettingsSection title="Default agent">
         <select
           aria-label="Default agent"
           className="h-9 w-full rounded-md border bg-background px-3 text-sm"

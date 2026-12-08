@@ -46,7 +46,7 @@ layout (safe-area aware) with full-width stacked actions.
 | `delete_ai_checkpoint`                 | Drop metadata + ref                                                             |
 | `finalize_ai_checkpoint`               | Manual finalize (auto on run complete)                                          |
 
-All commands are registered in `jean-core/src/http_server/dispatch.rs` (native + web access).
+All commands are registered once with `core.Command` in `internal/projects` (one registry serves desktop and web access).
 
 ## UI
 
@@ -58,9 +58,9 @@ All commands are registered in `jean-core/src/http_server/dispatch.rs` (native +
 
 ## Module map
 
-- Backend: `jean-core/src/projects/checkpoints.rs`
-- Hook: `send_chat_message` create; `RunLogWriter::complete` / `cancel` finalize
-- Run metadata: `RunEntry.checkpoint_id`
+- Backend: `internal/projects/checkpoints.go`, `internal/projects/checkpoints_restore.go`
+- Hook: create in `send_chat_message` (`internal/chat/send.go`); finalize in `RunLogWriter` complete / cancel (`internal/chat/store/runlog.go`)
+- Run metadata: `CheckpointID` on the run entry (json `checkpoint_id`)
 - Frontend: `src/services/checkpoints.ts`, `src/types/checkpoints.ts`,
   `CheckpointsTabView.tsx`, `CheckpointRestoreDialog.tsx`,
   `CheckpointTurnRestoreButton.tsx`, `MessageItem.tsx`

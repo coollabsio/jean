@@ -1,0 +1,17 @@
+{
+  "request_id": "r",
+  "opencode_session_id": "o",
+  "permission": "bash",
+  "patterns": [
+    "/a/*"
+  ],
+  "always": [
+    "/a"
+  ],
+  "metadata": {
+    "k": "v"
+  },
+  "tool_call_id": "t",
+  "working_dir": "/w",
+  "api_version": "v2"
+}

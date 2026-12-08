@@ -1,20 +1,23 @@
 import { expect, it, vi } from 'vitest'
+import { installNativeBridge } from '@/test/native-bridge'
 
-const { writeImage, close, createImage } = vi.hoisted(() => {
-  const close = vi.fn().mockResolvedValue(undefined)
-  return {
-    close,
-    writeImage: vi.fn().mockResolvedValue(undefined),
-    createImage: vi.fn().mockResolvedValue({ close }),
-  }
-})
 vi.mock('./environment', () => ({ isNativeApp: () => true }))
-vi.mock('@tauri-apps/api/image', () => ({ Image: { new: createImage } }))
-vi.mock('@tauri-apps/plugin-clipboard-manager', () => ({ writeImage }))
 
-it('copies remote pixels to the local native clipboard and releases resources on failure', async () => {
+function stubCanvas(pngBase64: string) {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage: vi.fn(),
+  } as unknown as CanvasRenderingContext2D)
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(
+    `data:image/png;base64,${pngBase64}`
+  )
+}
+
+it('copies remote pixels to the local native clipboard and releases the blob URL on failure', async () => {
+  const bridge = installNativeBridge()
+  bridge.onInvoke(command => {
+    if (command === 'clipboard_write_image') throw 'clipboard denied'
+  })
   const { copyImageToClipboard } = await import('./clipboard')
-  const pixels = new Uint8ClampedArray([255, 0, 0, 255])
   vi.stubGlobal(
     'fetch',
     vi.fn().mockResolvedValue({
@@ -33,21 +36,16 @@ it('copies remote pixels to the local native clipboard and releases resources on
       decode: async () => undefined,
     } as HTMLImageElement
   })
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-    drawImage: vi.fn(),
-    getImageData: () => ({ data: pixels }),
-  } as unknown as CanvasRenderingContext2D)
-  writeImage.mockRejectedValueOnce(new Error('clipboard denied'))
+  stubCanvas('cmVtb3RlUGl4ZWxz')
   try {
     await expect(
       copyImageToClipboard('https://remote/api/files/image?token=test')
-    ).rejects.toThrow('clipboard denied')
-    expect(createImage).toHaveBeenCalledWith(
-      new Uint8Array(pixels.buffer),
-      1,
-      1
+    ).rejects.toBe('clipboard denied')
+    expect(bridge.call).toHaveBeenCalledWith(
+      'Jean.Invoke',
+      'clipboard_write_image',
+      { pngBase64: 'cmVtb3RlUGl4ZWxz' }
     )
-    expect(close).toHaveBeenCalledOnce()
     expect(revoke).toHaveBeenCalledWith('blob:image')
   } finally {
     vi.restoreAllMocks()
@@ -56,10 +54,10 @@ it('copies remote pixels to the local native clipboard and releases resources on
 })
 
 it('copies a Markdown data URL without a CSP-blocked fetch', async () => {
+  const bridge = installNativeBridge()
   const { copyImageToClipboard } = await import('./clipboard')
   const fetchMock = vi.fn().mockRejectedValue(new Error('CSP blocked fetch'))
   vi.stubGlobal('fetch', fetchMock)
-  const pixels = new Uint8ClampedArray([0, 255, 0, 255])
   let decodedSrc = ''
   vi.spyOn(window, 'Image').mockImplementation(function () {
     return {
@@ -71,21 +69,34 @@ it('copies a Markdown data URL without a CSP-blocked fetch', async () => {
       },
     } as HTMLImageElement
   })
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-    drawImage: vi.fn(),
-    getImageData: () => ({ data: pixels }),
-  } as unknown as CanvasRenderingContext2D)
-  writeImage.mockClear()
+  stubCanvas('Z3JlZW4=')
   try {
     const src = 'data:image/png;base64,remoteScreenshot'
     await copyImageToClipboard(src)
     expect(decodedSrc).toBe(src)
     expect(fetchMock).not.toHaveBeenCalled()
-    expect(writeImage).toHaveBeenCalledWith(
-      await createImage.mock.results.at(-1)?.value
+    expect(bridge.call).toHaveBeenCalledExactlyOnceWith(
+      'Jean.Invoke',
+      'clipboard_write_image',
+      { pngBase64: 'Z3JlZW4=' }
     )
   } finally {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
   }
+})
+
+it('reads and writes text through the native clipboard commands', async () => {
+  const bridge = installNativeBridge()
+  bridge.onInvoke((command, args) =>
+    command === 'read_clipboard_text' ? 'pasted' : args
+  )
+  const { copyToClipboard, readFromClipboard } = await import('./clipboard')
+
+  await copyToClipboard('copied')
+  expect(await readFromClipboard()).toBe('pasted')
+  expect(bridge.call.mock.calls).toEqual([
+    ['Jean.Invoke', 'write_clipboard_text', { text: 'copied' }],
+    ['Jean.Invoke', 'read_clipboard_text', {}],
+  ])
 })

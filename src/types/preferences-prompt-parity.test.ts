@@ -1,66 +1,54 @@
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import * as preferences from './preferences'
 
-const rustSource = readFileSync(
-  join(process.cwd(), 'jean-core/src/lib.rs'),
-  'utf8'
-)
-const typescriptSource = readFileSync(
-  join(process.cwd(), 'src/types/preferences.ts'),
-  'utf8'
-)
-
-function rustRawString(functionName: string, returnType: string): string | null {
-  const match = rustSource.match(
-    new RegExp(
-      `fn ${functionName}\\(\\) -> ${returnType} \\{\\s*r#"([\\s\\S]*?)"#`
-    )
+/**
+ * The Go backend's default prompts, keyed by snake_case name
+ * (DefaultInvestigatePRPrompt is "investigate_pr"). Written by
+ * `go test ./internal/preferences/ -run TestDefaultPromptsFixtureIsCurrent -update`;
+ * that Go test fails while the file is stale.
+ */
+const GO_PROMPTS: Record<string, string> = JSON.parse(
+  readFileSync(
+    `${process.cwd()}/internal/preferences/testdata/default_prompts.json`,
+    'utf8'
   )
-  return match?.[1] ?? null
+)
+
+/** TypeScript defaults with no Go counterpart, and why. */
+const FRONTEND_ONLY_PROMPTS: Record<string, string> = {
+  DEFAULT_PRE_RELEASE_REVIEW_PROMPT:
+    'the frontend sends the text; the backend stores only an override',
 }
 
-function rustPrompt(functionName: string): string {
-  const direct = rustSource.match(
-    new RegExp(
-      `fn ${functionName}\\(\\) -> String \\{\\s*r#"([\\s\\S]*?)"#\\s*\\.to_string\\(\\)\\s*\\}`
-    )
-  )
-  if (direct) return direct[1] ?? ''
-
-  // Some defaults are the current text joined to a legacy raw string.
-  const composed = rustSource.match(
-    new RegExp(
-      `fn ${functionName}\\(\\) -> String \\{\\s*format!\\(\\s*"\\{\\}\\\\n\\\\n\\{\\}",\\s*r#"([\\s\\S]*?)"#,\\s*([A-Za-z0-9_]+)\\(\\)\\s*\\)`
-    )
-  )
-  const head = composed?.[1]
-  const tail = composed?.[2]
-    ? rustRawString(composed[2], "&'static str")
-    : null
-  expect(
-    head != null && tail != null,
-    `${functionName} should be a Rust raw-string default`
-  ).toBe(true)
-  return `${head}\n\n${tail}`
-}
+const exportName = (key: string) => `DEFAULT_${key.toUpperCase()}_PROMPT`
+const tsPrompts = preferences as unknown as Record<string, unknown>
 
 describe('shared magic prompt defaults', () => {
-  const prompts = Array.from(
-    typescriptSource.matchAll(
-      /export const DEFAULT_([A-Z0-9_]+)_PROMPT = `((?:\\`|[^`])*)`/g
-    )
-  )
-    .map(match => [
-      `default_${match[1]?.toLowerCase()}_prompt`,
-      (match[2] ?? '').replaceAll('\\`', '`'),
-    ])
-    .filter(([functionName]) => rustSource.includes(`fn ${functionName}()`))
+  it('reads the Go prompt fixture', () => {
+    expect(Object.keys(GO_PROMPTS).length).toBeGreaterThan(15)
+  })
 
-  it.each(prompts)(
-    'keeps %s identical in Rust and TypeScript',
-    (functionName, prompt) => {
-      expect(rustPrompt(functionName)).toBe(prompt)
+  it.each(Object.keys(GO_PROMPTS))(
+    'keeps %s identical in Go and TypeScript',
+    key => {
+      expect(tsPrompts[exportName(key)]).toBe(GO_PROMPTS[key])
     }
   )
+
+  it('has a Go default for every TypeScript default prompt', () => {
+    const goExports = new Set(Object.keys(GO_PROMPTS).map(exportName))
+    const unmatched = Object.keys(tsPrompts).filter(
+      name =>
+        /^DEFAULT_[A-Z0-9_]+_PROMPT$/.test(name) &&
+        !goExports.has(name) &&
+        !(name in FRONTEND_ONLY_PROMPTS)
+    )
+    expect(unmatched).toEqual([])
+    expect(
+      Object.keys(FRONTEND_ONLY_PROMPTS).filter(
+        name => goExports.has(name) || !(name in tsPrompts)
+      )
+    ).toEqual([])
+  })
 })

@@ -13,6 +13,7 @@ import {
   type ShortcutString,
 } from '@/types/keybindings'
 import { isClientMacOS } from '@/lib/platform'
+import { hasNativeBridge } from '@/lib/native-bridge'
 
 // Format currently held modifiers for display
 function formatModifiersDisplay(modifiers: {
@@ -21,8 +22,7 @@ function formatModifiersDisplay(modifiers: {
   shift: boolean
   alt: boolean
 }): string {
-  const isWeb =
-    typeof window !== 'undefined' && !('__TAURI_INTERNALS__' in window)
+  const isWeb = !hasNativeBridge()
   const useMacCtrl = isClientMacOS && isWeb
 
   const parts: string[] = []

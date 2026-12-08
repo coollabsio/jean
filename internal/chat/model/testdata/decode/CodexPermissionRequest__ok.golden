@@ -1,0 +1,8 @@
+{
+  "rpc_id": 1,
+  "item_id": "i",
+  "permissions": {
+    "network": true
+  },
+  "cwd": "/x"
+}

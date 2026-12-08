@@ -79,8 +79,8 @@ import {
 import { projectServerId } from '@/components/projects/server-filter'
 import { removeWorktreeFromRecentCaches } from '@/lib/recent-worktree-cache'
 
-// Check if a backend is available (Tauri IPC or WebSocket)
-// Kept as `isTauri` for backward compatibility across the codebase
+// Check if a backend is available (native bridge or WebSocket).
+// Kept as `isTauri` because many modules and test mocks import that name.
 export const isTauri = hasBackend
 
 /**
@@ -267,7 +267,7 @@ export function useProjects() {
     queryKey: projectsQueryKeys.list(),
     queryFn: async (): Promise<Project[]> => {
       if (!hasBackendTransport()) {
-        logger.debug('Not in Tauri context, returning empty projects')
+        logger.debug('No backend connection, returning empty projects')
         return []
       }
 
@@ -610,7 +610,7 @@ export function useAddProject() {
       serverId?: string
     }): Promise<Project> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Adding project', { path, parentId })
@@ -643,7 +643,7 @@ export function useAddProject() {
       openBaseSessionForProject(project.id, queryClient)
     },
     onError: error => {
-      // Tauri invoke errors are thrown as strings, not Error objects
+      // invoke errors are thrown as strings, not Error objects
       const message =
         typeof error === 'string'
           ? error
@@ -673,7 +673,7 @@ export function useInitProject() {
       serverId?: string
     }): Promise<Project> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Initializing new project', { path, parentId })
@@ -727,7 +727,7 @@ export function useInitGitInFolder() {
   return useMutation({
     mutationFn: async (path: string): Promise<string> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Initializing git in folder', { path })
@@ -769,7 +769,7 @@ export function useCloneProject() {
       serverId?: string
     }): Promise<Project> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Cloning project', { url, path, parentId })
@@ -824,7 +824,7 @@ export function useRemoveProject() {
   return useMutation({
     mutationFn: async (projectId: string): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Removing project', { projectId })
@@ -851,7 +851,7 @@ export function useRemoveProject() {
       toast.success('Project removed')
     },
     onError: error => {
-      // Tauri invoke errors are thrown as strings, not Error objects
+      // invoke errors are thrown as strings, not Error objects
       const message =
         typeof error === 'string'
           ? error
@@ -976,7 +976,7 @@ export function useCreateWorktree() {
       background?: boolean
     }): Promise<Worktree> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Creating worktree (background)', {
@@ -1154,7 +1154,7 @@ export function useCreateWorktreeFromExistingBranch() {
       advisoryContext?: AdvisoryContext
     }): Promise<Worktree> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Creating worktree from existing branch', {
@@ -1848,7 +1848,7 @@ export function useRenameWorktree() {
       newName: string
     }): Promise<Worktree> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Renaming worktree', { worktreeId, newName })
@@ -1890,7 +1890,7 @@ export async function startWorktreeDeletion(
   }: { worktreeId: string; projectId: string; skipTeardown?: boolean }
 ): Promise<void> {
   if (!isTauri()) {
-    throw new Error('Not in Tauri context')
+    throw new Error('No backend connection')
   }
 
   logger.debug('Deleting worktree (background)', { worktreeId })
@@ -1983,7 +1983,7 @@ export function useImportWorktree() {
       path: string
     }): Promise<Worktree> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Importing worktree', { projectId, path })
@@ -2055,7 +2055,7 @@ export function useCreateBaseSession() {
   return useMutation({
     mutationFn: async (projectId: string): Promise<Worktree> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Creating base session', { projectId })
@@ -2104,7 +2104,7 @@ export function useCreateBaseSession() {
 
 /**
  * Hook to open a branch on GitHub
- * Works in both native (uses tauri-plugin-opener) and web (uses window.open)
+ * Works in both native (opens through the backend) and web (uses window.open)
  */
 export function useOpenBranchOnGitHub() {
   // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- opens a browser URL; no cached data changes
@@ -2265,7 +2265,7 @@ export function useOpenWorktreeInFinder() {
       projectId,
     }: { worktreePath: string } & GitRepoOwner): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug(`Opening worktree in ${getFileManagerName()}`, {
@@ -2302,7 +2302,7 @@ export function useOpenProjectWorktreesFolder() {
   return useMutation({
     mutationFn: async (projectId: string): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Opening project worktrees folder', { projectId })
@@ -2339,7 +2339,7 @@ export function useOpenWorktreeInTerminal() {
       terminal?: string
     } & GitRepoOwner): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Opening worktree in Terminal', { worktreePath, terminal })
@@ -2381,7 +2381,7 @@ export function useOpenWorktreeInEditor() {
       editor?: string
     } & GitRepoOwner): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Opening worktree in Editor', { worktreePath, editor })
@@ -2562,7 +2562,7 @@ export function usePackageScripts(
 /**
  * Hook to get configured ports from jean.json for a worktree.
  * Returns PortEntry[] (empty = none configured).
- * Works on native Tauri and web access (via backend transport).
+ * Works in the native app and web access (via backend transport).
  */
 export function usePorts(
   worktreePath: string | null,
@@ -2630,7 +2630,7 @@ export function useCommitChanges() {
       stageAll?: boolean
     }): Promise<string> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Committing changes', { worktreeId, stageAll })
@@ -2656,7 +2656,7 @@ export function useCommitChanges() {
       )
     },
     onError: error => {
-      // Tauri invoke errors come as strings directly
+      // invoke errors come as strings directly
       const message = error instanceof Error ? error.message : String(error)
       logger.error('Failed to commit', { error })
       toast.error(message)
@@ -2666,7 +2666,7 @@ export function useCommitChanges() {
 
 /**
  * Hook to open a project on GitHub
- * Works in both native (uses tauri-plugin-opener) and web (uses window.open)
+ * Works in both native (opens through the backend) and web (uses window.open)
  */
 export function useOpenProjectOnGitHub() {
   const queryClient = useQueryClient()
@@ -2733,7 +2733,7 @@ export async function getPrPrompt(
   worktreeId: string
 ): Promise<string> {
   if (!isTauri()) {
-    throw new Error('Not in Tauri context')
+    throw new Error('No backend connection')
   }
 
   logger.debug('Getting PR prompt', { worktreePath })
@@ -2760,7 +2760,7 @@ export async function getReviewPrompt(
   worktreeId: string
 ): Promise<ReviewPromptResponse> {
   if (!isTauri()) {
-    throw new Error('Not in Tauri context')
+    throw new Error('No backend connection')
   }
 
   logger.debug('Generating review prompt', { worktreePath })
@@ -2783,7 +2783,7 @@ export async function saveWorktreePr(
   prUrl: string
 ): Promise<void> {
   if (!isTauri()) {
-    throw new Error('Not in Tauri context')
+    throw new Error('No backend connection')
   }
 
   logger.debug('Saving PR info', { worktreeId, prNumber, prUrl })
@@ -2801,7 +2801,7 @@ export async function linkWorktreePr(
   prNumber: number
 ): Promise<LinkWorktreePrResponse> {
   if (!isTauri()) {
-    throw new Error('Not in Tauri context')
+    throw new Error('No backend connection')
   }
 
   logger.debug('Linking PR to worktree', { worktreeId, worktreePath, prNumber })
@@ -2821,7 +2821,7 @@ export async function linkWorktreePr(
  */
 export async function clearWorktreePr(worktreeId: string): Promise<void> {
   if (!isTauri()) {
-    throw new Error('Not in Tauri context')
+    throw new Error('No backend connection')
   }
 
   logger.debug('Clearing PR info', { worktreeId })
@@ -2990,7 +2990,7 @@ export function useUpdateProjectSettings() {
       linkedProjectIds?: string[]
     }): Promise<Project> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Updating project settings', {
@@ -3172,7 +3172,7 @@ export function useReorderProjects() {
       projectIds: string[]
     }): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Reordering projects', { projectIds })
@@ -3246,7 +3246,7 @@ export function useReorderWorktrees() {
       worktreeIds,
     }: ReorderWorktreesInput): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Reordering worktrees', { projectId, worktreeIds })
@@ -3359,7 +3359,7 @@ export function useCreateFolder() {
       parentId?: string
     }): Promise<Project> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Creating folder', { name, parentId })
@@ -3542,7 +3542,7 @@ export function useRenameFolder() {
       name: string
     }): Promise<Project> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Renaming folder', { folderId, name })
@@ -3575,7 +3575,7 @@ export function useDeleteFolder() {
   return useMutation({
     mutationFn: async (folderId: string): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Deleting folder', { folderId })
@@ -3616,7 +3616,7 @@ export function useMoveItem() {
       targetIndex?: number
     }): Promise<Project> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Moving item', { itemId, newParentId, targetIndex })
@@ -3659,7 +3659,7 @@ export function useReorderItems() {
       parentId?: string
     }): Promise<void> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Reordering items', { itemIds, parentId })
@@ -3796,7 +3796,7 @@ export function useRemoveProjectAvatar() {
   return useMutation({
     mutationFn: async (projectId: string): Promise<Project> => {
       if (!isTauri()) {
-        throw new Error('Not in Tauri context')
+        throw new Error('No backend connection')
       }
 
       logger.debug('Removing project avatar', { projectId })

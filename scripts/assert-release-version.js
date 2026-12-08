@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { readFileSync } from 'fs'
+import { readVersions } from './release-versions.mjs'
 
 const input = process.argv[2]
 
@@ -16,33 +16,10 @@ if (!/^\d+\.\d+\.\d+([-.+][0-9A-Za-z.-]+)?$/.test(expected)) {
   process.exit(1)
 }
 
-function readJsonVersion(path) {
-  const data = JSON.parse(readFileSync(path, 'utf8'))
-  if (typeof data.version !== 'string' || data.version.length === 0) {
-    throw new Error(`${path} does not contain a string version field`)
-  }
-  return data.version
-}
-
-function readCargoVersion(path) {
-  const content = readFileSync(path, 'utf8')
-  const match = content.match(/^version\s*=\s*"([^"]+)"/m)
-  if (!match) {
-    throw new Error(`${path} does not contain a package version`)
-  }
-  return match[1]
-}
-
-const versions = [
-  ['package.json', readJsonVersion('package.json')],
-  ['src-tauri/tauri.conf.json', readJsonVersion('src-tauri/tauri.conf.json')],
-  ['src-tauri/Cargo.toml', readCargoVersion('src-tauri/Cargo.toml')],
-]
-
 let hasMismatch = false
 
 console.log(`Expected release version: ${expected}`)
-for (const [path, version] of versions) {
+for (const { path, version } of readVersions(process.cwd())) {
   const ok = version === expected
   console.log(`${ok ? '✓' : '✗'} ${path}: ${version}`)
   if (!ok) {

@@ -7,7 +7,7 @@ The command system provides a unified way to register and execute actions throug
 The application has a **two-layer command architecture**:
 
 1. **React Command System** - For UI-level actions (command palette, menus)
-2. **Tauri Backend Commands** - For all data operations (`invoke()` calls)
+2. **Go Backend Commands** - For all data operations (`invoke()` calls)
 
 ```
 ┌────────────────────────────────────────────────────┐
@@ -23,19 +23,17 @@ The application has a **two-layer command architecture**:
 │         (UI actions, event dispatch)               │
 └────────────────────────────────────────────────────┘
                        │
-                       ▼ invoke()
+                       ▼ invoke() (src/lib/transport.ts)
+        ┌──────────────┴───────────────┐
+        ▼                              ▼
+  MyGo bridge                    WebSocket /ws
+  Jean.Invoke (desktop)          (web access)
+        └──────────────┬───────────────┘
+                       ▼
 ┌────────────────────────────────────────────────────┐
-│              Tauri Backend Layer                    │
-│                 (146+ commands)                     │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────┐ │
-│  │ chat/        │  │ projects/    │  │ terminal/│ │
-│  │ commands.rs  │  │ commands.rs  │  │ cmds.rs  │ │
-│  │ (40 cmds)    │  │ (57 cmds)    │  │ (8 cmds) │ │
-│  └──────────────┘  └──────────────┘  └──────────┘ │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────┐ │
-│  │ gh_cli/      │  │ claude_cli/  │  │ lib.rs   │ │
-│  │ commands.rs  │  │ commands.rs  │  │ (9 cmds) │ │
-│  └──────────────┘  └──────────────┘  └──────────┘ │
+│     core.Dispatch (internal/core/dispatch.go)       │
+│     one registry, filled by package init()          │
+│  internal/projects  internal/chat/...  internal/... │
 └────────────────────────────────────────────────────┘
 ```
 
@@ -159,32 +157,50 @@ execute: () => {
 }
 ```
 
-## Tauri Backend Commands
+## Go Backend Commands
 
-All data operations flow through Tauri commands. The app has **146+ backend commands** across multiple modules.
+All data operations go through Go commands. One registry in `internal/core/dispatch.go` serves both transports:
 
-### Command Distribution by Module
+- **Desktop:** the page calls `Jean.Invoke(command, args)` over the MyGo bridge (`cmd/jean/main.go`).
+- **Web access:** the page sends `{type: "invoke"}` messages on the WebSocket `/ws` (`internal/server/`).
 
-| Module           | Location                                     | Commands | Purpose                           |
-| ---------------- | -------------------------------------------- | -------- | --------------------------------- |
-| Chat             | `src-tauri/src/chat/commands.rs`             | 40       | Sessions, messages, AI operations |
-| Projects         | `src-tauri/src/projects/commands.rs`         | 57       | Worktrees, git, file operations   |
-| GitHub Issues    | `src-tauri/src/projects/github_issues.rs`    | 12       | Issue/PR fetching                 |
-| Saved Contexts   | `src-tauri/src/projects/saved_contexts.rs`   | 4        | Context persistence               |
-| Terminal         | `src-tauri/src/terminal/commands.rs`         | 8        | PTY management                    |
-| GH CLI           | `src-tauri/src/gh_cli/commands.rs`           | 4        | GitHub CLI wrapper                |
-| Claude CLI       | `src-tauri/src/claude_cli/commands.rs`       | 4        | Claude CLI wrapper                |
-| Background Tasks | `src-tauri/src/background_tasks/commands.rs` | 8        | Async job management              |
-| Core             | `src-tauri/src/lib.rs`                       | 9        | Preferences, UI state             |
+Both call `core.Dispatch`, so a command registered once works in both. There is no second registration. For the architecture (package rules, lifecycle hooks, host modes, desktop command contract), see [architecture-guide.md](./architecture-guide.md).
 
-### Invoking Tauri Commands
+### Where commands live
 
-All Tauri commands are called via `invoke()` and should be wrapped in TanStack Query hooks:
+Each Go package registers its commands in an `init()` function. `internal/modules/modules.go` imports every package with a blank import, so both binaries link them. Desktop-only packages (`internal/desktop/...`) are imported by `cmd/jean` only.
+
+To list every command that a binary links:
+
+```bash
+go run ./cmd/jean --list-commands
+```
+
+Each package's `doc.go` says what the package does. `grep -rn "^// Package" internal` lists them.
+
+### Registration functions
+
+| Function                                        | Use                                                                                                            |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `core.Command(name, fn)`                        | Typed handler. `fn(ctx, rt, args A) (R, error)`. Arguments decode into `A`                                     |
+| `core.CommandRequired(name, required, fn)`      | Like `Command`, but fails with `Missing field: <name>` when a listed argument (snake_case) is absent or `null` |
+| `core.CommandLocal(name, fn)`                   | Desktop-only command (dialogs, clipboard, window, updater). Over WebSocket it answers `Unknown command`        |
+| `core.Register(name, h)` / `core.RegisterLocal` | Untyped handler that gets the raw JSON arguments                                                               |
+
+Argument rules:
+
+- `core.Dispatch` changes top-level argument keys to camelCase before it decodes them. Argument structs use camelCase `json` tags only (`json:"projectId"`).
+- Persisted structs (preferences, UI state, files on disk) keep snake_case `json` tags.
+- Use `struct{}` for a command without arguments.
+
+### Invoking commands from React
+
+Wrap `invoke()` from `@/lib/transport` in TanStack Query hooks:
 
 ```typescript
 // src/services/preferences.ts
 import { useQuery, useMutation } from '@tanstack/react-query'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from '@/lib/transport'
 
 export function usePreferences() {
   return useQuery({
@@ -324,40 +340,67 @@ export function getAllCommands(context: CommandContext, searchValue = '') {
 }
 ```
 
-### For Data Operations (Tauri Command)
+### For Data Operations (Go Command)
 
-#### Step 1: Define Rust Command
+#### Step 1: Register the command in the package's `init()`
 
-```rust
-// src-tauri/src/my_module/commands.rs
-#[tauri::command]
-pub async fn my_command(app: AppHandle, arg: String) -> Result<MyResult, String> {
-    // Implementation
-    Ok(result)
+```go
+// internal/mymodule/commands.go
+package mymodule
+
+import (
+	"context"
+
+	"github.com/coollabsio/jean/internal/core"
+)
+
+type myCommandArgs struct {
+	ProjectID string `json:"projectId"`
+}
+
+func init() {
+	core.CommandRequired("my_command", []string{"project_id"},
+		func(ctx context.Context, rt *core.Runtime, a myCommandArgs) (MyResult, error) {
+			result, err := doWork(rt, a.ProjectID)
+			if err != nil {
+				return MyResult{}, err
+			}
+			// Tell all clients to refetch, if the command changed data.
+			rt.EmitCacheInvalidation("my-query")
+			return result, nil
+		})
 }
 ```
 
-#### Step 2: Register in lib.rs
+#### Step 2: Link the package
 
-```rust
-// src-tauri/src/lib.rs
-.invoke_handler(tauri::generate_handler![
-    // ... existing commands
-    my_module::commands::my_command,
-])
+For a new package, add a blank import to `internal/modules/modules.go`:
+
+```go
+_ "github.com/coollabsio/jean/internal/mymodule"
 ```
 
-#### Step 3: Create TanStack Query Hook
+A desktop-only package goes in `internal/desktop/...` and is imported by `cmd/jean/main.go` instead.
+
+#### Step 3: Test it
+
+Call the command through `core.Dispatch` with a runtime on a temporary data directory, and run `go test ./internal/mymodule/...`. See [testing.md](./testing.md).
+
+#### Step 4: Create TanStack Query Hook
 
 ```typescript
 // src/services/my-service.ts
 export function useMyQuery() {
   return useQuery({
     queryKey: ['my-query'],
-    queryFn: () => invoke<MyResult>('my_command', { arg: 'value' }),
+    queryFn: () => invoke<MyResult>('my_command', { projectId: 'value' }),
   })
 }
 ```
+
+### Events
+
+Commands and background work send events with `rt.Emit(name, payload)`. The runtime sends each event to the desktop window (MyGo event `jean:event`) and to every WebSocket client. `rt.EmitCacheInvalidation(keys...)` tells all clients to invalidate those TanStack Query keys. React receives events with `listen()` from `@/lib/transport`.
 
 ## Command Groups
 

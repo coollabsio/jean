@@ -97,7 +97,7 @@ export function TitleBar({
 
   return (
     <div
-      {...(native ? { 'data-tauri-drag-region': true } : {})}
+      {...(native ? { 'data-drag-region': true } : {})}
       className={cn(
         'relative flex h-8 w-full shrink-0 items-center justify-between',
         'bg-transparent md:px-2',

@@ -87,10 +87,9 @@ export function AddProjectDialog() {
     }
 
     try {
-      const { open } = await import('@tauri-apps/plugin-dialog')
-      const selected = await open({
+      const { nativeInvoke } = await import('@/lib/native-bridge')
+      const selected = await nativeInvoke<string | null>('dialog_open', {
         directory: true,
-        multiple: false,
         title: 'Select a git repository',
       })
 
@@ -151,8 +150,8 @@ export function AddProjectDialog() {
 
     try {
       // Use save dialog to let user pick location and name for new project
-      const { save } = await import('@tauri-apps/plugin-dialog')
-      const selected = await save({
+      const { nativeInvoke } = await import('@/lib/native-bridge')
+      const selected = await nativeInvoke<string | null>('dialog_save', {
         title: 'Create new project',
         defaultPath: lastDestination
           ? buildProjectDestination(lastDestination, 'my-project')

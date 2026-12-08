@@ -173,7 +173,7 @@ export function resolveDefaultTabUrl(
 }
 
 /**
- * Mirrors `url_from_listen_address` in jean-core so a listened socket opens
+ * Mirrors `urlFromListenAddress` in internal/terminal/runenv.go so a listened socket opens
  * on the same host the run environment already reports.
  */
 export function urlFromListenAddress(

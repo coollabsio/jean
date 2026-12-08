@@ -1,0 +1,21 @@
+{
+  "app_data_dir": "/a",
+  "sessions_file": "/s",
+  "runs_dir": "/r",
+  "run_log_files": [
+    {
+      "run_id": "r",
+      "path": "/p",
+      "status": "running",
+      "user_message_preview": "u",
+      "usage": {
+        "input_tokens": 1,
+        "output_tokens": 1
+      }
+    }
+  ],
+  "total_usage": {
+    "input_tokens": 3,
+    "output_tokens": 4
+  }
+}

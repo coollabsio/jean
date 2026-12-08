@@ -8,13 +8,19 @@ import { ApprovalCard } from './ApprovalCard'
 
 interface AcpPermissionRequest {
   request_id: string
-  backend: 'grok' | 'kimi'
+  backend: 'grok' | 'kimi' | 'kiro'
   title: string
   kind: string
   options: { optionId: string; name: string; kind: string }[]
 }
 
-// The backend only forwards these option kinds (see acp_permissions.rs).
+// The backend only forwards these option kinds (internal/chat/acp).
+const ACP_BACKEND_LABELS: Record<AcpPermissionRequest['backend'], string> = {
+  grok: 'Grok',
+  kimi: 'Kimi',
+  kiro: 'Kiro',
+}
+
 const ACP_OPTION_LABELS: Record<string, string> = {
   allow_once: 'Approve',
   reject_once: 'Deny',
@@ -103,7 +109,7 @@ export function AcpPermissionsRequest({ sessionId }: { sessionId: string }) {
   return (
     <ApprovalCard
       className="mx-4 my-2"
-      title={`${request.backend === 'grok' ? 'Grok' : 'Kimi'} needs permission`}
+      title={`${ACP_BACKEND_LABELS[request.backend]} needs permission`}
       description={
         <span className="break-words whitespace-pre-wrap">{request.title}</span>
       }

@@ -1,0 +1,5 @@
+disabled_mcp_servers = [
+  # one
+  "agent-browser",
+  "x",
+]

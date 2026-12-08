@@ -67,3 +67,6 @@ export async function fetchGitHubReleaseNotes(
   const release = (await response.json()) as { body?: unknown }
   return normalizeReleaseNotes(release.body)
 }
+
+/** Where users of an install that cannot update itself (deb/rpm) download Jean. */
+export const JEAN_DOWNLOAD_URL = 'https://jean.build'

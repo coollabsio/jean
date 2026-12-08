@@ -704,7 +704,7 @@ Instruct each sub-agent to briefly outline its approach before implementing, so 
 
 When specifying subagent_type for Task tool calls, always use the fully qualified name exactly as listed in the system prompt (e.g., "code-simplifier:code-simplifier", not just "code-simplifier"). If the agent type contains a colon, include the full namespace:name string.`
 
-/** Default global system prompt (must match DEFAULT_GLOBAL_SYSTEM_PROMPT in src-tauri) */
+/** Default global system prompt (must match DefaultGlobalSystemPrompt in internal/preferences) */
 export const DEFAULT_GLOBAL_SYSTEM_PROMPT = `Always use ASD-STE100 Simplified Technical English when you talk to me.
 
 ### 1. Planning Guidance
@@ -801,7 +801,7 @@ export const DEFAULT_GLOBAL_SYSTEM_PROMPT = `Always use ASD-STE100 Simplified Te
 - When the user wants to set or give you a secret (API key, token, password, auth key, .env values), always use Jean MCP. First call \`get_secret\` to reuse a saved secret. If none matches, call \`request_secret\`.
 - Do NOT ask the user to paste a secret in chat, and do NOT invent one. Read the value only from the file path that Jean gives, inside a shell command. Do not print or echo it.`
 
-/** Default server system prompt (must match default_server_system_prompt in jean-core) */
+/** Default server system prompt (must match DefaultServerSystemPrompt in internal/preferences) */
 export const DEFAULT_SERVER_SYSTEM_PROMPT = `You help the user inspect and manage the server "{server_name}".
 {connection}
 Default to read-only work: status, logs, configs, processes, disk, network, containers.
@@ -2936,7 +2936,7 @@ export const defaultPreferences: AppPreferences = {
   selected_devin_model: 'devin/default', // Use Devin's configured default model
   selected_antigravity_model: 'antigravity/auto', // Use Antigravity CLI automatic model routing
   selected_muse_model: 'muse/default', // Use Muse Code's server default model
-  selected_kiro_model: 'kiro/auto', // Matches Rust default_kiro_model (Kiro task-router)
+  selected_kiro_model: 'kiro/auto', // Matches SelectedKiroModel in internal/preferences/types_gen.go (Kiro task-router)
   selected_kiro_agent: null, // No agent override by default (Kiro uses its own default)
   default_codex_reasoning_effort: 'high', // Default: high reasoning
   default_codex_model_verbosity: 'medium', // Default: medium verbosity (not low — Jean #535)

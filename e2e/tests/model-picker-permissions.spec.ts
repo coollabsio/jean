@@ -1,30 +1,31 @@
 import type { Page } from '@playwright/test'
-import { test, expect, activateWorktree } from '../fixtures/tauri-mock'
+import {
+  test,
+  expect,
+  activateWorktree,
+  newChatSession,
+} from '../fixtures/backend-mock'
 
 // The permissions menu is nested in the model picker popover. Closing the
 // menu or picking a mode must keep the picker open.
 
 async function openPermissionsMenu(page: Page) {
   await page.setViewportSize({ width: 1600, height: 1000 })
-  await expect(page.getByText('Test Project')).toBeVisible({ timeout: 5000 })
   await activateWorktree(page, 'fuzzy-tiger')
-  await page.getByRole('button', { name: 'New session' }).first().click()
-  await page.getByText('Jean Chat').click()
-  const picker = page
-    .locator('button[aria-label="Choose backend and model"]')
-    .first()
-  await expect(picker).toBeVisible({ timeout: 10000 })
-  await picker.click()
-  const trigger = pickerPopover(page).locator(
-    'button[aria-label^="Permissions"]'
-  )
+  await newChatSession(page)
+  await modelPicker(page).click()
+  const trigger = pickerPopover(page).getByRole('button', {
+    name: /^Permissions/,
+  })
   await trigger.click()
   await expect(fullAccessItem(page)).toBeVisible()
   return trigger
 }
 
+const modelPicker = (page: Page) =>
+  page.getByRole('button', { name: 'Choose backend and model' })
 const pickerPopover = (page: Page) =>
-  page.locator('[data-slot="popover-content"]')
+  page.getByRole('dialog').filter({ has: page.getByRole('listbox') })
 const fullAccessItem = (page: Page) =>
   page.getByRole('menuitemradio', { name: /Full access/ })
 
@@ -44,7 +45,7 @@ test.describe('Model picker permissions menu', () => {
     [0.02, 0.5],
     [0.5, 0.9],
     [0.98, 0.5],
-  ]) {
+  ] as const) {
     test(`clicking the selected row at ${fx},${fy} keeps the picker open`, async ({
       mockPage,
     }) => {
@@ -66,9 +67,9 @@ test.describe('Model picker permissions menu', () => {
 
     await expect(fullAccessItem(mockPage)).toHaveCount(0)
     await expect(
-      pickerPopover(mockPage).locator(
-        'button[aria-label="Permissions: Supervised"]'
-      )
+      pickerPopover(mockPage).getByRole('button', {
+        name: 'Permissions: Supervised',
+      })
     ).toBeVisible()
   })
 })
@@ -81,13 +82,11 @@ test.describe('Model picker stays open after a change', () => {
     await mockPage.keyboard.press('Escape')
     await expect(pickerPopover(mockPage)).toBeVisible()
 
-    const unselected = pickerPopover(mockPage).locator('[cmdk-item]').nth(1)
-    const modelName = (await unselected.innerText()).split('\n')[0]
+    const unselected = pickerPopover(mockPage).getByRole('option').nth(1)
+    const modelName = (await unselected.innerText()).split('\n')[0]!
     await unselected.click()
     await expect(pickerPopover(mockPage)).toBeVisible()
-    await expect(
-      mockPage.locator('button[aria-label="Choose backend and model"]').first()
-    ).toContainText(modelName)
+    await expect(modelPicker(mockPage)).toContainText(modelName)
 
     const effort = pickerPopover(mockPage).getByRole('radio').last()
     await effort.click()

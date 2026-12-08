@@ -1,5 +1,7 @@
 # Jean iOS Remote Client Implementation Plan
 
+> **Out of date.** This plan was written for the earlier Tauri and Rust app, which Jean no longer uses. Jean now runs on Go and [MyGo](https://mygo.run), and MyGo builds iOS apps too (see MyGo's `docs/mobile/`). Keep the product assumptions. Make a new plan for the architecture and the tasks before you start.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Ship an iPhone/iPad Jean client that stores multiple remote Jean Web Access instances, connects to one instance at a time, and displays the existing mobile Jean UI without running a local Jean backend.

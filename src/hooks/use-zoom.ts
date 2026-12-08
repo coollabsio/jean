@@ -5,6 +5,7 @@ import { ZOOM_LEVEL_DEFAULT, zoomLevelTicks } from '@/types/preferences'
 import { isClientMacOS } from '@/lib/platform'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useClientZoom } from '@/lib/client-zoom'
+import { onDisplayScaleChanged, setWindowZoom } from '@/lib/native-window'
 
 const tickValues = zoomLevelTicks.map(t => t.value)
 
@@ -55,8 +56,7 @@ async function applyZoom(scaleFactor: number) {
   }
 
   try {
-    const { getCurrentWebview } = await import('@tauri-apps/api/webview')
-    await getCurrentWebview().setZoom(scaleFactor)
+    await setWindowZoom(scaleFactor)
   } catch (error) {
     console.error('Failed to set zoom:', error)
   }
@@ -71,7 +71,7 @@ async function applyZoom(scaleFactor: number) {
  */
 async function moveTrafficLights(scaleFactor: number) {
   try {
-    const { invoke } = await import('@tauri-apps/api/core')
+    const { nativeInvoke: invoke } = await import('@/lib/native-bridge')
     const span = await invoke<number | null>('set_traffic_light_zoom', {
       zoom: scaleFactor,
       centerY: MAC_TITLEBAR_ICON_CENTER * scaleFactor,
@@ -162,12 +162,7 @@ export function useZoom() {
 
     void (async () => {
       try {
-        const { getCurrentWindow } = await import('@tauri-apps/api/window')
-        if (cancelled) return
-
-        unlisten = await getCurrentWindow().onScaleChanged(event => {
-          const displayScale = event.payload.scaleFactor
-
+        const stop = await onDisplayScaleChanged(displayScale => {
           // 100% zoom does not need a bounce refresh; calling setZoom(1) on
           // every scale change is what made the UI jump continuously.
           if (cancelled || isDefaultZoom(scaleFactor)) {
@@ -194,14 +189,10 @@ export function useZoom() {
 
           void (async () => {
             try {
-              const { getCurrentWebview } =
-                await import('@tauri-apps/api/webview')
-              if (cancelled) return
-              const webview = getCurrentWebview()
               // Bounce through 1 so WKWebView rebuilds its layer at the new DPR.
-              await webview.setZoom(1)
+              await setWindowZoom(1)
               if (cancelled) return
-              await webview.setZoom(scaleFactor)
+              await setWindowZoom(scaleFactor)
             } catch (error) {
               console.error(
                 'Failed to re-apply zoom after display scale change:',
@@ -218,6 +209,8 @@ export function useZoom() {
             }
           })()
         })
+        if (cancelled) stop()
+        else unlisten = stop
       } catch (error) {
         console.error('Failed to listen for display scale changes:', error)
       }

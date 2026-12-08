@@ -13,10 +13,7 @@ describe('KiroIcon', () => {
     expect(paths).toHaveLength(2)
     expect(paths[0]).toHaveAttribute('fill', 'currentColor')
     expect(paths[0]).toHaveAttribute('fill-opacity', '0.2')
-    expect(paths[0]).toHaveAttribute(
-      'd',
-      'M12 2 L21 7 V17 L12 22 L3 17 V7 Z'
-    )
+    expect(paths[0]).toHaveAttribute('d', 'M12 2 L21 7 V17 L12 22 L3 17 V7 Z')
     expect(paths[1]).toHaveAttribute('fill', 'currentColor')
     expect(paths[1]).toHaveAttribute(
       'd',

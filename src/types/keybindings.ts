@@ -1,6 +1,7 @@
 // Keybinding action identifiers - extensible for future shortcuts
 import { isNativeApp } from '@/lib/environment'
 import { isClientMacOS } from '@/lib/platform'
+import { hasNativeBridge } from '@/lib/native-bridge'
 
 export type KeybindingAction =
   | 'focus_chat_input'
@@ -461,8 +462,7 @@ export function formatShortcutDisplay(
   // On macOS web, Cmd shortcuts are intercepted by the browser.
   // Ctrl+key already works (both map to "mod"). Use a text label because the
   // Control glyph is not available in all browser fonts.
-  const isWeb =
-    typeof window !== 'undefined' && !('__TAURI_INTERNALS__' in window)
+  const isWeb = !hasNativeBridge()
   const useMacCtrl = isClientMacOS && isWeb
 
   return shortcut

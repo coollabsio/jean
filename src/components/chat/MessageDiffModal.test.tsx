@@ -13,7 +13,7 @@ import { useState, type ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { invoke, invokeForOptionalServer } from '@/lib/transport'
 
-let tauriAvailable = false
+let backendAvailable = false
 let editorAvailable = false
 let mobile = false
 let mockFileContent: string | undefined = undefined
@@ -32,7 +32,7 @@ vi.mock('@/services/preferences', () => ({
 }))
 
 vi.mock('@/services/projects', () => ({
-  isTauri: () => tauriAvailable,
+  isTauri: () => backendAvailable,
 }))
 
 vi.mock('@/lib/environment', () => ({
@@ -325,7 +325,7 @@ describe('MessageDiffModal file source', () => {
 describe('MessageDiffModal header', () => {
   beforeEach(() => {
     vi.mocked(invoke).mockClear()
-    tauriAvailable = false
+    backendAvailable = false
     editorAvailable = false
     mobile = false
     mockFileContent = undefined
@@ -352,7 +352,7 @@ describe('MessageDiffModal header', () => {
   })
 
   it('does not show an All changes button when native git diff is available', async () => {
-    tauriAvailable = true
+    backendAvailable = true
 
     render(
       <MessageDiffModal
@@ -506,7 +506,7 @@ describe('MessageDiffModal header', () => {
 
 describe('MessageDiffModal empty-file edits', () => {
   beforeEach(() => {
-    tauriAvailable = false
+    backendAvailable = false
     mockFileContent = undefined
   })
 

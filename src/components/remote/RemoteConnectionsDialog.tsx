@@ -681,9 +681,8 @@ export function RemoteConnectionsDialog({
   }
 
   const browseIdentityFile = async (target: 'install' | 'tunnel') => {
-    const { open } = await import('@tauri-apps/plugin-dialog')
-    const selected = await open({
-      multiple: false,
+    const { nativeInvoke } = await import('@/lib/native-bridge')
+    const selected = await nativeInvoke<string | null>('dialog_open', {
       title: 'SSH identity file',
     })
     if (typeof selected !== 'string') return

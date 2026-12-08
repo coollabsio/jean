@@ -2,20 +2,14 @@ import type React from 'react'
 import { Copy, Minus, Square, X } from '@/components/icons/reicon'
 import { cn } from '@/lib/utils'
 import { useWindowMaximized } from '@/hooks/use-window-maximized'
+import { minimizeWindow, toggleMaximizeWindow } from '@/lib/native-window'
 
-const getAppWindow = async () => {
-  const { getCurrentWindow } = await import('@tauri-apps/api/window')
-  return getCurrentWindow()
+const handleMinimize = () => {
+  void minimizeWindow()
 }
 
-const handleMinimize = async () => {
-  const appWindow = await getAppWindow()
-  await appWindow.minimize()
-}
-
-const handleToggleMaximize = async () => {
-  const appWindow = await getAppWindow()
-  await appWindow.toggleMaximize()
+const handleToggleMaximize = () => {
+  void toggleMaximizeWindow()
 }
 
 const handleClose = async () => {

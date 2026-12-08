@@ -4,7 +4,7 @@
 
 A dev environment for AI agents. Run Claude, Codex, Cursor, OpenCode, Pi, Command Code, Grok, Kimi Code, Antigravity, and Muse in parallel - each in its own git worktree - on your laptop or your own server.
 
-Tauri v2 · React 19 · Rust · TypeScript · Tailwind CSS v4 · shadcn/ui v4 · Zustand v5 · TanStack Query · Pierre Diffs · xterm.js
+Go · MyGo · React 19 · TypeScript · Tailwind CSS v4 · shadcn/ui v4 · Zustand v5 · TanStack Query · Pierre Diffs · xterm.js
 
 </div>
 
@@ -68,21 +68,30 @@ brew install --cask jean
 
 ### Building from Source
 
-Prerequisites:
+Jean is a Go app on [MyGo](https://mygo.run) with a React frontend. You need:
 
-- [Node.js](https://nodejs.org/)
-- [Rust](https://www.rust-lang.org/tools/install)
-- **Windows only**: In the Visual Studio Installer, ensure the **"Desktop development with C++"** workload is selected, which includes:
-  - MSVC C++ build tools
-  - Windows SDK (provides `kernel32.lib` and other system libraries required by Rust)
+- [Go](https://go.dev/dl/), the version in `go.mod`
+- [Bun](https://bun.sh)
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for full development setup and guidelines.
+MyGo needs no cgo, so you do not need a C compiler or system development packages. To build the desktop app, run:
+
+```bash
+bun install
+bun run mygo:build
+```
+
+The packages are in `build/<os>-<arch>/`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development setup.
 
 ## Platform Support
 
 - **macOS**: Tested
 - **Windows**: Not fully tested
 - **Linux**: Community tested (Arch Linux + Hyprland/Wayland)
+
+The desktop app uses the system webview. On Linux it needs GTK 3 and WebKitGTK 4.1
+(`sudo apt install libwebkit2gtk-4.1-0` on Debian and Ubuntu, `webkit2gtk-4.1` on Arch).
+On Windows 10 it needs the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+Windows 11 includes it.
 
 ## Web Access
 
@@ -144,9 +153,9 @@ to hide a server without removing it.
 
 ### Headless server (`jean-server`)
 
-Run Jean as a standalone Linux server with browser Web Access - no desktop
-window, GTK, or WebView required. Linux **amd64** and **arm64** only
-(glibc + OpenSSL 3; Ubuntu 22.04+ / Debian 12+ recommended).
+Run Jean as a standalone Linux server with browser Web Access. The server has
+no desktop window and needs no GTK or WebView. Release binaries are for Linux
+**amd64** and **arm64**.
 
 #### Install (release binary + systemd)
 
@@ -197,9 +206,18 @@ jean-server --host 127.0.0.1 --port 3456
 jean-server --host 127.0.0.1 --port 3456 --token "$JEAN_TOKEN"
 ```
 
-`--host` accepts `localhost`, presets (`tailscale`, `lan`, `0.0.0.0`, …), or
-any IP/hostname to bind only that interface. Docker images are also published
-as `ghcr.io/coollabsio/jean-server`.
+`--host` accepts `localhost` or an IP address. The installer also accepts the
+presets `tailscale` and `lan`. Docker images are published as
+`ghcr.io/coollabsio/jean-server`.
+
+To run the server from a clone, build the frontend first. The server serves
+`dist/` from the current directory:
+
+```bash
+bun install
+bun run build
+go run ./cmd/jean-server --host 127.0.0.1 --port 3456
+```
 
 See [docs/headless-server.md](docs/headless-server.md) for systemd details,
 reverse proxies, updates, and security notes.

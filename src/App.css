@@ -603,9 +603,11 @@
 
 /* Ensures the title bar window controls (minimize, maximize, close) remain clickable
    above Radix modal overlays (e.g. onboarding dialog). The title bar uses
-   data-tauri-drag-region and z-[60] to sit above the z-50 dialog overlay. */
-[data-tauri-drag-region] {
+   data-drag-region and z-[60] to sit above the z-50 dialog overlay. */
+[data-drag-region] {
   pointer-events: auto !important;
+  /* MyGo moves a frameless window from elements with --app-region: drag. */
+  --app-region: drag;
 }
 
 /* Native macOS traffic lights do not scale with the webview. The padding keeps

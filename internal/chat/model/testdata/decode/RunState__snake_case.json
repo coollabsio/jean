@@ -1,0 +1,8 @@
+{
+  "session_id": "s",
+  "worktree_id": "w",
+  "status": "idle",
+  "status_version": 3,
+  "actively_managed": false,
+  "waiting_for_input": false
+}
