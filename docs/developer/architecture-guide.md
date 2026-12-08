@@ -117,7 +117,7 @@ The page scheme handler sends a Content Security Policy (`pageCSP` in `origin.go
 Desktop lifecycle (`cmd/jean/main.go`):
 
 - Web Access starts at launch when `http_server_auto_start` is on (`desktop.AutoStartWebAccess`). The headless server starts its own server and does not call it.
-- `window.GuardQuit` defers a quit, with the main window hidden, while `registry.HasNonsurvivableRunningSessions` is true, and quits when those sessions end. A Dock click shows the window and cancels the quit. A quit that the OS forces (logout) is not deferred.
+- `window.GuardQuit` stops a quit and hides the main window while `registry.HasNonsurvivableRunningSessions` is true, as Jean 1.0 did. Jean does not quit later on its own: a Dock click shows the window, and the user quits again after those sessions end. A quit that the OS forces (logout) is not stopped.
 - `window.MigrateWindowState` copies the main window size and position from the Tauri `.window-state.json` into MyGo's state one time, when MyGo has none.
 
 ### Known gaps in the desktop shell
