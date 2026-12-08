@@ -12,6 +12,7 @@ import { toast } from 'sonner'
 
 import { invoke } from '@/lib/transport'
 import { isNativeApp } from './environment'
+import { isWindowActive } from './native-window'
 import { useChatStore } from '@/store/chat-store'
 import { useUIStore } from '@/store/ui-store'
 
@@ -43,7 +44,7 @@ export function resetNotificationFailureWarning(): void {
  */
 export function notifyIfBackground(title: string, body?: string): void {
   if (!isNativeApp()) return
-  if (document.hasFocus()) return // sound already covers the focused case
+  if (isWindowActive()) return // sound already covers the focused case
   sendNotification(title, body)
 }
 
@@ -81,7 +82,7 @@ export function notifySessionNeedsAttention(
   if (!isNativeApp()) return
 
   const viewingThisSession = isSessionCurrentlyViewed(sessionId)
-  if (document.hasFocus() && viewingThisSession) {
+  if (isWindowActive() && viewingThisSession) {
     // User can already see the approval UI; sound (if configured) is enough.
     return
   }

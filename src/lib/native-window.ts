@@ -71,6 +71,38 @@ export async function onWindowFocusChanged(
   return mygo().on<boolean>('mygo:window-active', handler)
 }
 
+function myGoWindowActive(): boolean | undefined {
+  const active = (globalThis as { mygo?: { windowActive?: unknown } }).mygo
+    ?.windowActive
+  return typeof active === 'boolean' ? active : undefined
+}
+
+/**
+ * Whether the user's input goes to this window. In the desktop app this is
+ * MyGo's native window state, not DOM focus: a native view in the window
+ * (the browser pane) takes DOM focus while the window stays in front, and
+ * then no DOM `focus` event comes back. Web access uses DOM focus.
+ */
+export function isWindowActive(): boolean {
+  return myGoWindowActive() ?? document.hasFocus()
+}
+
+/** Call `handler` each time the window becomes active. Returns unsubscribe. */
+export function onWindowActivated(handler: () => void): () => void {
+  window.addEventListener('focus', handler)
+  const rt = (globalThis as { mygo?: Partial<MyGoWindowRuntime> }).mygo
+  const offNative =
+    myGoWindowActive() !== undefined && typeof rt?.on === 'function'
+      ? rt.on<boolean>('mygo:window-active', active => {
+          if (active) handler()
+        })
+      : undefined
+  return () => {
+    window.removeEventListener('focus', handler)
+    offNative?.()
+  }
+}
+
 /**
  * Take over closing the window: while registered, a close (title bar button,
  * Cmd+Q, menu) calls `handler` instead, which decides and then calls
