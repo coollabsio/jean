@@ -281,13 +281,7 @@ function isPluginPresent(status: PluginStatus): boolean {
   )
 }
 
-function PluginCard({
-  plugin,
-  onInstalledChange,
-}: {
-  plugin: PluginDefinition
-  onInstalledChange: (pluginId: string, installed: boolean) => void
-}) {
+function PluginCard({ plugin }: { plugin: PluginDefinition }) {
   const [status, setStatus] = useState<PluginStatus | null>(null)
   const [checking, setChecking] = useState(true)
   const [installing, setInstalling] = useState(false)
@@ -303,14 +297,12 @@ function PluginCard({
         { pluginName: plugin.id }
       )
       setStatus(result)
-      onInstalledChange(plugin.id, isPluginPresent(result))
     } catch {
       setStatus({ installed: false, version: null })
-      onInstalledChange(plugin.id, false)
     } finally {
       setChecking(false)
     }
-  }, [plugin.id, onInstalledChange, serverId])
+  }, [plugin.id, serverId])
 
   React.useEffect(() => {
     checkStatus()
@@ -614,20 +606,11 @@ const PLUGIN_SECTIONS: {
 ]
 
 export const OpinionatedPane: React.FC = () => {
-  const [installedIds, setInstalledIds] = useState<Record<string, boolean>>({})
-  const handleInstalledChange = useCallback(
-    (pluginId: string, installed: boolean) =>
-      setInstalledIds(prev =>
-        prev[pluginId] === installed ? prev : { ...prev, [pluginId]: installed }
-      ),
-    []
-  )
-
-  // Installed plugins first; Array.sort is stable, so PLUGINS order is kept otherwise.
+  // Fixed order by name, so install state never moves a card.
   const sections = PLUGIN_SECTIONS.map(section => ({
     ...section,
     plugins: PLUGINS.filter(plugin => plugin.scope === section.scope).sort(
-      (a, b) => Number(!!installedIds[b.id]) - Number(!!installedIds[a.id])
+      (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
     ),
   })).filter(section => section.plugins.length > 0)
 
@@ -645,11 +628,7 @@ export const OpinionatedPane: React.FC = () => {
             title={section.title}
           >
             {section.plugins.map(plugin => (
-              <PluginCard
-                key={plugin.id}
-                plugin={plugin}
-                onInstalledChange={handleInstalledChange}
-              />
+              <PluginCard key={plugin.id} plugin={plugin} />
             ))}
           </ExtensionGroup>
         ))}

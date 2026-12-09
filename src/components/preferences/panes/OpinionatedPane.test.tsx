@@ -107,8 +107,8 @@ describe('OpinionatedPane', () => {
     )
   })
 
-  it('lists installed plugins first within a section', async () => {
-    const installed = new Set(['caveman', 'pstack'])
+  it('sorts plugins by name, whatever is installed', async () => {
+    const installed = new Set(['tstack', 'superpowers'])
     vi.mocked(invoke).mockImplementation(async (command, args) => {
       if (command === 'check_opinionated_plugin_status') {
         return {
@@ -133,9 +133,9 @@ describe('OpinionatedPane', () => {
       expect(names).toEqual([
         'Caveman',
         'pstack',
+        'Security Audit',
         'Superpowers',
         'tstack',
-        'Security Audit',
       ])
     })
   })
