@@ -183,7 +183,10 @@ import { StreamingStatusBar } from './StreamingStatusBar'
 import { ChatErrorFallback } from './ChatErrorFallback'
 import { logger } from '@/lib/logger'
 import { saveCrashState } from '@/lib/recovery'
-import { resolveSelectedModelForBackend } from '@/lib/session-defaults'
+import {
+  resolveDefaultEffortLevel,
+  resolveSelectedModelForBackend,
+} from '@/lib/session-defaults'
 import {
   isBackendAutoSteerEnabled,
   isSteerCapableBackend,
@@ -1042,26 +1045,10 @@ const ChatWindowContent = memo(function ChatWindowContent({
     defaultThinkingLevel
 
   // Per-session effort level, falls back to preferences default (backend-aware)
-  const defaultEffortLevel = isCodexBackend
-    ? ((
-        {
-          low: 'low',
-          medium: 'medium',
-          high: 'high',
-          xhigh: 'xhigh',
-        } as Record<string, EffortLevel>
-      )[preferences?.default_codex_reasoning_effort ?? 'high'] ?? 'high')
-    : isGrokBackend
-      ? ((
-          {
-            low: 'low',
-            medium: 'medium',
-            high: 'high',
-            xhigh: 'xhigh',
-            max: 'max',
-          } as Record<string, EffortLevel>
-        )[preferences?.default_grok_reasoning_effort ?? 'high'] ?? 'high')
-      : ((preferences?.default_effort_level as EffortLevel) ?? 'high')
+  const defaultEffortLevel = resolveDefaultEffortLevel(
+    selectedBackend,
+    preferences
+  )
   const sessionEffortLevel = useChatStore(state =>
     deferredSessionId ? state.effortLevels[deferredSessionId] : undefined
   )

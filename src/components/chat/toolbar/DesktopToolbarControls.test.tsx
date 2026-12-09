@@ -48,7 +48,6 @@ function renderDesktopToolbarControls(
     sessionHasMessages: false,
     providerLocked: false,
     customCliProfiles: [],
-    isCodex: true,
     prUrl: undefined,
     prNumber: undefined,
     displayStatus: undefined,
@@ -218,7 +217,6 @@ describe('DesktopToolbarControls', () => {
       customCliProfiles: [{ name: 'OpenRouter', settings_json: '{}' }],
       providerLocked: true,
       sessionHasMessages: true,
-      isCodex: false,
     })
     await openPicker()
 
@@ -231,7 +229,6 @@ describe('DesktopToolbarControls', () => {
     renderDesktopToolbarControls({
       selectedBackend: 'commandcode',
       selectedModel: 'commandcode/default',
-      isCodex: false,
       useAdaptiveThinking: false,
       hideThinkingLevel: false,
     })
@@ -244,7 +241,6 @@ describe('DesktopToolbarControls', () => {
 
   it('hides Claude-only Max and Ultracode effort for Codex', async () => {
     renderDesktopToolbarControls({
-      isCodex: true,
       selectedBackend: 'codex',
       useAdaptiveThinking: false,
       selectedEffortLevel: 'max',
@@ -285,7 +281,6 @@ describe('DesktopToolbarControls', () => {
     renderDesktopToolbarControls({
       selectedBackend: 'claude',
       selectedModel: 'claude-legacy',
-      isCodex: false,
       selectedThinkingLevel: 'megathink',
       modelReasoning: {
         type: 'thinking',
@@ -305,7 +300,6 @@ describe('DesktopToolbarControls', () => {
 
   it('shows PI effort options instead of Claude thinking on desktop', async () => {
     renderDesktopToolbarControls({
-      isCodex: false,
       selectedBackend: 'pi',
       selectedModel: 'pi/openai-codex/gpt-5.5',
       selectedEffortLevel: 'xhigh',
@@ -323,7 +317,6 @@ describe('DesktopToolbarControls', () => {
 
   it('shows only native Antigravity effort options', async () => {
     renderDesktopToolbarControls({
-      isCodex: false,
       selectedBackend: 'antigravity',
       selectedModel: 'antigravity/auto',
       selectedEffortLevel: 'medium',
@@ -345,7 +338,6 @@ describe('DesktopToolbarControls', () => {
     const user = userEvent.setup()
     const handleEffortLevelChange = vi.fn()
     renderDesktopToolbarControls({
-      isCodex: false,
       selectedBackend: 'muse',
       selectedModel: 'muse/default',
       selectedEffortLevel: 'high',
@@ -373,7 +365,6 @@ describe('DesktopToolbarControls', () => {
 
   it('shows High for a Claude-only effort that Muse cannot run', async () => {
     renderDesktopToolbarControls({
-      isCodex: false,
       selectedBackend: 'muse',
       selectedModel: 'muse/muse-spark-1.2',
       selectedEffortLevel: 'ultracode',
@@ -394,7 +385,6 @@ describe('DesktopToolbarControls', () => {
     const handleEffortLevelChange = vi.fn()
 
     renderDesktopToolbarControls({
-      isCodex: false,
       selectedBackend: 'claude',
       useAdaptiveThinking: true,
       selectedEffortLevel: 'medium',
@@ -414,7 +404,6 @@ describe('DesktopToolbarControls', () => {
 
   it('keeps Max effort available for Claude adaptive thinking', async () => {
     renderDesktopToolbarControls({
-      isCodex: false,
       selectedBackend: 'claude',
       useAdaptiveThinking: true,
       selectedEffortLevel: 'max',
@@ -426,7 +415,6 @@ describe('DesktopToolbarControls', () => {
 
   it('keeps Ultracode effort available for Claude adaptive thinking', async () => {
     renderDesktopToolbarControls({
-      isCodex: false,
       selectedBackend: 'claude',
       useAdaptiveThinking: true,
       selectedEffortLevel: 'ultracode',

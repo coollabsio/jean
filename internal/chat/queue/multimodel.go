@@ -118,6 +118,13 @@ func sendPromptToNewWorktree(ctx context.Context, rt *core.Runtime, worktreeID, 
 			args map[string]any
 		}{"set_session_effort_level", map[string]any{"effortLevel": effort}})
 	}
+	if target.ThinkingLevel != nil {
+		thinkingLevel = *target.ThinkingLevel
+		steps = append(steps, struct {
+			name string
+			args map[string]any
+		}{"set_session_thinking_level", map[string]any{"thinkingLevel": thinkingLevel}})
+	}
 	for _, step := range steps {
 		if err := dispatch(ctx, rt, step.name, with(step.args), nil); err != nil {
 			return err

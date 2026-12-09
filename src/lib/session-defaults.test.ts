@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  resolveDefaultEffortLevel,
   resolveDefaultModelForBackend,
   resolveSelectedModelForBackend,
 } from './session-defaults'
@@ -136,5 +137,27 @@ describe('resolveSelectedModelForBackend', () => {
     expect(
       resolveSelectedModelForBackend('codex', 'gpt-5.6-sol-fast', preferences)
     ).toBe('gpt-5.6-sol-fast')
+  })
+})
+
+describe('resolveDefaultEffortLevel', () => {
+  it('uses the backend-specific preference', () => {
+    const preferences = {
+      default_effort_level: 'max',
+      default_codex_reasoning_effort: 'low',
+      default_grok_reasoning_effort: 'max',
+    }
+    expect(resolveDefaultEffortLevel('claude', preferences)).toBe('max')
+    expect(resolveDefaultEffortLevel('codex', preferences)).toBe('low')
+    expect(resolveDefaultEffortLevel('grok', preferences)).toBe('max')
+  })
+
+  it('falls back to high', () => {
+    expect(resolveDefaultEffortLevel('claude', undefined)).toBe('high')
+    expect(
+      resolveDefaultEffortLevel('codex', {
+        default_codex_reasoning_effort: 'max',
+      })
+    ).toBe('high')
   })
 })

@@ -1,3 +1,4 @@
+import type { EffortLevel } from '@/types/chat'
 import type { CliBackend } from '@/types/preferences'
 import { DEFAULT_MODEL } from '@/store/chat-store'
 import { getModelImpliedBackend } from '@/lib/model-utils'
@@ -103,4 +104,44 @@ export function resolveSelectedModelForBackend(
     return sessionModel
   }
   return resolveDefaultModelForBackend(backend, preferences, availableModels)
+}
+
+const CODEX_EFFORT_DEFAULTS: Record<string, EffortLevel> = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  xhigh: 'xhigh',
+}
+const GROK_EFFORT_DEFAULTS: Record<string, EffortLevel> = {
+  ...CODEX_EFFORT_DEFAULTS,
+  max: 'max',
+}
+
+/** The effort level a new session of this backend starts with. */
+export function resolveDefaultEffortLevel(
+  backend: CliBackend,
+  preferences:
+    | {
+        default_effort_level?: string | null
+        default_codex_reasoning_effort?: string | null
+        default_grok_reasoning_effort?: string | null
+      }
+    | null
+    | undefined
+): EffortLevel {
+  if (backend === 'codex') {
+    return (
+      CODEX_EFFORT_DEFAULTS[
+        preferences?.default_codex_reasoning_effort ?? 'high'
+      ] ?? 'high'
+    )
+  }
+  if (backend === 'grok') {
+    return (
+      GROK_EFFORT_DEFAULTS[
+        preferences?.default_grok_reasoning_effort ?? 'high'
+      ] ?? 'high'
+    )
+  }
+  return (preferences?.default_effort_level as EffortLevel) ?? 'high'
 }

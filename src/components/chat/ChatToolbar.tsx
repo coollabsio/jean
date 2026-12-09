@@ -658,7 +658,6 @@ export const ChatToolbar = memo(function ChatToolbar({
               providerLocked={providerLocked}
               customCliProfiles={customCliProfiles}
               customCodexProviders={customCodexProviders}
-              isCodex={isCodex}
               modelReasoning={selectedModelReasoning}
               prUrl={isModal ? undefined : prUrl}
               prNumber={prNumber}

@@ -9,12 +9,6 @@ import {
   Paperclip,
 } from '@/components/icons/reicon'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -30,6 +24,11 @@ import {
 import { Kbd } from '@/components/ui/kbd'
 import { Textarea } from '@/components/ui/textarea'
 import { DesktopBackendModelPicker } from '@/components/chat/toolbar/DesktopBackendModelPicker'
+import { ExecutionModeDropdown } from '@/components/chat/toolbar/ExecutionModeDropdown'
+import {
+  ReasoningPanel,
+  resolveReasoningControl,
+} from '@/components/chat/toolbar/reasoning-control'
 import { RunOnSelect } from '@/components/projects/RunOnSelect'
 import { useInstalledBackends } from '@/hooks/useInstalledBackends'
 import { hasBlockingOpenOverlay } from '@/hooks/useMainWindowEventListeners'
@@ -38,7 +37,18 @@ import { cn } from '@/lib/utils'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import { useServerConnectionSnapshots } from '@/lib/server-connections'
 import { SettingsTargetProvider } from '@/lib/settings-target'
-import { resolveDefaultModelForBackend } from '@/lib/session-defaults'
+import {
+  resolveDefaultEffortLevel,
+  resolveDefaultModelForBackend,
+} from '@/lib/session-defaults'
+import { providerSupportsAdaptiveThinking } from '@/lib/model-utils'
+import { useClaudeCliStatus } from '@/services/claude-cli'
+import {
+  getCatalogModelReasoning,
+  supportedReasoningLevel,
+  useModelCatalog,
+} from '@/services/model-catalog'
+import { DEFAULT_THINKING_LEVEL } from '@/store/chat-store'
 import { worktreeBaseBranchOption } from '@/lib/remote-worktree-sources'
 import { usePreferences } from '@/services/preferences'
 import {
@@ -66,13 +76,15 @@ import {
 } from './worktree-draft'
 
 const EMPTY_PROFILES: never[] = []
+const DRAFT_MODE_VALUES = DRAFT_EXECUTION_MODES.map(option => option.value)
 
 /**
- * Embedded in the new-session modal: the modal owns the "Run on" choice,
- * Esc, and closing.
+ * Embedded in the new-session modal: the modal owns the "Run on" choice
+ * (shown here, in the strip under the composer), Esc, and closing.
  */
 export interface EmbeddedDraftOptions {
   targetProjectId: string
+  onTargetChange: (projectId: string) => void
   onDone: () => void
 }
 
@@ -132,6 +144,8 @@ export function NewWorktreeDraftView({
     model: string
   } | null>(null)
   const [mode, setMode] = useState<DraftExecutionMode | null>(null)
+  const [effortChoice, setEffortChoice] = useState<string | null>(null)
+  const [thinkingChoice, setThinkingChoice] = useState<string | null>(null)
   const [chosenBranch, setChosenBranch] = useState<string | null>(null)
   const [branchOpen, setBranchOpen] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -154,9 +168,41 @@ export function NewWorktreeDraftView({
       : resolveDefaultModelForBackend(backend, preferences)
   const executionMode =
     mode ?? resolveDraftExecutionMode(preferences?.default_execution_mode)
-  const executionModeLabel =
-    DRAFT_EXECUTION_MODES.find(option => option.value === executionMode)
-      ?.label ?? 'Build'
+
+  // Effort or thinking, as in the chat toolbar's model picker.
+  const { data: modelCatalog } = useModelCatalog()
+  const { data: cliStatus } = useClaudeCliStatus({ serverId })
+  const modelReasoning = getCatalogModelReasoning(modelCatalog, backend, model)
+  const reasoning = resolveReasoningControl({
+    backend,
+    model,
+    modelReasoning,
+    effortLevel: supportedReasoningLevel(
+      modelReasoning,
+      model,
+      'effort',
+      effortChoice ?? resolveDefaultEffortLevel(backend, preferences)
+    ),
+    thinkingLevel: supportedReasoningLevel(
+      modelReasoning,
+      model,
+      'thinking',
+      thinkingChoice ?? preferences?.thinking_level ?? DEFAULT_THINKING_LEVEL
+    ),
+    useAdaptiveThinking:
+      backend === 'antigravity' ||
+      backend === 'muse' ||
+      providerSupportsAdaptiveThinking(
+        model,
+        null,
+        preferences?.custom_cli_profiles,
+        cliStatus?.version ?? null,
+        modelReasoning === undefined
+          ? undefined
+          : modelReasoning?.type === 'effort'
+      ),
+    hideThinkingLevel: backend === 'cursor',
+  })
 
   const { data: remoteBranches, isLoading: branchesLoading } =
     useWorktreeBranches(targetProjectId)
@@ -187,7 +233,17 @@ export function NewWorktreeDraftView({
         {
           projectId: targetProjectId,
           prompt,
-          targets: [{ backend, model }],
+          targets: [
+            {
+              backend,
+              model,
+              ...(reasoning.kind === 'effort'
+                ? { effortLevel: reasoning.value }
+                : reasoning.kind === 'thinking'
+                  ? { thinkingLevel: reasoning.value }
+                  : {}),
+            },
+          ],
           executionMode,
           baseBranch,
         }
@@ -299,39 +355,36 @@ export function NewWorktreeDraftView({
                   onBackendModelChange={(nextBackend, nextModel) =>
                     setChoice({ backend: nextBackend, model: nextModel })
                   }
+                  triggerSuffix={
+                    reasoning.label && (
+                      <span className="shrink-0 text-muted-foreground/80">
+                        · {reasoning.label}
+                      </span>
+                    )
+                  }
+                  sidePanel={
+                    <ReasoningPanel
+                      reasoning={reasoning}
+                      onEffortLevelChange={setEffortChoice}
+                      onThinkingLevelChange={setThinkingChoice}
+                    />
+                  }
+                  closeOnSelect={false}
+                  footer={
+                    <ExecutionModeDropdown
+                      backend={backend}
+                      executionMode={executionMode}
+                      availableModes={DRAFT_MODE_VALUES}
+                      onSetExecutionMode={next =>
+                        setMode(next as DraftExecutionMode)
+                      }
+                      className="ml-auto"
+                      align="end"
+                      modal={false}
+                    />
+                  }
                 />
               </SettingsTargetProvider>
-              <DropdownMenu modal={false}>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    disabled={starting}
-                    aria-label="Execution mode"
-                    className="flex h-8 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground hover:bg-muted/80 hover:text-foreground"
-                  >
-                    {executionModeLabel}
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  {DRAFT_EXECUTION_MODES.map(option => (
-                    <DropdownMenuItem
-                      key={option.value}
-                      onSelect={() => setMode(option.value)}
-                      className="gap-2"
-                    >
-                      <Check
-                        className={cn(
-                          'size-3.5',
-                          option.value === executionMode
-                            ? 'opacity-100'
-                            : 'opacity-0'
-                        )}
-                      />
-                      {option.label}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
               <div className="ml-auto shrink-0 py-1 pl-2">
                 <button
                   type="submit"
@@ -347,19 +400,15 @@ export function NewWorktreeDraftView({
           </div>
         </form>
         <div className="mt-1.5 flex flex-wrap items-center gap-1 px-1">
-          {!embedded && (
-            <>
-              <RunOnSelect
-                variant="strip"
-                sourceProjectId={sourceProjectId}
-                value={targetProjectId}
-                onChange={setChosenTargetId}
-                disabled={starting}
-              />
-              {targets.length > 1 && (
-                <span className="text-muted-foreground/40">·</span>
-              )}
-            </>
+          <RunOnSelect
+            variant="strip"
+            sourceProjectId={sourceProjectId}
+            value={targetProjectId}
+            onChange={embedded?.onTargetChange ?? setChosenTargetId}
+            disabled={starting}
+          />
+          {targets.length > 1 && (
+            <span className="text-muted-foreground/40">·</span>
           )}
           <Popover open={branchOpen} onOpenChange={setBranchOpen}>
             <PopoverTrigger asChild>

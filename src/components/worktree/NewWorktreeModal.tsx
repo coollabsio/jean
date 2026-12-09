@@ -24,6 +24,7 @@ import { X } from '@/components/icons/reicon'
 import { Kbd } from '@/components/ui/kbd'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { getModifierSymbol } from '@/lib/platform'
+import { isNativeApp } from '@/lib/environment'
 import { useUIStore } from '@/store/ui-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { parseServerResourceKey } from '@/lib/server-resource'
@@ -460,14 +461,17 @@ function NewWorktreeModalContent({
               tabs={displayTabs}
               counts={{ issues: data.openIssueCount, prs: data.openPRCount }}
             />
-            {sourceProjectId && projectId && (
-              <RunOnSelect
-                sourceProjectId={sourceProjectId}
-                value={projectId}
-                onChange={handleTargetChange}
-                variant="header"
-              />
-            )}
+            {/* The native Actions tab shows "Run on" under its composer. */}
+            {sourceProjectId &&
+              projectId &&
+              !(activeTab === 'quick' && isNativeApp()) && (
+                <RunOnSelect
+                  sourceProjectId={sourceProjectId}
+                  value={projectId}
+                  onChange={handleTargetChange}
+                  variant="header"
+                />
+              )}
             <DialogClose
               aria-label="Close"
               className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -489,6 +493,7 @@ function NewWorktreeModalContent({
                 }
                 projectId={data.selectedProjectId}
                 sourceProjectId={sourceProjectId}
+                onTargetChange={handleTargetChange}
                 jeanConfig={data.jeanConfig}
                 remotes={data.remotes}
                 projectPath={data.selectedProject?.path}

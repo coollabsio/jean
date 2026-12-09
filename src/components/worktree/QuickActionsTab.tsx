@@ -51,6 +51,8 @@ export interface QuickActionsTabProps {
   projectId: string | null
   /** Project the modal was opened from (the draft composer's source). */
   sourceProjectId?: string | null
+  /** Changes the modal's "Run on" target from the draft composer. */
+  onTargetChange?: (projectId: string) => void
   jeanConfig: JeanConfig | null | undefined
   /**
    * Fallback remotes (usually for the default branch). When `projectPath` is
@@ -94,6 +96,7 @@ export function QuickActionsTab({
   isCreating,
   projectId,
   sourceProjectId,
+  onTargetChange,
   jeanConfig,
   remotes,
   projectPath,
@@ -391,6 +394,7 @@ export function QuickActionsTab({
             sourceProjectId={sourceProjectId}
             embedded={{
               targetProjectId: projectId,
+              onTargetChange: onTargetChange ?? (() => undefined),
               onDone: () =>
                 useUIStore.getState().setNewWorktreeModalOpen(false),
             }}

@@ -24,6 +24,8 @@ type PromptModelTarget struct {
 	Model       string  `json:"model"`
 	Provider    *string `json:"provider"`
 	EffortLevel *string `json:"effortLevel"`
+	// ThinkingLevel overrides the default thinking level for this target.
+	ThinkingLevel *string `json:"thinkingLevel"`
 }
 
 // PromptOnModelsResult lists the worktrees created, one per target.

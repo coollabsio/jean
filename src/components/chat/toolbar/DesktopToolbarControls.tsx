@@ -65,16 +65,9 @@ import {
 } from '@/lib/git-provider'
 import { providerLabels, useProjectGitProvider } from '@/services/git-provider'
 import {
-  CODEX_EFFORT_LEVEL_OPTIONS,
-  EFFORT_LEVEL_OPTIONS,
-  GROK_EFFORT_LEVEL_OPTIONS,
-  KIMI_EFFORT_LEVEL_OPTIONS,
-  ANTIGRAVITY_EFFORT_LEVEL_OPTIONS,
-  MUSE_EFFORT_LEVEL_OPTIONS,
-  PI_EFFORT_LEVEL_OPTIONS,
-  THINKING_LEVEL_OPTIONS,
-  withAdaptiveEffortOption,
-} from '@/components/chat/toolbar/toolbar-options'
+  ReasoningPanel,
+  resolveReasoningControl,
+} from '@/components/chat/toolbar/reasoning-control'
 import {
   getPrStatusDisplay,
   getProviderDisplayName,
@@ -82,7 +75,6 @@ import {
 import { cn } from '@/lib/utils'
 import { DesktopBackendModelPicker } from '@/components/chat/toolbar/DesktopBackendModelPicker'
 import { ExecutionModeDropdown } from '@/components/chat/toolbar/ExecutionModeDropdown'
-import { ReasoningLevelList } from '@/components/chat/toolbar/ReasoningLevelDropdown'
 import type { ModelReasoningCapability } from '@/services/model-catalog'
 
 const FOOTER_BUTTON_CLASS =
@@ -107,7 +99,6 @@ interface DesktopToolbarControlsProps {
   providerLocked?: boolean
   customCliProfiles: CustomCliProfile[]
   customCodexProviders?: CodexProviderProfile[]
-  isCodex: boolean
   modelReasoning?: ModelReasoningCapability | null
 
   prUrl: string | undefined
@@ -176,7 +167,6 @@ export function DesktopToolbarControls({
   providerLocked,
   customCliProfiles,
   customCodexProviders = EMPTY_CODEX_PROVIDERS,
-  isCodex,
   modelReasoning,
   prUrl,
   prNumber,
@@ -232,86 +222,6 @@ export function DesktopToolbarControls({
     (gitProvider === 'gitlab' ? 'gitlab.com' : 'github.com')
   const forgeRepoUrl = (owner: string, repo: string) =>
     hostedRepoWebUrl(forgeHost, owner, repo)
-  const isPi = selectedBackend === 'pi'
-  const isGrok = selectedBackend === 'grok'
-  const isKimi = selectedBackend === 'kimi'
-  const isAntigravity = selectedBackend === 'antigravity'
-  const isMuse = selectedBackend === 'muse'
-  const usesEffortControl =
-    modelReasoning?.type === 'effort' ||
-    (modelReasoning === undefined &&
-      (useAdaptiveThinking ||
-        isCodex ||
-        isPi ||
-        isGrok ||
-        isKimi ||
-        isAntigravity ||
-        isMuse))
-  const effortLevelOptions =
-    modelReasoning?.type === 'effort'
-      ? withAdaptiveEffortOption(modelReasoning.levels, selectedModel)
-      : isAntigravity
-        ? ANTIGRAVITY_EFFORT_LEVEL_OPTIONS
-        : isMuse
-          ? MUSE_EFFORT_LEVEL_OPTIONS
-          : isPi
-            ? withAdaptiveEffortOption(PI_EFFORT_LEVEL_OPTIONS, selectedModel)
-            : isCodex
-              ? withAdaptiveEffortOption(
-                  CODEX_EFFORT_LEVEL_OPTIONS,
-                  selectedModel
-                )
-              : isKimi
-                ? withAdaptiveEffortOption(
-                    KIMI_EFFORT_LEVEL_OPTIONS,
-                    selectedModel
-                  )
-                : isGrok
-                  ? withAdaptiveEffortOption(
-                      GROK_EFFORT_LEVEL_OPTIONS,
-                      selectedModel
-                    )
-                  : withAdaptiveEffortOption(
-                      EFFORT_LEVEL_OPTIONS,
-                      selectedModel
-                    )
-  const thinkingLevelOptions =
-    modelReasoning?.type === 'thinking'
-      ? withAdaptiveEffortOption(modelReasoning.levels, selectedModel)
-      : withAdaptiveEffortOption(THINKING_LEVEL_OPTIONS, selectedModel)
-  const effortOptionValues = new Set(effortLevelOptions.map(o => o.value))
-  const thinkingOptionValues = new Set(thinkingLevelOptions.map(o => o.value))
-  const displayedEffortLevel =
-    modelReasoning?.type === 'effort'
-      ? effortOptionValues.has(selectedEffortLevel)
-        ? selectedEffortLevel
-        : modelReasoning.default
-      : isCodex || isPi
-        ? selectedEffortLevel === 'max'
-          ? 'high'
-          : selectedEffortLevel === 'ultracode'
-            ? 'xhigh'
-            : selectedEffortLevel
-        : isGrok && selectedEffortLevel === 'ultracode'
-          ? 'max'
-          : isMuse && !effortOptionValues.has(selectedEffortLevel)
-            ? 'high' // Jean omits efforts Muse rejects, so Muse uses its default
-            : selectedEffortLevel
-  const displayedEffortLabel =
-    effortLevelOptions.find(o => o.value === displayedEffortLevel)?.label ??
-    displayedEffortLevel
-  const displayedThinkingLevel = thinkingOptionValues.has(selectedThinkingLevel)
-    ? selectedThinkingLevel
-    : modelReasoning?.type === 'thinking'
-      ? modelReasoning.default
-      : selectedThinkingLevel
-  const displayedThinkingLabel =
-    thinkingLevelOptions.find(o => o.value === displayedThinkingLevel)?.label ??
-    displayedThinkingLevel
-  const hideReasoningControl =
-    hideThinkingLevel ||
-    modelReasoning === null ||
-    selectedBackend === 'commandcode'
 
   // Prevent Radix from restoring focus to the trigger button;
   // redirect focus to the chat input instead.
@@ -384,28 +294,23 @@ export function DesktopToolbarControls({
     </DropdownMenu>
   ) : null
 
-  const reasoningPanel = hideReasoningControl ? null : usesEffortControl ? (
-    <ReasoningLevelList
-      title="Effort"
-      value={displayedEffortLevel}
-      options={effortLevelOptions}
-      onValueChange={handleEffortLevelChange}
-    />
-  ) : (
-    <ReasoningLevelList
-      title="Thinking"
-      value={displayedThinkingLevel}
-      options={thinkingLevelOptions}
-      onValueChange={handleThinkingLevelChange}
+  const reasoning = resolveReasoningControl({
+    backend: selectedBackend,
+    model: selectedModel,
+    modelReasoning,
+    effortLevel: selectedEffortLevel,
+    thinkingLevel: selectedThinkingLevel,
+    useAdaptiveThinking,
+    hideThinkingLevel,
+  })
+  const reasoningPanel = (
+    <ReasoningPanel
+      reasoning={reasoning}
+      onEffortLevelChange={handleEffortLevelChange}
+      onThinkingLevelChange={handleThinkingLevelChange}
     />
   )
-  const reasoningLabel = hideReasoningControl
-    ? null
-    : usesEffortControl
-      ? displayedEffortLabel
-      : displayedThinkingLevel === 'off'
-        ? null
-        : displayedThinkingLabel
+  const reasoningLabel = reasoning.label
 
   const executionModeControl = (
     <ExecutionModeDropdown

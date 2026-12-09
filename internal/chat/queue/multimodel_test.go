@@ -29,7 +29,7 @@ func init() {
 			return nil, nil
 		})
 	}
-	for _, name := range []string{"set_session_backend", "set_session_model", "set_session_provider", "set_session_effort_level"} {
+	for _, name := range []string{"set_session_backend", "set_session_model", "set_session_provider", "set_session_effort_level", "set_session_thinking_level"} {
 		record(name)
 	}
 	core.Register("get_sessions", func(_ context.Context, rt *core.Runtime, raw json.RawMessage) (any, error) {
@@ -90,6 +90,34 @@ func TestSendPromptToNewWorktreeQueuesThePromptWithTheTargetSettings(t *testing.
 	must(t, err)
 	if len(sessions.Sessions) != 1 || sessions.Sessions[0].SelectedExecutionMode == nil || *sessions.Sessions[0].SelectedExecutionMode != "yolo" {
 		t.Fatalf("sessions = %+v", sessions.Sessions)
+	}
+}
+
+func TestSendPromptToNewWorktreeUsesTheTargetThinkingLevel(t *testing.T) {
+	e := newEnv(t)
+	sender.reset(t, nil)
+	sessionCalls.Lock()
+	sessionCalls.log = nil
+	sessionCalls.Unlock()
+	dir := t.TempDir()
+	must(t, projects.SaveProjectsData(e.rt, &projects.ProjectsData{Worktrees: []projects.Worktree{
+		{ID: "wt", ProjectID: "project", Name: "base", Path: e.path, Branch: "main"},
+		{ID: "wt3", ProjectID: "project", Name: "w3", Path: dir, Branch: "w3"},
+	}}))
+
+	target := projects.PromptModelTarget{Backend: "claude", Model: "sonnet", ThinkingLevel: ptr("megathink")}
+	must(t, sendPromptToNewWorktree(context.Background(), e.rt, "wt3", "go", target, "build", "ultrathink"))
+	eventually(t, "the queued prompt to be sent", func() bool { return len(sender.sent()) == 1 })
+	waitIdle(t)
+
+	if req := sender.sent()[0]; *req.ThinkingLevel != "megathink" {
+		t.Fatalf("thinking level = %s", *req.ThinkingLevel)
+	}
+	sessionCalls.Lock()
+	calls := strings.Join(sessionCalls.log, "\n")
+	sessionCalls.Unlock()
+	if !strings.Contains(calls, `"thinkingLevel":"megathink"`) {
+		t.Fatalf("calls missing thinking level:\n%s", calls)
 	}
 }
 
