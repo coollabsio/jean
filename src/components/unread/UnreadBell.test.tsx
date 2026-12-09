@@ -148,7 +148,7 @@ function renderWithQueryClient(children: ReactNode) {
 
 async function openDropdown() {
   const user = userEvent.setup()
-  renderWithQueryClient(<UnreadBell title="Jean" />)
+  renderWithQueryClient(<UnreadBell />)
   await user.click(screen.getByRole('button', { name: /2 finished sessions/i }))
   await screen.findByText('Session one')
   return user
@@ -196,13 +196,13 @@ describe('UnreadBell', () => {
   })
 
   it('loads the unread list before the popover opens while sessions are unread', () => {
-    renderWithQueryClient(<UnreadBell title="Jean" />)
+    renderWithQueryClient(<UnreadBell />)
     expect(unreadSessionsEnabled).toBe(true)
   })
 
   it('does not load the unread list when nothing is unread', () => {
     unreadCount = 0
-    renderWithQueryClient(<UnreadBell title="Jean" />)
+    renderWithQueryClient(<UnreadBell />)
     expect(unreadSessionsEnabled).toBe(false)
   })
 
@@ -210,7 +210,7 @@ describe('UnreadBell', () => {
     const loadedSessions = allSessions
     allSessions = undefined
     allSessionsLoading = true
-    const view = renderWithQueryClient(<UnreadBell title="Jean" />)
+    const view = renderWithQueryClient(<UnreadBell />)
 
     fireEvent(window, new CustomEvent('command:open-unread-sessions'))
 
@@ -219,7 +219,7 @@ describe('UnreadBell', () => {
     ).toBeInTheDocument()
     allSessions = loadedSessions
     allSessionsLoading = false
-    view.rerender(<UnreadBell title="Jean" />)
+    view.rerender(<UnreadBell />)
 
     expect(await screen.findByText('Session one')).toBeInTheDocument()
   })
@@ -228,7 +228,7 @@ describe('UnreadBell', () => {
     unreadCount = 1
     allSessions = { entries: [] }
     allSessionsFetching = true
-    const view = renderWithQueryClient(<UnreadBell title="Jean" />)
+    const view = renderWithQueryClient(<UnreadBell />)
 
     await userEvent.click(
       screen.getByRole('button', { name: /1 finished session/i })
@@ -251,7 +251,7 @@ describe('UnreadBell', () => {
       ],
     }
     allSessionsFetching = false
-    view.rerender(<UnreadBell title="Jean" />)
+    view.rerender(<UnreadBell />)
 
     expect(await screen.findByText('Session one')).toBeInTheDocument()
     expect(
@@ -277,7 +277,7 @@ describe('UnreadBell', () => {
       ],
     }
     const user = userEvent.setup()
-    const view = renderWithQueryClient(<UnreadBell title="Jean" />)
+    const view = renderWithQueryClient(<UnreadBell />)
 
     await user.click(
       screen.getByRole('button', { name: /1 finished session/i })
@@ -289,9 +289,9 @@ describe('UnreadBell', () => {
 
     unreadCount = 0
     allSessions = { entries: [] }
-    view.rerender(<UnreadBell title="Jean" />)
+    view.rerender(<UnreadBell />)
     unreadCount = 1
-    view.rerender(<UnreadBell title="Jean" />)
+    view.rerender(<UnreadBell />)
 
     await user.click(
       screen.getByRole('button', { name: /1 finished session/i })
@@ -310,7 +310,7 @@ describe('UnreadBell', () => {
         },
       ],
     }
-    view.rerender(<UnreadBell title="Jean" />)
+    view.rerender(<UnreadBell />)
 
     expect(await screen.findByText('Session two')).toBeInTheDocument()
   })
@@ -330,7 +330,7 @@ describe('UnreadBell', () => {
       ],
     }
     allSessionsFetching = true
-    const view = renderWithQueryClient(<UnreadBell title="Jean" />)
+    const view = renderWithQueryClient(<UnreadBell />)
 
     await userEvent.click(
       screen.getByRole('button', { name: /1 finished session/i })
@@ -349,7 +349,7 @@ describe('UnreadBell', () => {
       ],
     }
     allSessionsFetching = false
-    view.rerender(<UnreadBell title="Jean" />)
+    view.rerender(<UnreadBell />)
 
     expect(await screen.findByText('Session two')).toBeInTheDocument()
     expect(screen.queryByText('No unread sessions')).not.toBeInTheDocument()
@@ -360,7 +360,7 @@ describe('UnreadBell', () => {
 
   it('shows cached unread sessions on the first click while refetching', async () => {
     allSessionsFetching = true
-    renderWithQueryClient(<UnreadBell title="Jean" />)
+    renderWithQueryClient(<UnreadBell />)
 
     await userEvent.click(
       screen.getByRole('button', { name: /2 finished sessions/i })
@@ -384,7 +384,7 @@ describe('UnreadBell', () => {
         },
       ],
     }
-    renderWithQueryClient(<UnreadBell title="Jean" />)
+    renderWithQueryClient(<UnreadBell />)
 
     await userEvent.click(
       screen.getByRole('button', { name: /1 finished session/i })
@@ -499,7 +499,7 @@ describe('UnreadBell', () => {
   })
 
   it('shows the finished sessions shortcut hint while a modifier is held on native desktop', () => {
-    renderWithQueryClient(<UnreadBell title="Jean" />)
+    renderWithQueryClient(<UnreadBell />)
 
     expect(
       screen
@@ -509,7 +509,7 @@ describe('UnreadBell', () => {
   })
 
   it('uses a bell ring animation on the finished-sessions badge by default', () => {
-    const { container } = renderWithQueryClient(<UnreadBell title="Jean" />)
+    const { container } = renderWithQueryClient(<UnreadBell />)
 
     const bell = container.querySelector('svg')
     expect(bell?.getAttribute('class') ?? '').toContain('bell-ring')
@@ -519,7 +519,7 @@ describe('UnreadBell', () => {
 
   it('disables the finished-sessions animation when preference is off', () => {
     finishedSessionAnimationEnabled = false
-    const { container } = renderWithQueryClient(<UnreadBell title="Jean" />)
+    const { container } = renderWithQueryClient(<UnreadBell />)
 
     const bell = container.querySelector('svg')
     expect(bell?.getAttribute('class') ?? '').not.toContain('bell-ring')

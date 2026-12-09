@@ -558,7 +558,7 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
           {/* react-doctor-disable-next-line react-doctor/no-static-element-interactions -- keeps diff/sync clicks from opening the row */}
           <span
             data-row-slot="git"
-            className="flex w-28 shrink-0 justify-end text-xs"
+            className="flex min-w-28 shrink-0 justify-end text-xs"
             onClick={e => e.stopPropagation()}
           >
             <GitStatusBadges

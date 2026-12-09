@@ -168,6 +168,10 @@ sudo ./scripts/install-jean-server.sh --uninstall -y
 If systemd is not available, the script still installs the binary + env file and
 prints an OpenRC example unit.
 
+The generated system and user units use `KillMode=process` to preserve child
+agent processes across restarts. After `systemctl stop`, those processes can
+remain running independently of the stopped service, potentially orphaned.
+
 ## Codex on Linux (bubblewrap sandbox)
 
 Codex's Linux sandbox needs [bubblewrap](https://github.com/containers/bubblewrap)
