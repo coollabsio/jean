@@ -57,7 +57,7 @@ func dispatch(ctx context.Context, rt *core.Runtime, name string, args map[strin
 	return json.Unmarshal(out, result)
 }
 
-func sendPromptToNewWorktree(ctx context.Context, rt *core.Runtime, worktreeID, prompt string, target projects.PromptModelTarget, executionMode, thinkingLevel string) error {
+func sendPromptToNewWorktree(ctx context.Context, rt *core.Runtime, worktreeID, prompt string, attachments projects.PromptAttachments, target projects.PromptModelTarget, executionMode, thinkingLevel string) error {
 	path, err := waitForWorktreePath(ctx, rt, worktreeID)
 	if err != nil {
 		return err
@@ -140,10 +140,10 @@ func sendPromptToNewWorktree(ctx context.Context, rt *core.Runtime, worktreeID, 
 	queued, err := model.NewValue(map[string]any{
 		"id":               core.NewUUID(),
 		"message":          prompt,
-		"pendingImages":    []any{},
-		"pendingFiles":     []any{},
+		"pendingImages":    nonNil(attachments.Images),
+		"pendingFiles":     nonNil(attachments.Files),
 		"pendingSkills":    []any{},
-		"pendingTextFiles": []any{},
+		"pendingTextFiles": nonNil(attachments.TextFiles),
 		"model":            target.Model,
 		"provider":         target.Provider,
 		"backend":          target.Backend,

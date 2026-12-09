@@ -61,7 +61,7 @@ func TestSendPromptToNewWorktreeQueuesThePromptWithTheTargetSettings(t *testing.
 	done := make(chan error, 1)
 	target := projects.PromptModelTarget{Backend: "codex", Model: "gpt-5.5", EffortLevel: ptr("high")}
 	go func() {
-		done <- projects.SendPromptToNewWorktree(context.Background(), e.rt, "wt2", "build it", target, "yolo", "think")
+		done <- projects.SendPromptToNewWorktree(context.Background(), e.rt, "wt2", "build it", projects.PromptAttachments{}, target, "yolo", "think")
 	}()
 	time.Sleep(20 * time.Millisecond)
 	dir := t.TempDir()
@@ -93,7 +93,7 @@ func TestSendPromptToNewWorktreeQueuesThePromptWithTheTargetSettings(t *testing.
 	}
 }
 
-func TestSendPromptToNewWorktreeUsesTheTargetThinkingLevel(t *testing.T) {
+func TestSendPromptToNewWorktreeUsesTheTargetThinkingLevelAndAttachments(t *testing.T) {
 	e := newEnv(t)
 	sender.reset(t, nil)
 	sessionCalls.Lock()
@@ -106,12 +106,18 @@ func TestSendPromptToNewWorktreeUsesTheTargetThinkingLevel(t *testing.T) {
 	}}))
 
 	target := projects.PromptModelTarget{Backend: "claude", Model: "sonnet", ThinkingLevel: ptr("megathink")}
-	must(t, sendPromptToNewWorktree(context.Background(), e.rt, "wt3", "go", target, "build", "ultrathink"))
+	attachments := projects.PromptAttachments{Images: []json.RawMessage{json.RawMessage(`{"id":"i1","path":"/tmp/shot.png","filename":"shot.png"}`)}}
+	must(t, sendPromptToNewWorktree(context.Background(), e.rt, "wt3", "go", attachments, target, "build", "ultrathink"))
 	eventually(t, "the queued prompt to be sent", func() bool { return len(sender.sent()) == 1 })
 	waitIdle(t)
 
-	if req := sender.sent()[0]; *req.ThinkingLevel != "megathink" {
+	req := sender.sent()[0]
+	if *req.ThinkingLevel != "megathink" {
 		t.Fatalf("thinking level = %s", *req.ThinkingLevel)
+	}
+	// The image is queued with the prompt and turns into a path reference.
+	if !strings.Contains(req.Message, "[Image attached: /tmp/shot.png - Use the Read tool to view this image]") {
+		t.Fatalf("message = %q", req.Message)
 	}
 	sessionCalls.Lock()
 	calls := strings.Join(sessionCalls.log, "\n")
@@ -125,7 +131,7 @@ func TestSendPromptToNewWorktreeTimesOut(t *testing.T) {
 	e := newEnv(t)
 	worktreeReadyTimeout, worktreePollInterval = 20*time.Millisecond, 5*time.Millisecond
 	t.Cleanup(func() { worktreeReadyTimeout, worktreePollInterval = 180*time.Second, 500*time.Millisecond })
-	err := sendPromptToNewWorktree(context.Background(), e.rt, "never", "x", projects.PromptModelTarget{Backend: "claude"}, "build", "off")
+	err := sendPromptToNewWorktree(context.Background(), e.rt, "never", "x", projects.PromptAttachments{}, projects.PromptModelTarget{Backend: "claude"}, "build", "off")
 	if err == nil || err.Error() != "worktree not ready after 0s: Worktree not found: never" {
 		t.Fatalf("err = %v", err)
 	}

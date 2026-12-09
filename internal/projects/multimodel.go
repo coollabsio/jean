@@ -2,6 +2,7 @@ package projects
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -33,11 +34,20 @@ type PromptOnModelsResult struct {
 	WorktreeIDs []string `json:"worktreeIds"`
 }
 
+// PromptAttachments are files the client saved on this server before the
+// prompt: the frontend's pending images, files and text files, as JSON
+// objects. They are queued with the prompt unchanged.
+type PromptAttachments struct {
+	Images    []json.RawMessage `json:"pendingImages"`
+	Files     []json.RawMessage `json:"pendingFiles"`
+	TextFiles []json.RawMessage `json:"pendingTextFiles"`
+}
+
 // SendPromptToNewWorktree is installed by the chat package. For one target it
 // waits for the worktree, opens or creates its session, applies the target's
 // backend, model, provider, effort and executionMode, and enqueues prompt.
 // start_prompt_on_models runs it in the background for each created worktree.
-var SendPromptToNewWorktree func(ctx context.Context, rt *core.Runtime, worktreeID, prompt string, target PromptModelTarget, executionMode, thinkingLevel string) error
+var SendPromptToNewWorktree func(ctx context.Context, rt *core.Runtime, worktreeID, prompt string, attachments PromptAttachments, target PromptModelTarget, executionMode, thinkingLevel string) error
 
 // ValidatePromptOnModels checks the prompt, the target count, duplicate
 // backend/model pairs and the execution mode.

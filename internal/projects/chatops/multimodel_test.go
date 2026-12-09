@@ -17,6 +17,7 @@ import (
 type cwHookCall struct {
 	worktreeID, prompt, mode, thinking string
 	target                             projects.PromptModelTarget
+	attachments                        projects.PromptAttachments
 }
 
 // cwInstallPromptHook replaces SendPromptToNewWorktree for the test and
@@ -25,8 +26,8 @@ func cwInstallPromptHook(t *testing.T) <-chan cwHookCall {
 	t.Helper()
 	calls := make(chan cwHookCall, 16)
 	prev := projects.SendPromptToNewWorktree
-	projects.SendPromptToNewWorktree = func(_ context.Context, _ *core.Runtime, worktreeID, prompt string, target projects.PromptModelTarget, mode, thinking string) error {
-		calls <- cwHookCall{worktreeID: worktreeID, prompt: prompt, mode: mode, thinking: thinking, target: target}
+	projects.SendPromptToNewWorktree = func(_ context.Context, _ *core.Runtime, worktreeID, prompt string, attachments projects.PromptAttachments, target projects.PromptModelTarget, mode, thinking string) error {
+		calls <- cwHookCall{worktreeID: worktreeID, prompt: prompt, mode: mode, thinking: thinking, target: target, attachments: attachments}
 		return nil
 	}
 	t.Cleanup(func() { projects.SendPromptToNewWorktree = prev })
@@ -172,7 +173,7 @@ func TestCWStartPromptOnModelsOneTargetWithBaseBranch(t *testing.T) {
 	calls := cwInstallPromptHook(t)
 	gitT(t, p.repo, "branch", "develop")
 
-	out := p.h.mustCall("start_prompt_on_models", `{"projectId":"p1","prompt":"hi","baseBranch":"develop","targets":[{"backend":"claude","model":"opus"}]}`)
+	out := p.h.mustCall("start_prompt_on_models", `{"projectId":"p1","prompt":"hi","baseBranch":"develop","targets":[{"backend":"claude","model":"opus"}],"pendingImages":[{"id":"i1","path":"/img.png"}]}`)
 	result := decode[projects.PromptOnModelsResult](t, out)
 	if len(result.WorktreeIDs) != 1 {
 		t.Fatalf("result = %s", out)
@@ -181,6 +182,10 @@ func TestCWStartPromptOnModelsOneTargetWithBaseBranch(t *testing.T) {
 	case c := <-calls:
 		if c.worktreeID != result.WorktreeIDs[0] || c.target.Backend != "claude" {
 			t.Fatalf("hook call = %+v", c)
+		}
+		// Attachments reach the queued prompt unchanged.
+		if len(c.attachments.Images) != 1 || !strings.Contains(string(c.attachments.Images[0]), `"/img.png"`) || c.attachments.Files != nil {
+			t.Fatalf("attachments = %+v", c.attachments)
 		}
 	case <-time.After(30 * time.Second):
 		t.Fatal("hook not called")
