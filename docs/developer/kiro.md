@@ -1,5 +1,9 @@
 # Kiro integration
 
+Kiro is a **beta** backend (`isBetaBackend` in `src/components/ui/backend-label.tsx`):
+the UI shows "Kiro (Beta)" until the open risks in "Known limitations" are
+checked with a logged-in account.
+
 Jean runs the Kiro CLI through its ACP server: `kiro-cli acp --agent-engine=v3
 --auth-method=cli` in the worktree (`internal/chat/kiro/kiro.go`). The process is
 attached to the turn. The user's extra CLI arguments (Settings > Backends) follow

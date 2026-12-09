@@ -137,7 +137,7 @@ const paneEntries: PreferenceSearchEntry[] = [
     paneTitle: 'Kiro',
     type: 'pane',
     title: 'Kiro Settings',
-    keywords: ['kiro', 'kiro cli', 'acp', 'kiro model'],
+    keywords: ['kiro', 'kiro cli', 'acp', 'kiro model', 'beta'],
     anchorId: 'pref-pane-kiro',
   },
   {

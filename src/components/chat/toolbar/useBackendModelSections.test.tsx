@@ -81,7 +81,7 @@ describe('useBackendModelSections (Kiro)', () => {
     ])
     expect(sections.find(section => section.backend === 'kiro')).toEqual({
       backend: 'kiro',
-      label: 'Kiro',
+      label: 'Kiro (Beta)',
       options: [
         { value: 'kiro/auto', label: 'Auto (task-routed)' },
         { value: 'kiro/claude-sonnet-4.6', label: 'Claude Sonnet 4.6' },

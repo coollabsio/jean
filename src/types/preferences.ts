@@ -2538,7 +2538,7 @@ export const backendOptions: { value: CliBackend; label: string }[] = [
   { value: 'antigravity', label: 'Antigravity CLI (Beta)' },
   { value: 'muse', label: 'Muse (Beta)' },
   { value: 'devin', label: 'Devin (Beta)' },
-  { value: 'kiro', label: 'Kiro' },
+  { value: 'kiro', label: 'Kiro (Beta)' },
 ]
 
 export type TerminalApp =
@@ -2655,7 +2655,7 @@ export const newSessionKindOptions: {
   { value: 'antigravity', label: 'Antigravity CLI (Beta)' },
   { value: 'muse', label: 'Muse (Beta)' },
   { value: 'devin', label: 'Devin (Beta)' },
-  { value: 'kiro', label: 'Kiro' },
+  { value: 'kiro', label: 'Kiro (Beta)' },
 ]
 
 export function getNewSessionKindLabel(
