@@ -67,11 +67,22 @@ import {
 
 const EMPTY_PROFILES: never[] = []
 
+/**
+ * Embedded in the new-session modal: the modal owns the "Run on" choice,
+ * Esc, and closing.
+ */
+export interface EmbeddedDraftOptions {
+  targetProjectId: string
+  onDone: () => void
+}
+
 /** Draft screen that starts a new worktree from its first prompt (native only). */
 export function NewWorktreeDraftView({
   sourceProjectId,
+  embedded,
 }: {
   sourceProjectId: string
+  embedded?: EmbeddedDraftOptions
 }) {
   const queryClient = useQueryClient()
   const { data: projects, isSuccess: projectsLoaded } = useProjects()
@@ -81,12 +92,13 @@ export function NewWorktreeDraftView({
   const unsupported =
     projectsLoaded && (!sourceProject || !!sourceProject.server)
   useEffect(() => {
-    if (unsupported) useUIStore.getState().closeWorktreeDraft()
-  }, [unsupported])
+    if (unsupported && !embedded) useUIStore.getState().closeWorktreeDraft()
+  }, [unsupported, embedded])
 
   const { targets, repoKey } = useProjectServerTargets(sourceProjectId)
   const [chosenTargetId, setChosenTargetId] = useState<string | null>(null)
   const targetProjectId =
+    embedded?.targetProjectId ??
     chosenTargetId ??
     resolveDefaultTargetProjectId(targets, sourceProjectId, repoKey)
   const targetProject = projects?.find(p => p.id === targetProjectId)
@@ -186,7 +198,8 @@ export function NewWorktreeDraftView({
       })
       const worktreeId = result.worktreeIds[0]
       if (worktreeId) openStartedWorktree(targetProjectId, worktreeId)
-      useUIStore.getState().closeWorktreeDraft()
+      if (embedded) embedded.onDone()
+      else useUIStore.getState().closeWorktreeDraft()
     } catch (error) {
       // Keep the draft so the prompt is not lost.
       toast.error(`Failed to start the worktree: ${error}`, { id: toastId })
@@ -195,7 +208,9 @@ export function NewWorktreeDraftView({
   }
 
   // Esc discards the draft unless a menu or dialog is open.
+  const isEmbedded = !!embedded
   useEffect(() => {
+    if (isEmbedded) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       if (hasBlockingOpenOverlay()) return
@@ -204,7 +219,7 @@ export function NewWorktreeDraftView({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [isEmbedded])
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -212,16 +227,23 @@ export function NewWorktreeDraftView({
   }, [])
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center overflow-y-auto bg-background px-4">
+    <div
+      className={cn(
+        'flex w-full flex-col items-center',
+        !embedded && 'h-full justify-center overflow-y-auto bg-background px-4'
+      )}
+    >
       <div className="w-full max-w-3xl">
-        <div className="mb-4 flex items-baseline gap-2 px-1">
-          <span className="truncate text-sm text-muted-foreground">
-            {sourceProject?.name}
-          </span>
-          <span className="ml-auto hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground sm:flex">
-            <Kbd>Esc</Kbd> discard draft
-          </span>
-        </div>
+        {!embedded && (
+          <div className="mb-4 flex items-baseline gap-2 px-1">
+            <span className="truncate text-sm text-muted-foreground">
+              {sourceProject?.name}
+            </span>
+            <span className="ml-auto hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground sm:flex">
+              <Kbd>Esc</Kbd> discard draft
+            </span>
+          </div>
+        )}
         <form
           className="relative overflow-hidden sm:rounded-lg border-t border-border/30 bg-card sm:border dark:bg-[color-mix(in_oklab,var(--background),white_3%)]"
           onSubmit={event => {
@@ -325,15 +347,19 @@ export function NewWorktreeDraftView({
           </div>
         </form>
         <div className="mt-1.5 flex flex-wrap items-center gap-1 px-1">
-          <RunOnSelect
-            variant="strip"
-            sourceProjectId={sourceProjectId}
-            value={targetProjectId}
-            onChange={setChosenTargetId}
-            disabled={starting}
-          />
-          {targets.length > 1 && (
-            <span className="text-muted-foreground/40">·</span>
+          {!embedded && (
+            <>
+              <RunOnSelect
+                variant="strip"
+                sourceProjectId={sourceProjectId}
+                value={targetProjectId}
+                onChange={setChosenTargetId}
+                disabled={starting}
+              />
+              {targets.length > 1 && (
+                <span className="text-muted-foreground/40">·</span>
+              )}
+            </>
           )}
           <Popover open={branchOpen} onOpenChange={setBranchOpen}>
             <PopoverTrigger asChild>

@@ -488,6 +488,7 @@ function NewWorktreeModalContent({
                   data.createBaseSession.isPending
                 }
                 projectId={data.selectedProjectId}
+                sourceProjectId={sourceProjectId}
                 jeanConfig={data.jeanConfig}
                 remotes={data.remotes}
                 projectPath={data.selectedProject?.path}

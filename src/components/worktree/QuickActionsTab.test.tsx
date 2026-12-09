@@ -36,6 +36,24 @@ vi.mock('@/services/projects', async importOriginal => {
   }
 })
 
+// The composer has its own tests; here only its wiring matters.
+vi.mock('@/components/chat/NewWorktreeDraftView', () => ({
+  NewWorktreeDraftView: (props: {
+    sourceProjectId: string
+    embedded?: { targetProjectId: string; onDone: () => void }
+  }) => (
+    <button
+      type="button"
+      data-testid="draft-composer"
+      data-source={props.sourceProjectId}
+      data-target={props.embedded?.targetProjectId}
+      onClick={props.embedded?.onDone}
+    >
+      composer
+    </button>
+  ),
+}))
+
 const sampleBranches = ['develop', 'main', 'release/1.0', 'v4.x']
 
 function renderTab(props: Partial<Parameters<typeof QuickActionsTab>[0]> = {}) {
@@ -70,27 +88,38 @@ beforeEach(() => {
 })
 
 describe('QuickActionsTab', () => {
-  describe('start with a prompt', () => {
-    it('closes the modal and opens the draft in the native app', async () => {
+  describe('draft composer (native app)', () => {
+    it('replaces the action cards with the composer for the Run on target', async () => {
       mocks.native = true
       useUIStore.setState({ newWorktreeModalOpen: true })
       const user = userEvent.setup()
-      renderTab()
+      renderTab({ sourceProjectId: 'project-1', projectId: 'remote:p' })
 
-      await user.click(
-        screen.getByRole('button', { name: 'Start with a prompt' })
-      )
+      const composer = screen.getByTestId('draft-composer')
+      expect(composer).toHaveAttribute('data-source', 'project-1')
+      expect(composer).toHaveAttribute('data-target', 'remote:p')
+      expect(screen.queryByText('New Worktree')).not.toBeInTheDocument()
+
+      // Starting from the composer closes the modal.
+      await user.click(composer)
       expect(useUIStore.getState().newWorktreeModalOpen).toBe(false)
-      expect(useUIStore.getState().worktreeDraft).toEqual({
-        projectId: 'project-1',
-      })
     })
 
-    it('is hidden in web access', () => {
-      renderTab()
-      expect(
-        screen.queryByRole('button', { name: 'Start with a prompt' })
-      ).not.toBeInTheDocument()
+    it('keeps base session and empty worktree as links', async () => {
+      mocks.native = true
+      const user = userEvent.setup()
+      renderTab({ sourceProjectId: 'project-1' })
+
+      await user.click(screen.getByRole('button', { name: 'Empty worktree' }))
+      expect(onCreateWorktree).toHaveBeenCalledWith(undefined, 'main')
+      await user.click(screen.getByRole('button', { name: 'New Base Session' }))
+      expect(onBaseSession).toHaveBeenCalled()
+    })
+
+    it('keeps the action cards in web access', () => {
+      renderTab({ sourceProjectId: 'project-1' })
+      expect(screen.queryByTestId('draft-composer')).not.toBeInTheDocument()
+      expect(screen.getByText('New Worktree')).toBeInTheDocument()
     })
   })
 
