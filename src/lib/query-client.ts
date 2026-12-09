@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
+import { keepRecentWorktreesFresh } from './recent-worktree-cache'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,3 +26,10 @@ export const queryClient = new QueryClient({
 queryClient.setQueryDefaults(['git-status'], {
   gcTime: 1000 * 60 * 2,
 })
+
+// The Inbox list is refreshed in the background while the sidebar is closed
+// (keepRecentWorktreesFresh), so keep it cached until the sidebar opens again.
+queryClient.setQueryDefaults(['recent-worktrees'], {
+  gcTime: Infinity,
+})
+keepRecentWorktreesFresh(queryClient)
