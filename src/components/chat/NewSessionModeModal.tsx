@@ -41,6 +41,7 @@ import { useKimiCliStatus } from '@/services/kimi-cli'
 import { useDevinCliStatus } from '@/services/devin-cli'
 import { useAntigravityCliStatus } from '@/services/antigravity-cli'
 import { useMuseCliStatus } from '@/services/muse-cli'
+import { useKiroCliStatus } from '@/services/kiro-cli'
 import { useChatStore } from '@/store/chat-store'
 import { useUIStore } from '@/store/ui-store'
 import {
@@ -75,6 +76,7 @@ const BACKEND_ORDER: CliBackend[] = [
   'devin',
   'antigravity',
   'muse',
+  'kiro',
 ]
 
 export function NewSessionModeModal() {
@@ -104,6 +106,7 @@ export function NewSessionModeModal() {
   const devinStatus = useDevinCliStatus(statusOptions)
   const antigravityStatus = useAntigravityCliStatus(statusOptions)
   const museStatus = useMuseCliStatus(statusOptions)
+  const kiroStatus = useKiroCliStatus(statusOptions)
   const { data: preferences } = usePreferences(targetServerId)
   const [nativePickerKind, setNativePickerKind] =
     useState<NativeCliSessionKind | null>(null)
@@ -164,6 +167,10 @@ export function NewSessionModeModal() {
         installed: museStatus.data?.installed,
         path: museStatus.data?.path,
       },
+      kiro: {
+        installed: kiroStatus.data?.installed,
+        path: kiroStatus.data?.path,
+      },
     }
 
     return BACKEND_ORDER.map((backend, index) => {
@@ -194,6 +201,8 @@ export function NewSessionModeModal() {
     antigravityStatus.data?.path,
     museStatus.data?.installed,
     museStatus.data?.path,
+    kiroStatus.data?.installed,
+    kiroStatus.data?.path,
     opencodeStatus.data?.installed,
     opencodeStatus.data?.path,
     piStatus.data?.installed,
@@ -211,7 +220,8 @@ export function NewSessionModeModal() {
     kimiStatus.isLoading ||
     antigravityStatus.isLoading ||
     museStatus.isLoading ||
-    devinStatus.isLoading
+    devinStatus.isLoading ||
+    kiroStatus.isLoading
 
   const nativePickerCommand = useMemo(() => {
     if (nativePickerKind === null || nativePickerKind === 'terminal') {

@@ -91,6 +91,7 @@ func GetSessionDebugInfo(rt *core.Runtime, worktreeID, sessionID string) (model.
 		DevinSessionID:       session.DevinSessionID,
 		AntigravitySessionID: session.AntigravitySessionID,
 		MuseSessionID:        session.MuseSessionID,
+		KiroSessionID:        session.KiroSessionID,
 		ClaudeJSONLFile:      claudeJSONLFile(session.ClaudeSessionID),
 		RunLogFiles:          files,
 		TotalUsage:           total,

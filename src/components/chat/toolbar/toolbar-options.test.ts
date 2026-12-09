@@ -1,6 +1,11 @@
+// Vite resolves this relative to the test file, not the cwd.
+import goPreferencesSource from '../../../../internal/preferences/types_gen.go?raw'
 import { describe, expect, it } from 'vitest'
+import { defaultPreferences } from '@/types/preferences'
+import { resolveDefaultModelForBackend } from '@/lib/session-defaults'
 import {
   DEVIN_MODEL_OPTIONS,
+  KIRO_MODEL_OPTIONS,
   ANTIGRAVITY_EFFORT_LEVEL_OPTIONS,
   EFFORT_LEVEL_OPTIONS,
   MUSE_EFFORT_LEVEL_OPTIONS,
@@ -50,6 +55,21 @@ describe('DEVIN_MODEL_OPTIONS', () => {
     expect(DEVIN_MODEL_OPTIONS).toEqual([
       { value: 'devin/default', label: 'Configured default' },
     ])
+  })
+})
+
+describe('KIRO_MODEL_OPTIONS', () => {
+  it('offers the namespaced kiro/auto default that TS and Go both store', () => {
+    const goDefaults = [
+      ...goPreferencesSource.matchAll(/SelectedKiroModel:\s*"([^"]+)"/g),
+    ].map(match => match[1])
+    const goDefault = goDefaults[0]
+
+    expect(goDefaults.length).toBeGreaterThan(0)
+    expect(new Set(goDefaults)).toEqual(new Set(['kiro/auto']))
+    expect(defaultPreferences.selected_kiro_model).toBe(goDefault)
+    expect(resolveDefaultModelForBackend('kiro', undefined)).toBe(goDefault)
+    expect(KIRO_MODEL_OPTIONS.map(option => option.value)).toContain(goDefault)
   })
 })
 

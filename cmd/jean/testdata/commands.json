@@ -366,6 +366,15 @@
   "check_kimi_cli_version_exists": {
     "args": null
   },
+  "check_kiro_cli_auth": {
+    "args": null
+  },
+  "check_kiro_cli_installed": {
+    "args": null
+  },
+  "check_kiro_cli_version_exists": {
+    "args": null
+  },
   "check_mcp_health": {
     "args": [
       "backend",
@@ -693,6 +702,9 @@
   "detect_kimi_in_path": {
     "args": null
   },
+  "detect_kiro_in_path": {
+    "args": null
+  },
   "detect_muse_in_path": {
     "args": null
   },
@@ -907,6 +919,9 @@
     "args": null
   },
   "get_available_kimi_versions": {
+    "args": null
+  },
+  "get_available_kiro_versions": {
     "args": null
   },
   "get_available_opencode_versions": {
@@ -1155,6 +1170,12 @@
     "args": []
   },
   "get_kimi_install_command": {
+    "args": null
+  },
+  "get_kiro_cli_binary_path": {
+    "args": null
+  },
+  "get_kiro_install_command": {
     "args": null
   },
   "get_linear_issue": {
@@ -1554,6 +1575,9 @@
       "version"
     ]
   },
+  "install_kiro_cli": {
+    "args": null
+  },
   "install_missing_codex_code_mode_host": {
     "args": []
   },
@@ -1789,6 +1813,12 @@
     "args": []
   },
   "list_kimi_models": {
+    "args": null
+  },
+  "list_kiro_agents": {
+    "args": null
+  },
+  "list_kiro_models": {
     "args": null
   },
   "list_linear_issues": {
@@ -3357,6 +3387,9 @@
   "uninstall_kimi_cli": {
     "args": null
   },
+  "uninstall_kiro_cli": {
+    "args": null
+  },
   "uninstall_muse_cli": {
     "args": null
   },
@@ -3385,6 +3418,9 @@
     "args": null
   },
   "update_kimi_cli": {
+    "args": null
+  },
+  "update_kiro_cli": {
     "args": null
   },
   "update_muse_cli": {

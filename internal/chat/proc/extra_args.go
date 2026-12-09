@@ -69,6 +69,15 @@ var reservedFlags = map[model.Backend][]string{
 		"-p", "--print", "--prompt", "--output-format", "--mode", "--sandbox",
 		"--dangerously-skip-permissions", "-r", "--resume", "--conversation", "--json-schema",
 	},
+	// From `kiro-cli acp --help` (kiro-cli 3.9.0). The trust flags bypass
+	// Jean's permission prompts. Jean sets the agent, model and effort over
+	// ACP: `--agent` fails the V3 spawn, `--model` and `--effort` would be
+	// overridden. `--login` logs in and exits instead of serving ACP.
+	model.BackendKiro: {
+		"acp", "--agent-engine", "--auth-method", "--authMethod", "-a",
+		"--trust-all-tools", "--trust-tools", "--agent", "--model", "--effort",
+		"--login",
+	},
 	model.BackendMuse: {
 		"--json", "--permission-profile", "--output-schema", "--trust-workspace",
 		"--disable-request-user-input", "--disable-sandbox", "--yolo",
@@ -146,7 +155,8 @@ func FilterExtraArgs(user, jeanArgs []string, backend model.Backend) []string {
 		}
 		name := flagName(token)
 		dropping = slices.Contains(reserved, name) ||
-			(slices.Contains(jeanFlags, name) && !slices.Contains(repeatable, name))
+			(slices.Contains(jeanFlags, name) && !slices.Contains(repeatable, name)) ||
+			(backend == model.BackendKiro && clusterHasReserved(name, reserved))
 		if dropping {
 			log.Printf("Ignoring extra %s CLI argument '%s': Jean controls this flag", backend, name)
 		} else {
@@ -154,6 +164,22 @@ func FilterExtraArgs(user, jeanArgs []string, backend model.Backend) []string {
 		}
 	}
 	return kept
+}
+
+// clusterHasReserved reports a single-dash cluster (`-av`) that holds a
+// reserved short flag (`-a`). Only Kiro is scanned: its short flags take no
+// value. Other CLIs attach values to short flags (Codex `-ckey=value`).
+func clusterHasReserved(name string, reserved []string) bool {
+	cluster, ok := strings.CutPrefix(name, "-")
+	if !ok || strings.HasPrefix(cluster, "-") || len(cluster) < 2 {
+		return false
+	}
+	for _, c := range cluster {
+		if slices.Contains(reserved, "-"+string(c)) {
+			return true
+		}
+	}
+	return false
 }
 
 // BuildExtraArgs parses and filters a raw preference value ("" when unset)

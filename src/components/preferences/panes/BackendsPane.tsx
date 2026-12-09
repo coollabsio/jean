@@ -9,6 +9,7 @@ import { GeneralPane } from './GeneralPane'
 import { AntigravityPane } from './AntigravityPane'
 import { MusePane } from './MusePane'
 import { CliExtraArgsSection } from './CliExtraArgsSection'
+import { KiroPane } from './KiroPane'
 import {
   ClaudeProvidersSection,
   CodexProvidersSection,
@@ -27,6 +28,7 @@ const CLI_BACKEND_PANES = [
   'devin',
   'antigravity',
   'muse',
+  'kiro',
 ] as const satisfies readonly (CliBackend & PreferencePane)[]
 
 const TOOL_PANES = [
@@ -72,6 +74,8 @@ function BackendSettings({ backend }: { backend: BackendPane }) {
       return <AntigravityPane />
     case 'muse':
       return <MusePane />
+    case 'kiro':
+      return <KiroPane />
     case 'claude':
       return (
         <>

@@ -217,3 +217,25 @@ func TestSplitShellWordsMatchesShellWordsCrate(t *testing.T) {
 		}
 	}
 }
+
+func TestKiroDropsEngineAuthTrustAndACPOwnedFlags(t *testing.T) {
+	jean := []string{"acp", "--agent-engine=v3", "--auth-method=cli"}
+	for raw, want := range map[string][]string{
+		"--agent-engine v2 --auth-method=client --verbose --model x":        {"--verbose"},
+		"--agent dev --model=x --effort high --verbose":                     {"--verbose"},
+		"--authMethod client -a --trust-all-tools --trust-tools fs_read -v": {"-v"},
+		"--login --workspace-trust untrusted":                               {"--workspace-trust", "untrusted"},
+		"-av -va -vv":                                                       {"-vv"},
+	} {
+		got, err := BuildExtraArgs(raw, jean, model.BackendKiro)
+		if err != nil {
+			t.Fatal(err)
+		}
+		eqArgs(t, got, want...)
+	}
+}
+
+func TestShortTokensWithAttachedValuesAreNotScannedOutsideKiro(t *testing.T) {
+	// Codex reserves -o and -s; -cmodel=x is -c with a value, not a cluster.
+	eqArgs(t, FilterExtraArgs([]string{"-cmodel=x"}, nil, model.BackendCodex), "-cmodel=x")
+}

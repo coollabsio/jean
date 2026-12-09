@@ -61,10 +61,22 @@ func runUsesDevinHistoryParser(sessionBackend model.Backend, run *model.RunEntry
 	return sessionBackend == model.BackendDevin
 }
 
-// runCanResumeProcess: Devin has an attached ACP process, not a host Jean
-// can reconnect to.
+// runUsesKiroHistoryParser: the run backend, then a kiro/ model, then the
+// session backend. A bare model such as "auto" is not Kiro.
+func runUsesKiroHistoryParser(sessionBackend model.Backend, run *model.RunEntry) bool {
+	if run.Backend != nil {
+		return *run.Backend == model.BackendKiro
+	}
+	if run.Model != nil {
+		return IsKiroModel(*run.Model)
+	}
+	return sessionBackend == model.BackendKiro
+}
+
+// runCanResumeProcess: Devin and Kiro have an attached ACP process, not a
+// host Jean can reconnect to.
 func runCanResumeProcess(sessionBackend model.Backend, run *model.RunEntry, processAlive bool) bool {
-	return processAlive && !runUsesDevinHistoryParser(sessionBackend, run)
+	return processAlive && !runUsesDevinHistoryParser(sessionBackend, run) && !runUsesKiroHistoryParser(sessionBackend, run)
 }
 
 // historyBackend is the backend whose parser rebuilds the run.
@@ -72,6 +84,8 @@ func historyBackend(sessionBackend model.Backend, run *model.RunEntry) model.Bac
 	switch {
 	case runUsesDevinHistoryParser(sessionBackend, run):
 		return model.BackendDevin
+	case runUsesKiroHistoryParser(sessionBackend, run):
+		return model.BackendKiro
 	case runUsesCodexHistoryParser(sessionBackend, run):
 		return model.BackendCodex
 	case runUsesPiHistoryParser(sessionBackend, run):
@@ -300,7 +314,7 @@ func shouldInjectSyntheticExitPlan(backend model.Backend, run *model.RunEntry, m
 	}
 	switch backend {
 	case model.BackendClaude, model.BackendOpencode, model.BackendPi, model.BackendCommandcode,
-		model.BackendKimi, model.BackendDevin, model.BackendAntigravity, model.BackendMuse:
+		model.BackendKimi, model.BackendDevin, model.BackendAntigravity, model.BackendMuse, model.BackendKiro:
 		return base
 	case model.BackendGrok:
 		// Grok injects live; on reload only text that reads like a plan, not
@@ -328,7 +342,7 @@ func injectSyntheticExitPlan(backend model.Backend, runID string, msg *model.Cha
 		msg.ContentBlocks = kept
 		name = "CodexPlan"
 		input = toValue(map[string]any{"plan": msg.Content, "source": "codex"})
-	case model.BackendDevin, model.BackendKimi, model.BackendAntigravity, model.BackendMuse, model.BackendGrok:
+	case model.BackendDevin, model.BackendKimi, model.BackendAntigravity, model.BackendMuse, model.BackendGrok, model.BackendKiro:
 		input = toValue(map[string]any{"plan": msg.Content, "source": backend.String()})
 	}
 	msg.ToolCalls = append(msg.ToolCalls, model.ToolCall{ID: id, Name: name, Input: input})

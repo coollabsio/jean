@@ -1,4 +1,4 @@
-package devin
+package acpwire
 
 import (
 	"bytes"
@@ -10,12 +10,12 @@ import (
 )
 
 // ACP messages are decoded into generic JSON trees (map[string]any, []any,
-// json.Number). In the helpers below, get/pointer return nil for a missing
+// json.Number). In the helpers below, Get and Pointer return nil for a missing
 // key or a non-object.
 
-// parseJSON decodes one JSON document. ok is false for invalid JSON or
+// ParseJSON decodes one JSON document. ok is false for invalid JSON or
 // trailing data.
-func parseJSON(text string) (any, bool) {
+func ParseJSON(text string) (any, bool) {
 	dec := json.NewDecoder(bytes.NewReader([]byte(text)))
 	dec.UseNumber()
 	var v any
@@ -28,8 +28,8 @@ func parseJSON(text string) (any, bool) {
 	return v, true
 }
 
-// lookup returns the field of an object and whether it is present.
-func lookup(v any, key string) (any, bool) {
+// Lookup returns the field of an object and whether it is present.
+func Lookup(v any, key string) (any, bool) {
 	object, ok := v.(map[string]any)
 	if !ok {
 		return nil, false
@@ -38,51 +38,51 @@ func lookup(v any, key string) (any, bool) {
 	return field, ok
 }
 
-func get(v any, key string) any {
-	field, _ := lookup(v, key)
+func Get(v any, key string) any {
+	field, _ := Lookup(v, key)
 	return field
 }
 
-// getFirst returns the value of the first present key. A present null
+// GetFirst returns the value of the first present key. A present null
 // counts.
-func getFirst(v any, keys ...string) (any, bool) {
+func GetFirst(v any, keys ...string) (any, bool) {
 	for _, key := range keys {
-		if field, ok := lookup(v, key); ok {
+		if field, ok := Lookup(v, key); ok {
 			return field, true
 		}
 	}
 	return nil, false
 }
 
-// pointer follows object keys.
-func pointer(v any, keys ...string) any {
+// Pointer follows object keys.
+func Pointer(v any, keys ...string) any {
 	for _, key := range keys {
-		v = get(v, key)
+		v = Get(v, key)
 	}
 	return v
 }
 
-func asString(v any) (string, bool) {
+func AsString(v any) (string, bool) {
 	s, ok := v.(string)
 	return s, ok
 }
 
-func isString(v any, want string) bool {
+func IsString(v any, want string) bool {
 	s, ok := v.(string)
 	return ok && s == want
 }
 
-func isTrue(v any) bool {
+func IsTrue(v any) bool {
 	b, ok := v.(bool)
 	return ok && b
 }
 
-func asArray(v any) ([]any, bool) {
+func AsArray(v any) ([]any, bool) {
 	array, ok := v.([]any)
 	return array, ok
 }
 
-func asInt64(v any) (int64, bool) {
+func AsInt64(v any) (int64, bool) {
 	n, ok := v.(json.Number)
 	if !ok {
 		return 0, false
@@ -91,7 +91,7 @@ func asInt64(v any) (int64, bool) {
 	return i, err == nil
 }
 
-func asUint64(v any) uint64 {
+func AsUint64(v any) uint64 {
 	n, ok := v.(json.Number)
 	if !ok {
 		return 0
@@ -103,10 +103,10 @@ func asUint64(v any) uint64 {
 	return u
 }
 
-// encode writes v as compact JSON with sorted keys. v is
-// a tree from parseJSON or built from maps, slices, strings, and numbers,
+// Encode writes v as compact JSON with sorted keys. v is
+// a tree from ParseJSON or built from maps, slices, strings, and numbers,
 // which always encodes.
-func encode(v any) string {
+func Encode(v any) string {
 	value, err := model.NewValue(v)
 	if err != nil {
 		return "null"
@@ -114,12 +114,12 @@ func encode(v any) string {
 	return string(value)
 }
 
-func toValue(v any) model.Value {
-	return model.Value(encode(v))
+func ToValue(v any) model.Value {
+	return model.Value(Encode(v))
 }
 
-// jsonError is the decoder's message for invalid JSON.
-func jsonError(data []byte) string {
+// JSONError is the decoder's message for invalid JSON.
+func JSONError(data []byte) string {
 	var v any
 	if err := json.Unmarshal(data, &v); err != nil {
 		return err.Error()

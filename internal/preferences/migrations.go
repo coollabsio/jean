@@ -115,11 +115,12 @@ func isKimiModel(m string) bool        { return strings.HasPrefix(m, "kimi/") }
 func isDevinModel(m string) bool       { return strings.HasPrefix(m, "devin/") }
 func isAntigravityModel(m string) bool { return strings.HasPrefix(m, "antigravity/") }
 func isMuseModel(m string) bool        { return strings.HasPrefix(m, "muse/") }
+func isKiroModel(m string) bool        { return strings.HasPrefix(m, "kiro/") }
 func isCommandcodeModel(m string) bool { return strings.HasPrefix(m, "commandcode/") }
 
 func isCodexModel(m string) bool {
 	return !isOpencodeModel(m) && !isCursorModel(m) && !isPiModel(m) && !isGrokModel(m) &&
-		!isKimiModel(m) && !isDevinModel(m) &&
+		!isKimiModel(m) && !isDevinModel(m) && !isKiroModel(m) &&
 		(strings.Contains(m, "codex") || strings.HasPrefix(m, "gpt-"))
 }
 
@@ -145,10 +146,12 @@ func magicPromptModelMatchesBackend(model, backend string) bool {
 		return isAntigravityModel(model)
 	case "muse":
 		return isMuseModel(model)
+	case "kiro":
+		return isKiroModel(model)
 	case "claude":
 		return !isCodexModel(model) && !isOpencodeModel(model) && !isCursorModel(model) &&
 			!isPiModel(model) && !isGrokModel(model) && !isKimiModel(model) && !isDevinModel(model) &&
-			!isAntigravityModel(model) && !isMuseModel(model) && !isCommandcodeModel(model)
+			!isAntigravityModel(model) && !isMuseModel(model) && !isKiroModel(model) && !isCommandcodeModel(model)
 	}
 	return true
 }
@@ -175,6 +178,8 @@ func selectedModelForBackend(p *AppPreferences, backend string) string {
 		return p.SelectedAntigravityModel
 	case "muse":
 		return p.SelectedMuseModel
+	case "kiro":
+		return p.SelectedKiroModel
 	}
 	return p.SelectedModel
 }

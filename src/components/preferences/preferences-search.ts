@@ -132,6 +132,15 @@ const paneEntries: PreferenceSearchEntry[] = [
     anchorId: 'pref-pane-muse',
   },
   {
+    id: 'pane-kiro',
+    pane: 'kiro',
+    paneTitle: 'Kiro',
+    type: 'pane',
+    title: 'Kiro Settings',
+    keywords: ['kiro', 'kiro cli', 'acp', 'kiro model', 'beta'],
+    anchorId: 'pref-pane-kiro',
+  },
+  {
     id: 'pane-github',
     pane: 'github',
     paneTitle: 'Git Provider',

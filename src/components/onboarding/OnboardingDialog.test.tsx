@@ -22,6 +22,7 @@ type CliKey =
   | 'devin'
   | 'antigravity'
   | 'muse'
+  | 'kiro'
   | 'gh'
   | 'glab'
 
@@ -45,6 +46,7 @@ const mocks = vi.hoisted(() => {
     'devin',
     'antigravity',
     'muse',
+    'kiro',
     'gh',
     'glab',
   ] as const
@@ -212,6 +214,11 @@ vi.mock('@/services/muse-cli', () => ({
   useMuseCliAuth: () => authResult('muse'),
   useMusePathDetection: () => pathResult('muse'),
 }))
+vi.mock('@/services/kiro-cli', () => ({
+  useKiroCliSetup: () => useSetupResult('kiro'),
+  useKiroCliAuth: () => authResult('kiro'),
+  useKiroPathDetection: () => pathResult('kiro'),
+}))
 vi.mock('@/services/gh-cli', () => ({
   useGhCliSetup: () => useSetupResult('gh'),
   useGhCliAuth: () => authResult('gh'),
@@ -241,6 +248,7 @@ vi.mock('@/services/preferences', () => ({
       devin_cli_source: 'jean',
       antigravity_cli_source: 'jean',
       muse_cli_source: 'jean',
+      kiro_cli_source: 'jean',
       gh_cli_source: 'jean',
       glab_cli_source: 'jean',
     },

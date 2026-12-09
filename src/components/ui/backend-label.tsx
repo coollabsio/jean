@@ -13,6 +13,7 @@ import { KimiIcon } from '@/components/icons/KimiIcon'
 import { DevinIcon } from '@/components/icons/DevinIcon'
 import { AntigravityIcon } from '@/components/icons/AntigravityIcon'
 import { MuseIcon } from '@/components/icons/MuseIcon'
+import { KiroIcon } from '@/components/icons/KiroIcon'
 import type { CliBackend } from '@/types/preferences'
 
 export type BackendIconComponent = ForwardRefExoticComponent<
@@ -43,6 +44,8 @@ export function getBackendIcon(backend: CliBackend): BackendIconComponent {
       return AntigravityIcon
     case 'muse':
       return MuseIcon
+    case 'kiro':
+      return KiroIcon
   }
 }
 
@@ -70,12 +73,17 @@ export function getBackendLabel(backend: CliBackend): string {
       return 'Antigravity CLI'
     case 'muse':
       return 'Muse'
+    case 'kiro':
+      return 'Kiro'
   }
 }
 
 export function isBetaBackend(backend: CliBackend): boolean {
   return (
-    backend === 'antigravity' || backend === 'muse' || backend === 'devin'
+    backend === 'antigravity' ||
+    backend === 'muse' ||
+    backend === 'devin' ||
+    backend === 'kiro'
   )
 }
 

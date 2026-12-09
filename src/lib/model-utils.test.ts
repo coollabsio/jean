@@ -34,6 +34,15 @@ describe('getModelImpliedBackend', () => {
     expect(getModelImpliedBackend('devin/default')).toBe('devin')
     expect(resolveBackend('devin/default')).toBe('devin')
   })
+
+  it('treats kiro/ model ids as Kiro, including Claude-named ones', () => {
+    expect(getModelImpliedBackend('kiro/auto')).toBe('kiro')
+    expect(resolveBackend('kiro/claude-sonnet-4.6')).toBe('kiro')
+  })
+
+  it('implies no backend for a bare auto id, so it cannot identify Kiro', () => {
+    expect(getModelImpliedBackend('auto')).toBeNull()
+  })
 })
 
 describe('isGeminiModel', () => {

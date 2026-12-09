@@ -49,6 +49,10 @@ vi.mock('./panes/AntigravityPane', () => ({
   AntigravityPane: () => <div>Antigravity pane</div>,
 }))
 
+vi.mock('./panes/KiroPane', () => ({
+  KiroPane: () => <div>Kiro pane</div>,
+}))
+
 vi.mock('./panes/BackendProviders', () => ({
   ClaudeProvidersSection: () => <div>Claude providers</div>,
   CodexProvidersSection: () => <div>Codex providers</div>,
@@ -253,7 +257,8 @@ describe('PreferencesDialog', () => {
       within(desktopHeaderActions).getByPlaceholderText('Search settings...')
     await user.type(desktopSearchInput, 'provider')
 
-    const headerActions = dialog.querySelector<HTMLElement>('header div.ml-auto')
+    const headerActions =
+      dialog.querySelector<HTMLElement>('header div.ml-auto')
     if (!headerActions) {
       throw new Error('Expected header actions to be rendered')
     }

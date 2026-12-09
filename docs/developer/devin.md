@@ -3,6 +3,9 @@
 Jean uses the Devin CLI's ACP v1 interface. The CLI and official release manifest
 were checked at version **3000.11.3**. Keep capability negotiation: a version
 number alone does not prove that a feature is available for an account.
+The ACP client pieces that are not Devin-specific (JSON helpers, stdout
+reader, connection and prompt loop, `session/update` parser, prompt and MCP
+helpers) are in `internal/chat/acpwire`, shared with [Kiro](./kiro.md).
 
 ## Local and cloud sessions
 
@@ -117,7 +120,7 @@ current manifest again. Login stays `devin auth login`.
 Run the focused checks:
 
 ```sh
-go test ./internal/chat/devin/... ./internal/cli/devin/...
+go test ./internal/chat/devin/... ./internal/chat/acpwire/... ./internal/cli/devin/...
 bun run test:run src/services/devin-cli.test.ts src/services/mcp.test.ts
 ```
 

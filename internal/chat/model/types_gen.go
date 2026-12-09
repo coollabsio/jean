@@ -787,6 +787,8 @@ type Session struct {
 	AntigravitySessionID *string `json:"antigravity_session_id,omitempty"`
 	// Muse Code MSP session ID for resuming conversations.
 	MuseSessionID *string `json:"muse_session_id,omitempty"`
+	// Kiro CLI ACP session ID for resuming conversations.
+	KiroSessionID *string `json:"kiro_session_id,omitempty"`
 	// Selected model for this session
 	SelectedModel *string `json:"selected_model"`
 	// Selected thinking level for this session
@@ -990,6 +992,7 @@ func (x *Session) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "devin_config_overrides", alias: "", required: false, option: false, nullOK: false}, &x.DevinConfigOverrides),
 		decodeField(obj, fieldSpec{key: "antigravity_session_id", alias: "gemini_session_id", required: false, option: true, nullOK: false}, &x.AntigravitySessionID),
 		decodeField(obj, fieldSpec{key: "muse_session_id", alias: "", required: false, option: true, nullOK: false}, &x.MuseSessionID),
+		decodeField(obj, fieldSpec{key: "kiro_session_id", alias: "", required: false, option: true, nullOK: false}, &x.KiroSessionID),
 		decodeField(obj, fieldSpec{key: "selected_model", alias: "", required: false, option: true, nullOK: false}, &x.SelectedModel),
 		decodeField(obj, fieldSpec{key: "selected_thinking_level", alias: "", required: false, option: true, nullOK: false}, &x.SelectedThinkingLevel),
 		decodeField(obj, fieldSpec{key: "selected_effort_level", alias: "", required: false, option: true, nullOK: false}, &x.SelectedEffortLevel),
@@ -1631,6 +1634,8 @@ type RunEntry struct {
 	AntigravitySessionID *string `json:"antigravity_session_id,omitempty"`
 	// Muse Code MSP session ID, persisted per run for conversation continuity.
 	MuseSessionID *string `json:"muse_session_id,omitempty"`
+	// Kiro CLI ACP session ID for resuming conversations.
+	KiroSessionID *string `json:"kiro_session_id,omitempty"`
 	// AI change checkpoint id captured before this run (working-tree snapshot).
 	CheckpointID *string `json:"checkpoint_id,omitempty"`
 }
@@ -1671,6 +1676,7 @@ func (x *RunEntry) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "devin_session_id", alias: "", required: false, option: true, nullOK: false}, &x.DevinSessionID),
 		decodeField(obj, fieldSpec{key: "antigravity_session_id", alias: "gemini_session_id", required: false, option: true, nullOK: false}, &x.AntigravitySessionID),
 		decodeField(obj, fieldSpec{key: "muse_session_id", alias: "", required: false, option: true, nullOK: false}, &x.MuseSessionID),
+		decodeField(obj, fieldSpec{key: "kiro_session_id", alias: "", required: false, option: true, nullOK: false}, &x.KiroSessionID),
 		decodeField(obj, fieldSpec{key: "checkpoint_id", alias: "", required: false, option: true, nullOK: false}, &x.CheckpointID),
 	)
 }
@@ -1718,6 +1724,8 @@ type SessionMetadata struct {
 	AntigravitySessionID *string `json:"antigravity_session_id,omitempty"`
 	// Muse Code MSP session ID for resuming conversations.
 	MuseSessionID *string `json:"muse_session_id,omitempty"`
+	// Kiro CLI ACP session ID for resuming conversations.
+	KiroSessionID *string `json:"kiro_session_id,omitempty"`
 	// Selected model for this session
 	SelectedModel *string `json:"selected_model,omitempty"`
 	// Selected thinking level for this session
@@ -1925,6 +1933,7 @@ func (x *SessionMetadata) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "devin_config_overrides", alias: "", required: false, option: false, nullOK: false}, &x.DevinConfigOverrides),
 		decodeField(obj, fieldSpec{key: "antigravity_session_id", alias: "", required: false, option: true, nullOK: false}, &x.AntigravitySessionID),
 		decodeField(obj, fieldSpec{key: "muse_session_id", alias: "", required: false, option: true, nullOK: false}, &x.MuseSessionID),
+		decodeField(obj, fieldSpec{key: "kiro_session_id", alias: "", required: false, option: true, nullOK: false}, &x.KiroSessionID),
 		decodeField(obj, fieldSpec{key: "selected_model", alias: "", required: false, option: true, nullOK: false}, &x.SelectedModel),
 		decodeField(obj, fieldSpec{key: "selected_thinking_level", alias: "", required: false, option: true, nullOK: false}, &x.SelectedThinkingLevel),
 		decodeField(obj, fieldSpec{key: "selected_effort_level", alias: "", required: false, option: true, nullOK: false}, &x.SelectedEffortLevel),
@@ -2097,6 +2106,8 @@ type SessionDebugInfo struct {
 	AntigravitySessionID *string `json:"antigravity_session_id,omitempty"`
 	// Muse Code MSP session ID (if any)
 	MuseSessionID *string `json:"muse_session_id,omitempty"`
+	// Kiro CLI ACP session ID for resuming conversations.
+	KiroSessionID *string `json:"kiro_session_id,omitempty"`
 	// Path to Claude CLI's JSONL file (in ~/.claude/projects/)
 	ClaudeJSONLFile *string `json:"claude_jsonl_file"`
 	// List of JSONL run log files for this session
@@ -2136,6 +2147,7 @@ func (x *SessionDebugInfo) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "devin_session_id", alias: "", required: false, option: true, nullOK: false}, &x.DevinSessionID),
 		decodeField(obj, fieldSpec{key: "antigravity_session_id", alias: "", required: false, option: true, nullOK: false}, &x.AntigravitySessionID),
 		decodeField(obj, fieldSpec{key: "muse_session_id", alias: "", required: false, option: true, nullOK: false}, &x.MuseSessionID),
+		decodeField(obj, fieldSpec{key: "kiro_session_id", alias: "", required: false, option: true, nullOK: false}, &x.KiroSessionID),
 		decodeField(obj, fieldSpec{key: "claude_jsonl_file", alias: "", required: false, option: true, nullOK: false}, &x.ClaudeJSONLFile),
 		decodeField(obj, fieldSpec{key: "run_log_files", alias: "", required: true, option: false, nullOK: false}, &x.RunLogFiles),
 		decodeField(obj, fieldSpec{key: "total_usage", alias: "", required: false, option: false, nullOK: false}, &x.TotalUsage),

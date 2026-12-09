@@ -1,5 +1,5 @@
-// Package acp is the approval bridge for ACP agents (Grok, Kimi), including
-// their detached hosts.
+// Package acp is the approval bridge for ACP agents (Grok, Kimi, Kiro),
+// including the Grok and Kimi detached hosts.
 //
 // An ACP agent asks for a tool permission with session/request_permission.
 // Decide answers it from the execution mode, or, in supervised and build
@@ -8,8 +8,8 @@
 // lives in the detached host process: the host writes the request and its
 // resolution to the run log, the Jean tailer mirrors them into session
 // metadata (HandleLogEvent), and respond_acp_permission sends the choice to
-// the host socket. Off Unix the agent runs inside Jean and the reply goes
-// straight to Reply.
+// the host socket. Off Unix, and for Kiro (always attached), the agent runs
+// inside Jean and the reply goes straight to Reply.
 //
 // acp imports no backend: Grok and Kimi register their host senders with
 // RegisterHostSender from init().
@@ -366,7 +366,8 @@ func GetRequests(rt *core.Runtime, sessionID string) ([]model.AcpPermissionReque
 }
 
 // Respond answers a pending approval with option. On Unix the choice goes to
-// the run's detached host; elsewhere to the request waiting in this process.
+// the run's detached host when its backend has one; otherwise to the request
+// waiting in this process.
 func Respond(rt *core.Runtime, sessionID, requestID, option string) error {
 	metadata, err := store.LoadMetadata(rt, sessionID)
 	if err != nil {
@@ -388,16 +389,14 @@ func Respond(rt *core.Runtime, sessionID, requestID, option string) error {
 	if !allowedReply(request.Options, option) {
 		return errInvalidOption
 	}
-	if !detachedHosts {
+	// Kiro has no detached host: its request waits in this process.
+	send, hosted := hostSender(request.Backend)
+	if !detachedHosts || !hosted {
 		return Reply(requestID, option)
 	}
 	run := liveRun(metadata, request)
 	if run == nil {
 		return errors.New("No running ACP turn")
-	}
-	send, ok := hostSender(request.Backend)
-	if !ok {
-		return errors.New("Unsupported ACP backend")
 	}
 	line, err := model.NewValue(map[string]any{"type": "permission_reply", "request_id": requestID, "option_id": option})
 	if err != nil {
