@@ -8,7 +8,6 @@ import {
   GitMerge,
   GitPullRequest,
   GitPullRequestArrow,
-  MessageSquare,
   ShieldAlert,
   Tag,
 } from '@/components/icons/reicon'
@@ -31,7 +30,6 @@ import {
   type SessionCardData,
   isActionableWaitingStatus,
 } from '@/components/chat/session-card-utils'
-import { getMessageModelLabel } from '@/components/chat/message-settings-labels'
 import { getPrStatusDisplay } from '@/components/chat/toolbar/toolbar-utils'
 import { getSessionActivityTimestamp } from '@/components/projects/worktree-sort-utils'
 import { prefetchWorktreeDefaultSession } from '@/services/chat'
@@ -379,8 +377,6 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
     .filter(Boolean)
     .join(' · ')
   const PrIcon = prDisplayStatus === 'merged' ? GitMerge : GitPullRequest
-  const latestModel = sessionMetrics?.latestCard?.session.selected_model
-  const sessionCount = cards?.length ?? 0
 
   const row = (
     <div
@@ -423,6 +419,15 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
           <GitBranch className="size-3.5 text-muted-foreground" />
         )}
       </span>
+      {/* With several servers listed, the server leads the row. */}
+      {serverProject &&
+        (compact ? (
+          <ServerTag project={serverProject} iconOnly />
+        ) : (
+          <span className={cn(CHIP_CLASS, 'text-foreground/80')}>
+            <ServerTag project={serverProject} className="text-inherit" />
+          </span>
+        ))}
       <span
         className={cn(
           'min-w-0 truncate',
@@ -482,14 +487,6 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
           </span>
         ))}
       <span className="flex-1" />
-      {serverProject &&
-        (compact ? (
-          <ServerTag project={serverProject} iconOnly />
-        ) : (
-          <span className={CHIP_CLASS}>
-            <ServerTag project={serverProject} className="text-inherit" />
-          </span>
-        ))}
       {compact ? (
         (diffAdded > 0 || diffRemoved > 0) && (
           <span className="shrink-0 text-xs tabular-nums">
@@ -552,19 +549,6 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
             >
               <ShieldAlert className="size-3 shrink-0 text-warning" />
               <span className="truncate">{worktree.advisory_ghsa_id}</span>
-            </Chip>
-          )}
-          {latestModel && (
-            <Chip title="Latest session model">
-              <span className="truncate">
-                {getMessageModelLabel(latestModel)}
-              </span>
-            </Chip>
-          )}
-          {sessionCount > 1 && (
-            <Chip title={`${sessionCount} sessions`}>
-              <MessageSquare className="size-3 shrink-0" />
-              {sessionCount}
             </Chip>
           )}
           {/* react-doctor-disable-next-line react-doctor/no-static-element-interactions -- keeps diff/sync clicks from opening the row */}
