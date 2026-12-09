@@ -123,6 +123,18 @@ versions are migrated lazily by the count command. This keeps the normal badge
 path from deserializing every session's run history while preserving the full
 session query for the popover.
 
+### Lazy views and modals
+
+Modals, views, and large surfaces load with `lazyWithPreload`
+(`src/lib/lazy-preload.ts`) and are fetched when the app is idle with
+`preloadWhenIdle`. A lazy chunk renders only after all of its static imports
+have loaded, so a view must not statically import a surface that it only
+shows on request. `ProjectCanvasView` imports `SessionChatModal` lazily (it
+holds the whole chat window), and `ChatWindow` imports the terminal surfaces
+(xterm) lazily. Before this, the canvas waited for about 3 MB of JS. To get
+such a surface early, request it right after the view's own import (see
+`MainWindowContent`), not before it.
+
 ### Session history loads
 
 `get_session` and `load_older_session_messages` rebuild chat history from run

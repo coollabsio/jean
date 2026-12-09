@@ -29,11 +29,13 @@ const ChatWindow = lazyWithPreload(() =>
   }))
 )
 
-const ProjectCanvasView = lazyWithPreload(() =>
-  import('@/components/dashboard/ProjectCanvasView').then(mod => ({
-    default: mod.ProjectCanvasView,
-  }))
-)
+const ProjectCanvasView = lazyWithPreload(() => {
+  const canvas = import('@/components/dashboard/ProjectCanvasView')
+  // The canvas opens sessions in this modal. Request it right after the
+  // canvas so it arrives next, without delaying the canvas.
+  void import('@/components/chat/SessionChatModal').catch(() => undefined)
+  return canvas.then(mod => ({ default: mod.ProjectCanvasView }))
+})
 
 interface MainWindowContentProps {
   children?: React.ReactNode

@@ -130,7 +130,6 @@ import { isBaseSession, type Project, type Worktree } from '@/types/projects'
 import { getEditorLabel, getTerminalLabel } from '@/types/preferences'
 import type { LabelData, Session, WorktreeSessions } from '@/types/chat'
 import { countUnreadFailedWorkflowRuns } from '@/components/shared/workflow-run-utils'
-import { SessionChatModal } from '@/components/chat/SessionChatModal'
 
 import { LabelModal } from '@/components/chat/LabelModal'
 import {
@@ -212,6 +211,13 @@ const GitDiffModal = lazyWithPreload(() =>
 const LinkedProjectsModal = lazyWithPreload(() =>
   import('@/components/magic/LinkedProjectsModal').then(mod => ({
     default: mod.LinkedProjectsModal,
+  }))
+)
+// The session modal holds the whole chat window. Loading it with the
+// canvas would make the canvas wait for it.
+const SessionChatModal = lazyWithPreload(() =>
+  import('@/components/chat/SessionChatModal').then(mod => ({
+    default: mod.SessionChatModal,
   }))
 )
 import type { DiffRequest } from '@/types/git-diff'
@@ -443,7 +449,12 @@ export function ProjectCanvasView({
   project,
 }: ProjectCanvasViewProps) {
   useEffect(
-    () => preloadWhenIdle([GitDiffModal.preload, LinkedProjectsModal.preload]),
+    () =>
+      preloadWhenIdle([
+        SessionChatModal.preload,
+        GitDiffModal.preload,
+        LinkedProjectsModal.preload,
+      ]),
     []
   )
   const { data: preferences } = usePreferences(project.serverId)
@@ -2630,6 +2641,12 @@ export function ProjectCanvasView({
     (readyWorktrees.length > 0 &&
       readyWorktrees.some(wt => !sessionsByWorktreeId.has(wt.id)))
 
+  const sessionModalOpen =
+    !!selectedWorktreeModal && !!selectedModalWorktree && !!project
+  // Mount the session modal on its first open, then keep it mounted.
+  const [sessionModalMounted, setSessionModalMounted] = useState(false)
+  if (sessionModalOpen && !sessionModalMounted) setSessionModalMounted(true)
+
   if (isLoading && worktreeSections.length === 0) {
     return (
       <div className="flex h-full items-center justify-center">
@@ -2652,8 +2669,6 @@ export function ProjectCanvasView({
 
   // Track global card index for refs
   let cardIndex = 0
-  const sessionModalOpen =
-    !!selectedWorktreeModal && !!selectedModalWorktree && !!project
 
   const projectMenu = (
     <DropdownMenu>
@@ -3426,15 +3441,19 @@ export function ProjectCanvasView({
       </AlertDialog>
 
       {/* Session Chat Modal */}
-      <SessionChatModal
-        worktreeId={selectedWorktreeModal?.worktreeId ?? ''}
-        worktreePath={selectedWorktreeModal?.worktreePath ?? ''}
-        worktree={selectedModalWorktree}
-        project={project ?? null}
-        isOpen={sessionModalOpen}
-        onClose={handleCloseSessionModal}
-        onRequestCloseWorktree={handleRequestCloseModalWorktree}
-      />
+      {sessionModalMounted && (
+        <Suspense fallback={null}>
+          <SessionChatModal
+            worktreeId={selectedWorktreeModal?.worktreeId ?? ''}
+            worktreePath={selectedWorktreeModal?.worktreePath ?? ''}
+            worktree={selectedModalWorktree}
+            project={project ?? null}
+            isOpen={sessionModalOpen}
+            onClose={handleCloseSessionModal}
+            onRequestCloseWorktree={handleRequestCloseModalWorktree}
+          />
+        </Suspense>
+      )}
 
       {/* Git Diff Modal (CMD+G on canvas) */}
       <Suspense fallback={null}>
