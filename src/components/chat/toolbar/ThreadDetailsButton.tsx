@@ -243,6 +243,9 @@ export function ThreadDetailsButton({
 
   const isBase = worktree ? isBaseSession(worktree) : false
   const branch = gitStatus?.current_branch || worktree?.branch
+  const baseBranch = isBase
+    ? undefined
+    : gitStatus?.base_branch || worktree?.base_branch
   const uncommittedAdded =
     gitStatus?.uncommitted_added ?? worktree?.cached_uncommitted_added ?? 0
   const uncommittedRemoved =
@@ -319,6 +322,12 @@ export function ThreadDetailsButton({
             >
               <GitBranch className="h-4 w-4 shrink-0 text-muted-foreground" />
               <span className="truncate">{branch ?? 'Detached HEAD'}</span>
+              {baseBranch && baseBranch !== branch && (
+                <span className="flex min-w-0 shrink items-center gap-1 text-muted-foreground">
+                  <span className="shrink-0">→</span>
+                  <span className="truncate">{baseBranch}</span>
+                </span>
+              )}
               {(ahead > 0 || behind > 0) && (
                 <span className="ml-auto flex gap-2 pl-3 text-xs tabular-nums text-muted-foreground">
                   {ahead > 0 && <span>↑&nbsp;{ahead}</span>}
