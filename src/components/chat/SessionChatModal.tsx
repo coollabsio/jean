@@ -22,7 +22,6 @@ import {
   ChevronDown,
   GitBranchPlus,
   GitPullRequestArrow,
-  PenLine,
   Plus,
   X,
 } from '@/components/icons/reicon'
@@ -745,17 +744,15 @@ export const SessionChatModal = memo(function SessionChatModal({
     onClose()
   }, [isServer, onClose])
 
-  // Native only: start a new worktree from a drafted first prompt.
   const { data: preferences } = usePreferences()
-  const newWorktreeDraftShortcut =
-    preferences?.keybindings?.new_worktree_draft ??
-    DEFAULT_KEYBINDINGS.new_worktree_draft
-  const draftProjectId = project?.id
-  const handleNewWorktreeDraft = useCallback(() => {
-    if (!draftProjectId) return
-    onClose()
-    useUIStore.getState().openWorktreeDraft(draftProjectId)
-  }, [draftProjectId, onClose])
+  const newWorktreeShortcut =
+    preferences?.keybindings?.new_worktree ?? DEFAULT_KEYBINDINGS.new_worktree
+  const newWorktreeProjectId = project?.id
+  const handleNewWorktree = useCallback(() => {
+    if (!newWorktreeProjectId) return
+    useProjectsStore.getState().selectProject(newWorktreeProjectId)
+    useUIStore.getState().setNewWorktreeModalOpen(true)
+  }, [newWorktreeProjectId])
 
   const queryClient = useQueryClient()
   const tabHover = useHoverIntent((sessionId: string) => {
@@ -1311,16 +1308,16 @@ export const SessionChatModal = memo(function SessionChatModal({
                             size="icon-xs"
                             aria-label="New worktree"
                             className="rounded-none text-foreground/70 hover:text-foreground"
-                            onClick={handleNewWorktreeDraft}
+                            onClick={handleNewWorktree}
                           >
-                            <PenLine className="size-3.5" />
+                            <Plus className="size-3.5" />
                           </Button>
                         </TooltipTrigger>
                         <TooltipContent>
                           New worktree{' '}
-                          {newWorktreeDraftShortcut && (
+                          {newWorktreeShortcut && (
                             <Kbd className="ml-1">
-                              {formatShortcutDisplay(newWorktreeDraftShortcut)}
+                              {formatShortcutDisplay(newWorktreeShortcut)}
                             </Kbd>
                           )}
                         </TooltipContent>
