@@ -55,7 +55,7 @@ describe('ProjectsSidebar server filter', () => {
     expect(source).not.toContain('>Features<')
   })
 
-  it('places the server filter and servers above the project tree', () => {
+  it('places servers, then the server filter, above the project tree', () => {
     const source = readFileSync(
       'src/components/projects/ProjectsSidebar.tsx',
       'utf8'
@@ -65,9 +65,9 @@ describe('ProjectsSidebar server filter', () => {
       'aria-label="Filter projects by server"'
     )
     const projectTree = source.indexOf('<ProjectTree')
-    expect(serverSelector).toBeGreaterThan(0)
-    expect(source.indexOf('<ServersList')).toBeGreaterThan(serverSelector)
-    expect(projectTree).toBeGreaterThan(source.indexOf('<ServersList'))
+    expect(source.indexOf('<ServersList')).toBeGreaterThan(0)
+    expect(serverSelector).toBeGreaterThan(source.indexOf('<ServersList'))
+    expect(projectTree).toBeGreaterThan(serverSelector)
   })
 
   it('does not draw dividers between local and remote server sections', () => {

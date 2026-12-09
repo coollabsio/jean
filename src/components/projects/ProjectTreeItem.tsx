@@ -244,12 +244,12 @@ export function ProjectTreeItem({ project }: ProjectTreeItemProps) {
               onChange={e => setEditName(e.target.value)}
               onBlur={() => handleSubmitRename(true)}
               onKeyDown={handleRenameKeyDown}
-              className="flex-1 bg-transparent text-base outline-none ring-1 ring-primary/50 rounded px-1 md:text-sm"
+              className="flex-1 bg-transparent text-base outline-none ring-1 ring-primary/50 rounded px-1 md:text-[13px]"
               onClick={e => e.stopPropagation()}
               autoFocus
             />
           ) : (
-            <span className="flex flex-1 items-center gap-0.5 truncate text-sm">
+            <span className="flex flex-1 items-center gap-0.5 truncate text-[13px]">
               <button
                 type="button"
                 aria-current={isSelected || undefined}

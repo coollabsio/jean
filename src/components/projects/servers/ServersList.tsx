@@ -112,7 +112,7 @@ export function ServersList({ servers }: ServersListProps) {
                       )}
                     >
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-sm">{project.name}</span>
+                        <span className="truncate text-[13px]">{project.name}</span>
                         {serverSubtitle(project) && (
                           <span className="truncate text-2xs text-muted-foreground">
                             {serverSubtitle(project)}

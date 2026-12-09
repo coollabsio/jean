@@ -188,6 +188,7 @@ export function ProjectsSidebar() {
       />
       <RecentWorktreesList projects={visibleProjects}>
         <section aria-label="Projects" className="flex flex-1 flex-col">
+          {!isLoading && <ServersList servers={serverProjects} />}
           {showServerMenu && (
             <div className="px-1.5 pb-1">
               {/* 6px + 6px inset lines up with the section headers */}
@@ -290,7 +291,6 @@ export function ProjectsSidebar() {
             </div>
           ) : (
             <div className="flex flex-1 flex-col">
-              <ServersList servers={serverProjects} />
               {!projects.some(project => !isServerProject(project)) ? (
                 <SidebarEmptySpaceMenu
                   offerNewFolder={false}

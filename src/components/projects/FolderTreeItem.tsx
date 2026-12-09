@@ -154,12 +154,12 @@ export function FolderTreeItem({
               onBlur={() => handleSubmitRename(true)}
               onKeyDown={handleKeyDown}
               aria-label="Rename folder"
-              className="min-w-0 flex-1 bg-transparent text-base outline-none ring-1 ring-primary/50 rounded px-1 md:text-sm"
+              className="min-w-0 flex-1 bg-transparent text-base outline-none ring-1 ring-primary/50 rounded px-1 md:text-[13px]"
               onClick={e => e.stopPropagation()}
               autoFocus
             />
           ) : (
-            <span className="flex-1 truncate text-sm">{folder.name}</span>
+            <span className="flex-1 truncate text-[13px]">{folder.name}</span>
           )}
           <CollapsedCountBadge
             count={childCount}

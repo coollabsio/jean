@@ -251,7 +251,7 @@ const WorktreeSessionList = memo(function WorktreeSessionList({
               const isGeneratingName =
                 namingSessionIds[card.session.id] ?? false
               const rowClassName = cn(
-                'flex w-full items-center gap-1.5 py-1 cursor-pointer text-sm truncate text-left',
+                'flex w-full items-center gap-1.5 py-1 cursor-pointer text-[13px] truncate text-left',
                 row.depth > 0 ? 'pl-3' : 'pl-5',
                 row.collapsible && 'pr-6',
                 activeSessionId === card.session.id && isSelected
@@ -932,12 +932,12 @@ export const WorktreeItem = memo(function WorktreeItem({
               onKeyDown={handleKeyDown}
               onBlur={handleBlur}
               onClick={e => e.stopPropagation()}
-              className="flex-1 bg-transparent text-base outline-none ring-1 ring-ring rounded px-1 md:text-sm"
+              className="flex-1 bg-transparent text-base outline-none ring-1 ring-ring rounded px-1 md:text-[13px]"
             />
           ) : (
             <span
               className={cn(
-                'flex flex-1 items-center gap-0.5 truncate text-sm',
+                'flex flex-1 items-center gap-0.5 truncate text-[13px]',
                 isBase && 'font-medium'
               )}
             >
