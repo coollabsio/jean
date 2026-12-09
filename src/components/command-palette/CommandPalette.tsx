@@ -13,6 +13,8 @@ import { useChatStore } from '@/store/chat-store'
 import { useAllSessions, useSessionMessageSearch } from '@/services/chat'
 import { openSessionInWorktree } from '@/components/chat/open-session'
 import { formatRecentActivity } from '@/components/projects/recent-activity'
+import { ServerTag } from '@/components/projects/ServerTag'
+import { spansMultipleServers } from '@/components/projects/server-filter'
 import { getBackendIcon } from '@/components/ui/backend-label'
 import { searchPreferenceEntries } from '@/components/preferences/preferences-search'
 import type { Backend } from '@/types/chat'
@@ -119,6 +121,11 @@ export function CommandPalette() {
 
   // Fetch projects for dynamic commands
   const { data: projects = [] } = useProjects()
+  const projectsById = useMemo(
+    () => new Map(projects.map(project => [project.id, project])),
+    [projects]
+  )
+  const showServer = useMemo(() => spansMultipleServers(projects), [projects])
   const { data: appDataDir } = useAppDataDir()
 
   // Get project access timestamps for recency sorting
@@ -358,6 +365,7 @@ export function CommandPalette() {
 
   const renderSessionItem = (row: SessionResult, group: string) => {
     const BackendIcon = row.backend ? getBackendIcon(row.backend) : null
+    const project = showServer ? projectsById.get(row.projectId) : undefined
     return (
       <CommandItem
         key={`${group}-${row.sessionId}`}
@@ -376,6 +384,7 @@ export function CommandPalette() {
               <span className="truncate">{row.snippet}</span>
             ) : (
               <>
+                {project && <ServerTag project={project} />}
                 <span className="truncate">
                   {row.projectName} · {row.worktreeName}
                 </span>

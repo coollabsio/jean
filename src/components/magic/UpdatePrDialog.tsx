@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useUIStore } from '@/store/ui-store'
 import { useProjectsStore } from '@/store/projects-store'
-import { useProjects, useWorktrees } from '@/services/projects'
+import { useProjects, useWorktree } from '@/services/projects'
 import { useChatStore } from '@/store/chat-store'
 import { useCreateSession, useSendMessage } from '@/services/chat'
 import { buildReleaseNotesSessionPrompt } from '@/lib/release-notes-prompt'
@@ -36,11 +36,10 @@ interface DetectPrResponse {
 
 export function UpdatePrDialog() {
   const { updatePrModalOpen, setUpdatePrModalOpen } = useUIStore()
-  const selectedProjectId = useProjectsStore(state => state.selectedProjectId)
 
-  const { data: worktrees } = useWorktrees(selectedProjectId)
   const selectedWorktreeId = useProjectsStore(state => state.selectedWorktreeId)
-  const worktree = worktrees?.find(w => w.id === selectedWorktreeId) ?? null
+  // The worktree's own query: the canvas can list worktrees of other servers.
+  const { data: worktree = null } = useWorktree(selectedWorktreeId)
 
   const linkedPrNumber = worktree?.pr_number ?? null
   const linkedPrUrl = worktree?.pr_url ?? null

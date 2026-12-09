@@ -55,8 +55,11 @@ describe('SessionChatModal removal behavior', () => {
     expect(modalSource).not.toContain('useWorktree(worktreeId)')
     expect(modalSource).not.toContain('useProjects()')
     expect(canvasSource).toContain('worktree={selectedModalWorktree}')
-    expect(canvasSource).toContain('project={project ?? null}')
-    expect(canvasSource).not.toContain('useProjects()')
+    // The modal gets the opened row's own project: the canvas can list
+    // worktrees of the same repo on other servers.
+    expect(canvasSource).toContain(
+      'projectsById.get(selectedModalWorktree.project_id)'
+    )
     expect(mainWindowSource).toContain('project={selectedProject}')
   })
 

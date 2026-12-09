@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import type { PlaneWorkItemDetail } from '@/types/plane'
 import {
   useQuery,
+  useQueries,
   useMutation,
   useQueryClient,
   type QueryClient,
@@ -23,6 +24,7 @@ import { fileToBase64 } from '@/lib/file-base64'
 import { disposeAllWorktreeTerminals } from '@/lib/terminal-instances'
 import { toastActionLabel } from '@/lib/toast-action-label'
 import { parseUnmanagedWorktreeListing } from '@/lib/import-existing-worktree'
+import { mergeMemberWorktrees } from '@/lib/canvas-server-members'
 import type { GitRepoOwner } from '@/services/git-status'
 import type {
   AutoFixStatus,
@@ -377,18 +379,12 @@ export async function fetchAndSeedProjectBootstrap(
   return merged
 }
 
-/**
- * Load the selected project's canvas data, including session lists.
- *
- * This is deliberately separate from useWorktrees: sidebar rows need only
- * worktree metadata, while the canvas is the one view that needs all session
- * cards for a project.
- */
-export function useProjectBootstrap(projectId: string | null) {
-  const queryClient = useQueryClient()
-
-  const bootstrapQuery = useQuery({
-    queryKey: projectsQueryKeys.bootstrap(projectId ?? ''),
+function projectBootstrapQueryOptions(
+  projectId: string,
+  queryClient: QueryClient
+) {
+  return {
+    queryKey: projectsQueryKeys.bootstrap(projectId),
     queryFn: async (): Promise<Worktree[]> => {
       if (!hasBackendTransport() || !projectId) {
         return []
@@ -431,33 +427,16 @@ export function useProjectBootstrap(projectId: string | null) {
     enabled: !!projectId,
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 2,
-  })
-
-  // The normal worktree key is the live source after bootstrap. Worktree
-  // lifecycle events update this key, so the open canvas must observe it
-  // instead of keeping the bootstrap response as a separate stale snapshot.
-  const worktreesQuery = useWorktrees(projectId, {
-    enabled: !!projectId && bootstrapQuery.isSuccess,
-  })
-
-  return {
-    ...worktreesQuery,
-    data: worktreesQuery.data ?? bootstrapQuery.data,
-    isLoading: bootstrapQuery.isLoading || worktreesQuery.isLoading,
   }
 }
 
-/**
- * Hook to list worktrees for a specific project without loading sessions.
- */
-export function useWorktrees(
-  projectId: string | null,
-  options?: { enabled?: boolean }
+function worktreesQueryOptions(
+  projectId: string,
+  queryClient: QueryClient,
+  enabled = true
 ) {
-  const queryClient = useQueryClient()
-
-  return useQuery({
-    queryKey: projectsQueryKeys.worktrees(projectId ?? ''),
+  return {
+    queryKey: projectsQueryKeys.worktrees(projectId),
     queryFn: async (): Promise<Worktree[]> => {
       if (!hasBackendTransport() || !projectId) {
         return []
@@ -487,10 +466,88 @@ export function useWorktrees(
         return preserveQueryCacheOnError(error)
       }
     },
-    enabled: (options?.enabled ?? true) && !!projectId,
+    enabled: enabled && !!projectId,
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 2,
+  }
+}
+
+/**
+ * Load the canvas data of one or more projects, including session lists.
+ * The canvas lists several projects when the same repo is on several Jean
+ * servers. Each project keeps its own query keys.
+ *
+ * This is deliberately separate from useWorktrees: sidebar rows need only
+ * worktree metadata, while the canvas is the one view that needs all session
+ * cards for a project.
+ */
+export function useProjectsBootstrap(projectIds: readonly string[]): {
+  data: Worktree[]
+  isLoading: boolean
+} {
+  const queryClient = useQueryClient()
+
+  const bootstrapQueries = useQueries({
+    queries: projectIds.map(projectId =>
+      projectBootstrapQueryOptions(projectId, queryClient)
+    ),
   })
+
+  // The normal worktree key is the live source after bootstrap. Worktree
+  // lifecycle events update this key, so the open canvas must observe it
+  // instead of keeping the bootstrap response as a separate stale snapshot.
+  const worktreeQueries = useQueries({
+    queries: projectIds.map((projectId, index) =>
+      worktreesQueryOptions(
+        projectId,
+        queryClient,
+        bootstrapQueries[index]?.isSuccess ?? false
+      )
+    ),
+  })
+
+  const isLoading = projectIds.some(
+    (_, index) =>
+      !!bootstrapQueries[index]?.isLoading ||
+      !!worktreeQueries[index]?.isLoading
+  )
+  // useQueries returns new arrays each render; the data timestamps change
+  // only when a list changes.
+  const dataKey = [
+    projectIds.join(','),
+    ...bootstrapQueries.map(query => query.dataUpdatedAt),
+    ...worktreeQueries.map(query => query.dataUpdatedAt),
+  ].join('|')
+  const data = useMemo(
+    () =>
+      mergeMemberWorktrees(
+        projectIds.map(
+          (_, index) =>
+            worktreeQueries[index]?.data ?? bootstrapQueries[index]?.data
+        )
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dataKey]
+  )
+  return { data, isLoading }
+}
+
+/**
+ * Hook to list worktrees for a specific project without loading sessions.
+ */
+export function useWorktrees(
+  projectId: string | null,
+  options?: { enabled?: boolean }
+) {
+  const queryClient = useQueryClient()
+
+  return useQuery(
+    worktreesQueryOptions(
+      projectId ?? '',
+      queryClient,
+      options?.enabled ?? true
+    )
+  )
 }
 
 /**

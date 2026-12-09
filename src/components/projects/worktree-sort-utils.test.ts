@@ -161,4 +161,69 @@ describe('worktree-sort-utils', () => {
 
     expect(sorted.map(w => w.id)).toEqual(['newer', 'older'])
   })
+
+  describe('with several projects (one repo on several servers)', () => {
+    const rank = new Map([
+      ['local', 0],
+      ['remote:p', 1],
+    ])
+
+    it('lists the base sessions in project order, before other rows', () => {
+      const localBase = worktree({
+        id: 'local-base',
+        project_id: 'local',
+        session_type: 'base',
+      })
+      const remoteBase = worktree({
+        id: 'remote-base',
+        project_id: 'remote:p',
+        session_type: 'base',
+        created_at: 50,
+      })
+      const recent = worktree({ id: 'recent', project_id: 'remote:p' })
+      const latestById = new Map([
+        ['remote-base', 1000],
+        ['local-base', 1],
+        ['recent', 2000],
+      ])
+
+      const sorted = [recent, remoteBase, localBase].sort((a, b) =>
+        compareWorktreesForCanvasSort(a, b, latestById, 'last_activity', rank)
+      )
+
+      expect(sorted.map(w => w.id)).toEqual([
+        'local-base',
+        'remote-base',
+        'recent',
+      ])
+    })
+
+    it('keeps each project manual order together', () => {
+      const local1 = worktree({ id: 'l1', project_id: 'local', order: 1 })
+      const local2 = worktree({ id: 'l2', project_id: 'local', order: 2 })
+      const remote1 = worktree({ id: 'r1', project_id: 'remote:p', order: 1 })
+      const remote2 = worktree({ id: 'r2', project_id: 'remote:p', order: 2 })
+
+      const sorted = [remote2, local2, remote1, local1].sort((a, b) =>
+        compareWorktreesForCanvasSort(a, b, new Map(), 'manual', rank)
+      )
+
+      expect(sorted.map(w => w.id)).toEqual(['l1', 'l2', 'r1', 'r2'])
+    })
+
+    it('mixes projects by activity in activity sort', () => {
+      const local = worktree({ id: 'l', project_id: 'local' })
+      const remote = worktree({ id: 'r', project_id: 'remote:p' })
+      const latestById = new Map([
+        ['l', 1],
+        ['r', 2],
+      ])
+
+      const sorted = [local, remote].sort((a, b) =>
+        compareWorktreesForCanvasSort(a, b, latestById, 'last_activity', rank)
+      )
+
+      expect(sorted.map(w => w.id)).toEqual(['r', 'l'])
+    })
+  })
 })

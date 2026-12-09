@@ -4,7 +4,7 @@ import { useRemoteConnections } from '@/lib/remote-connections'
 import { useServerConnectionSnapshots } from '@/lib/server-connections'
 import { invoke, invokeForServer } from '@/lib/transport'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
-import type { AllSessionsResponse } from '@/types/chat'
+import type { AllSessionsResponse, SessionSearchResponse } from '@/types/chat'
 
 export interface SessionServerSource {
   serverId: string
@@ -39,6 +39,30 @@ export async function loadAllSessionsForServers(
           }))
         : []
     ),
+  }
+}
+
+/** Message search on every online server, newest hit first. */
+export async function searchSessionMessagesOnServers(
+  sources: SessionServerSource[],
+  invokeServer: (serverId: string) => Promise<SessionSearchResponse>
+): Promise<SessionSearchResponse> {
+  const responses = await Promise.allSettled(
+    sources
+      .filter(source => source.online)
+      .map(source => invokeServer(source.serverId))
+  )
+  const fulfilled = responses.flatMap(result =>
+    result.status === 'fulfilled' ? [result.value] : []
+  )
+  if (fulfilled.length === 0 && responses[0]?.status === 'rejected') {
+    throw responses[0].reason
+  }
+  return {
+    hits: fulfilled
+      .flatMap(response => response.hits)
+      .sort((a, b) => b.updated_at - a.updated_at),
+    truncated: fulfilled.some(response => response.truncated),
   }
 }
 

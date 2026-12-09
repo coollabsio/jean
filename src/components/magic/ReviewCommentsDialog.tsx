@@ -36,7 +36,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { useUIStore } from '@/store/ui-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useChatStore } from '@/store/chat-store'
-import { useProjects, useWorktrees } from '@/services/projects'
+import { useProjects, useWorktree } from '@/services/projects'
 import { usePreferences } from '@/services/preferences'
 import { useCreateSession, useSendMessage } from '@/services/chat'
 import { resolveMcpConfigForSend } from '@/services/mcp'
@@ -329,8 +329,6 @@ function EmptyState({
 
 export function ReviewCommentsDialog() {
   const { reviewCommentsModalOpen, setReviewCommentsModalOpen } = useUIStore()
-  const selectedProjectId = useProjectsStore(state => state.selectedProjectId)
-  const { data: worktrees } = useWorktrees(selectedProjectId)
   const selectedWorktreeId = useProjectsStore(state => state.selectedWorktreeId)
   const serverId = selectedWorktreeId
     ? parseServerResourceKey(selectedWorktreeId)?.serverId
@@ -340,7 +338,8 @@ export function ReviewCommentsDialog() {
   const { installedBackends } = useInstalledBackends({ serverId })
   const createSession = useCreateSession()
   const sendMessage = useSendMessage()
-  const worktree = worktrees?.find(w => w.id === selectedWorktreeId) ?? null
+  // The worktree's own query: the canvas can list worktrees of other servers.
+  const { data: worktree = null } = useWorktree(selectedWorktreeId)
   const project = projects?.find(p => p.id === worktree?.project_id)
 
   const prNumber = worktree?.pr_number

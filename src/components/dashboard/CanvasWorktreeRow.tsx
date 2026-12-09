@@ -22,6 +22,7 @@ import {
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 import { compactRowClass, RowAge } from '@/components/worktree/compact-list'
+import { ServerTag } from '@/components/projects/ServerTag'
 import {
   getStackedBaseBranch,
   resolveStackedOnPr,
@@ -50,7 +51,7 @@ import {
   type GitHubItemRef,
 } from '@/store/github-item-panel-store'
 import { cn } from '@/lib/utils'
-import { isBaseSession, type Worktree } from '@/types/projects'
+import { isBaseSession, type Project, type Worktree } from '@/types/projects'
 import type { LabelData } from '@/types/chat'
 import type { DiffRequest } from '@/types/git-diff'
 import type { CheckStatus, PrDisplayStatus } from '@/types/pr-status'
@@ -162,6 +163,7 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
   worktree,
   projectId,
   defaultBranch,
+  serverProject,
   openPRs,
   cards,
   deletedSessionActivityAt = 0,
@@ -178,6 +180,8 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
   worktree: Worktree
   projectId: string
   defaultBranch: string
+  /** Shows a server badge for this project, when the list mixes servers */
+  serverProject?: Project
   openPRs?: { number: number; headRefName: string }[]
   cards?: SessionCardData[]
   /** Latest activity of deleted sessions; keeps the row age after a delete */
@@ -478,6 +482,14 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
           </span>
         ))}
       <span className="flex-1" />
+      {serverProject &&
+        (compact ? (
+          <ServerTag project={serverProject} iconOnly />
+        ) : (
+          <span className={CHIP_CLASS}>
+            <ServerTag project={serverProject} className="text-inherit" />
+          </span>
+        ))}
       {compact ? (
         (diffAdded > 0 || diffRemoved > 0) && (
           <span className="shrink-0 text-xs tabular-nums">

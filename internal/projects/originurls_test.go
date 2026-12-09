@@ -34,4 +34,11 @@ func TestGetProjectOriginURLs(t *testing.T) {
 	if got := h.mustCall("get_project_origin_urls", `null`); got != want {
 		t.Fatalf("cached = %s", got)
 	}
+
+	// An insteadOf rewrite (local mirror) must not replace the configured URL:
+	// the configured one is what matches the repo on other servers.
+	gitT(t, withOrigin, "config", "url./srv/mirror/repo.git.insteadOf", "https://github.com/owner/renamed-repository.git")
+	if got := h.mustCall("get_project_origin_urls", `{}`); got != want {
+		t.Fatalf("with insteadOf = %s", got)
+	}
 }

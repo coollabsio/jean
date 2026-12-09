@@ -3,6 +3,7 @@ import { devtools } from 'zustand/middleware'
 import { closeLeftSidebarOnMobile } from '@/store/ui-store'
 import type { LabelData } from '@/types/chat'
 import type { Project, WorktreeSortMode } from '@/types/projects'
+import type { CanvasServerFilter } from '@/lib/canvas-server-members'
 
 /** Add or remove ids. Returns null when the set would not change. */
 function withMembership(
@@ -65,6 +66,9 @@ interface ProjectsUIState {
   // Project canvas settings per project
   projectCanvasSettings: Record<string, ProjectCanvasSettings>
   projectCanvasActiveFilters: Record<string, string>
+  // Project canvas server filter per repo key (same repo on several servers).
+  // Missing = 'all'. Keyed by repo, not project: every copy shares it.
+  canvasServerFilters: Record<string, CanvasServerFilter>
   sidebarServerFilter: string | null
   sidebarDensity: SidebarDensity
   // Left sidebar section headers (Folders, Projects, Servers, Snoozed): true=collapsed
@@ -171,6 +175,7 @@ interface ProjectsUIState {
   ) => void
   setProjectCanvasLabels: (projectId: string, labels: LabelData[]) => void
   setProjectCanvasActiveFilter: (projectId: string, filter: string) => void
+  setCanvasServerFilter: (repoKey: string, filter: CanvasServerFilter) => void
   setSidebarServerFilter: (serverId: string | null) => void
   setPinnedRecentSessionIds: (sessionIds: string[]) => void
   /** Snooze an Inbox session until its next activity, or clear the snooze. */
@@ -190,6 +195,7 @@ export const useProjectsStore = create<ProjectsUIState>()(
       projectAccessTimestamps: {},
       projectCanvasSettings: {},
       projectCanvasActiveFilters: {},
+      canvasServerFilters: {},
       sidebarServerFilter: null,
       sidebarDensity: 'compact',
       sidebarSectionCollapsed: {},
@@ -444,6 +450,21 @@ export const useProjectsStore = create<ProjectsUIState>()(
                 },
           undefined,
           'setProjectCanvasActiveFilter'
+        ),
+
+      setCanvasServerFilter: (repoKey, filter) =>
+        set(
+          state =>
+            (state.canvasServerFilters[repoKey] ?? 'all') === filter
+              ? state
+              : {
+                  canvasServerFilters: {
+                    ...state.canvasServerFilters,
+                    [repoKey]: filter,
+                  },
+                },
+          undefined,
+          'setCanvasServerFilter'
         ),
 
       setSidebarServerFilter: serverId =>

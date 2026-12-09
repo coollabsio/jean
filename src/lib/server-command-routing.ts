@@ -568,6 +568,28 @@ export function decorateServerResult<T>(
     } as T
   }
   if (
+    command === 'search_session_messages' &&
+    value &&
+    typeof value === 'object'
+  ) {
+    const response = value as Record<string, unknown>
+    return {
+      ...response,
+      hits: Array.isArray(response.hits)
+        ? response.hits.map(hit => {
+            if (!hit || typeof hit !== 'object') return hit
+            const record = hit as Record<string, unknown>
+            return {
+              ...record,
+              session_id: scopedId(serverId, record.session_id),
+              project_id: scopedId(serverId, record.project_id),
+              worktree_id: scopedId(serverId, record.worktree_id),
+            }
+          })
+        : response.hits,
+    } as T
+  }
+  if (
     (command === 'list_all_sessions' || command === 'list_unread_sessions') &&
     value &&
     typeof value === 'object'

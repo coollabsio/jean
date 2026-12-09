@@ -327,6 +327,20 @@ describe('server command routing', () => {
     }
   })
 
+  it('scopes remote message search hits', () => {
+    expect(
+      decorateServerResult('r1', 'search_session_messages', {
+        hits: [{ session_id: 's1', project_id: 'p1', worktree_id: 'w1' }],
+        truncated: false,
+      })
+    ).toEqual({
+      hits: [
+        { session_id: 'r1:s1', project_id: 'r1:p1', worktree_id: 'r1:w1' },
+      ],
+      truncated: false,
+    })
+  })
+
   it('decorates a moved remote project', () => {
     expect(
       decorateServerResult('remote', 'move_item', {

@@ -26,6 +26,7 @@ import { useRemoteConnections } from '@/lib/remote-connections'
 import { useProjectsStore } from '@/store/projects-store'
 import { resolveHeaderServerLabel } from './server-context'
 import { UpdatesIndicator } from './UpdatesIndicator'
+import { ProjectServerSwitcher } from './ProjectServerSwitcher'
 import {
   TITLEBAR_BREADCRUMB_SLOT_ID,
   TITLEBAR_CENTER_SLOT_ID,
@@ -80,8 +81,13 @@ export function TitleBar({
   const native = isNativeApp()
   const selectedProjectId = useProjectsStore(state => state.selectedProjectId)
   const remoteConnections = useRemoteConnections()
+  // In a session, the badge names the server of the open worktree: the
+  // canvas can list worktrees of other servers' copies of the project.
+  const sessionWorktreeId = useUIStore(state =>
+    state.sessionChatModalOpen ? state.sessionChatModalWorktreeId : null
+  )
   const serverLabel = resolveHeaderServerLabel(
-    selectedProjectId,
+    sessionWorktreeId ?? selectedProjectId,
     remoteConnections
   )
 
@@ -210,7 +216,10 @@ export function TitleBar({
             )}
             {native && !isMobile && (
               <span className="ml-2 flex shrink-0 items-center">
-                {serverBadge}
+                <ProjectServerSwitcher
+                  label={serverLabel}
+                  className={cn(SERVER_BADGE_CLASS, 'shrink-0')}
+                />
               </span>
             )}
           </div>

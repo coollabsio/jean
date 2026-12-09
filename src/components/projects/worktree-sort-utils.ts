@@ -54,12 +54,23 @@ export function compareWorktreesForCanvasSort(
   a: Worktree,
   b: Worktree,
   latestActivityByWorktreeId: ReadonlyMap<string, number>,
-  sortMode: WorktreeSortMode
+  sortMode: WorktreeSortMode,
+  projectRank?: ReadonlyMap<string, number>
 ): number {
   const aIsBase = isBaseSession(a)
   const bIsBase = isBaseSession(b)
   if (aIsBase && !bIsBase) return -1
   if (!aIsBase && bIsBase) return 1
+
+  // A list can hold the worktrees of several projects (one repo on several
+  // Jean servers). Base sessions, and manual orders, are per project: keep
+  // them in project order.
+  if (projectRank && (aIsBase || sortMode === 'manual')) {
+    const rankDiff =
+      (projectRank.get(a.project_id) ?? Infinity) -
+      (projectRank.get(b.project_id) ?? Infinity)
+    if (rankDiff !== 0 && !Number.isNaN(rankDiff)) return rankDiff
+  }
 
   if (sortMode === 'manual') {
     const orderDiff = a.order - b.order

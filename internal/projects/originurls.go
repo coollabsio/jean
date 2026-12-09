@@ -4,10 +4,12 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/platform"
 )
 
 // get_project_origin_urls: the origin remote URL of every git project, keyed
@@ -87,11 +89,22 @@ func cachedOriginURL(repoPath string) string {
 			return e.url
 		}
 	}
-	url := pvOriginRemoteURL(repoPath)
+	url := configuredOriginURL(repoPath)
 	if statErr == nil {
 		originCacheMu.Lock()
 		originCache[repoPath] = originCacheEntry{modTime: info.ModTime(), size: info.Size(), url: url}
 		originCacheMu.Unlock()
 	}
 	return url
+}
+
+// configuredOriginURL is origin's URL as configured, before git applies
+// url.<base>.insteadOf rewrites. The rewritten URL can be a local mirror or
+// another protocol, so it would not match the same repo on other servers.
+func configuredOriginURL(repoPath string) string {
+	out, err := platform.WSLAwareCommand("git", repoPath, "config", "--get", "remote.origin.url").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
 }

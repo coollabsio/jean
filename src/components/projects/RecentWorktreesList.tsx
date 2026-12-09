@@ -66,6 +66,8 @@ import {
 } from '@/types/projects'
 import { isUnreadSession } from '@/components/unread/unread-utils'
 import { ProjectAvatar } from './ProjectAvatar'
+import { ServerTag } from './ServerTag'
+import { spansMultipleServers } from './server-filter'
 import {
   getRecentSessionStatus,
   type RecentSessionStatus,
@@ -304,6 +306,8 @@ export function RecentWorktreesList({
     () => new Map(projects.map(project => [project.id, project])),
     [projects]
   )
+  // Tag rows with their server only when the list mixes servers.
+  const showServer = useMemo(() => spansMultipleServers(projects), [projects])
   const handleOpen = useCallback(
     (row: RecentWorktreeItem) => {
       const worktreeId = row.worktree.id
@@ -610,6 +614,7 @@ export function RecentWorktreesList({
     const rowContent = isCompact ? (
       <>
         {project && <ProjectAvatar project={project} />}
+        {showServer && project && <ServerTag project={project} iconOnly />}
         <span
           className={cn(
             'min-w-0 flex-1 truncate text-[13px]',
@@ -673,6 +678,7 @@ export function RecentWorktreesList({
                 Server
               </span>
             )}
+            {showServer && project && <ServerTag project={project} />}
             <span className="min-w-0 truncate">
               {`${row.projectName} · ${row.worktree.name}`}
             </span>

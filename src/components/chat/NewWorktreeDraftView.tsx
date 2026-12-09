@@ -215,7 +215,6 @@ export function NewWorktreeDraftView({
     <div className="flex h-full w-full flex-col items-center justify-center overflow-y-auto bg-background px-4">
       <div className="w-full max-w-3xl">
         <div className="mb-4 flex items-baseline gap-2 px-1">
-          <h1 className="text-lg font-medium">New worktree</h1>
           <span className="truncate text-sm text-muted-foreground">
             {sourceProject?.name}
           </span>
@@ -394,10 +393,6 @@ export function NewWorktreeDraftView({
               </Command>
             </PopoverContent>
           </Popover>
-          <span className="ml-auto text-xs text-muted-foreground">
-            Creates a new worktree on{' '}
-            <span className="text-foreground">{serverName}</span>
-          </span>
         </div>
         {!serverCanStart && (
           <p role="alert" className="mt-2 px-1 text-xs text-destructive">

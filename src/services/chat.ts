@@ -5,7 +5,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query'
-import { invoke } from '@/lib/transport'
+import { invoke, invokeForServer } from '@/lib/transport'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 import { generateId } from '@/lib/uuid'
@@ -35,7 +35,7 @@ import type {
   UserTurnOutcome,
 } from '@/types/chat'
 import { isTauri, projectsQueryKeys } from '@/services/projects'
-import { hasBackendTransport } from '@/lib/environment'
+import { hasBackendTransport, isNativeApp } from '@/lib/environment'
 import { useChatStore } from '@/store/chat-store'
 import { useUIStore } from '@/store/ui-store'
 import { useTerminalStore } from '@/store/terminal-store'
@@ -63,6 +63,8 @@ import { renameTableKeyMessage } from '@/lib/pinned-table-reveal'
 import {
   useConsolidatedAllSessions,
   useConsolidatedUnreadSessions,
+  useSessionServerSources,
+  searchSessionMessagesOnServers,
 } from './multi-server-sessions'
 
 /** Move a continued session to its new position in every cached Recent page. */
@@ -722,13 +724,27 @@ export const MIN_SESSION_SEARCH_LEN = 3
 /** Search message bodies, which are stored in backend run logs. */
 export function useSessionMessageSearch(query: string, enabled = true) {
   const trimmed = query.trim()
+  // The native app searches every online Jean server; web access only its own.
+  const native = isNativeApp()
+  const sources = useSessionServerSources()
+  const sourceKey = sources
+    .map(source => `${source.serverId}:${source.online}`)
+    .join('|')
 
   return useQuery({
-    queryKey: ['session-message-search', trimmed],
+    queryKey: ['session-message-search', trimmed, sourceKey],
     queryFn: () =>
-      invoke<SessionSearchResponse>('search_session_messages', {
-        query: trimmed,
-      }),
+      native
+        ? searchSessionMessagesOnServers(sources, serverId =>
+            invokeForServer<SessionSearchResponse>(
+              serverId,
+              'search_session_messages',
+              { query: trimmed }
+            )
+          )
+        : invoke<SessionSearchResponse>('search_session_messages', {
+            query: trimmed,
+          }),
     enabled: enabled && trimmed.length >= MIN_SESSION_SEARCH_LEN,
     staleTime: 30_000,
     gcTime: 60_000,

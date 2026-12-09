@@ -97,7 +97,8 @@ import { Input } from '@/components/ui/input'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Spinner } from '@/components/ui/spinner'
 import {
-  useProjectBootstrap,
+  useProjectsBootstrap,
+  useProjects,
   useJeanConfig,
   isTauri,
   useCreateBaseSession,
@@ -243,6 +244,7 @@ import {
 import { openCanvasConflictResolution } from './conflict-resolution-navigation'
 import { getCanvasDiffRequest } from './canvas-diff-request'
 import { resolveModalWorktreeSnapshot } from './modal-worktree-snapshot'
+import { useCanvasServerMembers } from './useCanvasServerMembers'
 
 interface ProjectCanvasViewProps {
   projectId: string
@@ -569,12 +571,51 @@ export function ProjectCanvasView({
     [workflowRuns?.runs, seenFailedWorkflowRunIds]
   )
 
-  // Load worktrees and session lists only for the selected project canvas.
-  const { data: worktrees = [], isLoading: worktreesLoading } =
-    useProjectBootstrap(projectId)
+  // Load worktrees and session lists for the selected project canvas. When
+  // the repo is on several Jean servers, the canvas also lists the worktrees
+  // of its copies there (title-bar server filter "All servers").
+  const { memberProjectIds, showServerBadges } =
+    useCanvasServerMembers(projectId)
+  const isMultiProject = memberProjectIds.length > 1
+  // Selected project first: its base session and manual order lead the list.
+  const projectRank = useMemo(
+    () => new Map(memberProjectIds.map((id, index) => [id, index])),
+    [memberProjectIds]
+  )
+  const { data: worktrees, isLoading: worktreesLoading } =
+    useProjectsBootstrap(memberProjectIds)
+  // Rows of other members act on their own project, not the canvas project.
+  const queryClient = useQueryClient()
+  const { data: allProjects } = useProjects()
+  const projectsById = useMemo(
+    () => new Map((allProjects ?? []).map(p => [p.id, p])),
+    [allProjects]
+  )
+  const worktreeById = useMemo(
+    () => new Map(worktrees.map(wt => [wt.id, wt])),
+    [worktrees]
+  )
+  const worktreeByIdRef = useLatestRef(worktreeById)
+  const rowProjectId = useCallback(
+    (worktreeId: string) =>
+      worktreeByIdRef.current.get(worktreeId)?.project_id ?? projectId,
+    [projectId, worktreeByIdRef]
+  )
+  const invalidateWorktreeLists = useCallback(
+    (worktreesToRefresh: Pick<Worktree, 'project_id'>[]) => {
+      const ids = new Set(worktreesToRefresh.map(wt => wt.project_id))
+      if (ids.size === 0) ids.add(projectId)
+      for (const id of ids) {
+        queryClient.invalidateQueries({
+          queryKey: projectsQueryKeys.worktrees(id),
+        })
+      }
+    },
+    [projectId, queryClient]
+  )
   // The permanent base session does not block project removal
   const removableWorktreeCount = worktrees.filter(
-    wt => !isBaseSession(wt)
+    wt => wt.project_id === projectId && !isBaseSession(wt)
   ).length
 
   // Filter worktrees: include ready, pending, and error (exclude deleting)
@@ -753,7 +794,6 @@ export function ProjectCanvasView({
 
   // Use shared store state hook
   const storeState = useCanvasStoreState()
-  const queryClient = useQueryClient()
   const sessionCardDataCache = useMemo(() => createSessionCardDataCache(), [])
   const stableSectionCards = useMemo(() => createStableSectionCardsCache(), [])
 
@@ -762,9 +802,10 @@ export function ProjectCanvasView({
       if (!isTauri()) return
 
       const now = Math.floor(Date.now() / 1000)
+      const worktreeProjectId = rowProjectId(worktreeId)
 
       queryClient.setQueryData<Worktree[]>(
-        projectsQueryKeys.worktrees(projectId),
+        projectsQueryKeys.worktrees(worktreeProjectId),
         current =>
           current?.map(worktree =>
             worktree.id === worktreeId
@@ -776,16 +817,16 @@ export function ProjectCanvasView({
       void invoke('set_worktree_last_opened', { worktreeId })
         .then(() => {
           queryClient.invalidateQueries({
-            queryKey: projectsQueryKeys.worktrees(projectId),
+            queryKey: projectsQueryKeys.worktrees(worktreeProjectId),
           })
         })
         .catch(() => {
           queryClient.invalidateQueries({
-            queryKey: projectsQueryKeys.worktrees(projectId),
+            queryKey: projectsQueryKeys.worktrees(worktreeProjectId),
           })
         })
     },
-    [projectId, queryClient]
+    [queryClient, rowProjectId]
   )
 
   const openWorktreeModal = useCallback(
@@ -807,7 +848,9 @@ export function ProjectCanvasView({
 
   const handlePackageScript = useCallback(
     async (script: PackageScript) => {
-      let baseWorktree = worktrees.find(isBaseSession)
+      let baseWorktree = worktrees.find(
+        wt => wt.project_id === projectId && isBaseSession(wt)
+      )
       if (!baseWorktree) {
         try {
           baseWorktree = await createBaseSession.mutateAsync(projectId)
@@ -936,7 +979,8 @@ export function ProjectCanvasView({
         a.worktree,
         b.worktree,
         latestActivityByWorktreeId,
-        worktreeSortMode
+        worktreeSortMode,
+        projectRank
       )
     )
 
@@ -952,6 +996,7 @@ export function ProjectCanvasView({
     searchQuery,
     worktreeSortMode,
     activeFilterTab,
+    projectRank,
   ])
 
   // Rows are grouped by state (Needs input, Running, Idle) like a mail inbox.
@@ -975,8 +1020,13 @@ export function ProjectCanvasView({
     [visibleWorktrees, sessionsByWorktreeId, sessionCardDataCache, storeState]
   )
 
+  // Manual order is per project: no reordering while rows of several
+  // projects are mixed.
   const canvasReorderEnabled =
-    !isMobile && activeFilterTab === 'all' && searchQuery.trim().length === 0
+    !isMobile &&
+    !isMultiProject &&
+    activeFilterTab === 'all' &&
+    searchQuery.trim().length === 0
 
   // Reorder against the ungrouped order: grouping is derived from live state
   // and must not leak into the persisted manual order.
@@ -1386,20 +1436,22 @@ export function ProjectCanvasView({
     useWorktreeApproval({
       worktreeId: selectedFlatCard?.worktreeId ?? '',
       worktreePath: selectedFlatCard?.worktreePath ?? '',
-      projectId: projectId ?? null,
+      projectId:
+        (selectedFlatCard &&
+          worktreeById.get(selectedFlatCard.worktreeId)?.project_id) ||
+        projectId,
     })
 
   const deleteWorktree = useDeleteWorktree()
 
   const closeWorktreeDirectly = useCallback(
     (worktreeId: string) => {
-      if (!project) return
       const wt = visibleWorktrees.find(w => w.id === worktreeId)
       // The base session is permanent: it never closes.
       if (!wt || isBaseSession(wt)) return
-      deleteWorktree.mutate({ worktreeId: wt.id, projectId: project.id })
+      deleteWorktree.mutate({ worktreeId: wt.id, projectId: wt.project_id })
     },
-    [project, visibleWorktrees, deleteWorktree]
+    [visibleWorktrees, deleteWorktree]
   )
 
   // Stable callbacks for the memoized SessionChatModal. The latest modal
@@ -2174,7 +2226,9 @@ export function ProjectCanvasView({
       if (!section) return
 
       const isBase = isBaseSession(section.worktree)
-      const defaultBranch = project?.default_branch ?? 'main'
+      const defaultBranch =
+        (projectsById.get(section.worktree.project_id) ?? project)
+          .default_branch ?? 'main'
 
       setCanvasDiffRequest(prev => {
         if (requestedType) {
@@ -2205,7 +2259,8 @@ export function ProjectCanvasView({
     selectedIndex,
     flatCards,
     worktreeSections,
-    project?.default_branch,
+    project,
+    projectsById,
   ])
 
   const handleWorktreeLabelApply = useCallback(
@@ -2233,13 +2288,15 @@ export function ProjectCanvasView({
           target ? { ...target, currentLabels: labels } : target
         )
         queryClient.invalidateQueries({
-          queryKey: projectsQueryKeys.worktrees(projectId),
+          queryKey: projectsQueryKeys.worktrees(
+            rowProjectId(worktreeLabelTarget.worktreeId)
+          ),
         })
       } catch (error) {
         toast.error(`Failed to update labels: ${error}`)
       }
     },
-    [worktreeLabelTarget, queryClient, projectId, projectLabels]
+    [worktreeLabelTarget, queryClient, projectId, projectLabels, rowProjectId]
   )
 
   const handleLabelPinnedChange = useCallback(
@@ -2290,9 +2347,7 @@ export function ProjectCanvasView({
           )
         }
 
-        queryClient.invalidateQueries({
-          queryKey: projectsQueryKeys.worktrees(projectId),
-        })
+        invalidateWorktreeLists(worktreesToUpdate)
       }
 
       setWorktreeLabelTarget(target =>
@@ -2312,10 +2367,10 @@ export function ProjectCanvasView({
       )
     },
     [
+      invalidateWorktreeLists,
       projectId,
       projectLabels,
       projectPinnedLabels,
-      queryClient,
       worktreeSections,
     ]
   )
@@ -2373,16 +2428,14 @@ export function ProjectCanvasView({
         toast.error(`Failed to update color for ${failures.length} worktree(s)`)
       }
 
-      queryClient.invalidateQueries({
-        queryKey: projectsQueryKeys.worktrees(projectId),
-      })
+      invalidateWorktreeLists(worktreesToUpdate)
     },
     [
+      invalidateWorktreeLists,
       projectId,
       projectLabels,
       projectPinnedLabels,
       worktreeSections,
-      queryClient,
     ]
   )
 
@@ -2440,9 +2493,7 @@ export function ProjectCanvasView({
         toast.success(`Deleted label "${labelName}"`)
       }
 
-      queryClient.invalidateQueries({
-        queryKey: projectsQueryKeys.worktrees(projectId),
-      })
+      invalidateWorktreeLists(worktreesToUpdate)
     } else {
       toast.success(`Deleted label "${labelName}"`)
     }
@@ -2460,12 +2511,12 @@ export function ProjectCanvasView({
     )
     setLabelDeleteTarget(null)
   }, [
+    invalidateWorktreeLists,
     labelDeleteTarget,
     pendingWorktrees,
     projectId,
     projectLabels,
     projectPinnedLabels,
-    queryClient,
     readyWorktrees,
   ])
 
@@ -2612,16 +2663,16 @@ export function ProjectCanvasView({
   // Periodically refresh git status for all worktrees while on the dashboard
   // (once per minute; the active worktree is polled faster by the backend)
   useEffect(() => {
-    if (!isTauri() || !projectId || readyWorktrees.length === 0) return
+    if (!isTauri() || readyWorktrees.length === 0) return
 
     const interval = setInterval(() => {
       if (document.hasFocus()) {
-        fetchWorktreesStatus(projectId)
+        for (const id of memberProjectIds) fetchWorktreesStatus(id)
       }
     }, 60_000)
 
     return () => clearInterval(interval)
-  }, [projectId, readyWorktrees.length])
+  }, [memberProjectIds, readyWorktrees.length])
 
   // Refresh git status when session modal closes (user returns to canvas)
   const prevModalRef = useRef(selectedWorktreeModal)
@@ -2630,10 +2681,10 @@ export function ProjectCanvasView({
     const isOpen = !!selectedWorktreeModal
     prevModalRef.current = selectedWorktreeModal
 
-    if (wasOpen && !isOpen && isTauri() && projectId) {
-      fetchWorktreesStatus(projectId)
+    if (wasOpen && !isOpen && isTauri()) {
+      for (const id of memberProjectIds) fetchWorktreesStatus(id)
     }
-  }, [selectedWorktreeModal, projectId])
+  }, [selectedWorktreeModal, memberProjectIds])
 
   // Check if loading
   const isLoading =
@@ -3338,8 +3389,18 @@ export function ProjectCanvasView({
                         >
                           <CanvasWorktreeRow
                             worktree={section.worktree}
-                            projectId={projectId}
-                            defaultBranch={project.default_branch}
+                            projectId={section.worktree.project_id}
+                            defaultBranch={
+                              (
+                                projectsById.get(section.worktree.project_id) ??
+                                project
+                              ).default_branch
+                            }
+                            serverProject={
+                              showServerBadges
+                                ? projectsById.get(section.worktree.project_id)
+                                : undefined
+                            }
                             openPRs={openPRs}
                             cards={section.cards}
                             deletedSessionActivityAt={
@@ -3447,7 +3508,11 @@ export function ProjectCanvasView({
             worktreeId={selectedWorktreeModal?.worktreeId ?? ''}
             worktreePath={selectedWorktreeModal?.worktreePath ?? ''}
             worktree={selectedModalWorktree}
-            project={project ?? null}
+            project={
+              (selectedModalWorktree &&
+                projectsById.get(selectedModalWorktree.project_id)) ??
+              project
+            }
             isOpen={sessionModalOpen}
             onClose={handleCloseSessionModal}
             onRequestCloseWorktree={handleRequestCloseModalWorktree}

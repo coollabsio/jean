@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { AllSessionsResponse } from '@/types/chat'
+import type { AllSessionsResponse, SessionSearchHit } from '@/types/chat'
 import {
   loadAllSessionsForServers,
   loadUnreadSessionCountForServers,
+  searchSessionMessagesOnServers,
 } from './multi-server-sessions'
 
 function response(project: string): AllSessionsResponse {
@@ -100,5 +101,49 @@ describe('loadUnreadSessionCountForServers', () => {
 
     expect(result).toBe(5)
     expect(invoke).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('searchSessionMessagesOnServers', () => {
+  const hit = (session_id: string, updated_at: number) =>
+    ({ session_id, updated_at }) as SessionSearchHit
+  const sources = [
+    { serverId: 'local', name: 'Local', online: true },
+    { serverId: 'r1', name: 'Remote', online: true },
+    { serverId: 'r2', name: 'Off', online: false },
+  ]
+
+  it('merges the hits of online servers, newest first', async () => {
+    const invokeServer = vi.fn(async (serverId: string) =>
+      serverId === 'local'
+        ? { hits: [hit('a', 1), hit('b', 3)], truncated: false }
+        : { hits: [hit('r1:c', 2)], truncated: true }
+    )
+
+    const result = await searchSessionMessagesOnServers(sources, invokeServer)
+
+    expect(invokeServer).not.toHaveBeenCalledWith('r2')
+    expect(result.hits.map(h => h.session_id)).toEqual(['b', 'r1:c', 'a'])
+    expect(result.truncated).toBe(true)
+  })
+
+  it('keeps the hits of other servers when one server fails', async () => {
+    const result = await searchSessionMessagesOnServers(
+      sources,
+      async serverId => {
+        if (serverId === 'r1') throw new Error('offline')
+        return { hits: [hit('a', 1)], truncated: false }
+      }
+    )
+
+    expect(result.hits.map(h => h.session_id)).toEqual(['a'])
+  })
+
+  it('fails when every server fails', async () => {
+    await expect(
+      searchSessionMessagesOnServers(sources, async () => {
+        throw new Error('down')
+      })
+    ).rejects.toThrow('down')
   })
 })

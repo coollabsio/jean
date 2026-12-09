@@ -79,14 +79,11 @@ vi.mock('@/components/chat/toolbar/DesktopBackendModelPicker', () => ({
 
 vi.mock('@/services/projects', () => ({
   useProjects: () => ({ data: [] }),
-  useWorktrees: () => ({
-    data: [
-      {
-        id: 'wt-1',
-        path: '/repo/worktree',
-        pr_number: 123,
-      },
-    ],
+  useWorktree: (id: string | null) => ({
+    data:
+      id === 'wt-1'
+        ? { id: 'wt-1', path: '/repo/worktree', pr_number: 123 }
+        : null,
   }),
 }))
 
