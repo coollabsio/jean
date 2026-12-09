@@ -2,6 +2,8 @@
 
 # Jean
 
+_Pronounced like the French name, as in Jean-Claude: /ʒɑ̃/ ("zhahn")._
+
 A dev environment for AI agents. Run Claude, Codex, Cursor, OpenCode, Pi, Command Code, Grok, Kimi Code, Antigravity, and Muse in parallel - each in its own git worktree - on your laptop or your own server.
 
 Go · MyGo · React 19 · TypeScript · Tailwind CSS v4 · shadcn/ui v4 · Zustand v5 · TanStack Query · Pierre Diffs · xterm.js
