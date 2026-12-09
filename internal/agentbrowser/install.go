@@ -2,9 +2,12 @@ package agentbrowser
 
 import (
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -126,24 +129,33 @@ func fetchSettledRelease(npmPath string) (string, error) {
 	return version, nil
 }
 
+type attestationBundle struct {
+	PredicateType any `json:"predicateType"`
+	Bundle        struct {
+		DsseEnvelope struct {
+			Payload any `json:"payload"`
+		} `json:"dsseEnvelope"`
+	} `json:"bundle"`
+}
+
 type auditEntry struct {
-	Name               any `json:"name"`
-	Version            any `json:"version"`
-	AttestationBundles []struct {
-		PredicateType any `json:"predicateType"`
-		Bundle        struct {
-			DsseEnvelope struct {
-				Payload any `json:"payload"`
-			} `json:"dsseEnvelope"`
-		} `json:"bundle"`
-	} `json:"attestationBundles"`
+	Name               any                 `json:"name"`
+	Version            any                 `json:"version"`
+	Message            any                 `json:"message"`
+	AttestationBundles []attestationBundle `json:"attestationBundles"`
 }
 
 // checkProvenance checks `npm audit signatures --json --include-attestations`
 // output. npm lists a package as verified only after it checks the signed
 // SLSA provenance. Anyone can publish with provenance from their own repo, so
-// the workflow repository must also be sourceRepository.
-func checkProvenance(auditJSON, version string) error {
+// the workflow repository must also be sourceRepository, and the provenance
+// must be for the tarball npm installed (integrity is its SRI hash).
+//
+// npm before 11.12 ignores --include-attestations: it prints only the
+// "invalid" and "missing" lists, but it still verifies the signature and the
+// attestations. For that output, fetchAttestations gets the attestations from
+// the registry so the repository can be read.
+func checkProvenance(auditJSON, version, integrity string, fetchAttestations func() ([]byte, error)) error {
 	var probe any
 	if err := json.Unmarshal([]byte(auditJSON), &probe); err != nil {
 		return fmt.Errorf("Failed to read npm audit signatures output: %v", err)
@@ -161,15 +173,41 @@ func checkProvenance(auditJSON, version string) error {
 		}
 		return nil
 	}
-	if find("invalid") != nil {
+	if invalid := find("invalid"); invalid != nil {
+		if message, ok := invalid.Message.(string); ok && message != "" {
+			return fmt.Errorf("agent-browser %s has an invalid npm signature (%s). Old npm versions can fail this check: update npm", version, message)
+		}
 		return fmt.Errorf("agent-browser %s has an invalid npm signature", version)
 	}
-	verified := find("verified")
-	if verified == nil {
+	_, hasVerified := audit["verified"]
+	_, hasInvalid := audit["invalid"]
+	_, hasMissing := audit["missing"]
+	var bundles []attestationBundle
+	switch verified := find("verified"); {
+	case verified != nil:
+		bundles = verified.AttestationBundles
+	case !hasVerified && hasInvalid && hasMissing && find("missing") == nil:
+		raw, err := fetchAttestations()
+		if err != nil {
+			return err
+		}
+		var registry struct {
+			Attestations []attestationBundle `json:"attestations"`
+		}
+		if err := json.Unmarshal(raw, &registry); err != nil {
+			return fmt.Errorf("Failed to read agent-browser %s attestations: %v", version, err)
+		}
+		bundles = registry.Attestations
+	default:
 		return fmt.Errorf("agent-browser %s has no verified provenance attestation", version)
 	}
-	repository := ""
-	for _, b := range verified.AttestationBundles {
+
+	digest, err := sriSHA512Hex(integrity)
+	if err != nil {
+		return fmt.Errorf("agent-browser %s: %v", version, err)
+	}
+	repository, forTarball := "", false
+	for _, b := range bundles {
 		payload, ok := b.Bundle.DsseEnvelope.Payload.(string)
 		if b.PredicateType != "https://slsa.dev/provenance/v1" || !ok {
 			continue
@@ -179,6 +217,11 @@ func checkProvenance(auditJSON, version string) error {
 			continue
 		}
 		var statement struct {
+			Subject []struct {
+				Digest struct {
+					SHA512 any `json:"sha512"`
+				} `json:"digest"`
+			} `json:"subject"`
 			Predicate struct {
 				BuildDefinition struct {
 					ExternalParameters struct {
@@ -194,17 +237,66 @@ func checkProvenance(auditJSON, version string) error {
 		}
 		if repo, ok := statement.Predicate.BuildDefinition.ExternalParameters.Workflow.Repository.(string); ok {
 			repository = repo
+			for _, subject := range statement.Subject {
+				forTarball = forTarball || subject.Digest.SHA512 == digest
+			}
 			break
 		}
 	}
-	switch repository {
-	case sourceRepository:
-		return nil
-	case "":
+	switch {
+	case repository == "":
 		return fmt.Errorf("agent-browser %s has no SLSA provenance with a source repository", version)
-	default:
+	case repository != sourceRepository:
 		return fmt.Errorf("agent-browser %s was built from %s, not %s", version, repository, sourceRepository)
+	case !forTarball:
+		return fmt.Errorf("agent-browser %s provenance is not for the installed package", version)
 	}
+	return nil
+}
+
+// sriSHA512Hex returns the hex digest of a "sha512-<base64>" SRI hash.
+func sriSHA512Hex(integrity string) (string, error) {
+	for _, hash := range strings.Fields(integrity) {
+		if b64, ok := strings.CutPrefix(hash, "sha512-"); ok {
+			if raw, err := base64.StdEncoding.DecodeString(b64); err == nil {
+				return hex.EncodeToString(raw), nil
+			}
+		}
+	}
+	return "", fmt.Errorf("npm recorded no sha512 integrity for the package")
+}
+
+// stagedIntegrity reads the SRI hash npm recorded for the package.
+func stagedIntegrity(staging string) string {
+	data, _ := os.ReadFile(filepath.Join(staging, "package-lock.json"))
+	var lock struct {
+		Packages map[string]struct {
+			Integrity string `json:"integrity"`
+		} `json:"packages"`
+	}
+	_ = json.Unmarshal(data, &lock)
+	return lock.Packages["node_modules/"+NPMPackage].Integrity
+}
+
+// fetchRegistryAttestations downloads the attestations of a release from the
+// URL its registry metadata gives (the URL npm verifies them from).
+func fetchRegistryAttestations(npmPath, version string) ([]byte, error) {
+	url, err := runNPM(npmPath, []string{"view", NPMPackage + "@" + version, "dist.attestations.url"}, "")
+	if err != nil {
+		return nil, err
+	}
+	if !strings.HasPrefix(url, "https://") {
+		return nil, fmt.Errorf("agent-browser %s has no provenance attestation in the npm registry", version)
+	}
+	resp, err := (&http.Client{Timeout: 30 * time.Second}).Get(url)
+	if err != nil {
+		return nil, fmt.Errorf("Failed to download agent-browser %s attestations: %v", version, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("Failed to download agent-browser %s attestations: HTTP %d", version, resp.StatusCode)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 }
 
 func installedPackageVersion(cliDir string) (string, bool) {
@@ -251,7 +343,8 @@ func stagePackage(npmPath, staging, version string) error {
 	if err != nil {
 		return fmt.Errorf("Failed to run npm audit signatures: %v", err)
 	}
-	if err := checkProvenance(string(stdout), version); err != nil {
+	fetch := func() ([]byte, error) { return fetchRegistryAttestations(npmPath, version) }
+	if err := checkProvenance(string(stdout), version, stagedIntegrity(staging), fetch); err != nil {
 		return err
 	}
 	if _, err := runNPM(npmPath, []string{"rebuild", NPMPackage, "--prefix", staging}, ""); err != nil {
