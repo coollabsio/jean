@@ -46,6 +46,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { BackendModelPickerContent } from '@/components/chat/toolbar/BackendModelPickerContent'
 import type {
   CliBackend,
   CodexProviderProfile,
@@ -175,7 +176,13 @@ interface MobileSettingsMenuProps {
   modelReasoning?: ModelReasoningCapability | null
   customCliProfiles: CustomCliProfile[]
   customCodexProviders?: CodexProviderProfile[]
+  /** Desktop: the Model row opens the backend/model picker as a submenu. */
+  installedBackends: CliBackend[]
+  sessionHasMessages?: boolean
+  onModelChange: (model: string) => void
+  onBackendModelChange: (backend: CliBackend, model: string) => void
 
+  /** Mobile: the Model row opens the picker as a bottom sheet. */
   onOpenBackendModelPicker: () => void
   handleProviderChange: (value: string) => void
   handleEffortLevelChange: (value: string) => void
@@ -230,6 +237,7 @@ interface MobileSettingsMenuProps {
 
 export function MobileSettingsMenu({
   isDisabled,
+  providerLocked,
   selectedBackend,
   selectedModel,
   selectedProvider,
@@ -245,6 +253,10 @@ export function MobileSettingsMenu({
   modelReasoning,
   customCliProfiles,
   customCodexProviders = EMPTY_CODEX_PROVIDERS,
+  installedBackends,
+  sessionHasMessages,
+  onModelChange,
+  onBackendModelChange,
   onOpenBackendModelPicker,
   handleProviderChange,
   handleEffortLevelChange,
@@ -403,6 +415,7 @@ export function MobileSettingsMenu({
   } = useExecutionModeDisplay(executionModeSelection)
   const queryClient = useQueryClient()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [modelSubmenuOpen, setModelSubmenuOpen] = useState(false)
   const [reasoningSheetOpen, setReasoningSheetOpen] = useState(false)
   // One sheet state: the current model decides effort vs thinking at render.
   const effortSheetOpen =
@@ -842,7 +855,7 @@ export function MobileSettingsMenu({
             </DropdownMenuSub>
           ) : null}
 
-          {!hideModelPicker && (
+          {hideModelPicker ? null : isMobile ? (
             <DropdownMenuItem onSelect={openBackendModelPicker}>
               <Sparkles className="h-4 w-4" />
               <span>Model</span>
@@ -856,6 +869,46 @@ export function MobileSettingsMenu({
                 <ChevronRight className="ml-2 h-4 w-4 shrink-0 text-foreground" />
               )}
             </DropdownMenuItem>
+          ) : (
+            <DropdownMenuSub
+              open={modelSubmenuOpen}
+              onOpenChange={setModelSubmenuOpen}
+            >
+              <DropdownMenuSubTrigger className="[&>svg:last-child]:!ml-2">
+                <Sparkles className="mr-2 h-4 w-4 text-muted-foreground" />
+                <span>Model</span>
+                <span
+                  className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1 truncate text-right text-xs text-muted-foreground"
+                  title={backendModelLabelText}
+                >
+                  {backendModelLabel}
+                </span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="flex w-[min(36rem,var(--radix-dropdown-menu-content-available-width))] min-w-72 flex-col p-0">
+                {/* Keep typing, arrows and Tab in the search picker: the menu
+                    would use them for typeahead and item navigation. */}
+                <div
+                  className="flex min-h-0 flex-col"
+                  onKeyDown={event => {
+                    if (event.key !== 'Escape') event.stopPropagation()
+                  }}
+                >
+                  <BackendModelPickerContent
+                    open={modelSubmenuOpen}
+                    selectedBackend={selectedBackend}
+                    selectedProvider={selectedProvider}
+                    selectedModel={selectedModel}
+                    installedBackends={installedBackends}
+                    customCliProfiles={customCliProfiles}
+                    sessionHasMessages={sessionHasMessages}
+                    providerLocked={providerLocked}
+                    onModelChange={onModelChange}
+                    onBackendModelChange={onBackendModelChange}
+                    onRequestClose={() => handleOpenChange(false)}
+                  />
+                </div>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
           )}
 
           {isMobile && (

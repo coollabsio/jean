@@ -560,6 +560,10 @@ export const ChatToolbar = memo(function ChatToolbar({
               modelReasoning={selectedModelReasoning}
               customCliProfiles={customCliProfiles}
               customCodexProviders={customCodexProviders}
+              installedBackends={installedBackends}
+              sessionHasMessages={sessionHasMessages}
+              onModelChange={handleModelChange}
+              onBackendModelChange={onBackendModelChange}
               onOpenBackendModelPicker={() =>
                 setMobileBackendModelPickerOpen(true)
               }
