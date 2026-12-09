@@ -82,9 +82,14 @@ export function useDevinCliStatus(options?: {
   })
 }
 
-export function useDevinCliAuth(options?: { enabled?: boolean }) {
+export function useDevinCliAuth(options?: {
+  enabled?: boolean
+  serverId?: string
+}) {
+  const settingsServerId = useOptionalSettingsTargetServerId()
+  const serverId = options?.serverId ?? settingsServerId
   return useQuery({
-    queryKey: devinCliQueryKeys.auth(),
+    queryKey: [...devinCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<DevinAuthStatus> => {
       if (!hasBackendTransport()) {
         return {
@@ -94,7 +99,10 @@ export function useDevinCliAuth(options?: { enabled?: boolean }) {
         }
       }
       try {
-        return await invoke<DevinAuthStatus>('check_devin_cli_auth')
+        return await invokeForOptionalServer<DevinAuthStatus>(
+          serverId,
+          'check_devin_cli_auth'
+        )
       } catch (error) {
         logger.error('Failed to check Devin CLI auth', { error })
         return {

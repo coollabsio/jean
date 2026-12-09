@@ -7,7 +7,7 @@
  */
 
 import { toast } from 'sonner'
-import { invoke } from '@/lib/transport'
+import { invokeForOptionalServer } from '@/lib/transport'
 import { useUIStore } from '@/store/ui-store'
 import type { CliBackend } from '@/types/preferences'
 import { getBackendPlainLabel } from '@/components/ui/backend-label'
@@ -142,10 +142,13 @@ const STATUS_COMMANDS: Partial<
 
 /**
  * Resolve the binary path for a backend and open the CLI login modal.
+ * `serverId` is the Jean server that runs the backend: the status check, the
+ * binary path, and the login terminal all belong to it (issue #991).
  * Returns false if the backend is not installed / path is unknown.
  */
 export async function openBackendLoginModal(
-  backend: CliBackend
+  backend: CliBackend,
+  serverId?: string
 ): Promise<boolean> {
   const statusCmd = STATUS_COMMANDS[backend]
   if (!statusCmd) {
@@ -154,11 +157,11 @@ export async function openBackendLoginModal(
   }
 
   try {
-    const status = await invoke<{
+    const status = await invokeForOptionalServer<{
       installed?: boolean
       path?: string | null
       supports_auth_command?: boolean
-    }>(statusCmd.command)
+    }>(serverId, statusCmd.command)
 
     const path = status?.path
     if (!path) {
@@ -192,7 +195,14 @@ export async function openBackendLoginModal(
     }
     useUIStore
       .getState()
-      .openCliLoginModal(loginType as never, path, args, 'login')
+      .openCliLoginModal(
+        loginType as never,
+        path,
+        args,
+        'login',
+        undefined,
+        serverId
+      )
     return true
   } catch (err) {
     toast.error(`Failed to start login: ${err}`)
@@ -206,7 +216,8 @@ export async function openBackendLoginModal(
  */
 export function handleCliAuthError(
   error: string,
-  backend: CliBackend | string | null | undefined
+  backend: CliBackend | string | null | undefined,
+  serverId?: string
 ): string {
   const resolvedBackend = (backend ?? 'claude') as CliBackend
   const rewritten = rewriteCliAuthErrorMessage(error, resolvedBackend)
@@ -218,7 +229,7 @@ export function handleCliAuthError(
     action: {
       label: 'Login',
       onClick: () => {
-        void openBackendLoginModal(resolvedBackend)
+        void openBackendLoginModal(resolvedBackend, serverId)
       },
     },
     description: `Or open Settings → ${label} → Login`,

@@ -94,9 +94,14 @@ export function useKiroCliStatus(options?: {
   })
 }
 
-export function useKiroCliAuth(options?: { enabled?: boolean }) {
+export function useKiroCliAuth(options?: {
+  enabled?: boolean
+  serverId?: string
+}) {
+  const settingsServerId = useOptionalSettingsTargetServerId()
+  const serverId = options?.serverId ?? settingsServerId
   return useQuery({
-    queryKey: kiroCliQueryKeys.auth(),
+    queryKey: [...kiroCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<KiroAuthStatus> => {
       if (!isTauri()) {
         return {
@@ -106,7 +111,10 @@ export function useKiroCliAuth(options?: { enabled?: boolean }) {
         }
       }
       try {
-        return await invoke<KiroAuthStatus>('check_kiro_cli_auth')
+        return await invokeForOptionalServer<KiroAuthStatus>(
+          serverId,
+          'check_kiro_cli_auth'
+        )
       } catch (error) {
         logger.error('Failed to check Kiro CLI auth', { error })
         return {

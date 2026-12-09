@@ -116,8 +116,12 @@ export function useGrokCliStatus(options?: {
   })
 }
 
-export function useGrokCliAuth(options?: { enabled?: boolean }) {
-  const serverId = useOptionalSettingsTargetServerId()
+export function useGrokCliAuth(options?: {
+  enabled?: boolean
+  serverId?: string
+}) {
+  const settingsServerId = useOptionalSettingsTargetServerId()
+  const serverId = options?.serverId ?? settingsServerId
   return useQuery({
     queryKey: [...grokCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<GrokAuthStatus> => {

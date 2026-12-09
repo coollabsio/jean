@@ -90,6 +90,7 @@ import {
   useOpenCodePathDetection,
 } from '@/services/opencode-cli'
 import { useUIStore } from '@/store/ui-store'
+import { useSettingsCliLoginModal } from '@/hooks/useSettingsCliLoginModal'
 import {
   getCursorInstallCommand,
   useCursorCliStatus,
@@ -731,7 +732,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
 
   // Use global ui-store for CLI modals
   const openCliUpdateModal = useUIStore(state => state.openCliUpdateModal)
-  const openCliLoginModal = useUIStore(state => state.openCliLoginModal)
+  const openCliLoginModal = useSettingsCliLoginModal()
 
   const handleModelChange = (value: ClaudeModel) => {
     if (preferences) {

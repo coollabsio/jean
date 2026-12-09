@@ -136,7 +136,9 @@ describe('AntigravityPane', () => {
       'antigravity',
       '/managed/antigravity',
       [],
-      'login'
+      'login',
+      undefined,
+      undefined
     )
   })
 

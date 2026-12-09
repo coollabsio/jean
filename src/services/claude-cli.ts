@@ -145,8 +145,12 @@ export function useClaudeCliStatus(options?: {
 /**
  * Hook to check if Claude CLI is authenticated
  */
-export function useClaudeCliAuth(options?: { enabled?: boolean }) {
-  const serverId = useOptionalSettingsTargetServerId()
+export function useClaudeCliAuth(options?: {
+  enabled?: boolean
+  serverId?: string
+}) {
+  const settingsServerId = useOptionalSettingsTargetServerId()
+  const serverId = options?.serverId ?? settingsServerId
   return useQuery({
     queryKey: [...claudeCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<ClaudeAuthStatus> => {

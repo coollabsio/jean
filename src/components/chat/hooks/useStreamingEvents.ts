@@ -102,6 +102,7 @@ import {
   isCodexBubblewrapError,
   rewriteCodexBubblewrapErrorMessage,
 } from '@/lib/cli-auth'
+import { parseServerResourceKey } from '@/lib/server-resource'
 import { isLivePermissionRequest } from '@/components/chat/permission-approval-utils'
 
 interface UseStreamingEventsParams {
@@ -1854,7 +1855,11 @@ export default function useStreamingEvents({
           chatQueryKeys.session(session_id)
         )
         const backend = (session?.backend as CliBackend | undefined) ?? 'claude'
-        displayError = handleCliAuthError(error, backend)
+        displayError = handleCliAuthError(
+          error,
+          backend,
+          parseServerResourceKey(session_id)?.serverId
+        )
       } else if (isCodexBubblewrapError(error)) {
         // Linux sandbox dep: suggest apt install bubblewrap
         displayError = rewriteCodexBubblewrapErrorMessage(error)

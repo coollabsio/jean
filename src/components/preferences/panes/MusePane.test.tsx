@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as ReactQuery from '@tanstack/react-query'
 import { MusePane } from './MusePane'
+import { SettingsTargetProvider } from '@/lib/settings-target'
 
 const patchMutate = vi.fn()
 const installMutate = vi.fn()
@@ -143,7 +144,34 @@ describe('MusePane', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    expect(openLogin).toHaveBeenCalledWith('muse', '/managed/muse', [], 'login')
+    expect(openLogin).toHaveBeenCalledWith(
+      'muse',
+      '/managed/muse',
+      [],
+      'login',
+      undefined,
+      undefined
+    )
+  })
+
+  it('opens the login terminal on the server that Settings targets', () => {
+    authData = { authenticated: false, error: null, timedOut: false }
+    render(
+      <SettingsTargetProvider serverId="remote-1">
+        <MusePane />
+      </SettingsTargetProvider>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(openLogin).toHaveBeenCalledWith(
+      'muse',
+      '/managed/muse',
+      [],
+      'login',
+      undefined,
+      'remote-1'
+    )
   })
 
   it('offers relogin once authenticated', () => {
@@ -152,7 +180,14 @@ describe('MusePane', () => {
     expect(screen.getByText('Signed in')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Sign in again' }))
 
-    expect(openLogin).toHaveBeenCalledWith('muse', '/managed/muse', [], 'login')
+    expect(openLogin).toHaveBeenCalledWith(
+      'muse',
+      '/managed/muse',
+      [],
+      'login',
+      undefined,
+      undefined
+    )
   })
 
   it('hides login until a Muse CLI source is installed', () => {

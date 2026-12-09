@@ -112,8 +112,12 @@ export function useOpencodeCliStatus(options?: {
 }
 export const useOpenCodeCliStatus = useOpencodeCliStatus
 
-export function useOpencodeCliAuth(options?: { enabled?: boolean }) {
-  const serverId = useOptionalSettingsTargetServerId()
+export function useOpencodeCliAuth(options?: {
+  enabled?: boolean
+  serverId?: string
+}) {
+  const settingsServerId = useOptionalSettingsTargetServerId()
+  const serverId = options?.serverId ?? settingsServerId
   return useQuery({
     queryKey: [...opencodeCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<OpencodeAuthStatus> => {

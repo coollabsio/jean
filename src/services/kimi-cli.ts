@@ -93,8 +93,12 @@ export function useKimiCliStatus(options?: {
   })
 }
 
-export function useKimiCliAuth(options?: { enabled?: boolean }) {
-  const serverId = useOptionalSettingsTargetServerId()
+export function useKimiCliAuth(options?: {
+  enabled?: boolean
+  serverId?: string
+}) {
+  const settingsServerId = useOptionalSettingsTargetServerId()
+  const serverId = options?.serverId ?? settingsServerId
   return useQuery({
     queryKey: [...kimiCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<KimiAuthStatus> => {

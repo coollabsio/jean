@@ -97,8 +97,12 @@ export function useCursorCliStatus(options?: {
   })
 }
 
-export function useCursorCliAuth(options?: { enabled?: boolean }) {
-  const serverId = useOptionalSettingsTargetServerId()
+export function useCursorCliAuth(options?: {
+  enabled?: boolean
+  serverId?: string
+}) {
+  const settingsServerId = useOptionalSettingsTargetServerId()
+  const serverId = options?.serverId ?? settingsServerId
   return useQuery({
     queryKey: [...cursorCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<CursorAuthStatus> => {

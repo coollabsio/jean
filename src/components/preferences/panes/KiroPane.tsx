@@ -15,7 +15,7 @@ import {
 } from '@/services/kiro-cli'
 import { usePatchPreferences, usePreferences } from '@/services/preferences'
 import { useQueryClient } from '@tanstack/react-query'
-import { useUIStore } from '@/store/ui-store'
+import { useSettingsCliLoginModal } from '@/hooks/useSettingsCliLoginModal'
 
 export function KiroPane() {
   const status = useKiroCliStatus()
@@ -26,7 +26,7 @@ export function KiroPane() {
   const install = useInstallKiroCli()
   const update = useUpdateKiroCli()
   const uninstall = useUninstallKiroCli()
-  const openCliLoginModal = useUIStore(state => state.openCliLoginModal)
+  const openCliLoginModal = useSettingsCliLoginModal()
   const pathDetection = useKiroPathDetection()
   const { data: preferences } = usePreferences()
   const patch = usePatchPreferences()

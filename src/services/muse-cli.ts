@@ -107,8 +107,12 @@ export function useMuseCliStatus(options?: {
   })
 }
 
-export function useMuseCliAuth(options?: { enabled?: boolean }) {
-  const serverId = useOptionalSettingsTargetServerId()
+export function useMuseCliAuth(options?: {
+  enabled?: boolean
+  serverId?: string
+}) {
+  const settingsServerId = useOptionalSettingsTargetServerId()
+  const serverId = options?.serverId ?? settingsServerId
   return useQuery({
     queryKey: [...museCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<MuseAuthStatus> => {

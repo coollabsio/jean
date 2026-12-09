@@ -131,56 +131,72 @@ export function useInstalledBackends(options?: {
  * Auth status per installed backend. `undefined` means still loading / not probed.
  * Prefer this (plus `isBackendUsable`) when you need login-aware send gates.
  */
-export function useBackendAuthStatuses(options?: { enabled?: boolean }) {
+export function useBackendAuthStatuses(options?: {
+  enabled?: boolean
+  serverId?: string
+}) {
   const enabled = options?.enabled ?? true
-  const claude = useClaudeCliStatus({ enabled })
-  const codex = useCodexCliStatus({ enabled })
-  const opencode = useOpencodeCliStatus({ enabled })
-  const cursor = useCursorCliStatus({ enabled })
-  const pi = usePiCliStatus({ enabled })
-  const commandcode = useCommandCodeCliStatus({ enabled })
-  const grok = useGrokCliStatus({ enabled })
-  const kimi = useKimiCliStatus({ enabled })
-  const devin = useDevinCliStatus({ enabled })
-  const antigravity = useAntigravityCliStatus({ enabled })
-  const muse = useMuseCliStatus({ enabled })
-  const kiro = useKiroCliStatus({ enabled })
+  const serverId = options?.serverId
+  const claude = useClaudeCliStatus({ enabled, serverId })
+  const codex = useCodexCliStatus({ enabled, serverId })
+  const opencode = useOpencodeCliStatus({ enabled, serverId })
+  const cursor = useCursorCliStatus({ enabled, serverId })
+  const pi = usePiCliStatus({ enabled, serverId })
+  const commandcode = useCommandCodeCliStatus({ enabled, serverId })
+  const grok = useGrokCliStatus({ enabled, serverId })
+  const kimi = useKimiCliStatus({ enabled, serverId })
+  const devin = useDevinCliStatus({ enabled, serverId })
+  const antigravity = useAntigravityCliStatus({ enabled, serverId })
+  const muse = useMuseCliStatus({ enabled, serverId })
+  const kiro = useKiroCliStatus({ enabled, serverId })
 
   const claudeAuth = useClaudeCliAuth({
     enabled: enabled && !!claude.data?.installed,
+    serverId,
   })
   const codexAuth = useCodexCliAuth({
     enabled: enabled && !!codex.data?.installed,
+    serverId,
   })
   const opencodeAuth = useOpencodeCliAuth({
     enabled: enabled && !!opencode.data?.installed,
+    serverId,
   })
   const cursorAuth = useCursorCliAuth({
     enabled: enabled && !!cursor.data?.installed,
+    serverId,
   })
   const piAuth = usePiCliAuth({
     enabled: enabled && !!pi.data?.installed,
+    serverId,
   })
   const commandcodeAuth = useCommandCodeCliAuth({
     enabled: enabled && !!commandcode.data?.installed,
+    serverId,
   })
   const grokAuth = useGrokCliAuth({
     enabled: enabled && !!grok.data?.installed,
+    serverId,
   })
   const kimiAuth = useKimiCliAuth({
     enabled: enabled && !!kimi.data?.installed,
+    serverId,
   })
   const devinAuth = useDevinCliAuth({
     enabled: enabled && !!devin.data?.installed,
+    serverId,
   })
   const antigravityAuth = useAntigravityCliAuth({
     enabled: enabled && !!antigravity.data?.installed,
+    serverId,
   })
   const museAuth = useMuseCliAuth({
     enabled: enabled && !!muse.data?.installed,
+    serverId,
   })
   const kiroAuth = useKiroCliAuth({
     enabled: enabled && !!kiro.data?.installed,
+    serverId,
   })
 
   const authByBackend = useMemo(() => {
