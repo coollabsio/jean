@@ -42,7 +42,7 @@ func mustLoad(t *testing.T, rt *core.Runtime, sessionID string) *model.SessionMe
 	return m
 }
 
-func must(t *testing.T, err error) {
+func must(t testing.TB, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)

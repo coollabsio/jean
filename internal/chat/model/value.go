@@ -3,6 +3,7 @@ package model
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"io"
 	"math"
@@ -41,6 +42,13 @@ func (v Value) MarshalJSON() ([]byte, error) {
 		return []byte("null"), nil
 	}
 	return v, nil
+}
+
+// MarshalJSONTo is MarshalJSON for the encoder of the enclosing marshal
+// call, which then checks the value once instead of once per level.
+func (v Value) MarshalJSONTo(enc *jsontext.Encoder) error {
+	data, _ := v.MarshalJSON()
+	return enc.WriteValue(data)
 }
 
 // UnmarshalJSON parses any JSON value. null becomes `null`, not nil.

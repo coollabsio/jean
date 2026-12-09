@@ -2,6 +2,7 @@ package store
 
 import (
 	"log"
+	"os"
 	"strings"
 
 	"github.com/coollabsio/jean/internal/chat/model"
@@ -225,7 +226,31 @@ func placeholderMessage(sessionID string, run *model.RunEntry, idPrefix, content
 	}
 }
 
+// assistantMessageForRun parses a run's assistant message. A finished run's
+// message comes from parsedRuns while its log and run entry are unchanged.
 func assistantMessageForRun(rt *core.Runtime, sessionID string, sessionBackend model.Backend, run *model.RunEntry) model.ChatMessage {
+	if unfinished(run) {
+		return parseAssistantMessage(rt, sessionID, sessionBackend, run)
+	}
+	path, err := RunLogPath(rt, sessionID, run.RunID)
+	var info os.FileInfo
+	if err == nil {
+		// Stat before the read: a log that changes after it fails the next check.
+		info, err = os.Stat(path)
+	}
+	fingerprint := runFingerprint(sessionBackend, run)
+	if err != nil || fingerprint == "" {
+		return parseAssistantMessage(rt, sessionID, sessionBackend, run)
+	}
+	if msg, ok := parsedRuns.get(path, info, fingerprint); ok {
+		return msg
+	}
+	msg := parseAssistantMessage(rt, sessionID, sessionBackend, run)
+	parsedRuns.put(path, info, fingerprint, msg)
+	return msg
+}
+
+func parseAssistantMessage(rt *core.Runtime, sessionID string, sessionBackend model.Backend, run *model.RunEntry) model.ChatMessage {
 	lines, err := ReadRunLog(rt, sessionID, run.RunID)
 	if err != nil {
 		log.Printf("[LoadMessages] session=%s run=%s failed to read log: %v", sessionID, run.RunID, err)

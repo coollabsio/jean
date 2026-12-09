@@ -123,6 +123,29 @@ versions are migrated lazily by the count command. This keeps the normal badge
 path from deserializing every session's run history while preserving the full
 session query for the popover.
 
+### Session history loads
+
+`get_session` and `load_older_session_messages` rebuild chat history from run
+logs (`store.LoadSessionMessagesWindow`). A long session holds hundreds of MB
+of JSONL, and every run end, reconnect, and other-client refresh loads the
+full history again. Three rules keep this cheap:
+
+- Do not decode lines that history does not use. The Claude parser skips
+  `stream_event` lines before the JSON decode (they are most lines of a run).
+- Parse a finished run once. `parsedRuns` (`internal/chat/store/runcache.go`)
+  is an in-memory LRU of parsed assistant messages, keyed by log path and
+  checked against the log's size and modification time and the run entry.
+  Unfinished runs are always parsed. A parser must stay a pure function of
+  the log lines and the run entry, or the cache serves stale history.
+- Encode nested model types in one pass. A type in `internal/chat/model`
+  that needs custom encoding implements `MarshalJSONTo(*jsontext.Encoder)`
+  and writes through `marshalTo`, not `MarshalJSON`. The bytes that a
+  `MarshalJSON` method returns are validated and copied again by every
+  enclosing level, which made a session encode about 3x slower.
+
+`BenchmarkRealSessionLoad` (`internal/chat/store/real_data_bench_test.go`)
+measures these paths on copies of real sessions.
+
 ### Git-status polling and cache writes
 
 `get_branch_status` runs several Git subprocesses and must not be launched more

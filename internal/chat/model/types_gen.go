@@ -3,6 +3,8 @@
 package model
 
 import (
+	"encoding/json/jsontext"
+
 	"github.com/coollabsio/jean/internal/core"
 )
 
@@ -202,14 +204,14 @@ type PermissionDeniedEvent struct {
 	Denials    []PermissionDenial `json:"denials"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, not null.
-func (x PermissionDeniedEvent) MarshalJSON() ([]byte, error) {
+// MarshalJSONTo writes nil collections as [] and {}, not null.
+func (x PermissionDeniedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain PermissionDeniedEvent
 	p := plain(x)
 	if p.Denials == nil {
 		p.Denials = []PermissionDenial{}
 	}
-	return marshalNoEscape(p)
+	return marshalTo(enc, p)
 }
 
 // Pending Codex permission request awaiting user response
@@ -456,8 +458,8 @@ type OpenCodePermissionRequest struct {
 	APIVersion string `json:"api_version"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, not null.
-func (x OpenCodePermissionRequest) MarshalJSON() ([]byte, error) {
+// MarshalJSONTo writes nil collections as [] and {}, not null.
+func (x OpenCodePermissionRequest) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain OpenCodePermissionRequest
 	p := plain(x)
 	if p.Patterns == nil {
@@ -466,7 +468,7 @@ func (x OpenCodePermissionRequest) MarshalJSON() ([]byte, error) {
 	if p.Always == nil {
 		p.Always = []string{}
 	}
-	return marshalNoEscape(p)
+	return marshalTo(enc, p)
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -604,14 +606,14 @@ type ChatMessage struct {
 	Usage *UsageData `json:"usage,omitempty"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, not null.
-func (x ChatMessage) MarshalJSON() ([]byte, error) {
+// MarshalJSONTo writes nil collections as [] and {}, not null.
+func (x ChatMessage) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain ChatMessage
 	p := plain(x)
 	if p.ToolCalls == nil {
 		p.ToolCalls = []ToolCall{}
 	}
-	return marshalNoEscape(p)
+	return marshalTo(enc, p)
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -886,8 +888,8 @@ type Session struct {
 	DelegatedBy *SessionDelegatedBy `json:"delegated_by,omitempty"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, not null.
-func (x Session) MarshalJSON() ([]byte, error) {
+// MarshalJSONTo writes nil collections as [] and {}, not null.
+func (x Session) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain Session
 	p := plain(x)
 	if p.Messages == nil {
@@ -933,7 +935,7 @@ func (x Session) MarshalJSON() ([]byte, error) {
 		p.TableCheckedRows = map[string][]uint32{}
 	}
 	p.TableCheckedRows = nonNilMapValues(p.TableCheckedRows)
-	return marshalNoEscape(p)
+	return marshalTo(enc, p)
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -1162,14 +1164,14 @@ type LoadedMessages struct {
 	LoadedRunStartIndex uint64 `json:"loaded_run_start_index"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, not null.
-func (x LoadedMessages) MarshalJSON() ([]byte, error) {
+// MarshalJSONTo writes nil collections as [] and {}, not null.
+func (x LoadedMessages) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain LoadedMessages
 	p := plain(x)
 	if p.Messages == nil {
 		p.Messages = []ChatMessage{}
 	}
-	return marshalNoEscape(p)
+	return marshalTo(enc, p)
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -1267,14 +1269,14 @@ type WorktreeIndex struct {
 	DeletedSessionActivityAt *uint64 `json:"deleted_session_activity_at,omitempty"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, not null.
-func (x WorktreeIndex) MarshalJSON() ([]byte, error) {
+// MarshalJSONTo writes nil collections as [] and {}, not null.
+func (x WorktreeIndex) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain WorktreeIndex
 	p := plain(x)
 	if p.Sessions == nil {
 		p.Sessions = []SessionIndexEntry{}
 	}
-	return marshalNoEscape(p)
+	return marshalTo(enc, p)
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -1316,14 +1318,14 @@ type WorktreeSessions struct {
 	DeletedSessionActivityAt *uint64 `json:"deleted_session_activity_at,omitempty"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, not null.
-func (x WorktreeSessions) MarshalJSON() ([]byte, error) {
+// MarshalJSONTo writes nil collections as [] and {}, not null.
+func (x WorktreeSessions) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain WorktreeSessions
 	p := plain(x)
 	if p.Sessions == nil {
 		p.Sessions = []Session{}
 	}
-	return marshalNoEscape(p)
+	return marshalTo(enc, p)
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -1397,8 +1399,8 @@ type SavedContextsMetadata struct {
 	Sessions map[string]string `json:"sessions"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, not null.
-func (x SavedContextsMetadata) MarshalJSON() ([]byte, error) {
+// MarshalJSONTo writes nil collections as [] and {}, not null.
+func (x SavedContextsMetadata) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain SavedContextsMetadata
 	p := plain(x)
 	if p.Names == nil {
@@ -1407,7 +1409,7 @@ func (x SavedContextsMetadata) MarshalJSON() ([]byte, error) {
 	if p.Sessions == nil {
 		p.Sessions = map[string]string{}
 	}
-	return marshalNoEscape(p)
+	return marshalTo(enc, p)
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -1430,14 +1432,14 @@ type SavedContextsResponse struct {
 	Contexts []SavedContext `json:"contexts"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, not null.
-func (x SavedContextsResponse) MarshalJSON() ([]byte, error) {
+// MarshalJSONTo writes nil collections as [] and {}, not null.
+func (x SavedContextsResponse) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain SavedContextsResponse
 	p := plain(x)
 	if p.Contexts == nil {
 		p.Contexts = []SavedContext{}
 	}
-	return marshalNoEscape(p)
+	return marshalTo(enc, p)
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -1492,14 +1494,14 @@ type AllSessionsEntry struct {
 	Sessions     []Session `json:"sessions"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, not null.
-func (x AllSessionsEntry) MarshalJSON() ([]byte, error) {
+// MarshalJSONTo writes nil collections as [] and {}, not null.
+func (x AllSessionsEntry) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain AllSessionsEntry
 	p := plain(x)
 	if p.Sessions == nil {
 		p.Sessions = []Session{}
 	}
-	return marshalNoEscape(p)
+	return marshalTo(enc, p)
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -1524,14 +1526,14 @@ type AllSessionsResponse struct {
 	Entries []AllSessionsEntry `json:"entries"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, not null.
-func (x AllSessionsResponse) MarshalJSON() ([]byte, error) {
+// MarshalJSONTo writes nil collections as [] and {}, not null.
+func (x AllSessionsResponse) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain AllSessionsResponse
 	p := plain(x)
 	if p.Entries == nil {
 		p.Entries = []AllSessionsEntry{}
 	}
-	return marshalNoEscape(p)
+	return marshalTo(enc, p)
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -1821,8 +1823,8 @@ type SessionMetadata struct {
 	Version uint32 `json:"version"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, not null.
-func (x SessionMetadata) MarshalJSON() ([]byte, error) {
+// MarshalJSONTo writes nil collections as [] and {}, not null.
+func (x SessionMetadata) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain SessionMetadata
 	p := plain(x)
 	if p.DevinConfigOverrides == nil {
@@ -1871,7 +1873,7 @@ func (x SessionMetadata) MarshalJSON() ([]byte, error) {
 	if p.Runs == nil {
 		p.Runs = []RunEntry{}
 	}
-	return marshalNoEscape(p)
+	return marshalTo(enc, p)
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -2105,14 +2107,14 @@ type SessionDebugInfo struct {
 	TotalUsage UsageData `json:"total_usage"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, not null.
-func (x SessionDebugInfo) MarshalJSON() ([]byte, error) {
+// MarshalJSONTo writes nil collections as [] and {}, not null.
+func (x SessionDebugInfo) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain SessionDebugInfo
 	p := plain(x)
 	if p.RunLogFiles == nil {
 		p.RunLogFiles = []RunLogFileInfo{}
 	}
-	return marshalNoEscape(p)
+	return marshalTo(enc, p)
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -2151,14 +2153,14 @@ type AcpPermissionRequest struct {
 	Options   []Value `json:"options"`
 }
 
-// MarshalJSON writes nil collections as [] and {}, not null.
-func (x AcpPermissionRequest) MarshalJSON() ([]byte, error) {
+// MarshalJSONTo writes nil collections as [] and {}, not null.
+func (x AcpPermissionRequest) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain AcpPermissionRequest
 	p := plain(x)
 	if p.Options == nil {
 		p.Options = []Value{}
 	}
-	return marshalNoEscape(p)
+	return marshalTo(enc, p)
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.

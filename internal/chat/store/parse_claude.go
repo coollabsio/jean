@@ -285,6 +285,14 @@ func (a *monitorArms) anyFinished() bool {
 	return false
 }
 
+// isClaudeStreamEventLine reports a partial-message line ({"type":
+// "stream_event"}) without decoding it. History has no use for them, and
+// they are most of the lines of a long run. A line with a timestamp is still
+// decoded: timestamps date Monitor events.
+func isClaudeStreamEventLine(line string) bool {
+	return strings.HasPrefix(line, `{"type":"stream_event"`) && !strings.Contains(line, `"timestamp"`)
+}
+
 // ParseRunToMessage rebuilds the assistant message of a Claude run (and of
 // any run in Claude's stream-json shape) from its JSONL lines, as the live
 // Claude parser built it. The session id is left empty for the caller.
@@ -314,7 +322,7 @@ func ParseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, 
 	}
 
 	for _, line := range lines {
-		if strings.TrimSpace(line) == "" {
+		if strings.TrimSpace(line) == "" || isClaudeStreamEventLine(line) {
 			continue
 		}
 		msg, ok := parseLine(line)

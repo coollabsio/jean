@@ -1,6 +1,9 @@
 package model
 
-import "fmt"
+import (
+	"encoding/json/jsontext"
+	"fmt"
+)
 
 // ContentBlockType is the "type" tag of a ContentBlock.
 type ContentBlockType string
@@ -49,16 +52,16 @@ type (
 	}
 )
 
-func (b ContentBlock) MarshalJSON() ([]byte, error) {
+func (b ContentBlock) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch b.Type {
 	case BlockText, BlockUserInput:
-		return marshalNoEscape(textBlockJSON{b.Type, b.Text})
+		return marshalTo(enc, textBlockJSON{b.Type, b.Text})
 	case BlockToolUse:
-		return marshalNoEscape(toolUseBlockJSON{b.Type, b.ToolCallID})
+		return marshalTo(enc, toolUseBlockJSON{b.Type, b.ToolCallID})
 	case BlockThinking:
-		return marshalNoEscape(thinkingBlockJSON{b.Type, b.Thinking})
+		return marshalTo(enc, thinkingBlockJSON{b.Type, b.Thinking})
 	}
-	return nil, fmt.Errorf("invalid ContentBlock type %q", string(b.Type))
+	return fmt.Errorf("invalid ContentBlock type %q", string(b.Type))
 }
 
 func (b *ContentBlock) UnmarshalJSON(data []byte) error {

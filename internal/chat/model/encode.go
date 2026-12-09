@@ -3,6 +3,8 @@ package model
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"unicode/utf8"
 )
 
@@ -29,10 +31,16 @@ func encode(v any, indent string) ([]byte, error) {
 	return unescapeLineSeparators(bytes.TrimSuffix(buf.Bytes(), []byte("\n"))), nil
 }
 
-// marshalNoEscape is json.Marshal without HTML escaping, for MarshalJSON
-// methods: escaping there could not be undone by the outer encoder.
+// marshalNoEscape is json.Marshal without HTML escaping.
 func marshalNoEscape(v any) ([]byte, error) {
 	return encode(v, "")
+}
+
+// marshalTo writes v into the encoder of the enclosing marshal call, with
+// that call's options. MarshalJSONTo methods use it: a MarshalJSON method
+// returns bytes that every enclosing level validates and copies again.
+func marshalTo(enc *jsontext.Encoder, v any) error {
+	return jsonv2.MarshalEncode(enc, v)
 }
 
 // unescapeLineSeparators writes U+2028 and U+2029 raw, as the files on disk
