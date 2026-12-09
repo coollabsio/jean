@@ -5,6 +5,7 @@ import {
   getRememberedServerForRepo,
   rememberServerForRepo,
   resolveDefaultTargetProjectId,
+  targetServersFromSnapshots,
   type OriginUrls,
   type TargetServer,
 } from './project-server-targets'
@@ -42,13 +43,55 @@ function remote(
 const REPO_KEY = 'github.com/acme/acme-api'
 
 const servers: TargetServer[] = [
-  { serverId: 'local', name: 'Local', status: 'local', capable: true },
-  { serverId: 'zeta', name: 'zeta', status: 'online', capable: true },
-  { serverId: 'alpha', name: 'alpha', status: 'online', capable: true },
-  { serverId: 'old', name: 'old', status: 'online', capable: false },
-  { serverId: 'down', name: 'down', status: 'offline', capable: true },
-  { serverId: 'empty', name: 'empty', status: 'online', capable: true },
-  { serverId: 'gone', name: 'gone', status: 'connecting', capable: true },
+  {
+    serverId: 'local',
+    name: 'Local',
+    status: 'local',
+    capable: true,
+    turnedOff: false,
+  },
+  {
+    serverId: 'zeta',
+    name: 'zeta',
+    status: 'online',
+    capable: true,
+    turnedOff: false,
+  },
+  {
+    serverId: 'alpha',
+    name: 'alpha',
+    status: 'online',
+    capable: true,
+    turnedOff: false,
+  },
+  {
+    serverId: 'old',
+    name: 'old',
+    status: 'online',
+    capable: false,
+    turnedOff: false,
+  },
+  {
+    serverId: 'down',
+    name: 'down',
+    status: 'offline',
+    capable: true,
+    turnedOff: false,
+  },
+  {
+    serverId: 'empty',
+    name: 'empty',
+    status: 'online',
+    capable: true,
+    turnedOff: false,
+  },
+  {
+    serverId: 'gone',
+    name: 'gone',
+    status: 'connecting',
+    capable: true,
+    turnedOff: false,
+  },
 ]
 
 const projects: Project[] = [
@@ -204,5 +247,91 @@ describe('resolveDefaultTargetProjectId', () => {
     expect(resolveDefaultTargetProjectId(targets, 'l1', repoKey)).toBe('l1')
     rememberServerForRepo(REPO_KEY, 'alpha')
     expect(resolveDefaultTargetProjectId(targets, 'l1', repoKey)).toBe('l1')
+  })
+})
+
+describe('targetServersFromSnapshots', () => {
+  const snapshot = (
+    serverId: string,
+    status: 'local' | 'online',
+    capabilities: Record<string, number> = {}
+  ) => ({
+    serverId,
+    name: serverId,
+    status,
+    lastConnectedAt: null,
+    error: null,
+    appVersion: null,
+    capabilities,
+  })
+  const snapshots = [
+    snapshot('local', 'local'),
+    snapshot('remote', 'online', { cross_server_worktrees: 1 }),
+    snapshot('old', 'online'),
+  ]
+
+  it('marks the local server as turned off when the local dashboard is off', () => {
+    expect(targetServersFromSnapshots(snapshots, false)).toEqual([
+      {
+        serverId: 'local',
+        name: 'local',
+        status: 'local',
+        capable: true,
+        turnedOff: true,
+      },
+      {
+        serverId: 'remote',
+        name: 'remote',
+        status: 'online',
+        capable: true,
+        turnedOff: false,
+      },
+      {
+        serverId: 'old',
+        name: 'old',
+        status: 'online',
+        capable: false,
+        turnedOff: false,
+      },
+    ])
+  })
+
+  it('keeps the local server active when the local dashboard is on', () => {
+    expect(
+      targetServersFromSnapshots(snapshots, true).map(s => s.turnedOff)
+    ).toEqual([false, false, false])
+  })
+})
+
+describe('turned-off local server', () => {
+  const localOff = servers.map(server =>
+    server.serverId === 'local' ? { ...server, turnedOff: true } : server
+  )
+  // useProjects() hides local projects while the local dashboard is off.
+  const remoteProjects = projects.filter(p => p.serverId)
+
+  it('lists Local last as turned off, never as existing or clone target', () => {
+    const { targets } = buildProjectServerTargets({
+      sourceProjectId: 'zeta:z1',
+      projects: remoteProjects,
+      servers: localOff,
+      originUrls,
+    })
+    expect(targets.filter(t => t.serverId === 'local')).toEqual([
+      { kind: 'turned-off', serverId: 'local', serverName: 'Local' },
+    ])
+    expect(targets.at(-1)?.kind).toBe('turned-off')
+  })
+
+  it('does not make the menu show when it is the only other entry', () => {
+    const { targets } = buildProjectServerTargets({
+      sourceProjectId: 'zeta:z1',
+      projects: remoteProjects.filter(p => p.id === 'zeta:z1'),
+      servers: localOff.filter(
+        s => s.serverId === 'local' || s.serverId === 'zeta'
+      ),
+      originUrls,
+    })
+    expect(targets).toEqual([])
   })
 })

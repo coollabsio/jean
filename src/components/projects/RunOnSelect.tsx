@@ -78,6 +78,7 @@ export function RunOnSelect({
       t.kind === 'existing'
   )
   const clones = targets.filter((t): t is CloneTarget => t.kind === 'clone')
+  const turnedOff = targets.filter(t => t.kind === 'turned-off')
   const current =
     existing.find(t => t.projectId === value) ??
     existing.find(t => t.projectId === sourceProjectId) ??
@@ -148,6 +149,23 @@ export function RunOnSelect({
                   <DropdownMenuShortcut>Default</DropdownMenuShortcut>
                 )
               )}
+            </DropdownMenuItem>
+          ))}
+          {turnedOff.map(t => (
+            <DropdownMenuItem key={t.serverId} disabled className="gap-2">
+              <TargetIcon
+                serverId={t.serverId}
+                className="size-4 text-muted-foreground"
+              />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="flex items-center gap-1.5 truncate">
+                  {t.serverName}
+                  <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground/40" />
+                </span>
+                <span className="truncate text-2xs text-muted-foreground">
+                  Turned off · Local dashboard is off
+                </span>
+              </span>
             </DropdownMenuItem>
           ))}
           {clones.length > 0 && (

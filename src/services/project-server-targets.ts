@@ -4,8 +4,10 @@ import { isNativeApp } from '@/lib/environment'
 import { normalizeRepoKey, stripUrlCredentials } from '@/lib/repo-key'
 import {
   useServerConnectionSnapshots,
+  type ServerConnectionSnapshot,
   type ServerConnectionStatus,
 } from '@/lib/server-connections'
+import { useLocalDashboardEnabled } from '@/lib/remote-connections'
 import { invokeForServer } from '@/lib/transport'
 import { useProjects } from '@/services/projects'
 import { isFolder, isServerProject, type Project } from '@/types/projects'
@@ -31,6 +33,12 @@ export type ProjectServerTarget =
       cloneUrl: string
       repoName: string
     }
+  | {
+      /** The local server while the local dashboard is off: listed, not selectable. */
+      kind: 'turned-off'
+      serverId: string
+      serverName: string
+    }
 
 /** Raw project id -> origin URL, as returned by `get_project_origin_urls`. */
 export type OriginUrls = Record<string, string>
@@ -41,6 +49,8 @@ export interface TargetServer {
   status: ServerConnectionStatus
   /** Server answers `get_project_origin_urls` and accepts single-target prompts. */
   capable: boolean
+  /** Local server with the local dashboard off: shown, but never a target. */
+  turnedOff: boolean
 }
 
 export interface ProjectServerTargetsInput {
@@ -101,7 +111,10 @@ export function buildProjectServerTargets({
   const repoKey = sourceOrigin ? normalizeRepoKey(sourceOrigin) : null
   if (!sourceOrigin || !repoKey) return { targets: [], repoKey }
 
-  const serverById = new Map(servers.map(server => [server.serverId, server]))
+  const activeServers = servers.filter(server => !server.turnedOff)
+  const serverById = new Map(
+    activeServers.map(server => [server.serverId, server])
+  )
   const existing: Extract<ProjectServerTarget, { kind: 'existing' }>[] = []
   for (const project of projects) {
     if (isFolder(project) || isServerProject(project)) continue
@@ -133,7 +146,7 @@ export function buildProjectServerTargets({
   const serversWithProject = new Set(existing.map(target => target.serverId))
   const repoName = repoKey.slice(repoKey.lastIndexOf('/') + 1)
   const cloneUrl = stripUrlCredentials(sourceOrigin)
-  const clones: ProjectServerTarget[] = servers
+  const clones: ProjectServerTarget[] = activeServers
     .filter(
       server =>
         isOnline(server.status) &&
@@ -150,7 +163,17 @@ export function buildProjectServerTargets({
     .sort(compareServers)
 
   const targets = [...existing, ...clones]
-  return { targets: targets.length >= 2 ? targets : [], repoKey }
+  if (targets.length < 2) return { targets: [], repoKey }
+  // Turned-off servers explain themselves in the menu, but they do not make
+  // the menu show: they are not a choice.
+  const turnedOff: ProjectServerTarget[] = servers
+    .filter(server => server.turnedOff)
+    .map(server => ({
+      kind: 'turned-off' as const,
+      serverId: server.serverId,
+      serverName: server.name,
+    }))
+  return { targets: [...targets, ...turnedOff], repoKey }
 }
 
 function readStorage(key: string): string | null {
@@ -223,6 +246,26 @@ export function resolveDefaultTargetProjectId(
   return match?.kind === 'existing' ? match.projectId : sourceProjectId
 }
 
+/**
+ * Servers for the menu. With the local dashboard off, the user does not use
+ * the local server: it stays listed as turned off, but it is not a target.
+ */
+export function targetServersFromSnapshots(
+  snapshots: Iterable<ServerConnectionSnapshot>,
+  localDashboardEnabled: boolean
+): TargetServer[] {
+  return [...snapshots].map(snapshot => ({
+    serverId: snapshot.serverId,
+    name: snapshot.name,
+    status: snapshot.status,
+    // The local backend is this build, so it always has the command.
+    capable:
+      snapshot.status === 'local' ||
+      (snapshot.capabilities[CROSS_SERVER_CAPABILITY] ?? 0) >= 1,
+    turnedOff: snapshot.status === 'local' && !localDashboardEnabled,
+  }))
+}
+
 export function useProjectServerTargets(sourceProjectId: string | null): {
   targets: ProjectServerTarget[]
   repoKey: string | null
@@ -232,18 +275,11 @@ export function useProjectServerTargets(sourceProjectId: string | null): {
   const { data: projects } = useProjects()
   const snapshots = useServerConnectionSnapshots()
 
+  const localDashboardEnabled = useLocalDashboardEnabled()
+
   const servers = useMemo<TargetServer[]>(
-    () =>
-      [...snapshots.values()].map(snapshot => ({
-        serverId: snapshot.serverId,
-        name: snapshot.name,
-        status: snapshot.status,
-        // The local backend is this build, so it always has the command.
-        capable:
-          snapshot.status === 'local' ||
-          (snapshot.capabilities[CROSS_SERVER_CAPABILITY] ?? 0) >= 1,
-      })),
-    [snapshots]
+    () => targetServersFromSnapshots(snapshots.values(), localDashboardEnabled),
+    [snapshots, localDashboardEnabled]
   )
 
   const originQueries = useQueries({
@@ -257,7 +293,11 @@ export function useProjectServerTargets(sourceProjectId: string | null): {
         saveCachedOriginUrls(server.serverId, urls ?? {})
         return urls ?? {}
       },
-      enabled: enabled && server.capable && isOnline(server.status),
+      enabled:
+        enabled &&
+        server.capable &&
+        !server.turnedOff &&
+        isOnline(server.status),
       staleTime: ORIGIN_URLS_STALE_TIME,
       retry: false,
     })),
