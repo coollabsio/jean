@@ -483,8 +483,14 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
         (compact ? (
           <ServerTag project={serverProject} iconOnly />
         ) : (
-          <span className={cn(CHIP_CLASS, 'text-foreground/80')}>
-            <ServerTag project={serverProject} className="text-inherit" />
+          // Fixed width so the badges line up; long names truncate.
+          <span
+            className={cn(CHIP_CLASS, 'w-24 justify-center text-foreground/80')}
+          >
+            <ServerTag
+              project={serverProject}
+              className="min-w-0 shrink text-inherit"
+            />
           </span>
         ))}
       {compact ? (

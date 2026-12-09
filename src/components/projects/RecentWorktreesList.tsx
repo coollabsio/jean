@@ -66,7 +66,7 @@ import {
 } from '@/types/projects'
 import { isUnreadSession } from '@/components/unread/unread-utils'
 import { ProjectAvatar } from './ProjectAvatar'
-import { ServerTag } from './ServerTag'
+import { ServerTag, serverTagName } from './ServerTag'
 import { spansMultipleServers } from './server-filter'
 import {
   getRecentSessionStatus,
@@ -614,8 +614,13 @@ export function RecentWorktreesList({
     const rowContent = isCompact ? (
       <>
         {project && <ProjectAvatar project={project} />}
-        {showServer && project && <ServerTag project={project} iconOnly />}
+        {/* No room for a server tag: the server shows on hover. */}
         <span
+          title={
+            showServer && project
+              ? `${title} · ${serverTagName(project)}`
+              : undefined
+          }
           className={cn(
             'min-w-0 flex-1 truncate text-[13px]',
             (isCurrent || isUnread) && 'font-medium text-foreground'
