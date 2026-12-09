@@ -419,15 +419,6 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
           <GitBranch className="size-3.5 text-muted-foreground" />
         )}
       </span>
-      {/* With several servers listed, the server leads the row. */}
-      {serverProject &&
-        (compact ? (
-          <ServerTag project={serverProject} iconOnly />
-        ) : (
-          <span className={cn(CHIP_CLASS, 'text-foreground/80')}>
-            <ServerTag project={serverProject} className="text-inherit" />
-          </span>
-        ))}
       <span
         className={cn(
           'min-w-0 truncate',
@@ -487,6 +478,15 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
           </span>
         ))}
       <span className="flex-1" />
+      {/* With several servers listed, each row names its server. */}
+      {serverProject &&
+        (compact ? (
+          <ServerTag project={serverProject} iconOnly />
+        ) : (
+          <span className={cn(CHIP_CLASS, 'text-foreground/80')}>
+            <ServerTag project={serverProject} className="text-inherit" />
+          </span>
+        ))}
       {compact ? (
         (diffAdded > 0 || diffRemoved > 0) && (
           <span className="shrink-0 text-xs tabular-nums">
