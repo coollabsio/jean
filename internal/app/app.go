@@ -24,7 +24,7 @@ import (
 
 // Version is the product version, set at build time with
 // -ldflags "-X github.com/coollabsio/jean/internal/app.Version=1.2.3".
-var Version = "1.1.0"
+var Version = "1.1.1"
 
 // Init runs process setup shared by the desktop app and the headless server:
 // raise the open-file limit, then load the login-shell PATH so CLIs (git, claude, codex) resolve from a GUI app.
