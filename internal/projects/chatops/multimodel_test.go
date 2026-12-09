@@ -38,11 +38,11 @@ func TestCWStartPromptOnModelsValidation(t *testing.T) {
 	cwInstallPromptHook(t)
 	two := `[{"backend":"claude","model":"opus"},{"backend":"codex","model":"gpt-5.5"}]`
 	cases := map[string]string{
-		`{"projectId":"p1","targets":` + two + `}`:                                                                             "Missing field: prompt",
-		`{"projectId":"p1","prompt":"hi"}`:                                                                                     "Missing field: targets",
-		`{"prompt":"hi","targets":` + two + `}`:                                                                                "Missing field: project_id",
-		`{"projectId":"p1","prompt":"  \n","targets":` + two + `}`:                                                             "Prompt is empty",
-		`{"projectId":"p1","prompt":"hi","targets":[{"backend":"claude","model":"opus"}]}`:                                     "Pick between 2 and 6 models (got 1)",
+		`{"projectId":"p1","targets":` + two + `}`:                 "Missing field: prompt",
+		`{"projectId":"p1","prompt":"hi"}`:                         "Missing field: targets",
+		`{"prompt":"hi","targets":` + two + `}`:                    "Missing field: project_id",
+		`{"projectId":"p1","prompt":"  \n","targets":` + two + `}`: "Prompt is empty",
+		`{"projectId":"p1","prompt":"hi","targets":[]}`:            "Pick between 1 and 6 models (got 0)",
 		`{"projectId":"p1","prompt":"hi","targets":[{"backend":"claude","model":"opus"},{"backend":"claude","model":"opus"}]}`: "Duplicate model: claude:opus",
 		`{"projectId":"p1","prompt":"hi","executionMode":"supervised","targets":` + two + `}`:                                  "Invalid execution mode: supervised",
 		`{"projectId":"p1","prompt":"hi","targets":[{"backend":"claude"},{"backend":"codex","model":"x"}]}`:                    "Invalid field 'targets': missing field `model`",
@@ -58,7 +58,7 @@ func TestCWStartPromptOnModelsValidation(t *testing.T) {
 		seven[i] = `{"backend":"claude","model":"m` + string(rune('0'+i)) + `"}`
 	}
 	if _, err := p.h.call("start_prompt_on_models", `{"projectId":"p1","prompt":"hi","targets":[`+strings.Join(seven, ",")+`]}`); err == nil ||
-		err.Error() != "Pick between 2 and 6 models (got 7)" {
+		err.Error() != "Pick between 1 and 6 models (got 7)" {
 		t.Errorf("seven targets: %v", err)
 	}
 	for _, w := range p.h.load().Worktrees {
@@ -165,4 +165,37 @@ func TestCWStartPromptOnModelsDefaultsAndMissingHook(t *testing.T) {
 		t.Fatalf("modes = %v, want the preferences default yolo", modes)
 	}
 	cwWaitEvents(p.h, "worktree:created", 4)
+}
+
+func TestCWStartPromptOnModelsOneTargetWithBaseBranch(t *testing.T) {
+	p := newCWProject(t, false)
+	calls := cwInstallPromptHook(t)
+	gitT(t, p.repo, "branch", "develop")
+
+	out := p.h.mustCall("start_prompt_on_models", `{"projectId":"p1","prompt":"hi","baseBranch":"develop","targets":[{"backend":"claude","model":"opus"}]}`)
+	result := decode[projects.PromptOnModelsResult](t, out)
+	if len(result.WorktreeIDs) != 1 {
+		t.Fatalf("result = %s", out)
+	}
+	select {
+	case c := <-calls:
+		if c.worktreeID != result.WorktreeIDs[0] || c.target.Backend != "claude" {
+			t.Fatalf("hook call = %+v", c)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("hook not called")
+	}
+	cwWaitEvents(p.h, "worktree:created", 1)
+	w := p.h.load().FindWorktree(result.WorktreeIDs[0])
+	if w == nil || deref(w.BaseBranch) != "develop" {
+		t.Fatalf("worktree = %+v, want base develop", w)
+	}
+
+	// A blank baseBranch means the project default.
+	out = p.h.mustCall("start_prompt_on_models", `{"projectId":"p1","prompt":"hi","baseBranch":"  ","targets":[{"backend":"claude","model":"opus"}]}`)
+	<-calls
+	cwWaitEvents(p.h, "worktree:created", 2)
+	if w := p.h.load().FindWorktree(decode[projects.PromptOnModelsResult](t, out).WorktreeIDs[0]); w == nil || deref(w.BaseBranch) != "main" {
+		t.Fatalf("blank base worktree = %+v", w)
+	}
 }

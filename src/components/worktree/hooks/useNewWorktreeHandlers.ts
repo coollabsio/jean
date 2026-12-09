@@ -10,7 +10,7 @@ import {
   getGitHubDiscussion,
   githubQueryKeys,
 } from '@/services/github'
-import { projectsQueryKeys } from '@/services/projects'
+import { projectsQueryKeys, selectProjectWorktree } from '@/services/projects'
 import type {
   GitHubIssue,
   GitHubPullRequest,
@@ -37,6 +37,30 @@ import type { GetContextLinkMatches } from '../ContextLinkBadge'
 import { reusesPrimaryGitHubSource } from '@/lib/remote-worktree-sources'
 
 type Data = ReturnType<typeof useNewWorktreeData>
+
+function isSelectedProject(projectId: string): boolean {
+  return useProjectsStore.getState().selectedProjectId === projectId
+}
+
+/**
+ * Open a worktree of a project that was not selected when the modal opened
+ * (a "Run on" target on another server), after `selectProjectWorktree`
+ * switched to it. That project's canvas mounts and opens the worktree.
+ */
+function openInOtherProject(
+  worktreeId: string,
+  worktreePath: string,
+  sessionId?: string
+): void {
+  const chat = useChatStore.getState()
+  chat.registerWorktreePath(worktreeId, worktreePath)
+  if (sessionId) chat.setActiveSession(worktreeId, sessionId)
+  if (chat.activeWorktreePath) {
+    chat.setActiveWorktree(worktreeId, worktreePath)
+    return
+  }
+  useUIStore.getState().markWorktreeForAutoOpenSession(worktreeId, sessionId)
+}
 
 interface Setters {
   setActiveTab: (tab: TabId) => void
@@ -205,13 +229,22 @@ export function useNewWorktreeHandlers(
       const match = getMatches?.(ref)[0]
       if (!match) return false
       handleOpenChange(false)
-      openContextLinkMatch(match)
+      if (selectedProjectId && !isSelectedProject(selectedProjectId)) {
+        selectProjectWorktree(selectedProjectId, match.worktreeId)
+        openInOtherProject(
+          match.worktreeId,
+          match.worktreePath,
+          match.sessionId
+        )
+      } else {
+        openContextLinkMatch(match)
+      }
       toast.info(
         `${label} already has a worktree — opened ${contextLinkMatchLabel(match)}`
       )
       return true
     },
-    [getMatches, handleOpenChange]
+    [getMatches, handleOpenChange, selectedProjectId]
   )
 
   const reusesExistingWorktree = useCallback(
@@ -270,8 +303,9 @@ export function useNewWorktreeHandlers(
     }
 
     if (hasBaseSession && baseSession) {
-      const { selectWorktree } = useProjectsStore.getState()
-      selectWorktree(baseSession.id)
+      // "Run on" can target another server's copy of the selected project.
+      const sameProject = isSelectedProject(selectedProjectId)
+      selectProjectWorktree(selectedProjectId, baseSession.id)
       useChatStore
         .getState()
         .registerWorktreePath(baseSession.id, baseSession.path)
@@ -279,15 +313,19 @@ export function useNewWorktreeHandlers(
       // Close NewWorktreeModal first
       handleOpenChange(false)
 
-      // Open the base session in SessionChatModal via custom event
-      window.dispatchEvent(
-        new CustomEvent('open-worktree-modal', {
-          detail: {
-            worktreeId: baseSession.id,
-            worktreePath: baseSession.path,
-          },
-        })
-      )
+      if (sameProject) {
+        // Open the base session in this canvas's SessionChatModal
+        window.dispatchEvent(
+          new CustomEvent('open-worktree-modal', {
+            detail: {
+              worktreeId: baseSession.id,
+              worktreePath: baseSession.path,
+            },
+          })
+        )
+      } else {
+        openInOtherProject(baseSession.id, baseSession.path)
+      }
       toast.success(`Switched to base session: ${baseSession.name}`)
       return
     } else {

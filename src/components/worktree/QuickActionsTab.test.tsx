@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@/test/test-utils'
 import { QuickActionsTab } from './QuickActionsTab'
 import type { ProjectRemote } from '@/services/projects'
+import { useUIStore } from '@/store/ui-store'
 
 const onCreateWorktree = vi.fn()
 const onBaseSession = vi.fn()
@@ -10,6 +11,12 @@ const onBaseSession = vi.fn()
 const mocks = vi.hoisted(() => ({
   favoriteBaseBranches: [] as string[],
   patchPreferences: vi.fn(),
+  native: false,
+}))
+
+vi.mock('@/lib/environment', async importOriginal => ({
+  ...((await importOriginal()) as object),
+  isNativeApp: () => mocks.native,
 }))
 
 vi.mock('@/services/preferences', () => ({
@@ -57,10 +64,36 @@ beforeEach(() => {
   onBaseSession.mockClear()
   mocks.favoriteBaseBranches = []
   mocks.patchPreferences.mockReset()
+  mocks.native = false
+  useUIStore.setState({ worktreeDraft: null, newWorktreeModalOpen: false })
   Element.prototype.scrollIntoView = vi.fn()
 })
 
 describe('QuickActionsTab', () => {
+  describe('start with a prompt', () => {
+    it('closes the modal and opens the draft in the native app', async () => {
+      mocks.native = true
+      useUIStore.setState({ newWorktreeModalOpen: true })
+      const user = userEvent.setup()
+      renderTab()
+
+      await user.click(
+        screen.getByRole('button', { name: 'Start with a prompt' })
+      )
+      expect(useUIStore.getState().newWorktreeModalOpen).toBe(false)
+      expect(useUIStore.getState().worktreeDraft).toEqual({
+        projectId: 'project-1',
+      })
+    })
+
+    it('is hidden in web access', () => {
+      renderTab()
+      expect(
+        screen.queryByRole('button', { name: 'Start with a prompt' })
+      ).not.toBeInTheDocument()
+    })
+  })
+
   describe('single remote (default behaviour)', () => {
     it('keeps the base session and generic new worktree actions', async () => {
       const user = userEvent.setup()

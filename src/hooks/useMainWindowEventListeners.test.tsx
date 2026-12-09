@@ -13,6 +13,7 @@ import {
   blurFocusedTerminalForShortcut,
   closeActiveTerminalTabForShortcut,
   findKeybindingAction,
+  withoutUnsupportedKeybindings,
   shouldLetEditableHandleShortcut,
   getTerminalShortcutWorktreeId,
   hasBlockingOpenOverlay,
@@ -340,6 +341,16 @@ describe('useMainWindowEventListeners terminal shortcuts', () => {
     expect(findKeybindingAction('mod+alt+arrowdown', DEFAULT_KEYBINDINGS)).toBe(
       'scroll_chat_down_medium'
     )
+  })
+
+  it('resolves the worktree draft shortcut only in the native app', () => {
+    const native = withoutUnsupportedKeybindings(DEFAULT_KEYBINDINGS, true)
+    const web = withoutUnsupportedKeybindings(DEFAULT_KEYBINDINGS, false)
+    expect(findKeybindingAction('mod+shift+n', native)).toBe(
+      'new_worktree_draft'
+    )
+    expect(findKeybindingAction('mod+shift+n', web)).toBeNull()
+    expect(findKeybindingAction('mod+n', web)).toBe('new_worktree')
   })
 
   it('does not resolve terminal shortcuts when the terminal is open but unfocused', () => {

@@ -1,0 +1,288 @@
+import { useMemo } from 'react'
+import { useQueries } from '@tanstack/react-query'
+import { isNativeApp } from '@/lib/environment'
+import { normalizeRepoKey, stripUrlCredentials } from '@/lib/repo-key'
+import {
+  useServerConnectionSnapshots,
+  type ServerConnectionStatus,
+} from '@/lib/server-connections'
+import { invokeForServer } from '@/lib/transport'
+import { useProjects } from '@/services/projects'
+import { isFolder, isServerProject, type Project } from '@/types/projects'
+import { LOCAL_SERVER_ID, type ServerId } from '@/types/server-resource'
+
+export const CROSS_SERVER_CAPABILITY = 'cross_server_worktrees'
+
+export type ProjectServerTarget =
+  | {
+      kind: 'existing'
+      serverId: string
+      serverName: string
+      online: boolean
+      isLocal: boolean
+      projectId: string
+      path: string
+      canStartPrompt: boolean
+    }
+  | {
+      kind: 'clone'
+      serverId: string
+      serverName: string
+      cloneUrl: string
+      repoName: string
+    }
+
+/** Raw project id -> origin URL, as returned by `get_project_origin_urls`. */
+export type OriginUrls = Record<string, string>
+
+export interface TargetServer {
+  serverId: ServerId
+  name: string
+  status: ServerConnectionStatus
+  /** Server answers `get_project_origin_urls` and accepts single-target prompts. */
+  capable: boolean
+}
+
+export interface ProjectServerTargetsInput {
+  sourceProjectId: string
+  projects: Project[]
+  servers: TargetServer[]
+  /** Live or last-known origin URLs per server. */
+  originUrls: ReadonlyMap<ServerId, OriginUrls>
+}
+
+const ORIGIN_CACHE_PREFIX = 'jean-server-origin-urls:'
+const REMEMBERED_SERVERS_KEY = 'jean-run-on-servers-v1'
+const ORIGIN_URLS_STALE_TIME = 5 * 60 * 1000
+
+export const projectOriginUrlsQueryKey = (serverId: ServerId) =>
+  ['project-origin-urls', serverId] as const
+
+function isOnline(status: ServerConnectionStatus): boolean {
+  return status === 'local' || status === 'online'
+}
+
+function projectServerId(project: Project): ServerId {
+  return project.serverId ?? LOCAL_SERVER_ID
+}
+
+function rawProjectId(project: Project): string {
+  return project.resourceId ?? project.id
+}
+
+function compareServers(
+  a: { serverId: string; serverName: string },
+  b: { serverId: string; serverName: string }
+): number {
+  const aLocal = a.serverId === LOCAL_SERVER_ID
+  const bLocal = b.serverId === LOCAL_SERVER_ID
+  if (aLocal !== bLocal) return aLocal ? -1 : 1
+  return a.serverName.localeCompare(b.serverName)
+}
+
+/**
+ * Every server the source project's repository can run on: servers that
+ * already have a project with the same normalized origin, then online
+ * capable servers that could clone it. Empty when fewer than two targets.
+ */
+export function buildProjectServerTargets({
+  sourceProjectId,
+  projects,
+  servers,
+  originUrls,
+}: ProjectServerTargetsInput): {
+  targets: ProjectServerTarget[]
+  repoKey: string | null
+} {
+  const source = projects.find(project => project.id === sourceProjectId)
+  if (!source) return { targets: [], repoKey: null }
+  const sourceServerId = projectServerId(source)
+  const sourceOrigin = originUrls.get(sourceServerId)?.[rawProjectId(source)]
+  const repoKey = sourceOrigin ? normalizeRepoKey(sourceOrigin) : null
+  if (!sourceOrigin || !repoKey) return { targets: [], repoKey }
+
+  const serverById = new Map(servers.map(server => [server.serverId, server]))
+  const existing: Extract<ProjectServerTarget, { kind: 'existing' }>[] = []
+  for (const project of projects) {
+    if (isFolder(project) || isServerProject(project)) continue
+    const serverId = projectServerId(project)
+    const server = serverById.get(serverId)
+    if (!server) continue
+    const origin = originUrls.get(serverId)?.[rawProjectId(project)]
+    if (!origin || normalizeRepoKey(origin) !== repoKey) continue
+    existing.push({
+      kind: 'existing',
+      serverId,
+      serverName: project.serverName ?? server.name,
+      online: isOnline(server.status) && !project.offline,
+      isLocal: serverId === LOCAL_SERVER_ID,
+      projectId: project.id,
+      path: project.path,
+      canStartPrompt: server.capable,
+    })
+  }
+  existing.sort((a, b) => {
+    if (a.projectId === sourceProjectId) return -1
+    if (b.projectId === sourceProjectId) return 1
+    const aSource = a.serverId === sourceServerId
+    const bSource = b.serverId === sourceServerId
+    if (aSource !== bSource) return aSource ? -1 : 1
+    return compareServers(a, b) || a.path.localeCompare(b.path)
+  })
+
+  const serversWithProject = new Set(existing.map(target => target.serverId))
+  const repoName = repoKey.slice(repoKey.lastIndexOf('/') + 1)
+  const cloneUrl = stripUrlCredentials(sourceOrigin)
+  const clones: ProjectServerTarget[] = servers
+    .filter(
+      server =>
+        isOnline(server.status) &&
+        server.capable &&
+        !serversWithProject.has(server.serverId)
+    )
+    .map(server => ({
+      kind: 'clone' as const,
+      serverId: server.serverId,
+      serverName: server.name,
+      cloneUrl,
+      repoName,
+    }))
+    .sort(compareServers)
+
+  const targets = [...existing, ...clones]
+  return { targets: targets.length >= 2 ? targets : [], repoKey }
+}
+
+function readStorage(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function writeStorage(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value)
+  } catch {
+    // Continue without persistence when browser storage is unavailable.
+  }
+}
+
+function readJsonRecord(key: string): Record<string, string> {
+  try {
+    const value = JSON.parse(readStorage(key) ?? '{}')
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, string>)
+      : {}
+  } catch {
+    return {}
+  }
+}
+
+export function loadCachedOriginUrls(serverId: ServerId): OriginUrls | null {
+  const raw = readStorage(`${ORIGIN_CACHE_PREFIX}${serverId}`)
+  return raw ? readJsonRecord(`${ORIGIN_CACHE_PREFIX}${serverId}`) : null
+}
+
+function saveCachedOriginUrls(serverId: ServerId, urls: OriginUrls): void {
+  // Credentials never need to sit in storage; matching ignores them.
+  const safe = Object.fromEntries(
+    Object.entries(urls).map(([id, url]) => [id, stripUrlCredentials(url)])
+  )
+  writeStorage(`${ORIGIN_CACHE_PREFIX}${serverId}`, JSON.stringify(safe))
+}
+
+export function getRememberedServerForRepo(repoKey: string): string | null {
+  return readJsonRecord(REMEMBERED_SERVERS_KEY)[repoKey] ?? null
+}
+
+export function rememberServerForRepo(repoKey: string, serverId: string): void {
+  const remembered = readJsonRecord(REMEMBERED_SERVERS_KEY)
+  if (remembered[repoKey] === serverId) return
+  writeStorage(
+    REMEMBERED_SERVERS_KEY,
+    JSON.stringify({ ...remembered, [repoKey]: serverId })
+  )
+}
+
+/** Remembered server when it has an online copy of the repo, else the source. */
+export function resolveDefaultTargetProjectId(
+  targets: ProjectServerTarget[],
+  sourceProjectId: string,
+  repoKey: string | null
+): string {
+  const remembered = repoKey ? getRememberedServerForRepo(repoKey) : null
+  if (!remembered) return sourceProjectId
+  const match = targets.find(
+    target =>
+      target.kind === 'existing' &&
+      target.online &&
+      target.serverId === remembered
+  )
+  return match?.kind === 'existing' ? match.projectId : sourceProjectId
+}
+
+export function useProjectServerTargets(sourceProjectId: string | null): {
+  targets: ProjectServerTarget[]
+  repoKey: string | null
+} {
+  const native = isNativeApp()
+  const enabled = native && sourceProjectId !== null
+  const { data: projects } = useProjects()
+  const snapshots = useServerConnectionSnapshots()
+
+  const servers = useMemo<TargetServer[]>(
+    () =>
+      [...snapshots.values()].map(snapshot => ({
+        serverId: snapshot.serverId,
+        name: snapshot.name,
+        status: snapshot.status,
+        // The local backend is this build, so it always has the command.
+        capable:
+          snapshot.status === 'local' ||
+          (snapshot.capabilities[CROSS_SERVER_CAPABILITY] ?? 0) >= 1,
+      })),
+    [snapshots]
+  )
+
+  const originQueries = useQueries({
+    queries: servers.map(server => ({
+      queryKey: projectOriginUrlsQueryKey(server.serverId),
+      queryFn: async (): Promise<OriginUrls> => {
+        const urls = await invokeForServer<OriginUrls>(
+          server.serverId,
+          'get_project_origin_urls'
+        )
+        saveCachedOriginUrls(server.serverId, urls ?? {})
+        return urls ?? {}
+      },
+      enabled: enabled && server.capable && isOnline(server.status),
+      staleTime: ORIGIN_URLS_STALE_TIME,
+      retry: false,
+    })),
+  })
+  const originDataKey = originQueries
+    .map(query => query.dataUpdatedAt)
+    .join('|')
+
+  return useMemo(() => {
+    if (!enabled || !sourceProjectId || !projects) {
+      return { targets: [], repoKey: null }
+    }
+    const originUrls = new Map<ServerId, OriginUrls>()
+    servers.forEach((server, index) => {
+      const urls =
+        originQueries[index]?.data ?? loadCachedOriginUrls(server.serverId)
+      if (urls) originUrls.set(server.serverId, urls)
+    })
+    return buildProjectServerTargets({
+      sourceProjectId,
+      projects,
+      servers,
+      originUrls,
+    })
+    // originQueries is a new array each render; originDataKey tracks its data.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, sourceProjectId, projects, servers, originDataKey])
+}

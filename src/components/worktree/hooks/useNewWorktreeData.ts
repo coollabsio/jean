@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useProjectsStore } from '@/store/projects-store'
 import {
   useGitHubIssues,
   useGitHubPRs,
@@ -81,12 +80,17 @@ function prGroupKey(pr: GitHubPullRequest) {
   return pr.isDraft ? 'draft' : 'open'
 }
 
+/**
+ * Data for the new-session modal. `selectedProjectId` is the project the
+ * worktree is created in: the "Run on" target, which can be another server's
+ * copy of the selected project.
+ */
 export function useNewWorktreeData(
+  selectedProjectId: string | null,
   searchQuery: string,
   includeClosed: boolean
 ) {
   const queryClient = useQueryClient()
-  const selectedProjectId = useProjectsStore(state => state.selectedProjectId)
 
   // Project data
   const { data: projects } = useProjects()

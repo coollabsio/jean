@@ -21,6 +21,7 @@ export type KeybindingAction =
   | 'previous_recent_session'
   | 'close_session_or_worktree'
   | 'new_worktree'
+  | 'new_worktree_draft'
   | 'cycle_execution_mode'
   | 'approve_plan'
   | 'approve_plan_yolo'
@@ -65,6 +66,8 @@ export interface KeybindingDefinition {
   description: string
   default_shortcut: ShortcutString
   category: 'navigation' | 'git' | 'chat'
+  /** Hidden in web access: the action only works in the native app. */
+  nativeOnly?: boolean
 }
 
 // Default keybindings configuration
@@ -86,6 +89,7 @@ export const DEFAULT_KEYBINDINGS: KeybindingsMap = {
   previous_recent_session: 'mod+shift+arrowup',
   close_session_or_worktree: 'mod+w',
   new_worktree: 'mod+n',
+  new_worktree_draft: 'mod+shift+n',
   cycle_execution_mode: 'shift+tab',
   approve_plan: 'mod+enter',
   // Full access stays on Y, with the clear-context (shift) and worktree (alt)
@@ -301,6 +305,14 @@ export const KEYBINDING_DEFINITIONS: KeybindingDefinition[] = [
     description: 'Create a new worktree in the current project',
     default_shortcut: 'mod+n',
     category: 'navigation',
+  },
+  {
+    action: 'new_worktree_draft',
+    label: 'New worktree from a prompt',
+    description: 'Write the first prompt, then start a new worktree with it',
+    default_shortcut: 'mod+shift+n',
+    category: 'navigation',
+    nativeOnly: true,
   },
   {
     action: 'focus_canvas_search',

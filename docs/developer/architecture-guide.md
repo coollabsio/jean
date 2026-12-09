@@ -1240,6 +1240,15 @@ Jean's own MCP server is added per session through `session/start` `config.mcpSe
 
 To test without a Meta account, start Jean with `JEAN_MUSE_PROVIDER=echo`. The host then runs `muse serve --provider echo`, which replies `echo: <prompt>`. The echo provider never calls tools, so tool calls, approvals, and structured magic-prompt output need a real Meta account to verify.
 
+## Run on (cross-server worktrees)
+
+In the native app, the user can pick which Jean server (local or a connected remote) creates a new worktree. Web access does not show this: a web access client is scoped to one Jean instance, so all UI is gated with `isNativeApp()`.
+
+- **Project identity across servers** is the normalized git origin URL (`host/owner/repo`), computed client-side by `normalizeRepoKey` in `src/lib/repo-key.ts`. Project ids differ per server, and paths differ per machine.
+- **`get_project_origin_urls`** (no args, `internal/projects/originurls.go`) returns `{ rawProjectId: originUrl }` for each git project. Folders and SSH server projects (`Server != nil`) are skipped. Projects without `origin` are absent. Lookups run concurrently (4 at a time) and are cached in memory per path while `.git/config` keeps its mtime and size. The raw URL can contain credentials: the backend never logs it, and the client strips credentials (`stripUrlCredentials`) before it shows or clones a URL.
+- **Capability gate:** `get_server_capabilities` publishes `cross_server_worktrees: 1`. The client offers a server as a clone target, or sends the draft composer's one-target `start_prompt_on_models`, only when the server has it.
+- **`start_prompt_on_models`** accepts 1 to 6 targets and an optional `baseBranch` (blank = project default). The "Prompt multiple models" UI keeps its own minimum of 2.
+
 ## Web access authentication
 
 Browsers do not keep the web access token. Code: `internal/server/session.go` (session store) and `internal/server/server.go` (`authorize`, `requireAuth`, `handleAuth`, `handleLogout`).

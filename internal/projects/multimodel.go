@@ -14,7 +14,7 @@ import (
 // pipeline.
 
 const (
-	MinPromptTargets = 2
+	MinPromptTargets = 1
 	MaxPromptTargets = 6
 )
 

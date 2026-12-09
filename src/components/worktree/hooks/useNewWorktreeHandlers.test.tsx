@@ -2,6 +2,8 @@ import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { invoke, listen } from '@/lib/transport'
 import { useUIStore } from '@/store/ui-store'
+import { useProjectsStore } from '@/store/projects-store'
+import { useChatStore } from '@/store/chat-store'
 import type { GitHubIssue } from '@/types/github'
 import { useNewWorktreeHandlers } from './useNewWorktreeHandlers'
 import { openContextLinkMatch } from '@/hooks/useContextLinkUsage'
@@ -63,7 +65,56 @@ describe('useNewWorktreeHandlers duplicate guard', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    useUIStore.setState({ newWorktreeModalOpen: true })
+    useUIStore.setState({
+      newWorktreeModalOpen: true,
+      autoOpenSessionWorktreeIds: new Set(),
+      pendingAutoOpenSessionIds: {},
+    })
+    useProjectsStore.setState({
+      selectedProjectId: 'project-1',
+      selectedWorktreeId: null,
+    })
+    useChatStore.setState({ activeWorktreePath: null })
+  })
+
+  it('opens a match on another server by switching to its project', async () => {
+    const remoteMatch = { ...match, sessionId: 'session-1' }
+    vi.mocked(invoke).mockResolvedValue(undefined as never)
+    const { result } = setup(() => [remoteMatch], {
+      selectedProjectId: 'srv:project-2',
+    })
+
+    await act(async () => {
+      await result.current.handleSelectIssue({ number: 42 } as GitHubIssue)
+    })
+
+    expect(openContextLinkMatch).not.toHaveBeenCalled()
+    expect(useProjectsStore.getState().selectedProjectId).toBe('srv:project-2')
+    expect(useProjectsStore.getState().selectedWorktreeId).toBe('wt-existing')
+    expect(useUIStore.getState().pendingAutoOpenSessionIds).toEqual({
+      'wt-existing': 'session-1',
+    })
+  })
+
+  it('switches to the base session of a project on another server', () => {
+    const { result } = setup(() => [], {
+      selectedProjectId: 'srv:project-2',
+      hasBaseSession: true,
+      baseSession: { id: 'srv:base', path: '/remote/repo', name: 'repo' },
+    })
+    const opened = vi.fn()
+    window.addEventListener('open-worktree-modal', opened)
+
+    act(() => result.current.handleBaseSession())
+    window.removeEventListener('open-worktree-modal', opened)
+
+    expect(opened).not.toHaveBeenCalled()
+    expect(useProjectsStore.getState().selectedProjectId).toBe('srv:project-2')
+    expect(useProjectsStore.getState().selectedWorktreeId).toBe('srv:base')
+    expect(
+      useUIStore.getState().autoOpenSessionWorktreeIds.has('srv:base')
+    ).toBe(true)
+    expect(useUIStore.getState().newWorktreeModalOpen).toBe(false)
   })
 
   it('opens the existing worktree instead of creating one for a matched issue', async () => {

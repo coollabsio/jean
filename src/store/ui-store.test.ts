@@ -92,6 +92,25 @@ describe('UIStore', () => {
     expect(useUIStore.getState().seenFailedWorkflowRunIds).toEqual([30, 10, 20])
   })
 
+  it('opens and closes the worktree draft without no-op churn', () => {
+    useUIStore.setState({ worktreeDraft: null })
+    const before = useUIStore.getState()
+    useUIStore.getState().closeWorktreeDraft()
+    expect(useUIStore.getState()).toBe(before)
+
+    useUIStore.getState().openWorktreeDraft('p1')
+    const draft = useUIStore.getState().worktreeDraft
+    expect(draft).toEqual({ projectId: 'p1' })
+    useUIStore.getState().openWorktreeDraft('p1')
+    expect(useUIStore.getState().worktreeDraft).toBe(draft)
+
+    useUIStore.getState().openWorktreeDraft('r1:p2')
+    expect(useUIStore.getState().worktreeDraft).toEqual({ projectId: 'r1:p2' })
+
+    useUIStore.getState().closeWorktreeDraft()
+    expect(useUIStore.getState().worktreeDraft).toBeNull()
+  })
+
   it('toggles left sidebar visibility', () => {
     const { toggleLeftSidebar } = useUIStore.getState()
 

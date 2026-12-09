@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strings"
 
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/preferences"
@@ -26,6 +27,7 @@ type cwPromptOnModelsArgs struct {
 	Prompt        string          `json:"prompt"`
 	Targets       json.RawMessage `json:"targets"`
 	ExecutionMode *string         `json:"executionMode"`
+	BaseBranch    *string         `json:"baseBranch"` // optional; blank = project default
 }
 
 func cwStartPromptOnModelsCmd(_ context.Context, rt *core.Runtime, a cwPromptOnModelsArgs) (projects.PromptOnModelsResult, error) {
@@ -42,9 +44,14 @@ func cwStartPromptOnModelsCmd(_ context.Context, rt *core.Runtime, a cwPromptOnM
 	}
 	mode := projects.PromptExecutionMode(a.ExecutionMode, prefs.DefaultExecutionMode)
 
+	var baseBranch *string
+	if a.BaseBranch != nil && strings.TrimSpace(*a.BaseBranch) != "" {
+		baseBranch = core.Ptr(strings.TrimSpace(*a.BaseBranch))
+	}
+
 	ids := make([]string, 0, len(targets))
 	for _, target := range targets {
-		worktree, err := cwCreateWorktree(rt, cwCreateArgs{ProjectID: a.ProjectID, AutoOpenInJean: core.Ptr(false)})
+		worktree, err := cwCreateWorktree(rt, cwCreateArgs{ProjectID: a.ProjectID, BaseBranch: baseBranch, AutoOpenInJean: core.Ptr(false)})
 		if err != nil {
 			return projects.PromptOnModelsResult{}, err
 		}

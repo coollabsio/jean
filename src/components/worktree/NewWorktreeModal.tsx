@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useGhLogin } from '@/hooks/useGhLogin'
 import { usePreferences } from '@/services/preferences'
 import { useProjects } from '@/services/projects'
@@ -28,6 +28,11 @@ import { useUIStore } from '@/store/ui-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import { SettingsTargetProvider } from '@/lib/settings-target'
+import {
+  resolveDefaultTargetProjectId,
+  useProjectServerTargets,
+} from '@/services/project-server-targets'
+import { RunOnSelect } from '@/components/projects/RunOnSelect'
 import { useNewWorktreeData } from './hooks/useNewWorktreeData'
 import { useNewWorktreeHandlers } from './hooks/useNewWorktreeHandlers'
 import { useNewWorktreeKeyboard } from './hooks/useNewWorktreeKeyboard'
@@ -45,12 +50,46 @@ import { GitHubItemPanel } from '@/components/github/GitHubItemPanel'
 
 export function NewWorktreeModal() {
   const selectedProjectId = useProjectsStore(state => state.selectedProjectId)
-  const serverId = selectedProjectId
-    ? (parseServerResourceKey(selectedProjectId)?.serverId ?? 'local')
-    : 'local'
+  const open = useUIStore(state => state.newWorktreeModalOpen)
   const { data: projects } = useProjects()
   const isServerProject = !!projects?.find(p => p.id === selectedProjectId)
     ?.server
+  const { targets, repoKey } = useProjectServerTargets(
+    open ? selectedProjectId : null
+  )
+  // The user's "Run on" choice for the project the modal was opened from.
+  // Without one, the default follows the targets as they load.
+  const [choice, setChoice] = useState<{
+    sourceId: string
+    targetId: string
+  } | null>(null)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (wasOpen !== open) {
+    setWasOpen(open)
+    if (!open) setChoice(null)
+  }
+  const defaultTargetId = useMemo(
+    () =>
+      selectedProjectId
+        ? resolveDefaultTargetProjectId(targets, selectedProjectId, repoKey)
+        : null,
+    [targets, selectedProjectId, repoKey]
+  )
+  const targetProjectId =
+    choice && choice.sourceId === selectedProjectId
+      ? choice.targetId
+      : defaultTargetId
+  const handleTargetChange = useCallback(
+    (targetId: string) => {
+      if (selectedProjectId)
+        setChoice({ sourceId: selectedProjectId, targetId })
+    },
+    [selectedProjectId]
+  )
+  const serverId = targetProjectId
+    ? (parseServerResourceKey(targetProjectId)?.serverId ?? 'local')
+    : 'local'
+
   // Servers (Servers tab) have only sessions: no worktrees, issues, or PRs.
   useEffect(() => {
     if (isServerProject) useUIStore.getState().setNewWorktreeModalOpen(false)
@@ -59,12 +98,28 @@ export function NewWorktreeModal() {
 
   return (
     <SettingsTargetProvider serverId={serverId}>
-      <NewWorktreeModalContent />
+      <NewWorktreeModalContent
+        projectId={targetProjectId}
+        sourceProjectId={selectedProjectId}
+        onTargetChange={handleTargetChange}
+      />
     </SettingsTargetProvider>
   )
 }
 
-function NewWorktreeModalContent() {
+interface NewWorktreeModalContentProps {
+  /** Project the worktree is created in (the "Run on" target). */
+  projectId: string | null
+  /** Project the modal was opened from. */
+  sourceProjectId: string | null
+  onTargetChange: (projectId: string) => void
+}
+
+function NewWorktreeModalContent({
+  projectId,
+  sourceProjectId,
+  onTargetChange,
+}: NewWorktreeModalContentProps) {
   const { triggerLogin: triggerGhLogin, isGhInstalled } = useGhLogin()
   const { triggerLogin: triggerGlabLogin, isGlabInstalled } = useGlabLogin()
   const { newWorktreeModalOpen } = useUIStore()
@@ -98,7 +153,7 @@ function NewWorktreeModalContent() {
   }, [])
 
   // Hooks
-  const data = useNewWorktreeData(searchQuery, includeClosed)
+  const data = useNewWorktreeData(projectId, searchQuery, includeClosed)
   const targetServerId = data.selectedProject?.serverId
   const { data: preferences } = usePreferences(targetServerId)
   const { installedBackends } = useInstalledBackends({
@@ -157,6 +212,15 @@ function NewWorktreeModalContent() {
         DEFAULT_INVESTIGATE_ISSUE_PROMPT,
     },
     getContextMatches
+  )
+
+  // Another target has other issues, PRs, and branches.
+  const handleTargetChange = useCallback(
+    (targetId: string) => {
+      onTargetChange(targetId)
+      setSelectedItemIndex(0)
+    },
+    [onTargetChange]
   )
 
   const handlePreviewIssue = (issue: { number: number; repo?: string }) => {
@@ -396,6 +460,14 @@ function NewWorktreeModalContent() {
               tabs={displayTabs}
               counts={{ issues: data.openIssueCount, prs: data.openPRCount }}
             />
+            {sourceProjectId && projectId && (
+              <RunOnSelect
+                sourceProjectId={sourceProjectId}
+                value={projectId}
+                onChange={handleTargetChange}
+                variant="header"
+              />
+            )}
             <DialogClose
               aria-label="Close"
               className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"

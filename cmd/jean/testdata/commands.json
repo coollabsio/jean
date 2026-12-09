@@ -1285,6 +1285,9 @@
       "projectId"
     ]
   },
+  "get_project_origin_urls": {
+    "args": []
+  },
   "get_recent_worktrees": {
     "args": [
       "activeSince",
@@ -3175,6 +3178,7 @@
   },
   "start_prompt_on_models": {
     "args": [
+      "baseBranch",
       "executionMode",
       "projectId",
       "prompt",

@@ -37,11 +37,13 @@ import {
   eventToShortcutString,
   isModKeyEvent,
   DEFAULT_KEYBINDINGS,
+  KEYBINDING_DEFINITIONS,
   type KeybindingAction,
   type KeybindingsMap,
 } from '@/types/keybindings'
 import { installWindowKeyboardFocusRestore } from '@/lib/restore-keyboard-focus'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { openWorktreeDraftForSelectedProject } from '@/components/chat/open-worktree-draft'
 import { normalizeReleaseNotes } from '@/lib/app-update'
 
 /** `updater_check` result (desktop command contract, docs/go-rewrite/PLAN.md). */
@@ -157,6 +159,23 @@ export function isRecentSessionsShortcutActive(): boolean {
   return (
     useUIStore.getState().leftSidebarVisible &&
     useProjectsStore.getState().inboxHasRows
+  )
+}
+
+const NATIVE_ONLY_ACTIONS = new Set(
+  KEYBINDING_DEFINITIONS.filter(d => d.nativeOnly).map(d => d.action)
+)
+
+/** Web access leaves native-only shortcuts to the browser. */
+export function withoutUnsupportedKeybindings(
+  keybindings: KeybindingsMap,
+  native: boolean
+): KeybindingsMap {
+  if (native) return keybindings
+  return Object.fromEntries(
+    Object.entries(keybindings).filter(
+      ([action]) => !NATIVE_ONLY_ACTIONS.has(action as KeybindingAction)
+    )
   )
 }
 
@@ -806,6 +825,10 @@ function executeKeybindingAction(
       logger.debug('Keybinding: new_worktree')
       window.dispatchEvent(new CustomEvent('create-new-worktree'))
       break
+    case 'new_worktree_draft':
+      logger.debug('Keybinding: new_worktree_draft')
+      openWorktreeDraftForSelectedProject()
+      break
     case 'cycle_execution_mode': {
       logger.debug('Keybinding: cycle_execution_mode')
       window.dispatchEvent(new CustomEvent('cycle-execution-mode'))
@@ -988,10 +1011,13 @@ export function useMainWindowEventListeners() {
 
   // Update ref when preferences change
   useEffect(() => {
-    keybindingsRef.current = {
-      ...DEFAULT_KEYBINDINGS,
-      ...(preferences?.keybindings ?? {}),
-    }
+    keybindingsRef.current = withoutUnsupportedKeybindings(
+      {
+        ...DEFAULT_KEYBINDINGS,
+        ...(preferences?.keybindings ?? {}),
+      },
+      isNativeApp()
+    )
   }, [preferences?.keybindings])
 
   // After alt-tab / OS window reactivation, WebViews often leave the document

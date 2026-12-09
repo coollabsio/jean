@@ -4,6 +4,7 @@
   "apiProtocol": 1,
   "apiProtocolMin": 1,
   "capabilities": {
+    "cross_server_worktrees": 1,
     "multiServerTransport": 1
   },
   "magicPrompts": [

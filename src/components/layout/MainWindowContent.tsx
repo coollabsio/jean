@@ -20,6 +20,7 @@ import { useInstalledBackends } from '@/hooks/useInstalledBackends'
 import { scheduleIdleWork } from '@/lib/idle'
 import { lazyWithPreload, preloadWhenIdle } from '@/lib/lazy-preload'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { isNativeApp } from '@/lib/environment'
 import { JeanLoadingScreen } from '@/components/shared/JeanLoadingScreen'
 import { ServerOfflineView, useUnreachableServer } from './ServerOfflineView'
 
@@ -36,6 +37,12 @@ const ProjectCanvasView = lazyWithPreload(() => {
   void import('@/components/chat/SessionChatModal').catch(() => undefined)
   return canvas.then(mod => ({ default: mod.ProjectCanvasView }))
 })
+
+const NewWorktreeDraftView = lazyWithPreload(() =>
+  import('@/components/chat/NewWorktreeDraftView').then(mod => ({
+    default: mod.NewWorktreeDraftView,
+  }))
+)
 
 interface MainWindowContentProps {
   children?: React.ReactNode
@@ -57,6 +64,10 @@ export const MainWindowContent = memo(function MainWindowContent({
   const activeWorktreePath = useChatStore(state => state.activeWorktreePath)
   const activeWorktreeId = useChatStore(state => state.activeWorktreeId)
   const isMobile = useIsMobile()
+  // The draft composer is native only; web access never opens it.
+  const worktreeDraft = useUIStore(state =>
+    isNativeApp() ? state.worktreeDraft : null
+  )
 
   const selectedProjectId = useProjectsStore(state => state.selectedProjectId)
   const setAddProjectDialogOpen = useProjectsStore(
@@ -221,7 +232,19 @@ export const MainWindowContent = memo(function MainWindowContent({
           />
         </div>
       )}
-      {activeWorktreePath && !unreachableServer ? (
+      {worktreeDraft ? (
+        <div
+          className="relative flex h-full w-full min-w-0 flex-col bg-background"
+          data-testid="worktree-draft"
+        >
+          <Suspense fallback={<JeanLoadingScreen />}>
+            <NewWorktreeDraftView
+              key={worktreeDraft.projectId}
+              sourceProjectId={worktreeDraft.projectId}
+            />
+          </Suspense>
+        </div>
+      ) : activeWorktreePath && !unreachableServer ? (
         <div
           ref={isMobile ? sidebarSwipeContainerRef : undefined}
           className="relative h-full w-full"

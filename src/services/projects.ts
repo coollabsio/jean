@@ -869,6 +869,20 @@ export function useRemoveProject() {
 // ============================================================================
 
 /**
+ * Select a worktree the user created or switched to, together with its
+ * project. The project can differ from the selected one (another server's
+ * copy chosen in "Run on"), and the canvas only opens worktrees of the
+ * selected project.
+ */
+export function selectProjectWorktree(projectId: string, worktreeId: string) {
+  const { selectedProjectId, selectProject, expandProject, selectWorktree } =
+    useProjectsStore.getState()
+  if (selectedProjectId !== projectId) selectProject(projectId)
+  expandProject(projectId)
+  selectWorktree(worktreeId)
+}
+
+/**
  * Hook to create a new worktree (background creation with events)
  *
  * The backend returns immediately with a pending worktree, then emits events
@@ -1020,9 +1034,8 @@ export function useCreateWorktree() {
           id: worktree.id,
           name: worktree.name,
         })
-        const { expandProject, selectWorktree } = useProjectsStore.getState()
-        expandProject(projectId)
-        if (!isBackground) selectWorktree(worktree.id)
+        if (isBackground) useProjectsStore.getState().expandProject(projectId)
+        else selectProjectWorktree(projectId, worktree.id)
         return
       }
 
@@ -1051,13 +1064,13 @@ export function useCreateWorktree() {
       )
 
       // Auto-expand the project and select the new worktree
-      const { expandProject, selectWorktree } = useProjectsStore.getState()
-      expandProject(projectId)
       if (shouldAutoOpen) {
-        selectWorktree(pendingWorktree.id)
+        selectProjectWorktree(projectId, pendingWorktree.id)
         toast.loading('Setting up worktree...', {
           id: `worktree-creating-${pendingWorktree.id}`,
         })
+      } else {
+        useProjectsStore.getState().expandProject(projectId)
       }
     },
     onError: error => {
@@ -1177,14 +1190,16 @@ export function useCreateWorktreeFromExistingBranch() {
     },
     onSuccess: (pendingWorktree, { projectId, background: isBackground }) => {
       if (failedWorktreeCreations.delete(pendingWorktree.id)) return
-      const { expandProject, selectWorktree } = useProjectsStore.getState()
+      const revealWorktree = () => {
+        if (isBackground) useProjectsStore.getState().expandProject(projectId)
+        else selectProjectWorktree(projectId, pendingWorktree.id)
+      }
       // worktree:created can arrive before the command response
       const existingEntry = queryClient
         .getQueryData<Worktree[]>(projectsQueryKeys.worktrees(projectId))
         ?.find(w => w.id === pendingWorktree.id)
       if (existingEntry?.status === 'ready') {
-        expandProject(projectId)
-        if (!isBackground) selectWorktree(pendingWorktree.id)
+        revealWorktree()
         return
       }
 
@@ -1209,9 +1224,8 @@ export function useCreateWorktreeFromExistingBranch() {
       )
 
       // Auto-expand the project and select the new worktree
-      expandProject(projectId)
+      revealWorktree()
       if (!isBackground) {
-        selectWorktree(pendingWorktree.id)
         toast.loading('Setting up worktree...', {
           id: `worktree-creating-${pendingWorktree.id}`,
         })
@@ -1336,10 +1350,13 @@ function handleWorktreeReady(
   if (shouldAutoOpen) {
     const uiStore = useUIStore.getState()
 
-    // If a session modal is already open on the project canvas (for example the
-    // base session), switch that modal directly to the new worktree instead of
+    // If a session modal is already open on this project's canvas (for example
+    // the base session), switch that modal directly to the new worktree instead of
     // waiting for ProjectCanvasView's auto-open effect to run later.
-    if (uiStore.sessionChatModalOpen) {
+    if (
+      uiStore.sessionChatModalOpen &&
+      worktree.project_id === useProjectsStore.getState().selectedProjectId
+    ) {
       window.dispatchEvent(
         new CustomEvent('open-worktree-modal', {
           detail: { worktreeId: worktree.id, worktreePath: worktree.path },
@@ -2070,10 +2087,8 @@ export function useCreateBaseSession() {
         queryKey: projectsQueryKeys.worktrees(projectId),
       })
 
-      // Auto-expand the project and select the session
-      const { expandProject, selectWorktree } = useProjectsStore.getState()
-      expandProject(projectId)
-      selectWorktree(session.id)
+      // Select the project and the session
+      selectProjectWorktree(projectId, session.id)
 
       // Register path and only switch to worktree view if already in one.
       // If on project canvas (activeWorktreePath is null), keep them there.

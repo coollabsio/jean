@@ -489,6 +489,14 @@ describe('server command routing', () => {
     })
   })
 
+  it('scopes the worktree ids started by a prompt on models', () => {
+    expect(
+      decorateServerResult('r1', 'start_prompt_on_models', {
+        worktreeIds: ['w1', 'w2'],
+      })
+    ).toEqual({ worktreeIds: ['r1:w1', 'r1:w2'] })
+  })
+
   it('strips the scope from ids owned by the target server', () => {
     expect(
       stripServerScope('remote-1', {

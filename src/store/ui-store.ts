@@ -166,6 +166,8 @@ interface UIState {
   magicModalOpen: boolean
   resolveConflictsDialogOpen: boolean
   newWorktreeModalOpen: boolean
+  /** Draft composer that starts a new worktree from a first prompt (native only). */
+  worktreeDraft: { projectId: string } | null
   newWorktreeModalDefaultTab:
     | 'quick'
     | 'issues'
@@ -311,6 +313,8 @@ interface UIState {
   setMagicModalOpen: (open: boolean) => void
   setResolveConflictsDialogOpen: (open: boolean) => void
   setNewWorktreeModalOpen: (open: boolean) => void
+  openWorktreeDraft: (projectId: string) => void
+  closeWorktreeDraft: () => void
   setNewWorktreeModalDefaultTab: (
     tab:
       | 'quick'
@@ -483,6 +487,7 @@ export const useUIStore = create<UIState>()(
       magicModalOpen: false,
       resolveConflictsDialogOpen: false,
       newWorktreeModalOpen: false,
+      worktreeDraft: null,
       newWorktreeModalDefaultTab: null,
       releaseNotesModalOpen: false,
       updatePrModalOpen: false,
@@ -920,6 +925,23 @@ export const useUIStore = create<UIState>()(
           }),
           undefined,
           'setNewWorktreeModalOpen'
+        ),
+
+      openWorktreeDraft: projectId =>
+        set(
+          state =>
+            state.worktreeDraft?.projectId === projectId
+              ? state
+              : { worktreeDraft: { projectId } },
+          undefined,
+          'openWorktreeDraft'
+        ),
+
+      closeWorktreeDraft: () =>
+        set(
+          state => (state.worktreeDraft ? { worktreeDraft: null } : state),
+          undefined,
+          'closeWorktreeDraft'
         ),
 
       setNewWorktreeModalDefaultTab: tab =>

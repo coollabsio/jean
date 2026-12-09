@@ -19,8 +19,11 @@ func TestPromptOnModelsValidation(t *testing.T) {
 	for i := range 7 {
 		seven = append(seven, mmTarget("claude", fmt.Sprintf("m%d", i)))
 	}
-	if err := ValidatePromptOnModels("hi", seven[:1], nil); err == nil || err.Error() != "Pick between 2 and 6 models (got 1)" {
+	if err := ValidatePromptOnModels("hi", nil, nil); err == nil || err.Error() != "Pick between 1 and 6 models (got 0)" {
 		t.Fatal(err)
+	}
+	if err := ValidatePromptOnModels("hi", seven[:1], nil); err != nil {
+		t.Fatalf("one target (Run on draft composer) is valid: %v", err)
 	}
 	if ValidatePromptOnModels("hi", seven, nil) == nil || ValidatePromptOnModels("hi", seven[:6], nil) != nil {
 		t.Fatal("six is the maximum")

@@ -22,6 +22,7 @@ import {
   ChevronDown,
   GitBranchPlus,
   GitPullRequestArrow,
+  PenLine,
   Plus,
   X,
 } from '@/components/icons/reicon'
@@ -77,7 +78,9 @@ import { toast } from 'sonner'
 import { ChatWindow } from './ChatWindow'
 import { DevToolsDropdown } from './DevToolsDropdown'
 import { TerminalMagicButton } from './TerminalMagicButton'
-import { formatShortcutDisplay } from '@/types/keybindings'
+import { DEFAULT_KEYBINDINGS, formatShortcutDisplay } from '@/types/keybindings'
+import { Kbd } from '@/components/ui/kbd'
+import { usePreferences } from '@/services/preferences'
 import {
   createSessionCardDataCache,
   getResumeCommand,
@@ -742,6 +745,18 @@ export const SessionChatModal = memo(function SessionChatModal({
     onClose()
   }, [isServer, onClose])
 
+  // Native only: start a new worktree from a drafted first prompt.
+  const { data: preferences } = usePreferences()
+  const newWorktreeDraftShortcut =
+    preferences?.keybindings?.new_worktree_draft ??
+    DEFAULT_KEYBINDINGS.new_worktree_draft
+  const draftProjectId = project?.id
+  const handleNewWorktreeDraft = useCallback(() => {
+    if (!draftProjectId) return
+    onClose()
+    useUIStore.getState().openWorktreeDraft(draftProjectId)
+  }, [draftProjectId, onClose])
+
   const queryClient = useQueryClient()
   const tabHover = useHoverIntent((sessionId: string) => {
     if (worktreeId && worktreePath) {
@@ -1287,6 +1302,30 @@ export const SessionChatModal = memo(function SessionChatModal({
                 {createPortal(worktreeMenu, titleBarMenuSlot)}
                 {createPortal(
                   <>
+                    {isNativeApp() && project && !isServer && (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label="New worktree"
+                            className="rounded-none text-foreground/70 hover:text-foreground"
+                            onClick={handleNewWorktreeDraft}
+                          >
+                            <PenLine className="size-3.5" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          New worktree{' '}
+                          {newWorktreeDraftShortcut && (
+                            <Kbd className="ml-1">
+                              {formatShortcutDisplay(newWorktreeDraftShortcut)}
+                            </Kbd>
+                          )}
+                        </TooltipContent>
+                      </Tooltip>
+                    )}
                     {currentSessionId && !project?.server && (
                       <TerminalMagicButton sessionId={currentSessionId} />
                     )}

@@ -1140,8 +1140,12 @@ const getVisibleSectionEntries = (includeNativeOnlySections: boolean) =>
     return true
   })
 
-const keybindingEntries: PreferenceSearchEntry[] = KEYBINDING_DEFINITIONS.map(
-  def => ({
+const keybindingEntries = (
+  includeNativeOnly: boolean
+): PreferenceSearchEntry[] =>
+  KEYBINDING_DEFINITIONS.filter(
+    def => includeNativeOnly || !def.nativeOnly
+  ).map(def => ({
     id: `keybinding-${def.action}`,
     pane: 'keybindings',
     paneTitle: 'Keybindings',
@@ -1153,8 +1157,7 @@ const keybindingEntries: PreferenceSearchEntry[] = KEYBINDING_DEFINITIONS.map(
     anchorId: getKeybindingRowId(def.action),
     fallbackAnchorId: 'pref-pane-keybindings',
     keybindingAction: def.action,
-  })
-)
+  }))
 
 const magicPromptDefinitions: {
   key: keyof MagicPrompts
@@ -1323,7 +1326,7 @@ const fuseOptions = {
 const buildPreferenceSearchEntries = (includeNativeSections: boolean) => [
   ...paneEntries,
   ...getVisibleSectionEntries(includeNativeSections),
-  ...keybindingEntries,
+  ...keybindingEntries(includeNativeSections),
   ...magicPromptEntries,
 ]
 

@@ -9,11 +9,14 @@ import {
   Pencil,
   RotateCcw,
   Plug,
+  PenLine,
 } from '@/components/icons/reicon'
 import type { AppCommand } from './types'
 import { requestImportExistingWorktree } from '@/lib/import-existing-worktree'
 import { useProjectsStore } from '@/store/projects-store'
 import { useUIStore } from '@/store/ui-store'
+import { isNativeApp } from '@/lib/environment'
+import { openWorktreeDraftForSelectedProject } from '@/components/chat/open-worktree-draft'
 
 export const projectCommands: AppCommand[] = [
   {
@@ -74,6 +77,22 @@ export const projectCommands: AppCommand[] = [
 
     execute: () => {
       useUIStore.getState().setMcpServersModalOpen(true)
+    },
+  },
+
+  {
+    id: 'new-worktree-draft',
+    label: 'New Worktree from a Prompt',
+    description: 'Write the first prompt, then start a new worktree with it',
+    icon: PenLine,
+    group: 'projects',
+    keywords: ['worktree', 'new', 'draft', 'prompt', 'start', 'compose'],
+    shortcut: 'mod+shift+n',
+
+    isAvailable: context => isNativeApp() && context.hasSelectedProject(),
+
+    execute: () => {
+      openWorktreeDraftForSelectedProject()
     },
   },
 

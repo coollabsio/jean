@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Label } from '@/components/ui/label'
 import { usePreferences, usePatchPreferences } from '@/services/preferences'
+import { isNativeApp } from '@/lib/environment'
 import { cn } from '@/lib/utils'
 import { KeyRecorder } from '../KeyRecorder'
 import { SettingsSection } from '../SettingsSection'
@@ -89,12 +90,15 @@ export const KeybindingsPane: React.FC<KeybindingsPaneProps> = ({
   const keybindings = preferences?.keybindings ?? DEFAULT_KEYBINDINGS
 
   const sortedBindings = useMemo(() => {
-    return [...KEYBINDING_DEFINITIONS].sort((a, b) => {
-      const categoryDelta =
-        categoryOrder.indexOf(a.category) - categoryOrder.indexOf(b.category)
-      if (categoryDelta !== 0) return categoryDelta
-      return a.label.localeCompare(b.label)
-    })
+    const native = isNativeApp()
+    return KEYBINDING_DEFINITIONS.filter(def => native || !def.nativeOnly).sort(
+      (a, b) => {
+        const categoryDelta =
+          categoryOrder.indexOf(a.category) - categoryOrder.indexOf(b.category)
+        if (categoryDelta !== 0) return categoryDelta
+        return a.label.localeCompare(b.label)
+      }
+    )
   }, [])
 
   // Find conflicts for a given action and shortcut

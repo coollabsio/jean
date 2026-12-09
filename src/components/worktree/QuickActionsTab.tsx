@@ -6,6 +6,7 @@ import {
   GitFork,
   Layers,
   Loader2,
+  PenLine,
   Plus,
   Settings,
   Star,
@@ -31,6 +32,7 @@ import {
 import { cn } from '@/lib/utils'
 import { Kbd } from '@/components/ui/kbd'
 import { useUIStore } from '@/store/ui-store'
+import { isNativeApp } from '@/lib/environment'
 import { useProjectsStore } from '@/store/projects-store'
 import { usePatchPreferences, usePreferences } from '@/services/preferences'
 import {
@@ -517,6 +519,22 @@ export function QuickActionsTab({
               <span>
                 {hasBaseSession ? 'Switch to Base Session' : 'New Base Session'}
               </span>
+            </button>
+          )}
+
+          {projectId && isNativeApp() && (
+            <button
+              type="button"
+              onClick={() => {
+                const ui = useUIStore.getState()
+                ui.setNewWorktreeModalOpen(false)
+                ui.openWorktreeDraft(projectId)
+              }}
+              disabled={isCreating}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer transition-colors disabled:opacity-50"
+            >
+              <PenLine className="h-4 w-4" />
+              <span>Start with a prompt</span>
             </button>
           )}
 

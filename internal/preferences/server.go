@@ -179,7 +179,7 @@ func GetServerCapabilities() ServerCapabilitiesEnvelope {
 		AppVersion:     appVersion,
 		APIProtocol:    1,
 		APIProtocolMin: 1,
-		Capabilities:   map[string]uint32{"multiServerTransport": 1},
+		Capabilities:   map[string]uint32{"multiServerTransport": 1, "cross_server_worktrees": 1},
 		MagicPrompts:   prompts,
 	}
 }

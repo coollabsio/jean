@@ -555,6 +555,19 @@ export function decorateServerResult<T>(
     } as T
   }
   if (
+    command === 'start_prompt_on_models' &&
+    value &&
+    typeof value === 'object'
+  ) {
+    const result = value as Record<string, unknown>
+    return {
+      ...result,
+      worktreeIds: Array.isArray(result.worktreeIds)
+        ? result.worktreeIds.map(id => scopedId(serverId, id))
+        : result.worktreeIds,
+    } as T
+  }
+  if (
     (command === 'list_all_sessions' || command === 'list_unread_sessions') &&
     value &&
     typeof value === 'object'
