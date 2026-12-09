@@ -136,8 +136,12 @@ export function useCodexCliStatus(options?: {
 /**
  * Hook to check if Codex CLI is authenticated
  */
-export function useCodexCliAuth(options?: { enabled?: boolean }) {
-  const serverId = useOptionalSettingsTargetServerId()
+export function useCodexCliAuth(options?: {
+  enabled?: boolean
+  serverId?: string
+}) {
+  const settingsServerId = useOptionalSettingsTargetServerId()
+  const serverId = options?.serverId ?? settingsServerId
   return useQuery({
     queryKey: [...codexCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<CodexAuthStatus> => {

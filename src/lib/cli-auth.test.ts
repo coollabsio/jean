@@ -1,12 +1,25 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  handleCliAuthError,
   isCliAuthError,
   isCodexBubblewrapError,
   isLoginSlashCommand,
   loginArgsForBackend,
+  openBackendLoginModal,
   rewriteCliAuthErrorMessage,
   rewriteCodexBubblewrapErrorMessage,
 } from './cli-auth'
+import { toast } from 'sonner'
+import { invokeForOptionalServer } from '@/lib/transport'
+import { useUIStore } from '@/store/ui-store'
+
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), message: vi.fn() },
+}))
+
+vi.mock('@/lib/transport', () => ({
+  invokeForOptionalServer: vi.fn(),
+}))
 
 describe('isCliAuthError', () => {
   it('detects Claude not-logged-in guidance', () => {
@@ -14,9 +27,9 @@ describe('isCliAuthError', () => {
   })
 
   it('detects headless /login unavailable message', () => {
-    expect(
-      isCliAuthError("/login isn't available in this environment.")
-    ).toBe(true)
+    expect(isCliAuthError("/login isn't available in this environment.")).toBe(
+      true
+    )
   })
 
   it('detects codex re-auth prompts', () => {
@@ -93,5 +106,52 @@ describe('rewriteCodexBubblewrapErrorMessage', () => {
     const msg = rewriteCodexBubblewrapErrorMessage('bwrap not found')
     expect(msg.toLowerCase()).toContain('bubblewrap')
     expect(msg).toContain('sudo apt install bubblewrap')
+  })
+})
+
+describe('openBackendLoginModal', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    useUIStore.getState().closeCliLoginModal()
+    vi.mocked(invokeForOptionalServer).mockResolvedValue({
+      installed: true,
+      path: '/usr/local/bin/codex',
+    })
+  })
+
+  it('checks status and opens the login terminal on the session server', async () => {
+    await expect(openBackendLoginModal('codex', 'remote-1')).resolves.toBe(true)
+
+    expect(invokeForOptionalServer).toHaveBeenCalledWith(
+      'remote-1',
+      'check_codex_cli_installed'
+    )
+    const state = useUIStore.getState()
+    expect(state.cliLoginModalCommand).toBe('/usr/local/bin/codex')
+    expect(state.cliLoginModalCommandArgs).toEqual(['login', '--device-auth'])
+    expect(state.cliLoginModalServerId).toBe('remote-1')
+  })
+
+  it('stays local without a server', async () => {
+    await openBackendLoginModal('codex')
+
+    expect(invokeForOptionalServer).toHaveBeenCalledWith(
+      undefined,
+      'check_codex_cli_installed'
+    )
+    expect(useUIStore.getState().cliLoginModalServerId).toBeNull()
+  })
+
+  it('opens the login on the session server from the auth-error toast', async () => {
+    handleCliAuthError('Not logged in', 'codex', 'remote-1')
+    const options = vi.mocked(toast.error).mock.calls[0]?.[1] as unknown as {
+      action: { onClick: () => void }
+    }
+
+    options.action.onClick()
+
+    await vi.waitFor(() =>
+      expect(useUIStore.getState().cliLoginModalServerId).toBe('remote-1')
+    )
   })
 })

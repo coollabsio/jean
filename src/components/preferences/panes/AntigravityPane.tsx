@@ -23,7 +23,7 @@ import {
 import { usePatchPreferences, usePreferences } from '@/services/preferences'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
-import { useUIStore } from '@/store/ui-store'
+import { useSettingsCliLoginModal } from '@/hooks/useSettingsCliLoginModal'
 
 const FALLBACK_MODELS = [{ id: 'auto', label: 'Auto' }]
 
@@ -40,7 +40,7 @@ export function AntigravityPane() {
   const { data: preferences } = usePreferences()
   const patch = usePatchPreferences()
   const queryClient = useQueryClient()
-  const openCliLoginModal = useUIStore(state => state.openCliLoginModal)
+  const openCliLoginModal = useSettingsCliLoginModal()
   const source = preferences?.antigravity_cli_source ?? 'jean'
   const stableVersions = useMemo(
     () => (versions.data ?? []).filter(version => !version.prerelease),

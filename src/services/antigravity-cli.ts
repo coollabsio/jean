@@ -99,8 +99,12 @@ export function useAntigravityCliStatus(options?: {
   })
 }
 
-export function useAntigravityCliAuth(options?: { enabled?: boolean }) {
-  const serverId = useOptionalSettingsTargetServerId()
+export function useAntigravityCliAuth(options?: {
+  enabled?: boolean
+  serverId?: string
+}) {
+  const settingsServerId = useOptionalSettingsTargetServerId()
+  const serverId = options?.serverId ?? settingsServerId
   return useQuery({
     queryKey: [...antigravityCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<AntigravityAuthStatus> => {

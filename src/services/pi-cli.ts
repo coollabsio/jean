@@ -90,8 +90,12 @@ export function usePiCliStatus(options?: {
   })
 }
 
-export function usePiCliAuth(options?: { enabled?: boolean }) {
-  const serverId = useOptionalSettingsTargetServerId()
+export function usePiCliAuth(options?: {
+  enabled?: boolean
+  serverId?: string
+}) {
+  const settingsServerId = useOptionalSettingsTargetServerId()
+  const serverId = options?.serverId ?? settingsServerId
   return useQuery({
     queryKey: [...piCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<PiAuthStatus> => {

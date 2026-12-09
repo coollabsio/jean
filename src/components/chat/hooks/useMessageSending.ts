@@ -35,6 +35,7 @@ import {
   isLoginSlashCommand,
   openBackendLoginModal,
 } from '@/lib/cli-auth'
+import { parseServerResourceKey } from '@/lib/server-resource'
 import {
   isBackendAutoSteerEnabled,
   isSteerCapableBackend,
@@ -145,13 +146,17 @@ export function useMessageSending({
   clearChatInputState,
 }: UseMessageSendingParams) {
   // Installed backends for availability; auth map for login gate at send time.
+  // Probe the server that owns the session, not always the local machine.
+  const sessionServerId = activeWorktreeId
+    ? parseServerResourceKey(activeWorktreeId)?.serverId
+    : undefined
   const { installedBackends, isLoading: backendsLoading } =
-    useInstalledBackends()
+    useInstalledBackends({ serverId: sessionServerId })
   const {
     authByBackend,
     refetchAuth,
     isLoading: authLoading,
-  } = useBackendAuthStatuses()
+  } = useBackendAuthStatuses({ serverId: sessionServerId })
 
   // Helper to resolve custom CLI profile name for the active provider.
   // Claude: custom_cli_profiles; Codex: custom_codex_providers (same wire field).
@@ -420,7 +425,7 @@ export function useMessageSending({
         clearInputDraft(activeSessionId)
         clearChatInputState()
         const backend = selectedBackendRef.current
-        void openBackendLoginModal(backend).then(opened => {
+        void openBackendLoginModal(backend, sessionServerId).then(opened => {
           if (opened) {
             toast.message(
               `Opening ${backend} login… Interactive /login is not available in Jean chat.`
@@ -440,7 +445,11 @@ export function useMessageSending({
       const usingCustomProvider =
         !!provider && provider !== '__anthropic__' && provider !== '__default__'
       if (!backendsLoading && !installedBackends.includes(sendBackend)) {
-        handleCliAuthError(`${sendBackend} is not installed`, sendBackend)
+        handleCliAuthError(
+          `${sendBackend} is not installed`,
+          sendBackend,
+          sessionServerId
+        )
         return
       }
       if (
@@ -451,7 +460,11 @@ export function useMessageSending({
         // Cached `false` may be stale — re-probe once before blocking.
         !isBackendUsable(true, await refetchAuth(sendBackend))
       ) {
-        handleCliAuthError(`${sendBackend} is not authenticated`, sendBackend)
+        handleCliAuthError(
+          `${sendBackend} is not authenticated`,
+          sendBackend,
+          sessionServerId
+        )
         return
       }
 
@@ -803,6 +816,7 @@ export function useMessageSending({
       queryClient,
       refetchAuth,
       sendMessageNow,
+      sessionServerId,
       inputRef,
       selectedBackendRef,
       selectedProviderRef,

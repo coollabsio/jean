@@ -93,8 +93,12 @@ export function useCommandCodeCliStatus(options?: {
   })
 }
 
-export function useCommandCodeCliAuth(options?: { enabled?: boolean }) {
-  const serverId = useOptionalSettingsTargetServerId()
+export function useCommandCodeCliAuth(options?: {
+  enabled?: boolean
+  serverId?: string
+}) {
+  const settingsServerId = useOptionalSettingsTargetServerId()
+  const serverId = options?.serverId ?? settingsServerId
   return useQuery({
     queryKey: [...commandcodeCliQueryKeys.auth(), serverId ?? 'local'],
     queryFn: async (): Promise<CommandCodeAuthStatus> => {

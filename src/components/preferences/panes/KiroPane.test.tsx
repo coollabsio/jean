@@ -153,7 +153,9 @@ describe('KiroPane', () => {
       'kiro',
       '/managed/kiro',
       ['login'],
-      'login'
+      'login',
+      undefined,
+      undefined
     )
   })
 
@@ -167,7 +169,9 @@ describe('KiroPane', () => {
       'kiro',
       '/managed/kiro',
       ['login'],
-      'login'
+      'login',
+      undefined,
+      undefined
     )
   })
 

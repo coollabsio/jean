@@ -24,7 +24,7 @@ import {
 import { usePatchPreferences, usePreferences } from '@/services/preferences'
 import type { MuseModel } from '@/types/preferences'
 import { useQueryClient } from '@tanstack/react-query'
-import { useUIStore } from '@/store/ui-store'
+import { useSettingsCliLoginModal } from '@/hooks/useSettingsCliLoginModal'
 
 export function MusePane() {
   const status = useMuseCliStatus()
@@ -34,7 +34,7 @@ export function MusePane() {
   const install = useInstallMuseCli()
   const update = useUpdateMuseCli()
   const uninstall = useUninstallMuseCli()
-  const openCliLoginModal = useUIStore(state => state.openCliLoginModal)
+  const openCliLoginModal = useSettingsCliLoginModal()
   const pathDetection = useMusePathDetection()
   const { data: preferences } = usePreferences()
   const patch = usePatchPreferences()
