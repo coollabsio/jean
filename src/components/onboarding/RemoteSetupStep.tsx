@@ -14,7 +14,6 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import {
   Check,
-  ChevronRight,
   HardDriveDownload,
   Link2,
   Loader2,
@@ -27,11 +26,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
+import { AdvancedOptions } from '@/components/remote/AdvancedOptions'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -864,20 +859,6 @@ function Field({
 }
 
 /** Optional fields stay hidden until asked for. */
-function AdvancedOptions({ children }: { children: ReactNode }) {
-  return (
-    <Collapsible>
-      <CollapsibleTrigger className="group flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-        <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
-        Advanced
-      </CollapsibleTrigger>
-      <CollapsibleContent className="space-y-3 pt-3">
-        {children}
-      </CollapsibleContent>
-    </Collapsible>
-  )
-}
-
 const ADD_MODE_TABS: {
   id: AddMode
   label: string

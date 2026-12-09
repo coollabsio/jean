@@ -246,6 +246,7 @@ describe('RemoteConnectionsDialog', () => {
     fireEvent.change(screen.getByLabelText('Web Access URL'), {
       target: { value: 'https://jean.example.com/?token=secret' },
     })
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }))
     fireEvent.change(screen.getByLabelText('SSH user'), {
       target: { value: 'ubuntu' },
     })
