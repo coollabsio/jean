@@ -221,6 +221,7 @@ func (m *SessionMetadata) ToSession() Session {
 		DevinConfigOverrides:                maps.Clone(m.DevinConfigOverrides),
 		AntigravitySessionID:                clonePtr(m.AntigravitySessionID),
 		MuseSessionID:                       clonePtr(m.MuseSessionID),
+		KiroSessionID:                       clonePtr(m.KiroSessionID),
 		SelectedModel:                       clonePtr(m.SelectedModel),
 		SelectedThinkingLevel:               clonePtr(m.SelectedThinkingLevel),
 		SelectedEffortLevel:                 clonePtr(m.SelectedEffortLevel),
@@ -292,6 +293,7 @@ func (m *SessionMetadata) UpdateFromSession(s *Session) {
 	m.DevinConfigOverrides = maps.Clone(s.DevinConfigOverrides)
 	m.AntigravitySessionID = clonePtr(s.AntigravitySessionID)
 	m.MuseSessionID = clonePtr(s.MuseSessionID)
+	m.KiroSessionID = clonePtr(s.KiroSessionID)
 	m.SelectedModel = clonePtr(s.SelectedModel)
 	m.SelectedThinkingLevel = clonePtr(s.SelectedThinkingLevel)
 	m.SelectedEffortLevel = clonePtr(s.SelectedEffortLevel)

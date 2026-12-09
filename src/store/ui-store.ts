@@ -34,6 +34,7 @@ export type PreferencePane =
   | 'devin'
   | 'antigravity'
   | 'muse'
+  | 'kiro'
   | 'github'
   | 'coderabbit'
   | 'appearance'
@@ -104,6 +105,7 @@ export type CliLoginModalType =
   | 'devin'
   | 'antigravity'
   | 'muse'
+  | 'kiro'
   | 'coderabbit'
   | null
 

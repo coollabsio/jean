@@ -42,6 +42,7 @@ var cliAuthErrorMarkers = []string{
 	"run `devin`",
 	"run `agy`",
 	"run `muse login`",
+	"run `kiro-cli login`",
 	"launch the cli without arguments to sign in",
 }
 

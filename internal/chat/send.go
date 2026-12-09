@@ -297,8 +297,9 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 	}
 
 	// Clear the registry state this send owns: after cancel a newer send may
-	// own the session's entries (#329). Devin cleans its own per-turn flag.
-	if effectiveBackend != model.BackendDevin {
+	// own the session's entries (#329). Devin and Kiro clean their own
+	// per-turn flag.
+	if effectiveBackend != model.BackendDevin && effectiveBackend != model.BackendKiro {
 		registry.CleanupOwnedSessionRegistrations(sid, result.PID, cancelFlag)
 	}
 
@@ -459,8 +460,8 @@ func finishTurn(rt *core.Runtime, writer *store.RunLogWriter, req *backend.SendR
 		// Keep the resume id so the next run resumes the context, and remove
 		// the user message (undo send: the frontend restores the draft).
 		if err := mutateSession(rt, wid, sid, func(s *model.Session) {
-			if resumeID != "" && (t.backend != model.BackendClaude || hasAssistantPayload) && t.backend != model.BackendDevin {
-				// Devin saves its id before prompting; a cancelled worker must
+			if resumeID != "" && (t.backend != model.BackendClaude || hasAssistantPayload) && !savesOwnResumeID(t.backend) {
+				// Devin and Kiro save its id before prompting; a cancelled worker must
 				// not replace a newer turn's id.
 				setResumeID(s, t.backend, resumeID)
 			}
@@ -509,8 +510,8 @@ func finishTurn(rt *core.Runtime, writer *store.RunLogWriter, req *backend.SendR
 	// the resume id and completion state (#209). Failing here would make the
 	// frontend roll back a turn that ran.
 	if err := mutateSession(rt, wid, sid, func(s *model.Session) {
-		if resumeID != "" && hasResumeWorthyPayload && t.backend != model.BackendDevin {
-			// Devin's id was saved by its worker before prompting.
+		if resumeID != "" && hasResumeWorthyPayload && !savesOwnResumeID(t.backend) {
+			// Devin's and Kiro's ids were saved by its worker before prompting.
 			setResumeID(s, t.backend, resumeID)
 		}
 		applyCompletionState(s, completionState{
@@ -533,9 +534,9 @@ func finishTurn(rt *core.Runtime, writer *store.RunLogWriter, req *backend.SendR
 		clearClaudeGoalBanner(rt, wid, sid)
 	}
 
-	// Claude, Codex and Devin get the authoritative chat:done after the run
+	// Claude, Codex, Devin and Kiro get the authoritative chat:done after the run
 	// log and session are persisted; it carries the plain-text plan state.
-	if !cancelled && (t.backend == model.BackendClaude || t.backend == model.BackendCodex || t.backend == model.BackendDevin) {
+	if !cancelled && (t.backend == model.BackendClaude || t.backend == model.BackendCodex || savesOwnResumeID(t.backend)) {
 		var statusVersion *uint64
 		if metadata, err := store.LoadMetadata(rt, sid); err == nil && metadata != nil {
 			statusVersion = &metadata.StatusVersion
@@ -690,7 +691,7 @@ func buildHandoffMessage(rt *core.Runtime, sid, message string, plan resumePlan,
 // Jean MCP enabled. Cloud Devin gets none.
 func turnMCPConfig(ctx context.Context, rt *core.Runtime, sid string, b model.Backend, location model.DevinLocation, frontend *string) *string {
 	switch {
-	case b == model.BackendClaude || b == model.BackendGrok || b == model.BackendCursor ||
+	case b == model.BackendClaude || b == model.BackendGrok || b == model.BackendCursor || b == model.BackendKiro ||
 		(b == model.BackendDevin && location == model.DevinLocal):
 		if merged := mergeIntoMCPConfig(ctx, rt, sid, frontend); merged != nil {
 			return merged
@@ -732,10 +733,16 @@ func attachCheckpoint(rt *core.Runtime, req *backend.SendRequest, runID, userMes
 	})
 }
 
+// savesOwnResumeID: Devin and Kiro run attached ACP turns that save their
+// session id before prompting and write their own run log result line.
+func savesOwnResumeID(b model.Backend) bool {
+	return b == model.BackendDevin || b == model.BackendKiro
+}
+
 // needsSyntheticReply: backends whose reply is not tailed from a JSONL
 // stream. Unix Grok, Kimi, Muse and Pi hosts write their stream and a
 // result marker, so a synthetic line would double the content; Devin
-// writes its own.
+// and Kiro write their own.
 func needsSyntheticReply(b model.Backend) bool {
 	switch b {
 	case model.BackendOpencode, model.BackendCursor, model.BackendCommandcode:

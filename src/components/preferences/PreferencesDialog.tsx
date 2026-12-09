@@ -50,6 +50,7 @@ import { KimiIcon } from '@/components/icons/KimiIcon'
 import { DevinIcon } from '@/components/icons/DevinIcon'
 import { AntigravityIcon } from '@/components/icons/AntigravityIcon'
 import { MuseIcon } from '@/components/icons/MuseIcon'
+import { KiroIcon } from '@/components/icons/KiroIcon'
 import type { MagicPrompts } from '@/types/preferences'
 import { GeneralPane } from './panes/GeneralPane'
 import {
@@ -127,6 +128,7 @@ const paneIconMap: Record<PreferencePane, LucideIcon> = {
   devin: DevinIcon,
   antigravity: AntigravityIcon,
   muse: MuseIcon,
+  kiro: KiroIcon,
   github: GitBranch,
   coderabbit: Rabbit,
   opinionated: Sparkles,

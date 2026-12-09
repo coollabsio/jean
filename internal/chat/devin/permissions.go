@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/coollabsio/jean/internal/chat/acpwire"
 	"github.com/coollabsio/jean/internal/chat/backend"
 	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/core"
@@ -54,12 +55,12 @@ func cancelledOutcome() map[string]any {
 // a persistent option (allow_always) for a one-time one: with no such option
 // the request is cancelled.
 func selectedOutcome(request any, kind string) map[string]any {
-	options, _ := asArray(pointer(request, "params", "options"))
+	options, _ := acpwire.AsArray(acpwire.Pointer(request, "params", "options"))
 	for _, option := range options {
-		if !isString(get(option, "kind"), kind) {
+		if !acpwire.IsString(acpwire.Get(option, "kind"), kind) {
 			continue
 		}
-		if id, ok := asString(get(option, "optionId")); ok {
+		if id, ok := acpwire.AsString(acpwire.Get(option, "optionId")); ok {
 			return map[string]any{"outcome": map[string]any{"outcome": "selected", "optionId": id}}
 		}
 		break
@@ -68,7 +69,7 @@ func selectedOutcome(request any, kind string) map[string]any {
 }
 
 func isSelected(outcome map[string]any) bool {
-	return isString(get(outcome["outcome"], "outcome"), "selected")
+	return acpwire.IsString(acpwire.Get(outcome["outcome"], "outcome"), "selected")
 }
 
 // respond delivers the user's answer to a waiting permission request.
@@ -120,8 +121,8 @@ func decisionOutcome(request any, decision json.RawMessage, cancelled *registry.
 		return cancelledOutcome()
 	}
 	stripped, promote := backend.PrepareCodexCommandApprovalResponse(decision)
-	parsed, _ := parseJSON(string(stripped))
-	switch value, _ := asString(get(parsed, "decision")); value {
+	parsed, _ := acpwire.ParseJSON(string(stripped))
+	switch value, _ := acpwire.AsString(acpwire.Get(parsed, "decision")); value {
 	case "accept", "acceptForSession":
 		if promote {
 			autoApprove.Store(true)
@@ -158,7 +159,7 @@ func requestPermission(rt *core.Runtime, sessionID, worktreeID string, request a
 	pending[key] = answer
 	pendingMu.Unlock()
 
-	tool := pointer(request, "params", "toolCall")
+	tool := acpwire.Pointer(request, "params", "toolCall")
 	decisions := []any{"cancel"}
 	if isSelected(selectedOutcome(request, "allow_once")) {
 		decisions = append(decisions, "accept")
@@ -166,15 +167,15 @@ func requestPermission(rt *core.Runtime, sessionID, worktreeID string, request a
 	if isSelected(selectedOutcome(request, "reject_once")) {
 		decisions = append(decisions, "decline")
 	}
-	itemID, ok := asString(get(tool, "toolCallId"))
+	itemID, ok := acpwire.AsString(acpwire.Get(tool, "toolCallId"))
 	if !ok {
 		itemID = "devin-tool"
 	}
-	command, ok := asString(get(tool, "title"))
+	command, ok := acpwire.AsString(acpwire.Get(tool, "title"))
 	if !ok {
 		command = "Devin tool"
 	}
-	threadID, _ := asString(pointer(request, "params", "sessionId"))
+	threadID, _ := acpwire.AsString(acpwire.Pointer(request, "params", "sessionId"))
 	err := rt.Emit("chat:codex_command_approval_request", map[string]any{
 		"session_id":  sessionID,
 		"worktree_id": worktreeID,
@@ -184,7 +185,7 @@ func requestPermission(rt *core.Runtime, sessionID, worktreeID string, request a
 			"thread_id":              threadID,
 			"turn_id":                "",
 			"command":                command,
-			"additional_permissions": get(tool, "rawInput"),
+			"additional_permissions": acpwire.Get(tool, "rawInput"),
 			"available_decisions":    decisions,
 		},
 	})

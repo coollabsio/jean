@@ -182,6 +182,7 @@ func newRuntimeWithPrefs(t *testing.T, prefs string) *core.Runtime {
 func TestResolveMagicPromptBackendPriority(t *testing.T) {
 	codexDefault := newRuntimeWithPrefs(t, `{"default_backend":"codex"}`)
 	devinDefault := newRuntimeWithPrefs(t, `{"default_backend":"devin"}`)
+	kiroDefault := newRuntimeWithPrefs(t, `{"default_backend":"kiro"}`)
 	noPrefs := newRuntimeWithPrefs(t, "")
 	cases := []struct {
 		name  string
@@ -196,6 +197,8 @@ func TestResolveMagicPromptBackendPriority(t *testing.T) {
 		{"unknown falls to global default", codexDefault, "gemini", model.BackendCodex},
 		{"names are exact", codexDefault, "Kimi", model.BackendCodex},
 		{"global devin default is claude", devinDefault, "", model.BackendClaude},
+		{"per-operation kiro is claude", codexDefault, "kiro", model.BackendClaude},
+		{"global kiro default is claude", kiroDefault, "", model.BackendClaude},
 		{"no preferences is claude", noPrefs, "", model.BackendClaude},
 	}
 	for _, c := range cases {

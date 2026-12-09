@@ -10,6 +10,7 @@ import { useAvailableKimiModels } from '@/services/kimi-cli'
 import { useAvailableDevinModels } from '@/services/devin-cli'
 import { useAvailableAntigravityModels } from '@/services/antigravity-cli'
 import { useAvailableMuseModels } from '@/services/muse-cli'
+import { useAvailableKiroModels } from '@/services/kiro-cli'
 import {
   formatCursorModelLabel,
   formatOpencodeModelLabel,
@@ -63,6 +64,9 @@ export function useBackendModelSections({
   })
   const { data: availableMuseModels } = useAvailableMuseModels({
     enabled: installedBackends.includes('muse'),
+  })
+  const { data: availableKiroModels } = useAvailableKiroModels({
+    enabled: installedBackends.includes('kiro'),
   })
 
   const opencodeModelOptions = useMemo(() => {
@@ -139,6 +143,17 @@ export function useBackendModelSections({
       })),
     [availableMuseModels]
   )
+  const kiroModelOptions = useMemo(
+    () =>
+      // Namespace as `kiro/<id>` so ids like `auto` don't collide with other
+      // backends (e.g. OpenCode/Cursor also expose `auto`). The ACP engine
+      // strips the `kiro/` prefix.
+      availableKiroModels?.map(model => ({
+        value: `kiro/${model.id}`,
+        label: model.label,
+      })),
+    [availableKiroModels]
+  )
 
   const { backendModelSections: baseBackendModelSections } =
     useToolbarDerivedState({
@@ -153,6 +168,7 @@ export function useBackendModelSections({
       kimiModelOptions,
       museModelOptions,
       devinModelOptions,
+      kiroModelOptions,
       customCliProfiles,
       customClaudeModels: prefs?.custom_claude_models,
       installedBackends,

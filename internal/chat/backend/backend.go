@@ -159,6 +159,7 @@ var unavailableMessages = map[model.Backend]string{
 	model.BackendDevin:       "Devin CLI not installed",
 	model.BackendAntigravity: "Antigravity CLI not installed",
 	model.BackendMuse:        "Muse Code CLI not installed",
+	model.BackendKiro:        "Kiro CLI not installed",
 }
 
 // UnsupportedError is returned by Capability for a registered backend that

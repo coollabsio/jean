@@ -231,6 +231,15 @@ func TestCommandcodeModelImpliesCommandcodeBackend(t *testing.T) {
 	}
 }
 
+func TestKiroModelImpliesKiroBackendButBareAutoDoesNot(t *testing.T) {
+	if got := inferBackendFromModel("kiro/auto", model.BackendClaude); got != model.BackendKiro {
+		t.Errorf("got %v, want kiro", got)
+	}
+	if got := inferBackendFromModel("auto", model.BackendOpencode); got != model.BackendOpencode {
+		t.Errorf("got %v, want opencode", got)
+	}
+}
+
 // --- ensure_session_can_run ---
 
 func TestEnsureSessionCanRunAllowsActiveSessionAndWorktree(t *testing.T) {

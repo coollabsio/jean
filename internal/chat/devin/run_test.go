@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/coollabsio/jean/internal/chat/acpwire"
 	"github.com/coollabsio/jean/internal/chat/backend"
 	"github.com/coollabsio/jean/internal/chat/model"
 	"github.com/coollabsio/jean/internal/chat/registry"
@@ -331,7 +332,7 @@ func TestLocalTurnStreamsPersistsAndConfiguresSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := findRun(metadata, h.req.RunID)
+	run := acpwire.FindRun(metadata, h.req.RunID)
 	if metadata.DevinSessionID == nil || *metadata.DevinSessionID != "devin-1" || run.DevinSessionID == nil || *run.DevinSessionID != "devin-1" {
 		t.Fatalf("session ids %v %v", metadata.DevinSessionID, run.DevinSessionID)
 	}

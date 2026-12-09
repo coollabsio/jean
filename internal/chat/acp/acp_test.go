@@ -323,23 +323,55 @@ func TestRespondSendsPermissionReplyToTheRunsHost(t *testing.T) {
 	}
 }
 
-func TestRespondWithoutLiveRunOrSenderFails(t *testing.T) {
+func TestRespondWithoutLiveRunFails(t *testing.T) {
 	if !detachedHosts {
 		t.Skip("detached hosts are Unix only")
 	}
 	rt := newRuntime(t)
-	seedSession(t, rt, "s1", run("r1", model.BackendKimi, model.RunCompleted), run("r2", model.BackendKimi, model.RunRunning))
+	seedSession(t, rt, "s1", run("r1", model.BackendKimi, model.RunCompleted))
+	RegisterHostSender(model.BackendKimi, func(string, string, string, string) error { return nil })
+	t.Cleanup(func() {
+		hostSendersMu.Lock()
+		delete(hostSenders, model.BackendKimi)
+		hostSendersMu.Unlock()
+	})
 	if _, err := HandleLogEvent(rt, "s1", "wt", "r1", requestLine("q1", "kimi")); err != nil {
 		t.Fatal(err)
 	}
 	if err := Respond(rt, "s1", "q1", "ok"); err == nil || err.Error() != "No running ACP turn" {
 		t.Fatalf("finished run: %v", err)
 	}
-	if _, err := HandleLogEvent(rt, "s1", "wt", "r2", requestLine("q2", "kimi")); err != nil {
+}
+
+// Kiro has no detached host: Respond must reach the request waiting in this
+// process on every OS, and fail when none waits.
+func TestRespondRepliesInProcessForBackendsWithoutHost(t *testing.T) {
+	rt := newRuntime(t)
+	seedSession(t, rt, "s1", run("r1", model.BackendKiro, model.RunRunning))
+	running := atomic.Bool{}
+	running.Store(true)
+	scope := AttachedScope(rt, "s1", "wt", filepath.Join(rt.DataDir, "r1.jsonl"), model.BackendKiro, running.Load)
+	done := make(chan map[string]any)
+	params := decode(t, `{"toolCall":{"kind":"execute","title":"ls"},"options":[{"kind":"allow_once","optionId":"ok"},{"kind":"reject_once","optionId":"no"}]}`)
+	go func() {
+		result, _ := Decide(scope, "build", params)
+		done <- result
+	}()
+	var requests []model.AcpPermissionRequest
+	for len(requests) == 0 {
+		requests, _ = GetRequests(rt, "s1")
+	}
+	if err := Respond(rt, "s1", requests[0].RequestID, "no"); err != nil {
 		t.Fatal(err)
 	}
-	if err := Respond(rt, "s1", "q2", "ok"); err == nil || err.Error() != "Unsupported ACP backend" {
-		t.Fatalf("no sender: %v", err)
+	if got := (<-done)["outcome"].(map[string]any)["optionId"]; got != "no" {
+		t.Fatalf("optionId = %v", got)
+	}
+	if _, err := HandleLogEvent(rt, "s1", "wt", "r1", requestLine("q2", "kiro")); err != nil {
+		t.Fatal(err)
+	}
+	if err := Respond(rt, "s1", "q2", "ok"); err == nil || err.Error() != "ACP approval is no longer pending" {
+		t.Fatalf("no waiter: %v", err)
 	}
 }
 

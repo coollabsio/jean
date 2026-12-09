@@ -490,6 +490,7 @@ export const BACKEND_LABELS: Record<CliBackend, string> = {
   devin: 'Devin',
   antigravity: 'Antigravity CLI',
   muse: 'Muse',
+  kiro: 'Kiro',
 }
 
 /** Group servers by their backend field */

@@ -23,6 +23,7 @@ const APPLIES_TO: Record<CliBackend, string> = {
   antigravity:
     'Added to every Antigravity CLI run. Applies from the next message.',
   muse: 'Added to `muse serve` (chat) and `muse exec` (magic prompts). Applies from the next message.',
+  kiro: 'Added to `kiro-cli acp`. Applies from the next message.',
 }
 
 /**

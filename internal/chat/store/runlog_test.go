@@ -128,6 +128,58 @@ func TestRestoresDevinPlanApprovalOnlyAfterSuccess(t *testing.T) {
 	}
 }
 
+func TestKiroHistoryParserRoutingAndAttachedProcess(t *testing.T) {
+	run := sampleRun()
+	check := func(session model.Backend, want bool) {
+		t.Helper()
+		if got := runUsesKiroHistoryParser(session, &run); got != want {
+			t.Fatalf("backend=%v model=%v session=%v: got %v", run.Backend, run.Model, session, got)
+		}
+	}
+	run.Backend = core.Ptr(model.BackendKiro)
+	check(model.BackendClaude, true)
+	if historyBackend(model.BackendClaude, &run) != model.BackendKiro {
+		t.Fatal("kiro run not parsed by Kiro")
+	}
+	if runCanResumeProcess(model.BackendKiro, &run, true) {
+		t.Fatal("attached kiro run resumable")
+	}
+	run.Backend = core.Ptr(model.BackendOpencode)
+	run.Model = core.Ptr("kiro/auto")
+	check(model.BackendKiro, false)
+	run.Backend = nil
+	check(model.BackendClaude, true)
+	// A bare "auto" (OpenCode, Cursor) is not Kiro.
+	run.Model = core.Ptr("auto")
+	check(model.BackendKiro, false)
+	run.Model = nil
+	check(model.BackendKiro, true)
+}
+
+func TestReconciledKiroRunRestoresKiroSessionID(t *testing.T) {
+	m := model.NewSessionMetadata("session", "worktree", "Kiro", 0)
+	run := sampleRun()
+	run.Backend = core.Ptr(model.BackendKiro)
+	run.Status = model.RunRunning
+	m.Runs = append(m.Runs, run)
+	reconcileCompletedRunningRuns(&m, 42, func(string) bool { return true }, func(string) *string { return core.Ptr("kiro-session") })
+	if m.KiroSessionID == nil || *m.KiroSessionID != "kiro-session" || *m.Runs[0].KiroSessionID != "kiro-session" || m.ClaudeSessionID != nil {
+		t.Fatalf("kiro=%v claude=%v", m.KiroSessionID, m.ClaudeSessionID)
+	}
+}
+
+func TestKiroPlanRunGetsSyntheticExitPlan(t *testing.T) {
+	run := sampleRun()
+	msg := sampleAssistantMessage()
+	if !shouldInjectSyntheticExitPlan(model.BackendKiro, &run, &msg) {
+		t.Fatal("completed plan run should inject")
+	}
+	injectSyntheticExitPlan(model.BackendKiro, run.RunID, &msg)
+	if inputField(t, msg.ToolCalls[0], "source") != "kiro" || inputField(t, msg.ToolCalls[0], "plan") != msg.Content {
+		t.Fatalf("input = %s", msg.ToolCalls[0].Input)
+	}
+}
+
 func TestCancelledGrokResultIsNotASuccessfulResult(t *testing.T) {
 	for line, want := range map[string]bool{
 		`{"type":"result","session_id":"s","cancelled":true}`: true,

@@ -18,6 +18,7 @@ import (
 	"github.com/coollabsio/jean/internal/cli/devin"
 	"github.com/coollabsio/jean/internal/cli/grok"
 	"github.com/coollabsio/jean/internal/cli/kimi"
+	"github.com/coollabsio/jean/internal/cli/kiro"
 	"github.com/coollabsio/jean/internal/cli/muse"
 	"github.com/coollabsio/jean/internal/cli/opencode"
 	"github.com/coollabsio/jean/internal/core"
@@ -43,6 +44,8 @@ func GetMCPServers(_ context.Context, rt *core.Runtime, backend, worktreePath st
 		servers = kimi.GetMCPServers(worktreePath)
 	case "devin":
 		servers = devin.MCPServers(worktreePath)
+	case "kiro":
+		servers = kiro.MCPServers(worktreePath)
 	case "antigravity":
 		servers = antigravity.GetMCPServers(worktreePath)
 	case "muse":
@@ -80,6 +83,8 @@ func CheckMCPHealth(ctx context.Context, rt *core.Runtime, backend, worktreePath
 		statuses, err = cursor.CheckMCPHealth(rt, worktreePath)
 	case "devin":
 		statuses = configuredStatuses(devin.MCPServers(worktreePath), true)
+	case "kiro":
+		statuses = configuredStatuses(kiro.MCPServers(worktreePath), true)
 	case "kimi":
 		statuses = configuredStatuses(kimi.GetMCPServers(worktreePath), false)
 	case "antigravity":

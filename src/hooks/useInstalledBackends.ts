@@ -19,6 +19,7 @@ import {
 } from '@/services/antigravity-cli'
 import { useMuseCliStatus, useMuseCliAuth } from '@/services/muse-cli'
 import { useDevinCliStatus, useDevinCliAuth } from '@/services/devin-cli'
+import { useKiroCliStatus, useKiroCliAuth } from '@/services/kiro-cli'
 import type { CliBackend } from '@/types/preferences'
 
 /**
@@ -74,6 +75,7 @@ export function useInstalledBackends(options?: {
   const antigravity = useAntigravityCliStatus({ enabled, serverId })
   const muse = useMuseCliStatus({ enabled, serverId })
   const devin = useDevinCliStatus({ enabled, serverId })
+  const kiro = useKiroCliStatus({ enabled, serverId })
 
   const installedBackends = useMemo(() => {
     const backends: CliBackend[] = []
@@ -88,6 +90,7 @@ export function useInstalledBackends(options?: {
     if (devin.data?.installed) backends.push('devin')
     if (antigravity.data?.installed) backends.push('antigravity')
     if (muse.data?.installed) backends.push('muse')
+    if (kiro.data?.installed) backends.push('kiro')
     return backends
   }, [
     claude.data?.installed,
@@ -101,6 +104,7 @@ export function useInstalledBackends(options?: {
     devin.data?.installed,
     antigravity.data?.installed,
     muse.data?.installed,
+    kiro.data?.installed,
   ])
 
   const isLoading =
@@ -114,7 +118,8 @@ export function useInstalledBackends(options?: {
     kimi.isLoading ||
     antigravity.isLoading ||
     muse.isLoading ||
-    devin.isLoading
+    devin.isLoading ||
+    kiro.isLoading
 
   return {
     installedBackends,
@@ -139,6 +144,7 @@ export function useBackendAuthStatuses(options?: { enabled?: boolean }) {
   const devin = useDevinCliStatus({ enabled })
   const antigravity = useAntigravityCliStatus({ enabled })
   const muse = useMuseCliStatus({ enabled })
+  const kiro = useKiroCliStatus({ enabled })
 
   const claudeAuth = useClaudeCliAuth({
     enabled: enabled && !!claude.data?.installed,
@@ -173,6 +179,9 @@ export function useBackendAuthStatuses(options?: { enabled?: boolean }) {
   const museAuth = useMuseCliAuth({
     enabled: enabled && !!muse.data?.installed,
   })
+  const kiroAuth = useKiroCliAuth({
+    enabled: enabled && !!kiro.data?.installed,
+  })
 
   const authByBackend = useMemo(() => {
     const map: Partial<Record<CliBackend, boolean | undefined>> = {
@@ -193,6 +202,7 @@ export function useBackendAuthStatuses(options?: { enabled?: boolean }) {
       ),
       muse: resolvedAuth(muse.data?.installed, museAuth.data),
       devin: resolvedAuth(devin.data?.installed, devinAuth.data),
+      kiro: resolvedAuth(kiro.data?.installed, kiroAuth.data),
     }
     return map
   }, [
@@ -218,6 +228,8 @@ export function useBackendAuthStatuses(options?: { enabled?: boolean }) {
     museAuth.data,
     devin.data?.installed,
     devinAuth.data,
+    kiro.data?.installed,
+    kiroAuth.data,
   ])
 
   const isStatusLoading =
@@ -231,7 +243,8 @@ export function useBackendAuthStatuses(options?: { enabled?: boolean }) {
     kimi.isLoading ||
     antigravity.isLoading ||
     muse.isLoading ||
-    devin.isLoading
+    devin.isLoading ||
+    kiro.isLoading
 
   const isAuthLoading =
     (!!claude.data?.installed && claudeAuth.isLoading) ||
@@ -244,7 +257,8 @@ export function useBackendAuthStatuses(options?: { enabled?: boolean }) {
     (!!kimi.data?.installed && kimiAuth.isLoading) ||
     (!!antigravity.data?.installed && antigravityAuth.isLoading) ||
     (!!muse.data?.installed && museAuth.isLoading) ||
-    (!!devin.data?.installed && devinAuth.isLoading)
+    (!!devin.data?.installed && devinAuth.isLoading) ||
+    (!!kiro.data?.installed && kiroAuth.isLoading)
 
   const authQueries = {
     claude: [claude, claudeAuth],
@@ -258,6 +272,7 @@ export function useBackendAuthStatuses(options?: { enabled?: boolean }) {
     antigravity: [antigravity, antigravityAuth],
     muse: [muse, museAuth],
     devin: [devin, devinAuth],
+    kiro: [kiro, kiroAuth],
   } as const
   const authQueriesRef = useRef(authQueries)
   // Latest-ref sync: intentionally runs after every render (authQueries is rebuilt each render).

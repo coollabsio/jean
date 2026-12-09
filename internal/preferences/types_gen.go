@@ -92,6 +92,8 @@ type AppPreferences struct {
 	SelectedDevinModel              string                      `json:"selected_devin_model"`
 	SelectedAntigravityModel        string                      `json:"selected_antigravity_model"`
 	SelectedMuseModel               string                      `json:"selected_muse_model"`
+	SelectedKiroModel               string                      `json:"selected_kiro_model"`
+	SelectedKiroAgent               *string                     `json:"selected_kiro_agent"`
 	DefaultCodexReasoningEffort     string                      `json:"default_codex_reasoning_effort"`
 	DefaultCodexModelVerbosity      string                      `json:"default_codex_model_verbosity"`
 	DefaultGrokReasoningEffort      string                      `json:"default_grok_reasoning_effort"`
@@ -130,6 +132,7 @@ type AppPreferences struct {
 	DevinCLISource                  string                      `json:"devin_cli_source"`
 	AntigravityCLISource            string                      `json:"antigravity_cli_source"`
 	MuseCLISource                   string                      `json:"muse_cli_source"`
+	KiroCLISource                   string                      `json:"kiro_cli_source"`
 	GHCLISource                     string                      `json:"gh_cli_source"`
 	GlabCLISource                   string                      `json:"glab_cli_source"`
 	WSLModeChosen                   bool                        `json:"wsl_mode_chosen"`
@@ -241,6 +244,7 @@ func defaultAppPreferences() AppPreferences {
 		SelectedDevinModel:              "devin/default",
 		SelectedAntigravityModel:        "antigravity/auto",
 		SelectedMuseModel:               "muse/default",
+		SelectedKiroModel:               "kiro/auto",
 		DefaultCodexReasoningEffort:     "high",
 		DefaultCodexModelVerbosity:      "medium",
 		DefaultGrokReasoningEffort:      "high",
@@ -279,6 +283,7 @@ func defaultAppPreferences() AppPreferences {
 		DevinCLISource:                  "jean",
 		AntigravityCLISource:            "jean",
 		MuseCLISource:                   "jean",
+		KiroCLISource:                   "jean",
 		GHCLISource:                     "jean",
 		GlabCLISource:                   "jean",
 		WSLModeChosen:                   false,
@@ -397,6 +402,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		SelectedDevinModel:              "devin/default",
 		SelectedAntigravityModel:        "antigravity/auto",
 		SelectedMuseModel:               "muse/default",
+		SelectedKiroModel:               "kiro/auto",
 		DefaultCodexReasoningEffort:     "high",
 		DefaultCodexModelVerbosity:      "medium",
 		DefaultGrokReasoningEffort:      "high",
@@ -435,6 +441,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		DevinCLISource:                  "jean",
 		AntigravityCLISource:            "jean",
 		MuseCLISource:                   "jean",
+		KiroCLISource:                   "jean",
 		GHCLISource:                     "jean",
 		GlabCLISource:                   "jean",
 		WSLModeChosen:                   false,
@@ -543,6 +550,8 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "selected_devin_model", alias: "", required: false, nullable: false}, &x.SelectedDevinModel),
 		decodeField(obj, fieldSpec{key: "selected_antigravity_model", alias: "selected_gemini_model", required: false, nullable: false}, &x.SelectedAntigravityModel),
 		decodeField(obj, fieldSpec{key: "selected_muse_model", alias: "", required: false, nullable: false}, &x.SelectedMuseModel),
+		decodeField(obj, fieldSpec{key: "selected_kiro_model", alias: "", required: false, nullable: false}, &x.SelectedKiroModel),
+		decodeField(obj, fieldSpec{key: "selected_kiro_agent", alias: "", required: false, nullable: true}, &x.SelectedKiroAgent),
 		decodeField(obj, fieldSpec{key: "default_codex_reasoning_effort", alias: "", required: false, nullable: false}, &x.DefaultCodexReasoningEffort),
 		decodeField(obj, fieldSpec{key: "default_codex_model_verbosity", alias: "", required: false, nullable: false}, &x.DefaultCodexModelVerbosity),
 		decodeField(obj, fieldSpec{key: "default_grok_reasoning_effort", alias: "", required: false, nullable: false}, &x.DefaultGrokReasoningEffort),
@@ -581,6 +590,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "devin_cli_source", alias: "", required: false, nullable: false}, &x.DevinCLISource),
 		decodeField(obj, fieldSpec{key: "antigravity_cli_source", alias: "gemini_cli_source", required: false, nullable: false}, &x.AntigravityCLISource),
 		decodeField(obj, fieldSpec{key: "muse_cli_source", alias: "", required: false, nullable: false}, &x.MuseCLISource),
+		decodeField(obj, fieldSpec{key: "kiro_cli_source", alias: "", required: false, nullable: false}, &x.KiroCLISource),
 		decodeField(obj, fieldSpec{key: "gh_cli_source", alias: "", required: false, nullable: false}, &x.GHCLISource),
 		decodeField(obj, fieldSpec{key: "glab_cli_source", alias: "", required: false, nullable: false}, &x.GlabCLISource),
 		decodeField(obj, fieldSpec{key: "wsl_mode_chosen", alias: "", required: false, nullable: false}, &x.WSLModeChosen),

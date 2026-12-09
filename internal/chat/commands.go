@@ -252,6 +252,8 @@ func clearResumeID(s *model.Session, b model.Backend) {
 		s.AntigravitySessionID = nil
 	case model.BackendMuse:
 		s.MuseSessionID = nil
+	case model.BackendKiro:
+		s.KiroSessionID = nil
 	}
 }
 
