@@ -417,6 +417,7 @@ export function NewWorktreeDraftView({
                 role="combobox"
                 aria-expanded={branchOpen}
                 aria-label="Base branch"
+                title={baseBranch}
                 disabled={starting}
                 className="flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
               >
@@ -429,8 +430,9 @@ export function NewWorktreeDraftView({
               </button>
             </PopoverTrigger>
             <PopoverContent
-              className="w-[240px] p-0"
+              className="p-0 w-auto min-w-[240px] max-w-[min(36rem,var(--radix-popover-content-available-width))]"
               align="start"
+              collisionPadding={8}
               onWheel={event => event.stopPropagation()}
             >
               <Command>
@@ -458,7 +460,7 @@ export function NewWorktreeDraftView({
                             branch === baseBranch ? 'opacity-100' : 'opacity-0'
                           )}
                         />
-                        <span className="truncate font-mono text-xs">
+                        <span className="min-w-0 [overflow-wrap:anywhere] font-mono text-xs">
                           {branch}
                         </span>
                       </CommandItem>

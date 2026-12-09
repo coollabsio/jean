@@ -248,7 +248,7 @@ export function QuickActionsTab({
     : effectiveBaseBranch
 
   const baseBranchPicker = (
-    <div className="mt-1 w-full max-w-[200px] flex flex-col items-center gap-0.5">
+    <div className="mt-1 w-full max-w-[280px] flex flex-col items-center gap-0.5">
       <span className="text-2xs uppercase tracking-wide text-muted-foreground">
         Base branch
       </span>
@@ -260,6 +260,7 @@ export function QuickActionsTab({
             aria-expanded={baseBranchOpen}
             aria-controls="quick-actions-base-branch-list"
             aria-label="Base branch"
+            title={effectiveBaseBranch}
             disabled={isCreating}
             className={cn(
               'w-full flex items-center gap-1.5 px-2 py-1 text-xs rounded border border-border bg-background',
@@ -278,8 +279,9 @@ export function QuickActionsTab({
         </PopoverTrigger>
         <PopoverContent
           id="quick-actions-base-branch-list"
-          className="p-0 w-[220px]"
+          className="p-0 w-auto min-w-[240px] max-w-[min(36rem,var(--radix-popover-content-available-width))]"
           align="center"
+          collisionPadding={8}
           onWheel={e => e.stopPropagation()}
         >
           <Command>
@@ -310,7 +312,7 @@ export function QuickActionsTab({
                             : 'opacity-0'
                         )}
                       />
-                      <span className="font-mono text-xs truncate flex-1 min-w-0">
+                      <span className="font-mono text-xs [overflow-wrap:anywhere] flex-1 min-w-0">
                         {branch}
                       </span>
                       {projectId && (
@@ -371,7 +373,7 @@ export function QuickActionsTab({
         aria-invalid={isInvalid}
         aria-label="Branch name"
         className={cn(
-          'mt-1 w-full max-w-[180px] px-2 py-1 text-xs text-center rounded border bg-background focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50',
+          'mt-1 w-full max-w-[280px] px-2 py-1 text-xs text-center rounded border bg-background focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50',
           isInvalid ? 'border-destructive' : 'border-border'
         )}
       />
