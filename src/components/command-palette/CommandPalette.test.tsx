@@ -323,7 +323,7 @@ describe('CommandPalette projects', () => {
 
     const serverRow = screen.getByText('devserver').closest('[cmdk-item]')
     const group = serverRow?.closest('[cmdk-group]')
-    expect(group).toHaveTextContent(/^Servers/)
+    expect(group).toHaveTextContent(/^Machines/)
     expect(group).not.toHaveTextContent('Local Tool')
     expect(serverRow).toHaveTextContent('deploy@dev.example.com')
     expect(screen.queryByText('old-copy')).not.toBeInTheDocument()

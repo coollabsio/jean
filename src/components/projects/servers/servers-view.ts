@@ -11,7 +11,7 @@ export function isLegacyConnectionCopy(project: Project): boolean {
 }
 
 /**
- * Servers for the Servers section of the Workspace view. Every Jean shows its own entries: its machine
+ * Entries for the Machines section of the Workspace view. Every Jean shows its own entries: its machine
  * (no SSH) and the SSH servers it stores. The native app lists them for all
  * connected Jeans; Web Access only gets its own Jean.
  * Order: this computer, other Jean machines, then SSH servers.
@@ -51,14 +51,20 @@ export function jeansWithoutLocalEntry(
 }
 
 /**
- * Subtitle of a server row: an SSH server's target and, in the native app,
- * the Jean that runs it. A Jean's own machine needs no subtitle.
+ * Subtitle of a machine row, so each kind is clear: this computer (native) or
+ * the Jean host (Web Access), a connected Jean's machine, or an SSH target and,
+ * in the native app, the Jean that runs it.
  */
-export function serverSubtitle(project: Project): string {
+export function serverSubtitle(project: Project, native: boolean): string {
   const owner = projectServerId(project)
   const remoteOwner =
     owner !== LOCAL_SERVER_ID ? (project.serverName ?? 'remote Jean') : null
-  if (project.server?.local) return ''
+  if (project.server?.local) {
+    if (remoteOwner) return `Jean on ${remoteOwner}`
+    return native ? 'This computer' : 'Jean host'
+  }
   const target = project.server ? formatServerTarget(project.server) : ''
-  return remoteOwner ? `${target} · via ${remoteOwner}` : target
+  return remoteOwner
+    ? `SSH · ${target} · via ${remoteOwner}`
+    : `SSH · ${target}`
 }

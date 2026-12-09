@@ -103,7 +103,7 @@ function SetupForm({
         access: form.access,
       })
       await copyToClipboard(script)
-      toast.success('Setup script copied. Run it as root on the server.')
+      toast.success('Setup script copied. Run it as root on the machine.')
     } catch (error) {
       toast.error('Failed to create setup script', {
         description: error instanceof Error ? error.message : String(error),

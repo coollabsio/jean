@@ -148,7 +148,9 @@ function ServerForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <DialogHeader>
-        <DialogTitle>{project ? 'Edit server' : 'Add server'}</DialogTitle>
+        <DialogTitle>
+          {project ? 'Edit machine' : 'Add SSH machine'}
+        </DialogTitle>
         <DialogDescription>
           {isLocal ? (
             'This machine. No SSH. You approve each command.'
@@ -307,7 +309,7 @@ function ServerForm({
           type="submit"
           disabled={saveServer.isPending || (!isLocal && !form.host)}
         >
-          {project ? 'Save' : 'Add server'}
+          {project ? 'Save' : 'Add machine'}
         </Button>
       </DialogFooter>
     </form>

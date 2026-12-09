@@ -61,7 +61,7 @@ describe('ProjectsSidebar header, footer and folder creation', () => {
     await user.click(screen.getByRole('button', { name: 'New' }))
     expect(
       screen.getAllByRole('menuitem').map(item => item.textContent?.trim())
-    ).toEqual(['New session', 'New worktree', 'Add project', 'Add server'])
+    ).toEqual(['New session', 'New worktree', 'Add project', 'Add SSH machine'])
     // No selected project and no installed backend yet
     for (const name of ['New session', 'New worktree', 'Add project']) {
       expect(screen.getByRole('menuitem', { name })).toHaveAttribute(
@@ -76,7 +76,7 @@ describe('ProjectsSidebar header, footer and folder creation', () => {
     render(<ProjectsSidebar />)
 
     await user.click(screen.getByRole('button', { name: 'New' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Add server' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Add SSH machine' }))
 
     expect(useProjectsStore.getState().serverDialog).toEqual({})
   })

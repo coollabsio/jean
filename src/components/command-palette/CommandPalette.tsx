@@ -164,9 +164,9 @@ export function CommandPalette() {
         return {
           id: `goto-project-${project.id}`,
           label: project.name,
-          // Server badge beside the name; SSH servers show their target
+          // Server badge beside the name; machines show their kind or SSH target
           description: isServer
-            ? serverSubtitle(project) || undefined
+            ? serverSubtitle(project, native)
             : native &&
                 (project.serverId ?? LOCAL_SERVER_ID) !== LOCAL_SERVER_ID
               ? project.serverName
@@ -178,7 +178,7 @@ export function CommandPalette() {
           group: isServer ? 'servers' : 'projects',
           accessedAt: projectAccessTimestamps[project.id] ?? 0,
           keywords: [
-            isServer ? 'server' : 'project',
+            ...(isServer ? ['machine', 'server'] : ['project']),
             'switch',
             'open',
             project.name.toLowerCase(),
@@ -428,7 +428,7 @@ export function CommandPalette() {
           </CommandGroup>
         )}
         {commandGroups.serverCommands.length > 0 && (
-          <CommandGroup heading="Servers">
+          <CommandGroup heading="Machines">
             {commandGroups.serverCommands.map(renderProjectItem)}
           </CommandGroup>
         )}

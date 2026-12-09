@@ -3,6 +3,7 @@ import type { Project } from '@/types/projects'
 import {
   jeansWithoutLocalEntry,
   legacyConnectionCopies,
+  serverSubtitle,
   serverProjectsForView,
 } from './servers-view'
 
@@ -68,5 +69,19 @@ describe('jeansWithoutLocalEntry', () => {
     expect(
       jeansWithoutLocalEntry(['local', 'r', 's'], [thisComputer, remoteJean])
     ).toEqual(['s'])
+  })
+})
+
+describe('serverSubtitle', () => {
+  it('names the kind of each machine', () => {
+    expect(serverSubtitle(thisComputer, true)).toBe('This computer')
+    expect(serverSubtitle(thisComputer, false)).toBe('Jean host')
+    expect(
+      serverSubtitle({ ...remoteJean, serverName: 'devserver' }, true)
+    ).toBe('Jean on devserver')
+    expect(serverSubtitle(sshHere, true)).toBe('SSH · 10.0.0.5')
+    expect(
+      serverSubtitle({ ...sshOnRemote, serverName: 'devserver' }, true)
+    ).toBe('SSH · 10.0.0.6 · via devserver')
   })
 })

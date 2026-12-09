@@ -186,7 +186,7 @@ export function SidebarHeader({
             onSelect={() => useProjectsStore.getState().setServerDialog({})}
           >
             <Server />
-            Add server
+            Add SSH machine
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
