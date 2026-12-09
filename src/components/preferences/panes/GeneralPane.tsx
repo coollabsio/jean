@@ -2718,7 +2718,10 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                   aria-label="Select OpenCode model"
                   className="w-full justify-between sm:w-56"
                 >
-                  <span className="max-w-[16rem] truncate text-left">
+                  <span
+                    className="min-w-0 truncate text-left"
+                    title={selectedOpenCodeModelLabel}
+                  >
                     {selectedOpenCodeModelLabel}
                   </span>
                   {openCodeModelOptions.length > 1 && (
@@ -2727,8 +2730,8 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                 </Button>
               </PopoverTrigger>
               <PopoverContent
-                align="start"
-                className="w-[var(--radix-popover-trigger-width)] p-0"
+                align="end"
+                className="w-96 max-w-[calc(100vw-2rem)] min-w-[var(--radix-popover-trigger-width)] p-0"
               >
                 <Command>
                   <CommandInput placeholder="Search models..." />
@@ -2744,7 +2747,10 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                             setOpenCodeModelPopoverOpen(false)
                           }}
                         >
-                          <span className="max-w-[18rem] truncate">
+                          <span
+                            className="min-w-0 flex-1 truncate"
+                            title={option.label}
+                          >
                             {option.label}
                           </span>
                           <Check
@@ -2812,7 +2818,10 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                   aria-label="Select Cursor model"
                   className="w-full justify-between sm:w-56"
                 >
-                  <span className="max-w-[16rem] truncate text-left">
+                  <span
+                    className="min-w-0 truncate text-left"
+                    title={selectedCursorModelLabel}
+                  >
                     {selectedCursorModelLabel}
                   </span>
                   {cursorModelOptions.length > 1 && (
@@ -2821,8 +2830,8 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                 </Button>
               </PopoverTrigger>
               <PopoverContent
-                align="start"
-                className="w-[var(--radix-popover-trigger-width)] p-0"
+                align="end"
+                className="w-96 max-w-[calc(100vw-2rem)] min-w-[var(--radix-popover-trigger-width)] p-0"
               >
                 <Command>
                   <CommandInput placeholder="Search models..." />
@@ -2838,7 +2847,10 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                             setCursorModelPopoverOpen(false)
                           }}
                         >
-                          <span className="max-w-[18rem] truncate">
+                          <span
+                            className="min-w-0 flex-1 truncate"
+                            title={option.label}
+                          >
                             {option.label}
                           </span>
                           <Check
@@ -2883,7 +2895,10 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                   aria-label="Select PI model"
                   className="w-full justify-between sm:w-56"
                 >
-                  <span className="max-w-[16rem] truncate text-left">
+                  <span
+                    className="min-w-0 truncate text-left"
+                    title={selectedPiModelLabel}
+                  >
                     {selectedPiModelLabel}
                   </span>
                   {piModelOptions.length > 1 && (
@@ -2892,8 +2907,8 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                 </Button>
               </PopoverTrigger>
               <PopoverContent
-                align="start"
-                className="w-[var(--radix-popover-trigger-width)] p-0"
+                align="end"
+                className="w-96 max-w-[calc(100vw-2rem)] min-w-[var(--radix-popover-trigger-width)] p-0"
               >
                 <Command>
                   <CommandInput placeholder="Search models..." />
@@ -2909,7 +2924,10 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                             setPiModelPopoverOpen(false)
                           }}
                         >
-                          <span className="max-w-[18rem] truncate">
+                          <span
+                            className="min-w-0 flex-1 truncate"
+                            title={option.label}
+                          >
                             {option.label}
                           </span>
                           <Check
