@@ -121,18 +121,30 @@ func readUTF8(path string) (string, bool) {
 	return string(data), true
 }
 
-// readLines is read_to_string(path).lines().take(max).
+// readLines returns the first max lines of a UTF-8 file.
+// It reads only those lines: rollouts and transcripts can be hundreds of MB.
 func readLines(path string, max int) ([]string, bool) {
-	data, ok := readUTF8(path)
-	if !ok {
+	f, err := os.Open(path)
+	if err != nil {
 		return nil, false
 	}
+	defer f.Close()
+	r := bufio.NewReader(f)
 	var lines []string
-	for line := range strings.Lines(data) {
-		if len(lines) == max {
+	for len(lines) < max {
+		line, err := r.ReadString('\n')
+		if !utf8.ValidString(line) {
+			return nil, false
+		}
+		if line != "" {
+			lines = append(lines, strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r"))
+		}
+		if err == io.EOF {
 			break
 		}
-		lines = append(lines, strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r"))
+		if err != nil {
+			return nil, false
+		}
 	}
 	return lines, true
 }

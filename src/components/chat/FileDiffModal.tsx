@@ -18,7 +18,7 @@ import { getGitDiff } from '@/services/git-status'
 import { useTheme } from '@/hooks/use-theme'
 import { usePreferences } from '@/services/preferences'
 import type { GitDiff } from '@/types/git-diff'
-import { getFileLineStats } from '@/lib/diff-stats'
+import { findBackendFile, getFileLineStats } from '@/lib/diff-stats'
 import { getFilename } from '@/lib/path-utils'
 import {
   PierreEditProvider,
@@ -261,14 +261,21 @@ export function FileDiffModal({
                     </span>
                   )}
               </div>
-              {/* Diff render — Pierre edit mode for review & correct */}
-              <PierreEditProvider>
-                <FileDiff
-                  fileDiff={matchingFile.fileDiff}
-                  options={fileDiffOptions}
-                  edit
-                />
-              </PierreEditProvider>
+              {findBackendFile(matchingFile.fileDiff, diff?.files)
+                ?.too_large ? (
+                <div className="px-4 py-8 text-center text-muted-foreground text-sm">
+                  Diff too large to display
+                </div>
+              ) : (
+                /* Diff render — Pierre edit mode for review & correct */
+                <PierreEditProvider>
+                  <FileDiff
+                    fileDiff={matchingFile.fileDiff}
+                    options={fileDiffOptions}
+                    edit
+                  />
+                </PierreEditProvider>
+              )}
             </div>
           )}
         </div>

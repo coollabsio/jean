@@ -1,8 +1,10 @@
 package store
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"os"
@@ -392,16 +394,25 @@ func RunLogPath(rt *core.Runtime, sessionID, runID string) (string, error) {
 // before a Claude run is retried in the same file (a stale --resume id), so
 // neither the retry's tailer nor history replay sees the failed attempt.
 func TruncateRunOutputToHeader(path string) error {
-	data, err := os.ReadFile(path)
-	if err == nil && !utf8.Valid(data) {
-		err = errors.New("stream did not contain valid UTF-8")
+	f, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("Failed to read run output: %v", err)
+	}
+	// Only the first line is kept: do not read a long run log whole.
+	first, err := bufio.NewReader(f).ReadString('\n')
+	f.Close()
+	if err == nil || errors.Is(err, io.EOF) {
+		err = nil
+		if !utf8.ValidString(first) {
+			err = errors.New("stream did not contain valid UTF-8")
+		}
 	}
 	if err != nil {
 		return fmt.Errorf("Failed to read run output: %v", err)
 	}
 	header := ""
-	if lines := linesWithEnds(string(data)); len(lines) > 0 && strings.Contains(lines[0], `"_run_meta"`) {
-		header = lines[0] + "\n"
+	if line := strings.TrimRight(first, "\r\n"); strings.Contains(line, `"_run_meta"`) {
+		header = line + "\n"
 	}
 	if err := os.WriteFile(path, []byte(header), 0o666); err != nil {
 		return fmt.Errorf("Failed to truncate run output: %v", err)

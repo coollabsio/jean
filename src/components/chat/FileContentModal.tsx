@@ -26,7 +26,10 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { copyToClipboard } from '@/lib/clipboard'
 import { Markdown } from '@/components/ui/markdown'
 import { MessageThreadContextMenu } from './message-thread-context-menu'
-import { useSyntaxHighlighting } from '@/hooks/useSyntaxHighlighting'
+import {
+  MAX_RICH_RENDER_CHARS,
+  useSyntaxHighlighting,
+} from '@/hooks/useSyntaxHighlighting'
 import { getLanguageFromPath } from '@/lib/language-detection'
 import { getFilename } from '@/lib/path-utils'
 import { useTheme } from '@/hooks/use-theme'
@@ -462,7 +465,7 @@ export function FileContentModal({
                 ) : null}
               </div>
             ) : content !== null ? (
-              isMarkdown ? (
+              isMarkdown && content.length <= MAX_RICH_RENDER_CHARS ? (
                 <div className="p-3 select-text cursor-text break-words [overflow-wrap:anywhere]">
                   <MessageThreadContextMenu
                     messageText={content}

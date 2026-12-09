@@ -1,11 +1,12 @@
 package projects
 
 import (
-	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/platform"
 )
 
 // Turn-scoped restore and overlap analysis of checkpoints.
@@ -132,18 +134,136 @@ type ApplyRestoreProposalResult struct {
 // File content helpers
 // =============================================================================
 
-// ckptBlobAt is `git show <commit>:<path>`, nil when absent.
-func ckptBlobAt(repo, commit, path string) []byte {
-	stdout, _, code, err := ckptExec(repo, "", "show", commit+":"+path)
-	if err != nil || code != 0 {
-		return nil
-	}
-	return stdout
+// ckptDigest is what restore analysis needs from one version of a file. It
+// is read as a stream: a large file is never held in memory. An absent file
+// and an empty file have the same digest.
+type ckptDigest struct {
+	text bool // valid UTF-8
+	sum  [sha256.Size]byte
 }
 
-// ckptWDBytes reads the working-tree file, nil when missing or unreadable.
+var ckptAbsentDigest = ckptDigest{text: true, sum: sha256.Sum256(nil)}
+
+// ckptDigestOf reads r to its end.
+func ckptDigestOf(r io.Reader) (ckptDigest, error) {
+	h := sha256.New()
+	text := true
+	buf := make([]byte, 64*1024)
+	pending := 0 // bytes of a rune cut by the end of the last read
+	for {
+		n, err := r.Read(buf[pending:])
+		h.Write(buf[pending : pending+n])
+		if text {
+			chunk := buf[:pending+n]
+			end := len(chunk)
+			for i := 1; i < utf8.UTFMax && i <= len(chunk); i++ {
+				if utf8.RuneStart(chunk[len(chunk)-i]) {
+					if !utf8.FullRune(chunk[len(chunk)-i:]) {
+						end = len(chunk) - i
+					}
+					break
+				}
+			}
+			text = utf8.Valid(chunk[:end])
+			pending = copy(buf, chunk[end:])
+		}
+		if !text {
+			pending = 0
+		}
+		if err == io.EOF {
+			d := ckptDigest{text: text && pending == 0}
+			h.Sum(d.sum[:0])
+			return d, nil
+		}
+		if err != nil {
+			return ckptDigest{}, err
+		}
+	}
+}
+
+// ckptBlobDigest digests `git show <commit>:<path>`.
+func ckptBlobDigest(repo, commit, path string) ckptDigest {
+	cmd := platform.SilentCommand("git", "show", commit+":"+path)
+	cmd.Dir = repo
+	stdout, err := cmd.StdoutPipe()
+	if err != nil || cmd.Start() != nil {
+		return ckptAbsentDigest
+	}
+	d, err := ckptDigestOf(stdout)
+	if err != nil {
+		platform.KillAndReap(cmd)
+		return ckptAbsentDigest
+	}
+	if cmd.Wait() != nil {
+		return ckptAbsentDigest
+	}
+	return d
+}
+
+// ckptWDDigest digests the working-tree file.
+func ckptWDDigest(repo, path string) ckptDigest {
+	f, err := os.Open(filepath.Join(repo, path))
+	if err != nil {
+		return ckptAbsentDigest
+	}
+	defer f.Close()
+	d, err := ckptDigestOf(f)
+	if err != nil {
+		return ckptAbsentDigest
+	}
+	return d
+}
+
+// ckptAIReadBytes is enough bytes for more than ckptAIMaxFileChars runes, so
+// ckptTruncateForAI still marks a longer file as truncated.
+const ckptAIReadBytes = (ckptAIMaxFileChars + 1) * utf8.UTFMax
+
+// ckptPrefix reads at most ckptAIReadBytes and drops a rune cut by the limit.
+func ckptPrefix(r io.Reader) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(r, ckptAIReadBytes))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) == ckptAIReadBytes {
+		for i := 1; i < utf8.UTFMax; i++ {
+			if utf8.RuneStart(b[len(b)-i]) {
+				if !utf8.FullRune(b[len(b)-i:]) {
+					b = b[:len(b)-i]
+				}
+				break
+			}
+		}
+	}
+	return b, nil
+}
+
+// ckptBlobAt is the start of `git show <commit>:<path>` for the AI restore
+// prompt, nil when absent.
+func ckptBlobAt(repo, commit, path string) []byte {
+	cmd := platform.SilentCommand("git", "show", commit+":"+path)
+	cmd.Dir = repo
+	stdout, err := cmd.StdoutPipe()
+	if err != nil || cmd.Start() != nil {
+		return nil
+	}
+	b, err := ckptPrefix(stdout)
+	// Past the limit git still has output to write: do not wait for it.
+	platform.KillAndReap(cmd)
+	if err != nil || len(b) == 0 {
+		return nil
+	}
+	return b
+}
+
+// ckptWDBytes is the start of the working-tree file for the AI restore
+// prompt, nil when missing or unreadable.
 func ckptWDBytes(repo, path string) []byte {
-	b, err := os.ReadFile(filepath.Join(repo, path))
+	f, err := os.Open(filepath.Join(repo, path))
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	b, err := ckptPrefix(f)
 	if err != nil {
 		return nil
 	}
@@ -234,14 +354,14 @@ func ckptAnalyze(rt *core.Runtime, worktreeID, checkpointID string) (*Checkpoint
 			info.TurnStatus = &s
 		}
 
-		var endBytes []byte
+		end := ckptAbsentDigest
 		if cp.EndCommit != nil {
-			endBytes = ckptBlobAt(repo, *cp.EndCommit, path)
+			end = ckptBlobDigest(repo, *cp.EndCommit, path)
 		}
-		wdBytes := ckptWDBytes(repo, path)
+		wd := ckptWDDigest(repo, path)
 
 		switch {
-		case (endBytes != nil && !utf8.Valid(endBytes)) || (wdBytes != nil && !utf8.Valid(wdBytes)):
+		case !end.text || !wd.text:
 			info.Status = RestoreBinaryOrUnreadable
 			info.LaterSessionIDs = later
 			info.Reason = ckptStrPtr("Binary or non-UTF8 content — use deterministic restore only")
@@ -254,7 +374,7 @@ func ckptAnalyze(rt *core.Runtime, worktreeID, checkpointID string) (*Checkpoint
 			info.Status = RestoreConflictedLaterActivity
 			info.LaterSessionIDs = later
 			info.Reason = ckptStrPtr("Later agent turn(s) in this worktree also modified this file")
-		case cp.EndCommit != nil && !bytes.Equal(endBytes, wdBytes):
+		case cp.EndCommit != nil && end.sum != wd.sum:
 			// Missing at both ends compares equal: deleted and still gone.
 			info.Status = RestoreConflictedWorkingTree
 			info.Reason = ckptStrPtr("Working tree no longer matches this turn's end state")

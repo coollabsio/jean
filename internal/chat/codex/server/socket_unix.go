@@ -28,6 +28,10 @@ const socketTransportSupported = true
 // bound, a hung handshake would hold the server lock forever.
 const socketConnectTimeout = 30 * time.Second
 
+// socketMaxMessageBytes caps one app-server message. A thread snapshot with
+// inline images is tens of megabytes; a larger message closes the socket.
+const socketMaxMessageBytes = 256 << 20
+
 // socketTransport talks WebSocket over the Unix socket of a detached server.
 // Outgoing messages go through an unbounded queue drained by a writer
 // goroutine, so a write never blocks under the server lock.
@@ -205,7 +209,7 @@ func connectSocketTransport(socketPath string, serverPID int, pending *pendingRe
 		return nil, fmt.Errorf("WebSocket handshake with codex app-server failed: %v", err)
 	}
 	// Thread snapshots and item payloads exceed the 32 KiB default.
-	ws.SetReadLimit(-1)
+	ws.SetReadLimit(socketMaxMessageBytes)
 
 	t := &socketTransport{path: socketPath, ws: ws, wake: make(chan struct{}, 1)}
 	go t.writer()

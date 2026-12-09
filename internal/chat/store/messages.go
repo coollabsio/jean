@@ -280,6 +280,8 @@ func parseAssistantMessage(rt *core.Runtime, sessionID string, sessionBackend mo
 		log.Printf("[LoadMessages] session=%s run=%s failed to parse log: %v", sessionID, run.RunID, err)
 		msg = placeholderMessage(sessionID, run, "unparsed-", "*Assistant response unavailable (run log parse failed).*")
 	}
+	// The log keeps full tool outputs; clients and the parsed-run cache do not.
+	model.CapToolOutputs(msg.ToolCalls)
 
 	isCursorRun := sessionBackend == model.BackendCursor
 	if run.Model != nil {

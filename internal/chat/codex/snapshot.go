@@ -2,6 +2,7 @@ package codex
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
 	"os"
 	"strings"
@@ -163,19 +164,39 @@ func appendSnapshotToHistoryFile(outputFile string, snapshot any, preferredTurnI
 	if len(lines) == 0 {
 		return nil
 	}
-	existing, _ := os.ReadFile(outputFile)
+	// Only the snapshot's own lines and text items are ever looked up, so
+	// the run log (which can be hundreds of MB) is streamed and memory stays
+	// bounded by the snapshot.
+	snapshotLines := make(map[string]bool, len(lines))
+	snapshotText := map[textItemKey]bool{}
+	for _, line := range lines {
+		snapshotLines[line] = true
+		if key, _, ok := textItemOf(line); ok {
+			snapshotText[key] = true
+		}
+	}
 	existingLines := map[string]bool{}
 	firstTextIDs := map[textItemKey]string{}
-	scanner := bufio.NewScanner(strings.NewReader(string(existing)))
-	scanner.Buffer(make([]byte, 0, 64*1024), 1<<30)
-	for scanner.Scan() {
-		line := strings.TrimSuffix(scanner.Text(), "\r")
-		existingLines[strings.TrimSpace(line)] = true
-		if key, id, ok := textItemOf(line); ok {
-			if _, seen := firstTextIDs[key]; !seen {
-				firstTextIDs[key] = id
+	if existing, err := os.Open(outputFile); err == nil {
+		reader := bufio.NewReaderSize(existing, 64*1024)
+		for {
+			raw, readErr := reader.ReadBytes('\n')
+			if len(raw) > 0 {
+				line := bytes.TrimSuffix(bytes.TrimSuffix(raw, []byte("\n")), []byte("\r"))
+				if trimmed := bytes.TrimSpace(line); snapshotLines[string(trimmed)] {
+					existingLines[string(trimmed)] = true
+				}
+				if key, id, ok := textItemOf(string(line)); ok && snapshotText[key] {
+					if _, seen := firstTextIDs[key]; !seen {
+						firstTextIDs[key] = id
+					}
+				}
+			}
+			if readErr != nil {
+				break
 			}
 		}
+		existing.Close()
 	}
 	isKnownTextItem := func(line string) bool {
 		key, id, ok := textItemOf(line)

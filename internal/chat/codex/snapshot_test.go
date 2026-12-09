@@ -141,3 +141,26 @@ func TestSteerInputFromQueuedMessage(t *testing.T) {
 		t.Errorf("bad file err = %v", err)
 	}
 }
+
+// The run log is streamed: dedupe still works after a line of several MB,
+// with CRLF line ends and no final newline.
+func TestSnapshotAppendDedupesInALogWithHugeLines(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "run.jsonl")
+	snapshot := tree(t, `{"thread":{"status":{"type":"active"},"turns":[{"id":"turn-1","status":"inProgress","items":[
+		{"id":"cmd-1","type":"commandExecution","command":"ls","aggregatedOutput":"ok"},
+		{"id":"item-2","type":"agentMessage","text":"Hello"}]}]}}`)
+	lines := snapshotHistoryLines(snapshot, "turn-1", false)
+	huge := `{"type":"item.completed","item":{"id":"cmd-0","type":"command_execution","aggregated_output":"` + strings.Repeat("x", 20<<20) + `"}}`
+	live := `{"type":"item.completed","item":{"id":"msg_abc","type":"agent_message","text":"Hello"}}`
+	existing := huge + "\r\n" + lines[0] + "\r\n" + live + "\r\n  " + lines[1]
+	if err := os.WriteFile(out, []byte(existing), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := appendSnapshotToHistoryFile(out, snapshot, "turn-1", false); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(out)
+	if got := strings.TrimPrefix(string(data), existing); got != "" {
+		t.Fatalf("appended lines already in the log: %.300s", got)
+	}
+}

@@ -115,9 +115,12 @@ func readPlanFileCmd(_ context.Context, _ *core.Runtime, a pathArgs) (string, er
 	if !strings.HasSuffix(a.Path, ".md") {
 		return "", errors.New("Invalid path: must be a .md file")
 	}
-	data, err := os.ReadFile(a.Path)
+	data, over, err := readCapped(a.Path, maxPreviewSize)
 	if err != nil {
 		return "", fmt.Errorf("Failed to read plan file: %w", err)
+	}
+	if over > 0 {
+		return "", fmt.Errorf("Plan file too large (max %d bytes)", maxPreviewSize)
 	}
 	if !utf8.Valid(data) {
 		return "", fmt.Errorf("Failed to read plan file: %w", errNotUTF8)

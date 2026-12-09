@@ -43,7 +43,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
-import { getFileLineStats } from '@/lib/diff-stats'
+import { findBackendFile, getFileLineStats } from '@/lib/diff-stats'
 import { cn } from '@/lib/utils'
 import { formatRelative } from '@/lib/relative-time'
 import { getFilename } from '@/lib/path-utils'
@@ -98,6 +98,7 @@ interface FlatFile {
   additions: number
   deletions: number
   isBinary: boolean
+  tooLarge: boolean
 }
 
 interface CommitsTabViewProps {
@@ -262,6 +263,8 @@ export function CommitsTabView({
             isBinary:
               commitDiff.files.find(file => file.path === fileName)
                 ?.is_binary ?? false,
+            tooLarge:
+              findBackendFile(fileDiff, commitDiff.files)?.too_large ?? false,
           }
         })
       )
@@ -574,6 +577,7 @@ export function CommitsTabView({
                   rootPath={worktreePath}
                   resourceOwnerId={worktreeId}
                   isBinary={selectedFile.isBinary}
+                  tooLarge={selectedFile.tooLarge}
                   annotations={EMPTY_ANNOTATIONS}
                   selectedLines={null}
                   themeType={resolvedThemeType}
@@ -861,6 +865,7 @@ export function CommitsTabView({
                       rootPath={worktreePath}
                       resourceOwnerId={worktreeId}
                       isBinary={selectedFile.isBinary}
+                      tooLarge={selectedFile.tooLarge}
                       annotations={EMPTY_ANNOTATIONS}
                       selectedLines={null}
                       themeType={resolvedThemeType}

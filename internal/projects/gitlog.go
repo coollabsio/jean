@@ -100,20 +100,21 @@ func GetCommitHistory(repoPath string, branch *string, limit, skip uint32) (*Com
 // for a root commit.
 func GetCommitDiff(repoPath, sha string) (*GitDiff, error) {
 	parent := sha + "^"
-	r, err := runGit(repoPath, append(append([]string{}, gsNoQuotePathArgs...), "diff", "--unified=3", parent+".."+sha)...)
+	b, stderr, code, err := streamGitDiff(repoPath, nil, append(append([]string{}, gsNoQuotePathArgs...), "diff", "--unified=3", parent+".."+sha)...)
 	if err != nil {
 		return nil, fmt.Errorf("Failed to run git diff: %v", err)
 	}
-	if !r.ok {
-		r, err = runGit(repoPath, append(append([]string{}, gsNoQuotePathArgs...), "diff-tree", "-p", "--unified=3", "--root", sha)...)
+	if code != 0 {
+		b, stderr, code, err = streamGitDiff(repoPath, nil, append(append([]string{}, gsNoQuotePathArgs...), "diff-tree", "-p", "--unified=3", "--root", sha)...)
 		if err != nil {
 			return nil, fmt.Errorf("Failed to run git diff-tree: %v", err)
 		}
-		if !r.ok {
-			return nil, fmt.Errorf("Git diff failed for commit %s: %s", sha, r.stderr)
+		if code != 0 {
+			return nil, fmt.Errorf("Git diff failed for commit %s: %s", sha, stderr)
 		}
 	}
-	return newGitDiff("commit", parent, sha, ParseUnifiedDiff(r.stdout), r.stdout), nil
+	files, rawPatch := b.finish()
+	return newGitDiff("commit", parent, sha, files, rawPatch), nil
 }
 
 type gsCommitHistoryArgs struct {
@@ -126,7 +127,7 @@ type gsCommitHistoryArgs struct {
 func getCommitHistoryCmd(_ context.Context, _ *core.Runtime, a gsCommitHistoryArgs) (*CommitHistoryResult, error) {
 	limit, skip := uint32(50), uint32(0)
 	if a.Limit != nil {
-		limit = *a.Limit
+		limit = min(*a.Limit, 500) // a page, never the whole history
 	}
 	if a.Skip != nil {
 		skip = *a.Skip

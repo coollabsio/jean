@@ -235,10 +235,10 @@ func TestCheckpointDiffScopes(t *testing.T) {
 		t.Fatalf("current %+v", current)
 	}
 	untracked := current.Files[1]
-	if untracked.Path != "after.txt" || untracked.Status != "added" || untracked.Additions != 2 || untracked.Hunks[0].Header != "@@ -0,0 +1,2 @@" {
+	if untracked.Path != "after.txt" || untracked.Status != "added" || untracked.Additions != 2 {
 		t.Fatalf("untracked %+v", untracked)
 	}
-	if !strings.Contains(current.RawPatch, "diff --git a/after.txt b/after.txt\nnew file mode 100644\n--- /dev/null\n+++ b/after.txt\n") {
+	if !strings.Contains(current.RawPatch, "diff --git a/after.txt b/after.txt\nnew file mode 100644\n--- /dev/null\n+++ b/after.txt\n@@ -0,0 +1,2 @@\n+one\n+two\n") {
 		t.Fatalf("raw patch %q", current.RawPatch)
 	}
 
@@ -503,11 +503,11 @@ func TestParseUnifiedDiffPaths(t *testing.T) {
 	raw := "diff --git a/file with spaces.txt b/file with spaces.txt\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\r\n+b\n" +
 		"diff --git \"a/\\346\\227\\245.txt\" \"b/\\346\\227\\245.txt\"\nnew file mode 100644\n" +
 		"diff --git a/old.txt b/new.txt\nrename from old.txt\nrename to new.txt\n"
-	files := ParseUnifiedDiff(raw)
+	files, _ := ParseUnifiedDiff(raw)
 	if len(files) != 3 {
 		t.Fatalf("got %d files", len(files))
 	}
-	if files[0].Path != "file with spaces.txt" || files[0].Hunks[0].Lines[0].Content != "a" || files[0].Additions != 1 || files[0].Deletions != 1 {
+	if files[0].Path != "file with spaces.txt" || files[0].Additions != 1 || files[0].Deletions != 1 {
 		t.Fatalf("file 0 %+v", files[0])
 	}
 	if files[1].Path != "日.txt" || files[1].Status != "added" {

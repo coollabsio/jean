@@ -1,6 +1,7 @@
 package projects
 
 import (
+	"bufio"
 	"context"
 	"fmt"
 	"log"
@@ -27,6 +28,10 @@ func init() {
 
 // Untracked files larger than this count as one added line in the poll stats.
 const gsUntrackedLineCountMaxBytes = 1024 * 1024
+
+// gsUntrackedMaxFiles caps the untracked files the poll stats and the
+// uncommitted diff look at.
+const gsUntrackedMaxFiles = 5000
 
 // gsNoQuotePathArgs force raw UTF-8 paths instead of C-quoted octal escapes
 // (issue #631).
@@ -328,16 +333,33 @@ func gsSumNumstat(out string) (added, removed uint32) {
 }
 
 // gsUntrackedFiles lists untracked, non-ignored files with raw UTF-8 paths.
+// It stops at gsUntrackedMaxFiles: a worktree with an unignored dependency
+// folder has hundreds of thousands, and the status poll asks every time.
 func gsUntrackedFiles(repoPath string) []string {
-	r, err := runGit(repoPath, append(gsNoQuotePathArgs, "ls-files", "--others", "--exclude-standard")...)
-	if err != nil || !r.ok {
+	cmd := platform.SilentCommand("git", append(append([]string{}, gsNoQuotePathArgs...), "ls-files", "--others", "--exclude-standard")...)
+	cmd.Dir = repoPath
+	stdout, err := cmd.StdoutPipe()
+	if err != nil || cmd.Start() != nil {
 		return nil
 	}
 	var files []string
-	for _, f := range gsLines(r.stdout) {
-		if f != "" {
+	sc := bufio.NewScanner(stdout)
+	for sc.Scan() {
+		if f := strings.TrimSuffix(platform.Lossy(sc.Bytes()), "\r"); f != "" {
 			files = append(files, f)
 		}
+		if len(files) == gsUntrackedMaxFiles {
+			platform.KillAndReap(cmd)
+			return files
+		}
+	}
+	// A read error leaves git blocked on a full pipe: kill it before the wait.
+	if sc.Err() != nil {
+		platform.KillAndReap(cmd)
+		return nil
+	}
+	if cmd.Wait() != nil {
+		return nil
 	}
 	return files
 }
@@ -374,42 +396,6 @@ func gsUncommittedDiffStats(repoPath string) (added, removed uint32) {
 		}
 	}
 	return added, removed
-}
-
-// gsUntrackedFilesDiff renders untracked files as added DiffFiles and their
-// unified-diff patch text.
-func gsUntrackedFilesDiff(repoPath string) ([]DiffFile, string) {
-	var files []DiffFile
-	var patch strings.Builder
-	for _, file := range gsUntrackedFiles(repoPath) {
-		content, ok := gsReadText(filepath.Join(repoPath, file))
-		if !ok {
-			// Binary file or read error.
-			files = append(files, DiffFile{Path: file, Status: "untracked", IsBinary: true, Hunks: []DiffHunk{}})
-			continue
-		}
-		lines := gsLines(content)
-		count := uint32(len(lines))
-		diffLines := make([]DiffLine, len(lines))
-		fmt.Fprintf(&patch, "diff --git a/%s b/%s\nnew file mode 100644\n--- /dev/null\n+++ b/%s\n@@ -0,0 +1,%d @@\n", file, file, file, count)
-		for i, l := range lines {
-			n := uint32(i + 1)
-			diffLines[i] = DiffLine{LineType: "addition", Content: l, NewLineNumber: &n}
-			patch.WriteString("+" + l + "\n")
-		}
-		files = append(files, DiffFile{
-			Path:      file,
-			Status:    "untracked",
-			Additions: count,
-			Hunks: []DiffHunk{{
-				Header:   fmt.Sprintf("@@ -0,0 +1,%d @@", count),
-				NewStart: 1,
-				NewLines: count,
-				Lines:    diffLines,
-			}},
-		})
-	}
-	return files, patch.String()
 }
 
 // gsBaseRef returns "<remote>/<branch>", origin by default.
@@ -453,33 +439,17 @@ func gsBehindAhead(repoPath, upstream, local string) (behind, ahead uint32) {
 // Diff types and parsing
 // =============================================================================
 
-// DiffLine is one line of a hunk. LineType is "context", "addition" or "deletion".
-type DiffLine struct {
-	LineType      string  `json:"line_type"`
-	Content       string  `json:"content"`
-	OldLineNumber *uint32 `json:"old_line_number"`
-	NewLineNumber *uint32 `json:"new_line_number"`
-}
-
-type DiffHunk struct {
-	Header   string     `json:"header"`
-	OldStart uint32     `json:"old_start"`
-	OldLines uint32     `json:"old_lines"`
-	NewStart uint32     `json:"new_start"`
-	NewLines uint32     `json:"new_lines"`
-	Lines    []DiffLine `json:"lines"`
-}
-
 // DiffFile is one file of a diff. Status is "added", "modified", "deleted",
 // "renamed" or "untracked".
 type DiffFile struct {
-	Path      string     `json:"path"`
-	OldPath   *string    `json:"old_path"`
-	Status    string     `json:"status"`
-	Additions uint32     `json:"additions"`
-	Deletions uint32     `json:"deletions"`
-	IsBinary  bool       `json:"is_binary"`
-	Hunks     []DiffHunk `json:"hunks"`
+	Path      string  `json:"path"`
+	OldPath   *string `json:"old_path"`
+	Status    string  `json:"status"`
+	Additions uint32  `json:"additions"`
+	Deletions uint32  `json:"deletions"`
+	IsBinary  bool    `json:"is_binary"`
+	// TooLarge: the patch has only this file's header, not its hunks.
+	TooLarge bool `json:"too_large"`
 }
 
 // GitDiff is the get_git_diff and get_commit_diff response.
@@ -640,109 +610,6 @@ func gsParseDiffGitNewPath(line string) string {
 	return gsStripABPrefix(parts[len(parts)-1])
 }
 
-// gsParseHunkHeader parses "@@ -a,b +c,d @@"; a missing count is 1.
-func gsParseHunkHeader(header string) (oldStart, oldLines, newStart, newLines uint32, ok bool) {
-	parts := strings.Fields(header)
-	if len(parts) < 3 {
-		return 0, 0, 0, 0, false
-	}
-	parseRange := func(s string) (uint32, uint32) {
-		if start, count, found := strings.Cut(s, ","); found {
-			return gsParseU32(start), gsParseU32(count)
-		}
-		return gsParseU32(s), 1
-	}
-	oldStart, oldLines = parseRange(strings.TrimLeft(parts[1], "-"))
-	newStart, newLines = parseRange(strings.TrimLeft(parts[2], "+"))
-	return oldStart, oldLines, newStart, newLines, true
-}
-
-// ParseUnifiedDiff parses git's unified diff output into files. Shared by
-// get_git_diff and get_commit_diff.
-func ParseUnifiedDiff(raw string) []DiffFile {
-	files := []DiffFile{}
-	var file *DiffFile
-	var hunk *DiffHunk
-	var oldNum, newNum uint32
-
-	flushHunk := func() {
-		if hunk != nil && file != nil {
-			file.Hunks = append(file.Hunks, *hunk)
-		}
-		hunk = nil
-	}
-	flushFile := func() {
-		flushHunk()
-		if file != nil {
-			files = append(files, *file)
-		}
-		file = nil
-	}
-
-	for _, line := range gsLines(raw) {
-		switch {
-		case strings.HasPrefix(line, "diff --git"):
-			flushFile()
-			file = &DiffFile{Path: gsParseDiffGitNewPath(line), Status: "modified", Hunks: []DiffHunk{}}
-		case strings.HasPrefix(line, "new file mode"):
-			if file != nil {
-				file.Status = "added"
-			}
-		case strings.HasPrefix(line, "deleted file mode"):
-			if file != nil {
-				file.Status = "deleted"
-			}
-		case strings.HasPrefix(line, "rename from "):
-			if file != nil {
-				old := gsUnquotePath(strings.TrimPrefix(line, "rename from "))
-				file.OldPath = &old
-				file.Status = "renamed"
-			}
-		case strings.HasPrefix(line, "rename to "):
-			if file != nil {
-				file.Path = gsUnquotePath(strings.TrimPrefix(line, "rename to "))
-			}
-		case strings.HasPrefix(line, "Binary files"):
-			if file != nil {
-				file.IsBinary = true
-			}
-		case strings.HasPrefix(line, "@@"):
-			flushHunk()
-			if oStart, oLines, nStart, nLines, ok := gsParseHunkHeader(line); ok {
-				oldNum, newNum = oStart, nStart
-				hunk = &DiffHunk{Header: line, OldStart: oStart, OldLines: oLines, NewStart: nStart, NewLines: nLines, Lines: []DiffLine{}}
-			}
-		case strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++"):
-			if hunk != nil {
-				n := newNum
-				hunk.Lines = append(hunk.Lines, DiffLine{LineType: "addition", Content: line[1:], NewLineNumber: &n})
-				newNum++
-				if file != nil {
-					file.Additions++
-				}
-			}
-		case strings.HasPrefix(line, "-") && !strings.HasPrefix(line, "---"):
-			if hunk != nil {
-				o := oldNum
-				hunk.Lines = append(hunk.Lines, DiffLine{LineType: "deletion", Content: line[1:], OldLineNumber: &o})
-				oldNum++
-				if file != nil {
-					file.Deletions++
-				}
-			}
-		case strings.HasPrefix(line, " "):
-			if hunk != nil {
-				o, n := oldNum, newNum
-				hunk.Lines = append(hunk.Lines, DiffLine{LineType: "context", Content: line[1:], OldLineNumber: &o, NewLineNumber: &n})
-				oldNum++
-				newNum++
-			}
-		}
-	}
-	flushFile()
-	return files
-}
-
 // GetGitDiff returns the "uncommitted" (working directory vs HEAD, untracked
 // files included) or "branch" (<base>...HEAD) diff of a repository.
 func GetGitDiff(repoPath, diffType string, baseBranch, baseRemote *string) (*GitDiff, error) {
@@ -769,20 +636,19 @@ func GetGitDiff(repoPath, diffType string, baseBranch, baseRemote *string) (*Git
 		return nil, fmt.Errorf("Invalid diff_type: %s", diffType)
 	}
 
-	r, err := runGit(repoPath, append(append([]string{}, gsNoQuotePathArgs...), args...)...)
+	b, stderr, code, err := streamGitDiff(repoPath, nil, append(append([]string{}, gsNoQuotePathArgs...), args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("Failed to run git diff: %v", err)
 	}
-	if !r.ok {
-		return nil, fmt.Errorf("Git diff failed: %s", r.stderr)
+	if code != 0 {
+		return nil, fmt.Errorf("Git diff failed: %s", stderr)
 	}
-	files := ParseUnifiedDiff(r.stdout)
-	rawPatch := r.stdout
 	if diffType == "uncommitted" {
-		untracked, patch := gsUntrackedFilesDiff(repoPath)
-		files = append(files, untracked...)
-		rawPatch += patch
+		for _, file := range gsUntrackedFiles(repoPath) {
+			b.addUntracked(repoPath, file, "untracked")
+		}
 	}
+	files, rawPatch := b.finish()
 	return newGitDiff(diffType, baseRef, targetRef, files, rawPatch), nil
 }
 

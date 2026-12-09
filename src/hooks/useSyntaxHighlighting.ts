@@ -62,6 +62,12 @@ async function getHighlighter(): Promise<Highlighter> {
   return highlighterPromise
 }
 
+/**
+ * Larger text is not highlighted or rendered as Markdown: shiki makes one
+ * span per token, so a multi-MB file can use hundreds of MB in the DOM.
+ */
+export const MAX_RICH_RENDER_CHARS = 200_000
+
 interface SyntaxHighlightingResult {
   /** Highlighted HTML string, or null while loading */
   html: string | null
@@ -89,7 +95,7 @@ export function useSyntaxHighlighting(
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!code) {
+    if (!code || code.length > MAX_RICH_RENDER_CHARS) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setHtml(null)
       setIsLoading(false)

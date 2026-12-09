@@ -2,6 +2,7 @@ package projects
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -118,6 +119,19 @@ func TestUntrackedStatsSkipReadingLargeFiles(t *testing.T) {
 	}
 }
 
+func TestUntrackedFilesStopAtTheCap(t *testing.T) {
+	repo := initRepo(t, t.TempDir())
+	for i := range gsUntrackedMaxFiles + 50 {
+		gsWrite(t, filepath.Join(repo, fmt.Sprintf("f%05d.txt", i)), "x\n")
+	}
+	if got := len(gsUntrackedFiles(repo)); got != gsUntrackedMaxFiles {
+		t.Fatalf("untracked files = %d, want the cap %d", got, gsUntrackedMaxFiles)
+	}
+	if added, _ := gsUncommittedDiffStats(repo); added != gsUntrackedMaxFiles {
+		t.Fatalf("added = %d, want %d", added, gsUntrackedMaxFiles)
+	}
+}
+
 func TestBehindAheadCountsBothSidesOfADivergence(t *testing.T) {
 	repo := initRepo(t, t.TempDir())
 	gitT(t, repo, "checkout", "-b", "upstream")
@@ -225,39 +239,13 @@ func TestGitBranchStatusSerialization(t *testing.T) {
 	}
 }
 
-func TestParseHunkHeader(t *testing.T) {
-	for header, want := range map[string][4]uint32{
-		"@@ -1,5 +1,7 @@":               {1, 5, 1, 7},
-		"@@ -0,0 +1,10 @@":              {0, 0, 1, 10},
-		"@@ -1 +1 @@":                   {1, 1, 1, 1},
-		"@@ -10,5 +10,7 @@ fn main() {": {10, 5, 10, 7},
-		"@@ -1000,50 +1005,55 @@":       {1000, 50, 1005, 55},
-		"@@ -1,10 +0,0 @@":              {1, 10, 0, 0},
-		"@@ -5 +5,3 @@":                 {5, 1, 5, 3},
-		"@@ -5,3 +5 @@":                 {5, 3, 5, 1},
-	} {
-		a, b, c, d, ok := gsParseHunkHeader(header)
-		if !ok || [4]uint32{a, b, c, d} != want {
-			t.Errorf("%q: got %v %v %v %v %v", header, a, b, c, d, ok)
-		}
-	}
-	for _, bad := range []string{"", "@@", "@@ -1,5"} {
-		if _, _, _, _, ok := gsParseHunkHeader(bad); ok {
-			t.Errorf("%q must not parse", bad)
-		}
-	}
-}
-
 func TestDiffSerialization(t *testing.T) {
 	old := "src/old_name.rs"
-	n := uint32(10)
-	file, _ := json.Marshal(DiffFile{Path: "src/new_name.rs", OldPath: &old, Status: "renamed", Hunks: []DiffHunk{}})
-	line, _ := json.Marshal(DiffLine{LineType: "addition", Content: "let x = 42;", NewLineNumber: &n})
-	plain, _ := json.Marshal(DiffFile{Path: "a", Status: "modified", Hunks: []DiffHunk{}})
+	file, _ := json.Marshal(DiffFile{Path: "src/new_name.rs", OldPath: &old, Status: "renamed"})
+	plain, _ := json.Marshal(DiffFile{Path: "a", Status: "modified"})
 	for s, wants := range map[string][]string{
-		string(file):  {`"old_path":"src/old_name.rs"`, `"status":"renamed"`, `"hunks":[]`},
-		string(line):  {`"line_type":"addition"`, `"new_line_number":10`, `"old_line_number":null`},
-		string(plain): {`"old_path":null`, `"is_binary":false`},
+		string(file):  {`"old_path":"src/old_name.rs"`, `"status":"renamed"`},
+		string(plain): {`"old_path":null`, `"is_binary":false`, `"too_large":false`},
 	} {
 		for _, want := range wants {
 			if !strings.Contains(s, want) {
@@ -310,29 +298,25 @@ func TestParseUnifiedDiff(t *testing.T) {
 	quoted := `diff --git "a/\346\227\245\346\234\254\350\252\236.md" "b/\346\227\245\346\234\254\350\252\236.md"` + "\n" +
 		"new file mode 100644\nindex 0000000..45b983b\n--- /dev/null\n" +
 		`+++ "b/\346\227\245\346\234\254\350\252\236.md"` + "\n@@ -0,0 +1 @@\n+hello\n"
-	files := ParseUnifiedDiff(quoted)
+	files, _ := ParseUnifiedDiff(quoted)
 	if len(files) != 1 || files[0].Path != "日本語.md" || files[0].Status != "added" || files[0].Additions != 1 {
 		t.Fatalf("quoted: %+v", files)
 	}
 
 	spaces := "diff --git a/file with spaces.txt b/file with spaces.txt\nindex 1234567..89abcde 100644\n" +
 		"--- a/file with spaces.txt\n+++ b/file with spaces.txt\n@@ -1,2 +1,2 @@\n ctx\n-old\n+new\n"
-	files = ParseUnifiedDiff(spaces)
-	if len(files) != 1 || files[0].Path != "file with spaces.txt" || files[0].Additions != 1 || files[0].Deletions != 1 {
-		t.Fatalf("spaces: %+v", files)
-	}
-	lines := files[0].Hunks[0].Lines
-	if len(lines) != 3 || *lines[0].OldLineNumber != 1 || *lines[1].OldLineNumber != 2 || lines[1].NewLineNumber != nil || *lines[2].NewLineNumber != 2 {
-		t.Fatalf("line numbers: %+v", lines)
+	files, raw := ParseUnifiedDiff(spaces)
+	if len(files) != 1 || files[0].Path != "file with spaces.txt" || files[0].Additions != 1 || files[0].Deletions != 1 || raw != spaces {
+		t.Fatalf("spaces: %+v %q", files, raw)
 	}
 
 	rename := "diff --git a/old.txt b/new.txt\nsimilarity index 100%\nrename from old.txt\nrename to new.txt\n"
-	files = ParseUnifiedDiff(rename)
+	files, _ = ParseUnifiedDiff(rename)
 	if len(files) != 1 || files[0].Path != "new.txt" || deref(files[0].OldPath) != "old.txt" || files[0].Status != "renamed" {
 		t.Fatalf("rename: %+v", files)
 	}
-	if out, _ := json.Marshal(ParseUnifiedDiff("")); string(out) != "[]" {
-		t.Fatalf("empty diff must be [], got %s", out)
+	if empty, _ := ParseUnifiedDiff(""); empty == nil || len(empty) != 0 {
+		t.Fatalf("empty diff must be [], got %v", empty)
 	}
 }
 

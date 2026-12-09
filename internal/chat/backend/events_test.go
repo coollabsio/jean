@@ -239,3 +239,20 @@ func TestPersistCodexGoalStoresAndAnnounces(t *testing.T) {
 		t.Errorf("payloads = %s, %s", goals[0].payload, goals[1].payload)
 	}
 }
+
+func TestToolResultEventCapsLongOutput(t *testing.T) {
+	rt, events := recordEvents(t)
+	big := strings.Repeat("x", 1<<20)
+	NewEvents(rt, "sess-1", "wt-1").ToolResult("toolu_1", big, nil)
+	got := events()
+	if len(got) != 1 {
+		t.Fatalf("emitted %d events", len(got))
+	}
+	var ev ToolResultEvent
+	if err := json.Unmarshal(got[0].payload, &ev); err != nil {
+		t.Fatal(err)
+	}
+	if ev.Output != model.CapToolOutput(big) || len(ev.Output) >= len(big) {
+		t.Fatalf("output length = %d, want the capped output", len(ev.Output))
+	}
+}

@@ -14,7 +14,7 @@ import (
 
 // handleAppDataFile serves /api/files/{*filepath}: files inside the app data
 // dir (pasted images, avatars) that the native app loads through asset://.
-func (s *Server) handleAppDataFile(w http.ResponseWriter, _ *http.Request, filePath string) {
+func (s *Server) handleAppDataFile(w http.ResponseWriter, r *http.Request, filePath string) {
 	base := s.rt.DataDir
 	canonical, err := filepath.EvalSymlinks(resolveAppDataFilePath(base, filePath))
 	if err != nil {
@@ -34,7 +34,7 @@ func (s *Server) handleAppDataFile(w http.ResponseWriter, _ *http.Request, fileP
 		writeText(w, http.StatusNotFound, "Not a file")
 		return
 	}
-	serveFileBytes(w, canonical, false)
+	serveFileBytes(w, r, canonical, false)
 }
 
 // resolveAppDataFilePath treats the wildcard as relative to the app data dir,
@@ -87,12 +87,19 @@ func (s *Server) handleProjectFile(w http.ResponseWriter, r *http.Request, fileP
 			return
 		}
 	}
-	serveFileBytes(w, canonical, download)
+	serveFileBytes(w, r, canonical, download)
 }
 
-func serveFileBytes(w http.ResponseWriter, path string, download bool) {
-	data, err := os.ReadFile(path)
+// serveFileBytes streams the file: it can be any size.
+func serveFileBytes(w http.ResponseWriter, r *http.Request, path string, download bool) {
+	f, err := os.Open(path)
 	if err != nil {
+		writeText(w, http.StatusNotFound, "Cannot read file")
+		return
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || info.IsDir() {
 		writeText(w, http.StatusNotFound, "Cannot read file")
 		return
 	}
@@ -101,7 +108,7 @@ func serveFileBytes(w http.ResponseWriter, path string, download bool) {
 	if download {
 		w.Header().Set("Content-Disposition", attachmentDisposition(path))
 	}
-	_, _ = w.Write(data)
+	http.ServeContent(w, r, "", info.ModTime(), f)
 }
 
 // pathHasComponentPrefix reports whether path starts with prefix, unresolved:

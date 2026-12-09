@@ -43,6 +43,8 @@ export interface MemoizedFileDiffProps {
   /** Composite worktree id used to select the server that owns rootPath. */
   resourceOwnerId?: string
   isBinary?: boolean
+  /** The backend left out this file's hunks because the diff is too large */
+  tooLarge?: boolean
   annotations: DiffLineAnnotation<DiffComment>[]
   selectedLines: SelectedLineRange | null
   themeType: 'dark' | 'light'
@@ -84,6 +86,7 @@ export const MemoizedFileDiff = memo(
     rootPath,
     resourceOwnerId,
     isBinary = false,
+    tooLarge = false,
     annotations,
     selectedLines,
     themeType,
@@ -220,6 +223,10 @@ export const MemoizedFileDiff = memo(
               ? 'Binary file deleted'
               : 'Binary file'}
           </div>
+        ) : tooLarge ? (
+          <div className="px-4 py-8 text-center text-muted-foreground text-sm">
+            Diff too large to display
+          </div>
         ) : fileDiff.hunks.length === 0 ||
           fileDiff.hunks.every(h => h.hunkContent.length === 0) ? (
           <div className="px-4 py-8 text-center text-muted-foreground text-sm">
@@ -298,6 +305,7 @@ export const MemoizedFileDiff = memo(
       prevProps.rootPath === nextProps.rootPath &&
       prevProps.resourceOwnerId === nextProps.resourceOwnerId &&
       prevProps.isBinary === nextProps.isBinary &&
+      prevProps.tooLarge === nextProps.tooLarge &&
       prevProps.annotations === nextProps.annotations &&
       prevProps.themeType === nextProps.themeType &&
       prevProps.syntaxThemeDark === nextProps.syntaxThemeDark &&

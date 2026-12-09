@@ -1,7 +1,9 @@
 package search
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"log"
 	"os"
 	"sort"
@@ -186,22 +188,70 @@ func searchSession(rt *core.Runtime, c candidate, queryLower string) (SessionSea
 
 // runLogsContain is the cheap gate: does any raw run log of the session
 // contain the query? A hit may be a false positive (inside a tool payload);
-// a miss is authoritative. Unreadable or non-UTF-8 logs are skipped.
+// a miss is authoritative. An unreadable log is skipped; a log is read only
+// up to its first invalid UTF-8.
 func runLogsContain(rt *core.Runtime, sessionID string, runs []model.RunEntry, queryLower string) bool {
 	for i := range runs {
 		path, err := store.RunLogPath(rt, sessionID, runs[i].RunID)
 		if err != nil {
 			continue
 		}
-		raw, err := os.ReadFile(path)
-		if err != nil || !utf8.Valid(raw) {
+		file, err := os.Open(path)
+		if err != nil {
 			continue
 		}
-		if strings.Contains(strings.ToLower(string(raw)), queryLower) {
+		found := readerContains(file, queryLower)
+		file.Close()
+		if found {
 			return true
 		}
 	}
 	return false
+}
+
+// searchChunkSize is the bytes of a run log held in memory at a time.
+const searchChunkSize = 1 << 20
+
+// readerContains reports whether the lowercased content of r contains
+// queryLower. It reads r in chunks cut on a rune border and stops at the
+// first match, or at the first read error or invalid UTF-8.
+func readerContains(r io.Reader, queryLower string) bool {
+	query := []byte(queryLower)
+	overlap := max(len(query)-1, 0)
+	buf := make([]byte, searchChunkSize)
+	var window []byte // lowered tail of the previous chunks + this chunk, lowered
+	pending := 0      // bytes of a rune cut by the last chunk border, at buf[:pending]
+	for {
+		n, err := io.ReadFull(r, buf[pending:])
+		chunk := buf[:pending+n]
+		atEOF := err != nil
+		if atEOF && err != io.EOF && err != io.ErrUnexpectedEOF {
+			return false
+		}
+		cut := len(chunk)
+		if !atEOF {
+			for i := len(chunk) - 1; i >= 0 && i >= len(chunk)-utf8.UTFMax; i-- {
+				if utf8.RuneStart(chunk[i]) {
+					if !utf8.FullRune(chunk[i:]) {
+						cut = i
+					}
+					break
+				}
+			}
+		}
+		if !utf8.Valid(chunk[:cut]) {
+			return false
+		}
+		window = append(window, bytes.ToLower(chunk[:cut])...)
+		if bytes.Contains(window, query) {
+			return true
+		}
+		if atEOF {
+			return false
+		}
+		window = append(window[:0], window[len(window)-min(overlap, len(window)):]...)
+		pending = copy(buf, chunk[cut:])
+	}
 }
 
 // BuildSnippet returns the content around the first case-insensitive match of

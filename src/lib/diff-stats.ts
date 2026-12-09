@@ -19,10 +19,10 @@ export function getHunkLineStats(
   )
 }
 
-export function findBackendFileStats(
+export function findBackendFile(
   fileDiff: Pick<FileDiffMetadata, 'name' | 'prevName'>,
   backendFiles?: DiffFile[]
-): DiffLineStats | null {
+): DiffFile | null {
   if (!backendFiles?.length) return null
 
   const candidates = [fileDiff.name, fileDiff.prevName].filter(
@@ -32,11 +32,19 @@ export function findBackendFileStats(
   if (candidates.length === 0) return null
 
   const candidateSet = new Set(candidates)
-  const match = backendFiles.find(file => {
-    if (candidateSet.has(file.path)) return true
-    return Boolean(file.old_path && candidateSet.has(file.old_path))
-  })
+  return (
+    backendFiles.find(file => {
+      if (candidateSet.has(file.path)) return true
+      return Boolean(file.old_path && candidateSet.has(file.old_path))
+    }) ?? null
+  )
+}
 
+export function findBackendFileStats(
+  fileDiff: Pick<FileDiffMetadata, 'name' | 'prevName'>,
+  backendFiles?: DiffFile[]
+): DiffLineStats | null {
+  const match = findBackendFile(fileDiff, backendFiles)
   if (!match) return null
 
   return {

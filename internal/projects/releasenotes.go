@@ -2,6 +2,7 @@ package projects
 
 import (
 	"fmt"
+	"log"
 	"regexp"
 	"slices"
 	"sort"
@@ -231,15 +232,23 @@ func FormatIssueGroups(groups IssueGroups) string {
 // git
 // =============================================================================
 
+// ReleaseNotesMaxCommits caps the commits one release-notes or PR-context
+// `git log` reads. Commit bodies have no size limit.
+const ReleaseNotesMaxCommits = 2000
+
 func rnGitLog(projectPath, revisionRange, failure string) ([]GitCommitRecord, error) {
-	r, err := runGit(projectPath, "log", revisionRange, "--format=%H%x1f%s%x1f%b%x1e")
+	r, err := runGit(projectPath, "log", fmt.Sprintf("--max-count=%d", ReleaseNotesMaxCommits), revisionRange, "--format=%H%x1f%s%x1f%b%x1e")
 	if err != nil {
 		return nil, fmt.Errorf("Failed to get commit metadata: %v", err)
 	}
 	if !r.ok {
 		return nil, fmt.Errorf("%s: %s", failure, r.stderr)
 	}
-	return rnParseGitLog(r.stdout), nil
+	commits := rnParseGitLog(r.stdout)
+	if len(commits) == ReleaseNotesMaxCommits {
+		log.Printf("git log %s: stopped at %d commits", revisionRange, ReleaseNotesMaxCommits)
+	}
+	return commits, nil
 }
 
 func rnTagDate(projectPath, tag string) (string, error) {

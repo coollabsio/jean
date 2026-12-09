@@ -175,11 +175,12 @@ func (e Events) ToolBlock(toolCallID string) {
 	e.emit(EventToolBlock, ToolBlockEvent{SessionID: e.sessionID, WorktreeID: e.worktreeID, ToolCallID: toolCallID})
 }
 
-// ToolResult emits chat:tool_result. isError nil omits the field.
+// ToolResult emits chat:tool_result. isError nil omits the field. A long
+// output is capped (model.CapToolOutput), as on history load.
 func (e Events) ToolResult(toolUseID, output string, isError *bool) {
 	e.emit(EventToolResult, ToolResultEvent{
 		SessionID: e.sessionID, WorktreeID: e.worktreeID,
-		ToolUseID: toolUseID, Output: output, IsError: isError,
+		ToolUseID: toolUseID, Output: model.CapToolOutput(output), IsError: isError,
 	})
 }
 

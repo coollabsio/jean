@@ -140,7 +140,7 @@ describe('findBackendFileStats', () => {
         additions: 3,
         deletions: 1,
         is_binary: false,
-        hunks: [],
+        too_large: false,
       },
     ]
 
@@ -169,7 +169,7 @@ describe('getFileLineStats', () => {
         additions: 9,
         deletions: 4,
         is_binary: false,
-        hunks: [],
+        too_large: false,
       },
     ]
 

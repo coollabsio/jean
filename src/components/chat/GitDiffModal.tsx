@@ -56,7 +56,7 @@ import {
 import { cn } from '@/lib/utils'
 import { generateId } from '@/lib/uuid'
 import { getFilename } from '@/lib/path-utils'
-import { getFileLineStats } from '@/lib/diff-stats'
+import { findBackendFile, getFileLineStats } from '@/lib/diff-stats'
 import { computeViewedPaths, hashFileDiff } from '@/lib/diff-viewed'
 import {
   useDiffViewedFiles,
@@ -645,6 +645,7 @@ export function GitDiffModal({
             diff?.files?.find(backendFile =>
               [fileDiff.name, fileDiff.prevName].includes(backendFile.path)
             )?.is_binary ?? false,
+          tooLarge: findBackendFile(fileDiff, diff?.files)?.too_large ?? false,
         }
       })
     )
@@ -679,6 +680,7 @@ export function GitDiffModal({
             additions: backendFile.additions,
             deletions: backendFile.deletions,
             isBinary: backendFile.is_binary,
+            tooLarge: backendFile.too_large,
           })
         }
       }
@@ -1682,6 +1684,7 @@ export function GitDiffModal({
                               rootPath={diffRequest?.worktreePath}
                               resourceOwnerId={diffRequest?.worktreeId}
                               isBinary={selectedFile.isBinary}
+                              tooLarge={selectedFile.tooLarge}
                               annotations={getAnnotationsForFile(
                                 selectedFile.fileName
                               )}
@@ -1803,6 +1806,7 @@ export function GitDiffModal({
                                 rootPath={diffRequest?.worktreePath}
                                 resourceOwnerId={diffRequest?.worktreeId}
                                 isBinary={selectedFile.isBinary}
+                                tooLarge={selectedFile.tooLarge}
                                 annotations={getAnnotationsForFile(
                                   selectedFile.fileName
                                 )}

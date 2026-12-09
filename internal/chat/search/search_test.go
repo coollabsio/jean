@@ -1,6 +1,7 @@
 package search
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -194,5 +195,34 @@ func TestSearchWithoutProjectsFile(t *testing.T) {
 	resp, err := SearchSessionMessages(context.Background(), rt, "parser", nil)
 	if err != nil || len(resp.Hits) != 0 {
 		t.Fatalf("resp = %+v err = %v", resp, err)
+	}
+}
+
+// A run log is scanned in chunks: a match that lies across a chunk border,
+// or right after a rune that the border cuts, is still found.
+func TestSearchFindsAMatchAcrossTheRunLogChunkBorder(t *testing.T) {
+	for _, c := range []struct {
+		id, reply, query string
+		before           int // bytes of the reply that lie before the border
+	}{
+		{"ascii", "QUUXBORDER", "quuxborder", 3},
+		{"rune", "ÉCLAIRBORDER", "éclairborder", 1},
+	} {
+		f := newFixture(t)
+		f.session(c.id, 100, "hello", c.reply, "ls", false)
+		path, err := store.RunLogPath(f.rt, c.id, c.id+"-run")
+		must(t, err)
+		log, err := os.ReadFile(path)
+		must(t, err)
+		pad := strings.Repeat("a", searchChunkSize-c.before-bytes.Index(log, []byte(c.reply)))
+		log = bytes.Replace(log, []byte(c.reply), []byte(pad+c.reply), 1)
+		if at := bytes.Index(log, []byte(c.reply)); at+c.before != searchChunkSize {
+			t.Fatalf("%s: reply at %d, not across the border", c.id, at)
+		}
+		must(t, os.WriteFile(path, log, 0o644))
+
+		if resp, raw := f.search(`{"query":"` + c.query + `"}`); len(resp.Hits) != 1 || resp.Hits[0].SessionID != c.id {
+			t.Errorf("%s: resp = %.300s", c.id, raw)
+		}
 	}
 }

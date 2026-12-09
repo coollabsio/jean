@@ -55,7 +55,7 @@ const mockDiff: GitDiff = {
       additions: 1,
       deletions: 0,
       is_binary: false,
-      hunks: [],
+      too_large: false,
     },
   ],
 }

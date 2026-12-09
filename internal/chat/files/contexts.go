@@ -245,9 +245,12 @@ func readContextFileCmd(_ context.Context, rt *core.Runtime, a pathArgs) (string
 	if err := checkInContextsDir(rt, a.Path); err != nil {
 		return "", err
 	}
-	data, err := os.ReadFile(a.Path)
+	data, over, err := readCapped(a.Path, maxPreviewSize)
 	if err != nil {
 		return "", fmt.Errorf("Failed to read context file: %w", err)
+	}
+	if over > 0 {
+		return "", fmt.Errorf("Context file too large (max %d bytes)", maxPreviewSize)
 	}
 	if !utf8.Valid(data) {
 		return "", fmt.Errorf("Failed to read context file: %w", errNotUTF8)

@@ -50,7 +50,7 @@ import {
 import { cn } from '@/lib/utils'
 import { formatRelative } from '@/lib/relative-time'
 import { getFilename } from '@/lib/path-utils'
-import { getFileLineStats } from '@/lib/diff-stats'
+import { findBackendFile, getFileLineStats } from '@/lib/diff-stats'
 import { useTheme } from '@/hooks/use-theme'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { usePreferences } from '@/services/preferences'
@@ -117,6 +117,7 @@ interface FlatFile {
   fileDiff: FileDiffMetadata
   additions: number
   deletions: number
+  tooLarge: boolean
 }
 
 interface CheckpointsTabViewProps {
@@ -254,6 +255,7 @@ export function CheckpointsTabView({
             fileDiff,
             additions,
             deletions,
+            tooLarge: findBackendFile(fileDiff, diff.files)?.too_large ?? false,
           }
         })
       )
@@ -523,6 +525,7 @@ export function CheckpointsTabView({
                     key={selectedFile.key}
                     fileDiff={selectedFile.fileDiff}
                     fileName={selectedFile.fileName}
+                    tooLarge={selectedFile.tooLarge}
                     rootPath={worktreePath}
                     resourceOwnerId={worktreeId}
                     annotations={EMPTY_ANNOTATIONS}
@@ -759,6 +762,7 @@ export function CheckpointsTabView({
                           key={selectedFile.key}
                           fileDiff={selectedFile.fileDiff}
                           fileName={selectedFile.fileName}
+                          tooLarge={selectedFile.tooLarge}
                           rootPath={worktreePath}
                           resourceOwnerId={worktreeId}
                           annotations={EMPTY_ANNOTATIONS}

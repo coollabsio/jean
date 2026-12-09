@@ -353,7 +353,7 @@ func ckptDiffCommits(repoPath, from, to string) (*GitDiff, error) {
 	if to != "" {
 		args = append(args, to)
 	}
-	stdout, stderr, code, err := ckptExec(repoPath, "", args...)
+	b, stderr, code, err := streamGitDiff(repoPath, nil, args...)
 	if err != nil {
 		return nil, fmt.Errorf("Failed to run git diff: %v", err)
 	}
@@ -361,33 +361,18 @@ func ckptDiffCommits(repoPath, from, to string) (*GitDiff, error) {
 	if code != 0 && code != 1 {
 		return nil, fmt.Errorf("Git diff failed: %s", stderr)
 	}
-	rawPatch := platform.Lossy(stdout)
-	files := ParseUnifiedDiff(rawPatch)
-
 	if to == "" {
+		b.flush()
 		for _, path := range ckptListUntracked(repoPath) {
-			if slices.ContainsFunc(files, func(f DiffFile) bool { return f.Path == path }) {
-				continue
+			if !slices.ContainsFunc(b.files, func(f DiffFile) bool { return f.Path == path }) {
+				b.addUntracked(repoPath, path, "added")
 			}
-			file, ok := ckptUntrackedFileDiff(repoPath, path)
-			if !ok {
-				continue
-			}
-			if rawPatch != "" && !strings.HasSuffix(rawPatch, "\n") {
-				rawPatch += "\n"
-			}
-			rawPatch += fmt.Sprintf("diff --git a/%s b/%s\nnew file mode 100644\n--- /dev/null\n+++ b/%s\n", path, path, path)
-			files = append(files, file)
 		}
 	}
-
-	diff := &GitDiff{DiffType: "checkpoint", BaseRef: from, TargetRef: to, Files: files, RawPatch: rawPatch}
+	files, rawPatch := b.finish()
+	diff := newGitDiff("checkpoint", from, to, files, rawPatch)
 	if to == "" {
 		diff.TargetRef = "working directory"
-	}
-	for _, f := range files {
-		diff.TotalAdditions += f.Additions
-		diff.TotalDeletions += f.Deletions
 	}
 	return diff, nil
 }
@@ -398,30 +383,6 @@ func ckptListUntracked(repoPath string) []string {
 		return nil
 	}
 	return nonEmptyTrimmedLines(out)
-}
-
-func ckptUntrackedFileDiff(repoPath, relativePath string) (DiffFile, bool) {
-	content, err := os.ReadFile(filepath.Join(repoPath, relativePath))
-	if err != nil || !utf8.Valid(content) {
-		return DiffFile{}, false
-	}
-	lines := gsLines(string(content))
-	additions := uint32(len(lines))
-	diffLines := make([]DiffLine, len(lines))
-	for i, l := range lines {
-		diffLines[i] = DiffLine{LineType: "addition", Content: l, NewLineNumber: new(uint32(i + 1))}
-	}
-	return DiffFile{
-		Path:      relativePath,
-		Status:    "added",
-		Additions: additions,
-		Hunks: []DiffHunk{{
-			Header:   fmt.Sprintf("@@ -0,0 +1,%d @@", additions),
-			NewStart: 1,
-			NewLines: additions,
-			Lines:    diffLines,
-		}},
-	}, true
 }
 
 // =============================================================================

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 
 	"github.com/coollabsio/jean/internal/chat/backend"
@@ -141,7 +142,7 @@ func generateReleaseNotes(ctx context.Context, rt *core.Runtime, a releaseNotesA
 		log.Printf("git fetch --tags warning: %s", r.stderr)
 	}
 
-	r, err := runGit(path, "log", a.Tag+"..HEAD", "--format=%h %s%n%b---", "--no-merges")
+	r, err := runGit(path, "log", fmt.Sprintf("--max-count=%d", projects.ReleaseNotesMaxCommits), a.Tag+"..HEAD", "--format=%h %s%n%b---", "--no-merges")
 	if err != nil {
 		return nil, fmt.Errorf("Failed to get commits: %v", err)
 	}
@@ -153,6 +154,11 @@ func generateReleaseNotes(ctx context.Context, rt *core.Runtime, a releaseNotesA
 		return nil, fmt.Errorf("No changes found since %s", a.Tag)
 	}
 	commits = truncateReleaseCommits(commits)
+	if n, err := runGit(path, "rev-list", "--count", "--no-merges", a.Tag+"..HEAD"); err == nil && n.ok {
+		if total, _ := strconv.Atoi(strings.TrimSpace(n.stdout)); total > projects.ReleaseNotesMaxCommits {
+			commits += fmt.Sprintf("\n[... only the newest %d of %d commits are listed]", projects.ReleaseNotesMaxCommits, total)
+		}
+	}
 
 	notesCtx, err := projects.BuildReleaseNotesPromptContext(path, a.Tag, ghPullRequestSource{rt, path})
 	if err != nil {
