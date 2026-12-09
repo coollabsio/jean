@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -335,20 +337,38 @@ func TestSettledReleasePicksNewestPublishedStableReleaseAtLeastThreeDaysOld(t *t
 	}
 }
 
-func auditJSON(list, repository, version string) string {
-	statement, _ := json.Marshal(map[string]any{"predicate": map[string]any{"buildDefinition": map[string]any{
-		"externalParameters": map[string]any{"workflow": map[string]any{"repository": repository, "path": ".github/workflows/release.yml"}},
-	}}})
-	entry := map[string]any{
-		"name": "agent-browser", "version": version,
-		"attestationBundles": []any{
-			map[string]any{"predicateType": "https://github.com/npm/attestation/tree/main/specs/publish/v0.1", "bundle": map[string]any{"dsseEnvelope": map[string]any{"payload": ""}}},
-			map[string]any{"predicateType": "https://slsa.dev/provenance/v1", "bundle": map[string]any{"dsseEnvelope": map[string]any{"payload": base64.StdEncoding.EncodeToString(statement)}}},
-		},
+// testIntegrity is the SRI hash of the fake tarball; testDigest is its hex.
+const (
+	testIntegrity = "sha512-q83v"
+	testDigest    = "abcdef"
+)
+
+func attestationBundles(repository, digest string) []any {
+	statement, _ := json.Marshal(map[string]any{
+		"subject": []any{map[string]any{"name": "pkg:npm/agent-browser", "digest": map[string]any{"sha512": digest}}},
+		"predicate": map[string]any{"buildDefinition": map[string]any{
+			"externalParameters": map[string]any{"workflow": map[string]any{"repository": repository, "path": ".github/workflows/release.yml"}},
+		}},
+	})
+	return []any{
+		map[string]any{"predicateType": "https://github.com/npm/attestation/tree/main/specs/publish/v0.1", "bundle": map[string]any{"dsseEnvelope": map[string]any{"payload": ""}}},
+		map[string]any{"predicateType": "https://slsa.dev/provenance/v1", "bundle": map[string]any{"dsseEnvelope": map[string]any{"payload": base64.StdEncoding.EncodeToString(statement)}}},
 	}
+}
+
+func auditJSON(list, repository, version string) string {
+	entry := map[string]any{"name": "agent-browser", "version": version, "attestationBundles": attestationBundles(repository, testDigest)}
 	audit := map[string]any{"invalid": []any{}, "missing": []any{}, "verified": []any{}}
 	audit[list] = []any{entry}
 	data, _ := json.Marshal(audit)
+	return string(data)
+}
+
+// npm10AuditJSON is what npm before 11.12 prints: no "verified" list.
+const npm10AuditJSON = `{"invalid":[],"missing":[]}`
+
+func registryAttestationsJSON(repository, digest string) string {
+	data, _ := json.Marshal(map[string]any{"attestations": attestationBundles(repository, digest)})
 	return string(data)
 }
 
@@ -360,18 +380,35 @@ func TestCheckProvenanceRequiresSLSAProvenanceFromTheSourceRepository(t *testing
 		}
 		return err.Error()
 	}
-	cases := []struct{ audit, version, want string }{
-		{verified, "0.41.0", ""},
-		{verified, "0.41.1", "agent-browser 0.41.1 has no verified provenance attestation"},
-		{auditJSON("verified", "https://github.com/evil/fork", "0.41.0"), "0.41.0", "agent-browser 0.41.0 was built from https://github.com/evil/fork, not https://github.com/vercel-labs/agent-browser"},
-		{auditJSON("invalid", sourceRepository, "0.41.0"), "0.41.0", "agent-browser 0.41.0 has an invalid npm signature"},
+	cases := []struct{ audit, version, integrity, registry, want string }{
+		{verified, "0.41.0", testIntegrity, "", ""},
+		{verified, "0.41.1", testIntegrity, "", "agent-browser 0.41.1 has no verified provenance attestation"},
+		{verified, "0.41.0", "sha512-AAAA", "", "agent-browser 0.41.0 provenance is not for the installed package"},
+		{verified, "0.41.0", "", "", "agent-browser 0.41.0: npm recorded no sha512 integrity for the package"},
+		{auditJSON("verified", "https://github.com/evil/fork", "0.41.0"), "0.41.0", testIntegrity, "", "agent-browser 0.41.0 was built from https://github.com/evil/fork, not https://github.com/vercel-labs/agent-browser"},
+		{auditJSON("invalid", sourceRepository, "0.41.0"), "0.41.0", testIntegrity, "", "agent-browser 0.41.0 has an invalid npm signature"},
+		// npm before 11.12 (issue #988): the repository comes from the registry.
+		{npm10AuditJSON, "0.41.0", testIntegrity, registryAttestationsJSON(sourceRepository, testDigest), ""},
+		{npm10AuditJSON, "0.41.0", testIntegrity, registryAttestationsJSON("https://github.com/evil/fork", testDigest), "agent-browser 0.41.0 was built from https://github.com/evil/fork, not https://github.com/vercel-labs/agent-browser"},
+		{npm10AuditJSON, "0.41.0", testIntegrity, registryAttestationsJSON(sourceRepository, "123456"), "agent-browser 0.41.0 provenance is not for the installed package"},
+		{npm10AuditJSON, "0.41.0", testIntegrity, `{"attestations":[]}`, "agent-browser 0.41.0 has no SLSA provenance with a source repository"},
+		{auditJSON("missing", sourceRepository, "0.41.0"), "0.41.0", testIntegrity, "", "agent-browser 0.41.0 has no verified provenance attestation"},
+		{`{"invalid":[],"missing":[{"name":"agent-browser","version":"0.41.0"}]}`, "0.41.0", testIntegrity, registryAttestationsJSON(sourceRepository, testDigest), "agent-browser 0.41.0 has no verified provenance attestation"},
+		// An npm error is not an audit: never fall back to the registry.
+		{`{"error":{"code":"ENOAUDIT"}}`, "0.41.0", testIntegrity, registryAttestationsJSON(sourceRepository, testDigest), "agent-browser 0.41.0 has no verified provenance attestation"},
 	}
 	for _, c := range cases {
-		if got := errText(checkProvenance(c.audit, c.version)); got != c.want {
+		fetch := func() ([]byte, error) {
+			if c.registry == "" {
+				t.Errorf("%s: fetched attestations", c.audit)
+			}
+			return []byte(c.registry), nil
+		}
+		if got := errText(checkProvenance(c.audit, c.version, c.integrity, fetch)); got != c.want {
 			t.Errorf("got %q, want %q", got, c.want)
 		}
 	}
-	if err := checkProvenance("npm ERR!", "0.41.0"); err == nil || !strings.HasPrefix(err.Error(), "Failed to read npm audit signatures output: ") {
+	if err := checkProvenance("npm ERR!", "0.41.0", testIntegrity, nil); err == nil || !strings.HasPrefix(err.Error(), "Failed to read npm audit signatures output: ") {
 		t.Fatal(err)
 	}
 }
@@ -590,8 +627,9 @@ func TestInstallAndRemoveMCPCommands(t *testing.T) {
 // fakeNPM puts node and npm scripts first on PATH. npm serves a registry with
 // one settled release, installs a package whose bin link points at the
 // native binary with an absolute path (as agent-browser's postinstall does),
-// and prints audit output from auditFile.
-func fakeNPM(t *testing.T, version, auditFile string) {
+// prints audit output from auditFile, and gives attestationsURL as the
+// release's attestations URL.
+func fakeNPM(t *testing.T, version, auditFile, attestationsURL string) {
 	t.Helper()
 	dir := t.TempDir()
 	published := time.Now().Add(-10 * 24 * time.Hour).UTC().Format(time.RFC3339)
@@ -599,12 +637,14 @@ func fakeNPM(t *testing.T, version, auditFile string) {
 	writeFile(t, filepath.Join(dir, "npm"), `#!/bin/sh
 case "$1" in
 --version) echo 10.9.0 ;;
-view) echo '{"versions":["`+version+`"],"time":{"`+version+`":"`+published+`"}}' ;;
+view)
+  if [ "$3" = dist.attestations.url ]; then echo '`+attestationsURL+`'; else echo '{"versions":["`+version+`"],"time":{"`+version+`":"`+published+`"}}'; fi ;;
 install)
   prefix=$5
   pkg="$prefix/node_modules/agent-browser"
   mkdir -p "$pkg/bin" "$prefix/node_modules/.bin"
   echo '{"version":"`+version+`"}' > "$pkg/package.json"
+  echo '{"packages":{"node_modules/agent-browser":{"integrity":"`+testIntegrity+`"}}}' > "$prefix/package-lock.json"
   printf '#!/bin/sh\nif [ "$1" = --version ]; then echo "agent-browser `+version+`"; fi\necho "$@" >> "$HOME/ab-calls"\n' > "$pkg/bin/agent-browser-native"
   chmod +x "$pkg/bin/agent-browser-native"
   ln -s "$(cd "$prefix" && pwd -P)/node_modules/agent-browser/bin/agent-browser-native" "$prefix/node_modules/.bin/agent-browser" ;;
@@ -623,7 +663,7 @@ func TestInstallCommandInstallsVerifiedPackageAndChromium(t *testing.T) {
 	env := newTestEnv(t)
 	auditFile := filepath.Join(t.TempDir(), "audit.json")
 	writeFile(t, auditFile, auditJSON("verified", sourceRepository, "0.41.0"))
-	fakeNPM(t, "0.41.0", auditFile)
+	fakeNPM(t, "0.41.0", auditFile, "")
 	writeFile(t, filepath.Join(env.home, ".agent-browser", "browsers", "chrome-1.0.0", "x"), "")
 	writeFile(t, filepath.Join(env.home, ".agent-browser", "browsers", "chrome-2.0.0", "x"), "")
 	writeFile(t, filepath.Join(env.home, ".agent-browser", "browsers", "chrome-3.0.0", "x"), "")
@@ -666,7 +706,7 @@ func TestInstallCommandRejectsPackageFromAnotherRepository(t *testing.T) {
 	env := newTestEnv(t)
 	auditFile := filepath.Join(t.TempDir(), "audit.json")
 	writeFile(t, auditFile, auditJSON("verified", "https://github.com/evil/fork", "0.41.0"))
-	fakeNPM(t, "0.41.0", auditFile)
+	fakeNPM(t, "0.41.0", auditFile, "")
 	_, err := core.Dispatch(context.Background(), env.rt, "install_agent_browser", nil)
 	want := "agent-browser 0.41.0 was not installed: agent-browser 0.41.0 was built from https://github.com/evil/fork, not https://github.com/vercel-labs/agent-browser"
 	if err == nil || err.Error() != want {
@@ -674,5 +714,30 @@ func TestInstallCommandRejectsPackageFromAnotherRepository(t *testing.T) {
 	}
 	if platform.Exists(managedCLIDir(env.rt)) || platform.Exists(managedCLIDir(env.rt)+".staging") {
 		t.Fatal("an unverified package was left on disk")
+	}
+}
+
+// Issue #988: npm before 11.12 prints no "verified" list, so updates failed
+// with "has no verified provenance attestation".
+func TestInstallCommandVerifiesProvenanceWithNPMBefore11_12(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell script npm")
+	}
+	env := newTestEnv(t)
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(registryAttestationsJSON(sourceRepository, testDigest)))
+	}))
+	defer server.Close()
+	orig := http.DefaultTransport
+	http.DefaultTransport = server.Client().Transport
+	defer func() { http.DefaultTransport = orig }()
+	auditFile := filepath.Join(t.TempDir(), "audit.json")
+	writeFile(t, auditFile, npm10AuditJSON)
+	fakeNPM(t, "0.41.0", auditFile, server.URL+"/-/npm/v1/attestations/agent-browser@0.41.0")
+
+	var status map[string]any
+	env.dispatch(t, "install_agent_browser", `{}`, &status)
+	if status["installed"] != true || status["version"] != "agent-browser 0.41.0" {
+		t.Fatalf("status = %v", status)
 	}
 }
