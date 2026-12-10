@@ -406,7 +406,7 @@ export function CommandPalette() {
       onOpenChange={handleOpenChange}
       title="Command Palette"
       description="Type a command or search..."
-      className="max-sm:top-4 max-sm:bottom-auto sm:max-w-2xl"
+      className="max-sm:top-[max(1rem,env(safe-area-inset-top))] max-sm:bottom-auto sm:max-w-2xl"
       disablePointerSelection
     >
       <CommandInput

@@ -182,7 +182,7 @@ export function MermaidBlock({ source }: { source: string }) {
       )}
       <Dialog open={expanded} onOpenChange={setExpanded}>
         <DialogContent
-          className="max-h-[90dvh] overflow-auto sm:max-w-[90vw]"
+          className="overflow-auto sm:max-h-[90dvh] sm:max-w-[90vw]"
           aria-describedby={undefined}
         >
           <DialogTitle>Mermaid diagram</DialogTitle>

@@ -57,7 +57,7 @@ export function FeatureTourDialog() {
       onOpenChange={open => !open && handleClose()}
     >
       <DialogContent
-        className="max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] gap-3 overflow-y-auto p-4 sm:max-w-md sm:gap-4 sm:p-5"
+        className="w-[calc(100%-1.5rem)] gap-3 overflow-y-auto p-4 sm:max-w-md sm:gap-4 sm:p-5"
         showCloseButton
       >
         <div className="flex justify-center gap-1.5" aria-label="Tour progress">

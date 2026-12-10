@@ -15,7 +15,7 @@ export function McpServersModal() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent
-        className="max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] overflow-y-auto sm:max-w-2xl"
+        className="w-[calc(100%-1.5rem)] overflow-y-auto sm:max-w-2xl"
         showCloseButton
       >
         <DialogHeader>

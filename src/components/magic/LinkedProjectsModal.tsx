@@ -163,7 +163,7 @@ export function LinkedProjectsModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[calc(100dvh-2rem)] overflow-hidden sm:max-w-md font-sans"
+        className="overflow-hidden sm:max-w-md font-sans"
         onOpenAutoFocus={e => {
           e.preventDefault()
           searchRef.current?.focus()

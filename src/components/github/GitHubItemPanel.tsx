@@ -725,7 +725,7 @@ export function GitHubItemPanel({
       <SheetContent
         side="right"
         showCloseButton={false}
-        className="w-full gap-0 p-0 sm:max-w-2xl"
+        className="w-full gap-0 p-0 pt-[var(--safe-area-top)] pb-[var(--safe-area-bottom)] sm:max-w-2xl"
       >
         <GitHubItemView {...item} inSheet onClose={() => onOpenChange(false)} />
       </SheetContent>
