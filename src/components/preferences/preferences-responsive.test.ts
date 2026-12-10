@@ -15,7 +15,10 @@ describe('Preferences responsive layout', () => {
   it('does not use fixed 24rem settings labels or controls that overflow native narrow windows', () => {
     for (const file of RESPONSIVE_FILES) {
       const source = readFileSync(file, 'utf8')
-      expect(source, file).not.toMatch(/\bsm:(?:min-)?w-96\b|\bw-96\b/)
+      // A popover may be w-96 when it is capped at the viewport width (model pickers, #1001).
+      expect(source, file).not.toMatch(
+        /\bsm:(?:min-)?w-96\b|\bw-96\b(?! max-w-\[calc\(100vw-)/
+      )
     }
   })
 

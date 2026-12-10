@@ -255,4 +255,20 @@ describe('remote connections', () => {
     expect(stored[0]?.transport).toBe('ssh')
     expect(JSON.stringify(stored)).not.toContain('secret-token')
   })
+
+  it('keeps the local dashboard off in the phone app, which has no local machine', async () => {
+    const ua = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (iPhone) JeanMobile/0.1.0')
+    try {
+      localStorage.setItem('jean-local-dashboard-enabled', 'true')
+      vi.resetModules()
+      const phone = await import('./remote-connections')
+      expect(phone.getLocalDashboardEnabled()).toBe(false)
+      phone.setLocalDashboardEnabled(true)
+      expect(phone.getLocalDashboardEnabled()).toBe(false)
+    } finally {
+      ua.mockRestore()
+    }
+  })
 })

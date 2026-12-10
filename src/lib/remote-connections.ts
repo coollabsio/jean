@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
 import { forgetServerResourcePaths } from './server-command-routing'
 import { generateId } from './uuid'
+import { hasLocalMachine } from './mobile-shell'
 
 export const LOCAL_CONNECTION_ID = LOCAL_SERVER_ID
 
@@ -137,7 +138,9 @@ let activeConnectionSnapshot =
   )
     ? savedActiveConnection
     : LOCAL_CONNECTION_ID
+// Without a local machine (the phone app), its dashboard is always off.
 let localDashboardEnabledSnapshot =
+  hasLocalMachine() &&
   storage()?.getItem(LOCAL_DASHBOARD_ENABLED_KEY) !== 'false'
 
 function storage(): Storage | null {
@@ -483,6 +486,7 @@ export function getLocalDashboardEnabled(): boolean {
 }
 
 export function setLocalDashboardEnabled(enabled: boolean): void {
+  if (!hasLocalMachine()) return
   storage()?.setItem(LOCAL_DASHBOARD_ENABLED_KEY, String(enabled))
   if (localDashboardEnabledSnapshot === enabled) return
   localDashboardEnabledSnapshot = enabled

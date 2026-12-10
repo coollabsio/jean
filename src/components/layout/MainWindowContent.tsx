@@ -21,6 +21,9 @@ import { scheduleIdleWork } from '@/lib/idle'
 import { lazyWithPreload, preloadWhenIdle } from '@/lib/lazy-preload'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { isNativeApp } from '@/lib/environment'
+import { hasLocalMachine } from '@/lib/mobile-shell'
+import { useRemoteConnections } from '@/lib/remote-connections'
+import { RemoteConnectionsDialog } from '@/components/remote/RemoteConnectionsDialog'
 import { JeanLoadingScreen } from '@/components/shared/JeanLoadingScreen'
 import { ServerOfflineView, useUnreachableServer } from './ServerOfflineView'
 
@@ -83,6 +86,8 @@ export const MainWindowContent = memo(function MainWindowContent({
     activeWorktreePath ? activeWorktreeId : selectedProjectId
   )
   const [backendCheckReady, setBackendCheckReady] = useState(false)
+  const connections = useRemoteConnections()
+  const [machinesOpen, setMachinesOpen] = useState(false)
   useEffect(() => scheduleIdleWork(() => setBackendCheckReady(true), 1500), [])
   // Switching between canvas and chat must not wait for the other view's chunk.
   useEffect(
@@ -99,8 +104,13 @@ export const MainWindowContent = memo(function MainWindowContent({
       enabled: shouldCheckBackends,
     })
   const awaitingBackendCheck = showWelcome && !backendCheckReady
+  // The phone app has no local machine whose agent CLIs it could set up.
   const setupIncomplete =
-    shouldCheckBackends && !backendsLoading && installedBackends.length === 0
+    hasLocalMachine() &&
+    shouldCheckBackends &&
+    !backendsLoading &&
+    installedBackends.length === 0
+  const needsMachine = !hasLocalMachine() && connections.length === 0
   const showAddButton =
     showWelcome &&
     projects.length === 0 &&
@@ -175,6 +185,25 @@ export const MainWindowContent = memo(function MainWindowContent({
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
           <span>Calling Jean…</span>
+        </div>
+      ) : needsMachine ? (
+        <div className="flex flex-col items-center gap-3 px-6 text-center">
+          <p className="text-sm text-muted-foreground">
+            Add the Jean server on your computer to start. Find its address and
+            token in Jean › Settings › Web Access.
+          </p>
+          <Button
+            variant="outline"
+            size="lg"
+            onClick={() => setMachinesOpen(true)}
+          >
+            Add a machine
+          </Button>
+          <RemoteConnectionsDialog
+            open={machinesOpen}
+            onOpenChange={setMachinesOpen}
+            showTrigger={false}
+          />
         </div>
       ) : setupIncomplete ? (
         <div className="flex flex-col items-center gap-3">

@@ -17,6 +17,7 @@ import { registerServerResourcePath } from '@/lib/server-command-routing'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import { useLocalDashboardEnabled } from '@/lib/remote-connections'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 import { listen, type UnlistenFn } from '@/lib/transport'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
@@ -272,6 +273,8 @@ export function useProjects() {
         logger.debug('No backend connection, returning empty projects')
         return []
       }
+      // The phone app has no local machine: all its projects are remote.
+      if (!hasLocalMachine()) return []
 
       try {
         logger.debug('Loading projects from backend')

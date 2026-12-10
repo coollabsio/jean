@@ -5,6 +5,7 @@ import {
   LOCAL_CONNECTION_ID,
 } from './remote-connections'
 import { hasNativeBridge } from './native-bridge'
+import { isJeanMobileShell } from './mobile-shell'
 
 /**
  * Environment detection utilities.
@@ -23,6 +24,14 @@ import { hasNativeBridge } from './native-bridge'
 
 /** Running inside the native MyGo desktop app with a usable bridge. */
 export const isNativeApp = (): boolean => hasNativeBridge()
+
+/**
+ * The desktop app's window: title bar and window buttons, menus, zoom, quit
+ * guard, desktop CSS. The phone app (mobile/) runs the native frontend too,
+ * but fills a phone's screen and has none of these.
+ */
+export const isDesktopWindow = (): boolean =>
+  isNativeApp() && !isJeanMobileShell()
 
 /** Whether backend operations target this desktop app's local Jean core. */
 export const isLocalBackend = (): boolean =>

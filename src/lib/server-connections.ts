@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { isNativeApp } from './environment'
+import { hasLocalMachine } from './mobile-shell'
 import type { RemoteConnection } from './remote-connections'
 import { WsTransport } from './transport'
 import { decorateServerEvent } from './server-command-routing'
@@ -281,15 +282,17 @@ export class ServerConnectionManager {
 
   private rebuildSnapshot(): void {
     const next = new Map<ServerId, ServerConnectionSnapshot>()
-    next.set(LOCAL_SERVER_ID, {
-      serverId: LOCAL_SERVER_ID,
-      name: 'Local',
-      status: 'local',
-      lastConnectedAt: null,
-      error: null,
-      appVersion: null,
-      capabilities: {},
-    })
+    if (hasLocalMachine()) {
+      next.set(LOCAL_SERVER_ID, {
+        serverId: LOCAL_SERVER_ID,
+        name: 'Local',
+        status: 'local',
+        lastConnectedAt: null,
+        error: null,
+        appVersion: null,
+        capabilities: {},
+      })
+    }
     for (const [serverId, managed] of this.remotes) {
       const error = managed.adapter.authError
       next.set(serverId, {

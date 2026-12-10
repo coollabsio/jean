@@ -6,6 +6,7 @@
  */
 
 import { nativeInvoke, nativeListen, type UnlistenFn } from './native-bridge'
+import { isJeanMobileShell } from './mobile-shell'
 
 interface MyGoWindowRuntime {
   window: {
@@ -43,6 +44,8 @@ export async function destroyWindow(): Promise<void> {
 
 /** Page zoom of the webview, 1 = 100%. */
 export async function setWindowZoom(factor: number): Promise<void> {
+  // Phones zoom with the system's text size.
+  if (isJeanMobileShell()) return
   await nativeInvoke('window_set_zoom', { factor })
 }
 
@@ -111,6 +114,8 @@ export function onWindowActivated(handler: () => void): () => void {
 export async function onWindowCloseRequested(
   handler: () => void
 ): Promise<UnlistenFn> {
+  // Phone apps are never closed from inside: the system ends them.
+  if (isJeanMobileShell()) return () => undefined
   const unlisten = await nativeListen('window:close-requested', () => handler())
   try {
     await nativeInvoke('window_set_close_guard', { enabled: true })

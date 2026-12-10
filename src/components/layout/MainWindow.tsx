@@ -234,7 +234,7 @@ import {
   useCreateWorktreeKeybinding,
   useWorktreeEvents,
 } from '@/services/projects'
-import { isNativeApp } from '@/lib/environment'
+import { isDesktopWindow, isNativeApp } from '@/lib/environment'
 import { isWindows } from '@/lib/platform'
 
 // Left sidebar resize constraints (pixels)
@@ -578,13 +578,14 @@ export function MainWindow() {
   // On other platforms, use rounded-xl only in native app mode
   const roundedClass = isWindows
     ? !isMaximized && 'rounded-sm'
-    : isNativeApp() && 'rounded-xl'
+    : isDesktopWindow() && 'rounded-xl'
 
   return (
     <div
       ref={isTouch ? swipeDown.containerRef : undefined}
       className={cn(
-        'flex h-dvh w-full flex-col overflow-hidden bg-background',
+        // The iPhone app and home-screen web apps draw under the status bar.
+        'flex h-dvh w-full flex-col overflow-hidden bg-background pt-[var(--safe-area-top)]',
         roundedClass
       )}
     >
@@ -621,7 +622,7 @@ export function MainWindow() {
               ? leftSidebarSize + 1 // sidebar + 1px resize handle
               : 0
         }
-        className="absolute top-0 left-0 right-0"
+        className="absolute top-[var(--safe-area-top)] left-0 right-0"
       />
 
       {/* Dev Mode Banner */}
