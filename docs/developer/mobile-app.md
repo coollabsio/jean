@@ -33,12 +33,12 @@ The link only fills the form. The user taps "Save & Connect". A code from someon
 ## Commands
 
 ```sh
-bun run mobile:ios:dev    # needs a Mac with Xcode and a booted simulator
+bun run mobile:ios:dev    # needs a Mac with Xcode and a booted iOS 26+ simulator (older runtimes lack libswiftWebKit)
 bun run mobile:ios:build  # a signed .ipa; set ios.team in mobile/mygo.json
 go test ./mobile/         # pairing link handoff
 ```
 
-Both build the frontend first (`buildCommand`). The bundled frontend has the app's version: a server with a different version shows the "Jean version mismatch" toast, as on the desktop.
+Both build the frontend first (`dev` runs `bun run build`: `mobile/mygo.json` has no `devUrl`, so `mygo dev` embeds `dist/` as it is; restart it after frontend changes. `build` runs `buildCommand`). The bundled frontend has the app's version: a server with a different version shows the "Jean version mismatch" toast, as on the desktop.
 
 ### TestFlight
 

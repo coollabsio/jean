@@ -48,3 +48,4 @@ docs/superpowers/
 # Phone app (mobile/): MyGo build output and its unused generated bindings
 /mobile/build/
 /mobile/mygo.ts
+/mobile/.mygo/
