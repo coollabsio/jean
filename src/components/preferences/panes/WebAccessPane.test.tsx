@@ -3,16 +3,24 @@ import { fireEvent, render, screen, waitFor } from '@/test/test-utils'
 import { WebAccessPane } from './WebAccessPane'
 import { copyToClipboard } from '@/lib/clipboard'
 import { defaultPreferences } from '@/types/preferences'
+import { SettingsTargetProvider } from '@/lib/settings-target'
 
 const invokeMock = vi.fn()
+const serverIdMock = vi.fn()
 const isNativeAppMock = vi.fn(() => false)
 
 vi.mock('@/lib/transport', () => ({
   invoke: (...args: unknown[]) => invokeMock(...args),
+  invokeForOptionalServer: (serverId: unknown, ...args: unknown[]) => {
+    serverIdMock(serverId, args[0])
+    return invokeMock(...args)
+  },
+  invokeForServer: () => Promise.resolve({ preferences: defaultPreferences }),
 }))
 
 vi.mock('@/lib/environment', () => ({
   isNativeApp: () => isNativeAppMock(),
+  isDesktopWindow: () => isNativeAppMock(),
   hasBackend: () => true,
 }))
 
@@ -81,6 +89,29 @@ describe('WebAccessPane', () => {
       expect(control).toBeEnabled()
     }
     expect(screen.getByDisplayValue('127.0.0.1')).toBeEnabled()
+  })
+
+  it('shows a remote machine read-only and reads its status', async () => {
+    isNativeAppMock.mockReturnValue(true)
+    render(
+      <SettingsTargetProvider serverId="remote-1">
+        <WebAccessPane />
+      </SettingsTargetProvider>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('Running')).toBeInTheDocument()
+    })
+    expect(
+      screen.getByText(/read-only for a remote machine/i)
+    ).toBeInTheDocument()
+    for (const control of screen.getAllByRole('switch')) {
+      expect(control).toBeDisabled()
+    }
+    expect(serverIdMock).toHaveBeenCalledWith(
+      'remote-1',
+      'get_http_server_status'
+    )
   })
 
   it('URL-encodes legacy padded tokens in copied URLs', async () => {

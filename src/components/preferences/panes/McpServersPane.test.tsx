@@ -117,6 +117,9 @@ describe('McpServersPane Jean MCP install', () => {
     vi.clearAllMocks()
     mocks.jeanMcpEnabled = true
     mocks.mcpServers = []
+    vi.mocked(invokeForOptionalServer).mockImplementation(
+      (_serverId, command, args) => invoke(command, args)
+    )
     vi.mocked(invoke).mockImplementation(async (command: string) => {
       if (command === 'get_jean_mcp_config_snippet') return snippet
       if (command === 'install_jean_mcp_config') {

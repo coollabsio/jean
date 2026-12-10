@@ -12,7 +12,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
-import { invoke, listen } from '@/lib/transport'
+import { invokeForOptionalServer, listen } from '@/lib/transport'
+import { useOptionalSettingsTargetServerId } from '@/lib/settings-target'
 import { useInstalledBackends } from '@/hooks/useInstalledBackends'
 import { invalidateAllMcpServers } from '@/services/mcp'
 import { usePatchPreferences, usePreferences } from '@/services/preferences'
@@ -107,6 +108,7 @@ export const JeanMcpRow: React.FC<JeanMcpRowProps> = ({ mcpServers }) => {
   const patchPreferences = usePatchPreferences()
   const { installedBackends } = useInstalledBackends()
   const queryClient = useQueryClient()
+  const serverId = useOptionalSettingsTargetServerId()
   const [installState, setInstallState] = useState<InstallState>('idle')
   const [installMessage, setInstallMessage] = useState('')
   const {
@@ -115,8 +117,12 @@ export const JeanMcpRow: React.FC<JeanMcpRowProps> = ({ mcpServers }) => {
     isLoading: isSnippetLoading,
     isFetching: isSnippetFetching,
   } = useQuery<JeanMcpSnippet>({
-    queryKey: ['jeanMcpSnippet'],
-    queryFn: () => invoke<JeanMcpSnippet>('get_jean_mcp_config_snippet'),
+    queryKey: ['jeanMcpSnippet', serverId ?? 'local'],
+    queryFn: () =>
+      invokeForOptionalServer<JeanMcpSnippet>(
+        serverId,
+        'get_jean_mcp_config_snippet'
+      ),
   })
 
   const serverRunning = snippet?.serverRunning ?? false
@@ -175,7 +181,8 @@ export const JeanMcpRow: React.FC<JeanMcpRowProps> = ({ mcpServers }) => {
 
     setTemporaryInstallState('installing')
     try {
-      const results = await invoke<JeanMcpInstallResult[]>(
+      const results = await invokeForOptionalServer<JeanMcpInstallResult[]>(
+        serverId,
         'install_jean_mcp_config',
         {
           backends: installableBackends,
@@ -199,6 +206,7 @@ export const JeanMcpRow: React.FC<JeanMcpRowProps> = ({ mcpServers }) => {
   }, [
     installableBackends,
     refreshSnippet,
+    serverId,
     serverRunning,
     setTemporaryInstallState,
   ])

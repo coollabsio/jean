@@ -5,7 +5,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { invoke } from '@/lib/transport'
 import { AgentBrowserRow } from './AgentBrowserRow'
 
-vi.mock('@/lib/transport', () => ({ invoke: vi.fn() }))
+vi.mock('@/lib/transport', () => {
+  const invoke = vi.fn()
+  return {
+    invoke,
+    invokeForOptionalServer: (
+      _serverId: string | undefined,
+      command: string,
+      args?: Record<string, unknown>
+    ) => (args === undefined ? invoke(command) : invoke(command, args)),
+  }
+})
 vi.mock('@/lib/clipboard', () => ({ copyToClipboard: vi.fn() }))
 vi.mock('sonner', () => ({
   toast: {

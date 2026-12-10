@@ -34,6 +34,7 @@ import {
   type TerminalBackgroundMode,
 } from '@/types/preferences'
 import { getModifierSymbol, isClientMacOS } from '@/lib/platform'
+import { isDesktopWindow } from '@/lib/environment'
 import { invoke } from '@/lib/transport'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
@@ -583,7 +584,7 @@ export const AppearancePane: React.FC = () => {
           </Select>
         </InlineField>
 
-        {isClientMacOS && (
+        {isClientMacOS && isDesktopWindow() && (
           <InlineField
             label="Window transparency"
             description="Translucent window with desktop blur"

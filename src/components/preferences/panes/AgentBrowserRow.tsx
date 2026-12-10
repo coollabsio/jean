@@ -4,7 +4,8 @@ import { Download, Loader2, RefreshCw, Square } from '@/components/icons/reicon'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { invoke } from '@/lib/transport'
+import { invokeForOptionalServer } from '@/lib/transport'
+import { useOptionalSettingsTargetServerId } from '@/lib/settings-target'
 import { useInstalledBackends } from '@/hooks/useInstalledBackends'
 import { invalidateAllMcpServers } from '@/services/mcp'
 import { usePatchPreferences, usePreferences } from '@/services/preferences'
@@ -60,6 +61,7 @@ export const AgentBrowserRow: React.FC = () => {
   const { data: preferences } = usePreferences()
   const patchPreferences = usePatchPreferences()
   const enabled = preferences?.agent_browser_enabled ?? false
+  const serverId = useOptionalSettingsTargetServerId()
   const { installedBackends } = useInstalledBackends()
   const [binaryInstallState, setBinaryInstallState] =
     useState<BinaryInstallState>('idle')
@@ -71,8 +73,12 @@ export const AgentBrowserRow: React.FC = () => {
     isFetching,
     refetch,
   } = useQuery({
-    queryKey: ['agentBrowserStatus'],
-    queryFn: () => invoke<AgentBrowserStatus>('get_agent_browser_status'),
+    queryKey: ['agentBrowserStatus', serverId ?? 'local'],
+    queryFn: () =>
+      invokeForOptionalServer<AgentBrowserStatus>(
+        serverId,
+        'get_agent_browser_status'
+      ),
     staleTime: 15_000,
     enabled,
   })
@@ -88,12 +94,19 @@ export const AgentBrowserRow: React.FC = () => {
     )
     const toastId = toast.loading('Installing agent-browser and Chromium…')
     try {
-      const next = await invoke<AgentBrowserStatus>('install_agent_browser')
-      queryClient.setQueryData(['agentBrowserStatus'], next)
-      const results = await invoke<AgentBrowserInstallResult[]>(
-        'install_agent_browser_mcp',
-        { backends: installableBackends }
+      const next = await invokeForOptionalServer<AgentBrowserStatus>(
+        serverId,
+        'install_agent_browser'
       )
+      queryClient.setQueryData(
+        ['agentBrowserStatus', serverId ?? 'local'],
+        next
+      )
+      const results = await invokeForOptionalServer<
+        AgentBrowserInstallResult[]
+      >(serverId, 'install_agent_browser_mcp', {
+        backends: installableBackends,
+      })
       const failures = results.filter(result => result.status === 'error')
       if (failures.length > 0) {
         throw new Error(
@@ -114,7 +127,7 @@ export const AgentBrowserRow: React.FC = () => {
       setBinaryInstallMessage(`Setup failed: ${e}`)
       toast.error(`Agent browser setup failed: ${e}`, { id: toastId })
     }
-  }, [installableBackends, queryClient, refetch])
+  }, [installableBackends, queryClient, refetch, serverId])
 
   const handleToggle = useCallback(
     async (checked: boolean) => {
@@ -127,9 +140,9 @@ export const AgentBrowserRow: React.FC = () => {
       setBinaryInstallState('idle')
       setBinaryInstallMessage('')
       try {
-        const results = await invoke<AgentBrowserInstallResult[]>(
-          'remove_agent_browser_mcp'
-        )
+        const results = await invokeForOptionalServer<
+          AgentBrowserInstallResult[]
+        >(serverId, 'remove_agent_browser_mcp')
         const failures = results.filter(result => result.status === 'error')
         if (failures.length > 0) {
           throw new Error(failures.map(f => f.message).join('; '))
@@ -140,7 +153,7 @@ export const AgentBrowserRow: React.FC = () => {
         toast.error(`Failed to remove agent browser MCP: ${e}`)
       }
     },
-    [handleInstallBinary, patchPreferences]
+    [handleInstallBinary, patchPreferences, serverId]
   )
 
   const installing = binaryInstallState === 'installing'

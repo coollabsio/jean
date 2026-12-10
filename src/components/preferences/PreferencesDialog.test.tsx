@@ -231,7 +231,10 @@ describe('PreferencesDialog', () => {
 
     render(<PreferencesDialog />)
 
-    const selector = screen.getByRole('combobox', { name: 'Settings server' })
+    const [selector] = screen.getAllByRole('combobox', {
+      name: 'Settings server',
+    })
+    if (!selector) throw new Error('no settings server selector')
     expect(selector).toHaveTextContent('Local')
     await user.click(selector)
     await user.click(screen.getByRole('option', { name: 'Dev Server' }))

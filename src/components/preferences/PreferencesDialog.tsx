@@ -77,9 +77,55 @@ import { isNativeApp } from '@/lib/environment'
 import { useRemoteConnections } from '@/lib/remote-connections'
 import { useServerConnectionSnapshots } from '@/lib/server-connections'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
-import { SettingsTargetProvider } from '@/lib/settings-target'
+import {
+  SettingsTargetProvider,
+  resolveSettingsTarget,
+} from '@/lib/settings-target'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 
 const SETTINGS_TARGET_KEY = 'jean-settings-target-server'
+
+/** Picks the machine whose settings the dialog edits. */
+function SettingsServerSelect({
+  value,
+  onValueChange,
+  hasLocal,
+}: {
+  value: string
+  onValueChange: (serverId: string) => void
+  hasLocal: boolean
+}) {
+  const remoteConnections = useRemoteConnections()
+  const serverSnapshots = useServerConnectionSnapshots()
+  return (
+    <Select value={value} onValueChange={onValueChange}>
+      <SelectTrigger
+        size="sm"
+        aria-label="Settings server"
+        className="w-full rounded-lg border-border/50 bg-muted/50 px-2 text-xs text-muted-foreground shadow-none hover:bg-muted/80 hover:text-foreground"
+      >
+        <Server className="size-3.5" />
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent align="start">
+        {hasLocal && <SelectItem value={LOCAL_SERVER_ID}>Local</SelectItem>}
+        {remoteConnections.map(connection => {
+          const status = serverSnapshots.get(connection.id)?.status
+          const statusLabel =
+            status && status !== 'online'
+              ? ` (${status.replace('-', ' ')})`
+              : ''
+          return (
+            <SelectItem key={connection.id} value={connection.id}>
+              {connection.name}
+              {statusLabel}
+            </SelectItem>
+          )
+        })}
+      </SelectContent>
+    </Select>
+  )
+}
 
 type NavigationId = Exclude<PreferencePane, BackendPane> | 'backends'
 
@@ -202,15 +248,17 @@ export function PreferencesDialog() {
   const [mobileSearchShown, setMobileSearchShown] = useState(false)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const remoteConnections = useRemoteConnections()
-  const serverSnapshots = useServerConnectionSnapshots()
-  const showServerTarget = isNativeApp() && remoteConnections.length > 0
+  const hasLocal = hasLocalMachine()
+  const showServerTarget =
+    isNativeApp() && remoteConnections.length > (hasLocal ? 0 : 1)
+  const remoteIds = remoteConnections.map(connection => connection.id)
   const [settingsServerId, setSettingsServerId] = useState(() => {
     if (!isNativeApp() || typeof window === 'undefined') return LOCAL_SERVER_ID
-    const saved = window.localStorage.getItem(SETTINGS_TARGET_KEY)
-    return saved &&
-      remoteConnections.some(connection => connection.id === saved)
-      ? saved
-      : LOCAL_SERVER_ID
+    return resolveSettingsTarget(
+      window.localStorage.getItem(SETTINGS_TARGET_KEY),
+      remoteIds,
+      hasLocal
+    )
   })
 
   const handleSettingsServerChange = useCallback((serverId: string) => {
@@ -218,15 +266,15 @@ export function PreferencesDialog() {
     window.localStorage.setItem(SETTINGS_TARGET_KEY, serverId)
   }, [])
 
+  const resolvedServerId = isNativeApp()
+    ? resolveSettingsTarget(settingsServerId, remoteIds, hasLocal)
+    : LOCAL_SERVER_ID
   useEffect(() => {
-    if (
-      settingsServerId !== LOCAL_SERVER_ID &&
-      !remoteConnections.some(connection => connection.id === settingsServerId)
-    ) {
-      setSettingsServerId(LOCAL_SERVER_ID)
-      window.localStorage.setItem(SETTINGS_TARGET_KEY, LOCAL_SERVER_ID)
+    if (resolvedServerId !== settingsServerId) {
+      setSettingsServerId(resolvedServerId)
+      window.localStorage.setItem(SETTINGS_TARGET_KEY, resolvedServerId)
     }
-  }, [remoteConnections, settingsServerId])
+  }, [resolvedServerId, settingsServerId])
 
   const searchResults = useMemo(
     () => searchPreferenceEntries(searchValue, 30),
@@ -571,7 +619,7 @@ export function PreferencesDialog() {
   )
 
   return (
-    <SettingsTargetProvider serverId={settingsServerId}>
+    <SettingsTargetProvider serverId={resolvedServerId}>
       <Dialog open={preferencesOpen} onOpenChange={handleOpenChange}>
         <DialogContent
           showCloseButton={false}
@@ -612,37 +660,11 @@ export function PreferencesDialog() {
               </div>
               {showServerTarget && (
                 <div className="px-3 pb-1 pt-3">
-                  <Select
-                    value={settingsServerId}
+                  <SettingsServerSelect
+                    value={resolvedServerId}
                     onValueChange={handleSettingsServerChange}
-                  >
-                    <SelectTrigger
-                      size="sm"
-                      aria-label="Settings server"
-                      className="w-full rounded-lg border-border/50 bg-muted/50 px-2 text-xs text-muted-foreground shadow-none hover:bg-muted/80 hover:text-foreground"
-                    >
-                      <Server className="size-3.5" />
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent align="start">
-                      <SelectItem value={LOCAL_SERVER_ID}>Local</SelectItem>
-                      {remoteConnections.map(connection => {
-                        const status = serverSnapshots.get(
-                          connection.id
-                        )?.status
-                        const statusLabel =
-                          status && status !== 'online'
-                            ? ` (${status.replace('-', ' ')})`
-                            : ''
-                        return (
-                          <SelectItem key={connection.id} value={connection.id}>
-                            {connection.name}
-                            {statusLabel}
-                          </SelectItem>
-                        )
-                      })}
-                    </SelectContent>
-                  </Select>
+                    hasLocal={hasLocal}
+                  />
                 </div>
               )}
               <SidebarContent>
@@ -776,6 +798,15 @@ export function PreferencesDialog() {
                       : 'max-w-[760px]'
                   )}
                 >
+                  {showServerTarget && (
+                    <div className="md:hidden">
+                      <SettingsServerSelect
+                        value={resolvedServerId}
+                        onValueChange={handleSettingsServerChange}
+                        hasLocal={hasLocal}
+                      />
+                    </div>
+                  )}
                   <h1 className="hidden text-[30px] leading-9 font-medium tracking-tight text-foreground md:block">
                     {navigationName(activePane)}
                   </h1>

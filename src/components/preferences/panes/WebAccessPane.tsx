@@ -24,7 +24,8 @@ import {
 } from '@/components/ui/tooltip'
 import { usePreferences, usePatchPreferences } from '@/services/preferences'
 import type { AppPreferences } from '@/types/preferences'
-import { invoke } from '@/lib/transport'
+import { invokeForOptionalServer } from '@/lib/transport'
+import { useOptionalSettingsTargetServerId } from '@/lib/settings-target'
 import { toast } from 'sonner'
 import { openExternal } from '@/lib/platform'
 import { copyToClipboard } from '@/lib/clipboard'
@@ -89,9 +90,10 @@ interface BindHostOption {
 }
 
 export const WebAccessPane: React.FC = () => {
-  // Server settings can only change from the desktop app. A web client that
-  // changes them would disconnect itself.
-  const readOnly = !isNativeApp()
+  // Server settings can only change from the desktop app, on its own machine.
+  // A web client or a remote target that changes them would disconnect itself.
+  const serverId = useOptionalSettingsTargetServerId()
+  const readOnly = !isNativeApp() || serverId !== undefined
   const { data: preferences } = usePreferences()
   const patchPreferences = usePatchPreferences()
   const [serverStatus, setServerStatus] = useState<ServerStatus | null>(null)
@@ -105,12 +107,15 @@ export const WebAccessPane: React.FC = () => {
   // Poll server status
   const refreshStatus = useCallback(async () => {
     try {
-      const status = await invoke<ServerStatus>('get_http_server_status')
+      const status = await invokeForOptionalServer<ServerStatus>(
+        serverId,
+        'get_http_server_status'
+      )
       setServerStatus(status)
     } catch {
       // Ignore errors
     }
-  }, [])
+  }, [serverId])
 
   useEffect(() => {
     refreshStatus()
@@ -122,7 +127,8 @@ export const WebAccessPane: React.FC = () => {
     let cancelled = false
     const loadBindHostOptions = async () => {
       try {
-        const options = await invoke<BindHostOption[]>(
+        const options = await invokeForOptionalServer<BindHostOption[]>(
+          serverId,
           'list_http_bind_host_options'
         )
         if (!cancelled) setBindHostOptions(options)
@@ -135,17 +141,17 @@ export const WebAccessPane: React.FC = () => {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [serverId])
 
   const handleToggleServer = useCallback(async () => {
     if (!preferences) return
     setIsToggling(true)
     try {
       if (serverStatus?.running) {
-        await invoke('stop_http_server')
+        await invokeForOptionalServer(serverId, 'stop_http_server')
         toast.success('HTTP server stopped')
       } else {
-        await invoke('start_http_server')
+        await invokeForOptionalServer(serverId, 'start_http_server')
         toast.success('HTTP server started')
       }
       await refreshStatus()
@@ -154,7 +160,7 @@ export const WebAccessPane: React.FC = () => {
     } finally {
       setIsToggling(false)
     }
-  }, [preferences, serverStatus?.running, refreshStatus])
+  }, [preferences, serverStatus?.running, refreshStatus, serverId])
 
   const [portInput, setPortInput] = useState(
     String(preferences?.http_server_port ?? 3456)
@@ -186,14 +192,17 @@ export const WebAccessPane: React.FC = () => {
 
   const handleRegenerateToken = useCallback(async () => {
     try {
-      const newToken = await invoke<string>('regenerate_http_token')
+      const newToken = await invokeForOptionalServer<string>(
+        serverId,
+        'regenerate_http_token'
+      )
       patchPreferences.mutate({ http_server_token: newToken })
       await refreshStatus()
       toast.success('Token regenerated')
     } catch (error) {
       toast.error(`Failed to regenerate token: ${error}`)
     }
-  }, [patchPreferences, refreshStatus])
+  }, [patchPreferences, refreshStatus, serverId])
 
   const tokenRequired = preferences?.http_server_token_required ?? true
 
@@ -219,8 +228,12 @@ export const WebAccessPane: React.FC = () => {
       throw new Error('Bind address cannot be empty')
     }
 
-    return invoke<string>('validate_http_bind_host', { host: trimmed })
-  }, [])
+    return invokeForOptionalServer<string>(
+      serverId,
+      'validate_http_bind_host',
+      { host: trimmed }
+    )
+  }, [serverId])
 
   const applyBindHost = useCallback(
     async (nextHost: string) => {
@@ -257,9 +270,9 @@ export const WebAccessPane: React.FC = () => {
       if (serverStatus?.running) {
         setIsToggling(true)
         try {
-          await invoke('stop_http_server')
+          await invokeForOptionalServer(serverId, 'stop_http_server')
           await new Promise(resolve => setTimeout(resolve, 100))
-          await invoke('start_http_server')
+          await invokeForOptionalServer(serverId, 'start_http_server')
           toast.success('Server restarted with new binding')
         } catch (error) {
           toast.error(
@@ -275,6 +288,7 @@ export const WebAccessPane: React.FC = () => {
       patchPreferences,
       preferences,
       refreshStatus,
+      serverId,
       serverStatus?.running,
       validateBindHost,
     ]
@@ -311,9 +325,9 @@ export const WebAccessPane: React.FC = () => {
       if (serverStatus?.running) {
         setIsToggling(true)
         try {
-          await invoke('stop_http_server')
+          await invokeForOptionalServer(serverId, 'stop_http_server')
           await new Promise(resolve => setTimeout(resolve, 100))
-          await invoke('start_http_server')
+          await invokeForOptionalServer(serverId, 'start_http_server')
           await refreshStatus()
           toast.success('Server restarted with new authentication setting')
         } catch (error) {
@@ -323,7 +337,7 @@ export const WebAccessPane: React.FC = () => {
         }
       }
     },
-    [patchPreferences, serverStatus?.running, refreshStatus]
+    [patchPreferences, serverStatus?.running, refreshStatus, serverId]
   )
 
   const activeBindHost =
@@ -350,8 +364,9 @@ export const WebAccessPane: React.FC = () => {
 
         {readOnly && (
           <p className="text-sm text-muted-foreground">
-            These settings are read-only in web access. Change them in the Jean
-            desktop app or in the server configuration.
+            {serverId
+              ? 'These settings are read-only for a remote machine. Change them in the Jean desktop app on that machine or in its server configuration.'
+              : 'These settings are read-only in web access. Change them in the Jean desktop app or in the server configuration.'}
           </p>
         )}
       </div>

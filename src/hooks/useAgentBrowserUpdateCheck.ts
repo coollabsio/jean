@@ -38,9 +38,9 @@ export function useAgentBrowserUpdateCheck() {
     const update = async (version: string, toastId?: string | number) => {
       updatingRef.current = true
       try {
-        const updated = await invoke('install_agent_browser')
+        await invoke('install_agent_browser')
         await invoke('install_agent_browser_mcp')
-        queryClient.setQueryData(['agentBrowserStatus'], updated)
+        queryClient.invalidateQueries({ queryKey: ['agentBrowserStatus'] })
         invalidateAllMcpServers()
         toast.success(`${name} updated to ${version}`, { id: toastId })
       } catch (error) {

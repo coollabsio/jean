@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import { invoke } from '@/lib/transport'
+import { invokeForOptionalServer } from '@/lib/transport'
+import { useOptionalSettingsTargetServerId } from '@/lib/settings-target'
 import { Pencil, Plus, Trash2 } from '@/components/icons/reicon'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -318,6 +319,7 @@ const CliProfilesEditor: React.FC<{
   profiles: CustomCliProfile[]
   onSave: (profiles: CustomCliProfile[]) => void
 }> = ({ profiles, onSave }) => {
+  const serverId = useOptionalSettingsTargetServerId()
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
   const [isAdding, setIsAdding] = useState(false)
   const [editName, setEditName] = useState('')
@@ -345,7 +347,7 @@ const CliProfilesEditor: React.FC<{
     setJsonError(null)
 
     try {
-      await invoke<string>('save_cli_profile', {
+      await invokeForOptionalServer<string>(serverId, 'save_cli_profile', {
         name,
         settingsJson: editJson,
       })
@@ -409,7 +411,9 @@ const CliProfilesEditor: React.FC<{
     const profile = profiles[index]
     if (profile) {
       try {
-        await invoke('delete_cli_profile', { name: profile.name })
+        await invokeForOptionalServer(serverId, 'delete_cli_profile', {
+          name: profile.name,
+        })
       } catch (e) {
         console.error('Failed to delete CLI profile file:', e)
       }
@@ -777,6 +781,7 @@ const PiProvidersEditor: React.FC<{
   providers: PiProviderProfile[]
   onSave: (providers: PiProviderProfile[]) => void
 }> = ({ providers, onSave }) => {
+  const serverId = useOptionalSettingsTargetServerId()
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
   const [isAdding, setIsAdding] = useState(false)
   const [editName, setEditName] = useState('')
@@ -852,10 +857,14 @@ const PiProvidersEditor: React.FC<{
     setFetchNotice(null)
     if (!silent) setError(null)
     try {
-      const ids = await invoke<string[]>('fetch_qwencloud_models', {
-        baseUrl,
-        apiKeyEnv: (apiKeyEnvOverride ?? editApiKeyEnv).trim() || undefined,
-      })
+      const ids = await invokeForOptionalServer<string[]>(
+        serverId,
+        'fetch_qwencloud_models',
+        {
+          baseUrl,
+          apiKeyEnv: (apiKeyEnvOverride ?? editApiKeyEnv).trim() || undefined,
+        }
+      )
       if (!applyFetchedModels(ids, qwenOnly)) {
         if (!silent) {
           setError(
@@ -975,7 +984,7 @@ const PiProvidersEditor: React.FC<{
     setSaving(true)
     setError(null)
     try {
-      await invoke('upsert_pi_provider', { profile })
+      await invokeForOptionalServer(serverId, 'upsert_pi_provider', { profile })
     } catch (e) {
       setError(`Failed to write models.json: ${e}`)
       setSaving(false)
@@ -999,7 +1008,9 @@ const PiProvidersEditor: React.FC<{
     const provider = providers[index]
     if (provider) {
       try {
-        await invoke('delete_pi_provider', { name: provider.name })
+        await invokeForOptionalServer(serverId, 'delete_pi_provider', {
+          name: provider.name,
+        })
       } catch (e) {
         console.error('Failed to delete PI provider from models.json:', e)
       }
