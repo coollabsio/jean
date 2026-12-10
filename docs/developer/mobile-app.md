@@ -5,7 +5,7 @@
 ## How it works
 
 1. The app bundles Jean's frontend (`frontendDist: "../dist"` in `mobile/mygo.json`). The page is the app's own page, so `window.mygo` is real and `isNativeApp()` is true. The page uses the desktop app's multi-server code: one WebSocket per saved machine (`src/lib/server-connections.ts`).
-2. The page's local commands go to a phone core (`mobile/main.go`): Jean's command registry with only the preferences module (preferences, UI state, client id) and the pairing commands (`mobile/pairing.go`). Other local commands answer "Unknown command", and the app logs them.
+2. The page's local commands go to a phone core (`mobile/main.go`): Jean's command registry with only the preferences module (preferences, UI state, client id), the pairing commands (`mobile/pairing.go`) and notifications (`mobile/notify.go`). Other local commands answer "Unknown command", and the app logs them.
 3. The machines are the frontend's remote connections (Machines dialog, `RemoteConnectionsDialog.tsx`). They are kept in the page's `localStorage`, as on the desktop.
 4. The app adds `JeanMobile/<version>` to the user agent. `hasLocalMachine()` (`src/lib/mobile-shell.ts`) is false when it sees it.
 
@@ -78,5 +78,5 @@ A `jean://` argument tests the deep link at start. The page is a web page for th
 - SSH remotes are not supported: their tunnel runs in the local core. The add form shows only the URL mode.
 - Android: the server's CORS list allows `mygo://localhost` (iOS) but not `https://mygo.localhost` (Android).
 - Tokens are in the page's `localStorage`, as on the desktop. `mygo.Secrets` (Keychain) would be safer.
-- No clipboard, notification or opener commands in the phone core yet. No push notifications (MyGo `plugins/push` and a server-side sender are needed).
+- The phone core shows local notifications (`send_native_notification`, `mobile/notify.go`) when a session finishes or waits for input while the app is open. iOS asks for permission the first time. No clipboard or opener commands yet. No push notifications: when iOS suspends the app, nothing arrives (MyGo `plugins/push` and a server-side sender are needed).
 - Not built or run on iOS yet: that needs a Mac with Xcode.
