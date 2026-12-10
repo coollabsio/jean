@@ -71,7 +71,7 @@ export function MobileLeftSidebar({
         // tooltip on focus when the drawer slides in on mobile.
         onOpenAutoFocus={e => e.preventDefault()}
         // Full screen; the sidebar's close button closes it.
-        className="bg-sidebar text-sidebar-foreground h-dvh w-screen max-w-none gap-0 border-0 p-0 sm:max-w-none"
+        className="bg-sidebar text-sidebar-foreground h-dvh w-screen max-w-none gap-0 border-0 p-0 pt-[var(--safe-area-top)] sm:max-w-none"
         style={
           {
             ...(isDragging
@@ -91,9 +91,7 @@ export function MobileLeftSidebar({
       >
         <SheetHeader className="sr-only">
           <SheetTitle>Projects</SheetTitle>
-          <SheetDescription>
-            Navigate projects and worktrees.
-          </SheetDescription>
+          <SheetDescription>Navigate projects and worktrees.</SheetDescription>
         </SheetHeader>
         <SidebarWidthProvider value={width}>
           <div className="h-full w-full overflow-hidden">
