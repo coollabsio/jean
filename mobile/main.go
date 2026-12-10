@@ -78,6 +78,9 @@ func main() {
 			// this is a phone's size.
 			Width:  390,
 			Height: 844,
+			// The launch screen's colour (mygo.json), so the web view shows no
+			// white between the launch screen and the page's loader.
+			BackgroundColor: "#0a0a0a",
 			// The frontend's sign that it runs in the phone app, which has no
 			// local machine (src/lib/mobile-shell.ts).
 			Page: mygo.PageOptions{UserAgentSuffix: "JeanMobile/" + mygo.App.Version()},
