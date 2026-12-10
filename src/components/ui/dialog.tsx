@@ -210,9 +210,11 @@ DialogDescription.displayName = DialogPrimitive.Description.displayName
 /**
  * Full-screen mobile dialogs: keep the content between the status bar and the
  * home indicator, and fill those strips with the background color.
+ * `place-self-stretch` is required: with the base `place-self-center`, WebKit
+ * shrinks a fixed box with `height: auto` to its content and centers it.
  */
 export const MOBILE_FULLSCREEN_SAFE_AREA_CLASS =
-  'max-sm:!top-[env(safe-area-inset-top)] max-sm:!bottom-[env(safe-area-inset-bottom)] max-sm:!h-auto max-sm:!max-h-none max-sm:shadow-[0_0_0_100vmax_var(--background)]'
+  'max-sm:!top-[env(safe-area-inset-top)] max-sm:!bottom-[env(safe-area-inset-bottom)] max-sm:!h-auto max-sm:!max-h-none max-sm:!place-self-stretch max-sm:shadow-[0_0_0_100vmax_var(--background)]'
 
 /**
  * Preview dialogs (files, images, skills): full screen and solid on mobile,
