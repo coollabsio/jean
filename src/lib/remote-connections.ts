@@ -460,6 +460,30 @@ export function updateRemoteConnection(
   return updated
 }
 
+/**
+ * Replace a name the app filled in from the address (IP or host) with the
+ * machine name the server reports. A name the user typed stays.
+ */
+export function adoptMachineName(id: string, machineName: string): void {
+  const name = machineName.trim()
+  const connections = getRemoteConnections()
+  const connection = connections.find(item => item.id === id)
+  if (!connection || !name || connection.name === name) return
+  if (connection.name !== addressName(connection)) return
+  writeConnections(
+    connections.map(item => (item.id === id ? { ...item, name } : item))
+  )
+}
+
+function addressName(connection: RemoteConnection): string {
+  if (connection.transport === 'ssh') return connection.sshTunnel?.host ?? ''
+  try {
+    return new URL(connection.url).hostname
+  } catch {
+    return ''
+  }
+}
+
 export function getEnabledServerConnections(): RemoteConnection[] {
   return getRemoteConnections().filter(
     connection => connection.enabled !== false

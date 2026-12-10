@@ -97,21 +97,12 @@ func (s *Server) Status() Status {
 	url, token, bindHost := s.url, s.cfg.Token, s.cfg.Host
 	port := uint16(s.Port())
 	localhostOnly := s.bindIP.IsLoopback()
-	return Status{Running: true, URL: &url, Token: &token, Port: &port, BindHost: &bindHost, LocalhostOnly: &localhostOnly, Name: machineName()}
+	return Status{Running: true, URL: &url, Token: &token, Port: &port, BindHost: &bindHost, LocalhostOnly: &localhostOnly, Name: preferences.MachineName()}
 }
 
 // configuredName is JEAN_SERVER_NAME, or "" when it is not set.
 func configuredName() string {
 	return strings.TrimSpace(os.Getenv("JEAN_SERVER_NAME"))
-}
-
-// machineName is JEAN_SERVER_NAME, else the OS hostname.
-func machineName() string {
-	if name := configuredName(); name != "" {
-		return name
-	}
-	host, _ := os.Hostname()
-	return strings.TrimSpace(host)
 }
 
 // --- bind hosts ----------------------------------------------------------------

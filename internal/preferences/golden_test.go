@@ -71,6 +71,7 @@ func TestDefaultUIStateMatchesGolden(t *testing.T) {
 }
 
 func TestServerCapabilitiesMatchGolden(t *testing.T) {
+	t.Setenv("JEAN_SERVER_NAME", "devbox")
 	rt := newRuntime(t)
 	got := mustDispatch(t, rt, "get_server_capabilities", nil)
 	assertJSONEqual(t, got, readFile(t, "testdata/server_capabilities.json"))

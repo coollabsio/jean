@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addRemoteConnection,
+  adoptMachineName,
   addSshRemoteConnection,
   SSH_TUNNEL_PLACEHOLDER_URL,
   clearConnectionSwitch,
@@ -34,6 +35,26 @@ describe('remote connections', () => {
     localStorage.clear()
     sessionStorage.clear()
     setLocalDashboardEnabled(true)
+  })
+
+  it('replaces an address name with the machine name, never a typed name', () => {
+    const byIp = addRemoteConnection({
+      name: '',
+      url: 'http://100.64.0.2:3456',
+      token: 't',
+    })
+    const typed = addRemoteConnection({
+      name: 'Build box',
+      url: 'http://100.64.0.3:3456',
+      token: 't',
+    })
+    expect(byIp.name).toBe('100.64.0.2')
+
+    adoptMachineName(byIp.id, ' devbox ')
+    adoptMachineName(typed.id, 'devbox2')
+
+    const names = getRemoteConnections().map(connection => connection.name)
+    expect(names).toEqual(['devbox', 'Build box'])
   })
 
   it('extracts a token from a complete Web Access URL', () => {

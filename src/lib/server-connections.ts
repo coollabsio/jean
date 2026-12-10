@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { isNativeApp } from './environment'
 import { hasLocalMachine } from './mobile-shell'
-import type { RemoteConnection } from './remote-connections'
+import { adoptMachineName, type RemoteConnection } from './remote-connections'
 import { WsTransport } from './transport'
 import { decorateServerEvent } from './server-command-routing'
 import type { ServerId } from '@/types/server-resource'
@@ -115,6 +115,8 @@ export class ServerConnectionManager {
     for (const [serverId, managed] of this.remotes) {
       const connection = enabled.get(serverId)
       if (connection && managed.signature === this.signature(connection)) {
+        // A rename keeps the socket; only the label changes.
+        managed.connection = connection
         enabled.delete(serverId)
         continue
       }
@@ -273,7 +275,6 @@ export class ServerConnectionManager {
 
   private signature(connection: RemoteConnection): string {
     return JSON.stringify([
-      connection.name,
       connection.url,
       connection.token,
       connection.enabled !== false,
@@ -346,6 +347,9 @@ export class ServerConnectionManager {
           apiProtocolMin: value.apiProtocolMin,
           capabilities: value.capabilities ?? {},
           magicPrompts: value.magicPrompts ?? [],
+        }
+        if (value.machineName) {
+          adoptMachineName(serverId, value.machineName)
         }
         managed.compatibility =
           CLIENT_API_PROTOCOL >= value.apiProtocolMin &&

@@ -103,7 +103,7 @@ export function useConsolidatedAllSessions(enabled = true) {
   const native = isNativeApp()
   const sources = useSessionServerSources()
   const sourceKey = sources
-    .map(source => `${source.serverId}:${source.online}`)
+    .map(source => `${source.serverId}:${source.online}:${source.name}`)
     .join('|')
 
   // The server set is part of the key, so a server that comes online or goes
@@ -132,7 +132,7 @@ export function useConsolidatedUnreadSessions(enabled = true) {
   const native = isNativeApp()
   const sources = useSessionServerSources()
   const sourceKey = sources
-    .map(source => `${source.serverId}:${source.online}`)
+    .map(source => `${source.serverId}:${source.online}:${source.name}`)
     .join('|')
 
   return useQuery({
@@ -158,7 +158,7 @@ export function useConsolidatedUnreadSessionCount() {
   const native = isNativeApp()
   const sources = useSessionServerSources()
   const sourceKey = sources
-    .map(source => `${source.serverId}:${source.online}`)
+    .map(source => `${source.serverId}:${source.online}:${source.name}`)
     .join('|')
 
   return useQuery({

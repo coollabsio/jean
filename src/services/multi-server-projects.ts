@@ -151,7 +151,7 @@ export function useMultiServerProjects(enabled = true) {
       online: snapshots.get(connection.id)?.status === 'online',
     }))
   const sourceKey = sources
-    .map(source => `${source.serverId}:${source.online}`)
+    .map(source => `${source.serverId}:${source.online}:${source.name}`)
     .join('|')
 
   return useQuery({

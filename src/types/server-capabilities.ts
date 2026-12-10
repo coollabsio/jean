@@ -11,6 +11,8 @@ export interface ServerCapabilitiesEnvelope {
   apiProtocolMin?: number
   capabilities?: Record<string, number>
   magicPrompts: MagicPromptCapability[]
+  /** JEAN_SERVER_NAME or the hostname of the server's machine. */
+  machineName?: string
 }
 
 export type ServerCapability = Record<string, number>

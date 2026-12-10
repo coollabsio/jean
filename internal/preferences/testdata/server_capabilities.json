@@ -108,5 +108,6 @@
       "label": "Review comments",
       "defaultPrompt": "<task>\n\nAddress the following review comments from PR #{prNumber}\n\n</task>\n\n\n<review_comments>\n{reviewComments}\n</review_comments>\n\n\n<instructions>\n\n1. Read each review comment carefully, noting the file path, line numbers, and diff context\n2. Understand what the reviewer is asking for in each comment\n3. Make the requested changes to address each comment\n4. If a comment is unclear or you disagree with it, explain your reasoning\n5. After making changes, briefly summarize what you changed for each comment\n6. After the requested changes are implemented and verified, resolve each matching GitHub PR review conversation\n   - Look for unresolved review threads from coderabbitai when the comment came from CodeRabbit\n   - Match threads by PR #{prNumber}, file path, line number, reviewer, and comment body\n   - Use GitHub GraphQL mutation resolveReviewThread on the matching PullRequestReviewThread\n   - Do not resolve a thread if you cannot complete or verify the fix\n\n</instructions>\n\n\n<guidelines>\n\n- Be thorough but focused — address exactly what was requested\n- If a comment requires a larger refactor, explain the scope before proceeding\n- Run tests after making changes to ensure nothing is broken\n\n</guidelines>"
     }
-  ]
+  ],
+  "machineName": "devbox"
 }

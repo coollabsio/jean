@@ -57,6 +57,23 @@ describe('ServerConnectionManager', () => {
     )
   })
 
+  it('renames a server without reconnecting it', () => {
+    const remoteAdapter = adapter()
+    const createRemote = vi.fn(() => remoteAdapter)
+    const manager = new ServerConnectionManager({
+      isNative: () => true,
+      invokeLocal: vi.fn(),
+      createRemote,
+    })
+
+    manager.sync([remote('r1')])
+    manager.sync([{ ...remote('r1'), name: 'devbox' }])
+
+    expect(createRemote).toHaveBeenCalledOnce()
+    expect(remoteAdapter.dispose).not.toHaveBeenCalled()
+    expect(manager.getSnapshot().get('r1')?.name).toBe('devbox')
+  })
+
   it('manually reconnects only the requested remote server', () => {
     const adapters = { r1: adapter(), r2: adapter() }
     const manager = new ServerConnectionManager({

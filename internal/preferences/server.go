@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"math/bits"
+	"os"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/coollabsio/jean/internal/core"
 )
@@ -141,6 +143,17 @@ type ServerCapabilitiesEnvelope struct {
 	APIProtocolMin uint32                  `json:"apiProtocolMin"`
 	Capabilities   map[string]uint32       `json:"capabilities"`
 	MagicPrompts   []MagicPromptCapability `json:"magicPrompts"`
+	// MachineName names this server in clients that only know its address.
+	MachineName string `json:"machineName,omitempty"`
+}
+
+// MachineName is JEAN_SERVER_NAME, else the OS hostname.
+func MachineName() string {
+	if name := strings.TrimSpace(os.Getenv("JEAN_SERVER_NAME")); name != "" {
+		return name
+	}
+	host, _ := os.Hostname()
+	return strings.TrimSpace(host)
 }
 
 // appVersion is the app version. The host sets it at startup with
@@ -181,6 +194,7 @@ func GetServerCapabilities() ServerCapabilitiesEnvelope {
 		APIProtocolMin: 1,
 		Capabilities:   map[string]uint32{"multiServerTransport": 1, "cross_server_worktrees": 1},
 		MagicPrompts:   prompts,
+		MachineName:    MachineName(),
 	}
 }
 
