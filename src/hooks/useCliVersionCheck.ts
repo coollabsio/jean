@@ -544,10 +544,9 @@ export function useCliVersionCheck() {
  * Detect the "active session" guard error so we can fall back to a manual toast
  * (giving the user a chance to stop sessions before retrying).
  */
-function isActiveSessionConflict(message: string): boolean {
-  return (
-    message.startsWith('Cannot install') || message.startsWith('Cannot update')
-  )
+export function isActiveSessionConflict(message: string): boolean {
+  // String(err) of a rejected invoke can carry an "Error: " prefix.
+  return /\bCannot (install|update)\b.*\bwhile\b.*\brunning\b/.test(message)
 }
 
 /**

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { invoke as transportInvoke } from '@/lib/transport'
 import { setWsConnected } from '@/lib/environment'
-import { useCliVersionCheck } from './useCliVersionCheck'
+import { isActiveSessionConflict, useCliVersionCheck } from './useCliVersionCheck'
 
 const mockState = {
   preferences: {
@@ -407,5 +407,26 @@ describe('useCliVersionCheck', () => {
       args: ['update'],
       cliType: 'grok',
     })
+  })
+})
+
+describe('isActiveSessionConflict', () => {
+  it('detects the running-session guard with or without an Error prefix', () => {
+    const msg =
+      'Cannot install Claude CLI while 1 Claude session is running. Please stop all active sessions first.'
+    expect(isActiveSessionConflict(msg)).toBe(true)
+    expect(isActiveSessionConflict(String(new Error(msg)))).toBe(true)
+    expect(
+      isActiveSessionConflict(
+        'Error: Cannot update claude CLI while 2 sessions are running. Please stop all active sessions first.'
+      )
+    ).toBe(true)
+  })
+
+  it('ignores other failures', () => {
+    expect(isActiveSessionConflict('Error: network timeout')).toBe(false)
+    expect(isActiveSessionConflict('Error: Cannot install: disk full')).toBe(
+      false
+    )
   })
 })
