@@ -158,10 +158,17 @@ if (localization) {
   })
 }
 
-await call('POST', `/betaGroups/${internalGroup.id}/relationships/builds`, {
-  data: [buildRef],
-})
-console.log(`Added the build to "${distribution.internalGroup}"`)
+// A group with automatic distribution gets every build, and App Store Connect refuses to add one to it.
+if (internalGroup.attributes?.hasAccessToAllBuilds) {
+  console.log(
+    `"${distribution.internalGroup}" gets every build (automatic distribution)`
+  )
+} else {
+  await call('POST', `/betaGroups/${internalGroup.id}/relationships/builds`, {
+    data: [buildRef],
+  })
+  console.log(`Added the build to "${distribution.internalGroup}"`)
+}
 
 if (distribution.externalGroup === null) {
   console.log(
