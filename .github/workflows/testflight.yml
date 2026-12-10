@@ -20,6 +20,19 @@ on:
     branches: [main]
     paths:
       - mobile/**
+      # The app bundles the web frontend (mobile/mygo.json frontendDist ../dist).
+      - src/**
+      - public/**
+      - index.html
+      - package.json
+      - bun.lock
+      - vite.config.*
+      # Go packages that mobile/ imports (go list -deps ./mobile).
+      - internal/core/**
+      - internal/platform/**
+      - internal/preferences/**
+      - go.mod
+      - go.sum
       - .github/workflows/testflight.yml
       - .github/scripts/testflight-distribute.ts
 
