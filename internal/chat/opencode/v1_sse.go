@@ -904,13 +904,15 @@ func v1SurfaceError(opencodeSessionID string, errValue any) bool {
 		log.Printf("OpenCode shared SSE: upstream error for unknown session=%s (no parent subscriber)", opencodeSessionID)
 		return false
 	}
-	already := entry.sub.recordUpstreamError(msg)
-	entry.sub.setForceAbort()
-	if already {
+	// Emit chat:error before the force abort unblocks the turn, so the
+	// error event always comes before the turn ends.
+	if entry.sub.recordUpstreamError(msg) {
+		entry.sub.setForceAbort()
 		return true
 	}
 	log.Printf("OpenCode shared SSE: upstream error event_session=%s root_session=%s msg=%s", opencodeSessionID, rootID, msg)
 	entry.sub.em.error(msg)
+	entry.sub.setForceAbort()
 	// Abort the errored session (maybe a child, with its own directory) and
 	// the root so the parent turn stops waiting.
 	if rootID != opencodeSessionID {
