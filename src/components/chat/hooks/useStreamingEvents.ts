@@ -1777,7 +1777,7 @@ export default function useStreamingEvents({
       }
 
       // Trigger git status poll after prompt completes (Claude may have made changes)
-      triggerImmediateGitPoll().catch(err =>
+      triggerImmediateGitPoll(worktreeId).catch(err =>
         console.error('[ChatWindow] Failed to trigger git poll:', err)
       )
 

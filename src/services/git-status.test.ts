@@ -302,12 +302,43 @@ describe('git-status service', () => {
   })
 
   describe('triggerImmediateGitPoll', () => {
-    it('calls invoke', async () => {
+    it('routes the poll to the worktree server', async () => {
+      mockInvoke.mockResolvedValueOnce(undefined)
+
+      await triggerImmediateGitPoll('wt-1')
+
+      expect(mockInvoke).toHaveBeenCalledWith('trigger_immediate_git_poll', {
+        worktreeId: 'wt-1',
+      })
+    })
+
+    it('sends no args without a worktree id', async () => {
       mockInvoke.mockResolvedValueOnce(undefined)
 
       await triggerImmediateGitPoll()
 
-      expect(mockInvoke).toHaveBeenCalledWith('trigger_immediate_git_poll')
+      expect(mockInvoke).toHaveBeenCalledWith(
+        'trigger_immediate_git_poll',
+        undefined
+      )
+    })
+
+    it('skips a poll with no worktree id in the phone app', async () => {
+      vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 JeanMobile/1.0' })
+      try {
+        await triggerImmediateGitPoll()
+        expect(mockInvoke).not.toHaveBeenCalled()
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('does not fail the caller when the poll fails', async () => {
+      mockInvoke.mockRejectedValueOnce(
+        new Error('Unknown command: trigger_immediate_git_poll')
+      )
+
+      await expect(triggerImmediateGitPoll('wt-1')).resolves.toBeUndefined()
     })
   })
 
@@ -374,12 +405,25 @@ describe('git-status service', () => {
   })
 
   describe('triggerImmediateRemotePoll', () => {
-    it('calls invoke', async () => {
+    it('routes the poll to the worktree server', async () => {
+      mockInvoke.mockResolvedValueOnce(undefined)
+
+      await triggerImmediateRemotePoll('wt-1')
+
+      expect(mockInvoke).toHaveBeenCalledWith('trigger_immediate_remote_poll', {
+        worktreeId: 'wt-1',
+      })
+    })
+
+    it('sends no args without a worktree id', async () => {
       mockInvoke.mockResolvedValueOnce(undefined)
 
       await triggerImmediateRemotePoll()
 
-      expect(mockInvoke).toHaveBeenCalledWith('trigger_immediate_remote_poll')
+      expect(mockInvoke).toHaveBeenCalledWith(
+        'trigger_immediate_remote_poll',
+        undefined
+      )
     })
   })
 

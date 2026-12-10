@@ -74,7 +74,7 @@ A `jean://` argument tests the deep link at start. The page is a web page for th
 
 ## Known limits
 
-- Local commands with no server id fail on the phone ("Unknown command" in the log): CLI install and version checks, `get_app_data_dir`, `list_ssh_tunnel_status`, polling (`set_*_for_polling`, `set_app_focus_state`), `list_pending_wakeups`, plugin checks. The page works without them. Gate a call with `hasLocalMachine()` when its failure shows in the UI.
+- Local commands with no server id fail on the phone ("Unknown command" in the log): CLI install and version checks, `get_app_data_dir`, `list_ssh_tunnel_status`, polling (`set_*_for_polling`, `set_app_focus_state`), `list_pending_wakeups`, plugin checks. The page works without them. Gate a call with `hasLocalMachine()` when its failure shows in the UI. `triggerImmediateGitPoll` / `triggerImmediateRemotePoll` (`src/services/git-status.ts`) take the worktree id so the poll goes to the worktree's server; with no id, the phone app skips them.
 - iOS suspends the app soon after it goes to the background, and its sockets die. The app cannot keep them open. When the app comes back, each machine's `WsTransport` reconnects by itself: the wake aborts a sign-in probe that hangs on the old network path, and a socket that was up for a while retries at once. The machine view shows "Reconnecting…" meanwhile.
 - SSH remotes are not supported: their tunnel runs in the local core. The add form shows only the URL mode.
 - Android: the server's CORS list allows `mygo://localhost` (iOS) but not `https://mygo.localhost` (Android).

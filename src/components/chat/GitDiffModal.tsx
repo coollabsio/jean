@@ -428,7 +428,7 @@ export function GitDiffModal({
           }
 
           clearGitDiffSelectedFiles()
-          triggerImmediateGitPoll()
+          triggerImmediateGitPoll(diffRequest.worktreeId)
           setSelectedFileIndex(0)
           loadDiff({ ...diffRequest, type: 'uncommitted' }, true)
           opToast.success(job.response.message.split('\n')[0])

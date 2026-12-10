@@ -413,7 +413,7 @@ export const ChatToolbar = memo(function ChatToolbar({
           remote,
           worktreeId
         )
-        triggerImmediateGitPoll()
+        triggerImmediateGitPoll(worktreeId)
         if (projectId) fetchWorktreesStatus(projectId)
         if (result.permissionDenied) {
           opToast.error('Push failed', {
@@ -450,7 +450,7 @@ export const ChatToolbar = memo(function ChatToolbar({
         'revert_last_local_commit',
         { worktreeId, worktreePath: activeWorktreePath }
       )
-      triggerImmediateGitPoll()
+      triggerImmediateGitPoll(worktreeId)
       if (projectId) fetchWorktreesStatus(projectId)
       revertToast.success(`Reverted: ${result.commit_message}`)
     } catch (error) {

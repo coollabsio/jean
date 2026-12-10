@@ -25,6 +25,7 @@ import type {
 import type { GitDiff, CommitHistoryResult } from '@/types/git-diff'
 import { toastActionLabel } from '@/lib/toast-action-label'
 import { logger } from '@/lib/logger'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 import { queryClient } from '@/lib/query-client'
 
 // ============================================================================
@@ -207,14 +208,34 @@ export async function setActiveWorktreeForPolling(
 }
 
 /**
+ * Ask a server to poll now. `worktreeId` routes the request to the server that
+ * owns the worktree. Without it the active transport gets it, except in the
+ * phone app: its active transport is the phone core, which does not poll.
+ * Best effort: a failed refresh must not fail the git operation before it.
+ */
+async function triggerImmediatePoll(
+  command: string,
+  worktreeId?: string | null
+): Promise<void> {
+  if (!isTauri()) return
+  if (!worktreeId && !hasLocalMachine()) return
+  try {
+    await invoke(command, worktreeId ? { worktreeId } : undefined)
+  } catch (error) {
+    logger.warn(`${command} failed`, { error })
+  }
+}
+
+/**
  * Trigger an immediate git status poll.
  *
  * This bypasses the normal polling interval and debounce timer.
  * Useful after git operations like pull, push, commit, etc.
  */
-export async function triggerImmediateGitPoll(): Promise<void> {
-  if (!isTauri()) return
-  await invoke('trigger_immediate_git_poll')
+export function triggerImmediateGitPoll(
+  worktreeId?: string | null
+): Promise<void> {
+  return triggerImmediatePoll('trigger_immediate_git_poll', worktreeId)
 }
 
 /**
@@ -338,7 +359,7 @@ export async function performGitPull(opts: GitPullOptions): Promise<boolean> {
 
   try {
     await gitPull(worktreeId, worktreePath, baseBranch, remote)
-    await triggerImmediateGitPoll()
+    await triggerImmediateGitPoll(worktreeId)
     invalidateJeanConfigQueries()
     if (projectId) fetchWorktreesStatus(projectId)
     if (keepLoadingOnSuccess) {
@@ -374,7 +395,7 @@ export async function performGitPull(opts: GitPullOptions): Promise<boolean> {
         await gitPull(worktreeId, worktreePath, baseBranch, remote)
         toast.loading('Restoring stashed changes...', { id: toastId })
         await gitStashPop(worktreeId, worktreePath)
-        await triggerImmediateGitPoll()
+        await triggerImmediateGitPoll(worktreeId)
         invalidateJeanConfigQueries()
         if (projectId) fetchWorktreesStatus(projectId)
         if (keepLoadingOnSuccess) {
@@ -523,7 +544,7 @@ async function runGitSync(
       pushRemote,
       pull.worktreeId || pull.projectId
     )
-    await triggerImmediateGitPoll()
+    await triggerImmediateGitPoll(pull.worktreeId)
     if (pull.projectId) fetchWorktreesStatus(pull.projectId)
     if (result.permissionDenied) {
       toast.error('Sync failed', {
@@ -681,9 +702,10 @@ export async function setPrWorktreesForPolling(
  * This bypasses the normal remote polling interval.
  * Useful when you want to force-refresh PR status.
  */
-export async function triggerImmediateRemotePoll(): Promise<void> {
-  if (!isTauri()) return
-  await invoke('trigger_immediate_remote_poll')
+export function triggerImmediateRemotePoll(
+  worktreeId?: string | null
+): Promise<void> {
+  return triggerImmediatePoll('trigger_immediate_remote_poll', worktreeId)
 }
 
 /** Keep a worktree id on path-based git commands so routing can see its owner. */

@@ -736,7 +736,7 @@ export function MagicModal() {
               }
 
               clearGitDiffSelectedFiles()
-              triggerImmediateGitPoll()
+              triggerImmediateGitPoll(selectedWorktreeId)
               window.dispatchEvent(new CustomEvent('git-commit-completed'))
               if (worktree.project_id) {
                 fetchWorktreesStatus(worktree.project_id)
@@ -804,7 +804,7 @@ export function MagicModal() {
               'revert_last_local_commit',
               { worktreeId: worktree.id, worktreePath: worktree.path }
             )
-            triggerImmediateGitPoll()
+            triggerImmediateGitPoll(worktree.id)
             if (worktree.project_id) fetchWorktreesStatus(worktree.project_id)
             toast.success(`Reverted: ${result.commit_message}`, {
               id: revertToastId,
@@ -863,8 +863,8 @@ export function MagicModal() {
                 remote,
                 worktree.id
               )
-              triggerImmediateGitPoll()
-              triggerImmediateRemotePoll()
+              triggerImmediateGitPoll(worktree.id)
+              triggerImmediateRemotePoll(worktree.id)
               if (worktree.project_id) fetchWorktreesStatus(worktree.project_id)
               if (result.permissionDenied) {
                 opToast.error(
@@ -963,7 +963,7 @@ export function MagicModal() {
                 selectedWorktreeId,
               ],
             })
-            triggerImmediateGitPoll()
+            triggerImmediateGitPoll(worktree.id)
             if (worktree.project_id) fetchWorktreesStatus(worktree.project_id)
             toast.success(
               result.existing
@@ -1005,7 +1005,7 @@ export function MagicModal() {
               queryClient.invalidateQueries({
                 queryKey: projectsQueryKeys.worktrees(worktree.project_id),
               })
-              triggerImmediateGitPoll()
+              triggerImmediateGitPoll(selectedWorktreeId)
               if (worktree.project_id) fetchWorktreesStatus(worktree.project_id)
               toast.success(`Deleted "${worktree.name}"`, {
                 id: cleanupToastId,
@@ -1048,7 +1048,7 @@ export function MagicModal() {
                     onClick: () => executeGitDirectly('push'),
                   },
                 })
-                triggerImmediateGitPoll()
+                triggerImmediateGitPoll(selectedWorktreeId)
                 return
               }
 
@@ -1776,7 +1776,7 @@ ${resolveInstructions}`
       queryClient.invalidateQueries({
         queryKey: [...projectsQueryKeys.all, 'worktree', selectedWorktreeId],
       })
-      triggerImmediateGitPoll()
+      triggerImmediateGitPoll(selectedWorktreeId)
       if (worktree.project_id) fetchWorktreesStatus(worktree.project_id)
     } catch (error) {
       setLinkPrError(`Failed to search current branch for PR: ${error}`)
@@ -1809,7 +1809,7 @@ ${resolveInstructions}`
       queryClient.invalidateQueries({
         queryKey: [...projectsQueryKeys.all, 'worktree', selectedWorktreeId],
       })
-      triggerImmediateGitPoll()
+      triggerImmediateGitPoll(selectedWorktreeId)
       if (worktree.project_id) fetchWorktreesStatus(worktree.project_id)
 
       toast.success(`Linked PR #${result.pr_number}: ${result.title}`, {
@@ -1849,7 +1849,7 @@ ${resolveInstructions}`
       queryClient.invalidateQueries({
         queryKey: [...projectsQueryKeys.all, 'worktree', selectedWorktreeId],
       })
-      triggerImmediateGitPoll()
+      triggerImmediateGitPoll(selectedWorktreeId)
       if (worktree.project_id) fetchWorktreesStatus(worktree.project_id)
 
       toast.success(prNumber ? `Unlinked PR #${prNumber}` : 'Unlinked PR')

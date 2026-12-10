@@ -2717,7 +2717,7 @@ export function useCommitChanges() {
       logger.info('Changes committed successfully', { commitHash })
       return commitHash
     },
-    onSuccess: commitHash => {
+    onSuccess: (commitHash, { worktreeId }) => {
       const shortHash = commitHash.slice(0, 7)
       toast.success(`Changes committed`, { description: shortHash })
       // Refresh git status after commit (dynamic import avoids circular dep
@@ -2726,7 +2726,7 @@ export function useCommitChanges() {
       // the next status event.
       void import('@/services/git-status').then(
         ({ triggerImmediateGitPoll }) => {
-          void triggerImmediateGitPoll()
+          void triggerImmediateGitPoll(worktreeId)
         }
       )
     },

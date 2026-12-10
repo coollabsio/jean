@@ -152,7 +152,7 @@ export function CheckpointRestoreDialog({
   }, [open, checkpoint, worktreeId, onOpenChange, resetLocal])
 
   const refreshAfterRestore = useCallback(async () => {
-    triggerImmediateGitPoll()
+    triggerImmediateGitPoll(worktreeId)
     await queryClient.invalidateQueries({
       queryKey: checkpointQueryKeys.worktree(worktreeId),
     })

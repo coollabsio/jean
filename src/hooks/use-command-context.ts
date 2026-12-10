@@ -608,7 +608,7 @@ export function useCommandContext(
 
   // Git - Refresh git status immediately
   const refreshGitStatus = useCallback(() => {
-    triggerImmediateGitPoll()
+    triggerImmediateGitPoll(useChatStore.getState().activeWorktreeId)
     notify('Git status refreshed', undefined, { type: 'info' })
   }, [])
 

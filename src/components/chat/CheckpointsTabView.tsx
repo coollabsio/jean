@@ -288,7 +288,7 @@ export function CheckpointsTabView({
     try {
       await restoreAiCheckpointFile(worktreeId, selected.id, fileRestoreTarget)
       toast.success(`Restored ${getFilename(fileRestoreTarget)}`)
-      triggerImmediateGitPoll()
+      triggerImmediateGitPoll(worktreeId)
       await loadDiff(selected)
       setFileRestoreTarget(null)
     } catch (e) {

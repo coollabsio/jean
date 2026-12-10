@@ -481,7 +481,7 @@ export function useGitOperations({
           }
 
           clearGitDiffSelectedFiles()
-          triggerImmediateGitPoll()
+          triggerImmediateGitPoll(activeWorktreeId)
           window.dispatchEvent(new CustomEvent('git-commit-completed'))
           opToast.success(
             `${prefix}: ${job.response.message.split('\n')[0]}`,
@@ -559,7 +559,7 @@ export function useGitOperations({
             }
 
             clearGitDiffSelectedFiles()
-            triggerImmediateGitPoll()
+            triggerImmediateGitPoll(activeWorktreeId)
             window.dispatchEvent(new CustomEvent('git-commit-completed'))
 
             const result = job.response
@@ -666,8 +666,8 @@ export function useGitOperations({
           remote,
           activeWorktreeId ?? undefined
         )
-        triggerImmediateGitPoll()
-        triggerImmediateRemotePoll()
+        triggerImmediateGitPoll(activeWorktreeId)
+        triggerImmediateRemotePoll(activeWorktreeId)
         if (result.permissionDenied) {
           opToast.error(
             `No permission to push to PR #${worktree?.pr_number}. Create a separate PR instead.`,
@@ -711,7 +711,7 @@ export function useGitOperations({
   // the merge commit is pushed, so offer the push instead of faking the status.
   const notifyCleanBaseMerge = useCallback(
     (toastId: string | number) => {
-      triggerImmediateGitPoll()
+      triggerImmediateGitPoll(activeWorktreeId)
       toast.success('No conflicts — base branch merged cleanly', {
         id: toastId,
         description: 'Push the merge commit to clear the conflict on the PR.',
@@ -722,7 +722,7 @@ export function useGitOperations({
         },
       })
     },
-    [handlePush]
+    [activeWorktreeId, handlePush]
   )
 
   const handleRevertLastCommit = useCallback(async () => {
@@ -736,7 +736,7 @@ export function useGitOperations({
         'revert_last_local_commit',
         { worktreeId: activeWorktreeId, worktreePath: activeWorktreePath }
       )
-      triggerImmediateGitPoll()
+      triggerImmediateGitPoll(activeWorktreeId)
       if (worktree?.project_id) fetchWorktreesStatus(worktree.project_id)
       revertToast.success(`Reverted: ${result.commit_message}`)
     } catch (error) {
@@ -1187,7 +1187,7 @@ export function useGitOperations({
         queryClient.invalidateQueries({
           queryKey: projectsQueryKeys.worktrees(worktree.project_id),
         })
-        triggerImmediateGitPoll()
+        triggerImmediateGitPoll(activeWorktreeId)
         if (worktree.project_id) fetchWorktreesStatus(worktree.project_id)
         toast.success(`Deleted "${worktree.name}"`, { id: cleanupToastId })
       } catch (cleanupError) {
