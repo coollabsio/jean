@@ -383,6 +383,12 @@ export async function fetchAndSeedProjectBootstrap(
   return merged
 }
 
+/**
+ * Cache time of the project canvas data (worktrees and session lists). It is
+ * long so a project you opened before shows at once when you go back to it.
+ */
+export const CANVAS_GC_TIME = 1000 * 60 * 30
+
 function projectBootstrapQueryOptions(
   projectId: string,
   queryClient: QueryClient
@@ -430,7 +436,7 @@ function projectBootstrapQueryOptions(
     },
     enabled: !!projectId,
     staleTime: 1000 * 60 * 5,
-    gcTime: 1000 * 60 * 2,
+    gcTime: CANVAS_GC_TIME,
   }
 }
 
@@ -472,7 +478,7 @@ function worktreesQueryOptions(
     },
     enabled: enabled && !!projectId,
     staleTime: 1000 * 60 * 5,
-    gcTime: 1000 * 60 * 2,
+    gcTime: CANVAS_GC_TIME,
   }
 }
 

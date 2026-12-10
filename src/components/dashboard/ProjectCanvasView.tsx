@@ -109,10 +109,12 @@ import {
   useRemoveProject,
   useReorderWorktrees,
   projectsQueryKeys,
+  CANVAS_GC_TIME,
   type PackageScript,
 } from '@/services/projects'
 import { chatQueryKeys, cancelChatMessage, useSession } from '@/services/chat'
 import { JeanLoadingScreen } from '@/components/shared/JeanLoadingScreen'
+import { CanvasLoadingView } from './CanvasLoadingView'
 import {
   useDependabotAlerts,
   useGitHubIssues,
@@ -734,7 +736,7 @@ export function ProjectCanvasView({
         },
         enabled: !!wt.id && !!wt.path,
         staleTime: 1000 * 60 * 5,
-        gcTime: 1000 * 60 * 2,
+        gcTime: CANVAS_GC_TIME,
       })),
     [readyWorktrees]
   )
@@ -2732,8 +2734,16 @@ export function ProjectCanvasView({
     setSessionRestoreSettled(true)
   }
 
-  if ((isLoading && worktreeSections.length === 0) || restoringSession) {
+  if (restoringSession) {
     return <JeanLoadingScreen />
+  }
+  if (isLoading && worktreeSections.length === 0) {
+    return (
+      <CanvasLoadingView
+        projectName={project?.name ?? ''}
+        titleBarNameSlot={titleBarNameSlot}
+      />
+    )
   }
 
   if (!project) {

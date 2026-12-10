@@ -151,6 +151,9 @@ export function useConsolidatedUnreadSessions(enabled = true) {
     // while the fetch runs.
     staleTime: 0,
     gcTime: 120_000,
+    // A server that goes online or offline changes the key; keep the last
+    // rows until the new fetch ends, so the list does not go empty.
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -172,5 +175,8 @@ export function useConsolidatedUnreadSessionCount() {
     staleTime: 60_000,
     gcTime: 120_000,
     refetchInterval: native ? 60_000 : false,
+    // A server that goes online or offline changes the key; keep the last
+    // count until the new fetch ends, so the bell badge does not blink.
+    placeholderData: keepPreviousData,
   })
 }
