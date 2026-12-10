@@ -1,8 +1,14 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
-import { invoke } from '@/lib/transport'
+import { invoke, listen } from '@/lib/transport'
 import { updateTargetLabel } from '@/lib/environment'
 import { isNewerVersion } from '@/lib/version-utils'
+import { usePreferences } from '@/services/preferences'
+
+interface AutoUpdatedEvent {
+  pluginId: string
+  message: string
+}
 
 interface SkillPackStatus {
   installed_version?: string | null
@@ -18,10 +24,32 @@ const FIRST_CHECK_DELAY_MS = 20_000
 const CHECK_INTERVAL_MS = 60 * 60_000
 
 /**
- * Shows an update toast for installed pstack and Caveman packs. It never
- * updates on its own: the user starts the update with the toast button.
+ * Shows an update toast for installed pstack and Caveman packs. The user
+ * starts the update with the toast button. Packs with auto-update on
+ * (`opinionated_auto_update`) are updated by the backend instead, which
+ * sends `opinionated:auto-updated` when it is done.
  */
 export function useSkillPackUpdateCheck() {
+  const { data: preferences } = usePreferences()
+  const autoUpdateRef = useRef<string[]>([])
+  autoUpdateRef.current = preferences?.opinionated_auto_update ?? []
+
+  useEffect(() => {
+    const unlisten = listen<AutoUpdatedEvent>(
+      'opinionated:auto-updated',
+      event => {
+        // Remote servers send this event too, so it has no target label.
+        toast.success(`Auto-update: ${event.payload.message}`, {
+          id: `opinionated-auto-updated-${event.payload.pluginId}`,
+          duration: 5000,
+        })
+      }
+    )
+    return () => {
+      void unlisten.then(stop => stop())
+    }
+  }, [])
+
   useEffect(() => {
     // "Later" hides a version until the next app start.
     const postponed = new Map<string, string>()
@@ -50,7 +78,8 @@ export function useSkillPackUpdateCheck() {
     }
 
     const checkPack = async (pack: (typeof SKILL_PACKS)[number]) => {
-      if (updating.has(pack.id)) return
+      if (updating.has(pack.id) || autoUpdateRef.current.includes(pack.id))
+        return
       const status = await invoke<SkillPackStatus>(
         'check_opinionated_plugin_status',
         { pluginName: pack.id }

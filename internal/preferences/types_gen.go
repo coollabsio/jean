@@ -78,6 +78,7 @@ type AppPreferences struct {
 	FavoriteBaseBranches            []string                    `json:"favorite_base_branches"`
 	FavoriteMagicOptions            []string                    `json:"favorite_magic_options"`
 	FastModeModels                  []string                    `json:"fast_mode_models"`
+	OpinionatedAutoUpdate           []string                    `json:"opinionated_auto_update"`
 	CanvasLayout                    string                      `json:"canvas_layout"`
 	DefaultExecutionMode            string                      `json:"default_execution_mode"`
 	DefaultBackend                  string                      `json:"default_backend"`
@@ -230,6 +231,7 @@ func defaultAppPreferences() AppPreferences {
 		FavoriteBaseBranches:            []string{},
 		FavoriteMagicOptions:            []string{},
 		FastModeModels:                  []string{},
+		OpinionatedAutoUpdate:           []string{},
 		CanvasLayout:                    "list",
 		DefaultExecutionMode:            "yolo",
 		DefaultBackend:                  "claude",
@@ -388,6 +390,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		FavoriteBaseBranches:            []string{},
 		FavoriteMagicOptions:            []string{},
 		FastModeModels:                  []string{},
+		OpinionatedAutoUpdate:           []string{},
 		CanvasLayout:                    "list",
 		DefaultExecutionMode:            "yolo",
 		DefaultBackend:                  "claude",
@@ -536,6 +539,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "favorite_base_branches", alias: "", required: false, nullable: false}, &x.FavoriteBaseBranches),
 		decodeField(obj, fieldSpec{key: "favorite_magic_options", alias: "", required: false, nullable: false}, &x.FavoriteMagicOptions),
 		decodeField(obj, fieldSpec{key: "fast_mode_models", alias: "", required: false, nullable: false}, &x.FastModeModels),
+		decodeField(obj, fieldSpec{key: "opinionated_auto_update", alias: "", required: false, nullable: false}, &x.OpinionatedAutoUpdate),
 		decodeField(obj, fieldSpec{key: "canvas_layout", alias: "", required: false, nullable: false}, &x.CanvasLayout),
 		decodeField(obj, fieldSpec{key: "default_execution_mode", alias: "", required: false, nullable: false}, &x.DefaultExecutionMode),
 		decodeField(obj, fieldSpec{key: "default_backend", alias: "", required: false, nullable: false}, &x.DefaultBackend),

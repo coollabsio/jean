@@ -3180,6 +3180,9 @@
     "args": [
       "baseBranch",
       "executionMode",
+      "pendingFiles",
+      "pendingImages",
+      "pendingTextFiles",
       "projectId",
       "prompt",
       "targets"

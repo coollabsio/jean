@@ -182,6 +182,7 @@
   "favorite_base_branches": [],
   "favorite_magic_options": [],
   "fast_mode_models": [],
+  "opinionated_auto_update": [],
   "canvas_layout": "list",
   "default_execution_mode": "yolo",
   "default_backend": "claude",

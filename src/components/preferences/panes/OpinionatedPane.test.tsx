@@ -21,6 +21,16 @@ vi.mock('@/lib/platform', () => ({
   openExternal: vi.fn(),
 }))
 
+const prefs = vi.hoisted(() => ({
+  data: { opinionated_auto_update: ['caveman'] },
+  patch: vi.fn(),
+}))
+
+vi.mock('@/services/preferences', () => ({
+  usePreferences: () => ({ data: prefs.data }),
+  usePatchPreferences: () => ({ mutate: prefs.patch }),
+}))
+
 vi.mock('sonner', () => ({
   toast: {
     loading: vi.fn(() => 'toast-id'),
@@ -74,6 +84,29 @@ describe('OpinionatedPane', () => {
       expect(invoke).toHaveBeenCalledWith('uninstall_opinionated_plugin', {
         pluginName: 'superpowers',
       })
+    })
+  })
+
+  it('adds and removes a plugin from the auto-update list', async () => {
+    const user = userEvent.setup()
+
+    render(<OpinionatedPane />)
+
+    const superpowers = await screen.findByRole('switch', {
+      name: 'Auto-update Superpowers',
+    })
+    const caveman = screen.getByRole('switch', { name: 'Auto-update Caveman' })
+    expect(superpowers).not.toBeChecked()
+    expect(caveman).toBeChecked()
+
+    await user.click(superpowers)
+    expect(prefs.patch).toHaveBeenLastCalledWith({
+      opinionated_auto_update: ['caveman', 'superpowers'],
+    })
+
+    await user.click(caveman)
+    expect(prefs.patch).toHaveBeenLastCalledWith({
+      opinionated_auto_update: [],
     })
   })
 

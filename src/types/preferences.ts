@@ -1445,6 +1445,7 @@ export interface AppPreferences {
   favorite_base_branches?: string[]
   favorite_magic_options?: string[] // Starred Magic menu option ids shown first in the mobile Magic sheet
   fast_mode_models: string[] // Model keys ("backend:baseModel") with fast tier last enabled
+  opinionated_auto_update?: string[] // Opinionated plugin ids that the server updates automatically
 
   default_execution_mode: ExecutionMode // Default workflow/permission policy for new sessions
   default_backend: CliBackend // Default CLI backend for new sessions
@@ -2923,6 +2924,7 @@ export const defaultPreferences: AppPreferences = {
   favorite_base_branches: [],
   favorite_magic_options: [],
   fast_mode_models: [],
+  opinionated_auto_update: [],
   default_execution_mode: 'yolo', // Default: Full access
   default_backend: 'claude', // Default: Claude
   default_new_session_kind: 'chat', // Default: Jean Chat for CMD+T

@@ -8,6 +8,8 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
+import { usePatchPreferences, usePreferences } from '@/services/preferences'
 import {
   Download,
   Loader2,
@@ -287,6 +289,20 @@ function PluginCard({ plugin }: { plugin: PluginDefinition }) {
   const [installing, setInstalling] = useState(false)
   const [uninstalling, setUninstalling] = useState(false)
   const serverId = useOptionalSettingsTargetServerId()
+  const { data: preferences } = usePreferences()
+  const patchPreferences = usePatchPreferences()
+  const autoUpdateIds = preferences?.opinionated_auto_update ?? []
+  const autoUpdate = autoUpdateIds.includes(plugin.id)
+
+  const handleAutoUpdateChange = useCallback(
+    (enabled: boolean) => {
+      const others = autoUpdateIds.filter(id => id !== plugin.id)
+      patchPreferences.mutate({
+        opinionated_auto_update: enabled ? [...others, plugin.id] : others,
+      })
+    },
+    [autoUpdateIds, patchPreferences, plugin.id]
+  )
 
   const checkStatus = useCallback(async () => {
     setChecking(true)
@@ -408,6 +424,25 @@ function PluginCard({ plugin }: { plugin: PluginDefinition }) {
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
         ) : present ? (
           <>
+            {!installUnsupported && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+                    <Switch
+                      checked={autoUpdate}
+                      onCheckedChange={handleAutoUpdateChange}
+                      aria-label={`Auto-update ${plugin.name}`}
+                    />
+                    Auto
+                  </label>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-72">
+                  {installedVersion
+                    ? `Jean installs new ${plugin.name} releases by itself (checked every hour).`
+                    : `Jean installs ${plugin.name} again from upstream once a day.`}
+                </TooltipContent>
+              </Tooltip>
+            )}
             <Button
               variant="ghost"
               size="sm"

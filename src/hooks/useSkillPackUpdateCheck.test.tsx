@@ -4,7 +4,23 @@ import { toast } from 'sonner'
 import { invoke } from '@/lib/transport'
 import { useSkillPackUpdateCheck } from './useSkillPackUpdateCheck'
 
-vi.mock('@/lib/transport', () => ({ invoke: vi.fn() }))
+const events = vi.hoisted(() => ({
+  handlers: {} as Record<string, (event: { payload: unknown }) => void>,
+}))
+const prefs = vi.hoisted(() => ({ opinionated_auto_update: [] as string[] }))
+
+vi.mock('@/lib/transport', () => ({
+  invoke: vi.fn(),
+  listen: vi.fn(
+    async (name: string, handler: (event: { payload: unknown }) => void) => {
+      events.handlers[name] = handler
+      return () => undefined
+    }
+  ),
+}))
+vi.mock('@/services/preferences', () => ({
+  usePreferences: () => ({ data: prefs }),
+}))
 vi.mock('@/lib/environment', () => ({ updateTargetLabel: () => 'Local' }))
 vi.mock('sonner', () => ({
   toast: {
@@ -47,6 +63,7 @@ describe('useSkillPackUpdateCheck', () => {
     vi.clearAllMocks()
     statuses.pstack = { installed_version: '0.9.84', latest_version: '0.9.162' }
     statuses.caveman = { installed_version: '5.1.0', latest_version: '5.1.0' }
+    prefs.opinionated_auto_update = []
     mockBackend()
   })
 
@@ -71,7 +88,8 @@ describe('useSkillPackUpdateCheck', () => {
     renderHook(() => useSkillPackUpdateCheck())
     await firstCheck()
 
-    const options = vi.mocked(toast.info).mock.calls[0]?.[1] as unknown as ToastOptions
+    const options = vi.mocked(toast.info).mock
+      .calls[0]?.[1] as unknown as ToastOptions
     await act(async () => options.action.onClick())
 
     expect(invoke).toHaveBeenCalledWith('install_opinionated_plugin', {
@@ -86,7 +104,8 @@ describe('useSkillPackUpdateCheck', () => {
   it('does not show the same version again after Later', async () => {
     renderHook(() => useSkillPackUpdateCheck())
     await firstCheck()
-    const options = vi.mocked(toast.info).mock.calls[0]?.[1] as unknown as ToastOptions
+    const options = vi.mocked(toast.info).mock
+      .calls[0]?.[1] as unknown as ToastOptions
     options.cancel.onClick()
 
     await nextCheck()
@@ -103,5 +122,31 @@ describe('useSkillPackUpdateCheck', () => {
     await firstCheck()
 
     expect(toast.info).not.toHaveBeenCalled()
+  })
+
+  it('leaves packs with auto-update on to the backend', async () => {
+    prefs.opinionated_auto_update = ['pstack']
+    renderHook(() => useSkillPackUpdateCheck())
+    await firstCheck()
+
+    expect(toast.info).not.toHaveBeenCalled()
+    expect(invoke).not.toHaveBeenCalledWith(
+      'install_opinionated_plugin',
+      expect.anything()
+    )
+  })
+
+  it('shows a toast when the backend auto-updated a pack', async () => {
+    renderHook(() => useSkillPackUpdateCheck())
+    await act(async () => undefined)
+
+    events.handlers['opinionated:auto-updated']?.({
+      payload: { pluginId: 'pstack', message: 'pstack updated' },
+    })
+
+    expect(toast.success).toHaveBeenCalledWith(
+      'Auto-update: pstack updated',
+      expect.objectContaining({ id: 'opinionated-auto-updated-pstack' })
+    )
   })
 })
