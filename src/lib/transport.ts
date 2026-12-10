@@ -1060,6 +1060,9 @@ export class WsTransport {
 
     try {
       const res = await this.fetchAuth(authUrl)
+      // A proxy in front of Jean answers 5xx while the server is away. Only
+      // the server's own refusals (401, 403, 429) need the user.
+      if (res.status >= 500) throw new Error(`Server answered ${res.status}`)
       // The server answered: the token is now either in the session cookie or
       // refused. Drop it from browser storage and the URL either way.
       if (!remote) forgetBrowserWebToken()
@@ -1283,7 +1286,7 @@ export class WsTransport {
    *  connection is dead; protocol ping/pong is not visible to browser JS. */
   private static readonly MISSED_HEARTBEATS_BEFORE_DEAD = 2
   private static readonly LIVENESS_CHECK_INTERVAL = 1_000
-  /** Abort a Web Access sign-in probe that hangs on a dead network path. */
+  /** Abort a sign-in probe that hangs on a dead network path. */
   private static readonly AUTH_TIMEOUT = 5_000
   /** Longest the app's resync may hold events after a reconnect. */
   private static readonly RESYNC_HOLD_MAX = 10_000
@@ -1521,7 +1524,6 @@ export class WsTransport {
 
   private connectRetryDelay(): number {
     const attempt = this.connectRetryAttempt
-    if (this.config) return 5_000
     if (this._hasConnectedOnce) {
       // A socket that was up for a while usually comes back at once: retry
       // now. One that drops right after it opens backs off, so a flapping
@@ -1530,6 +1532,8 @@ export class WsTransport {
       if (attempt === 0 && lived >= WsTransport.STABLE_SOCKET_AFTER) return 0
       return Math.min(250 * 2 ** attempt, 5_000)
     }
+    // A saved machine that never answered is checked every few seconds.
+    if (this.config) return 5_000
     // The first connection may wait for the server to start.
     return attempt === 0 ? 100 : Math.min(500 * 2 ** (attempt - 1), 30_000)
   }
@@ -1743,9 +1747,10 @@ export class WsTransport {
     return new URL(path.replace(/^\/+/, ''), base).toString()
   }
 
-  /** Web Access sign-in probe that a wake or a timeout can abort. */
+  /** Sign-in probe that a wake or a timeout can abort. A phone resumes with
+   *  requests that hang on the network path from before the suspend. */
   private fetchAuth(url: string): Promise<Response> {
-    if (!this.isWebAccess) return this.fetchBackend(url)
+    if (!this.isWebAccess && !this.config) return this.fetchBackend(url)
     const controller = new AbortController()
     this.authAbort = controller
     const timeout = setTimeout(

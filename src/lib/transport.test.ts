@@ -1363,26 +1363,82 @@ describe('transport bootstrap', () => {
     expect(MockWebSocket.instances).toHaveLength(1)
   })
 
-  it('reconnects a parallel remote adapter five seconds after disconnect', async () => {
-    vi.useFakeTimers()
-    const transport = await loadTransportModule()
-    const adapter = new transport.WsTransport({
+  function createRemoteAdapter(transport: TransportModule) {
+    return new transport.WsTransport({
       serverId: 'remote-1',
       baseUrl: 'https://jean.example.com',
       getToken: () => 'secret',
       syncGlobalState: false,
     })
+  }
+
+  it('reconnects a parallel remote adapter at once after a long-lived socket drops', async () => {
+    vi.useFakeTimers()
+    const transport = await loadTransportModule()
+    const adapter = createRemoteAdapter(transport)
+    adapter.enableConnect()
+    await flushAsync()
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    getWs(0).close()
+    await vi.advanceTimersByTimeAsync(0)
+    await flushAsync()
+    expect(MockWebSocket.instances).toHaveLength(2)
+    expect(adapter.connected).toBe(true)
+    adapter.dispose()
+  })
+
+  it('aborts a parallel remote adapter sign-in probe that hangs after resume', async () => {
+    vi.useFakeTimers()
+    const transport = await loadTransportModule()
+    const adapter = createRemoteAdapter(transport)
+    adapter.enableConnect()
+    await flushAsync()
+
+    const fetchMock = vi.mocked(fetch)
+    fetchMock.mockClear()
+    // The first probe after the suspend never answers.
+    fetchMock.mockImplementationOnce(
+      (_url, init) =>
+        new Promise((_, reject) =>
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError'))
+          )
+        )
+    )
+    await vi.advanceTimersByTimeAsync(5_000)
+    getWs(0).close()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    // The wake aborts it, and the next probe connects.
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(250)
+    await flushAsync()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(adapter.connected).toBe(true)
+    adapter.dispose()
+  })
+
+  it('keeps retrying when a proxy answers 5xx for a parallel remote adapter', async () => {
+    vi.useFakeTimers()
+    const transport = await loadTransportModule()
+    const adapter = createRemoteAdapter(transport)
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: false,
+      status: 502,
+    } as Response)
 
     adapter.enableConnect()
     await flushAsync()
-    getWs(0).close()
+    expect(adapter.authError).toBeNull()
+    expect(MockWebSocket.instances).toHaveLength(0)
 
-    await vi.advanceTimersByTimeAsync(4_999)
-    expect(MockWebSocket.instances).toHaveLength(1)
-
-    await vi.advanceTimersByTimeAsync(1)
+    await vi.advanceTimersByTimeAsync(5_000)
     await flushAsync()
-    expect(MockWebSocket.instances).toHaveLength(2)
+    expect(MockWebSocket.instances).toHaveLength(1)
+    expect(adapter.connected).toBe(true)
+    adapter.dispose()
   })
 
   it('builds authenticated project-file URLs for a remote server avatar', async () => {

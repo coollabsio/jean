@@ -72,8 +72,8 @@ describe('MainWindowContent with an unreachable server', () => {
     setRemoteStatus('connecting')
     render(<MainWindowContent />)
     expect(screen.queryByTestId('project-canvas')).toBeNull()
-    expect(screen.getByText('DEV Server is offline')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeTruthy()
+    expect(screen.getByText('Reconnecting to DEV Server…')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Retry now' })).toBeTruthy()
   })
 
   it('hides the chat of a worktree on an offline server', () => {
