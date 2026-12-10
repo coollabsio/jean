@@ -1275,6 +1275,20 @@ export function useCloseSession() {
       logger.info('Session closed', { newActiveId })
       return newActiveId
     },
+    // Remove the tab at once; the backend round trip and refetch come later.
+    onMutate: async ({ worktreeId, sessionId }) => {
+      const queryKey = chatQueryKeys.sessions(worktreeId)
+      await queryClient.cancelQueries({ queryKey })
+      const previous = queryClient.getQueriesData<WorktreeSessions>({
+        queryKey,
+      })
+      queryClient.setQueriesData<WorktreeSessions>({ queryKey }, old =>
+        old?.sessions
+          ? { ...old, sessions: old.sessions.filter(s => s.id !== sessionId) }
+          : old
+      )
+      return { previous }
+    },
     onSuccess: (newActiveId, { worktreeId, sessionId }) => {
       queryClient.invalidateQueries({
         queryKey: chatQueryKeys.sessions(worktreeId),
@@ -1316,7 +1330,10 @@ export function useCloseSession() {
         })
       }
     },
-    onError: error => {
+    onError: (error, _vars, context) => {
+      for (const [key, data] of context?.previous ?? []) {
+        queryClient.setQueryData(key, data)
+      }
       if (isWsDisconnectError(error)) return
       const message =
         error instanceof Error

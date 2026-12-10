@@ -219,8 +219,8 @@ func CloseSession(ctx context.Context, rt *core.Runtime, worktreeID, worktreePat
 	// chat:cancelled event.
 	_, _ = registry.CancelProcessIfRunning(rt, sessionID, worktreeID)
 
-	messages, _ := store.LoadSessionMessages(rt, sessionID)
-	removeOutright := len(messages) == 0
+	hasMessages, _ := store.HasSessionMessages(rt, sessionID)
+	removeOutright := !hasMessages
 
 	var newActive *string
 	err := store.WithSessionsMut(rt, worktreeID, func(sessions *model.WorktreeSessions) error {

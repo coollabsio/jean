@@ -160,6 +160,20 @@ func selectRenderableRunWindow(runs []model.RunEntry, limit, beforeRunIndex *int
 	return indices, start
 }
 
+// HasSessionMessages reports whether the session has any message, without
+// parsing run logs of renderable runs: each selected run gives a message.
+func HasSessionMessages(rt *core.Runtime, sessionID string) (bool, error) {
+	metadata, err := LoadMetadata(rt, sessionID)
+	if err != nil || metadata == nil {
+		return false, err
+	}
+	one := 1
+	indices, _ := selectRenderableRunWindow(metadata.Runs, &one, nil, func(_ int, run *model.RunEntry) bool {
+		return run.IsRenderableInChatHistory() || cancelledCodexRunHasVisibleArtifacts(rt, sessionID, metadata.Backend, run)
+	})
+	return len(indices) > 0, nil
+}
+
 // LoadSessionMessages loads every message of a session from its run logs.
 func LoadSessionMessages(rt *core.Runtime, sessionID string) ([]model.ChatMessage, error) {
 	loaded, err := LoadSessionMessagesWindow(rt, sessionID, nil, nil)
