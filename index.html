@@ -30,6 +30,18 @@
         // launch screen; its loader keeps that colour (see #jean-loader).
         if (/\bJeanMobile\//.test(navigator.userAgent)) {
           document.documentElement.classList.add('jean-mobile-shell')
+          // For its first frames WebKit lays the page out before it applies
+          // viewport-fit=cover, in a viewport short of the safe areas, so a
+          // logo centred in it sits too high and then jumps. The launch screen
+          // centres the logo on the screen: use the screen's height
+          // (screen.* is portrait on iOS, whatever the orientation).
+          const long = Math.max(screen.width, screen.height)
+          const short = Math.min(screen.width, screen.height)
+          const screenHeight = innerWidth > innerHeight ? short : long
+          document.documentElement.style.setProperty(
+            '--jean-screen-height',
+            screenHeight + 'px'
+          )
         }
 
         // Apply the active custom theme before the first paint. Mirrors
@@ -79,6 +91,10 @@
          the loader keeps the launch colour and the two look the same. */
       .jean-mobile-shell #jean-loader {
         background: #0a0a0a;
+        align-items: flex-start;
+      }
+      .jean-mobile-shell #jean-loader img {
+        margin-top: calc(var(--jean-screen-height, 100dvh) / 2 - 60px);
       }
       #jean-loader.jean-loader-on-top {
         z-index: 120;

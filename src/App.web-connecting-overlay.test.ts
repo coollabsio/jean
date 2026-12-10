@@ -16,10 +16,10 @@ describe('web connecting overlay', () => {
     expect(source.match(/<JeanLoadingScreen \/>/g)).toHaveLength(1)
     // A dropped WebSocket or the wake check covers the mounted view.
     expect(source).toContain(
-      '{webBackend && (webReconnecting || wsCheckingConnection) && (\n          <JeanLoadingScreen onTop />'
+      '{webBackend && (webReconnecting || wsCheckingConnection) && (\n          <JeanLoadingScreen logo onTop />'
     )
     expect(source.indexOf('<MainWindow />')).toBeLessThan(
-      source.indexOf('<JeanLoadingScreen onTop />')
+      source.indexOf('<JeanLoadingScreen logo onTop />')
     )
     expect(source).toContain('connectTransport()')
     expect(source).toContain('fixed inset-0 z-[80]')

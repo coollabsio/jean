@@ -51,4 +51,17 @@ describe('app loader', () => {
     release()
     expect(loader().classList.contains('jean-loader-on-top')).toBe(false)
   })
+
+  it('ends startup once the logo screen first hides', async () => {
+    vi.useFakeTimers()
+    const { holdAppLoader, isAppStarting, releaseBootLoader } =
+      await loadFresh()
+
+    const release = holdAppLoader()
+    releaseBootLoader()
+    release()
+    expect(isAppStarting()).toBe(true)
+    vi.advanceTimersByTime(200)
+    expect(isAppStarting()).toBe(false)
+  })
 })

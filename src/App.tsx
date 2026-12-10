@@ -1668,8 +1668,9 @@ function App() {
     <ErrorBoundary>
       <ThemeProvider>
         <MainWindow />
+        {/* The logo screen, as at startup, so a reconnect looks the same. */}
         {webBackend && (webReconnecting || wsCheckingConnection) && (
-          <JeanLoadingScreen onTop />
+          <JeanLoadingScreen logo onTop />
         )}
         {webBackend && <WsAuthErrorOverlay />}
         <NetworkOfflineScreen />
