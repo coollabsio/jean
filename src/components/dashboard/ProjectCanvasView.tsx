@@ -95,7 +95,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
-import { Spinner } from '@/components/ui/spinner'
 import {
   useProjectsBootstrap,
   useProjects,
@@ -112,7 +111,8 @@ import {
   projectsQueryKeys,
   type PackageScript,
 } from '@/services/projects'
-import { chatQueryKeys, cancelChatMessage } from '@/services/chat'
+import { chatQueryKeys, cancelChatMessage, useSession } from '@/services/chat'
+import { JeanLoadingScreen } from '@/components/shared/JeanLoadingScreen'
 import {
   useDependabotAlerts,
   useGitHubIssues,
@@ -1394,6 +1394,12 @@ export function ProjectCanvasView({
   // Until then, show a loader so the worktree list does not flash first.
   const [awaitingSessionRestore] = useState(
     () => !!useChatStore.getState().lastOpenedPerProject[projectId]
+  )
+  const [sessionRestoreSettled, setSessionRestoreSettled] = useState(false)
+  const restoredSessionId = useChatStore(state =>
+    selectedWorktreeModal
+      ? (state.activeSessionIds[selectedWorktreeModal.worktreeId] ?? null)
+      : null
   )
   const searchInputRef = useRef<HTMLInputElement>(null)
   // Track highlighted card to survive reordering
@@ -2709,12 +2715,25 @@ export function ProjectCanvasView({
     selectedIndex === null &&
     (isLoading || flatCards.some(fc => !fc.isPending && fc.card))
 
+  // Keep the startup loading screen over the reopened session until its
+  // messages load, so the app shows one loader instead of three in a row.
+  const restoredSessionTarget =
+    awaitingSessionRestore && !sessionRestoreSettled && selectedWorktreeModal
+      ? selectedWorktreeModal
+      : null
+  const { isLoading: restoredSessionLoading } = useSession(
+    restoredSessionTarget ? restoredSessionId : null,
+    restoredSessionTarget?.worktreeId ?? null,
+    restoredSessionTarget?.worktreePath ?? null
+  )
+  const restoredSessionPending =
+    !!restoredSessionTarget && sessionModalOpen && restoredSessionLoading
+  if (restoredSessionTarget && !restoredSessionPending) {
+    setSessionRestoreSettled(true)
+  }
+
   if ((isLoading && worktreeSections.length === 0) || restoringSession) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <Spinner className="h-6 w-6" />
-      </div>
-    )
+    return <JeanLoadingScreen />
   }
 
   if (!project) {
@@ -3512,9 +3531,13 @@ export function ProjectCanvasView({
         </AlertDialogContent>
       </AlertDialog>
 
+      {restoredSessionPending && <JeanLoadingScreen />}
+
       {/* Session Chat Modal */}
       {sessionModalMounted && (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={awaitingSessionRestore ? <JeanLoadingScreen /> : null}
+        >
           <SessionChatModal
             worktreeId={selectedWorktreeModal?.worktreeId ?? ''}
             worktreePath={selectedWorktreeModal?.worktreePath ?? ''}
