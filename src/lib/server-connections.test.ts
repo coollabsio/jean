@@ -195,4 +195,21 @@ describe('ServerConnectionManager', () => {
     unlisten()
     expect(handlers.size).toBe(0)
   })
+
+  it('leaves Local out of the snapshot in the phone app', () => {
+    const ua = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (iPhone) JeanMobile/0.1.0')
+    try {
+      const manager = new ServerConnectionManager({
+        isNative: () => true,
+        invokeLocal: vi.fn(async () => 'local'),
+        createRemote: () => adapter(),
+      })
+      manager.sync([remote('r1')])
+      expect([...manager.getSnapshot().keys()]).toEqual(['r1'])
+    } finally {
+      ua.mockRestore()
+    }
+  })
 })

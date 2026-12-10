@@ -18,7 +18,7 @@ import {
 import { Kbd } from '@/components/ui/kbd'
 import { usePreferences } from '@/services/preferences'
 import { formatShortcutDisplay, DEFAULT_KEYBINDINGS } from '@/types/keybindings'
-import { isNativeApp } from '@/lib/environment'
+import { isDesktopWindow } from '@/lib/environment'
 import { UnreadBell } from '@/components/unread/UnreadBell'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { LinuxWindowControls } from './LinuxWindowControls'
@@ -78,7 +78,7 @@ export function TitleBar({
     (preferences?.keybindings?.toggle_file_browser ||
       DEFAULT_KEYBINDINGS.toggle_file_browser) as string
   )
-  const native = isNativeApp()
+  const native = isDesktopWindow()
   const selectedProjectId = useProjectsStore(state => state.selectedProjectId)
   const remoteConnections = useRemoteConnections()
   // In a session, the badge names the server of the open worktree: the

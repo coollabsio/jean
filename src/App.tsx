@@ -23,7 +23,10 @@ import {
   isNativeApp,
   setNativeOpenAllowed,
   setWebAccessServerName,
+  isDesktopWindow,
 } from '@/lib/environment'
+import { hasLocalMachine, isJeanMobileShell } from '@/lib/mobile-shell'
+import { MobilePairing } from '@/components/remote/MobilePairing'
 import { useNativeWindowCloseGuard } from '@/hooks/useNativeWindowCloseGuard'
 import { QuitConfirmationDialog } from '@/components/layout/QuitConfirmationDialog'
 import { openExternal, setServerPlatform } from '@/lib/platform'
@@ -1013,7 +1016,7 @@ function App() {
 
   // Add native-app class to body for desktop-only CSS (cursor, user-select, etc.)
   useEffect(() => {
-    if (isNativeApp()) {
+    if (isDesktopWindow()) {
       document.body.classList.add('native-app')
     }
   }, [])
@@ -1042,7 +1045,8 @@ function App() {
 
   const [cliCheckReady, setCliCheckReady] = useState(false)
   useEffect(() => {
-    if (!isNativeApp()) return
+    // The phone app has no local machine whose CLIs could be checked.
+    if (!isNativeApp() || !hasLocalMachine()) return
     return scheduleIdleWork(() => setCliCheckReady(true), 2000)
   }, [])
 
@@ -1275,7 +1279,7 @@ function App() {
 
   // Kill all terminals on page refresh/close (backup for Rust-side cleanup)
   useEffect(() => {
-    if (!isNativeApp() || webBackend) return
+    if (!isNativeApp() || webBackend || !hasLocalMachine()) return
 
     const handleBeforeUnload = () => {
       if (isConnectionSwitchPending()) return
@@ -1315,7 +1319,8 @@ function App() {
     // Auto-updater logic - check for updates 5 seconds after app loads
     // (native shell only; web clients use useServerUpdateCheck → host check)
     const checkForUpdates = async () => {
-      if (!isNativeApp()) return
+      // Phone apps update through their store.
+      if (!isNativeApp() || !hasLocalMachine()) return
       const ui = useUIStore.getState()
       // Don't re-offer while deferred, downloading, or already installed (#507)
       if (
@@ -1415,7 +1420,12 @@ function App() {
         webAccessSoundsEnabled: prefs?.web_access_sounds_enabled ?? true,
       })
 
-      if (isNativeApp() && !webBackend && !isConnectionSwitchPending()) {
+      if (
+        isNativeApp() &&
+        !webBackend &&
+        hasLocalMachine() &&
+        !isConnectionSwitchPending()
+      ) {
         // Kill any orphaned terminals from previous native app session/reload.
         // Web access clients must not kill server-owned terminals when their
         // browser tab reloads, sleeps, or is discarded.
@@ -1432,151 +1442,159 @@ function App() {
           })
       }
 
-      // Clean up old recovery files on startup.
-      cleanupOldFiles().catch(error => {
-        logger.warn('Failed to cleanup old recovery files', { error })
-      })
+      // Recovery files and detached runs belong to a local machine.
+      if (hasLocalMachine()) {
+        // Clean up old recovery files on startup.
+        cleanupOldFiles().catch(error => {
+          logger.warn('Failed to cleanup old recovery files', { error })
+        })
 
-      // Check for and resume any detached sessions that are still running.
-      invoke<ResumableSession[]>('check_resumable_sessions')
-        .then(async resumable => {
-          if (!hasPreloadedData()) {
-            queryClient.invalidateQueries({ queryKey: chatQueryKeys.all })
-          }
+        // Check for and resume any detached sessions that are still running.
+        invoke<ResumableSession[]>('check_resumable_sessions')
+          .then(async resumable => {
+            if (!hasPreloadedData()) {
+              queryClient.invalidateQueries({ queryKey: chatQueryKeys.all })
+            }
 
-          if (resumable.length === 0) return
+            if (resumable.length === 0) return
 
-          logger.info('Found resumable sessions', { count: resumable.length })
+            logger.info('Found resumable sessions', { count: resumable.length })
 
-          for (const session of resumable) {
-            logger.info('Resuming session', {
-              session_id: session.session_id,
-              worktree_id: session.worktree_id,
-            })
-            const store = useChatStore.getState()
-            store.addSendingSession(
-              session.session_id,
-              session.started_at * 1000,
-              false
-            )
+            for (const session of resumable) {
+              logger.info('Resuming session', {
+                session_id: session.session_id,
+                worktree_id: session.worktree_id,
+              })
+              const store = useChatStore.getState()
+              store.addSendingSession(
+                session.session_id,
+                session.started_at * 1000,
+                false
+              )
 
-            let sessionSnapshot = queryClient.getQueryData<Session>(
-              chatQueryKeys.session(session.session_id)
-            )
-            let worktreePath = store.getWorktreePath(session.worktree_id)
-            if (!worktreePath) {
-              try {
-                const worktree = await invoke<{ path: string }>(
-                  'get_worktree',
-                  {
+              let sessionSnapshot = queryClient.getQueryData<Session>(
+                chatQueryKeys.session(session.session_id)
+              )
+              let worktreePath = store.getWorktreePath(session.worktree_id)
+              if (!worktreePath) {
+                try {
+                  const worktree = await invoke<{ path: string }>(
+                    'get_worktree',
+                    {
+                      worktreeId: session.worktree_id,
+                    }
+                  )
+                  if (worktree.path) {
+                    worktreePath = worktree.path
+                    store.registerWorktreePath(
+                      session.worktree_id,
+                      worktree.path
+                    )
+                  }
+                } catch (error) {
+                  logger.warn(
+                    'Failed to resolve worktree path for resumable run',
+                    {
+                      session_id: session.session_id,
+                      worktree_id: session.worktree_id,
+                      error,
+                    }
+                  )
+                }
+              }
+              if (worktreePath) {
+                try {
+                  sessionSnapshot = await invoke<Session>('get_session', {
+                    sessionId: session.session_id,
                     worktreeId: session.worktree_id,
-                  }
-                )
-                if (worktree.path) {
-                  worktreePath = worktree.path
-                  store.registerWorktreePath(session.worktree_id, worktree.path)
-                }
-              } catch (error) {
-                logger.warn(
-                  'Failed to resolve worktree path for resumable run',
-                  {
-                    session_id: session.session_id,
-                    worktree_id: session.worktree_id,
-                    error,
-                  }
-                )
-              }
-            }
-            if (worktreePath) {
-              try {
-                sessionSnapshot = await invoke<Session>('get_session', {
-                  sessionId: session.session_id,
-                  worktreeId: session.worktree_id,
-                  worktreePath,
-                })
-                queryClient.setQueryData(
-                  chatQueryKeys.session(session.session_id),
-                  sessionSnapshot
-                )
-              } catch (error) {
-                logger.warn(
-                  'Failed to load session snapshot for resumable run',
-                  {
-                    session_id: session.session_id,
-                    error,
-                  }
-                )
-              }
-            }
-
-            const lastMsg = sessionSnapshot?.messages.at(-1)
-            if (
-              lastMsg?.role === 'assistant' &&
-              lastMsg.id.startsWith('running-')
-            ) {
-              let snapshotContent = lastMsg.content
-              if (!snapshotContent && lastMsg.content_blocks?.length) {
-                const textParts: string[] = []
-                for (const block of lastMsg.content_blocks) {
-                  if (block.type === 'text') {
-                    textParts.push(block.text)
-                  }
-                }
-                snapshotContent = textParts.join('')
-              }
-
-              if (snapshotContent) {
-                const existingContent =
-                  store.streamingContents[session.session_id] ?? ''
-                if (!existingContent.startsWith(snapshotContent)) {
-                  store.setStreamingContent(
-                    session.session_id,
-                    snapshotContent + existingContent
+                    worktreePath,
+                  })
+                  queryClient.setQueryData(
+                    chatQueryKeys.session(session.session_id),
+                    sessionSnapshot
+                  )
+                } catch (error) {
+                  logger.warn(
+                    'Failed to load session snapshot for resumable run',
+                    {
+                      session_id: session.session_id,
+                      error,
+                    }
                   )
                 }
               }
 
-              // All backends need snapshot dedupe: Grok/Pi/Kimi re-emit tool
-              // updates and resume tails from the start of the run log. Without
-              // this, web reconnect while a turn is running doubles the stream.
-              hydrateRunningSnapshot(session.session_id, lastMsg, {
-                allowWhileSending: true,
-                dedupeReplayedOutput: true,
-              })
+              const lastMsg = sessionSnapshot?.messages.at(-1)
+              if (
+                lastMsg?.role === 'assistant' &&
+                lastMsg.id.startsWith('running-')
+              ) {
+                let snapshotContent = lastMsg.content
+                if (!snapshotContent && lastMsg.content_blocks?.length) {
+                  const textParts: string[] = []
+                  for (const block of lastMsg.content_blocks) {
+                    if (block.type === 'text') {
+                      textParts.push(block.text)
+                    }
+                  }
+                  snapshotContent = textParts.join('')
+                }
 
-              queryClient.setQueryData<Session>(
-                chatQueryKeys.session(session.session_id),
-                old =>
-                  old
-                    ? {
-                        ...old,
-                        messages: old.messages.filter(m => m.id !== lastMsg.id),
-                      }
-                    : old
-              )
-            }
+                if (snapshotContent) {
+                  const existingContent =
+                    store.streamingContents[session.session_id] ?? ''
+                  if (!existingContent.startsWith(snapshotContent)) {
+                    store.setStreamingContent(
+                      session.session_id,
+                      snapshotContent + existingContent
+                    )
+                  }
+                }
 
-            if (session.execution_mode) {
-              store.setExecutingMode(
-                session.session_id,
-                session.execution_mode as 'plan' | 'build' | 'yolo'
-              )
-            }
-            invoke('resume_session', {
-              sessionId: session.session_id,
-              worktreeId: session.worktree_id,
-            }).catch(error => {
-              logger.error('Failed to resume session', {
-                session_id: session.session_id,
-                error,
+                // All backends need snapshot dedupe: Grok/Pi/Kimi re-emit tool
+                // updates and resume tails from the start of the run log. Without
+                // this, web reconnect while a turn is running doubles the stream.
+                hydrateRunningSnapshot(session.session_id, lastMsg, {
+                  allowWhileSending: true,
+                  dedupeReplayedOutput: true,
+                })
+
+                queryClient.setQueryData<Session>(
+                  chatQueryKeys.session(session.session_id),
+                  old =>
+                    old
+                      ? {
+                          ...old,
+                          messages: old.messages.filter(
+                            m => m.id !== lastMsg.id
+                          ),
+                        }
+                      : old
+                )
+              }
+
+              if (session.execution_mode) {
+                store.setExecutingMode(
+                  session.session_id,
+                  session.execution_mode as 'plan' | 'build' | 'yolo'
+                )
+              }
+              invoke('resume_session', {
+                sessionId: session.session_id,
+                worktreeId: session.worktree_id,
+              }).catch(error => {
+                logger.error('Failed to resume session', {
+                  session_id: session.session_id,
+                  error,
+                })
+                useChatStore.getState().removeSendingSession(session.session_id)
               })
-              useChatStore.getState().removeSendingSession(session.session_id)
-            })
-          }
-        })
-        .catch(error => {
-          logger.error('Failed to check resumable sessions', { error })
-        })
+            }
+          })
+          .catch(error => {
+            logger.error('Failed to check resumable sessions', { error })
+          })
+      }
 
       clearConnectionSwitch()
     }, 2500)
@@ -1637,7 +1655,7 @@ function App() {
         <JeanLoadingScreen />
         {webBackend && <WsAuthErrorOverlay />}
         <NetworkOfflineScreen />
-        {isNativeApp() && <QuitConfirmationDialog />}
+        {isDesktopWindow() && <QuitConfirmationDialog />}
       </>
     )
   }
@@ -1658,7 +1676,8 @@ function App() {
         <NetworkOfflineScreen />
         {/* App-level dialog so quit confirmation wins over loading overlay
             even if MainWindow's copy is covered / not yet mounted. */}
-        {isNativeApp() && <QuitConfirmationDialog />}
+        {isDesktopWindow() && <QuitConfirmationDialog />}
+        {isJeanMobileShell() && <MobilePairing />}
       </ThemeProvider>
     </ErrorBoundary>
   )

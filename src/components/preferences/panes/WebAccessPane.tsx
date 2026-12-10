@@ -31,6 +31,7 @@ import { copyToClipboard } from '@/lib/clipboard'
 import { isNativeApp } from '@/lib/environment'
 import { SettingsSection } from '../SettingsSection'
 import { InlineField } from '../InlineField'
+import { PairPhoneField } from './PairPhoneField'
 
 const LOOPBACK_BIND_HOSTS = new Set(['localhost', '127.0.0.1', '::1'])
 const WILDCARD_BIND_HOSTS = new Set(['0.0.0.0', '::'])
@@ -621,6 +622,14 @@ export const WebAccessPane: React.FC = () => {
               )}
             </div>
           </InlineField>
+        )}
+
+        {serverStatus?.running && serverStatus?.port && (
+          <PairPhoneField
+            key={showBoundUrl && boundUrl ? boundUrl : ''}
+            defaultUrl={showBoundUrl && boundUrl ? boundUrl : ''}
+            token={tokenRequired ? (serverStatus.token ?? '') : ''}
+          />
         )}
       </SettingsSection>
     </div>

@@ -1,3 +1,5 @@
+import { hasLocalMachine, isJeanMobileShell } from '@/lib/mobile-shell'
+import { parsePairingLink, type PairingLink } from '@/lib/pairing-link'
 import {
   useCallback,
   useEffect,
@@ -11,6 +13,7 @@ import {
   Loader2,
   Pencil,
   Plus,
+  Qr,
   Server,
   Trash2,
 } from '@/components/icons/reicon'
@@ -137,12 +140,15 @@ interface RemoteConnectionsDialogProps {
   open?: boolean
   onOpenChange?: (open: boolean) => void
   showTrigger?: boolean
+  /** A pairing link from the phone app: open the add form filled with it. */
+  pairing?: PairingLink | null
 }
 
 export function RemoteConnectionsDialog({
   open: controlledOpen,
   onOpenChange,
   showTrigger = true,
+  pairing = null,
 }: RemoteConnectionsDialogProps = {}) {
   const connections = useRemoteConnections()
   const localVersion = getLocalJeanVersion()
@@ -342,16 +348,53 @@ export function RemoteConnectionsDialog({
     }
   }, [open, native])
 
-  const beginAdd = () => {
+  const beginAdd = (link: PairingLink | null = null) => {
     setEditingId('new')
-    setAddMode(native ? 'install' : 'url')
-    setForm(EMPTY_URL_FORM)
+    setAddMode(native && hasLocalMachine() && !link ? 'install' : 'url')
+    setForm(link ? { ...EMPTY_URL_FORM, ...link } : EMPTY_URL_FORM)
     setInstallForm(EMPTY_INSTALL_FORM)
     setTunnelForm(EMPTY_TUNNEL_FORM)
     setPendingHostKey(null)
     setError(null)
     setProgress(null)
     setInstalling(false)
+  }
+
+  const beginPairing = useEffectEvent(beginAdd)
+  useEffect(() => {
+    if (open && pairing) beginPairing(pairing)
+  }, [open, pairing])
+
+  // Fill the form from a pairing link pasted in the URL field.
+  const setUrlOrPairingLink = (value: string) => {
+    const link = parsePairingLink(value)
+    setForm(current =>
+      link
+        ? { ...current, ...link, name: link.name || current.name }
+        : { ...current, url: value }
+    )
+  }
+
+  const scanPairingCode = async () => {
+    setError(null)
+    try {
+      const raw = await invoke<string>('scan_mobile_pair_code')
+      if (!raw) return
+      const link = parsePairingLink(raw)
+      if (!link) {
+        setError('This QR code is not a Jean pairing code.')
+        return
+      }
+      setForm(current => ({
+        ...current,
+        ...link,
+        name: link.name || current.name,
+      }))
+    } catch (scanError) {
+      setError(
+        scanError instanceof Error ? scanError.message : String(scanError)
+      )
+    }
   }
 
   const beginEdit = (connection: RemoteConnection) => {
@@ -1155,6 +1198,18 @@ export function RemoteConnectionsDialog({
                   disabled={connectingId !== null}
                 />
               )}
+              {isNew && isJeanMobileShell() && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => void scanPairingCode()}
+                  disabled={connectingId !== null}
+                >
+                  <Qr className="size-4" />
+                  Scan QR code
+                </Button>
+              )}
               <div className="space-y-1.5">
                 <Label htmlFor="remote-name">Name</Label>
                 <Input
@@ -1175,12 +1230,7 @@ export function RemoteConnectionsDialog({
                 <Input
                   id="remote-url"
                   value={form.url}
-                  onChange={event =>
-                    setForm(current => ({
-                      ...current,
-                      url: event.target.value,
-                    }))
-                  }
+                  onChange={event => setUrlOrPairingLink(event.target.value)}
                   placeholder="https://jean.example.com/?token=..."
                   required
                   disabled={connectingId !== null}
@@ -1288,14 +1338,18 @@ export function RemoteConnectionsDialog({
         ) : (
           <div>
             <div className="divide-y">
-              <ConnectionRow
-                name="Local"
-                tone="success"
-                detail="This computer"
-                versionLabel={formatJeanVersionLabel(localVersion)}
-                enabled={native ? localDashboardEnabled : undefined}
-                onEnabledChange={native ? setLocalDashboardEnabled : undefined}
-              />
+              {hasLocalMachine() && (
+                <ConnectionRow
+                  name="Local"
+                  tone="success"
+                  detail="This computer"
+                  versionLabel={formatJeanVersionLabel(localVersion)}
+                  enabled={native ? localDashboardEnabled : undefined}
+                  onEnabledChange={
+                    native ? setLocalDashboardEnabled : undefined
+                  }
+                />
+              )}
               {connections.map(connection => {
                 const versionState = versions[connection.id]
                 const tone = connectionTone(
@@ -1347,7 +1401,7 @@ export function RemoteConnectionsDialog({
               type="button"
               variant="outline"
               className="mt-3 w-full"
-              onClick={beginAdd}
+              onClick={() => beginAdd()}
             >
               <Plus className="mr-2 size-4" />
               Add remote
@@ -1451,6 +1505,8 @@ function AddModeTabs({
   onChange: (mode: AddMode) => void
   disabled?: boolean
 }) {
+  // SSH needs the local machine's tunnel: the phone app adds URLs only.
+  if (!hasLocalMachine()) return null
   return (
     <div
       role="tablist"

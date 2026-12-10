@@ -234,7 +234,7 @@ import {
   useCreateWorktreeKeybinding,
   useWorktreeEvents,
 } from '@/services/projects'
-import { isNativeApp } from '@/lib/environment'
+import { isDesktopWindow, isNativeApp } from '@/lib/environment'
 import { isWindows } from '@/lib/platform'
 
 // Left sidebar resize constraints (pixels)
@@ -578,7 +578,7 @@ export function MainWindow() {
   // On other platforms, use rounded-xl only in native app mode
   const roundedClass = isWindows
     ? !isMaximized && 'rounded-sm'
-    : isNativeApp() && 'rounded-xl'
+    : isDesktopWindow() && 'rounded-xl'
 
   return (
     <div

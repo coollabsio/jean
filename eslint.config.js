@@ -102,8 +102,12 @@ export default tseslint.config(
       // Go side: scripts embedded in the binary and MyGo's generated bindings.
       'internal/**',
       'mygo.ts',
+      // Phone app (mobile/): Go code, MyGo's generated bindings and build output.
+      'mobile/**',
       'node_modules/**',
       'e2e/**',
+      // CI scripts that run with Bun on GitHub runners, outside the app's tsconfig.
+      '.github/**',
       '*.config.js',
       '*.config.ts',
       'vite.config.ts',

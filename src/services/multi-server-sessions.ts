@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { isNativeApp } from '@/lib/environment'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 import { useRemoteConnections } from '@/lib/remote-connections'
 import { useServerConnectionSnapshots } from '@/lib/server-connections'
 import { invoke, invokeForServer } from '@/lib/transport'
@@ -84,7 +85,9 @@ export function useSessionServerSources(): SessionServerSource[] {
   const snapshots = useServerConnectionSnapshots()
   return native
     ? [
-        { serverId: LOCAL_SERVER_ID, name: 'Local', online: true },
+        ...(hasLocalMachine()
+          ? [{ serverId: LOCAL_SERVER_ID, name: 'Local', online: true }]
+          : []),
         ...connections
           .filter(connection => connection.enabled !== false)
           .map(connection => ({

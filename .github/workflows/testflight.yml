@@ -1,0 +1,115 @@
+name: TestFlight
+
+# Builds the iPhone app (mobile/) on a GitHub macOS runner with MyGo and uploads it to TestFlight.
+# Secrets:
+#   IOS_DIST_CERT_P12        base64 of the Apple Distribution certificate (.p12) of team ios.team
+#   IOS_DIST_CERT_PASSWORD   password of the .p12
+#   IOS_PROVISIONING_PROFILE base64 of the App Store provisioning profile for io.coollabs.jean
+#   ASC_API_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID  App Store Connect API key (App Manager)
+#   ASC_APP_ID               App Store Connect → App Information → Apple ID
+# Fill in TestFlight → Test Information first, or the review submission fails.
+# The certificate and the profile expire after one year: renew them and update the secrets.
+on:
+  workflow_dispatch:
+    inputs:
+      external:
+        description: Also add this build to the external group Public and submit it for Beta App Review
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - mobile/**
+      - .github/workflows/testflight.yml
+      - .github/scripts/testflight-distribute.ts
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v5
+      # App Store uploads need the iOS 26 SDK or later.
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+
+      - name: Install signing certificate and profile
+        env:
+          P12: ${{ secrets.IOS_DIST_CERT_P12 }}
+          P12_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(openssl rand -hex 16)"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" > /dev/null
+          # shellcheck disable=SC2046
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$keychain"
+
+          # mygo build picks the installed profile that fits the identifier and ios.distribution.
+          profile="$RUNNER_TEMP/profile.mobileprovision"
+          printf '%s' "$PROFILE" | base64 --decode > "$profile"
+          uuid="$(security cms -D -i "$profile" | plutil -extract UUID raw -)"
+          for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$dir" && cp "$profile" "$dir/$uuid.mobileprovision"
+          done
+
+      - name: Set the build number
+        run: |
+          jq --arg n "$BUILD_NUMBER" '.ios.buildNumber = $n' mobile/mygo.json > mobile/mygo.ci.json
+          mv mobile/mygo.ci.json mobile/mygo.json
+          echo "APP_VERSION=$(jq -r .version mobile/mygo.json)" >> "$GITHUB_ENV"
+
+      - name: Build the .ipa
+        run: go tool mygo build -platform ios mobile
+
+      - name: Upload to TestFlight
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          MYGO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          MYGO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          export MYGO_ASC_KEY="$RUNNER_TEMP/AuthKey_$MYGO_ASC_KEY_ID.p8"
+          printf '%s\n' "$ASC_API_KEY_P8" > "$MYGO_ASC_KEY"
+          go tool mygo publish -platform ios mobile
+
+      - name: Give the build to TestFlight testers
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_APP_ID: ${{ secrets.ASC_APP_ID }}
+          TESTFLIGHT_INTERNAL_GROUP: coolLabs Team
+          TESTFLIGHT_EXTERNAL_GROUP: Public
+          DISTRIBUTE_EXTERNAL: ${{ github.event_name == 'workflow_dispatch' && inputs.external }}
+          WHAT_TO_TEST: ${{ github.event.head_commit.message }}
+        run: |
+          export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          bun .github/scripts/testflight-distribute.ts
+
+      - name: Remove signing files
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP"/AuthKey_*.p8
