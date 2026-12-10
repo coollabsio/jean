@@ -34,6 +34,9 @@ import {
   useRemoteConnections,
 } from '@/lib/remote-connections'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
+import type { Project } from '@/types/projects'
+import { useProjectRepoKeys } from '@/services/project-server-targets'
+import { groupProjectCopies, type ProjectCopies } from './project-copies'
 import {
   isLegacyConnectionCopy,
   serverSubtitle,
@@ -140,60 +143,76 @@ export function CommandPalette() {
     ? (selectedProject.serverId ?? LOCAL_SERVER_ID)
     : getActiveConnectionId()
 
+  // Copies of one repository on several Jean servers share one entry: their
+  // canvas lists the worktrees of all copies.
+  const repoKeys = useProjectRepoKeys(projects, commandPaletteOpen)
+
   // Create dynamic project commands (sorted by last-accessed, most recent first)
   // Current project is excluded so the previous project is first (quick CMD+K → Enter switching).
   const projectCommands = useMemo((): ProjectCommand[] => {
-    return projects
-      .filter(
-        p =>
-          !p.is_folder &&
-          p.id !== selectedProjectId &&
-          !isLegacyConnectionCopy(p)
-      )
+    const serverIdOf = (project: Project) => project.serverId ?? LOCAL_SERVER_ID
+    const groups = groupProjectCopies(
+      projects.filter(p => !p.is_folder && !isLegacyConnectionCopy(p)),
+      repoKeys,
+      projectAccessTimestamps
+    )
+    const lastAccess = (copies: Project[]) =>
+      Math.max(...copies.map(p => projectAccessTimestamps[p.id] ?? 0))
+    const isActive = (group: ProjectCopies) =>
+      group.copies.some(p => serverIdOf(p) === activeServerId)
+    return groups
+      .filter(group => !group.copies.some(p => p.id === selectedProjectId))
       .sort((a, b) => {
-        const aIsActive = (a.serverId ?? LOCAL_SERVER_ID) === activeServerId
-        const bIsActive = (b.serverId ?? LOCAL_SERVER_ID) === activeServerId
-        if (aIsActive !== bIsActive) return aIsActive ? -1 : 1
-
-        const aTime = projectAccessTimestamps[a.id] ?? 0
-        const bTime = projectAccessTimestamps[b.id] ?? 0
-        return bTime - aTime
+        const aIsActive = isActive(a)
+        if (aIsActive !== isActive(b)) return aIsActive ? -1 : 1
+        return lastAccess(b.copies) - lastAccess(a.copies)
       })
-      .map(project => {
+      .map(({ primary: project, copies, repoKey }) => {
         const isServer = !!project.server
+        const serverNames = copies.map(p => p.serverName ?? 'Local')
+        const multiCopy = copies.length > 1
         return {
           id: `goto-project-${project.id}`,
           label: project.name,
           // Server badge beside the name; machines show their kind or SSH target
           description: isServer
             ? serverSubtitle(project, native)
-            : native &&
-                (project.serverId ?? LOCAL_SERVER_ID) !== LOCAL_SERVER_ID
-              ? project.serverName
-              : undefined,
-          serverName: project.serverName ?? 'Local',
+            : multiCopy
+              ? serverNames.join(', ')
+              : native && serverIdOf(project) !== LOCAL_SERVER_ID
+                ? project.serverName
+                : undefined,
+          serverName: serverNames.join(' '),
           avatarUrl: projectAvatarUrl(project, appDataDir),
           avatarFallback: project.name[0]?.toUpperCase() ?? '?',
           isServer,
           group: isServer ? 'servers' : 'projects',
-          accessedAt: projectAccessTimestamps[project.id] ?? 0,
+          accessedAt: lastAccess(copies),
           keywords: [
             ...(isServer ? ['machine', 'server'] : ['project']),
             'switch',
             'open',
             project.name.toLowerCase(),
-            (project.serverName ?? 'local').toLowerCase(),
+            ...serverNames.map(name => name.toLowerCase()),
           ],
           execute: () => {
             useChatStore.getState().clearActiveWorktree()
-            if (isServer) openServerProject(project.id, queryClient)
-            else useProjectsStore.getState().selectProject(project.id)
+            if (isServer) {
+              openServerProject(project.id, queryClient)
+              return
+            }
+            // Open the canvas with the worktrees of every copy.
+            if (repoKey) {
+              useProjectsStore.getState().setCanvasServerFilter(repoKey, 'all')
+            }
+            useProjectsStore.getState().selectProject(project.id)
           },
         }
       })
   }, [
     queryClient,
     projects,
+    repoKeys,
     appDataDir,
     projectAccessTimestamps,
     selectedProjectId,

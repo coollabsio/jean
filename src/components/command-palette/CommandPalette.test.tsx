@@ -10,6 +10,8 @@ const {
   markConnectionSwitch,
   selectConnection,
   selectProject,
+  setCanvasServerFilter,
+  repoKeys,
   openServerProject,
   setCommandPaletteOpen,
   showToast,
@@ -22,6 +24,8 @@ const {
   openPreferencesEntry,
   sessionState,
 } = vi.hoisted(() => ({
+  setCanvasServerFilter: vi.fn(),
+  repoKeys: new Map<string, string>(),
   fetchRemoteServerInfo: vi.fn(async () => ({
     ok: true,
     appVersion: '0.1.69',
@@ -159,7 +163,7 @@ vi.mock('@/store/chat-store', () => ({
 vi.mock('@/store/projects-store', () => ({
   useProjectsStore: Object.assign(
     (selector: (state: unknown) => unknown) => selector(projectStoreState),
-    { getState: () => ({ selectProject }) }
+    { getState: () => ({ selectProject, setCanvasServerFilter }) }
   ),
 }))
 
@@ -182,6 +186,10 @@ vi.mock('@/lib/remote-connections', () => ({
 vi.mock('@/lib/remote-version', () => ({
   fetchRemoteServerInfo,
   warnRemoteVersionMismatch,
+}))
+
+vi.mock('@/services/project-server-targets', () => ({
+  useProjectRepoKeys: () => repoKeys,
 }))
 
 vi.mock('@/lib/environment', async importOriginal => ({
@@ -235,6 +243,7 @@ describe('CommandPalette projects', () => {
     isNativeApp.mockReturnValue(true)
     getActiveConnectionId.mockReturnValue('remote-1')
     projectStoreState.selectedProjectId = null
+    repoKeys.clear()
   })
 
   it('does not offer global server switching', () => {
@@ -351,6 +360,45 @@ describe('CommandPalette projects', () => {
 
     expect(clearActiveWorktree).toHaveBeenCalled()
     expect(selectProject).toHaveBeenCalledWith('project-2')
+  })
+
+  describe('copies of one repository on several servers', () => {
+    beforeEach(() => {
+      repoKeys.set('project-1', 'github.com/acme/jean')
+      repoKeys.set('remote-2:project-1', 'github.com/acme/jean')
+    })
+
+    it('shows one entry that opens the canvas of all servers', () => {
+      render(<CommandPalette />)
+
+      const rows = screen.getAllByText('Jean')
+      expect(rows).toHaveLength(1)
+      const row = rows[0]?.closest('[cmdk-item]') as Element
+      expect(row).toHaveTextContent('Local, Build server')
+
+      fireEvent.click(row)
+
+      expect(setCanvasServerFilter).toHaveBeenCalledWith(
+        'github.com/acme/jean',
+        'all'
+      )
+      expect(selectProject).toHaveBeenCalledWith('project-1')
+    })
+
+    it('finds the entry by the name of any server', () => {
+      render(<CommandPalette />)
+      typeSearch('build server')
+
+      expect(screen.getByText('Jean')).toBeInTheDocument()
+    })
+
+    it('hides the entry when one of its copies is the current project', () => {
+      projectStoreState.selectedProjectId = 'remote-2:project-1'
+
+      render(<CommandPalette />)
+
+      expect(screen.queryByText('Jean')).not.toBeInTheDocument()
+    })
   })
 })
 

@@ -266,15 +266,12 @@ export function targetServersFromSnapshots(
   }))
 }
 
-export function useProjectServerTargets(sourceProjectId: string | null): {
-  targets: ProjectServerTarget[]
-  repoKey: string | null
+/** Live or last-known origin URLs of every connected server. */
+function useServerOriginUrls(enabled: boolean): {
+  servers: TargetServer[]
+  originUrls: ReadonlyMap<ServerId, OriginUrls>
 } {
-  const native = isNativeApp()
-  const enabled = native && sourceProjectId !== null
-  const { data: projects } = useProjects()
   const snapshots = useServerConnectionSnapshots()
-
   const localDashboardEnabled = useLocalDashboardEnabled()
 
   const servers = useMemo<TargetServer[]>(
@@ -306,23 +303,64 @@ export function useProjectServerTargets(sourceProjectId: string | null): {
     .map(query => query.dataUpdatedAt)
     .join('|')
 
+  const originUrls = useMemo(() => {
+    const urlsByServer = new Map<ServerId, OriginUrls>()
+    if (!enabled) return urlsByServer
+    servers.forEach((server, index) => {
+      const urls =
+        originQueries[index]?.data ?? loadCachedOriginUrls(server.serverId)
+      if (urls) urlsByServer.set(server.serverId, urls)
+    })
+    return urlsByServer
+    // originQueries is a new array each render; originDataKey tracks its data.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, servers, originDataKey])
+
+  return { servers, originUrls }
+}
+
+export function useProjectServerTargets(sourceProjectId: string | null): {
+  targets: ProjectServerTarget[]
+  repoKey: string | null
+} {
+  const enabled = isNativeApp() && sourceProjectId !== null
+  const { data: projects } = useProjects()
+  const { servers, originUrls } = useServerOriginUrls(enabled)
+
   return useMemo(() => {
     if (!enabled || !sourceProjectId || !projects) {
       return { targets: [], repoKey: null }
     }
-    const originUrls = new Map<ServerId, OriginUrls>()
-    servers.forEach((server, index) => {
-      const urls =
-        originQueries[index]?.data ?? loadCachedOriginUrls(server.serverId)
-      if (urls) originUrls.set(server.serverId, urls)
-    })
     return buildProjectServerTargets({
       sourceProjectId,
       projects,
       servers,
       originUrls,
     })
-    // originQueries is a new array each render; originDataKey tracks its data.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, sourceProjectId, projects, servers, originDataKey])
+  }, [enabled, sourceProjectId, projects, servers, originUrls])
+}
+
+/**
+ * Repo key (normalized origin) of each project, by project ID. Copies of one
+ * repository on several Jean servers share a key. Native app only.
+ */
+export function useProjectRepoKeys(
+  projects: Project[],
+  enabled: boolean
+): ReadonlyMap<string, string> {
+  const active = isNativeApp() && enabled
+  const { originUrls } = useServerOriginUrls(active)
+  return useMemo(() => {
+    const keys = new Map<string, string>()
+    if (!active) return keys
+    for (const project of projects) {
+      if (isFolder(project) || isServerProject(project)) continue
+      const origin = originUrls.get(projectServerId(project))?.[
+        rawProjectId(project)
+      ]
+      const repoKey = origin ? normalizeRepoKey(origin) : null
+      if (repoKey) keys.set(project.id, repoKey)
+    }
+    return keys
+  }, [active, projects, originUrls])
 }
