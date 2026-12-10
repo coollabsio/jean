@@ -11,6 +11,10 @@ vi.mock('@/hooks/use-mobile', () => ({
   useIsMobile: () => true,
 }))
 
+vi.mock('@/services/ui-state', () => ({
+  useUIState: () => ({ isError: false }),
+}))
+
 vi.mock('@/services/projects', () => ({
   useProjects: () => ({ data: [] }),
 }))

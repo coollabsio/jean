@@ -1390,6 +1390,11 @@ export function ProjectCanvasView({
         reloadState.activeSessionId
       )
   }, [projectId])
+  // The canvas reopens this project's last session once its cards load.
+  // Until then, show a loader so the worktree list does not flash first.
+  const [awaitingSessionRestore] = useState(
+    () => !!useChatStore.getState().lastOpenedPerProject[projectId]
+  )
   const searchInputRef = useRef<HTMLInputElement>(null)
   // Track highlighted card to survive reordering
   const highlightedCardRef = useRef<CanvasHighlight | null>(null)
@@ -2698,7 +2703,13 @@ export function ProjectCanvasView({
   const [sessionModalMounted, setSessionModalMounted] = useState(false)
   if (sessionModalOpen && !sessionModalMounted) setSessionModalMounted(true)
 
-  if (isLoading && worktreeSections.length === 0) {
+  const restoringSession =
+    awaitingSessionRestore &&
+    !selectedWorktreeModal &&
+    selectedIndex === null &&
+    (isLoading || flatCards.some(fc => !fc.isPending && fc.card))
+
+  if ((isLoading && worktreeSections.length === 0) || restoringSession) {
     return (
       <div className="flex h-full items-center justify-center">
         <Spinner className="h-6 w-6" />

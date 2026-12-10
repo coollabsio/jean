@@ -29,6 +29,10 @@ vi.mock('@/lib/server-connections', () => ({
   reconnectRemoteServer: vi.fn(),
 }))
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
+vi.mock('@/services/ui-state', () => ({
+  useUIState: () => ({ isError: false }),
+}))
+
 vi.mock('@/services/projects', () => ({
   useProjects: () => ({
     data: [

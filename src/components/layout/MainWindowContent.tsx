@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { useChatStore } from '@/store/chat-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useProjects } from '@/services/projects'
+import { useUIState } from '@/services/ui-state'
 import { useUIStore } from '@/store/ui-store'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
@@ -77,6 +78,8 @@ export const MainWindowContent = memo(function MainWindowContent({
     state => state.setAddProjectDialogOpen
   )
   const { data: projects = [], isError: projectsLoadError } = useProjects()
+  const { isError: uiStateLoadError } = useUIState()
+  const uiStateInitialized = useUIStore(state => state.uiStateInitialized)
   const selectedProject = projects.find(
     project => project.id === selectedProjectId
   )
@@ -111,6 +114,13 @@ export const MainWindowContent = memo(function MainWindowContent({
     !backendsLoading &&
     installedBackends.length === 0
   const needsMachine = !hasLocalMachine() && connections.length === 0
+  // Startup restores the last project and session. Until that is done, the
+  // welcome screen and project grid would only flash before the restored view.
+  const restoringView =
+    !uiStateInitialized &&
+    !uiStateLoadError &&
+    !projectsLoadError &&
+    !needsMachine
   const showAddButton =
     showWelcome &&
     projects.length === 0 &&
@@ -160,6 +170,8 @@ export const MainWindowContent = memo(function MainWindowContent({
     <JeanLoadingScreen />
   ) : children ? (
     children
+  ) : restoringView ? (
+    <JeanLoadingScreen />
   ) : projectsLoadError && projects.length === 0 ? (
     <div
       className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center font-sans"
