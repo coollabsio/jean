@@ -45,6 +45,25 @@ vi.mock('@/lib/transport', () => ({
   useWsConnectionStatus: () => mockWsConnected,
 }))
 
+const mockInvokeOnServer = vi.fn()
+let mockServerSnapshot = new Map<string, { serverId: string; status: string }>()
+const mockServerSubscribers = new Set<() => void>()
+vi.mock('@/lib/server-connections', () => ({
+  invokeOnServer: (...args: unknown[]) => mockInvokeOnServer(...args),
+  serverConnectionManager: {
+    getSnapshot: () => mockServerSnapshot,
+    subscribe: (callback: () => void) => {
+      mockServerSubscribers.add(callback)
+      return () => mockServerSubscribers.delete(callback)
+    },
+  },
+}))
+
+function setServerSnapshot(servers: { serverId: string; status: string }[]) {
+  mockServerSnapshot = new Map(servers.map(s => [s.serverId, s]))
+  for (const callback of mockServerSubscribers) callback()
+}
+
 vi.mock('@/services/projects', () => ({
   isTauri: vi.fn(() => true),
   updateWorktreeCachedStatus: vi.fn(),
@@ -233,13 +252,48 @@ describe('git-status service', () => {
       expect(mockInvoke).not.toHaveBeenCalled()
     })
 
-    it('skips in the phone app', async () => {
+    it('tells every online remote server in the phone app', async () => {
       vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 JeanMobile/1.0' })
+      setServerSnapshot([
+        { serverId: 'srv-a', status: 'online' },
+        { serverId: 'srv-b', status: 'offline' },
+      ])
+      mockInvokeOnServer.mockResolvedValue(undefined)
       try {
         await setAppFocusState(true)
         expect(mockInvoke).not.toHaveBeenCalled()
+        expect(mockInvokeOnServer).toHaveBeenCalledTimes(1)
+        expect(mockInvokeOnServer).toHaveBeenCalledWith(
+          'srv-a',
+          'set_app_focus_state',
+          { focused: true }
+        )
       } finally {
         vi.unstubAllGlobals()
+        setServerSnapshot([])
+      }
+    })
+
+    it('tells the local core and remote servers on desktop', async () => {
+      setServerSnapshot([
+        { serverId: 'local', status: 'local' },
+        { serverId: 'srv-a', status: 'online' },
+      ])
+      mockInvoke.mockResolvedValue(undefined)
+      mockInvokeOnServer.mockResolvedValue(undefined)
+      try {
+        await setAppFocusState(false)
+        expect(mockInvoke).toHaveBeenCalledWith('set_app_focus_state', {
+          focused: false,
+        })
+        expect(mockInvokeOnServer).toHaveBeenCalledTimes(1)
+        expect(mockInvokeOnServer).toHaveBeenCalledWith(
+          'srv-a',
+          'set_app_focus_state',
+          { focused: false }
+        )
+      } finally {
+        setServerSnapshot([])
       }
     })
   })
@@ -836,6 +890,28 @@ describe('git-status service', () => {
       })
 
       window.removeEventListener('unhandledrejection', unhandledRejection)
+    })
+
+    it('reports focus again when a remote server comes online', async () => {
+      mockInvoke.mockResolvedValue(undefined)
+      mockInvokeOnServer.mockResolvedValue(undefined)
+      const { unmount } = renderHook(() => useAppFocusTracking())
+      try {
+        expect(mockInvokeOnServer).not.toHaveBeenCalled()
+        setServerSnapshot([{ serverId: 'srv-a', status: 'online' }])
+        expect(mockInvokeOnServer).toHaveBeenCalledWith(
+          'srv-a',
+          'set_app_focus_state',
+          { focused: document.hasFocus() }
+        )
+        mockInvokeOnServer.mockClear()
+        // Same online set: no extra report.
+        setServerSnapshot([{ serverId: 'srv-a', status: 'online' }])
+        expect(mockInvokeOnServer).not.toHaveBeenCalled()
+      } finally {
+        unmount()
+        setServerSnapshot([])
+      }
     })
 
     it('swallows rejected active worktree polling updates so global error toasts are not triggered', async () => {

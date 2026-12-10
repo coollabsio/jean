@@ -26,6 +26,11 @@ import type { GitDiff, CommitHistoryResult } from '@/types/git-diff'
 import { toastActionLabel } from '@/lib/toast-action-label'
 import { logger } from '@/lib/logger'
 import { hasLocalMachine } from '@/lib/mobile-shell'
+import {
+  invokeOnServer,
+  serverConnectionManager,
+} from '@/lib/server-connections'
+import type { ServerId } from '@/types/server-resource'
 import { queryClient } from '@/lib/query-client'
 
 // ============================================================================
@@ -176,9 +181,19 @@ function logBackgroundPollingError(command: string, error: unknown) {
  */
 export async function setAppFocusState(focused: boolean): Promise<void> {
   if (!isTauri()) return
-  // The phone core does not poll, and no id names a server to tell.
-  if (!hasLocalMachine()) return
-  await invoke('set_app_focus_state', { focused })
+  // Each server polls only the worktrees of clients that reported focus, so
+  // tell every connected remote server too. The phone core does not poll.
+  const calls: Promise<unknown>[] = onlineRemoteServerIds().map(serverId =>
+    invokeOnServer(serverId, 'set_app_focus_state', { focused })
+  )
+  if (hasLocalMachine()) calls.push(invoke('set_app_focus_state', { focused }))
+  await Promise.all(calls)
+}
+
+function onlineRemoteServerIds(): ServerId[] {
+  return [...serverConnectionManager.getSnapshot().values()]
+    .filter(server => server.status === 'online')
+    .map(server => server.serverId)
 }
 
 /**
@@ -1049,15 +1064,27 @@ export function useAppFocusTracking() {
     window.addEventListener('focus', handleFocus)
     window.addEventListener('blur', handleBlur)
 
-    // Set initial focus state
-    void setAppFocusState(document.hasFocus()).catch(error =>
-      logBackgroundPollingError('set_app_focus_state', error)
-    )
+    const reportCurrentFocus = () =>
+      void setAppFocusState(document.hasFocus()).catch(error =>
+        logBackgroundPollingError('set_app_focus_state', error)
+      )
+    reportCurrentFocus()
+
+    // A server forgets a client's focus when its connection drops; report it
+    // again when the set of online remote servers changes.
+    let onlineKey = onlineRemoteServerIds().join(',')
+    const unsubscribeServers = serverConnectionManager.subscribe(() => {
+      const next = onlineRemoteServerIds().join(',')
+      if (next === onlineKey) return
+      onlineKey = next
+      reportCurrentFocus()
+    })
 
     return () => {
       isMounted.current = false
       window.removeEventListener('focus', handleFocus)
       window.removeEventListener('blur', handleBlur)
+      unsubscribeServers()
     }
   }, [wsConnected])
 }
