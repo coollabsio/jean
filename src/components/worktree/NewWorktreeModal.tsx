@@ -462,9 +462,11 @@ function NewWorktreeModalContent({
               tabs={displayTabs}
               counts={{ issues: data.openIssueCount, prs: data.openPRCount }}
             />
-            {/* The desktop Actions tab shows "Run on" under its composer. */}
+            {/* The desktop Actions tab shows "Run on" under its composer.
+                Mobile shows it in its own row under the header. */}
             {sourceProjectId &&
               projectId &&
+              !isMobile &&
               !(activeTab === 'quick' && isDesktopWindow()) && (
                 <RunOnSelect
                   sourceProjectId={sourceProjectId}
@@ -480,6 +482,16 @@ function NewWorktreeModalContent({
               <X className="size-3.5" />
             </DialogClose>
           </div>
+          {isMobile && sourceProjectId && projectId && (
+            <div className="flex shrink-0 items-center border-b border-border px-1 empty:hidden">
+              <RunOnSelect
+                sourceProjectId={sourceProjectId}
+                value={projectId}
+                onChange={handleTargetChange}
+                variant="strip"
+              />
+            </div>
+          )}
 
           {/* Tab content */}
           <div className="flex-1 min-h-0 flex flex-col">
