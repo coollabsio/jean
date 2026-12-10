@@ -27,6 +27,7 @@ import {
   DialogClose,
   DialogContent,
   DialogTitle,
+  MOBILE_FULLSCREEN_SAFE_AREA_CLASS,
 } from '@/components/ui/dialog'
 import {
   compactRowClass,
@@ -746,7 +747,7 @@ export function WorkflowRunsModal() {
     <Dialog open={workflowRunsModalOpen} onOpenChange={handleOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="!w-screen !h-dvh !max-w-screen !max-h-none !rounded-none gap-0 p-0 sm:!w-[calc(100vw-4rem)] sm:!max-w-[calc(100vw-4rem)] sm:!h-[85vh] sm:!rounded-lg flex flex-col overflow-hidden"
+        className={`!w-screen !h-dvh !max-w-screen !max-h-none !rounded-none gap-0 p-0 sm:!w-[calc(100vw-4rem)] sm:!max-w-[calc(100vw-4rem)] sm:!h-[85vh] sm:!rounded-lg flex flex-col overflow-hidden ${MOBILE_FULLSCREEN_SAFE_AREA_CLASS}`}
       >
         <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
           <DialogTitle className="min-w-0 flex-1 truncate text-sm font-medium">

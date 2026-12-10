@@ -33,6 +33,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  MOBILE_FULLSCREEN_SAFE_AREA_CLASS,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import {
@@ -352,7 +353,7 @@ function CliLoginModalContent({
   return (
     <Dialog open={!minimized} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="!w-screen !h-dvh !max-w-screen !rounded-none sm:!w-[calc(100vw-64px)] sm:!max-w-[calc(100vw-64px)] sm:!h-[calc(100vh-64px)] sm:!rounded-lg flex flex-col"
+        className={`!w-screen !h-dvh !max-w-screen !rounded-none sm:!w-[calc(100vw-64px)] sm:!max-w-[calc(100vw-64px)] sm:!h-[calc(100vh-64px)] sm:!rounded-lg flex flex-col ${MOBILE_FULLSCREEN_SAFE_AREA_CLASS}`}
         showCloseButton
       >
         {action !== 'login' && (

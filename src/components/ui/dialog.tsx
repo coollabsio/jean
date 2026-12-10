@@ -208,6 +208,13 @@ const DialogDescription = React.forwardRef<
 DialogDescription.displayName = DialogPrimitive.Description.displayName
 
 /**
+ * Full-screen mobile dialogs: keep the content between the status bar and the
+ * home indicator, and fill those strips with the background color.
+ */
+export const MOBILE_FULLSCREEN_SAFE_AREA_CLASS =
+  'max-sm:!top-[env(safe-area-inset-top)] max-sm:!bottom-[env(safe-area-inset-bottom)] max-sm:!h-auto max-sm:!max-h-none max-sm:shadow-[0_0_0_100vmax_var(--background)]'
+
+/**
  * Preview dialogs (files, images, skills): full screen and solid on mobile,
  * with the close button below the status bar; a centered card from `sm` up.
  */

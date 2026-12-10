@@ -28,6 +28,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  MOBILE_FULLSCREEN_SAFE_AREA_CLASS,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -926,7 +927,7 @@ export function ReviewCommentsDialog() {
     <Dialog open={reviewCommentsModalOpen} onOpenChange={handleOpenChange}>
       <DialogContent
         onKeyDown={handleDialogKeyDown}
-        className="!fixed !inset-0 !w-screen !h-dvh !max-w-screen !max-h-none !rounded-none flex flex-col overflow-hidden sm:!w-[calc(100vw-4rem)] sm:!h-[85vh] sm:!max-w-none sm:!rounded-lg"
+        className={`!fixed !inset-0 !w-screen !h-dvh !max-w-screen !max-h-none !rounded-none flex flex-col overflow-hidden sm:!w-[calc(100vw-4rem)] sm:!h-[85vh] sm:!max-w-none sm:!rounded-lg ${MOBILE_FULLSCREEN_SAFE_AREA_CLASS}`}
       >
         <DialogHeader className="pr-10 text-left sm:pr-0">
           <DialogTitle className="flex items-baseline gap-2">

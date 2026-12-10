@@ -16,6 +16,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  MOBILE_FULLSCREEN_SAFE_AREA_CLASS,
   PREVIEW_DIALOG_FOOTER_BUTTON_CLASS,
   PREVIEW_DIALOG_FOOTER_PRIMARY_BUTTON_CLASS,
 } from '@/components/ui/dialog'
@@ -722,7 +723,8 @@ function OnboardingDialogContent({
         }}
         className={cn(
           'h-dvh max-h-none max-w-none gap-0 overflow-hidden rounded-none border-0 p-0 sm:h-[min(85vh,560px)] sm:max-w-2xl sm:rounded-lg sm:border',
-          step === 'complete' && 'sm:h-fit'
+          step === 'complete' && 'sm:h-fit',
+          MOBILE_FULLSCREEN_SAFE_AREA_CLASS
         )}
       >
         <div className="flex h-10 shrink-0 items-center gap-3 border-b border-border px-3">

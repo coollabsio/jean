@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  MOBILE_FULLSCREEN_SAFE_AREA_CLASS,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -118,7 +119,7 @@ export function MultiModelPromptDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="!w-screen !h-dvh !max-w-none !rounded-none sm:!w-full sm:!max-w-lg sm:!h-auto sm:!max-h-[85vh] sm:!rounded-lg flex flex-col overflow-hidden"
+        className={`!w-screen !h-dvh !max-w-none !rounded-none sm:!w-full sm:!max-w-lg sm:!h-auto sm:!max-h-[85vh] sm:!rounded-lg flex flex-col overflow-hidden ${MOBILE_FULLSCREEN_SAFE_AREA_CLASS}`}
         // Keep keys away from the New Session modal's quick-action shortcuts.
         onKeyDown={event => event.stopPropagation()}
       >

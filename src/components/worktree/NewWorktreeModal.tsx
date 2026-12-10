@@ -19,6 +19,7 @@ import {
   DialogClose,
   DialogContent,
   DialogTitle,
+  MOBILE_FULLSCREEN_SAFE_AREA_CLASS,
 } from '@/components/ui/dialog'
 import { X } from '@/components/icons/reicon'
 import { Kbd } from '@/components/ui/kbd'
@@ -432,7 +433,7 @@ function NewWorktreeModalContent({
       >
         <DialogContent
           showCloseButton={false}
-          className="!w-screen !h-dvh !max-w-screen !max-h-none !rounded-none gap-0 p-0 sm:!w-[calc(100vw-4rem)] sm:!max-w-[calc(100vw-4rem)] sm:!h-[85vh] sm:!rounded-lg flex flex-col overflow-hidden"
+          className={`!w-screen !h-dvh !max-w-screen !max-h-none !rounded-none gap-0 p-0 sm:!w-[calc(100vw-4rem)] sm:!max-w-[calc(100vw-4rem)] sm:!h-[85vh] sm:!rounded-lg flex flex-col overflow-hidden ${MOBILE_FULLSCREEN_SAFE_AREA_CLASS}`}
           onKeyDown={handleKeyDown}
           onEscapeKeyDown={e => {
             if (previewItem || previewOpenRef.current) e.preventDefault()
