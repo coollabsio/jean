@@ -98,7 +98,8 @@ func TestMalformedMessagesGetErrors(t *testing.T) {
 
 func TestDisconnectHookRunsWithClientID(t *testing.T) {
 	srv := startTestServer(t)
-	gone := make(chan core.ClientID, 1)
+	// Connections of earlier tests can close late and run this hook too.
+	gone := make(chan core.ClientID, 16)
 	OnClientDisconnect(func(id core.ClientID) {
 		select {
 		case gone <- id:
@@ -119,13 +120,15 @@ func TestDisconnectHookRunsWithClientID(t *testing.T) {
 	c.Write(ctx, websocket.MessageText, []byte(`{"type":"invoke","id":"1","command":"test_server_echo","args":{}}`))
 	client := readUntil(t, ctx, c, "response")["data"].(map[string]any)["client"]
 	c.Close(websocket.StatusNormalClosure, "")
-	select {
-	case id := <-gone:
-		if string(id) != client {
-			t.Fatalf("disconnected %s, connection was %s", id, client)
+	for {
+		select {
+		case id := <-gone:
+			if string(id) == client {
+				return
+			}
+		case <-ctx.Done():
+			t.Fatalf("disconnect hook did not run for %s", client)
 		}
-	case <-ctx.Done():
-		t.Fatal("disconnect hook did not run")
 	}
 }
 
