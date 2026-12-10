@@ -14,6 +14,7 @@ import { TitleBar } from '@/components/titlebar/TitleBar'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useIsTouchDevice } from '@/hooks/use-touch-device'
 import { useSwipeDown } from '@/hooks/useSwipeDown'
+import { trackKeyboardInset } from '@/lib/mobile-keyboard'
 import { DevModeBanner } from './DevModeBanner'
 import { SidebarWidthProvider } from './SidebarWidthContext'
 import { MainWindowContent } from './MainWindowContent'
@@ -340,6 +341,10 @@ export function MainWindow() {
 
   const isMobile = useIsMobile()
   const isTouch = useIsTouchDevice()
+
+  useEffect(() => {
+    if (isTouch) return trackKeyboardInset()
+  }, [isTouch])
   const canSwipeOpenSidebar =
     isMobile && !leftSidebarVisible && !sessionChatModalOpen
   const swipeOpenSidebar = useSwipeBack({
@@ -585,7 +590,8 @@ export function MainWindow() {
       ref={isTouch ? swipeDown.containerRef : undefined}
       className={cn(
         // The iPhone app and home-screen web apps draw under the status bar.
-        'flex h-dvh w-full flex-col overflow-hidden bg-background pt-[var(--safe-area-top)]',
+        // --keyboard-inset keeps the chat input above the iOS keyboard.
+        'flex h-[calc(100dvh-var(--keyboard-inset,0px))] w-full flex-col overflow-hidden bg-background pt-[var(--safe-area-top)]',
         roundedClass
       )}
     >

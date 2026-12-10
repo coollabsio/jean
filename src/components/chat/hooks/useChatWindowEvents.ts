@@ -15,6 +15,7 @@ import { cancelChatMessage } from '@/services/chat'
 import { logger } from '@/lib/logger'
 import type { ContentBlock, QueuedMessage, Session } from '@/types/chat'
 import type { DiffRequest } from '@/types/git-diff'
+import { takeChatInputFocusRequest } from '@/lib/mobile-keyboard'
 
 interface UseChatWindowEventsParams {
   inputRef: RefObject<HTMLTextAreaElement | null>
@@ -100,9 +101,10 @@ export function useChatWindowEvents({
     inputRef.current?.focus()
   }, [inputRef])
 
-  // Focus input on mount, session change, or worktree change (skip on mobile to avoid keyboard popup)
+  // Focus input on mount, session change, or worktree change. On mobile,
+  // only after a new-session tap asked for it: focus opens the keyboard.
   useEffect(() => {
-    if (!isMobile) {
+    if (!isMobile || takeChatInputFocusRequest()) {
       focusChatInput()
     }
   }, [activeSessionId, activeWorktreeId, focusChatInput, isMobile])

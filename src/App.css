@@ -122,6 +122,11 @@
   --safe-area-left: env(safe-area-inset-left, 0px);
 }
 
+/* The open iOS keyboard covers the home indicator (see lib/mobile-keyboard). */
+html[data-keyboard-open] {
+  --safe-area-bottom: 0px;
+}
+
 .dark {
   /* Prefer dark native form controls so spin buttons/chevrons are light */
   color-scheme: dark;

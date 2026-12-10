@@ -55,6 +55,7 @@ import { usePreferences } from '@/services/preferences'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { resolveDefaultModelForBackend } from '@/lib/session-defaults'
 import { parseServerResourceKey } from '@/lib/server-resource'
+import { primeKeyboardForChatInput } from '@/lib/mobile-keyboard'
 import {
   NATIVE_CLI_COMMANDS,
   NATIVE_CLI_YOLO_ARGS,
@@ -257,6 +258,8 @@ export function NewSessionModeModal() {
   const chooseChat = useCallback(() => {
     if (!target) return
     const { worktreeId, worktreePath } = target
+    // In the tap, so iOS opens the keyboard for the new session's input.
+    if (isMobile) primeKeyboardForChatInput()
     close()
     createSession.mutate(
       { worktreeId, worktreePath },
@@ -304,7 +307,7 @@ export function NewSessionModeModal() {
         },
       }
     )
-  }, [close, createSession, openSessionModal, preferences, target])
+  }, [close, createSession, isMobile, openSessionModal, preferences, target])
 
   const choosePlainTerminal = useCallback(() => {
     setNativePickerInitialCommandArgs([])

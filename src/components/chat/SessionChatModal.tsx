@@ -80,6 +80,7 @@ import { TerminalMagicButton } from './TerminalMagicButton'
 import { DEFAULT_KEYBINDINGS, formatShortcutDisplay } from '@/types/keybindings'
 import { Kbd } from '@/components/ui/kbd'
 import { usePreferences } from '@/services/preferences'
+import { primeKeyboardForChatInput } from '@/lib/mobile-keyboard'
 import {
   createSessionCardDataCache,
   getResumeCommand,
@@ -781,13 +782,17 @@ export const SessionChatModal = memo(function SessionChatModal({
 
   /** Mobile header: create a session with the default backend, no picker. */
   const handleCreateDefaultSession = useCallback(() => {
+    // In the tap, so iOS opens the keyboard for the new session's input.
+    if ((preferences?.default_new_session_kind ?? 'chat') === 'chat') {
+      primeKeyboardForChatInput()
+    }
     useUIStore.getState().openNewSessionModeModal({
       worktreeId,
       worktreePath,
       origin: 'modal',
       intent: 'default',
     })
-  }, [worktreeId, worktreePath])
+  }, [preferences?.default_new_session_kind, worktreeId, worktreePath])
 
   const handleClearContext = useCallback(() => {
     if (!currentSessionId || clearSessionHistory.isPending) return
