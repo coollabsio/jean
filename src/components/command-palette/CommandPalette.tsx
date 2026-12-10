@@ -174,14 +174,13 @@ export function CommandPalette() {
         return {
           id: `goto-project-${project.id}`,
           label: project.name,
-          // Server badge beside the name; machines show their kind or SSH target
+          // Server badge beside the name; machines show their kind or SSH target.
+          // A project on several servers gets no badge.
           description: isServer
             ? serverSubtitle(project, native)
-            : multiCopy
-              ? serverNames.join(', ')
-              : native && serverIdOf(project) !== LOCAL_SERVER_ID
-                ? project.serverName
-                : undefined,
+            : !multiCopy && native && serverIdOf(project) !== LOCAL_SERVER_ID
+              ? project.serverName
+              : undefined,
           serverName: serverNames.join(' '),
           avatarUrl: projectAvatarUrl(project, appDataDir),
           avatarFallback: project.name[0]?.toUpperCase() ?? '?',
@@ -375,8 +374,12 @@ export function CommandPalette() {
       </span>
       <span className="min-w-0 truncate">{cmd.label}</span>
       {cmd.description && (
-        <Badge variant="subtle" className="max-w-[45%] shrink truncate">
-          {cmd.description}
+        <Badge
+          variant="subtle"
+          className="min-w-0 max-w-[45%] shrink"
+          title={cmd.description}
+        >
+          <span className="truncate">{cmd.description}</span>
         </Badge>
       )}
     </CommandItem>

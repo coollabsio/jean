@@ -68,8 +68,8 @@ function UsageCard({
       }
       actions={
         plan ? (
-          <Badge variant="subtle" className="truncate">
-            {plan} plan
+          <Badge variant="subtle" className="min-w-0">
+            <span className="truncate">{plan} plan</span>
           </Badge>
         ) : null
       }

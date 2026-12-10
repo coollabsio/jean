@@ -368,13 +368,13 @@ describe('CommandPalette projects', () => {
       repoKeys.set('remote-2:project-1', 'github.com/acme/jean')
     })
 
-    it('shows one entry that opens the canvas of all servers', () => {
+    it('shows one entry without a server badge that opens the canvas of all servers', () => {
       render(<CommandPalette />)
 
       const rows = screen.getAllByText('Jean')
       expect(rows).toHaveLength(1)
       const row = rows[0]?.closest('[cmdk-item]') as Element
-      expect(row).toHaveTextContent('Local, Build server')
+      expect(row).not.toHaveTextContent('Build server')
 
       fireEvent.click(row)
 
