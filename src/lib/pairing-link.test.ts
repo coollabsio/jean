@@ -12,6 +12,11 @@ describe('buildPairingLink', () => {
     expect(params.get('token')).toBe('a+b&c')
   })
 
+  it('adds the machine name so the phone does not show the IP', () => {
+    const link = buildPairingLink('http://100.64.0.2:3456', 't', ' devbox ')
+    expect(parsePairingLink(link ?? '')?.name).toBe('devbox')
+  })
+
   it('keeps a reverse proxy path and drops the query', () => {
     expect(buildPairingLink('https://h.example/jean/?x=1', '')).toBe(
       'jean://pair?url=https%3A%2F%2Fh.example%2Fjean'

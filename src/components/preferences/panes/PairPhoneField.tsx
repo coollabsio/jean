@@ -39,16 +39,22 @@ interface PairPhoneFieldProps {
   /** The address Jean listens on, as a first guess of what the phone uses. */
   defaultUrl: string
   token: string
+  /** Machine name the phone app shows for this server. */
+  name?: string
 }
 
 /**
  * A QR code the Jean phone app scans to add this server (mobile/). It holds
  * the access token, so it stays hidden until asked for.
  */
-export function PairPhoneField({ defaultUrl, token }: PairPhoneFieldProps) {
+export function PairPhoneField({
+  defaultUrl,
+  token,
+  name = '',
+}: PairPhoneFieldProps) {
   const [url, setUrl] = useState(defaultUrl)
   const [shown, setShown] = useState(false)
-  const link = buildPairingLink(url, token)
+  const link = buildPairingLink(url, token, name)
 
   const handleCopy = async () => {
     if (!link) return

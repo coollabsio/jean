@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
-	"os"
 	"runtime"
 	"sort"
 	"strings"
@@ -165,7 +164,7 @@ func (s *Server) handleInit(w http.ResponseWriter, r *http.Request) {
 		"serverPlatform":    serverPlatformName(),
 		"nativeOpenAllowed": platform.NativeOpenAllowed(),
 	}
-	if name := strings.TrimSpace(os.Getenv("JEAN_SERVER_NAME")); name != "" {
+	if name := configuredName(); name != "" {
 		response["serverName"] = name
 	}
 	if projectsErr != nil {

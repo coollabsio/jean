@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -52,6 +53,8 @@ type Status struct {
 	Port          *uint16 `json:"port"`
 	BindHost      *string `json:"bind_host"`
 	LocalhostOnly *bool   `json:"localhost_only"`
+	// Name is the machine name the phone app shows for this server.
+	Name string `json:"name,omitempty"`
 }
 
 var (
@@ -94,7 +97,21 @@ func (s *Server) Status() Status {
 	url, token, bindHost := s.url, s.cfg.Token, s.cfg.Host
 	port := uint16(s.Port())
 	localhostOnly := s.bindIP.IsLoopback()
-	return Status{Running: true, URL: &url, Token: &token, Port: &port, BindHost: &bindHost, LocalhostOnly: &localhostOnly}
+	return Status{Running: true, URL: &url, Token: &token, Port: &port, BindHost: &bindHost, LocalhostOnly: &localhostOnly, Name: machineName()}
+}
+
+// configuredName is JEAN_SERVER_NAME, or "" when it is not set.
+func configuredName() string {
+	return strings.TrimSpace(os.Getenv("JEAN_SERVER_NAME"))
+}
+
+// machineName is JEAN_SERVER_NAME, else the OS hostname.
+func machineName() string {
+	if name := configuredName(); name != "" {
+		return name
+	}
+	host, _ := os.Hostname()
+	return strings.TrimSpace(host)
 }
 
 // --- bind hosts ----------------------------------------------------------------

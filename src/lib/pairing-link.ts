@@ -13,10 +13,11 @@ export interface PairingLink {
 
 const MAX_NAME_LENGTH = 60
 
-/** Build `jean://pair?url=…&token=…`, or null when the URL is not http(s). */
+/** Build `jean://pair?url=…&token=…&name=…`, or null when the URL is not http(s). */
 export function buildPairingLink(
   serverUrl: string,
-  token: string
+  token: string,
+  name = ''
 ): string | null {
   let url: URL
   try {
@@ -29,6 +30,8 @@ export function buildPairingLink(
     url: url.origin + url.pathname.replace(/\/+$/, ''),
   })
   if (token) params.set('token', token)
+  const trimmedName = name.trim().slice(0, MAX_NAME_LENGTH)
+  if (trimmedName) params.set('name', trimmedName)
   return `jean://pair?${params.toString()}`
 }
 

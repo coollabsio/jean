@@ -80,6 +80,7 @@ interface ServerStatus {
   token: string | null
   bind_host?: string | null
   localhost_only: boolean | null
+  name?: string
 }
 
 interface BindHostOption {
@@ -629,6 +630,7 @@ export const WebAccessPane: React.FC = () => {
             key={showBoundUrl && boundUrl ? boundUrl : ''}
             defaultUrl={showBoundUrl && boundUrl ? boundUrl : ''}
             token={tokenRequired ? (serverStatus.token ?? '') : ''}
+            name={serverStatus.name ?? ''}
           />
         )}
       </SettingsSection>
