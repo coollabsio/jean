@@ -41,7 +41,12 @@ export function useSwipeDown({
     (e: TouchEvent) => {
       if (firedRef.current) return
       const touch = e.touches[0]
-      if (!touch || touch.clientY > edgeHeight) return
+      // The edge zone starts below the container's top padding (the iOS
+      // safe area): iOS keeps swipes from the status bar for Notification
+      // Center, so they never reach the page.
+      const topInset =
+        parseFloat(getComputedStyle(e.currentTarget as Element).paddingTop) || 0
+      if (!touch || touch.clientY > topInset + edgeHeight) return
 
       startYRef.current = touch.clientY
       startTimeRef.current = Date.now()

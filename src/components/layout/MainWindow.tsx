@@ -595,7 +595,9 @@ export function MainWindow() {
       {isTouch && swipeDown.isSwiping && (
         <div
           className="pointer-events-none absolute left-1/2 z-[60] flex -translate-x-1/2 items-center justify-center"
-          style={{ top: swipeDown.translateY - 8 }}
+          style={{
+            top: `calc(var(--safe-area-top) + ${swipeDown.translateY - 8}px)`,
+          }}
         >
           <div
             className="rounded-full bg-muted-foreground/30 transition-transform"
