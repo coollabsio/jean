@@ -479,20 +479,21 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
         ))}
       <span className="flex-1" />
       {/* With several servers listed, each row names its server. */}
-      {serverProject &&
-        (compact ? (
-          <ServerTag project={serverProject} iconOnly />
-        ) : (
-          // Fixed width so the badges line up; long names truncate.
-          <span
-            className={cn(CHIP_CLASS, 'w-24 justify-center text-foreground/80')}
-          >
-            <ServerTag
-              project={serverProject}
-              className="min-w-0 shrink text-inherit"
-            />
-          </span>
-        ))}
+      {serverProject && (
+        // Fixed width so the badges line up; long names truncate.
+        <span
+          className={cn(
+            CHIP_CLASS,
+            'justify-center text-foreground/80',
+            compact ? 'w-20' : 'w-24'
+          )}
+        >
+          <ServerTag
+            project={serverProject}
+            className="min-w-0 shrink text-inherit"
+          />
+        </span>
+      )}
       {compact ? (
         (diffAdded > 0 || diffRemoved > 0) && (
           <span className="shrink-0 text-xs tabular-nums">
