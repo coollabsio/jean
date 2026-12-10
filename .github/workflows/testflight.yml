@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main, ios-thin-client] # TEMP: test run before merge
+    branches: [main]
     paths:
       - mobile/**
       - .github/workflows/testflight.yml
