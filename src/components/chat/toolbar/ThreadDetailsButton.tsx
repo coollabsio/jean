@@ -321,9 +321,14 @@ export function ThreadDetailsButton({
               )}
             >
               <GitBranch className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <span className="truncate">{branch ?? 'Detached HEAD'}</span>
+              <span className="min-w-0 truncate" title={branch ?? undefined}>
+                {branch ?? 'Detached HEAD'}
+              </span>
               {baseBranch && baseBranch !== branch && (
-                <span className="flex min-w-0 shrink items-center gap-1 text-muted-foreground">
+                <span
+                  className="flex max-w-[50%] min-w-0 shrink-0 items-center gap-1 text-muted-foreground"
+                  title={baseBranch}
+                >
                   <span className="shrink-0">→</span>
                   <span className="truncate">{baseBranch}</span>
                 </span>

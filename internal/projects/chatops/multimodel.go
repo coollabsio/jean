@@ -28,6 +28,10 @@ type cwPromptOnModelsArgs struct {
 	Targets       json.RawMessage `json:"targets"`
 	ExecutionMode *string         `json:"executionMode"`
 	BaseBranch    *string         `json:"baseBranch"` // optional; blank = project default
+	// Optional files saved on this server, queued with the prompt.
+	PendingImages    []json.RawMessage `json:"pendingImages"`
+	PendingFiles     []json.RawMessage `json:"pendingFiles"`
+	PendingTextFiles []json.RawMessage `json:"pendingTextFiles"`
 }
 
 func cwStartPromptOnModelsCmd(_ context.Context, rt *core.Runtime, a cwPromptOnModelsArgs) (projects.PromptOnModelsResult, error) {
@@ -49,6 +53,7 @@ func cwStartPromptOnModelsCmd(_ context.Context, rt *core.Runtime, a cwPromptOnM
 		baseBranch = core.Ptr(strings.TrimSpace(*a.BaseBranch))
 	}
 
+	attachments := projects.PromptAttachments{Images: a.PendingImages, Files: a.PendingFiles, TextFiles: a.PendingTextFiles}
 	ids := make([]string, 0, len(targets))
 	for _, target := range targets {
 		worktree, err := cwCreateWorktree(rt, cwCreateArgs{ProjectID: a.ProjectID, BaseBranch: baseBranch, AutoOpenInJean: core.Ptr(false)})
@@ -56,7 +61,7 @@ func cwStartPromptOnModelsCmd(_ context.Context, rt *core.Runtime, a cwPromptOnM
 			return projects.PromptOnModelsResult{}, err
 		}
 		ids = append(ids, worktree.ID)
-		go cwSendPrompt(rt, worktree.ID, a.Prompt, target, mode, prefs.ThinkingLevel)
+		go cwSendPrompt(rt, worktree.ID, a.Prompt, attachments, target, mode, prefs.ThinkingLevel)
 	}
 	return projects.PromptOnModelsResult{WorktreeIDs: ids}, nil
 }
@@ -84,7 +89,7 @@ func cwParsePromptTargets(raw json.RawMessage) ([]projects.PromptModelTarget, er
 
 // cwSendPrompt runs the SendPromptToNewWorktree hook for one target and logs
 // the outcome; the caller has already returned.
-func cwSendPrompt(rt *core.Runtime, worktreeID, prompt string, target projects.PromptModelTarget, mode, thinkingLevel string) {
+func cwSendPrompt(rt *core.Runtime, worktreeID, prompt string, attachments projects.PromptAttachments, target projects.PromptModelTarget, mode, thinkingLevel string) {
 	label := target.Backend + ":" + target.Model
 	defer func() {
 		if r := recover(); r != nil {
@@ -96,7 +101,7 @@ func cwSendPrompt(rt *core.Runtime, worktreeID, prompt string, target projects.P
 		log.Printf("Prompt multiple models: worktree %s (%s) skipped: no chat queue installed", worktreeID, label)
 		return
 	}
-	if err := send(context.Background(), rt, worktreeID, prompt, target, mode, thinkingLevel); err != nil {
+	if err := send(context.Background(), rt, worktreeID, prompt, attachments, target, mode, thinkingLevel); err != nil {
 		log.Printf("Prompt multiple models: worktree %s (%s) failed: %v", worktreeID, label, err)
 		return
 	}

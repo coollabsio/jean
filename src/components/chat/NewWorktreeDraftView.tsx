@@ -48,7 +48,7 @@ import {
   supportedReasoningLevel,
   useModelCatalog,
 } from '@/services/model-catalog'
-import { DEFAULT_THINKING_LEVEL } from '@/store/chat-store'
+import { DEFAULT_THINKING_LEVEL, useChatStore } from '@/store/chat-store'
 import { worktreeBaseBranchOption } from '@/lib/remote-worktree-sources'
 import { usePreferences } from '@/services/preferences'
 import {
@@ -66,6 +66,10 @@ import { formatShortcutDisplay, isModKeyEvent } from '@/types/keybindings'
 import type { CliBackend } from '@/types/preferences'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
 import { openStartedWorktree } from './open-worktree-draft'
+import { FilePreview } from './FilePreview'
+import { ImagePreview } from './ImagePreview'
+import { TextFilePreview } from './TextFilePreview'
+import { useDraftAttachments } from './useDraftAttachments'
 import {
   DRAFT_EXECUTION_MODES,
   canServerStartDraftPrompt,
@@ -220,8 +224,16 @@ export function NewWorktreeDraftView({
       ? chosenBranch
       : (defaultBranch ?? branchOptions[0])
 
+  const attachments = useDraftAttachments(serverId)
+  const attachmentsLoading = attachments.images.some(image => image.loading)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
   const canStart =
-    prompt.trim().length > 0 && !!model && serverCanStart && !starting
+    prompt.trim().length > 0 &&
+    !!model &&
+    serverCanStart &&
+    !starting &&
+    !attachmentsLoading
 
   const handleStart = async () => {
     if (!canStart) return
@@ -246,6 +258,9 @@ export function NewWorktreeDraftView({
           ],
           executionMode,
           baseBranch,
+          pendingImages: attachments.images,
+          pendingFiles: attachments.files,
+          pendingTextFiles: attachments.textFiles,
         }
       )
       toast.success('Worktree started', { id: toastId })
@@ -313,6 +328,13 @@ export function NewWorktreeDraftView({
               rows={3}
               value={prompt}
               onChange={event => setPrompt(event.target.value)}
+              onPaste={event => {
+                // Pasted images and files attach; pasted text stays text.
+                const files = event.clipboardData.files
+                if (files.length === 0) return
+                event.preventDefault()
+                void attachments.attach(files)
+              }}
               onKeyDown={event => {
                 if (event.key === 'Enter' && isModKeyEvent(event.nativeEvent)) {
                   event.preventDefault()
@@ -326,14 +348,54 @@ export function NewWorktreeDraftView({
               className="min-h-[40px] max-h-[50vh] resize-none rounded-none border-0 bg-transparent p-0 font-mono text-base shadow-none outline-none focus-visible:border-0 dark:bg-transparent md:text-sm"
             />
           </div>
+          <FilePreview
+            files={attachments.files}
+            onRemove={id =>
+              useChatStore.getState().removePendingFile(attachments.key, id)
+            }
+            disabled={starting}
+          />
+          <ImagePreview
+            images={attachments.images}
+            onRemove={id =>
+              useChatStore.getState().removePendingImage(attachments.key, id)
+            }
+            disabled={starting}
+            sessionId={attachments.key}
+          />
+          <TextFilePreview
+            textFiles={attachments.textFiles}
+            onRemove={id =>
+              useChatStore.getState().removePendingTextFile(attachments.key, id)
+            }
+            disabled={starting}
+            sessionId={attachments.key}
+          />
           <div className="flex px-4 py-2 md:px-6">
             <div className="flex w-full min-w-0 items-center">
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                tabIndex={-1}
+                className="sr-only"
+                aria-hidden="true"
+                onChange={event => {
+                  const files = event.target.files
+                  if (files && files.length > 0) {
+                    void attachments.attach(Array.from(files))
+                  }
+                  event.target.value = ''
+                  textareaRef.current?.focus()
+                }}
+              />
               <button
                 type="button"
-                disabled
-                title="Attachments are not supported in drafts yet"
+                disabled={starting}
+                title="Attach files"
                 aria-label="Attach files"
-                className="flex h-8 items-center gap-1 px-2 text-xs font-medium text-muted-foreground opacity-50"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex h-8 items-center gap-1 px-2 text-xs font-medium text-muted-foreground hover:bg-muted/80 hover:text-foreground disabled:opacity-50"
               >
                 <Paperclip className="h-3.5 w-3.5" />
               </button>
