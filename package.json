@@ -35,6 +35,8 @@
     "go:build": "go build ./cmd/jean ./cmd/jean-server",
     "go:server": "go run ./cmd/jean-server",
     "mygo:dev": "go tool mygo dev",
+    "mobile:ios:dev": "go tool mygo dev -platform ios mobile",
+    "mobile:ios:build": "go tool mygo build -platform ios mobile",
     "mygo:build": "MYGO_LDFLAGS='-X github.com/coollabsio/jean/internal/jeanmcp.BuildMode=prod' go tool mygo build",
     "install:local": "bun scripts/install-local-macos.mjs",
     "install:local:server": "bun scripts/install-local-server.mjs",
@@ -94,6 +96,7 @@
     "sonner": "^2.0.6",
     "tailwind-merge": "^3.3.1",
     "tailwindcss": "^4.1.11",
+    "uqr": "^0.1.3",
     "zustand": "^5.0.6"
   },
   "devDependencies": {

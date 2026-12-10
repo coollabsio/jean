@@ -125,6 +125,7 @@ export {
   Plus,
   Pointer,
   Puzzle,
+  Qr,
   Radio,
   Refresh,
   RotateLeft,

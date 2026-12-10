@@ -1,0 +1,33 @@
+{
+  "name": "Jean",
+  "slug": "jean-mobile",
+  "identifier": "io.coollabs.jean",
+  "version": "0.1.0",
+  "copyright": "Copyright © 2026 Andras Bacsai. All rights reserved.",
+  "publisher": "Andras Bacsai",
+  "icon": "icon.png",
+  "urlSchemes": [
+    "jean"
+  ],
+  "frontendDist": "../dist",
+  "out": "build",
+  "ios": {
+    "team": "8D3F6CQFS8",
+    "minimumSystemVersion": "17.0",
+    "distribution": "app-store",
+    "launchScreen": {
+      "background": "#0a0a0a"
+    },
+    "infoPlist": {
+      "NSAppTransportSecurity": {
+        "NSAllowsArbitraryLoadsInWebContent": true,
+        "NSAllowsLocalNetworking": true
+      },
+      "NSLocalNetworkUsageDescription": "Jean connects to Jean servers on your local network.",
+      "NSCameraUsageDescription": "Jean scans the pairing QR code from Jean's Web Access settings.",
+      "ITSAppUsesNonExemptEncryption": false
+    },
+    "buildNumber": "1"
+  },
+  "buildCommand": "bun run --cwd .. build"
+}

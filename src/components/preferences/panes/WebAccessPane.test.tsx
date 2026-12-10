@@ -62,8 +62,9 @@ describe('WebAccessPane', () => {
     }
     expect(screen.getByDisplayValue('3456')).toBeDisabled()
     expect(screen.getByDisplayValue('127.0.0.1')).toBeDisabled()
-    // Token show + copy, plus open + copy for the localhost URL — no regenerate
-    expect(screen.getAllByRole('button')).toHaveLength(4)
+    // Token show + copy, open + copy for the localhost URL, and show the
+    // pairing QR code — no regenerate
+    expect(screen.getAllByRole('button')).toHaveLength(5)
   })
 
   it('keeps web access settings editable in the desktop app', async () => {

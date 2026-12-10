@@ -11,7 +11,7 @@
  * available.
  */
 
-import { hasBackend, isNativeApp } from './environment'
+import { hasBackend, isDesktopWindow, isNativeApp } from './environment'
 import { destroyWindow } from './native-window'
 import { invoke } from './transport'
 
@@ -48,7 +48,7 @@ export async function checkHasRunningSessions(
  * otherwise destroys the window (bypasses async close quirks on Windows).
  */
 export async function requestAppQuit(): Promise<void> {
-  if (!isNativeApp()) return
+  if (!isDesktopWindow()) return
 
   if (!import.meta.env.DEV) {
     const hasRunning = await checkHasRunningSessions()
