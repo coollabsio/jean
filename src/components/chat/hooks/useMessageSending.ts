@@ -622,11 +622,11 @@ export function useMessageSending({
           [
             skillQueries.claudeSkills(activeWorktreeId, activeWorktreePath),
             skillQueries.codexSkills(activeWorktreeId, activeWorktreePath),
-            skillQueries.opencodeSkills(),
-            skillQueries.cursorSkills(),
-            skillQueries.piSkills(),
-            skillQueries.commandcodeSkills(),
-            skillQueries.grokSkills(),
+            skillQueries.opencodeSkills(activeWorktreeId),
+            skillQueries.cursorSkills(activeWorktreeId),
+            skillQueries.piSkills(activeWorktreeId),
+            skillQueries.commandcodeSkills(activeWorktreeId),
+            skillQueries.grokSkills(activeWorktreeId),
           ].map(query => queryClient.ensureQueryData(query))
         )
         const isSkill = skillLists.some(list =>

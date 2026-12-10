@@ -1,5 +1,6 @@
 import { createElement, type PropsWithChildren } from 'react'
 import { renderHook, waitFor } from '@testing-library/react'
+import { serverConnectionManager } from '@/lib/server-connections'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
@@ -17,6 +18,9 @@ import type { AppPreferences } from '@/types/preferences'
 
 const {
   mockInvoke,
+  mockInvokeForServer,
+  mockIsNativeApp,
+  mockConnectedServerIds,
   mockListen,
   mockSaveWorktreePr,
   mockPlayNotificationSound,
@@ -25,6 +29,9 @@ const {
   mockNotifySessionNeedsAttention,
 } = vi.hoisted(() => ({
   mockInvoke: vi.fn().mockResolvedValue(undefined),
+  mockInvokeForServer: vi.fn(),
+  mockIsNativeApp: vi.fn(() => false),
+  mockConnectedServerIds: vi.fn(() => [] as string[]),
   mockListen: vi.fn(),
   mockSaveWorktreePr: vi.fn(),
   mockPlayNotificationSound: vi.fn(),
@@ -35,8 +42,18 @@ const {
 
 vi.mock('@/lib/transport', () => ({
   invoke: mockInvoke,
+  invokeForServer: mockInvokeForServer,
   listen: mockListen,
   useWsConnectionStatus: () => true,
+}))
+
+vi.mock('@/lib/environment', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  isNativeApp: mockIsNativeApp,
+}))
+
+vi.mock('@/services/run-states', () => ({
+  connectedServerIds: mockConnectedServerIds,
 }))
 
 vi.mock('@/lib/sounds', () => ({
@@ -106,6 +123,93 @@ function setupListenMock() {
     }
   )
 }
+
+describe('useStreamingEvents pending wakeups', () => {
+  beforeEach(() => {
+    setupListenMock()
+    useChatStore.setState({
+      scheduledWakeups: {},
+      scheduledWakeupSessionIds: {},
+    })
+  })
+
+  afterEach(() => {
+    mockIsNativeApp.mockReturnValue(false)
+    mockConnectedServerIds.mockReturnValue([])
+  })
+
+  const entry = (toolCallId: string, sessionId: string) => ({
+    session_id: sessionId,
+    worktree_id: 'wt',
+    wakeup: {
+      fire_at_unix: 2,
+      scheduled_at_unix: 1,
+      delay_seconds: 1,
+      prompt: 'p',
+      reason: 'r',
+      tool_call_id: toolCallId,
+    },
+  })
+
+  it('native asks each connected server and scopes remote session ids', async () => {
+    mockIsNativeApp.mockReturnValue(true)
+    mockConnectedServerIds.mockReturnValue(['local', 'srv'])
+    mockInvokeForServer.mockImplementation(async (serverId: string) =>
+      serverId === 'local'
+        ? [entry('tool-local', 'session-local')]
+        : [entry('tool-remote', 'session-remote')]
+    )
+    const queryClient = createQueryClient()
+
+    renderHook(() => useStreamingEvents({ queryClient }), {
+      wrapper: createWrapper(queryClient),
+    })
+
+    await waitFor(() =>
+      expect(useChatStore.getState().scheduledWakeupSessionIds).toEqual({
+        'tool-local': 'session-local',
+        'tool-remote': 'srv:session-remote',
+      })
+    )
+    expect(mockInvoke).not.toHaveBeenCalledWith('list_pending_wakeups')
+  })
+
+  it('native asks a server that comes online after mount, once', async () => {
+    mockIsNativeApp.mockReturnValue(true)
+    mockConnectedServerIds.mockReturnValue([])
+    let notify: (() => void) | undefined
+    const subscribe = vi
+      .spyOn(serverConnectionManager, 'subscribe')
+      .mockImplementation(callback => {
+        notify = callback
+        return () => undefined
+      })
+    mockInvokeForServer.mockImplementation(async () => [
+      entry('tool-remote', 'session-remote'),
+    ])
+    const queryClient = createQueryClient()
+
+    try {
+      renderHook(() => useStreamingEvents({ queryClient }), {
+        wrapper: createWrapper(queryClient),
+      })
+      expect(mockInvokeForServer).not.toHaveBeenCalled()
+
+      mockConnectedServerIds.mockReturnValue(['srv'])
+      notify?.()
+      notify?.()
+
+      await waitFor(() =>
+        expect(useChatStore.getState().scheduledWakeupSessionIds).toEqual({
+          'tool-remote': 'srv:session-remote',
+        })
+      )
+      expect(mockInvokeForServer).toHaveBeenCalledTimes(1)
+    } finally {
+      subscribe.mockRestore()
+    }
+  })
+})
 
 describe('useStreamingEvents sending mode sync', () => {
   beforeEach(() => {

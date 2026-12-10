@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { invoke, invokeForServer } from '@/lib/transport'
 import { isNativeApp } from '@/lib/environment'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 import { applyCacheInvalidationKeys } from '@/hooks/useMainWindowEventListeners'
 import { getEnabledServerConnections } from '@/lib/remote-connections'
 import { serverConnectionManager } from '@/lib/server-connections'
@@ -23,13 +24,16 @@ export interface RefreshRunStatesOptions {
   invalidateSessions?: boolean
 }
 
-/** Native: the local core plus every enabled remote whose socket is up. */
-function connectedServerIds(): ServerId[] {
+/**
+ * Native: the local core (when this app has a local machine) plus every
+ * enabled remote whose socket is up.
+ */
+export function connectedServerIds(): ServerId[] {
   const snapshot = serverConnectionManager.getSnapshot()
   const remotes = getEnabledServerConnections()
     .map(connection => connection.id)
     .filter(id => snapshot.get(id)?.status === 'online')
-  return [LOCAL_SERVER_ID, ...remotes]
+  return hasLocalMachine() ? [LOCAL_SERVER_ID, ...remotes] : remotes
 }
 
 function ownsSessionOn(serverId: ServerId): (sessionId: string) => boolean {

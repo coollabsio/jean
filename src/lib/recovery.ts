@@ -1,5 +1,6 @@
 import { invoke } from '@/lib/transport'
 import { logger } from '@/lib/logger'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 
 /**
  * Simple data recovery pattern for saving important data to disk
@@ -34,6 +35,8 @@ export async function saveEmergencyData(
   data: unknown,
   options: RecoveryOptions = {}
 ): Promise<void> {
+  // The phone app has no local machine to write recovery files to.
+  if (!hasLocalMachine()) return
   try {
     logger.debug('Saving emergency data', { filename, dataType: typeof data })
 

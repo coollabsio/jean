@@ -95,6 +95,8 @@ interface ProjectsUIState {
   // Git init modal state
   gitInitModalOpen: boolean
   gitInitModalPath: string | null
+  /** Server that owns gitInitModalPath (undefined = this Jean) */
+  gitInitModalServerId: string | undefined
 
   // Clone project modal state
   cloneModalOpen: boolean
@@ -154,7 +156,7 @@ interface ProjectsUIState {
   ) => void
   openProjectSettings: (projectId: string, pane?: string) => void
   closeProjectSettings: () => void
-  openGitInitModal: (path: string) => void
+  openGitInitModal: (path: string, serverId?: string) => void
   closeGitInitModal: () => void
   openCloneModal: () => void
   closeCloneModal: () => void
@@ -211,6 +213,7 @@ export const useProjectsStore = create<ProjectsUIState>()(
       projectSettingsInitialPane: null,
       gitInitModalOpen: false,
       gitInitModalPath: null,
+      gitInitModalServerId: undefined,
       cloneModalOpen: false,
       jeanConfigWizardOpen: false,
       jeanConfigWizardProjectId: null,
@@ -712,16 +715,24 @@ export const useProjectsStore = create<ProjectsUIState>()(
           'closeProjectSettings'
         ),
 
-      openGitInitModal: path =>
+      openGitInitModal: (path, serverId) =>
         set(
-          { gitInitModalOpen: true, gitInitModalPath: path },
+          {
+            gitInitModalOpen: true,
+            gitInitModalPath: path,
+            gitInitModalServerId: serverId,
+          },
           undefined,
           'openGitInitModal'
         ),
 
       closeGitInitModal: () =>
         set(
-          { gitInitModalOpen: false, gitInitModalPath: null },
+          {
+            gitInitModalOpen: false,
+            gitInitModalPath: null,
+            gitInitModalServerId: undefined,
+          },
           undefined,
           'closeGitInitModal'
         ),

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { invoke } from '@/lib/transport'
+import { invoke, invokeForOptionalServer } from '@/lib/transport'
 import { logger } from '@/lib/logger'
 import type {
   SentryIssue,
@@ -19,10 +19,16 @@ export const sentryQueryKeys = {
     [...sentryQueryKeys.all, 'loaded-contexts', sessionId] as const,
 }
 
+/** Test a token on the server that will use it (default: active transport). */
 export async function testSentryAuthToken(
-  authToken: string
+  authToken: string,
+  serverId?: string
 ): Promise<SentryProjectMapping[]> {
-  return invoke<SentryProjectMapping[]>('test_sentry_auth_token', { authToken })
+  return invokeForOptionalServer<SentryProjectMapping[]>(
+    serverId,
+    'test_sentry_auth_token',
+    { authToken }
+  )
 }
 
 export function useSentryProjects(

@@ -6,7 +6,7 @@ import {
   useState,
 } from 'react'
 import { isLocalBackend, isNativeApp } from '@/lib/environment'
-import { invoke } from '@/lib/transport'
+import { invokeForServer } from '@/lib/transport'
 import { FolderOpen, FolderPlus, Globe } from '@/components/icons/reicon'
 import {
   Dialog,
@@ -124,7 +124,7 @@ export function AddProjectDialog() {
             // Open the git init modal instead of showing toast
             // This handles both: folder without git, and git repo without commits
             const { openGitInitModal } = useProjectsStore.getState()
-            openGitInitModal(selected)
+            openGitInitModal(selected, effectiveServerId)
           }
           // Other errors are handled by mutation's onError (shows toast)
         }
@@ -169,14 +169,14 @@ export function AddProjectDialog() {
         rememberProjectDestination(effectiveServerId, selected)
         // Check if git identity is configured before init (commit requires it)
         try {
-          const identity = await invoke<{
+          const identity = await invokeForServer<{
             name: string | null
             email: string | null
-          }>('check_git_identity')
+          }>(effectiveServerId, 'check_git_identity')
           if (!identity.name || !identity.email) {
             // Identity not configured - route through GitInitModal which handles identity setup
             const { openGitInitModal } = useProjectsStore.getState()
-            openGitInitModal(selected)
+            openGitInitModal(selected, effectiveServerId)
             return
           }
         } catch {
@@ -233,7 +233,7 @@ export function AddProjectDialog() {
             errorMessage.includes("ambiguous argument 'HEAD'")
           ) {
             const { openGitInitModal } = useProjectsStore.getState()
-            openGitInitModal(selected)
+            openGitInitModal(selected, effectiveServerId)
             setBrowserMode(null)
           }
         }
@@ -243,13 +243,13 @@ export function AddProjectDialog() {
       if (browserMode === 'save') {
         rememberProjectDestination(effectiveServerId, selected)
         try {
-          const identity = await invoke<{
+          const identity = await invokeForServer<{
             name: string | null
             email: string | null
-          }>('check_git_identity')
+          }>(effectiveServerId, 'check_git_identity')
           if (!identity.name || !identity.email) {
             const { openGitInitModal } = useProjectsStore.getState()
-            openGitInitModal(selected)
+            openGitInitModal(selected, effectiveServerId)
             setBrowserMode(null)
             return
           }

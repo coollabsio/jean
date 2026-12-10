@@ -232,6 +232,16 @@ describe('git-status service', () => {
 
       expect(mockInvoke).not.toHaveBeenCalled()
     })
+
+    it('skips in the phone app', async () => {
+      vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 JeanMobile/1.0' })
+      try {
+        await setAppFocusState(true)
+        expect(mockInvoke).not.toHaveBeenCalled()
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
   })
 
   describe('setActiveWorktreeForPolling', () => {
@@ -275,6 +285,27 @@ describe('git-status service', () => {
           prUrl: null,
         }
       )
+    })
+
+    it('skips clearing in the phone app but still sends a scoped worktree', async () => {
+      vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 JeanMobile/1.0' })
+      try {
+        await setActiveWorktreeForPolling(null)
+        expect(mockInvoke).not.toHaveBeenCalled()
+
+        mockInvoke.mockResolvedValueOnce(undefined)
+        await setActiveWorktreeForPolling({
+          worktreeId: 'srv:wt-1',
+          worktreePath: '/repo',
+          baseBranch: 'main',
+        })
+        expect(mockInvoke).toHaveBeenCalledWith(
+          'set_active_worktree_for_polling',
+          expect.objectContaining({ worktreeId: 'srv:wt-1' })
+        )
+      } finally {
+        vi.unstubAllGlobals()
+      }
     })
 
     it('defaults prNumber and prUrl to null', async () => {

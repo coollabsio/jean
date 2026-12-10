@@ -210,6 +210,18 @@ describe('ProjectsStore', () => {
       const state = useProjectsStore.getState()
       expect(state.gitInitModalOpen).toBe(true)
       expect(state.gitInitModalPath).toBe('/path/to/project')
+      expect(state.gitInitModalServerId).toBeUndefined()
+    })
+
+    it('keeps the server that owns the path', () => {
+      const { openGitInitModal, closeGitInitModal } =
+        useProjectsStore.getState()
+
+      openGitInitModal('/srv/project', 'remote-1')
+      expect(useProjectsStore.getState().gitInitModalServerId).toBe('remote-1')
+
+      closeGitInitModal()
+      expect(useProjectsStore.getState().gitInitModalServerId).toBeUndefined()
     })
 
     it('closes git init modal and clears path', () => {

@@ -46,6 +46,18 @@ describe('useAgentBrowserUpdateCheck', () => {
     expect(invoke).not.toHaveBeenCalled()
   })
 
+  it('does not check for updates in the phone app', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 JeanMobile/1.0' })
+    try {
+      renderHook(() => useAgentBrowserUpdateCheck())
+      await act(async () => vi.advanceTimersByTimeAsync(15_000))
+    } finally {
+      vi.unstubAllGlobals()
+    }
+
+    expect(invoke).not.toHaveBeenCalled()
+  })
+
   it('updates in the background when auto-update is on', async () => {
     prefs.auto_update_ai_backends = true
     vi.mocked(invoke).mockResolvedValue({

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { invoke } from '@/lib/transport'
 import { updateTargetLabel } from '@/lib/environment'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 import { queryClient } from '@/lib/query-client'
 import { invalidateAllMcpServers } from '@/services/mcp'
 import { usePreferences } from '@/services/preferences'
@@ -32,7 +33,8 @@ export function useAgentBrowserUpdateCheck() {
   const autoUpdate = preferences?.auto_update_ai_backends ?? true
 
   useEffect(() => {
-    if (!enabled) return
+    // The phone app has no local machine to update.
+    if (!enabled || !hasLocalMachine()) return
     const name = `Agent Browser (${updateTargetLabel()})`
 
     const update = async (version: string, toastId?: string | number) => {

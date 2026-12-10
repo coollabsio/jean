@@ -176,6 +176,8 @@ function logBackgroundPollingError(command: string, error: unknown) {
  */
 export async function setAppFocusState(focused: boolean): Promise<void> {
   if (!isTauri()) return
+  // The phone core does not poll, and no id names a server to tell.
+  if (!hasLocalMachine()) return
   await invoke('set_app_focus_state', { focused })
 }
 
@@ -196,7 +198,8 @@ export async function setActiveWorktreeForPolling(
       prNumber: info.prNumber ?? null,
       prUrl: info.prUrl ?? null,
     })
-  } else {
+  } else if (hasLocalMachine()) {
+    // Clearing carries no worktree id, so the phone app has no server to tell.
     await invoke('set_active_worktree_for_polling', {
       worktreeId: null,
       worktreePath: null,

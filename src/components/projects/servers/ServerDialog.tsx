@@ -14,7 +14,11 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { isNativeApp } from '@/lib/environment'
-import { parseOptionalSshPort } from '@/lib/remote-connections'
+import {
+  parseOptionalSshPort,
+  useRemoteConnections,
+} from '@/lib/remote-connections'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 import { useServerConnectionSnapshots } from '@/lib/server-connections'
 import { useSaveServerProject, useSshPublicKeys } from '@/services/projects'
 import { useProjectsStore } from '@/store/projects-store'
@@ -76,13 +80,15 @@ function ServerForm({
     snapshot => snapshot.status === 'local' || snapshot.status === 'online'
   )
   const showRunFrom = !project && isNativeApp() && jeans.length > 1
+  // The phone app has no local machine: run from the first server.
+  const firstRemoteId = useRemoteConnections()[0]?.id
   const [form, setForm] = useState({
     name: project?.name ?? '',
     user: project?.server?.user ?? '',
     host: project?.server?.host ?? '',
     port: project?.server?.port ? String(project.server.port) : '',
     identityFile: project?.server?.identity_file ?? '',
-    runFrom: LOCAL_SERVER_ID as string,
+    runFrom: (hasLocalMachine() ? undefined : firstRemoteId) ?? LOCAL_SERVER_ID,
     systemPrompt: project?.custom_system_prompt ?? '',
   })
   // The built-in local entry has no SSH settings: only name and prompt.

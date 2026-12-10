@@ -5,12 +5,14 @@ import { Loader2 } from '@/components/icons/reicon'
 import { toast } from 'sonner'
 import { usePreferences, usePatchPreferences } from '@/services/preferences'
 import { testSentryAuthToken } from '@/services/sentry'
+import { useOptionalSettingsTargetServerId } from '@/lib/settings-target'
 import { SettingsSection } from '../SettingsSection'
 import { InlineField } from '../InlineField'
 import { PlaneSettingsForm } from '@/components/shared/PlaneSettingsForm'
 
 export const IntegrationsPane: React.FC = () => {
   const { data: preferences } = usePreferences()
+  const settingsServerId = useOptionalSettingsTargetServerId()
   const patchPreferences = usePatchPreferences()
 
   const [localLinearApiKey, setLocalLinearApiKey] = useState<string | null>(
@@ -55,7 +57,7 @@ export const IntegrationsPane: React.FC = () => {
 
     setIsTestingSentry(true)
     try {
-      const projects = await testSentryAuthToken(authToken)
+      const projects = await testSentryAuthToken(authToken, settingsServerId)
       const showSuccess = () =>
         toast.success(
           `Sentry token verified — ${projects.length} project${projects.length === 1 ? '' : 's'} available`,

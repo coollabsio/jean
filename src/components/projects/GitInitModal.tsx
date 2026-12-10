@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react'
-import { invoke } from '@/lib/transport'
+import { invokeForOptionalServer } from '@/lib/transport'
 import {
   Loader2,
   GitBranch,
@@ -30,6 +30,7 @@ export function GitInitModal() {
   const {
     gitInitModalOpen,
     gitInitModalPath,
+    gitInitModalServerId,
     closeGitInitModal,
     setAddProjectDialogOpen,
     addProjectParentFolderId,
@@ -59,7 +60,10 @@ export function GitInitModal() {
       return
     }
 
-    invoke<GitIdentity>('check_git_identity')
+    invokeForOptionalServer<GitIdentity>(
+      gitInitModalServerId,
+      'check_git_identity'
+    )
       .then(identity => {
         const missing = !identity.name || !identity.email
         setNeedsIdentity(missing)
@@ -72,7 +76,7 @@ export function GitInitModal() {
         setNeedsIdentity(true)
         setIdentityChecked(true)
       })
-  }, [gitInitModalOpen])
+  }, [gitInitModalOpen, gitInitModalServerId])
 
   const handleOpenChange = useCallback(
     (open: boolean) => {
@@ -98,22 +102,30 @@ export function GitInitModal() {
         }
         setSavingIdentity(true)
         try {
-          await invoke('set_git_identity', {
-            name: gitName.trim(),
-            email: gitEmail.trim(),
-          })
+          await invokeForOptionalServer(
+            gitInitModalServerId,
+            'set_git_identity',
+            {
+              name: gitName.trim(),
+              email: gitEmail.trim(),
+            }
+          )
         } finally {
           setSavingIdentity(false)
         }
       }
 
       // Step 1: Initialize git
-      await initGit.mutateAsync(gitInitModalPath)
+      await initGit.mutateAsync({
+        path: gitInitModalPath,
+        serverId: gitInitModalServerId,
+      })
 
       // Step 2: Add as project (with parent folder if adding into a folder)
       await addProject.mutateAsync({
         path: gitInitModalPath,
         parentId: addProjectParentFolderId ?? undefined,
+        serverId: gitInitModalServerId,
       })
 
       // Close both dialogs on success
@@ -125,6 +137,7 @@ export function GitInitModal() {
     }
   }, [
     gitInitModalPath,
+    gitInitModalServerId,
     needsIdentity,
     gitName,
     gitEmail,

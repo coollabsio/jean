@@ -69,6 +69,18 @@ describe('useSkillPackUpdateCheck', () => {
 
   afterEach(() => vi.useRealTimers())
 
+  it('does not check for updates in the phone app', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 JeanMobile/1.0' })
+    try {
+      renderHook(() => useSkillPackUpdateCheck())
+      await firstCheck()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+
+    expect(invoke).not.toHaveBeenCalled()
+  })
+
   it('offers an update only for packs with a newer release and never installs by itself', async () => {
     renderHook(() => useSkillPackUpdateCheck())
     await firstCheck()

@@ -140,7 +140,10 @@ export function IntegrationsPane({ projectId }: { projectId: string }) {
 
     setIsTestingSentry(true)
     try {
-      const accessibleProjects = await testSentryAuthToken(authToken)
+      const accessibleProjects = await testSentryAuthToken(
+        authToken,
+        project?.serverId
+      )
       const onlyProject =
         assignedLinks.length === 0 && accessibleProjects.length === 1
           ? accessibleProjects[0]
@@ -180,6 +183,7 @@ export function IntegrationsPane({ projectId }: { projectId: string }) {
   }, [
     assignedLinks.length,
     localSentryAuthToken,
+    project?.serverId,
     projectId,
     queryClient,
     updateSettings,

@@ -52,12 +52,22 @@ export function prefetchInputListsWhenQuiet(
         skillQueries.codexSkills(worktreeId, worktreePath)
       )
     )
-    ensure(() => queryClient.ensureQueryData(skillQueries.opencodeSkills()))
-    ensure(() => queryClient.ensureQueryData(skillQueries.cursorSkills()))
-    ensure(() => queryClient.ensureQueryData(skillQueries.piSkills()))
-    ensure(() => queryClient.ensureQueryData(skillQueries.commandcodeSkills()))
-    ensure(() => queryClient.ensureQueryData(skillQueries.grokSkills()))
-    ensure(() => queryClient.ensureQueryData(skillQueries.pluginSkills()))
+    ensure(() =>
+      queryClient.ensureQueryData(skillQueries.opencodeSkills(worktreeId))
+    )
+    ensure(() =>
+      queryClient.ensureQueryData(skillQueries.cursorSkills(worktreeId))
+    )
+    ensure(() => queryClient.ensureQueryData(skillQueries.piSkills(worktreeId)))
+    ensure(() =>
+      queryClient.ensureQueryData(skillQueries.commandcodeSkills(worktreeId))
+    )
+    ensure(() =>
+      queryClient.ensureQueryData(skillQueries.grokSkills(worktreeId))
+    )
+    ensure(() =>
+      queryClient.ensureQueryData(skillQueries.pluginSkills(worktreeId))
+    )
   }
 
   return () => cancel()

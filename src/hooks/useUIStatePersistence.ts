@@ -14,6 +14,7 @@ import { browserBackend } from '@/hooks/useBrowserPane'
 import { isLocalBackend } from '@/lib/environment'
 import { invoke } from '@/lib/transport'
 import { logger } from '@/lib/logger'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 import { toRawLocalResourceId } from '@/lib/server-resource'
 import type { BrowserTab } from '@/types/browser'
 import type {
@@ -717,27 +718,32 @@ export function useUIStatePersistence() {
       // race-condition fix in TerminalView guarantees no phantom
       // `start_terminal` will fire while we wait for this query.
       let liveTerminalIds = new Set<string>()
-      try {
-        liveTerminalIds = new Set(
-          await invoke<string[]>('get_active_terminals')
-        )
-        if (shouldCancel()) return
-      } catch (error) {
-        if (shouldCancel()) return
-        logger.warn('Failed to query active terminals during UI hydrate', {
-          error,
-        })
-        const fallbackTerminalIds = Object.values(persistedTerminals)
-          .flat()
-          .map(terminal => terminal.id)
-        if (fallbackTerminalIds.length === 0 || shouldCancel()) return
-
-        // If the liveness query fails transiently, keep persisted terminal
-        // metadata in the store instead of presenting an empty terminal list.
-        // TerminalView's auto-create effect runs after uiStateInitialized; an
-        // empty list there would spawn a duplicate PTY while the original may
-        // still be alive on the backend.
+      // If the liveness query fails transiently, keep persisted terminal
+      // metadata in the store instead of presenting an empty terminal list.
+      // TerminalView's auto-create effect runs after uiStateInitialized; an
+      // empty list there would spawn a duplicate PTY while the original may
+      // still be alive on the backend.
+      const fallbackTerminalIds = Object.values(persistedTerminals)
+        .flat()
+        .map(terminal => terminal.id)
+      if (!hasLocalMachine()) {
+        // The phone app has no local core to ask: keep the persisted list.
+        if (fallbackTerminalIds.length === 0) return
         liveTerminalIds = new Set(fallbackTerminalIds)
+      } else {
+        try {
+          liveTerminalIds = new Set(
+            await invoke<string[]>('get_active_terminals')
+          )
+          if (shouldCancel()) return
+        } catch (error) {
+          if (shouldCancel()) return
+          logger.warn('Failed to query active terminals during UI hydrate', {
+            error,
+          })
+          if (fallbackTerminalIds.length === 0 || shouldCancel()) return
+          liveTerminalIds = new Set(fallbackTerminalIds)
+        }
       }
 
       if (shouldCancel()) return

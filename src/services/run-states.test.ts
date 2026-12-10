@@ -104,6 +104,21 @@ describe('refreshRunStates', () => {
     })
   })
 
+  it('the phone app asks only its online remotes', async () => {
+    mockIsNativeApp.mockReturnValue(true)
+    mockEnabledConnections.mockReturnValue([{ id: 'r1' }])
+    snapshot.set('r1', { status: 'online' })
+    mockInvokeForServer.mockResolvedValue([])
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 JeanMobile/1.0' })
+    try {
+      await refreshRunStates(new QueryClient())
+    } finally {
+      vi.unstubAllGlobals()
+    }
+
+    expect(mockInvokeForServer.mock.calls.map(call => call[0])).toEqual(['r1'])
+  })
+
   it('refreshes one server after its socket reconnects', async () => {
     mockIsNativeApp.mockReturnValue(true)
     useChatStore.getState().addSendingSession('local-busy', 1)

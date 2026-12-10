@@ -1,6 +1,7 @@
 import { Trash2 } from '@/components/icons/reicon'
 import { toast } from 'sonner'
 import { invoke } from '@/lib/transport'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 import type { AppCommand } from './types'
 
 interface CleanupResult {
@@ -17,6 +18,8 @@ export const maintenanceCommands: AppCommand[] = [
     description: 'Remove session data not linked to any worktree',
     icon: Trash2,
     group: 'settings',
+    // Cleans this machine's data: the phone app has none.
+    isAvailable: () => hasLocalMachine(),
     keywords: [
       'cleanup',
       'orphan',

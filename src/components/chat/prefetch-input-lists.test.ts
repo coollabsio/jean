@@ -4,7 +4,11 @@ import { fileQueryKeys } from '@/services/files'
 import { prefetchInputListsWhenQuiet } from './prefetch-input-lists'
 
 const { mockInvoke } = vi.hoisted(() => ({ mockInvoke: vi.fn() }))
-vi.mock('@/lib/transport', () => ({ invoke: mockInvoke }))
+vi.mock('@/lib/transport', () => ({
+  invoke: mockInvoke,
+  invokeForOptionalServer: (_serverId: string | undefined, command: string) =>
+    mockInvoke(command),
+}))
 
 describe('prefetchInputListsWhenQuiet', () => {
   const win = window as unknown as { __JEAN_E2E_MOCK__?: boolean }

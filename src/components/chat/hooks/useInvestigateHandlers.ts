@@ -1,6 +1,8 @@
 import { useCallback, type RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { invoke } from '@/lib/transport'
+import { invoke, invokeForServer } from '@/lib/transport'
+import { parseServerResourceKey, scopeLikeOwner } from '@/lib/server-resource'
+import { LOCAL_SERVER_ID } from '@/types/server-resource'
 import { toast } from 'sonner'
 import { useChatStore } from '@/store/chat-store'
 import { useProjectsStore } from '@/store/projects-store'
@@ -882,13 +884,25 @@ export function useInvestigateHandlers({
       let targetWorktreeId: string | null = null
       let targetWorktreePath: string | null = null
 
+      // The run's project lives on the active worktree's server; remote
+      // project ids are scoped like that worktree's id.
+      let workflowProject: Project | undefined
       if (detail.projectPath) {
-        const projects = await queryClient.fetchQuery({
-          queryKey: projectsQueryKeys.list(),
-          queryFn: () => invoke<Project[]>('list_projects'),
-          staleTime: 1000 * 60,
-        })
+        const ownerKey = activeWorktreeIdRef.current ?? ''
+        const serverId =
+          parseServerResourceKey(ownerKey)?.serverId ?? LOCAL_SERVER_ID
+        const projects =
+          serverId === LOCAL_SERVER_ID
+            ? await queryClient.fetchQuery({
+                queryKey: projectsQueryKeys.list(),
+                queryFn: () => invoke<Project[]>('list_projects'),
+                staleTime: 1000 * 60,
+              })
+            : (await invokeForServer<Project[]>(serverId, 'list_projects')).map(
+                p => ({ ...p, id: scopeLikeOwner(ownerKey, p.id) })
+              )
         const project = projects?.find(p => p.path === detail.projectPath)
+        workflowProject = project
 
         if (project) {
           let worktrees: Worktree[] = []
@@ -961,12 +975,7 @@ export function useInvestigateHandlers({
       const worktreeId = targetWorktreeId
       const worktreePath = targetWorktreePath
 
-      const projectsForBackend = queryClient.getQueryData<Project[]>(
-        projectsQueryKeys.list()
-      )
-      const projectForBackend = projectsForBackend?.find(
-        p => p.path === detail.projectPath
-      )
+      const projectForBackend = workflowProject
 
       const investigateUseAdaptive = providerSupportsAdaptiveThinking(
         investigateModel,
@@ -1088,11 +1097,7 @@ export function useInvestigateHandlers({
       setActiveWorktree(worktreeId, worktreePath)
       selectWorktree(worktreeId)
 
-      const projects = queryClient.getQueryData<Project[]>(
-        projectsQueryKeys.list()
-      )
-      const project = projects?.find(p => p.path === detail.projectPath)
-      if (project) expandProject(project.id)
+      if (workflowProject) expandProject(workflowProject.id)
 
       try {
         const terminalSession = await openMagicPromptInTerminal({

@@ -1,6 +1,10 @@
 import { useEffect } from 'react'
 import { listen, useWsConnectionStatus } from '@/lib/transport'
-import { invoke } from '@/lib/transport'
+import { invoke, invokeForServer } from '@/lib/transport'
+import { isNativeApp } from '@/lib/environment'
+import { connectedServerIds } from '@/services/run-states'
+import { serverConnectionManager } from '@/lib/server-connections'
+import { LOCAL_SERVER_ID } from '@/types/server-resource'
 import { toast } from 'sonner'
 import type { QueryClient } from '@tanstack/react-query'
 import { useChatStore } from '@/store/chat-store'
@@ -102,7 +106,10 @@ import {
   isCodexBubblewrapError,
   rewriteCodexBubblewrapErrorMessage,
 } from '@/lib/cli-auth'
-import { parseServerResourceKey } from '@/lib/server-resource'
+import {
+  parseServerResourceKey,
+  serverResourceKey,
+} from '@/lib/server-resource'
 import { isLivePermissionRequest } from '@/components/chat/permission-approval-utils'
 
 interface UseStreamingEventsParams {
@@ -336,23 +343,57 @@ export default function useStreamingEvents({
 
     // Hydrate ScheduleWakeup indicator store from backend so reloads do not
     // show historical tool_use blocks stuck in the "pending" spinner state.
-    invoke<PendingWakeupEntry[]>('list_pending_wakeups')
-      .then(entries => {
-        const store = useChatStore.getState()
-        for (const entry of entries) {
-          store.setScheduledWakeup(
-            entry.wakeup.tool_call_id,
-            {
-              ...entry.wakeup,
-              status: 'pending',
-            },
-            entry.session_id
-          )
+    // Native asks each connected server and scopes remote session ids.
+    const hydrateWakeups = (
+      entries: PendingWakeupEntry[],
+      serverId?: string
+    ) => {
+      const store = useChatStore.getState()
+      for (const entry of entries) {
+        store.setScheduledWakeup(
+          entry.wakeup.tool_call_id,
+          {
+            ...entry.wakeup,
+            status: 'pending',
+          },
+          serverId && serverId !== LOCAL_SERVER_ID
+            ? serverResourceKey({ serverId, resourceId: entry.session_id })
+            : entry.session_id
+        )
+      }
+    }
+    const logWakeupError = (err: unknown) => {
+      console.error('[useStreamingEvents] list_pending_wakeups failed:', err)
+    }
+    // A server is asked each time it comes online: on the phone the machines
+    // connect after this hook mounts, and a reconnect can miss wakeup events.
+    let unsubscribeWakeupServers: (() => void) | undefined
+    if (isNativeApp()) {
+      const hydratedServers = new Set<string>()
+      const hydrateOnlineServers = () => {
+        const online = new Set<string>(connectedServerIds())
+        for (const serverId of hydratedServers) {
+          if (!online.has(serverId)) hydratedServers.delete(serverId)
         }
-      })
-      .catch(err => {
-        console.error('[useStreamingEvents] list_pending_wakeups failed:', err)
-      })
+        for (const serverId of online) {
+          if (hydratedServers.has(serverId)) continue
+          hydratedServers.add(serverId)
+          invokeForServer<PendingWakeupEntry[]>(
+            serverId,
+            'list_pending_wakeups'
+          )
+            .then(entries => hydrateWakeups(entries, serverId))
+            .catch(logWakeupError)
+        }
+      }
+      hydrateOnlineServers()
+      unsubscribeWakeupServers =
+        serverConnectionManager.subscribe(hydrateOnlineServers)
+    } else {
+      invoke<PendingWakeupEntry[]>('list_pending_wakeups')
+        .then(entries => hydrateWakeups(entries))
+        .catch(logWakeupError)
+    }
 
     // Sync sending state across clients (web <-> native)
     const unlistenSending = listen<{
@@ -2505,6 +2546,7 @@ export default function useStreamingEvents({
         flushThinkingBuffer()
       }
       unlistenSending.then(f => f())
+      unsubscribeWakeupServers?.()
       unlistenChunk.then(f => f())
       unlistenToolUse.then(f => f())
       unlistenToolBlock.then(f => f())

@@ -10,6 +10,7 @@ import {
 import {
   invoke,
   invokeForServer,
+  invokeForOptionalServer,
   useWsConnectionStatus,
   setAppDataDir,
 } from '@/lib/transport'
@@ -785,13 +786,24 @@ export function useInitProject() {
 export function useInitGitInFolder() {
   // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- git init before project exists; caller owns cache updates
   return useMutation({
-    mutationFn: async (path: string): Promise<string> => {
+    mutationFn: async ({
+      path,
+      serverId,
+    }: {
+      path: string
+      /** Server that owns path (undefined = this Jean) */
+      serverId?: string
+    }): Promise<string> => {
       if (!isTauri()) {
         throw new Error('No backend connection')
       }
 
-      logger.debug('Initializing git in folder', { path })
-      const result = await invoke<string>('init_git_in_folder', { path })
+      logger.debug('Initializing git in folder', { path, serverId })
+      const result = await invokeForOptionalServer<string>(
+        serverId,
+        'init_git_in_folder',
+        { path }
+      )
       logger.info('Git initialized successfully', { path: result })
       return result
     },
@@ -3815,6 +3827,8 @@ export function useAppDataDir() {
       if (dir) setAppDataDir(dir)
       return dir
     },
+    // The phone app has no local core to ask.
+    enabled: hasLocalMachine(),
     staleTime: Infinity, // Path doesn't change during session
     gcTime: Infinity,
   })

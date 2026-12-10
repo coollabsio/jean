@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { invoke, listen } from '@/lib/transport'
 import { updateTargetLabel } from '@/lib/environment'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 import { isNewerVersion } from '@/lib/version-utils'
 import { usePreferences } from '@/services/preferences'
 
@@ -51,6 +52,8 @@ export function useSkillPackUpdateCheck() {
   }, [])
 
   useEffect(() => {
+    // The phone app has no local machine to update.
+    if (!hasLocalMachine()) return
     // "Later" hides a version until the next app start.
     const postponed = new Map<string, string>()
     const updating = new Set<string>()

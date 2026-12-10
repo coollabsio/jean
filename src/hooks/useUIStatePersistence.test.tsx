@@ -876,6 +876,57 @@ describe('useUIStatePersistence — terminal restore on web refresh', () => {
     expect(mockInvoke).not.toHaveBeenCalledWith('get_active_terminals')
   })
 
+  it('phone app keeps persisted terminals without asking its core', async () => {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      userAgent: 'Mozilla/5.0 JeanMobile/1.0',
+    })
+    mockInvoke.mockImplementation(async (command: string) => {
+      if (command === 'load_ui_state') return buildUiState()
+      return undefined
+    })
+    mockUseUIState.mockReturnValue({
+      data: buildUiState({
+        terminal_instances: {
+          'srv:worktree-1': [
+            {
+              id: 'remote-panel',
+              command: null,
+              command_args: null,
+              label: 'Shell',
+              kind: 'panel',
+              session_id: null,
+            },
+          ],
+        },
+      }),
+      isSuccess: true,
+    })
+
+    try {
+      const queryClient = new QueryClient({
+        defaultOptions: {
+          queries: { retry: false },
+          mutations: { retry: false },
+        },
+      })
+      renderHook(() => useUIStatePersistence(), {
+        wrapper: createWrapper(queryClient),
+      })
+
+      await waitFor(() => {
+        expect(useUIStore.getState().uiStateInitialized).toBe(true)
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+
+    expect(mockInvoke).not.toHaveBeenCalledWith('get_active_terminals')
+    expect(
+      useTerminalStore.getState().terminals['srv:worktree-1']?.map(t => t.id)
+    ).toEqual(['remote-panel'])
+  })
+
   it('regression: failed active-terminal query hydrates fallback terminals before uiStateInitialized flips', async () => {
     mockInvoke.mockImplementation(async (command: string) => {
       if (command === 'get_active_terminals') {

@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { useChatStore } from '@/store/chat-store'
 import { useTerminalStore } from '@/store/terminal-store'
 import { useUIStore } from '@/store/ui-store'
-import { invoke } from '@/lib/transport'
+import { invoke, invokeForServer } from '@/lib/transport'
 import { defaultPreferences, type AppPreferences } from '@/types/preferences'
 import type {
   EffortLevel,
@@ -19,6 +19,7 @@ import { useInvestigateHandlers } from './useInvestigateHandlers'
 
 vi.mock('@/lib/transport', () => ({
   invoke: vi.fn().mockResolvedValue(undefined),
+  invokeForServer: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('sonner', () => ({
@@ -467,6 +468,86 @@ describe('useInvestigateHandlers', () => {
       expect.any(Object)
     )
     expect(useChatStore.getState().effortLevels['wf-session-1']).toBe('medium')
+  })
+
+  it('finds a workflow run project on the active worktree server', async () => {
+    vi.mocked(invokeForServer).mockImplementation(async (serverId, command) =>
+      serverId === 'srv' && command === 'list_projects'
+        ? ([{ id: 'project-1', name: 'demo', path: '/tmp/demo' }] as never)
+        : (undefined as never)
+    )
+    vi.mocked(invoke).mockImplementation(async (command, args) =>
+      command === 'list_worktrees' && args?.projectId === 'srv:project-1'
+        ? ([
+            {
+              id: 'srv:worktree-2',
+              path: '/tmp/worktree-2',
+              branch: 'main',
+              status: 'ready',
+              project_id: 'srv:project-1',
+            },
+          ] as never)
+        : (undefined as never)
+    )
+    const createSession = {
+      mutate: vi.fn(),
+      mutateAsync: vi.fn(async () => makeSession('wf-session-1')),
+    }
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+
+    const { result } = renderHook(
+      () =>
+        useInvestigateHandlers({
+          activeSessionId: 'base-session',
+          activeWorktreeId: 'srv:worktree-1',
+          activeWorktreePath: '/tmp/worktree',
+          inputRef: ref({ focus: vi.fn() } as unknown as HTMLTextAreaElement),
+          preferences: defaultPreferences,
+          defaultBackend: 'claude',
+          selectedModelRef: ref('sonnet'),
+          selectedThinkingLevelRef: ref('think' as ThinkingLevel),
+          selectedEffortLevelRef: ref('high' as EffortLevel),
+          executionModeRef: ref('plan' as ExecutionMode),
+          mcpServersDataRef: ref([] as McpServerInfo[]),
+          enabledMcpServersRef: ref([]),
+          activeWorktreeIdRef: ref('srv:worktree-1'),
+          activeWorktreePathRef: ref('/tmp/worktree'),
+          sendMessage: { mutate: vi.fn() },
+          setSessionProvider: { mutate: vi.fn() },
+          setSessionBackend: { mutate: vi.fn() },
+          setSessionModel: { mutate: vi.fn() },
+          createSession,
+          resolveCustomProfile: () => ({
+            model: 'sonnet',
+            customProfileName: undefined,
+          }),
+          cliVersion: null,
+          worktreeProjectId: 'srv:project-1',
+        }),
+      { wrapper }
+    )
+
+    await act(async () => {
+      await result.current.handleInvestigateWorkflowRun({
+        workflowName: 'CI',
+        runUrl: 'https://github.com/org/repo/actions/runs/123',
+        runId: '123',
+        branch: 'main',
+        displayTitle: 'CI failed',
+        projectPath: '/tmp/demo',
+      })
+    })
+
+    expect(invoke).not.toHaveBeenCalledWith('list_projects')
+    expect(createSession.mutate).toHaveBeenCalledWith(
+      { worktreeId: 'srv:worktree-2', worktreePath: '/tmp/worktree-2' },
+      expect.any(Object)
+    )
   })
 
   it('uses magic prompt effort for Antigravity Sentry investigation and drops thinking levels', async () => {

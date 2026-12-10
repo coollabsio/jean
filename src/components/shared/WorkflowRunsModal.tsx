@@ -64,7 +64,7 @@ import {
   resolveMagicPromptProvider,
 } from '@/types/preferences'
 import type { WorkflowRun } from '@/types/github'
-import type { Project, Worktree } from '@/types/projects'
+import type { Worktree } from '@/types/projects'
 import {
   getLatestFailedWorkflowRuns,
   isFailedWorkflowRun,
@@ -379,11 +379,7 @@ export function WorkflowRunsModal() {
       let targetWorktreePath: string | null = null
 
       if (projectId) {
-        const projects = await queryClient.fetchQuery({
-          queryKey: projectsQueryKeys.list(),
-          queryFn: () => invoke<Project[]>('list_projects'),
-          staleTime: 1000 * 60,
-        })
+        // The merged list holds remote projects under scoped ids.
         const project = projects?.find(p => p.id === projectId)
 
         if (project) {
@@ -629,6 +625,7 @@ export function WorkflowRunsModal() {
     },
     [
       workflowRunsModalProjectId,
+      projects,
       setWorkflowRunsModalOpen,
       queryClient,
       createSession,
