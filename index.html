@@ -26,6 +26,11 @@
             : savedTheme
         document.documentElement.classList.add(resolvedTheme)
         document.documentElement.style.colorScheme = resolvedTheme
+        // The phone app (src/lib/mobile-shell.ts) starts on a static native
+        // launch screen; its loader keeps that colour (see #jean-loader).
+        if (/\bJeanMobile\//.test(navigator.userAgent)) {
+          document.documentElement.classList.add('jean-mobile-shell')
+        }
 
         // Apply the active custom theme before the first paint. Mirrors
         // applyThemeColours in src/lib/custom-themes.ts; theme-boot.test.ts
@@ -69,6 +74,11 @@
       }
       .light #jean-loader {
         background: var(--background, #fff);
+      }
+      /* iOS cannot theme its launch screen (mobile/mygo.json launchScreen), so
+         the loader keeps the launch colour and the two look the same. */
+      .jean-mobile-shell #jean-loader {
+        background: #0a0a0a;
       }
       #jean-loader.jean-loader-on-top {
         z-index: 120;
