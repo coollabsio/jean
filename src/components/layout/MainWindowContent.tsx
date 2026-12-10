@@ -20,7 +20,7 @@ import { useInstalledBackends } from '@/hooks/useInstalledBackends'
 import { scheduleIdleWork } from '@/lib/idle'
 import { lazyWithPreload, preloadWhenIdle } from '@/lib/lazy-preload'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { isNativeApp } from '@/lib/environment'
+import { isDesktopWindow } from '@/lib/environment'
 import { hasLocalMachine } from '@/lib/mobile-shell'
 import { useRemoteConnections } from '@/lib/remote-connections'
 import { RemoteConnectionsDialog } from '@/components/remote/RemoteConnectionsDialog'
@@ -67,9 +67,9 @@ export const MainWindowContent = memo(function MainWindowContent({
   const activeWorktreePath = useChatStore(state => state.activeWorktreePath)
   const activeWorktreeId = useChatStore(state => state.activeWorktreeId)
   const isMobile = useIsMobile()
-  // The draft composer is native only; web access never opens it.
+  // The draft composer is desktop only; web access and the phone app never open it.
   const worktreeDraft = useUIStore(state =>
-    isNativeApp() ? state.worktreeDraft : null
+    isDesktopWindow() ? state.worktreeDraft : null
   )
 
   const selectedProjectId = useProjectsStore(state => state.selectedProjectId)

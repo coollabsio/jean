@@ -1,13 +1,13 @@
 import { toast } from 'sonner'
-import { isNativeApp } from '@/lib/environment'
+import { isDesktopWindow } from '@/lib/environment'
 import { useChatStore } from '@/store/chat-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useUIStore } from '@/store/ui-store'
 import { selectProjectWorktree } from '@/services/projects'
 
-/** Open the draft composer for the selected project (native app only). */
+/** Open the draft composer for the selected project (desktop app only). */
 export function openWorktreeDraftForSelectedProject(): void {
-  if (!isNativeApp()) return
+  if (!isDesktopWindow()) return
   const projectId = useProjectsStore.getState().selectedProjectId
   if (!projectId) {
     toast.info('Select a project first')

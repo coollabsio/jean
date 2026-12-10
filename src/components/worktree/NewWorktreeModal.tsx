@@ -24,7 +24,7 @@ import { X } from '@/components/icons/reicon'
 import { Kbd } from '@/components/ui/kbd'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { getModifierSymbol } from '@/lib/platform'
-import { isNativeApp } from '@/lib/environment'
+import { isDesktopWindow } from '@/lib/environment'
 import { useUIStore } from '@/store/ui-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { parseServerResourceKey } from '@/lib/server-resource'
@@ -461,10 +461,10 @@ function NewWorktreeModalContent({
               tabs={displayTabs}
               counts={{ issues: data.openIssueCount, prs: data.openPRCount }}
             />
-            {/* The native Actions tab shows "Run on" under its composer. */}
+            {/* The desktop Actions tab shows "Run on" under its composer. */}
             {sourceProjectId &&
               projectId &&
-              !(activeTab === 'quick' && isNativeApp()) && (
+              !(activeTab === 'quick' && isDesktopWindow()) && (
                 <RunOnSelect
                   sourceProjectId={sourceProjectId}
                   value={projectId}

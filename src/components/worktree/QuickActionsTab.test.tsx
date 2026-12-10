@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/environment', async importOriginal => ({
   ...((await importOriginal()) as object),
   isNativeApp: () => mocks.native,
+  isDesktopWindow: () => mocks.native,
 }))
 
 vi.mock('@/services/preferences', () => ({

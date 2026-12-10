@@ -28,6 +28,7 @@ vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => mocks.isMobile }))
 vi.mock('@/lib/environment', async importOriginal => ({
   ...(await importOriginal<typeof EnvironmentModule>()),
   isNativeApp: () => mocks.isNativeApp,
+  isDesktopWindow: () => mocks.isNativeApp,
 }))
 
 vi.mock('@/services/preferences', async importOriginal => ({

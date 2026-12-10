@@ -31,7 +31,7 @@ import {
 import { cn } from '@/lib/utils'
 import { Kbd } from '@/components/ui/kbd'
 import { useUIStore } from '@/store/ui-store'
-import { isNativeApp } from '@/lib/environment'
+import { isDesktopWindow } from '@/lib/environment'
 import { useProjectsStore } from '@/store/projects-store'
 import { usePatchPreferences, usePreferences } from '@/services/preferences'
 import {
@@ -383,9 +383,9 @@ export function QuickActionsTab({
     </>
   )
 
-  // The native app starts new worktrees from the draft composer: a prompt,
+  // The desktop app starts new worktrees from the draft composer: a prompt,
   // the model, and the base branch. The header's "Run on" picks the server.
-  const showComposer = isNativeApp() && !!projectId && !!sourceProjectId
+  const showComposer = isDesktopWindow() && !!projectId && !!sourceProjectId
 
   return (
     <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">

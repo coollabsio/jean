@@ -15,7 +15,7 @@ import type { AppCommand } from './types'
 import { requestImportExistingWorktree } from '@/lib/import-existing-worktree'
 import { useProjectsStore } from '@/store/projects-store'
 import { useUIStore } from '@/store/ui-store'
-import { isNativeApp } from '@/lib/environment'
+import { isDesktopWindow } from '@/lib/environment'
 import { openWorktreeDraftForSelectedProject } from '@/components/chat/open-worktree-draft'
 
 export const projectCommands: AppCommand[] = [
@@ -89,7 +89,7 @@ export const projectCommands: AppCommand[] = [
     keywords: ['worktree', 'new', 'draft', 'prompt', 'start', 'compose'],
     shortcut: 'mod+shift+n',
 
-    isAvailable: context => isNativeApp() && context.hasSelectedProject(),
+    isAvailable: context => isDesktopWindow() && context.hasSelectedProject(),
 
     execute: () => {
       openWorktreeDraftForSelectedProject()

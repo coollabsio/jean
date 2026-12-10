@@ -6,11 +6,12 @@ import { useChatStore } from '@/store/chat-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useUIStore } from '@/store/ui-store'
 
-const mocks = vi.hoisted(() => ({ native: true }))
+const mocks = vi.hoisted(() => ({ native: true, phone: false }))
 
 vi.mock('@/lib/environment', async importOriginal => ({
   ...((await importOriginal()) as object),
   isNativeApp: () => mocks.native,
+  isDesktopWindow: () => mocks.native && !mocks.phone,
 }))
 vi.mock('@/lib/server-connections', () => ({
   useServerConnectionSnapshots: () => new Map(),
@@ -40,6 +41,7 @@ vi.mock('@/components/chat/NewWorktreeDraftView', () => ({
 describe('MainWindowContent with a worktree draft', () => {
   beforeEach(() => {
     mocks.native = true
+    mocks.phone = false
     useProjectsStore.setState({ selectedProjectId: 'project-1' })
     useChatStore.setState({
       activeWorktreeId: 'worktree-1',
@@ -58,6 +60,13 @@ describe('MainWindowContent with a worktree draft', () => {
 
   it('never shows the draft in web access', async () => {
     mocks.native = false
+    render(<MainWindowContent />)
+    expect(await screen.findByTestId('chat-window')).toBeTruthy()
+    expect(screen.queryByTestId('draft-view')).toBeNull()
+  })
+
+  it('never shows the draft in the phone app', async () => {
+    mocks.phone = true
     render(<MainWindowContent />)
     expect(await screen.findByTestId('chat-window')).toBeTruthy()
     expect(screen.queryByTestId('draft-view')).toBeNull()
