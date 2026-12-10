@@ -106,6 +106,8 @@ export default tseslint.config(
       'mobile/**',
       'node_modules/**',
       'e2e/**',
+      // CI scripts that run with Bun on GitHub runners, outside the app's tsconfig.
+      '.github/**',
       '*.config.js',
       '*.config.ts',
       'vite.config.ts',

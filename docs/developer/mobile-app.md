@@ -42,11 +42,15 @@ Both build the frontend first (`dev` runs `bun run build`: `mobile/mygo.json` ha
 
 ### TestFlight
 
-`ios.distribution` is `app-store`, which is also TestFlight's (`mygo dev` still signs with a development profile). Before an upload:
+`ios.distribution` is `app-store`, which is also TestFlight's (`mygo dev` still signs with a development profile).
 
-1. Set `ios.team` and an `identifier` that your Apple team owns. Install an "Apple Distribution" certificate and an "App Store" provisioning profile for it on the Mac.
-2. Make `ios.buildNumber` larger than the last uploaded build of this `version`.
-3. Run `go tool mygo build -platform ios mobile`, then `go tool mygo publish -platform ios mobile` with `MYGO_ASC_KEY_ID`, `MYGO_ASC_ISSUER_ID` and `MYGO_ASC_KEY` (path of the App Store Connect API key `.p8`).
+`.github/workflows/testflight.yml` releases to TestFlight on a GitHub macOS runner, as Orbit does. It runs on "Run workflow" (manual) and on pushes to `main` that change `mobile/`. Frontend-only changes need a manual run. It sets `ios.buildNumber` to `<run number>.<attempt>`, runs `mygo build` and `mygo publish`, and then `.github/scripts/testflight-distribute.ts` waits for processing and adds the build to the internal group "coolLabs Team". The manual run's "external" option also adds the build to the group "Public" and sends it to Beta App Review. The secrets are listed at the top of the workflow.
+
+One-time setup in App Store Connect: make the app for `io.coollabs.jean` (its Apple ID is `ASC_APP_ID`), the two TestFlight groups, and TestFlight › Test Information.
+
+To upload from a Mac instead: install an "Apple Distribution" certificate and an "App Store" provisioning profile of `ios.team` for the identifier, make `ios.buildNumber` larger than the last uploaded build of this `version`, and run `go tool mygo build -platform ios mobile`, then `go tool mygo publish -platform ios mobile` with `MYGO_ASC_KEY_ID`, `MYGO_ASC_ISSUER_ID` and `MYGO_ASC_KEY` (path of the App Store Connect API key `.p8`).
+
+`ios.minimumSystemVersion` is `26.0`: MyGo's host imports WebKit in Swift, and a build with the iOS 26 SDK needs `libswiftWebKit`, which iOS 18 does not have (the app stops at launch).
 
 `mobile/icon.png` is `resources/icon.png` with its transparent corners filled black: App Store Connect refuses icons with transparency, and iOS rounds the corners itself. Make it again when the Jean icon changes.
 

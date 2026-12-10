@@ -13,7 +13,7 @@
   "out": "build",
   "ios": {
     "team": "8D3F6CQFS8",
-    "minimumSystemVersion": "17.0",
+    "minimumSystemVersion": "26.0",
     "distribution": "app-store",
     "launchScreen": {
       "background": "#0a0a0a"
