@@ -27,7 +27,7 @@ import type { Project } from '@/types/projects'
 import { useQueryClient } from '@tanstack/react-query'
 import { useInstalledBackends } from '@/hooks/useInstalledBackends'
 import { chatQueryKeys } from '@/services/chat'
-import { projectsQueryKeys } from '@/services/projects'
+import { projectsQueryKeys, useOpenProjectOnGitHub } from '@/services/projects'
 import { triggerImmediateGitPoll, performGitPull } from '@/services/git-status'
 import { startJeanReviewSession } from '@/lib/jean-review'
 
@@ -43,6 +43,7 @@ export function useCommandContext(
   const queryClient = useQueryClient()
   const themeContext = useContext(ThemeProviderContext)
   const { installedBackends } = useInstalledBackends()
+  const openProjectOnGitHub = useOpenProjectOnGitHub()
 
   // Preferences
   const openPreferences = useCallback(() => {
@@ -373,13 +374,8 @@ export function useCommandContext(
       return
     }
 
-    try {
-      await invoke('open_project_on_github', { projectId: selectedProjectId })
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      notify(message, undefined, { type: 'error' })
-    }
-  }, [])
+    openProjectOnGitHub.mutate(selectedProjectId)
+  }, [openProjectOnGitHub])
 
   // Open In - Modal
   const openOpenInModal = useCallback(() => {

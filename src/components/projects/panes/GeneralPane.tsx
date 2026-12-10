@@ -13,6 +13,7 @@ import {
   X,
 } from '@/components/icons/reicon'
 import { isLocalBackend } from '@/lib/environment'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 import { convertProjectFileSrc, convertServerFileSrc } from '@/lib/transport'
 import { DirectoryBrowser } from '@/components/projects/DirectoryBrowser'
 import { Button } from '@/components/ui/button'
@@ -211,8 +212,8 @@ export function GeneralPane({
 
   const handleBrowseWorktreesDir = useCallback(async () => {
     // Remote backends must browse the server filesystem — the native OS
-    // picker only sees the local machine.
-    if (!isLocalBackend()) {
+    // picker only sees the local machine (the phone app has none).
+    if (!isLocalBackend() || !hasLocalMachine()) {
       setWorktreesBrowserOpen(true)
       return
     }

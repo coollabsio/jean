@@ -41,6 +41,7 @@ import {
   useOpenWorktreeInFinder,
   useOpenWorktreeInTerminal,
   useOpenWorktreeInEditor,
+  useOpenProjectOnGitHub,
   type GitHubRemote,
   useProjects,
   useWorktree,
@@ -114,6 +115,7 @@ export function OpenInModal() {
   const openInFinder = useOpenWorktreeInFinder()
   const openInTerminal = useOpenWorktreeInTerminal()
   const openInEditor = useOpenWorktreeInEditor()
+  const openProjectOnGitHub = useOpenProjectOnGitHub()
   const ownerServerId =
     worktree?.serverId ??
     (selectedWorktreeId
@@ -487,7 +489,7 @@ export function OpenInModal() {
           const branch = worktree?.branch
           if (!branch) {
             if (selectedProjectId) {
-              invoke('open_project_on_github', { projectId: selectedProjectId })
+              openProjectOnGitHub.mutate(selectedProjectId)
             } else {
               notify('No project selected', undefined, { type: 'error' })
             }
@@ -548,6 +550,7 @@ export function OpenInModal() {
       openInEditor,
       openInTerminal,
       openInFinder,
+      openProjectOnGitHub,
       openRemotePicker,
       worktree,
       preferences,

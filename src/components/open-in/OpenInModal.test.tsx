@@ -157,6 +157,7 @@ vi.mock('@/services/projects', () => ({
   useOpenWorktreeInFinder: () => ({ mutate: vi.fn() }),
   useOpenWorktreeInTerminal: () => ({ mutate: vi.fn() }),
   useOpenWorktreeInEditor: () => ({ mutate: vi.fn() }),
+  useOpenProjectOnGitHub: () => ({ mutate: vi.fn() }),
   usePorts: () => ({ data: openInState.ports }),
 }))
 

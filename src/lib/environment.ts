@@ -5,7 +5,7 @@ import {
   LOCAL_CONNECTION_ID,
 } from './remote-connections'
 import { hasNativeBridge } from './native-bridge'
-import { isJeanMobileShell } from './mobile-shell'
+import { hasLocalMachine, isJeanMobileShell } from './mobile-shell'
 
 /**
  * Environment detection utilities.
@@ -73,7 +73,7 @@ export const isNativeOpenAllowed = (): boolean => _nativeOpenAllowed
 
 /** Show Open in editor/finder/terminal when the backend host can launch them. */
 export const canOpenNativeApps = (): boolean =>
-  isLocalBackend() || _nativeOpenAllowed
+  (isLocalBackend() && hasLocalMachine()) || _nativeOpenAllowed
 
 /**
  * Native desktop shell connected to a remote Jean can open remote paths in the
@@ -101,7 +101,7 @@ export const canOpenInTerminal = (): boolean =>
 
 /** A file manager can only browse paths owned by the local desktop backend. */
 export const canOpenInFinder = (serverId?: string): boolean =>
-  isLocalBackend() && (!serverId || serverId === 'local')
+  isLocalBackend() && hasLocalMachine() && (!serverId || serverId === 'local')
 
 /** A backend is available (native bridge, WebSocket connection, or E2E mock). */
 export const hasBackend = (): boolean => {

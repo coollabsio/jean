@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { isNativeApp } from '@/lib/environment'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 import { cn } from '@/lib/utils'
 import {
   addRemoteConnection,
@@ -151,7 +152,8 @@ interface RemoteSetupStepProps {
 }
 
 export function RemoteSetupStep({ onComplete }: RemoteSetupStepProps) {
-  const native = isNativeApp()
+  // SSH install runs on this machine; the phone app has none.
+  const native = isNativeApp() && hasLocalMachine()
   const [addMode, setAddMode] = useState<AddMode>(native ? 'install' : 'url')
   const [form, setForm] = useState(EMPTY_URL_FORM)
   const [installForm, setInstallForm] = useState(EMPTY_INSTALL_FORM)

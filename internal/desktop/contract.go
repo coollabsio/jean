@@ -5,16 +5,15 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
 
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/jeanmcp"
+	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/serverupdate"
 )
 
@@ -169,12 +168,9 @@ func init() {
 	})
 
 	core.CommandLocal("clipboard_write_image", func(_ context.Context, _ *core.Runtime, a writeImageArgs) (any, error) {
-		png, err := base64.StdEncoding.DecodeString(a.PNGBase64)
+		png, err := platform.DecodePNGBase64(a.PNGBase64)
 		if err != nil {
-			return nil, fmt.Errorf("Invalid image data: %w", err)
-		}
-		if !isPNG(png) {
-			return nil, errors.New("Invalid image data: not a PNG")
+			return nil, err
 		}
 		return nil, native.WriteClipboard(transfer.PNG, png)
 	})
@@ -256,20 +252,11 @@ func messageType(kind string) (mygo.MessageType, error) {
 // openURL opens a web or mail link. Only http, https and mailto are allowed;
 // anything else (file:, javascript:, custom schemes) is refused.
 func openURL(raw string) error {
-	u, err := url.Parse(strings.TrimSpace(raw))
+	u, err := platform.ExternalURL(raw)
 	if err != nil {
-		return fmt.Errorf("Invalid URL: %s", raw)
+		return err
 	}
-	switch strings.ToLower(u.Scheme) {
-	case "http", "https":
-		if u.Host == "" {
-			return fmt.Errorf("Invalid URL: %s", raw)
-		}
-	case "mailto":
-	default:
-		return fmt.Errorf("Opening %q URLs is not allowed", u.Scheme)
-	}
-	return native.OpenExternal(u.String())
+	return native.OpenExternal(u)
 }
 
 func existingAbsPath(path string) (string, error) {
@@ -301,10 +288,4 @@ func readFileBase64(path string) (string, error) {
 		return "", fmt.Errorf("Failed to read file: %w", err)
 	}
 	return base64.StdEncoding.EncodeToString(data), nil
-}
-
-var pngSignature = []byte("\x89PNG\r\n\x1a\n")
-
-func isPNG(data []byte) bool {
-	return len(data) >= len(pngSignature) && string(data[:len(pngSignature)]) == string(pngSignature)
 }

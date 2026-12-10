@@ -25,6 +25,7 @@ import type * as GhosttyWebModule from 'ghostty-web'
 import { openExternal } from '@/lib/platform'
 import { attachOrphanCompositionEndGuard } from '@/lib/terminal-composition-guard'
 import { LocalTerminalLinkProvider } from '@/lib/terminal-local-links'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 import { registerOsc52ClipboardHandler } from '@/lib/terminal-osc52'
 import { ensureTerminalFontLoaded } from '@/lib/terminal-font-loading'
 import { resolveCustomTerminalFont } from '@/lib/terminal-font-family'
@@ -1039,14 +1040,16 @@ async function createTerminalForRenderer(
       openExternal(uri)
     })
   )
-  terminal.registerLinkProvider(
-    new LocalTerminalLinkProvider(terminal, worktreePath, () => {
-      const preferences = queryClient.getQueryData<AppPreferences>(
-        preferencesQueryKeys.preferences()
-      )
-      return preferences?.editor
-    })
-  )
+  // File links open in a local editor; the phone app has none.
+  if (hasLocalMachine())
+    terminal.registerLinkProvider(
+      new LocalTerminalLinkProvider(terminal, worktreePath, () => {
+        const preferences = queryClient.getQueryData<AppPreferences>(
+          preferencesQueryKeys.preferences()
+        )
+        return preferences?.editor
+      })
+    )
   registerOsc52ClipboardHandler(terminal)
   return { terminal, fitAddon, appearance }
 }

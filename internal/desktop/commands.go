@@ -1,13 +1,11 @@
 package desktop
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"image/png"
 	"io"
 	"os"
 	"path/filepath"
@@ -61,11 +59,6 @@ type textArgs struct {
 	Text string `json:"text"`
 }
 
-type clipboardImage struct {
-	Data     string `json:"data"`
-	MimeType string `json:"mimeType"`
-}
-
 type sourcePathArgs struct {
 	SourcePath string `json:"sourcePath"`
 }
@@ -105,9 +98,6 @@ type branchArgs struct {
 	Branch   string `json:"branch"`
 }
 
-// maxClipboardPixels limits the size of pasted clipboard images.
-const maxClipboardPixels = 50_000_000
-
 // maxImageSize is chat's limit for pasted and dropped images (10 MB).
 const maxImageSize = 10 * 1024 * 1024
 
@@ -133,7 +123,7 @@ func init() {
 		return string(data), err
 	})
 
-	core.CommandLocal("read_clipboard_image", func(context.Context, *core.Runtime, struct{}) (*clipboardImage, error) {
+	core.CommandLocal("read_clipboard_image", func(context.Context, *core.Runtime, struct{}) (*platform.ClipboardImage, error) {
 		data, err := native.ReadClipboard(transfer.PNG)
 		if errors.Is(err, transfer.ErrFormat) || (err == nil && len(data) == 0) {
 			return nil, nil
@@ -141,7 +131,7 @@ func init() {
 		if err != nil {
 			return nil, err
 		}
-		return clipboardPNG(data)
+		return platform.EncodeClipboardPNG(data)
 	})
 
 	desktopCommand("save_dropped_image", "Native file drops are only available in the desktop app", saveDroppedImage)
@@ -253,17 +243,6 @@ func openCommandURL(ctx context.Context, rt *core.Runtime, command string, args 
 }
 
 // clipboardPNG checks the image size before sending it to the page.
-func clipboardPNG(data []byte) (*clipboardImage, error) {
-	cfg, err := png.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return nil, fmt.Errorf("Invalid clipboard image data: %w", err)
-	}
-	if cfg.Width*cfg.Height > maxClipboardPixels {
-		return nil, fmt.Errorf("Clipboard image too large: %dx%d", cfg.Width, cfg.Height)
-	}
-	return &clipboardImage{Data: base64.StdEncoding.EncodeToString(data), MimeType: "image/png"}, nil
-}
-
 var droppedImageMIME = map[string]string{
 	"png":  "image/png",
 	"jpg":  "image/jpeg",

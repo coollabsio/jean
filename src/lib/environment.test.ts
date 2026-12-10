@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { installNativeBridge } from '@/test/native-bridge'
 import {
   canOpenInEditor,
@@ -31,6 +31,18 @@ describe('environment detection', () => {
     setNativeOpenAllowed(false)
     setWebAccessServerName(null)
     selectConnection(LOCAL_CONNECTION_ID)
+    vi.unstubAllGlobals()
+  })
+
+  it('opens no editor, terminal or file manager in the phone app', () => {
+    installNativeBridge()
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 JeanMobile/1.0' })
+
+    expect(isLocalBackend()).toBe(true)
+    expect(canOpenNativeApps()).toBe(false)
+    expect(canOpenInEditor()).toBe(false)
+    expect(canOpenInTerminal()).toBe(false)
+    expect(canOpenInFinder()).toBe(false)
   })
 
   it('uses the configured Web Access server name', () => {

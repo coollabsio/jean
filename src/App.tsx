@@ -1618,7 +1618,7 @@ function App() {
     if (!isNativeApp()) return
     let unlisten: (() => void) | undefined
     listen<{ version?: string }>('host:install-desktop-update', () => {
-      if (!isLocalBackend()) return
+      if (!isLocalBackend() || !hasLocalMachine()) return
       void runNativeDesktopUpdateInstall()
     }).then(fn => {
       unlisten = fn

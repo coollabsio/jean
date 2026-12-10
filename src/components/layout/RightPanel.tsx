@@ -34,6 +34,7 @@ import { GitHubItemView } from '@/components/github/GitHubItemPanel'
 import { useAttachedGitHubItems } from '@/components/github/use-attached-github-items'
 import { cn } from '@/lib/utils'
 import { isNativeApp } from '@/lib/environment'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { resolveRightPanelWorktreeId } from '@/lib/right-panel'
 import { useUIStore, type RightPanelTab } from '@/store/ui-store'
@@ -153,7 +154,9 @@ export function RightPanel() {
 
   const canShowWorktreeTab = !!worktreeId && !!worktreePath
   const available = TABS.filter(t => {
-    if (t.id === 'browser') return isNativeApp() && !isServer
+    // The phone app has no web view for the browser tab.
+    if (t.id === 'browser')
+      return isNativeApp() && hasLocalMachine() && !isServer
     if (t.id === 'terminal') return !isServer
     return true
   })

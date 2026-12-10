@@ -110,6 +110,7 @@ import { useWorktreeTerminalStatus } from '@/hooks/useWorktreeTerminalStatus'
 import { TerminalActivityIcon } from '@/components/chat/TerminalActivityIcon'
 import { useUIStore } from '@/store/ui-store'
 import {
+  useOpenProjectOnGitHub,
   usePorts,
   useProjects,
   useWorktree,
@@ -301,6 +302,7 @@ export function MobileSettingsMenu({
   onRunPackageScript,
   onToggleFavoritePackageScript,
 }: MobileSettingsMenuProps) {
+  const openProjectOnGitHub = useOpenProjectOnGitHub()
   const isPi = selectedBackend === 'pi'
   const isGrok = selectedBackend === 'grok'
   const isKimi = selectedBackend === 'kimi'
@@ -584,7 +586,7 @@ export function MobileSettingsMenu({
     if (!branch) {
       if (isNativeApp()) {
         const projectId = useProjectsStore.getState().selectedProjectId
-        if (projectId) invoke('open_project_on_github', { projectId })
+        if (projectId) openProjectOnGitHub.mutate(projectId)
       } else if (targetPath) {
         const win = preOpenWindow()
         invoke<string>('get_github_repo_url', {
@@ -634,6 +636,7 @@ export function MobileSettingsMenu({
   }, [
     forgeLabels.name,
     gitProvider,
+    openProjectOnGitHub,
     worktree?.branch,
     worktree?.id,
     worktree?.path,

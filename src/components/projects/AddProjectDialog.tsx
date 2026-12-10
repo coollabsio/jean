@@ -22,7 +22,11 @@ import { DirectoryBrowser } from '@/components/projects/DirectoryBrowser'
 import { ServerTargetSelect } from './ServerTargetSelect'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
 import { parseServerResourceKey } from '@/lib/server-resource'
-import { useActiveConnectionId } from '@/lib/remote-connections'
+import {
+  useActiveConnectionId,
+  useRemoteConnections,
+} from '@/lib/remote-connections'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 import { isClientMacOS } from '@/lib/platform'
 import { shouldUseDirectoryBrowser } from './project-dialog-routing'
 import {
@@ -48,11 +52,14 @@ export function AddProjectDialog() {
   const selectedProjectServerId = selectedProjectId
     ? parseServerResourceKey(selectedProjectId)?.serverId
     : undefined
+  // The phone app has no local machine: add projects to the first server.
+  const firstRemoteId = useRemoteConnections()[0]?.id
   const currentServerId =
-    parentServerId ?? selectedProjectServerId ?? activeConnectionId
-  const [targetServerId, setTargetServerId] = useState(
-    currentServerId ?? LOCAL_SERVER_ID
-  )
+    parentServerId ??
+    selectedProjectServerId ??
+    (hasLocalMachine() ? activeConnectionId : firstRemoteId) ??
+    LOCAL_SERVER_ID
+  const [targetServerId, setTargetServerId] = useState(currentServerId)
   const effectiveServerId = parentServerId ?? targetServerId
   const lastDestination = useMemo(
     () => getLastProjectDestination(effectiveServerId),

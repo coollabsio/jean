@@ -266,7 +266,7 @@ func TestClipboardCommands(t *testing.T) {
 	if !bytes.Equal(fake.clipboard[transfer.PNG], img) {
 		t.Fatal("PNG not written")
 	}
-	var got clipboardImage
+	var got platform.ClipboardImage
 	if err := json.Unmarshal([]byte(mustInvoke(t, rt, "read_clipboard_image", nil)), &got); err != nil {
 		t.Fatal(err)
 	}
