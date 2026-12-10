@@ -6,8 +6,10 @@ import {
   MessageSquarePlus,
   MoreHorizontal,
   Plus,
+  Qr,
   Search,
   Server,
+  Settings2,
   X,
 } from '@/components/icons/reicon'
 import { Button } from '@/components/ui/button'
@@ -31,6 +33,8 @@ import {
 import { Kbd } from '@/components/ui/kbd'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { isNativeApp } from '@/lib/environment'
+import { isJeanMobileShell } from '@/lib/mobile-shell'
+import { SCAN_PAIR_CODE_EVENT } from '@/components/remote/MobilePairing'
 import { usePreferences } from '@/services/preferences'
 import {
   useProjectsStore,
@@ -188,6 +192,22 @@ export function SidebarHeader({
             <Server />
             Add SSH machine
           </DropdownMenuItem>
+          {isJeanMobileShell() && (
+            <DropdownMenuItem
+              onSelect={() =>
+                window.dispatchEvent(new CustomEvent(SCAN_PAIR_CODE_EVENT))
+              }
+            >
+              <Qr />
+              Scan QR code
+            </DropdownMenuItem>
+          )}
+          {onOpenServers && (
+            <DropdownMenuItem onSelect={onOpenServers}>
+              <Settings2 />
+              Connections
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <DropdownMenu>
@@ -245,8 +265,8 @@ export function SidebarHeader({
           </DropdownMenuItem>
           {onOpenServers && (
             <DropdownMenuItem onSelect={onOpenServers}>
-              <Server />
-              Servers
+              <Settings2 />
+              Connections
             </DropdownMenuItem>
           )}
           <DropdownMenuItem disabled={newFolderDisabled} onSelect={onNewFolder}>
