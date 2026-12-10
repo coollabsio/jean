@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { RevertLastCommitDialog } from '@/components/shared/RevertLastCommitDialog'
-import { CloseAfterLongPress } from '@/components/magic/CloseAfterLongPress'
+import { CloseAfterMenu } from '@/components/magic/CloseAfterMenu'
 import {
   BOTTOM_SHEET_ROW_CLASS,
   BottomSheet,
@@ -2182,62 +2182,51 @@ ${resolveInstructions}`
         hasAdvisoryContexts,
       })
 
-    return (
-      <CloseAfterLongPress
-        key={option.id}
-        enabled={mobile && canCloseAfter && CLOSE_AFTER_OPTIONS.has(option.id)}
-        label={option.label}
-        onRun={closeSession => executeAction(option.id, { closeSession })}
-        className="px-3"
-      >
-        {({ handlers, consumeLongPress, choices }) => (
-          <Fragment>
-            <button
-              type="button"
-              {...handlers}
-              aria-label={
-                mobile ? option.label : `${option.label} ${option.key}`
-              }
-              disabled={isDisabled}
-              onClick={e => {
-                if (consumeLongPress()) return
-                executeAction(option.id, { closeSession: e.shiftKey })
-              }}
-              onMouseEnter={() => setSelectedOption(option.id)}
-              className={cn(
-                'group flex w-full items-center text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                mobile
-                  ? cn(
-                      BOTTOM_SHEET_ROW_CLASS,
-                      'select-none [-webkit-touch-callout:none]'
-                    )
-                  : 'justify-between px-4 py-2',
-                isDisabled
-                  ? 'cursor-not-allowed opacity-40'
-                  : 'hover:bg-accent',
-                isSelected && !isDisabled && !mobile && 'bg-accent'
-              )}
-            >
-              <span className="flex min-w-0 items-center gap-2.5">
-                <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span className="leading-tight">
-                  {option.label}
-                  {!mobile &&
-                    shiftHeld &&
-                    canCloseAfter &&
-                    CLOSE_AFTER_OPTIONS.has(option.id) && (
-                      <span className="block text-muted-foreground">
-                        (and close)
-                      </span>
-                    )}
-                </span>
-              </span>
-              {!mobile && <Kbd data-web-visible>{option.key}</Kbd>}
-            </button>
-            {choices}
-          </Fragment>
+    const button = (
+      <button
+        type="button"
+        aria-label={mobile ? option.label : `${option.label} ${option.key}`}
+        disabled={isDisabled}
+        onClick={e => executeAction(option.id, { closeSession: e.shiftKey })}
+        onMouseEnter={() => setSelectedOption(option.id)}
+        className={cn(
+          'group flex w-full items-center text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          mobile
+            ? cn(BOTTOM_SHEET_ROW_CLASS, 'min-w-0 flex-1')
+            : 'justify-between px-4 py-2',
+          isDisabled ? 'cursor-not-allowed opacity-40' : 'hover:bg-accent',
+          isSelected && !isDisabled && !mobile && 'bg-accent'
         )}
-      </CloseAfterLongPress>
+      >
+        <span className="flex min-w-0 items-center gap-2.5">
+          <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span className="leading-tight">
+            {option.label}
+            {!mobile &&
+              shiftHeld &&
+              canCloseAfter &&
+              CLOSE_AFTER_OPTIONS.has(option.id) && (
+                <span className="block text-muted-foreground">(and close)</span>
+              )}
+          </span>
+        </span>
+        {!mobile && <Kbd data-web-visible>{option.key}</Kbd>}
+      </button>
+    )
+
+    if (!mobile || !canCloseAfter || !CLOSE_AFTER_OPTIONS.has(option.id)) {
+      return <Fragment key={option.id}>{button}</Fragment>
+    }
+
+    return (
+      <div key={option.id} className="flex items-center">
+        {button}
+        <CloseAfterMenu
+          label={option.label}
+          disabled={isDisabled}
+          onRun={closeSession => executeAction(option.id, { closeSession })}
+        />
+      </div>
     )
   }
 
@@ -2279,9 +2268,9 @@ ${resolveInstructions}`
             ))}
             {canCloseAfter && (
               <p className="px-3 pt-3 text-xs text-muted-foreground">
-                Tip: long-press Commit, Commit &amp; Push, Commit This Session,
-                or Comment &amp; Close Issue. Jean then closes this session when
-                the action succeeds.
+                Tip: open the arrow next to Commit, Commit &amp; Push, Commit
+                This Session, or Comment &amp; Close Issue to close this session
+                when the action succeeds.
               </p>
             )}
           </div>

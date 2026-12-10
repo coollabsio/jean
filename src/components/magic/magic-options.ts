@@ -53,7 +53,7 @@ export type MagicOption =
   | 'revert-last-commit'
 
 export interface MagicActionOptions {
-  /** Close the session after the action succeeds (Shift or long-press). */
+  /** Close the session after the action succeeds (Shift, or the mobile dropdown). */
   closeSession?: boolean
 }
 

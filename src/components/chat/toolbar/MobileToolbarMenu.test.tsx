@@ -1,14 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@/test/test-utils'
-import { LONG_PRESS_MS } from '@/hooks/use-long-press'
+import { render, screen, waitFor, within } from '@/test/test-utils'
 import { MobileToolbarMenu } from './MobileToolbarMenu'
 
 const mocks = vi.hoisted(() => ({
@@ -579,7 +571,7 @@ describe('MobileToolbarMenu', () => {
     })
   })
 
-  it('long-press Commit offers Commit & close session', async () => {
+  it('the Commit dropdown offers Commit & close session', async () => {
     const user = userEvent.setup()
     const originalInnerWidth = window.innerWidth
     Object.defineProperty(window, 'innerWidth', {
@@ -613,24 +605,11 @@ describe('MobileToolbarMenu', () => {
 
     await user.click(screen.getByRole('button', { name: /more actions/i }))
     const sheet = screen.getByRole('dialog', { name: 'Magic' })
-    const commit = within(sheet).getByRole('button', { name: 'Commit' })
-
-    fireEvent.pointerDown(commit, { clientX: 10, clientY: 10 })
-    await act(
-      () => new Promise(resolve => setTimeout(resolve, LONG_PRESS_MS + 50))
-    )
-    fireEvent.pointerUp(commit)
-    // A real finger lift moves focus to the option, then clicks it. The
-    // choices must survive both, and the click must not run the commit.
-    act(() => commit.focus())
-    fireEvent.click(commit)
-    expect(onCommit).not.toHaveBeenCalled()
-
-    const choices = within(sheet).getByRole('group', {
-      name: 'Commit options',
-    })
     await user.click(
-      within(choices).getByRole('button', { name: 'Commit & close session' })
+      within(sheet).getByRole('button', { name: 'Commit options' })
+    )
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Commit & close session' })
     )
 
     expect(magicOption).toHaveBeenCalledWith({

@@ -19,7 +19,7 @@ import {
   type MagicOptionEventDetail,
   type MagicSection,
 } from '@/components/magic/magic-options'
-import { CloseAfterLongPress } from '@/components/magic/CloseAfterLongPress'
+import { CloseAfterMenu } from '@/components/magic/CloseAfterMenu'
 import { CLOSE_AFTER_OPTIONS } from '@/lib/close-session-toast-action'
 
 const EMPTY_FAVORITES: string[] = []
@@ -204,67 +204,54 @@ export function MobileToolbarMenu({
               {section.options.map(option => {
                 const Icon = option.icon
                 const isFavorite = favorites.includes(option.id)
+                const unavailable = isMagicOptionUnavailable(
+                  option.id,
+                  availability
+                )
                 return (
-                  <CloseAfterLongPress
-                    key={option.id}
-                    enabled={CLOSE_AFTER_OPTIONS.has(option.id)}
-                    label={option.label}
-                    className="px-3"
-                    onRun={closeSession => runOption(option.id, closeSession)}
-                  >
-                    {({
-                      handlers: pressHandlers,
-                      consumeLongPress,
-                      choices,
-                    }) => (
-                      <div>
-                        <div className="flex items-center">
-                          <button
-                            type="button"
-                            {...pressHandlers}
-                            disabled={isMagicOptionUnavailable(
-                              option.id,
-                              availability
-                            )}
-                            className="flex min-h-12 min-w-0 flex-1 select-none items-center gap-3 rounded-lg px-3 text-left [-webkit-touch-callout:none] active:bg-accent disabled:opacity-40"
-                            onClick={() => {
-                              if (consumeLongPress()) return
-                              runOption(option.id, false)
-                            }}
-                          >
-                            <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                            <span className="truncate text-sm">
-                              {option.label}
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`${isFavorite ? 'Unfavorite' : 'Favorite'} ${option.label}`}
-                            aria-pressed={isFavorite}
-                            className="flex size-12 shrink-0 items-center justify-center rounded-lg active:bg-accent"
-                            onClick={() => toggleFavorite(option.id)}
-                          >
-                            <Star
-                              className={cn(
-                                'h-4 w-4',
-                                isFavorite
-                                  ? 'fill-warning text-warning'
-                                  : 'text-muted-foreground'
-                              )}
-                            />
-                          </button>
-                        </div>
-                        {choices}
-                      </div>
+                  <div key={option.id} className="flex items-center">
+                    <button
+                      type="button"
+                      disabled={unavailable}
+                      className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-lg px-3 text-left active:bg-accent disabled:opacity-40"
+                      onClick={() => runOption(option.id, false)}
+                    >
+                      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <span className="truncate text-sm">{option.label}</span>
+                    </button>
+                    {CLOSE_AFTER_OPTIONS.has(option.id) && (
+                      <CloseAfterMenu
+                        label={option.label}
+                        disabled={unavailable}
+                        onRun={closeSession =>
+                          runOption(option.id, closeSession)
+                        }
+                      />
                     )}
-                  </CloseAfterLongPress>
+                    <button
+                      type="button"
+                      aria-label={`${isFavorite ? 'Unfavorite' : 'Favorite'} ${option.label}`}
+                      aria-pressed={isFavorite}
+                      className="flex size-12 shrink-0 items-center justify-center rounded-lg active:bg-accent"
+                      onClick={() => toggleFavorite(option.id)}
+                    >
+                      <Star
+                        className={cn(
+                          'h-4 w-4',
+                          isFavorite
+                            ? 'fill-warning text-warning'
+                            : 'text-muted-foreground'
+                        )}
+                      />
+                    </button>
+                  </div>
                 )
               })}
             </section>
           ))}
           <p className="px-3 pt-3 text-xs text-muted-foreground">
-            Tip: long-press Commit, Commit &amp; Push, Commit This Session, or
-            Comment &amp; Close Issue. Jean then closes this session when the
+            Tip: open the arrow next to Commit, Commit &amp; Push, Commit This
+            Session, or Comment &amp; Close Issue to close this session when the
             action succeeds.
           </p>
         </BottomSheet>
