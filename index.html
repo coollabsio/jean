@@ -55,10 +55,40 @@
         }
       })()
     </script>
+    <style>
+      /* The one loading screen (src/lib/app-loader.ts), shown from the first paint.
+         Same logo, size and place as the iOS launch screen (mobile/splash.png). */
+      #jean-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 70;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--background, #0a0a0a);
+      }
+      .light #jean-loader {
+        background: var(--background, #fff);
+      }
+      #jean-loader.jean-loader-on-top {
+        z-index: 120;
+      }
+      #jean-loader[hidden] {
+        display: none;
+      }
+      #jean-loader img {
+        width: 120px;
+        height: 120px;
+        image-rendering: pixelated;
+      }
+    </style>
     <title>Jean</title>
   </head>
 
   <body>
+    <div id="jean-loader" role="status" aria-label="Loading">
+      <img src="/logo.png" alt="" />
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

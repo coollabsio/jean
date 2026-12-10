@@ -1,24 +1,11 @@
-export function JeanLoadingScreen({
-  message = 'Loading Jean...',
-  onTop = false,
-}: {
-  message?: string
-  onTop?: boolean
-}) {
-  return (
-    <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-background"
-      style={onTop ? { zIndex: 120 } : undefined}
-    >
-      <p
-        role="status"
-        className="whitespace-nowrap text-[16px] leading-[26px] text-muted-foreground"
-        style={{
-          fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
-        }}
-      >
-        {message}
-      </p>
-    </div>
-  )
+import { useLayoutEffect } from 'react'
+import { holdAppLoader } from '@/lib/app-loader'
+
+/**
+ * Shows the app's one loading screen while mounted (see lib/app-loader).
+ * `onTop` puts it above modals, for overlays on a mounted view.
+ */
+export function JeanLoadingScreen({ onTop = false }: { onTop?: boolean }) {
+  useLayoutEffect(() => holdAppLoader(onTop), [onTop])
+  return null
 }

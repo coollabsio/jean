@@ -33,7 +33,7 @@ describe('MainWindowContent during the startup restore', () => {
   it('shows a loading screen, not the project grid, until the restore ends', () => {
     render(<MainWindowContent />)
 
-    expect(screen.getByRole('status')).toHaveTextContent('Loading Jean...')
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeVisible()
     expect(screen.queryByTestId('project-grid')).toBeNull()
 
     act(() => useUIStore.getState().setUIStateInitialized(true))

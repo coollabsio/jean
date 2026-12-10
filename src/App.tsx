@@ -124,6 +124,7 @@ import { RemoteConnectionRecovery } from './components/remote/RemoteConnectionRe
 import { getStartupOnboardingAction } from './lib/startup-onboarding'
 import { dismissTransientUi } from './lib/dismiss-transient-ui'
 import { JeanLoadingScreen } from './components/shared/JeanLoadingScreen'
+import { releaseBootLoader } from './lib/app-loader'
 import { NetworkOfflineScreen } from './components/shared/NetworkOfflineScreen'
 import { relaunchAfterUIStateSave } from './lib/ui-state-relaunch'
 
@@ -185,6 +186,9 @@ function App() {
   const [webReconnecting, setWebReconnecting] = useState(false)
   const queryClient = useQueryClient()
   const hasStartedTransportRef = useRef(false)
+
+  // Loading screens of the first render hold the loader by now.
+  useEffect(() => releaseBootLoader(), [])
 
   useEffect(() => {
     let stopped = false
@@ -1664,13 +1668,8 @@ function App() {
     <ErrorBoundary>
       <ThemeProvider>
         <MainWindow />
-        {webBackend && webReconnecting ? (
-          <JeanLoadingScreen message="Reconnecting to Jean..." onTop />
-        ) : (
-          webBackend &&
-          wsCheckingConnection && (
-            <JeanLoadingScreen message="Checking connection to Jean..." onTop />
-          )
+        {webBackend && (webReconnecting || wsCheckingConnection) && (
+          <JeanLoadingScreen onTop />
         )}
         {webBackend && <WsAuthErrorOverlay />}
         <NetworkOfflineScreen />

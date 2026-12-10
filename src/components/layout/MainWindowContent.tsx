@@ -14,7 +14,7 @@ import { useUIState } from '@/services/ui-state'
 import { useUIStore } from '@/store/ui-store'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
-import { Plus, Loader2 } from '@/components/icons/reicon'
+import { Plus } from '@/components/icons/reicon'
 import { WelcomeProjectGrid } from './WelcomeProjectGrid'
 import { isFolder } from '@/types/projects'
 import { useInstalledBackends } from '@/hooks/useInstalledBackends'
@@ -190,15 +190,12 @@ export const MainWindowContent = memo(function MainWindowContent({
       onProjectClick={handleProjectClick}
       onAddProject={() => setAddProjectDialogOpen(true)}
     />
+  ) : awaitingBackendCheck || backendsLoading ? (
+    <JeanLoadingScreen />
   ) : (
     <div className="flex flex-1 flex-col items-center justify-center gap-6 font-sans">
       <h1 className="text-4xl font-bold text-foreground">Welcome to Jean!</h1>
-      {awaitingBackendCheck || backendsLoading ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          <span>Calling Jean…</span>
-        </div>
-      ) : needsMachine ? (
+      {needsMachine ? (
         <div className="flex flex-col items-center gap-3 px-6 text-center">
           <p className="text-sm text-muted-foreground">
             Add the Jean server on your computer to start. Find its address and

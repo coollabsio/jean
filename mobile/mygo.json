@@ -16,7 +16,8 @@
     "minimumSystemVersion": "26.0",
     "distribution": "app-store",
     "launchScreen": {
-      "background": "#0a0a0a"
+      "background": "#0a0a0a",
+      "image": "splash.png"
     },
     "infoPlist": {
       "NSAppTransportSecurity": {
