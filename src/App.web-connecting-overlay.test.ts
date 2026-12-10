@@ -14,10 +14,10 @@ describe('web connecting overlay', () => {
       '!wsConnected && !wsAuthError && !hasPreloadedData()'
     )
     expect(source.match(/<JeanLoadingScreen \/>/g)).toHaveLength(1)
-    // A dropped WebSocket or the wake check covers the mounted view.
-    expect(source).toContain(
-      '{webBackend && (webReconnecting || wsCheckingConnection) && (\n          <JeanLoadingScreen logo onTop />'
-    )
+    // A dropped WebSocket or the wake check covers the mounted view on a
+    // desktop, and shows a small sign over the last data on a phone.
+    expect(source).toContain('(webReconnecting || wsCheckingConnection)')
+    expect(source).toContain('<ReconnectingPill />')
     expect(source.indexOf('<MainWindow />')).toBeLessThan(
       source.indexOf('<JeanLoadingScreen logo onTop />')
     )

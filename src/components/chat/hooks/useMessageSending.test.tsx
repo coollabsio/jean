@@ -57,6 +57,10 @@ const {
   },
 }))
 
+vi.mock('@/lib/server-reachability', () => ({
+  blockWhileOffline: () => false,
+}))
+
 vi.mock('@/lib/transport', () => ({
   invoke: mockInvoke,
 }))

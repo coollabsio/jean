@@ -70,6 +70,7 @@ import {
   getBackendPlainLabel,
 } from '@/components/ui/backend-label'
 import type { RevertCommitResponse } from '@/types/projects'
+import { useOfflineServerName } from '@/lib/server-reachability'
 
 const EMPTY_PLANE_CONTEXTS: LoadedPlaneWorkItemContext[] = []
 
@@ -463,7 +464,9 @@ export const ChatToolbar = memo(function ChatToolbar({
     setRevertConfirmOpen(true)
   }, [activeWorktreePath])
 
-  const canSend = hasInputValue || hasPendingAttachments
+  // A phone shows the last data while it reconnects; sending waits for it.
+  const offline = useOfflineServerName(worktreeId) !== null
+  const canSend = (hasInputValue || hasPendingAttachments) && !offline
 
   return (
     <>

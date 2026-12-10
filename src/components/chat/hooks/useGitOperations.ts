@@ -65,6 +65,7 @@ import {
   type AppPreferences,
 } from '@/types/preferences'
 import type { InvestigateOverride } from './useMagicCommands'
+import { blockWhileOffline } from '@/lib/server-reachability'
 
 interface SessionMutation<T> {
   mutate: (args: T) => void
@@ -438,6 +439,7 @@ export function useGitOperations({
 
   const handleCommit = useCallback(async () => {
     if (!activeWorktreePath || !activeWorktreeId) return
+    if (blockWhileOffline(activeWorktreeId)) return
 
     const { setWorktreeLoading, clearWorktreeLoading } = useChatStore.getState()
     const { gitDiffSelectedFiles, clearGitDiffSelectedFiles } =
@@ -511,6 +513,7 @@ export function useGitOperations({
   const handleCommitAndPush = useCallback(
     async (remote?: string) => {
       if (!activeWorktreePath || !activeWorktreeId) return
+      if (blockWhileOffline(activeWorktreeId)) return
 
       const { setWorktreeLoading, clearWorktreeLoading } =
         useChatStore.getState()

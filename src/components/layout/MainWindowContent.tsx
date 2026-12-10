@@ -22,10 +22,12 @@ import { scheduleIdleWork } from '@/lib/idle'
 import { lazyWithPreload, preloadWhenIdle } from '@/lib/lazy-preload'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { isDesktopWindow } from '@/lib/environment'
-import { hasLocalMachine } from '@/lib/mobile-shell'
+import { hasLocalMachine, isJeanMobileShell } from '@/lib/mobile-shell'
+import { reconnectRemoteServer } from '@/lib/server-connections'
 import { useRemoteConnections } from '@/lib/remote-connections'
 import { RemoteConnectionsDialog } from '@/components/remote/RemoteConnectionsDialog'
 import { JeanLoadingScreen } from '@/components/shared/JeanLoadingScreen'
+import { ReconnectingPill } from './ReconnectingPill'
 import { ServerOfflineView, useUnreachableServer } from './ServerOfflineView'
 
 const ChatWindow = lazyWithPreload(() =>
@@ -85,9 +87,19 @@ export const MainWindowContent = memo(function MainWindowContent({
   )
   // A remote server that is not reachable owns the open chat or project:
   // hide its cached data and show the server status instead.
-  const unreachableServer = useUnreachableServer(
+  const unreachable = useUnreachableServer(
     activeWorktreePath ? activeWorktreeId : selectedProjectId
   )
+  // A phone keeps the last data, with a small sign, while a server that it
+  // reached before reconnects (it drops on every resume). A first connect,
+  // auth error or incompatible server still takes the whole view.
+  const reconnectingServer =
+    (isMobile || isJeanMobileShell()) &&
+    unreachable?.status === 'connecting' &&
+    unreachable.lastConnectedAt !== null
+      ? unreachable
+      : null
+  const unreachableServer = reconnectingServer ? null : unreachable
   const [backendCheckReady, setBackendCheckReady] = useState(false)
   const connections = useRemoteConnections()
   const [machinesOpen, setMachinesOpen] = useState(false)
@@ -308,6 +320,13 @@ export const MainWindowContent = memo(function MainWindowContent({
         >
           {nonChatContent}
         </div>
+      )}
+      {reconnectingServer && (
+        <ReconnectingPill
+          key={reconnectingServer.serverId}
+          name={reconnectingServer.name}
+          onRetry={() => reconnectRemoteServer(reconnectingServer.serverId)}
+        />
       )}
     </div>
   )

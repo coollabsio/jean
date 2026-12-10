@@ -2,6 +2,7 @@ import { useCallback, type RefObject } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { invoke, listen } from '@/lib/transport'
+import { blockWhileOffline } from '@/lib/server-reachability'
 import {
   chatQueryKeys,
   markPlanApproved as markPlanApprovedService,
@@ -669,6 +670,7 @@ export function useMessageHandlers({
       const worktreeId = activeWorktreeIdRef.current
       const worktreePath = activeWorktreePathRef.current
       if (!sessionId || !worktreeId || !worktreePath) return
+      if (blockWhileOffline(worktreeId)) return
 
       // Mark plan as approved in the message (persisted to disk)
       // Optimistically update the UI to hide the approve button
@@ -844,6 +846,7 @@ export function useMessageHandlers({
       const worktreeId = activeWorktreeIdRef.current
       const worktreePath = activeWorktreePathRef.current
       if (!sessionId || !worktreeId || !worktreePath) return
+      if (blockWhileOffline(worktreeId)) return
 
       // Mark plan as approved in the message (persisted to disk)
       // Optimistically update the UI to hide the approve button
@@ -1236,6 +1239,7 @@ export function useMessageHandlers({
       const worktreeId = activeWorktreeIdRef.current
       const worktreePath = activeWorktreePathRef.current
       if (!sessionId || !worktreeId || !worktreePath) return
+      if (blockWhileOffline(worktreeId)) return
 
       // Get the message to extract plan content
       const sessionData = queryClient.getQueryData<Session>(
@@ -1676,6 +1680,7 @@ export function useMessageHandlers({
       const worktreePath = activeWorktreePathRef.current
       const projectId = projectIdRef.current
       if (!sessionId || !worktreeId || !worktreePath || !projectId) return
+      if (blockWhileOffline(worktreeId)) return
 
       // Get the message to extract plan content
       const sessionData = queryClient.getQueryData<Session>(

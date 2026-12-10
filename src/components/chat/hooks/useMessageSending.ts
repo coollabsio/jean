@@ -45,6 +45,7 @@ import {
   useBackendAuthStatuses,
   useInstalledBackends,
 } from '@/hooks/useInstalledBackends'
+import { blockWhileOffline } from '@/lib/server-reachability'
 import { applySessionSettingToSession } from './session-setting-sync'
 import { saveQueuedMessageEdit } from './useQueuedPromptActions'
 import { CODEX_GOAL_TURN_PREFIX } from '../goal-utils'
@@ -349,6 +350,7 @@ export function useMessageSending({
       }
     ) => {
       e?.preventDefault()
+      if (blockWhileOffline(activeWorktreeId)) return
 
       const {
         inputDrafts,

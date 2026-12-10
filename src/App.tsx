@@ -124,6 +124,8 @@ import { RemoteConnectionRecovery } from './components/remote/RemoteConnectionRe
 import { getStartupOnboardingAction } from './lib/startup-onboarding'
 import { dismissTransientUi } from './lib/dismiss-transient-ui'
 import { JeanLoadingScreen } from './components/shared/JeanLoadingScreen'
+import { ReconnectingPill } from './components/layout/ReconnectingPill'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { releaseBootLoader } from './lib/app-loader'
 import { NetworkOfflineScreen } from './components/shared/NetworkOfflineScreen'
 import { relaunchAfterUIStateSave } from './lib/ui-state-relaunch'
@@ -179,6 +181,7 @@ function WsAuthErrorOverlay() {
 function App() {
   useServerQuerySync()
   const webBackend = usesWebSocketBackend()
+  const isMobile = useIsMobile()
   const wsAuthError = useWsAuthError()
   // Track preloading state for web view
   const [isPreloading, setIsPreloading] = useState(webBackend)
@@ -1668,10 +1671,15 @@ function App() {
     <ErrorBoundary>
       <ThemeProvider>
         <MainWindow />
-        {/* The logo screen, as at startup, so a reconnect looks the same. */}
-        {webBackend && (webReconnecting || wsCheckingConnection) && (
-          <JeanLoadingScreen logo onTop />
-        )}
+        {webBackend &&
+          (webReconnecting || wsCheckingConnection) &&
+          // A phone keeps the last data under a small sign; elsewhere the
+          // logo screen, as at startup, so a reconnect looks the same.
+          (isMobile || isJeanMobileShell() ? (
+            <ReconnectingPill />
+          ) : (
+            <JeanLoadingScreen logo onTop />
+          ))}
         {webBackend && <WsAuthErrorOverlay />}
         <NetworkOfflineScreen />
         {/* App-level dialog so quit confirmation wins over loading overlay

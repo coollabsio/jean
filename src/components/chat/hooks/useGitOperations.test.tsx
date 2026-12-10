@@ -26,6 +26,10 @@ const mocks = vi.hoisted(() => ({
   saveWorktreePr: vi.fn(),
 }))
 
+vi.mock('@/lib/server-reachability', () => ({
+  blockWhileOffline: () => false,
+}))
+
 vi.mock('@/lib/transport', () => ({
   invoke: mocks.invoke,
   listen: mocks.listen,

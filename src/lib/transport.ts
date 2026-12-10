@@ -1839,6 +1839,12 @@ export function isTransportConnected(): boolean {
   return wsTransport.connected
 }
 
+/** Web mode: true while a wake check tests if the socket still replies. */
+export function isTransportChecking(): boolean {
+  if (!usesWebSocketBackend() || isE2eMocked) return false
+  return wsTransport.getCheckingConnectionSnapshot()
+}
+
 /** Feed replayed server events through the normal event pipeline before connect. */
 export function ingestBootstrapEvents(events: BootstrapEvent[]): void {
   if (events.length === 0) return
