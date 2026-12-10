@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { invoke, invokeForOptionalServer, listen } from '@/lib/transport'
+import { invokeForOptionalServer, listen } from '@/lib/transport'
 import { logger } from '@/lib/logger'
 import { toast } from 'sonner'
 import { hasBackendTransport } from '@/lib/environment'
@@ -32,8 +32,9 @@ const fallbackDevinVersions: DevinReleaseInfo[] = [
 ]
 
 export function useDevinPathDetection(options?: { enabled?: boolean }) {
+  const serverId = useOptionalSettingsTargetServerId()
   return useQuery({
-    queryKey: [...devinCliQueryKeys.all, 'path-detection'],
+    queryKey: [...devinCliQueryKeys.all, 'path-detection', serverId ?? 'local'],
     queryFn: async (): Promise<{
       found: boolean
       path: string | null
@@ -44,7 +45,7 @@ export function useDevinPathDetection(options?: { enabled?: boolean }) {
         return { found: false, path: null, version: null, packageManager: null }
       }
       try {
-        return await invoke('detect_devin_in_path')
+        return await invokeForOptionalServer(serverId, 'detect_devin_in_path')
       } catch (error) {
         logger.debug('Devin path detection failed', { error })
         return { found: false, path: null, version: null, packageManager: null }
@@ -60,14 +61,16 @@ export function useDevinCliStatus(options?: {
   enabled?: boolean
   serverId?: string
 }) {
+  const settingsServerId = useOptionalSettingsTargetServerId()
+  const serverId = options?.serverId ?? settingsServerId
   return useQuery({
-    queryKey: [...devinCliQueryKeys.status(), options?.serverId ?? 'local'],
+    queryKey: [...devinCliQueryKeys.status(), serverId ?? 'local'],
     queryFn: async (): Promise<DevinCliStatus> => {
       if (!hasBackendTransport())
         return { installed: false, version: null, path: null }
       try {
         return await invokeForOptionalServer<DevinCliStatus>(
-          options?.serverId,
+          serverId,
           'check_devin_cli_installed'
         )
       } catch (error) {
@@ -119,14 +122,18 @@ export function useDevinCliAuth(options?: {
 }
 
 export function useAvailableDevinModels(options?: { enabled?: boolean }) {
+  const serverId = useOptionalSettingsTargetServerId()
   return useQuery({
-    queryKey: devinCliQueryKeys.models(),
+    queryKey: [...devinCliQueryKeys.models(), serverId ?? 'local'],
     queryFn: async (): Promise<DevinModelInfo[]> => {
       if (!hasBackendTransport()) {
         return [{ id: 'default', label: 'Configured default', isDefault: true }]
       }
       try {
-        const models = await invoke<DevinModelInfo[]>('list_devin_models')
+        const models = await invokeForOptionalServer<DevinModelInfo[]>(
+          serverId,
+          'list_devin_models'
+        )
         return models.length
           ? models
           : [{ id: 'default', label: 'Configured default', isDefault: true }]
@@ -264,6 +271,11 @@ export function useDevinCliSetup() {
   }
 }
 
-export async function getDevinInstallCommand(): Promise<DevinInstallCommand> {
-  return invoke<DevinInstallCommand>('get_devin_install_command')
+export async function getDevinInstallCommand(
+  serverId?: string
+): Promise<DevinInstallCommand> {
+  return invokeForOptionalServer<DevinInstallCommand>(
+    serverId,
+    'get_devin_install_command'
+  )
 }

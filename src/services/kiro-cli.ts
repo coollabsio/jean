@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { invoke, invokeForOptionalServer, listen } from '@/lib/transport'
+import { invokeForOptionalServer, listen } from '@/lib/transport'
 import { logger } from '@/lib/logger'
 import { toast } from 'sonner'
 import { hasBackendTransport } from '@/lib/environment'
@@ -45,8 +45,9 @@ export const KIRO_FALLBACK_MODELS: KiroModelInfo[] = [
 ]
 
 export function useKiroPathDetection(options?: { enabled?: boolean }) {
+  const serverId = useOptionalSettingsTargetServerId()
   return useQuery({
-    queryKey: [...kiroCliQueryKeys.all, 'path-detection'],
+    queryKey: [...kiroCliQueryKeys.all, 'path-detection', serverId ?? 'local'],
     queryFn: async (): Promise<{
       found: boolean
       path: string | null
@@ -57,7 +58,7 @@ export function useKiroPathDetection(options?: { enabled?: boolean }) {
         return { found: false, path: null, version: null, packageManager: null }
       }
       try {
-        return await invoke('detect_kiro_in_path')
+        return await invokeForOptionalServer(serverId, 'detect_kiro_in_path')
       } catch (error) {
         logger.debug('Kiro path detection failed', { error })
         return { found: false, path: null, version: null, packageManager: null }
@@ -73,13 +74,15 @@ export function useKiroCliStatus(options?: {
   enabled?: boolean
   serverId?: string
 }) {
+  const settingsServerId = useOptionalSettingsTargetServerId()
+  const serverId = options?.serverId ?? settingsServerId
   return useQuery({
-    queryKey: [...kiroCliQueryKeys.status(), options?.serverId ?? 'local'],
+    queryKey: [...kiroCliQueryKeys.status(), serverId ?? 'local'],
     queryFn: async (): Promise<KiroCliStatus> => {
       if (!isTauri()) return { installed: false, version: null, path: null }
       try {
         return await invokeForOptionalServer<KiroCliStatus>(
-          options?.serverId,
+          serverId,
           'check_kiro_cli_installed'
         )
       } catch (error) {
@@ -131,14 +134,18 @@ export function useKiroCliAuth(options?: {
 }
 
 export function useAvailableKiroModels(options?: { enabled?: boolean }) {
+  const serverId = useOptionalSettingsTargetServerId()
   return useQuery({
-    queryKey: kiroCliQueryKeys.models(),
+    queryKey: [...kiroCliQueryKeys.models(), serverId ?? 'local'],
     queryFn: async (): Promise<KiroModelInfo[]> => {
       if (!isTauri()) {
         return KIRO_FALLBACK_MODELS
       }
       try {
-        const models = await invoke<KiroModelInfo[]>('list_kiro_models')
+        const models = await invokeForOptionalServer<KiroModelInfo[]>(
+          serverId,
+          'list_kiro_models'
+        )
         return models.length ? models : KIRO_FALLBACK_MODELS
       } catch (error) {
         logger.error('Failed to list Kiro models', { error })
@@ -152,14 +159,18 @@ export function useAvailableKiroModels(options?: { enabled?: boolean }) {
 }
 
 export function useAvailableKiroAgents(options?: { enabled?: boolean }) {
+  const serverId = useOptionalSettingsTargetServerId()
   return useQuery({
-    queryKey: kiroCliQueryKeys.agents(),
+    queryKey: [...kiroCliQueryKeys.agents(), serverId ?? 'local'],
     queryFn: async (): Promise<KiroAgentInfo[]> => {
       if (!isTauri()) {
         return []
       }
       try {
-        return await invoke<KiroAgentInfo[]>('list_kiro_agents')
+        return await invokeForOptionalServer<KiroAgentInfo[]>(
+          serverId,
+          'list_kiro_agents'
+        )
       } catch (error) {
         logger.error('Failed to list Kiro agents', { error })
         return []
@@ -336,6 +347,11 @@ export function useKiroCliSetup() {
   }
 }
 
-export async function getKiroInstallCommand(): Promise<KiroInstallCommand> {
-  return invoke<KiroInstallCommand>('get_kiro_install_command')
+export async function getKiroInstallCommand(
+  serverId?: string
+): Promise<KiroInstallCommand> {
+  return invokeForOptionalServer<KiroInstallCommand>(
+    serverId,
+    'get_kiro_install_command'
+  )
 }

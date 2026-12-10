@@ -1,7 +1,7 @@
 /** Antigravity CLI management service. */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { invoke, invokeForOptionalServer } from '@/lib/transport'
+import { invokeForOptionalServer } from '@/lib/transport'
 import { logger } from '@/lib/logger'
 import { toast } from 'sonner'
 import { hasBackendTransport } from '@/lib/environment'
@@ -226,8 +226,10 @@ export function useInstallAntigravityCli() {
 
 export function useUninstallAntigravityCli() {
   const queryClient = useQueryClient()
+  const serverId = useOptionalSettingsTargetServerId()
   return useMutation({
-    mutationFn: () => invoke<null>('uninstall_antigravity_cli'),
+    mutationFn: () =>
+      invokeForOptionalServer<null>(serverId, 'uninstall_antigravity_cli'),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: antigravityCliQueryKeys.all })
       toast.success('Jean-managed Antigravity CLI removed')

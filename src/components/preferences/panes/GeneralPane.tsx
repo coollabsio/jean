@@ -1,5 +1,9 @@
 import { useInstalledBackends } from '@/hooks/useInstalledBackends'
-import { useSettingsTargetServerId } from '@/lib/settings-target'
+import {
+  useOptionalSettingsTargetServerId,
+  useSettingsTargetServerId,
+} from '@/lib/settings-target'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 import React, {
   useState,
   useCallback,
@@ -8,7 +12,11 @@ import React, {
   useRef,
   type FC,
 } from 'react'
-import { invoke, signOutOfWebAccess } from '@/lib/transport'
+import {
+  invoke,
+  invokeForOptionalServer,
+  signOutOfWebAccess,
+} from '@/lib/transport'
 import { loginArgsForBackend } from '@/lib/cli-auth'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -218,7 +226,10 @@ import {
 } from '@/components/chat/toolbar/toolbar-utils'
 import { playNotificationSound } from '@/lib/sounds'
 import { CLIENT_BUILD_INFO } from '@/lib/build-info'
-import { getActiveRemoteConnection } from '@/lib/remote-connections'
+import {
+  getActiveRemoteConnection,
+  getRemoteConnections,
+} from '@/lib/remote-connections'
 import {
   fetchRemoteServerInfo,
   formatJeanVersionLabel,
@@ -352,12 +363,17 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
 }) => {
   const isGeneralScope = scope === 'general'
   const serverId = useSettingsTargetServerId()
+  const optionalServerId = useOptionalSettingsTargetServerId()
   const { installedBackends } = useInstalledBackends({
     enabled: isGeneralScope,
     serverId,
   })
   const queryClient = useQueryClient()
-  const activeRemoteConnection = getActiveRemoteConnection()
+  // The server whose version the footer shows: the Settings target when it is
+  // a remote server, else the remote this client is connected to.
+  const activeRemoteConnection = optionalServerId
+    ? (getRemoteConnections().find(c => c.id === optionalServerId) ?? null)
+    : getActiveRemoteConnection()
   const { data: remoteServerInfo, isLoading: isRemoteServerInfoLoading } =
     useQuery({
       queryKey: ['remote-server-info', activeRemoteConnection?.id],
@@ -976,7 +992,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
     setIsDeletingCli(true)
     const toastId = toast.loading(`Removing Jean-managed ${name}...`)
     try {
-      await invoke(cmd)
+      await invokeForOptionalServer(optionalServerId, cmd)
       const sourceKey =
         target === 'claude'
           ? 'claude_cli_source'
@@ -1628,7 +1644,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
         queryKey: coderabbitCliQueryKeys.auth(),
       })
       const result = await queryClient.fetchQuery<CodeRabbitAuthStatus>({
-        queryKey: coderabbitCliQueryKeys.auth(),
+        queryKey: [...coderabbitCliQueryKeys.auth(), serverId],
       })
 
       if (result?.authenticated) {
@@ -1640,7 +1656,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
     }
 
     openCliLoginModal('coderabbit', coderabbitStatus.path, ['auth', 'login'])
-  }, [coderabbitStatus?.path, openCliLoginModal, queryClient])
+  }, [coderabbitStatus?.path, openCliLoginModal, queryClient, serverId])
 
   const handleOpenCodeLogin = useCallback(async () => {
     if (!opencodeStatus?.path) return
@@ -1731,7 +1747,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
 
   const handleCursorInstall = useCallback(async () => {
     try {
-      const installCommand = await getCursorInstallCommand()
+      const installCommand = await getCursorInstallCommand(optionalServerId)
       openCliLoginModal(
         'cursor',
         installCommand.command,
@@ -1743,7 +1759,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
         description: error instanceof Error ? error.message : String(error),
       })
     }
-  }, [openCliLoginModal])
+  }, [openCliLoginModal, optionalServerId])
 
   const handlePiLogin = useCallback(async () => {
     if (!piStatus?.path) return
@@ -4221,7 +4237,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
               />
             </InlineField>
 
-            {isNativeApp() && (
+            {isNativeApp() && hasLocalMachine() && (
               <InlineField
                 id="pref-general-section-troubleshooting"
                 label="Application logs"

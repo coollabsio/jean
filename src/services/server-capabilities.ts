@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { invoke } from '@/lib/transport'
+import { invokeForOptionalServer } from '@/lib/transport'
 import { hasBackendTransport } from '@/lib/environment'
+import { useOptionalSettingsTargetServerId } from '@/lib/settings-target'
 import type {
   ServerCapabilitiesEnvelope,
   ServerCompatibility,
@@ -29,10 +30,14 @@ export function isCoreProtocolCompatible(
 }
 
 export function useServerCapabilities() {
+  const serverId = useOptionalSettingsTargetServerId()
   return useQuery({
-    queryKey: serverCapabilitiesQueryKey,
+    queryKey: [...serverCapabilitiesQueryKey, serverId ?? 'local'],
     queryFn: () =>
-      invoke<ServerCapabilitiesEnvelope>('get_server_capabilities'),
+      invokeForOptionalServer<ServerCapabilitiesEnvelope>(
+        serverId,
+        'get_server_capabilities'
+      ),
     enabled: hasBackendTransport(),
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
