@@ -61,7 +61,6 @@ import {
   Folder,
   MoreHorizontal,
   FolderOpen,
-  Home,
   Terminal,
   Trash2,
   GripVertical,
@@ -2883,11 +2882,6 @@ export function ProjectCanvasView({
         >
           <Download className="h-4 w-4" />
           Import Existing Worktree
-        </DropdownMenuItem>
-
-        <DropdownMenuItem onSelect={() => createBaseSession.mutate(projectId)}>
-          <Home className="h-4 w-4" />
-          Open Base Session
         </DropdownMenuItem>
 
         <DropdownMenuItem

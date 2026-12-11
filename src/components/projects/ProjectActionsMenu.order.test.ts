@@ -6,14 +6,12 @@ const readSource = (path: string) =>
 
 const expectProjectActionOrder = (source: string, separator: string) => {
   const newWorktree = source.indexOf('New Worktree')
-  const openBaseSession = source.indexOf('Open Base Session')
   const projectSettings = source.indexOf('Project Settings')
   const removeProject = source.indexOf('Remove Project')
   const firstSeparator = source.indexOf(separator)
 
   expect(newWorktree).toBeGreaterThanOrEqual(0)
-  expect(openBaseSession).toBeGreaterThan(newWorktree)
-  expect(projectSettings).toBeGreaterThan(openBaseSession)
+  expect(projectSettings).toBeGreaterThan(newWorktree)
   expect(projectSettings).toBeLessThan(firstSeparator)
   expect(removeProject).toBeGreaterThan(projectSettings)
 }
@@ -27,23 +25,22 @@ describe('project action menus', () => {
     )
 
     expectProjectActionOrder(menu, '<DropdownMenuSeparator />')
+    expect(menu).not.toContain('Open Base Session')
   })
 
   it('keeps the sidebar project menus in the same order', () => {
-    expectProjectActionOrder(
-      readSource('src/components/projects/ProjectMenuItems.tsx'),
-      '<ui.Separator />'
-    )
+    const source = readSource('src/components/projects/ProjectMenuItems.tsx')
+    expectProjectActionOrder(source, '<ui.Separator />')
+    const openBaseSession = source.indexOf('Open Base Session')
+    expect(openBaseSession).toBeGreaterThan(source.indexOf('New Worktree'))
+    expect(openBaseSession).toBeLessThan(source.indexOf('Project Settings'))
   })
 
   it('opens the base session instead of closing it', () => {
-    for (const path of [
-      'src/components/dashboard/ProjectCanvasView.tsx',
-      'src/components/projects/useProjectMenuActions.ts',
-    ]) {
-      const source = readSource(path)
-      expect(source).not.toContain('closeBaseSession.mutate')
-      expect(source).toContain('createBaseSession.mutate')
-    }
+    const source = readSource(
+      'src/components/projects/useProjectMenuActions.ts'
+    )
+    expect(source).not.toContain('closeBaseSession.mutate')
+    expect(source).toContain('createBaseSession.mutate')
   })
 })
