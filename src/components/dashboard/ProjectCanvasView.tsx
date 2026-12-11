@@ -3565,16 +3565,12 @@ export function ProjectCanvasView({
                     serverId && serverId !== previousServerId ? (
                       <CanvasServerGroupHeader
                         key={`server-group-${serverId}`}
-                        projectId={projectId}
                         serverId={serverId}
                         label={serverTagName(
                           projectsById.get(section.worktree.project_id) ??
                             project
                         )}
                         count={serverGroupCounts.get(serverId) ?? 0}
-                        draggableEnabled={
-                          !isMobile && serverGroupIds.length > 1
-                        }
                         previousServerId={
                           serverGroupIds[
                             serverGroupIds.indexOf(serverId) - 1
@@ -3585,7 +3581,7 @@ export function ProjectCanvasView({
                             serverGroupIds.indexOf(serverId) + 1
                           ] ?? null
                         }
-                        showMoveButtons={isMobile && serverGroupIds.length > 1}
+                        showMoveButtons={serverGroupIds.length > 1}
                         onMove={moveCanvasServerGroup}
                       />
                     ) : null
