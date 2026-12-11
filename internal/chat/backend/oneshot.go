@@ -83,7 +83,7 @@ func ResolveMagicPromptBackend(rt *core.Runtime, magicBackend string, worktreeID
 		return model.BackendGrok
 	case "kimi":
 		return model.BackendKimi
-	case "devin", "kiro", "claude":
+	case "devin", "kiro", "copilot", "claude":
 		return model.BackendClaude
 	case "antigravity":
 		return model.BackendAntigravity
@@ -92,7 +92,7 @@ func ResolveMagicPromptBackend(rt *core.Runtime, magicBackend string, worktreeID
 	case "codex":
 		return model.BackendCodex
 	}
-	if b := store.ResolveDefaultBackend(rt, worktreeID); b != model.BackendDevin && b != model.BackendKiro {
+	if b := store.ResolveDefaultBackend(rt, worktreeID); b != model.BackendDevin && b != model.BackendKiro && b != model.BackendCopilot {
 		return b
 	}
 	return model.BackendClaude

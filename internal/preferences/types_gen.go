@@ -98,6 +98,7 @@ type AppPreferences struct {
 	SelectedMuseModel               string                      `json:"selected_muse_model"`
 	SelectedKiroModel               string                      `json:"selected_kiro_model"`
 	SelectedKiroAgent               *string                     `json:"selected_kiro_agent"`
+	SelectedCopilotModel            string                      `json:"selected_copilot_model"`
 	DefaultCodexReasoningEffort     string                      `json:"default_codex_reasoning_effort"`
 	DefaultCodexModelVerbosity      string                      `json:"default_codex_model_verbosity"`
 	DefaultGrokReasoningEffort      string                      `json:"default_grok_reasoning_effort"`
@@ -137,6 +138,7 @@ type AppPreferences struct {
 	AntigravityCLISource            string                      `json:"antigravity_cli_source"`
 	MuseCLISource                   string                      `json:"muse_cli_source"`
 	KiroCLISource                   string                      `json:"kiro_cli_source"`
+	CopilotCLISource                string                      `json:"copilot_cli_source"`
 	GHCLISource                     string                      `json:"gh_cli_source"`
 	GlabCLISource                   string                      `json:"glab_cli_source"`
 	TeaCLISource                    string                      `json:"tea_cli_source"`
@@ -254,6 +256,7 @@ func defaultAppPreferences() AppPreferences {
 		SelectedAntigravityModel:        "antigravity/auto",
 		SelectedMuseModel:               "muse/default",
 		SelectedKiroModel:               "kiro/auto",
+		SelectedCopilotModel:            "copilot/auto",
 		DefaultCodexReasoningEffort:     "high",
 		DefaultCodexModelVerbosity:      "medium",
 		DefaultGrokReasoningEffort:      "high",
@@ -293,6 +296,7 @@ func defaultAppPreferences() AppPreferences {
 		AntigravityCLISource:            "jean",
 		MuseCLISource:                   "jean",
 		KiroCLISource:                   "jean",
+		CopilotCLISource:                "jean",
 		GHCLISource:                     "jean",
 		GlabCLISource:                   "jean",
 		TeaCLISource:                    "jean",
@@ -417,6 +421,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		SelectedAntigravityModel:        "antigravity/auto",
 		SelectedMuseModel:               "muse/default",
 		SelectedKiroModel:               "kiro/auto",
+		SelectedCopilotModel:            "copilot/auto",
 		DefaultCodexReasoningEffort:     "high",
 		DefaultCodexModelVerbosity:      "medium",
 		DefaultGrokReasoningEffort:      "high",
@@ -456,6 +461,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		AntigravityCLISource:            "jean",
 		MuseCLISource:                   "jean",
 		KiroCLISource:                   "jean",
+		CopilotCLISource:                "jean",
 		GHCLISource:                     "jean",
 		GlabCLISource:                   "jean",
 		TeaCLISource:                    "jean",
@@ -571,6 +577,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "selected_muse_model", alias: "", required: false, nullable: false}, &x.SelectedMuseModel),
 		decodeField(obj, fieldSpec{key: "selected_kiro_model", alias: "", required: false, nullable: false}, &x.SelectedKiroModel),
 		decodeField(obj, fieldSpec{key: "selected_kiro_agent", alias: "", required: false, nullable: true}, &x.SelectedKiroAgent),
+		decodeField(obj, fieldSpec{key: "selected_copilot_model", alias: "", required: false, nullable: false}, &x.SelectedCopilotModel),
 		decodeField(obj, fieldSpec{key: "default_codex_reasoning_effort", alias: "", required: false, nullable: false}, &x.DefaultCodexReasoningEffort),
 		decodeField(obj, fieldSpec{key: "default_codex_model_verbosity", alias: "", required: false, nullable: false}, &x.DefaultCodexModelVerbosity),
 		decodeField(obj, fieldSpec{key: "default_grok_reasoning_effort", alias: "", required: false, nullable: false}, &x.DefaultGrokReasoningEffort),
@@ -610,6 +617,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "antigravity_cli_source", alias: "gemini_cli_source", required: false, nullable: false}, &x.AntigravityCLISource),
 		decodeField(obj, fieldSpec{key: "muse_cli_source", alias: "", required: false, nullable: false}, &x.MuseCLISource),
 		decodeField(obj, fieldSpec{key: "kiro_cli_source", alias: "", required: false, nullable: false}, &x.KiroCLISource),
+		decodeField(obj, fieldSpec{key: "copilot_cli_source", alias: "", required: false, nullable: false}, &x.CopilotCLISource),
 		decodeField(obj, fieldSpec{key: "gh_cli_source", alias: "", required: false, nullable: false}, &x.GHCLISource),
 		decodeField(obj, fieldSpec{key: "glab_cli_source", alias: "", required: false, nullable: false}, &x.GlabCLISource),
 		decodeField(obj, fieldSpec{key: "tea_cli_source", alias: "", required: false, nullable: false}, &x.TeaCLISource),

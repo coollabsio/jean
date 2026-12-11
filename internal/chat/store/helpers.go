@@ -157,10 +157,11 @@ func IsDevinModel(m string) bool       { return strings.HasPrefix(m, "devin/") }
 func IsAntigravityModel(m string) bool { return strings.HasPrefix(m, "antigravity/") }
 func IsMuseModel(m string) bool        { return strings.HasPrefix(m, "muse/") }
 func IsKiroModel(m string) bool        { return strings.HasPrefix(m, "kiro/") }
+func IsCopilotModel(m string) bool     { return strings.HasPrefix(m, "copilot/") }
 
 // IsCodexModel reports a Codex model: "codex" in the ID or a "gpt-" prefix,
 // and no other backend's prefix.
 func IsCodexModel(m string) bool {
 	return !IsOpencodeModel(m) && !IsCursorModel(m) && !IsPiModel(m) && !IsGrokModel(m) &&
-		!IsKimiModel(m) && !IsDevinModel(m) && !IsKiroModel(m) && (strings.Contains(m, "codex") || strings.HasPrefix(m, "gpt-"))
+		!IsKimiModel(m) && !IsDevinModel(m) && !IsKiroModel(m) && !IsCopilotModel(m) && (strings.Contains(m, "codex") || strings.HasPrefix(m, "gpt-"))
 }

@@ -12,6 +12,7 @@ import {
   useAvailableKiroModels,
   useKiroCliStatus,
 } from './kiro-cli'
+import { useAvailableCopilotModels, useCopilotCliStatus } from './copilot-cli'
 import { useServerCapabilities } from './server-capabilities'
 import { SettingsTargetProvider } from '@/lib/settings-target'
 
@@ -42,6 +43,8 @@ describe('settings queries follow the settings target server', () => {
     ['kiro status', useKiroCliStatus, 'check_kiro_cli_installed'],
     ['kiro models', useAvailableKiroModels, 'list_kiro_models'],
     ['kiro agents', useAvailableKiroAgents, 'list_kiro_agents'],
+    ['copilot status', useCopilotCliStatus, 'check_copilot_cli_installed'],
+    ['copilot models', useAvailableCopilotModels, 'list_copilot_models'],
     [
       'coderabbit status',
       useCodeRabbitCliStatus,

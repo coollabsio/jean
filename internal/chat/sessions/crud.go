@@ -150,6 +150,7 @@ func setResumeID(s *model.Session, b model.Backend, id string) {
 		model.BackendAntigravity: &s.AntigravitySessionID,
 		model.BackendMuse:        &s.MuseSessionID,
 		model.BackendKiro:        &s.KiroSessionID,
+		model.BackendCopilot:     &s.CopilotSessionID,
 	}[b]
 	*field = &id
 }

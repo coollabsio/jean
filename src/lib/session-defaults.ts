@@ -16,6 +16,7 @@ interface BackendModelPreferences {
   selected_antigravity_model?: string
   selected_muse_model?: string
   selected_kiro_model?: string
+  selected_copilot_model?: string
 }
 
 export interface ModelOption {
@@ -82,6 +83,9 @@ export function resolveDefaultModelForBackend(
   }
   if (backend === 'kiro') {
     return preferences?.selected_kiro_model ?? 'kiro/auto'
+  }
+  if (backend === 'copilot') {
+    return preferences?.selected_copilot_model ?? 'copilot/auto'
   }
   return preferences?.selected_model ?? DEFAULT_MODEL
 }

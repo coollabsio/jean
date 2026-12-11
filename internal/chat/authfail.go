@@ -43,6 +43,7 @@ var cliAuthErrorMarkers = []string{
 	"run `agy`",
 	"run `muse login`",
 	"run `kiro-cli login`",
+	"run `copilot login`",
 	"launch the cli without arguments to sign in",
 }
 

@@ -193,6 +193,7 @@ export const NATIVE_CLI_COMMANDS: Record<CliBackend, string> = {
   antigravity: 'antigravity',
   muse: 'muse',
   kiro: 'kiro',
+  copilot: 'copilot',
 }
 
 /** Flags that start a native CLI without approval prompts (Full access). */

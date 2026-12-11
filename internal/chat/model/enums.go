@@ -30,12 +30,13 @@ const (
 	BackendAntigravity
 	BackendMuse
 	BackendKiro
+	BackendCopilot
 )
 
-var backendNames = []string{"claude", "codex", "opencode", "cursor", "pi", "commandcode", "grok", "kimi", "devin", "antigravity", "muse", "kiro"}
+var backendNames = []string{"claude", "codex", "opencode", "cursor", "pi", "commandcode", "grok", "kimi", "devin", "antigravity", "muse", "kiro", "copilot"}
 
 // Backends lists every backend in declaration order.
-var Backends = []Backend{BackendClaude, BackendCodex, BackendOpencode, BackendCursor, BackendPi, BackendCommandcode, BackendGrok, BackendKimi, BackendDevin, BackendAntigravity, BackendMuse, BackendKiro}
+var Backends = []Backend{BackendClaude, BackendCodex, BackendOpencode, BackendCursor, BackendPi, BackendCommandcode, BackendGrok, BackendKimi, BackendDevin, BackendAntigravity, BackendMuse, BackendKiro, BackendCopilot}
 
 func (b Backend) String() string {
 	if int(b) < len(backendNames) {

@@ -193,7 +193,12 @@ func (r *Response) Apply(item StreamItem) {
 			r.ContentBlocks = append(r.ContentBlocks, model.TextBlock(item.Text))
 		}
 	case ItemThinking:
-		r.ContentBlocks = append(r.ContentBlocks, model.ThinkingBlock(item.Text))
+		// Agents stream thought chunks word by word: one block per thought.
+		if last := len(r.ContentBlocks) - 1; last >= 0 && r.ContentBlocks[last].Type == model.BlockThinking {
+			r.ContentBlocks[last].Thinking += item.Text
+		} else {
+			r.ContentBlocks = append(r.ContentBlocks, model.ThinkingBlock(item.Text))
+		}
 	case ItemToolStart, ItemToolUpdate:
 		if item.Kind == ItemToolStart && r.Tool(item.ID) == nil {
 			r.ContentBlocks = append(r.ContentBlocks, model.ToolUseBlock(item.ID))

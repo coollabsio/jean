@@ -30,6 +30,7 @@ import {
   resolveMagicPromptProvider,
   fromProviderAliasModel,
   isKiroModel,
+  isCopilotModel,
   toProviderAliasModel,
 } from './preferences'
 
@@ -372,5 +373,15 @@ describe('isKiroModel', () => {
     expect(isKiroModel('auto')).toBe(false)
     expect(isKiroModel('opencode/auto')).toBe(false)
     expect(isKiroModel('cursor/auto')).toBe(false)
+  })
+})
+
+describe('isCopilotModel', () => {
+  it('matches only copilot/ namespaced ids', () => {
+    expect(isCopilotModel('copilot/auto')).toBe(true)
+    expect(isCopilotModel('copilot/gpt-5.3-codex')).toBe(true)
+    expect(isCopilotModel('auto')).toBe(false)
+    expect(isCopilotModel('kiro/auto')).toBe(false)
+    expect(isCopilotModel('opencode/auto')).toBe(false)
   })
 })

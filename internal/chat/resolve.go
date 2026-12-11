@@ -125,6 +125,8 @@ func inferBackendFromModel(m string, fallback model.Backend) model.Backend {
 		return model.BackendDevin
 	case store.IsKiroModel(m):
 		return model.BackendKiro
+	case store.IsCopilotModel(m):
+		return model.BackendCopilot
 	case strings.HasPrefix(m, "antigravity/"):
 		return model.BackendAntigravity
 	case store.IsMuseModel(m):
@@ -268,7 +270,7 @@ func isPendingBlockingToolCallForMode(call *model.ToolCall, mode string) bool {
 // preambles must not park the session; it waits only on an ExitPlanMode tool.
 func planModeContentWaitsForApproval(b model.Backend, mode string, hasContent, hasPlanTool bool) bool {
 	switch b {
-	case model.BackendClaude, model.BackendCodex, model.BackendOpencode, model.BackendKimi, model.BackendMuse, model.BackendDevin, model.BackendKiro:
+	case model.BackendClaude, model.BackendCodex, model.BackendOpencode, model.BackendKimi, model.BackendMuse, model.BackendDevin, model.BackendKiro, model.BackendCopilot:
 		return mode == "plan" && hasContent && !hasPlanTool
 	}
 	return false
@@ -335,6 +337,8 @@ func setResumeID(session *model.Session, b model.Backend, id string) {
 		session.DevinSessionID = &id
 	case model.BackendKiro:
 		session.KiroSessionID = &id
+	case model.BackendCopilot:
+		session.CopilotSessionID = &id
 	case model.BackendAntigravity:
 		session.AntigravitySessionID = &id
 	case model.BackendMuse:
@@ -363,6 +367,8 @@ func sessionResumeID(session *model.Session, b model.Backend) *string {
 		return session.DevinSessionID
 	case model.BackendKiro:
 		return session.KiroSessionID
+	case model.BackendCopilot:
+		return session.CopilotSessionID
 	case model.BackendAntigravity:
 		return session.AntigravitySessionID
 	case model.BackendMuse:

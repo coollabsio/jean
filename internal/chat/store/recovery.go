@@ -21,7 +21,7 @@ import (
 // that finished while metadata was not written keeps its context.
 func reconcileCompletedRunningRuns(m *model.SessionMetadata, endedAt uint64, hasResult func(string) bool, extractSessionID func(string) *string) bool {
 	reconciled := false
-	claude, kimi, muse, devin, kiro := clonePtr(m.ClaudeSessionID), clonePtr(m.KimiSessionID), clonePtr(m.MuseSessionID), clonePtr(m.DevinSessionID), clonePtr(m.KiroSessionID)
+	claude, kimi, muse, devin, kiro, copilot := clonePtr(m.ClaudeSessionID), clonePtr(m.KimiSessionID), clonePtr(m.MuseSessionID), clonePtr(m.DevinSessionID), clonePtr(m.KiroSessionID), clonePtr(m.CopilotSessionID)
 	for i := range m.Runs {
 		run := &m.Runs[i]
 		if run.Status != model.RunRunning || !hasResult(run.RunID) {
@@ -40,6 +40,8 @@ func reconcileCompletedRunningRuns(m *model.SessionMetadata, endedAt uint64, has
 			field, latest = &run.DevinSessionID, &devin
 		case runUsesKiroHistoryParser(m.Backend, run):
 			field, latest = &run.KiroSessionID, &kiro
+		case runUsesCopilotHistoryParser(m.Backend, run):
+			field, latest = &run.CopilotSessionID, &copilot
 		case runBackendOr(run, m.Backend) == model.BackendKimi:
 			field, latest = &run.KimiSessionID, &kimi
 		case runBackendOr(run, m.Backend) == model.BackendMuse:
@@ -56,7 +58,7 @@ func reconcileCompletedRunningRuns(m *model.SessionMetadata, endedAt uint64, has
 		reconciled = true
 	}
 	if reconciled {
-		m.ClaudeSessionID, m.KimiSessionID, m.MuseSessionID, m.DevinSessionID, m.KiroSessionID = claude, kimi, muse, devin, kiro
+		m.ClaudeSessionID, m.KimiSessionID, m.MuseSessionID, m.DevinSessionID, m.KiroSessionID, m.CopilotSessionID = claude, kimi, muse, devin, kiro, copilot
 		m.IsReviewing = false
 		if m.StatusOverride != nil && *m.StatusOverride == "review" {
 			m.StatusOverride = nil
@@ -451,6 +453,8 @@ func repairSessionRuns(rt *core.Runtime, sessionID string, m *model.SessionMetad
 					run.DevinSessionID, m.DevinSessionID = clonePtr(sid), clonePtr(sid)
 				case runUsesKiroHistoryParser(m.Backend, run):
 					run.KiroSessionID, m.KiroSessionID = clonePtr(sid), clonePtr(sid)
+				case runUsesCopilotHistoryParser(m.Backend, run):
+					run.CopilotSessionID, m.CopilotSessionID = clonePtr(sid), clonePtr(sid)
 				case runBackendOr(run, m.Backend) == model.BackendKimi:
 					run.KimiSessionID, m.KimiSessionID = clonePtr(sid), clonePtr(sid)
 				case runBackendOr(run, m.Backend) == model.BackendMuse:

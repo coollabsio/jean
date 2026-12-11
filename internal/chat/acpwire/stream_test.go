@@ -79,7 +79,8 @@ func TestPreservesOrderAndDeduplicatesToolBlocks(t *testing.T) {
 	r.Apply(StreamItem{Kind: ItemText, Text: "tool"})
 	startTool(t, r)
 	startTool(t, r)
-	r.Apply(StreamItem{Kind: ItemThinking, Text: "Check output"})
+	r.Apply(StreamItem{Kind: ItemThinking, Text: "Check"})
+	r.Apply(StreamItem{Kind: ItemThinking, Text: " output"})
 	r.Apply(StreamItem{Kind: ItemText, Text: "After tool"})
 	if len(r.ToolCalls) != 1 {
 		t.Fatalf("tool calls %d", len(r.ToolCalls))

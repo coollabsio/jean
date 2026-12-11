@@ -11,6 +11,7 @@ import { useAvailableDevinModels } from '@/services/devin-cli'
 import { useAvailableAntigravityModels } from '@/services/antigravity-cli'
 import { useAvailableMuseModels } from '@/services/muse-cli'
 import { useAvailableKiroModels } from '@/services/kiro-cli'
+import { useAvailableCopilotModels } from '@/services/copilot-cli'
 import {
   formatCursorModelLabel,
   formatOpencodeModelLabel,
@@ -67,6 +68,9 @@ export function useBackendModelSections({
   })
   const { data: availableKiroModels } = useAvailableKiroModels({
     enabled: installedBackends.includes('kiro'),
+  })
+  const { data: availableCopilotModels } = useAvailableCopilotModels({
+    enabled: installedBackends.includes('copilot'),
   })
 
   const opencodeModelOptions = useMemo(() => {
@@ -154,6 +158,16 @@ export function useBackendModelSections({
       })),
     [availableKiroModels]
   )
+  const copilotModelOptions = useMemo(
+    () =>
+      // Namespace as `copilot/<id>` so ids like `auto` don't collide with other
+      // backends. The Go backend strips the `copilot/` prefix.
+      availableCopilotModels?.map(model => ({
+        value: `copilot/${model.id}`,
+        label: model.label,
+      })),
+    [availableCopilotModels]
+  )
 
   const { backendModelSections: baseBackendModelSections } =
     useToolbarDerivedState({
@@ -169,6 +183,7 @@ export function useBackendModelSections({
       museModelOptions,
       devinModelOptions,
       kiroModelOptions,
+      copilotModelOptions,
       customCliProfiles,
       customClaudeModels: prefs?.custom_claude_models,
       installedBackends,

@@ -297,9 +297,9 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 	}
 
 	// Clear the registry state this send owns: after cancel a newer send may
-	// own the session's entries (#329). Devin and Kiro clean their own
-	// per-turn flag.
-	if effectiveBackend != model.BackendDevin && effectiveBackend != model.BackendKiro {
+	// own the session's entries (#329). Devin, Kiro and Copilot clean
+	// their own per-turn flag.
+	if !savesOwnResumeID(effectiveBackend) {
 		registry.CleanupOwnedSessionRegistrations(sid, result.PID, cancelFlag)
 	}
 
@@ -695,7 +695,7 @@ func buildHandoffMessage(rt *core.Runtime, sid, wid, message string, plan resume
 // Jean MCP enabled. Cloud Devin gets none.
 func turnMCPConfig(ctx context.Context, rt *core.Runtime, sid string, b model.Backend, location model.DevinLocation, frontend *string) *string {
 	switch {
-	case b == model.BackendClaude || b == model.BackendGrok || b == model.BackendCursor || b == model.BackendKiro ||
+	case b == model.BackendClaude || b == model.BackendGrok || b == model.BackendCursor || b == model.BackendKiro || b == model.BackendCopilot ||
 		(b == model.BackendDevin && location == model.DevinLocal):
 		if merged := mergeIntoMCPConfig(ctx, rt, sid, frontend); merged != nil {
 			return merged
@@ -737,10 +737,10 @@ func attachCheckpoint(rt *core.Runtime, req *backend.SendRequest, runID, userMes
 	})
 }
 
-// savesOwnResumeID: Devin and Kiro run attached ACP turns that save their
+// savesOwnResumeID: Devin, Kiro and Copilot run attached ACP turns that save their
 // session id before prompting and write their own run log result line.
 func savesOwnResumeID(b model.Backend) bool {
-	return b == model.BackendDevin || b == model.BackendKiro
+	return b == model.BackendDevin || b == model.BackendKiro || b == model.BackendCopilot
 }
 
 // needsSyntheticReply: backends whose reply is not tailed from a JSONL

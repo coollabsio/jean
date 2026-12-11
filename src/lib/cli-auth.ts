@@ -119,6 +119,8 @@ export function loginArgsForBackend(
       return []
     case 'muse':
       return ['login']
+    case 'copilot':
+      return ['login']
     default:
       return ['login']
   }
@@ -138,6 +140,7 @@ const STATUS_COMMANDS: Partial<
   devin: { command: 'check_devin_cli_installed' },
   antigravity: { command: 'check_antigravity_cli_installed' },
   muse: { command: 'check_muse_cli_installed' },
+  copilot: { command: 'check_copilot_cli_installed' },
 }
 
 /**
@@ -186,7 +189,8 @@ export async function openBackendLoginModal(
       backend === 'kimi' ||
       backend === 'devin' ||
       backend === 'antigravity' ||
-      backend === 'muse'
+      backend === 'muse' ||
+      backend === 'copilot'
         ? backend
         : null
     if (!loginType) {

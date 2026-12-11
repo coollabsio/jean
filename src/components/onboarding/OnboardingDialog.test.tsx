@@ -23,6 +23,7 @@ type CliKey =
   | 'antigravity'
   | 'muse'
   | 'kiro'
+  | 'copilot'
   | 'gh'
   | 'glab'
   | 'tea'
@@ -48,6 +49,7 @@ const mocks = vi.hoisted(() => {
     'antigravity',
     'muse',
     'kiro',
+    'copilot',
     'gh',
     'glab',
     'tea',
@@ -221,6 +223,11 @@ vi.mock('@/services/kiro-cli', () => ({
   useKiroCliAuth: () => authResult('kiro'),
   useKiroPathDetection: () => pathResult('kiro'),
 }))
+vi.mock('@/services/copilot-cli', () => ({
+  useCopilotCliSetup: () => useSetupResult('copilot'),
+  useCopilotCliAuth: () => authResult('copilot'),
+  useCopilotPathDetection: () => pathResult('copilot'),
+}))
 vi.mock('@/services/gh-cli', () => ({
   useGhCliSetup: () => useSetupResult('gh'),
   useGhCliAuth: () => authResult('gh'),
@@ -256,6 +263,7 @@ vi.mock('@/services/preferences', () => ({
       antigravity_cli_source: 'jean',
       muse_cli_source: 'jean',
       kiro_cli_source: 'jean',
+      copilot_cli_source: 'jean',
       gh_cli_source: 'jean',
       glab_cli_source: 'jean',
       tea_cli_source: 'jean',

@@ -35,6 +35,7 @@ export type PreferencePane =
   | 'antigravity'
   | 'muse'
   | 'kiro'
+  | 'copilot'
   | 'github'
   | 'coderabbit'
   | 'appearance'
@@ -108,6 +109,7 @@ export type CliLoginModalType =
   | 'antigravity'
   | 'muse'
   | 'kiro'
+  | 'copilot'
   | 'coderabbit'
   | null
 

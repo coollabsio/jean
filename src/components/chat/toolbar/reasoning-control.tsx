@@ -5,6 +5,7 @@ import { ReasoningLevelList } from './ReasoningLevelDropdown'
 import {
   ANTIGRAVITY_EFFORT_LEVEL_OPTIONS,
   CODEX_EFFORT_LEVEL_OPTIONS,
+  COPILOT_EFFORT_LEVEL_OPTIONS,
   EFFORT_LEVEL_OPTIONS,
   GROK_EFFORT_LEVEL_OPTIONS,
   KIMI_EFFORT_LEVEL_OPTIONS,
@@ -55,6 +56,7 @@ export function resolveReasoningControl({
   const isKimi = backend === 'kimi'
   const isAntigravity = backend === 'antigravity'
   const isMuse = backend === 'muse'
+  const isCopilot = backend === 'copilot'
   const usesEffort =
     modelReasoning?.type === 'effort' ||
     (modelReasoning === undefined &&
@@ -64,7 +66,8 @@ export function resolveReasoningControl({
         isGrok ||
         isKimi ||
         isAntigravity ||
-        isMuse))
+        isMuse ||
+        isCopilot))
 
   if (!usesEffort) {
     const options =
@@ -103,7 +106,9 @@ export function resolveReasoningControl({
                     ? KIMI_EFFORT_LEVEL_OPTIONS
                     : isGrok
                       ? GROK_EFFORT_LEVEL_OPTIONS
-                      : EFFORT_LEVEL_OPTIONS,
+                      : isCopilot
+                        ? COPILOT_EFFORT_LEVEL_OPTIONS
+                        : EFFORT_LEVEL_OPTIONS,
               model
             )
   const values = new Set(options.map(o => o.value))
@@ -118,7 +123,7 @@ export function resolveReasoningControl({
           : effortLevel === 'ultracode'
             ? 'xhigh'
             : effortLevel
-        : isGrok && effortLevel === 'ultracode'
+        : (isGrok || isCopilot) && effortLevel === 'ultracode'
           ? 'max'
           : isMuse && !values.has(effortLevel)
             ? 'high' // Jean omits efforts Muse rejects, so Muse uses its default

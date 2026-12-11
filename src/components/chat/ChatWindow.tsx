@@ -3087,7 +3087,8 @@ const ChatWindowContent = memo(function ChatWindowContent({
                               {activeSessionId &&
                                 (selectedBackend === 'grok' ||
                                   selectedBackend === 'kimi' ||
-                                  selectedBackend === 'kiro') && (
+                                  selectedBackend === 'kiro' ||
+                                  selectedBackend === 'copilot') && (
                                   <AcpPermissionsRequest
                                     sessionId={activeSessionId}
                                   />

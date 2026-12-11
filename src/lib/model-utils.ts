@@ -39,6 +39,7 @@ export function getModelImpliedBackend(
   if (model.startsWith('antigravity/')) return 'antigravity'
   if (model.startsWith('muse/')) return 'muse'
   if (model.startsWith('kiro/')) return 'kiro'
+  if (model.startsWith('copilot/')) return 'copilot'
   if (model.startsWith('opencode/')) return 'opencode'
   if (model.startsWith('pi/')) return 'pi'
   if (model.startsWith('codex') || model.includes('codex')) return 'codex'

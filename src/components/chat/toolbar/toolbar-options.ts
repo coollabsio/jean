@@ -129,6 +129,15 @@ export const KIRO_MODEL_OPTIONS: { value: string; label: string }[] = [
   { value: 'kiro/auto', label: 'Auto (task-routed)' },
 ]
 
+/**
+ * Copilot CLI resolves its model list dynamically via `list_copilot_models`
+ * (see useAvailableCopilotModels). This static list is the fallback used
+ * before that list loads or where a synchronous options array is required.
+ */
+export const COPILOT_MODEL_OPTIONS: { value: string; label: string }[] = [
+  { value: 'copilot/auto', label: 'Auto' },
+]
+
 export const KIMI_EFFORT_LEVEL_OPTIONS: {
   value: EffortLevel
   label: string
@@ -232,5 +241,10 @@ export function withAdaptiveEffortOption<
 // Grok supports low/medium/high/xhigh/max natively. ultracode is a Jean
 // main-loop concept (xHigh + workflows), not a Grok CLI effort level.
 export const GROK_EFFORT_LEVEL_OPTIONS = EFFORT_LEVEL_OPTIONS.filter(
+  option => option.value !== 'ultracode'
+)
+
+/** Copilot CLI reasoning efforts: low/medium/high/xhigh/max (no ultracode). */
+export const COPILOT_EFFORT_LEVEL_OPTIONS = EFFORT_LEVEL_OPTIONS.filter(
   option => option.value !== 'ultracode'
 )

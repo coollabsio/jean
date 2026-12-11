@@ -65,7 +65,7 @@ func assembleSystemPrompt(rt *core.Runtime, req promptRequest) string {
 			}
 		}
 		return strings.Join(parts, "\n\n")
-	case model.BackendKiro:
+	case model.BackendKiro, model.BackendCopilot:
 		parts := []string{}
 		for _, part := range []string{kimiSystemPrompt(rt, req, true), loadedContextContent(rt, req.SessionID, req.WorktreeID)} {
 			if part != "" {

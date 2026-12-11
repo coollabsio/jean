@@ -1480,6 +1480,7 @@ export interface AppPreferences {
   selected_muse_model?: MuseModel // Default Muse Code model
   selected_kiro_model?: string // Default Kiro CLI model (Kiro proxies Claude models)
   selected_kiro_agent?: string | null // Selected Kiro agent config (ACP mode selector); empty/undefined = Kiro default
+  selected_copilot_model?: string // Default GitHub Copilot CLI model (`copilot/<id>`)
   default_codex_reasoning_effort: CodexReasoningEffort // Default reasoning effort for Codex: 'low' | 'medium' | 'high' | 'xhigh'
   default_codex_model_verbosity: CodexModelVerbosity // Default model verbosity for Codex chat: 'low' | 'medium' | 'high'
   default_grok_reasoning_effort: GrokReasoningEffort // Default reasoning effort for Grok: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
@@ -1522,6 +1523,7 @@ export interface AppPreferences {
   antigravity_cli_source?: 'jean' | 'path' // Antigravity CLI source: 'jean' (managed) or 'path' (system PATH)
   muse_cli_source?: 'jean' | 'path' // Muse Code CLI source: 'jean' (managed) or 'path' (system PATH)
   kiro_cli_source?: 'jean' | 'path' // Kiro CLI source: 'jean' (managed) or 'path' (system PATH)
+  copilot_cli_source?: 'jean' | 'path' // GitHub Copilot CLI source: 'jean' (managed) or 'path' (system PATH)
   gh_cli_source: 'jean' | 'path' // GitHub CLI source: 'jean' (managed) or 'path' (system PATH)
   glab_cli_source: 'jean' | 'path' // GitLab CLI source: 'jean' (managed) or 'path' (system PATH)
   tea_cli_source: 'jean' | 'path' // Gitea CLI source: 'jean' (managed) or 'path' (system PATH)
@@ -2474,6 +2476,11 @@ export function isKiroModel(model: string): boolean {
   return model.startsWith('kiro/')
 }
 
+/** Check if a model string identifies a GitHub Copilot CLI model */
+export function isCopilotModel(model: string): boolean {
+  return model.startsWith('copilot/')
+}
+
 /** Check if a model string identifies a Devin model */
 export function isDevinModel(model: string): model is DevinModel {
   return model.startsWith('devin/')
@@ -2545,6 +2552,7 @@ export type CliBackend =
   | 'antigravity'
   | 'muse'
   | 'kiro'
+  | 'copilot'
 
 export const backendOptions: { value: CliBackend; label: string }[] = [
   { value: 'claude', label: 'Claude' },
@@ -2559,6 +2567,7 @@ export const backendOptions: { value: CliBackend; label: string }[] = [
   { value: 'muse', label: 'Muse (Beta)' },
   { value: 'devin', label: 'Devin (Beta)' },
   { value: 'kiro', label: 'Kiro (Beta)' },
+  { value: 'copilot', label: 'Copilot (Beta)' },
 ]
 
 export type TerminalApp =
@@ -2676,6 +2685,7 @@ export const newSessionKindOptions: {
   { value: 'muse', label: 'Muse (Beta)' },
   { value: 'devin', label: 'Devin (Beta)' },
   { value: 'kiro', label: 'Kiro (Beta)' },
+  { value: 'copilot', label: 'Copilot (Beta)' },
 ]
 
 export function getNewSessionKindLabel(
@@ -2962,6 +2972,7 @@ export const defaultPreferences: AppPreferences = {
   selected_muse_model: 'muse/default', // Use Muse Code's server default model
   selected_kiro_model: 'kiro/auto', // Matches SelectedKiroModel in internal/preferences/types_gen.go (Kiro task-router)
   selected_kiro_agent: null, // No agent override by default (Kiro uses its own default)
+  selected_copilot_model: 'copilot/auto', // Matches SelectedCopilotModel in internal/preferences/types_gen.go
   default_codex_reasoning_effort: 'high', // Default: high reasoning
   default_codex_model_verbosity: 'medium', // Default: medium verbosity (not low — Jean #535)
   default_grok_reasoning_effort: 'high', // Default: high reasoning
@@ -3001,6 +3012,7 @@ export const defaultPreferences: AppPreferences = {
   antigravity_cli_source: 'jean', // Default: Jean-managed
   muse_cli_source: 'jean', // Default: Jean-managed
   kiro_cli_source: 'jean', // Default: Jean-managed
+  copilot_cli_source: 'jean', // Default: Jean-managed
   gh_cli_source: 'jean', // Default: Jean-managed
   glab_cli_source: 'jean', // Default: Jean-managed
   tea_cli_source: 'jean', // Default: Jean-managed

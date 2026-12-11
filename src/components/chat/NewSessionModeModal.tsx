@@ -42,6 +42,7 @@ import { useDevinCliStatus } from '@/services/devin-cli'
 import { useAntigravityCliStatus } from '@/services/antigravity-cli'
 import { useMuseCliStatus } from '@/services/muse-cli'
 import { useKiroCliStatus } from '@/services/kiro-cli'
+import { useCopilotCliStatus } from '@/services/copilot-cli'
 import { useChatStore } from '@/store/chat-store'
 import { useUIStore } from '@/store/ui-store'
 import {
@@ -78,6 +79,7 @@ const BACKEND_ORDER: CliBackend[] = [
   'antigravity',
   'muse',
   'kiro',
+  'copilot',
 ]
 
 export function NewSessionModeModal() {
@@ -108,6 +110,7 @@ export function NewSessionModeModal() {
   const antigravityStatus = useAntigravityCliStatus(statusOptions)
   const museStatus = useMuseCliStatus(statusOptions)
   const kiroStatus = useKiroCliStatus(statusOptions)
+  const copilotStatus = useCopilotCliStatus(statusOptions)
   const { data: preferences } = usePreferences(targetServerId)
   const [nativePickerKind, setNativePickerKind] =
     useState<NativeCliSessionKind | null>(null)
@@ -172,6 +175,10 @@ export function NewSessionModeModal() {
         installed: kiroStatus.data?.installed,
         path: kiroStatus.data?.path,
       },
+      copilot: {
+        installed: copilotStatus.data?.installed,
+        path: copilotStatus.data?.path,
+      },
     }
 
     return BACKEND_ORDER.map((backend, index) => {
@@ -204,6 +211,8 @@ export function NewSessionModeModal() {
     museStatus.data?.path,
     kiroStatus.data?.installed,
     kiroStatus.data?.path,
+    copilotStatus.data?.installed,
+    copilotStatus.data?.path,
     opencodeStatus.data?.installed,
     opencodeStatus.data?.path,
     piStatus.data?.installed,
@@ -222,7 +231,8 @@ export function NewSessionModeModal() {
     antigravityStatus.isLoading ||
     museStatus.isLoading ||
     devinStatus.isLoading ||
-    kiroStatus.isLoading
+    kiroStatus.isLoading ||
+    copilotStatus.isLoading
 
   const nativePickerCommand = useMemo(() => {
     if (nativePickerKind === null || nativePickerKind === 'terminal') {

@@ -86,6 +86,7 @@ import {
   CODEX_EFFORT_LEVEL_OPTIONS,
   EFFORT_LEVEL_OPTIONS,
   GROK_EFFORT_LEVEL_OPTIONS,
+  COPILOT_EFFORT_LEVEL_OPTIONS,
   KIMI_EFFORT_LEVEL_OPTIONS,
   ANTIGRAVITY_EFFORT_LEVEL_OPTIONS,
   MUSE_EFFORT_LEVEL_OPTIONS,
@@ -307,6 +308,7 @@ export function MobileSettingsMenu({
   const isKimi = selectedBackend === 'kimi'
   const isAntigravity = selectedBackend === 'antigravity'
   const isMuse = selectedBackend === 'muse'
+  const isCopilot = selectedBackend === 'copilot'
   const singleRunScript =
     runScripts.length === 1 ? (runScripts[0] ?? null) : null
   const enabledMcpServersSet = useMemo(
@@ -335,7 +337,8 @@ export function MobileSettingsMenu({
         isGrok ||
         isKimi ||
         isAntigravity ||
-        isMuse))
+        isMuse ||
+        isCopilot))
   const effortLevelOptions =
     modelReasoning?.type === 'effort'
       ? withAdaptiveEffortOption(modelReasoning.levels, selectedModel)
@@ -360,10 +363,12 @@ export function MobileSettingsMenu({
                       GROK_EFFORT_LEVEL_OPTIONS,
                       selectedModel
                     )
-                  : withAdaptiveEffortOption(
-                      EFFORT_LEVEL_OPTIONS,
-                      selectedModel
-                    )
+                  : isCopilot
+                    ? COPILOT_EFFORT_LEVEL_OPTIONS
+                    : withAdaptiveEffortOption(
+                        EFFORT_LEVEL_OPTIONS,
+                        selectedModel
+                      )
   const thinkingLevelOptions =
     modelReasoning?.type === 'thinking'
       ? withAdaptiveEffortOption(modelReasoning.levels, selectedModel)
@@ -381,7 +386,7 @@ export function MobileSettingsMenu({
           : selectedEffortLevel === 'ultracode'
             ? 'xhigh'
             : selectedEffortLevel
-        : isGrok && selectedEffortLevel === 'ultracode'
+        : (isGrok || isCopilot) && selectedEffortLevel === 'ultracode'
           ? 'max'
           : isMuse && !effortOptionValues.has(selectedEffortLevel)
             ? 'high' // Jean omits efforts Muse rejects, so Muse uses its default
