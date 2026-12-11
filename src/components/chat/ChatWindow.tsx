@@ -587,11 +587,20 @@ const ChatWindowContent = memo(function ChatWindowContent({
   const isSessionSwitching = sessionRenderTarget !== activeSessionTarget
 
   // Load the active session's messages (uses deferred ID for concurrent rendering)
-  const { data: session, isLoading } = useSession(
+  const {
+    data: session,
+    isLoading,
+    isFetching: isSessionFetching,
+    isFetchedAfterMount: isSessionFetchedAfterMount,
+  } = useSession(
     deferredSessionId,
     sessionRenderTarget.worktreeId,
     sessionRenderTarget.worktreePath
   )
+  // Cached messages show at once; this is true until the first fetch after
+  // opening the session replaces them with the server's latest data.
+  const isSessionSyncing =
+    !!session && isSessionFetching && !isSessionFetchedAfterMount
 
   // Opening a session asks the backend for that session's run state, so a
   // turn that started or finished elsewhere (another client, a remote server,
@@ -2808,6 +2817,15 @@ const ChatWindowContent = memo(function ChatWindowContent({
                             >
                               {sessionLabel.name}
                             </span>
+                          </div>
+                        )}
+                        {isSessionSyncing && !isSessionSwitching && (
+                          <div
+                            role="status"
+                            className="pointer-events-none absolute top-[calc(var(--chat-top-inset,0px)+0.5rem)] left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full border bg-background/90 px-2.5 py-1 text-xs text-muted-foreground shadow-sm backdrop-blur"
+                          >
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            Syncing…
                           </div>
                         )}
                         <ChatSearchBar
