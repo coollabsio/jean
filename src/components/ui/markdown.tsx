@@ -20,7 +20,13 @@ import remarkGfm from 'remark-gfm'
 import remend from 'remend'
 import { remarkFixInterruptedLists } from '@/lib/remark-fix-interrupted-lists'
 import { remarkLinkInlineCodeUrls } from '@/lib/remark-link-inline-code-urls'
-import { Copy, Check, ListChecks, Thumbtack } from '@/components/icons/reicon'
+import {
+  Copy,
+  Check,
+  ListChecks,
+  Thumbtack,
+  Trash2,
+} from '@/components/icons/reicon'
 import { MarkdownIcon } from '@/components/icons/MarkdownIcon'
 import { toast } from 'sonner'
 import { copyToClipboard } from '@/lib/clipboard'
@@ -432,7 +438,12 @@ function PromptRow({ row, rowIndex, inPrompt, note, onSave }: PromptRowProps) {
       </PopoverAnchor>
       <PopoverContent
         align="start"
-        className="w-80 p-3"
+        className="w-72 p-1.5"
+        // React bubbles portal events through the component tree: a long
+        // press in the note field would open the message context menu, which
+        // takes focus and closes this form (text selection on mobile).
+        onPointerDown={event => event.stopPropagation()}
+        onContextMenu={event => event.stopPropagation()}
         onInteractOutside={event => {
           // The row is the anchor: a click on it must not close the form.
           if (rowRef.current?.contains(event.target as Node)) {
@@ -456,23 +467,19 @@ function PromptRow({ row, rowIndex, inPrompt, note, onSave }: PromptRowProps) {
         }}
       >
         <form
-          className="flex flex-col gap-2"
+          className="relative"
           onSubmit={event => {
             event.preventDefault()
             saveNote()
           }}
         >
-          <label
-            htmlFor={`prompt-row-note-${rowIndex}`}
-            className="text-xs font-medium text-muted-foreground"
-          >
-            {inPrompt
-              ? `Row ${rowNumber} is in the prompt. Add a note (optional)`
-              : `Add row ${rowNumber} to the prompt. Note (optional)`}
-          </label>
           <Textarea
             ref={noteRef}
-            id={`prompt-row-note-${rowIndex}`}
+            aria-label={
+              inPrompt
+                ? `Row ${rowNumber} is in the prompt. Note (optional)`
+                : `Add row ${rowNumber} to the prompt. Note (optional)`
+            }
             value={draft}
             onChange={event => setDraft(event.target.value)}
             onKeyDown={event => {
@@ -481,30 +488,40 @@ function PromptRow({ row, rowIndex, inPrompt, note, onSave }: PromptRowProps) {
                 saveNote()
               }
             }}
-            placeholder="e.g. Fix this one first"
-            className="min-h-16 text-sm"
+            placeholder="Note (optional)"
+            rows={2}
+            className="min-h-0 resize-none border-0 bg-transparent py-1.5 pr-16 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
             autoFocus
             onFocus={event => {
               const end = event.currentTarget.value.length
               event.currentTarget.setSelectionRange(end, end)
             }}
           />
-          <div className="flex justify-end gap-2">
+          <div className="absolute right-1 bottom-1 flex gap-1">
             {inPrompt && (
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
+                className="size-7 text-muted-foreground hover:text-destructive"
+                aria-label="Remove"
+                title="Remove from prompt"
                 onClick={() => {
                   onSave(rowIndex, null)
                   closeForm('row')
                 }}
               >
-                Remove
+                <Trash2 className="size-3.5" />
               </Button>
             )}
-            <Button type="submit" size="sm">
-              {inPrompt ? 'Save' : 'Add'}
+            <Button
+              type="submit"
+              size="icon"
+              className="size-7"
+              aria-label={inPrompt ? 'Save' : 'Add'}
+              title={inPrompt ? 'Save note' : 'Add to prompt'}
+            >
+              <Check className="size-3.5" />
             </Button>
           </div>
         </form>
