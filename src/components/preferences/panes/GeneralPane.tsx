@@ -3413,6 +3413,30 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
             </InlineField>
           )}
 
+          <TerminalShellField
+            label="Terminal shell"
+            description="Shell for the integrated terminal. Empty = system default"
+            help="Environment variables expand: %CMDER_ROOT%, $HOME. Examples: cmd.exe, pwsh, C:\Program Files\Git\bin\bash.exe, /bin/zsh. Commands and CLI sessions keep the default shell."
+            placeholder={
+              isWindows ? 'C:\\Windows\\System32\\cmd.exe' : '/bin/zsh'
+            }
+            value={preferences?.terminal_shell}
+            onSave={value =>
+              patchPreferences.mutate({ terminal_shell: value || null })
+            }
+          />
+
+          <TerminalShellField
+            label="Terminal shell arguments"
+            description="Used only with a custom terminal shell"
+            help="Split on spaces. Use quotes for an argument with spaces."
+            placeholder={isWindows ? '/k %CMDER_ROOT%\\vendor\\init.bat' : '-l'}
+            value={preferences?.terminal_shell_args}
+            onSave={value =>
+              patchPreferences.mutate({ terminal_shell_args: value || null })
+            }
+          />
+
           <InlineField
             label="New Session"
             description="Default action for CMD+T"
@@ -4381,6 +4405,38 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
     </div>
   )
 }
+
+const TerminalShellField: FC<{
+  label: string
+  description: string
+  help: string
+  placeholder: string
+  value: string | null | undefined
+  onSave: (value: string) => void
+}> = ({ label, description, help, placeholder, value, onSave }) => (
+  <InlineField
+    layout="stacked"
+    label={label}
+    description={description}
+    help={help}
+  >
+    <Input
+      // Remount when the saved value changes elsewhere (another window).
+      key={value ?? ''}
+      aria-label={label}
+      defaultValue={value ?? ''}
+      placeholder={placeholder}
+      className="w-full sm:w-80 font-mono text-sm"
+      onBlur={event => {
+        const next = event.target.value.trim()
+        if (next !== (value ?? '')) onSave(next)
+      }}
+      onKeyDown={event => {
+        if (event.key === 'Enter') event.currentTarget.blur()
+      }}
+    />
+  </InlineField>
+)
 
 const WslSettingsFields: FC<{
   preferences: AppPreferences | undefined

@@ -1371,6 +1371,8 @@ export interface AppPreferences {
   terminal_renderer?: TerminalRenderer // Embedded terminal renderer: 'xterm' or 'ghostty-web' (experimental)
   terminal_font?: TerminalFont // Embedded terminal font
   terminal_font_custom?: string | null // Font family used when terminal_font is 'custom'
+  terminal_shell?: string | null // Shell of the integrated terminal; null/empty = platform default
+  terminal_shell_args?: string | null // Arguments for terminal_shell, split on spaces (quotes group)
   terminal_font_size?: number // Embedded terminal font size in pixels
   editor: EditorApp // Editor app: 'zed' | 'vscode' | 'vscodium' | 'cursor' | 'xcode' | 'intellij'
   open_in: OpenInDefault // Default Open In action: 'editor' | 'terminal' | 'finder' | 'github'
@@ -2861,6 +2863,8 @@ export const defaultPreferences: AppPreferences = {
   terminal_renderer: 'xterm',
   terminal_font: 'jetbrains-mono',
   terminal_font_custom: null,
+  terminal_shell: null,
+  terminal_shell_args: null,
   terminal_font_size: 13,
   editor: 'zed',
   open_in: 'editor',
