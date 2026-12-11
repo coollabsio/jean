@@ -1,6 +1,10 @@
 import { useSyncExternalStore } from 'react'
 import { isNativeApp } from './environment'
-import { hasLocalMachine } from './mobile-shell'
+import { hasLocalMachine, isJeanMobileShell } from './mobile-shell'
+import {
+  getLocalJeanVersion,
+  warnRemoteVersionMismatch,
+} from './remote-version'
 import { adoptMachineName, type RemoteConnection } from './remote-connections'
 import { WsTransport } from './transport'
 import { decorateServerEvent } from './server-command-routing'
@@ -369,6 +373,15 @@ export class ServerConnectionManager {
         }
         if (value.machineName) {
           adoptMachineName(serverId, value.machineName)
+        }
+        // The phone app updates through the App Store, so it can stay
+        // behind (or get ahead of) its servers: warn on each connect.
+        if (isJeanMobileShell()) {
+          warnRemoteVersionMismatch(
+            value.appVersion,
+            getLocalJeanVersion(),
+            managed.connection.name
+          )
         }
         managed.compatibility =
           CLIENT_API_PROTOCOL >= value.apiProtocolMin &&

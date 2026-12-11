@@ -157,38 +157,49 @@ export async function probeRemoteConnectionVersion(
   }
 }
 
-let notifiedMismatchKey: string | null = null
+const notifiedMismatchKeys = new Set<string>()
 
 /**
  * Show a non-blocking toast when the remote Jean version differs from this
- * client. Deduped per local+remote version pair until the page reloads.
+ * client. Deduped per server and local+remote version pair until the page
+ * reloads. With `serverName`, the toast names the server, and each server
+ * gets its own toast.
  */
 export function warnRemoteVersionMismatch(
   remoteVersion: string | null | undefined,
-  localVersion: string = getLocalJeanVersion()
+  localVersion: string = getLocalJeanVersion(),
+  serverName?: string
 ): boolean {
   const check = checkRemoteVersionCompatibility(remoteVersion, localVersion)
   if (check.compatible) return false
 
-  const key = `${check.localVersion}|${check.remoteVersion}`
-  if (notifiedMismatchKey === key) return true
-  notifiedMismatchKey = key
+  const key = `${serverName ?? ''}|${check.localVersion}|${check.remoteVersion}`
+  if (notifiedMismatchKeys.has(key)) return true
+  notifiedMismatchKeys.add(key)
 
   logger.warn('Remote Jean version mismatch', {
+    serverName,
     localVersion: check.localVersion,
     remoteVersion: check.remoteVersion,
   })
 
-  toast.warning('Jean version mismatch', {
-    id: 'remote-version-mismatch',
-    description: check.message,
-    duration: 12_000,
-  })
+  toast.warning(
+    serverName
+      ? `Jean version mismatch: ${serverName}`
+      : 'Jean version mismatch',
+    {
+      id: serverName
+        ? `remote-version-mismatch:${serverName}`
+        : 'remote-version-mismatch',
+      description: check.message,
+      duration: 12_000,
+    }
+  )
 
   return true
 }
 
 /** Test helper — reset toast dedupe state. */
 export function resetRemoteVersionMismatchNotification(): void {
-  notifiedMismatchKey = null
+  notifiedMismatchKeys.clear()
 }

@@ -2,6 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 import type { RemoteConnection } from './remote-connections'
 import { ServerConnectionManager, showsServerData } from './server-connections'
 
+const warnRemoteVersionMismatch = vi.hoisted(() => vi.fn())
+vi.mock('./remote-version', () => ({
+  getLocalJeanVersion: () => '1.0.0',
+  warnRemoteVersionMismatch,
+}))
+
 function remote(id: string): RemoteConnection {
   return {
     id,
@@ -203,6 +209,49 @@ describe('ServerConnectionManager', () => {
     })
     expect(incompatible.invoke).toHaveBeenCalledWith('get_server_capabilities')
   })
+
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])(
+    'warns about a version mismatch on connect only in the phone app (%s)',
+    async (isPhone, calls) => {
+      const ua = vi
+        .spyOn(navigator, 'userAgent', 'get')
+        .mockReturnValue(
+          isPhone ? 'Mozilla/5.0 (iPhone) JeanMobile/0.1.0' : 'Mozilla/5.0'
+        )
+      warnRemoteVersionMismatch.mockClear()
+      const server = adapter()
+      server.invoke.mockResolvedValue({
+        schemaVersion: 1,
+        appVersion: '2.0.0',
+        apiProtocol: 1,
+        apiProtocolMin: 1,
+        capabilities: {},
+        magicPrompts: [],
+      })
+      const manager = new ServerConnectionManager({
+        isNative: () => true,
+        invokeLocal: vi.fn(),
+        createRemote: () => server,
+      })
+
+      manager.sync([remote('r1')])
+      await vi.waitFor(() => {
+        expect(manager.getSnapshot().get('r1')?.appVersion).toBe('2.0.0')
+      })
+      expect(warnRemoteVersionMismatch).toHaveBeenCalledTimes(calls)
+      if (calls) {
+        expect(warnRemoteVersionMismatch).toHaveBeenCalledWith(
+          '2.0.0',
+          '1.0.0',
+          'Server r1'
+        )
+      }
+      ua.mockRestore()
+    }
+  )
 
   it('scopes equal event ids and follows adapter changes', () => {
     const handlers = new Map<string, (event: { payload: unknown }) => void>()

@@ -38,7 +38,7 @@ bun run mobile:ios:build  # a signed .ipa; set ios.team in mobile/mygo.json
 go test ./mobile/         # pairing link handoff
 ```
 
-Both build the frontend first (`dev` runs `bun run build`: `mobile/mygo.json` has no `devUrl`, so `mygo dev` embeds `dist/` as it is; restart it after frontend changes. `build` runs `buildCommand`). The bundled frontend has the app's version: a server with a different version shows the "Jean version mismatch" toast, as on the desktop.
+Both build the frontend first (`dev` runs `bun run build`: `mobile/mygo.json` has no `devUrl`, so `mygo dev` embeds `dist/` as it is; restart it after frontend changes. `build` runs `buildCommand`). The bundled frontend has the app's version (`package.json`, not `mobile/mygo.json`). Each time the app connects to a server with a different version, it shows a "Jean version mismatch: <server>" toast, one for each server (`negotiate` in `src/lib/server-connections.ts`). The desktop app shows it only when you add a server.
 
 ### TestFlight
 

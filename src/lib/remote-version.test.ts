@@ -32,9 +32,9 @@ describe('remote version helpers', () => {
     expect(buildRemoteAuthUrl('https://jean.example.com/', '')).toBe(
       'https://jean.example.com/api/auth'
     )
-    expect(
-      buildRemoteAuthUrl('https://jean.example.com', 'secret token')
-    ).toBe('https://jean.example.com/api/auth?token=secret+token')
+    expect(buildRemoteAuthUrl('https://jean.example.com', 'secret token')).toBe(
+      'https://jean.example.com/api/auth?token=secret+token'
+    )
   })
 
   it('formats version labels', () => {
@@ -73,7 +73,9 @@ describe('remote version helpers', () => {
     const result = checkRemoteVersionCompatibility('0.1.50', '0.1.69')
     expect(result.compatible).toBe(false)
     if (!result.compatible) {
-      expect(result.message).toContain('Consider updating the remote Jean server')
+      expect(result.message).toContain(
+        'Consider updating the remote Jean server'
+      )
     }
   })
 
@@ -127,6 +129,17 @@ describe('remote version helpers', () => {
       appVersion: '0.1.70',
       warning: expect.stringContaining('Consider updating'),
     })
+  })
+
+  it('shows one toast per server for the same versions', () => {
+    expect(warnRemoteVersionMismatch('9.9.9', '0.1.69', 'mac')).toBe(true)
+    expect(warnRemoteVersionMismatch('9.9.9', '0.1.69', 'mac')).toBe(true)
+    expect(warnRemoteVersionMismatch('9.9.9', '0.1.69', 'linux')).toBe(true)
+    expect(toastWarning).toHaveBeenCalledTimes(2)
+    expect(toastWarning).toHaveBeenLastCalledWith(
+      'Jean version mismatch: linux',
+      expect.objectContaining({ id: 'remote-version-mismatch:linux' })
+    )
   })
 
   it('shows a deduped toast warning on mismatch', () => {
