@@ -3,6 +3,7 @@ import { useQueries } from '@tanstack/react-query'
 import { isNativeApp } from '@/lib/environment'
 import { normalizeRepoKey, stripUrlCredentials } from '@/lib/repo-key'
 import {
+  showsServerData,
   useServerConnectionSnapshots,
   type ServerConnectionSnapshot,
   type ServerConnectionStatus,
@@ -281,7 +282,11 @@ export function targetServersFromSnapshots(
   return [...snapshots].map(snapshot => ({
     serverId: snapshot.serverId,
     name: snapshot.name,
-    status: snapshot.status,
+    // A reconnecting server keeps its place in the canvas and menus.
+    status:
+      snapshot.status === 'connecting' && showsServerData(snapshot)
+        ? 'online'
+        : snapshot.status,
     // The local backend is this build, so it always has the command.
     capable:
       snapshot.status === 'local' ||
