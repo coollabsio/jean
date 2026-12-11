@@ -57,9 +57,13 @@ func RunOneShot(ctx context.Context, rt *core.Runtime, b model.Backend, req OneS
 	shot, err := Capability[OneShotter](b)
 	var unsupported *UnsupportedError
 	if errors.As(err, &unsupported) && b != model.BackendClaude {
-		shot, err = Capability[OneShotter](model.BackendClaude)
+		b = model.BackendClaude
+		shot, err = Capability[OneShotter](b)
 	}
 	if err != nil {
+		return "", err
+	}
+	if err := CheckEnabled(rt, b); err != nil {
 		return "", err
 	}
 	return shot.OneShot(ctx, rt, req)

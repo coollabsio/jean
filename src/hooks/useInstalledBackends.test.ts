@@ -34,14 +34,24 @@ const auth = Object.fromEntries(
   { authenticated: boolean; timedOut?: boolean; timed_out?: boolean }
 >
 
-function statusQuery(backend: CliBackend) {
+let disabledBackends: CliBackend[] = []
+const statusEnabled: Partial<Record<CliBackend, boolean | undefined>> = {}
+const authEnabled: Partial<Record<CliBackend, boolean | undefined>> = {}
+
+vi.mock('@/services/preferences', () => ({
+  usePreferences: () => ({ data: { disabled_backends: disabledBackends } }),
+}))
+
+function statusQuery(backend: CliBackend, options?: { enabled?: boolean }) {
+  statusEnabled[backend] = options?.enabled
   return {
     data: status[backend],
     isLoading: false,
   }
 }
 
-function authQuery(backend: CliBackend) {
+function authQuery(backend: CliBackend, options?: { enabled?: boolean }) {
+  authEnabled[backend] = options?.enabled
   return {
     data: auth[backend],
     isLoading: false,
@@ -49,56 +59,81 @@ function authQuery(backend: CliBackend) {
 }
 
 vi.mock('@/services/claude-cli', () => ({
-  useClaudeCliStatus: () => statusQuery('claude'),
-  useClaudeCliAuth: () => authQuery('claude'),
+  useClaudeCliStatus: (options?: { enabled?: boolean }) =>
+    statusQuery('claude', options),
+  useClaudeCliAuth: (options?: { enabled?: boolean }) =>
+    authQuery('claude', options),
 }))
 vi.mock('@/services/codex-cli', () => ({
-  useCodexCliStatus: () => statusQuery('codex'),
-  useCodexCliAuth: () => authQuery('codex'),
+  useCodexCliStatus: (options?: { enabled?: boolean }) =>
+    statusQuery('codex', options),
+  useCodexCliAuth: (options?: { enabled?: boolean }) =>
+    authQuery('codex', options),
 }))
 vi.mock('@/services/opencode-cli', () => ({
-  useOpencodeCliStatus: () => statusQuery('opencode'),
-  useOpencodeCliAuth: () => authQuery('opencode'),
+  useOpencodeCliStatus: (options?: { enabled?: boolean }) =>
+    statusQuery('opencode', options),
+  useOpencodeCliAuth: (options?: { enabled?: boolean }) =>
+    authQuery('opencode', options),
 }))
 vi.mock('@/services/cursor-cli', () => ({
-  useCursorCliStatus: () => statusQuery('cursor'),
-  useCursorCliAuth: () => authQuery('cursor'),
+  useCursorCliStatus: (options?: { enabled?: boolean }) =>
+    statusQuery('cursor', options),
+  useCursorCliAuth: (options?: { enabled?: boolean }) =>
+    authQuery('cursor', options),
 }))
 vi.mock('@/services/pi-cli', () => ({
-  usePiCliStatus: () => statusQuery('pi'),
-  usePiCliAuth: () => authQuery('pi'),
+  usePiCliStatus: (options?: { enabled?: boolean }) =>
+    statusQuery('pi', options),
+  usePiCliAuth: (options?: { enabled?: boolean }) => authQuery('pi', options),
 }))
 vi.mock('@/services/commandcode-cli', () => ({
-  useCommandCodeCliStatus: () => statusQuery('commandcode'),
-  useCommandCodeCliAuth: () => authQuery('commandcode'),
+  useCommandCodeCliStatus: (options?: { enabled?: boolean }) =>
+    statusQuery('commandcode', options),
+  useCommandCodeCliAuth: (options?: { enabled?: boolean }) =>
+    authQuery('commandcode', options),
 }))
 vi.mock('@/services/grok-cli', () => ({
-  useGrokCliStatus: () => statusQuery('grok'),
-  useGrokCliAuth: () => authQuery('grok'),
+  useGrokCliStatus: (options?: { enabled?: boolean }) =>
+    statusQuery('grok', options),
+  useGrokCliAuth: (options?: { enabled?: boolean }) =>
+    authQuery('grok', options),
 }))
 vi.mock('@/services/kimi-cli', () => ({
-  useKimiCliStatus: () => statusQuery('kimi'),
-  useKimiCliAuth: () => authQuery('kimi'),
+  useKimiCliStatus: (options?: { enabled?: boolean }) =>
+    statusQuery('kimi', options),
+  useKimiCliAuth: (options?: { enabled?: boolean }) =>
+    authQuery('kimi', options),
 }))
 vi.mock('@/services/devin-cli', () => ({
-  useDevinCliStatus: () => statusQuery('devin'),
-  useDevinCliAuth: () => authQuery('devin'),
+  useDevinCliStatus: (options?: { enabled?: boolean }) =>
+    statusQuery('devin', options),
+  useDevinCliAuth: (options?: { enabled?: boolean }) =>
+    authQuery('devin', options),
 }))
 vi.mock('@/services/antigravity-cli', () => ({
-  useAntigravityCliStatus: () => statusQuery('antigravity'),
-  useAntigravityCliAuth: () => authQuery('antigravity'),
+  useAntigravityCliStatus: (options?: { enabled?: boolean }) =>
+    statusQuery('antigravity', options),
+  useAntigravityCliAuth: (options?: { enabled?: boolean }) =>
+    authQuery('antigravity', options),
 }))
 vi.mock('@/services/muse-cli', () => ({
-  useMuseCliStatus: () => statusQuery('muse'),
-  useMuseCliAuth: () => authQuery('muse'),
+  useMuseCliStatus: (options?: { enabled?: boolean }) =>
+    statusQuery('muse', options),
+  useMuseCliAuth: (options?: { enabled?: boolean }) =>
+    authQuery('muse', options),
 }))
 vi.mock('@/services/kiro-cli', () => ({
-  useKiroCliStatus: () => statusQuery('kiro'),
-  useKiroCliAuth: () => authQuery('kiro'),
+  useKiroCliStatus: (options?: { enabled?: boolean }) =>
+    statusQuery('kiro', options),
+  useKiroCliAuth: (options?: { enabled?: boolean }) =>
+    authQuery('kiro', options),
 }))
 vi.mock('@/services/copilot-cli', () => ({
-  useCopilotCliStatus: () => statusQuery('copilot'),
-  useCopilotCliAuth: () => authQuery('copilot'),
+  useCopilotCliStatus: (options?: { enabled?: boolean }) =>
+    statusQuery('copilot', options),
+  useCopilotCliAuth: (options?: { enabled?: boolean }) =>
+    authQuery('copilot', options),
 }))
 
 describe('isBackendUsable', () => {
@@ -183,6 +218,25 @@ describe('useInstalledBackends', () => {
     const { result } = renderHook(() => useInstalledBackends())
 
     expect(result.current.installedBackends).toEqual(['claude', 'antigravity'])
+  })
+
+  it('leaves out disabled backends and does not probe them', () => {
+    status.claude.installed = true
+    status.codex.installed = true
+    auth.codex.authenticated = true
+    disabledBackends = ['codex']
+    try {
+      const { result } = renderHook(() => useInstalledBackends())
+      expect(result.current.installedBackends).toEqual(['claude'])
+      expect(statusEnabled.codex).toBe(false)
+      expect(statusEnabled.claude).toBe(true)
+
+      const { result: authResult } = renderHook(() => useBackendAuthStatuses())
+      expect(authResult.current.authByBackend.codex).toBeUndefined()
+      expect(authEnabled.codex).toBe(false)
+    } finally {
+      disabledBackends = []
+    }
   })
 
   it('returns empty when nothing is installed', () => {

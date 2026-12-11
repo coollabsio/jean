@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/coollabsio/jean/internal/chat/model"
+	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/core"
 )
 
@@ -161,6 +162,24 @@ var unavailableMessages = map[model.Backend]string{
 	model.BackendMuse:        "Muse Code CLI not installed",
 	model.BackendKiro:        "Kiro CLI not installed",
 	model.BackendCopilot:     "Copilot CLI not installed",
+}
+
+// DisabledError is returned for a backend the user disabled in Settings.
+type DisabledError struct {
+	Backend model.Backend
+}
+
+func (e *DisabledError) Error() string {
+	return fmt.Sprintf("The %s backend is disabled. Enable it in Settings → Backends.", e.Backend)
+}
+
+// CheckEnabled returns a *DisabledError when the user disabled b. Call it
+// before Jean starts b's CLI for a chat turn or a one-shot.
+func CheckEnabled(rt *core.Runtime, b model.Backend) error {
+	if store.BackendDisabled(rt, b) {
+		return &DisabledError{Backend: b}
+	}
+	return nil
 }
 
 // UnsupportedError is returned by Capability for a registered backend that
