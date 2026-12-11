@@ -5,7 +5,7 @@ were checked at version **3000.11.3**. Keep capability negotiation: a version
 number alone does not prove that a feature is available for an account.
 The ACP client pieces that are not Devin-specific (JSON helpers, stdout
 reader, connection and prompt loop, `session/update` parser, prompt and MCP
-helpers) are in `internal/chat/acpwire`, shared with [Kiro](./kiro.md).
+helpers) are in `internal/chat/acpwire`, shared with [Kiro](./kiro.md) and [Copilot](./copilot.md).
 
 ## Local and cloud sessions
 

@@ -17,9 +17,18 @@ const KIRO_CLI_MODELS = [
   { id: 'claude-sonnet-4.6', label: 'Claude Sonnet 4.6' },
 ]
 const OPENCODE_CLI_MODELS = ['opencode/auto', 'opencode/gpt-6.1-sol']
+// What `list_copilot_models` returns: bare ids.
+const COPILOT_CLI_MODELS = [
+  { id: 'auto', label: 'Auto', isDefault: true },
+  { id: 'gpt-5.3-codex', label: 'GPT-5.3-Codex' },
+]
 
 vi.mock('@/services/kiro-cli', () => ({
   useAvailableKiroModels: () => ({ data: KIRO_CLI_MODELS }),
+}))
+
+vi.mock('@/services/copilot-cli', () => ({
+  useAvailableCopilotModels: () => ({ data: COPILOT_CLI_MODELS }),
 }))
 
 vi.mock('@/services/opencode-cli', () => ({
@@ -128,5 +137,56 @@ describe('useBackendModelSections (Kiro)', () => {
     expect(
       resolveSelectedModelForBackend('kiro', picked, defaultPreferences)
     ).toBe('kiro/claude-sonnet-4.6')
+  })
+})
+
+describe('useBackendModelSections (Copilot)', () => {
+  function renderCopilotSections() {
+    return renderHook(
+      () =>
+        useBackendModelSections({
+          selectedBackend: 'copilot',
+          selectedProvider: null,
+          selectedModel: 'copilot/auto',
+          installedBackends: ['opencode', 'copilot'],
+          customCliProfiles: [],
+        }),
+      { wrapper }
+    ).result.current
+  }
+
+  it('namespaces CLI-reported Copilot models under the Copilot section', () => {
+    const sections = renderCopilotSections()
+
+    expect(sections.find(section => section.backend === 'copilot')).toEqual({
+      backend: 'copilot',
+      label: 'Copilot (Beta)',
+      options: [
+        { value: 'copilot/auto', label: 'Auto' },
+        { value: 'copilot/gpt-5.3-codex', label: 'GPT-5.3-Codex' },
+      ],
+    })
+    const opencodeValues = sections
+      .find(section => section.backend === 'opencode')
+      ?.options.map(option => option.value)
+    expect(opencodeValues).not.toContain('copilot/auto')
+  })
+
+  it('keeps a picked Copilot Codex model on Copilot, not Codex', () => {
+    const picked = 'copilot/gpt-5.3-codex'
+    const session = { backend: 'opencode', selected_model: picked } as Session
+
+    const resolved = resolveSessionDebugDetails({
+      session,
+      preferences: defaultPreferences,
+      installedBackends: ['opencode', 'copilot'],
+    })
+
+    expect(resolved.selectedBackend).toBe('copilot')
+    expect(resolved.selectedModel).toBe(picked)
+    expect(inferBackendFromModel(picked)).toBe('copilot')
+    expect(
+      resolveSelectedModelForBackend('copilot', picked, defaultPreferences)
+    ).toBe(picked)
   })
 })

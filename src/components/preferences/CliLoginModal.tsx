@@ -28,6 +28,7 @@ import { devinCliQueryKeys } from '@/services/devin-cli'
 import { antigravityCliQueryKeys } from '@/services/antigravity-cli'
 import { museCliQueryKeys } from '@/services/muse-cli'
 import { kiroCliQueryKeys } from '@/services/kiro-cli'
+import { copilotCliQueryKeys } from '@/services/copilot-cli'
 import { coderabbitCliQueryKeys } from '@/services/coderabbit-cli'
 import { githubQueryKeys } from '@/services/github'
 import {
@@ -158,12 +159,15 @@ function CliLoginModalContent({
                             ? 'Muse CLI'
                             : cliType === 'kiro'
                               ? 'Kiro CLI'
-                              : FORGE_CLIS[cliType ?? 'gh'].name
+                              : cliType === 'copilot'
+                                ? 'Copilot CLI'
+                                : FORGE_CLIS[cliType ?? 'gh'].name
   const cliTitle =
     cliType === 'cursor' ||
     cliType === 'pi' ||
     cliType === 'commandcode' ||
-    cliType === 'grok' ? (
+    cliType === 'grok' ||
+    cliType === 'copilot' ? (
       <span className="inline-flex items-center gap-2">
         <BackendLabel backend={cliType} />
         <span>CLI</span>
@@ -259,6 +263,8 @@ function CliLoginModalContent({
           queryClient.invalidateQueries({ queryKey: museCliQueryKeys.all })
         } else if (cliType === 'kiro') {
           queryClient.invalidateQueries({ queryKey: kiroCliQueryKeys.all })
+        } else if (cliType === 'copilot') {
+          queryClient.invalidateQueries({ queryKey: copilotCliQueryKeys.all })
         } else if (cliType === 'coderabbit') {
           queryClient.invalidateQueries({
             queryKey: coderabbitCliQueryKeys.all,

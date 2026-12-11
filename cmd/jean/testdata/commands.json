@@ -305,6 +305,14 @@
   "check_commandcode_cli_version_exists": {
     "args": null
   },
+  "check_copilot_cli_installed": {
+    "args": []
+  },
+  "check_copilot_cli_version_exists": {
+    "args": [
+      "version"
+    ]
+  },
   "check_cursor_cli_auth": {
     "args": []
   },
@@ -593,6 +601,7 @@
       "baseBranch",
       "customName",
       "discussionContext",
+      "fromLocalBase",
       "issueContext",
       "linearContext",
       "origin",
@@ -702,6 +711,9 @@
   },
   "detect_commandcode_in_path": {
     "args": null
+  },
+  "detect_copilot_in_path": {
+    "args": []
   },
   "detect_cursor_in_path": {
     "args": []
@@ -928,6 +940,9 @@
   "get_available_commandcode_versions": {
     "args": null
   },
+  "get_available_copilot_versions": {
+    "args": []
+  },
   "get_available_devin_versions": {
     "args": null
   },
@@ -988,6 +1003,9 @@
       "projectId",
       "projectPath"
     ]
+  },
+  "get_copilot_cli_binary_path": {
+    "args": []
   },
   "get_cursor_install_command": {
     "args": []
@@ -1580,6 +1598,11 @@
   "install_commandcode_cli": {
     "args": null
   },
+  "install_copilot_cli": {
+    "args": [
+      "version"
+    ]
+  },
   "install_devin_cli": {
     "args": null
   },
@@ -1700,6 +1723,9 @@
     "args": null
   },
   "list_commandcode_skills": {
+    "args": []
+  },
+  "list_copilot_models": {
     "args": []
   },
   "list_cursor_models": {
@@ -3439,6 +3465,9 @@
   },
   "uninstall_commandcode_cli": {
     "args": null
+  },
+  "uninstall_copilot_cli": {
+    "args": []
   },
   "uninstall_devin_cli": {
     "args": null

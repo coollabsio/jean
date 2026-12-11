@@ -69,6 +69,11 @@ import {
   useKiroPathDetection,
 } from '@/services/kiro-cli'
 import {
+  useCopilotCliAuth,
+  useCopilotCliSetup,
+  useCopilotPathDetection,
+} from '@/services/copilot-cli'
+import {
   useGhCliAuth,
   useGhCliSetup,
   useGhPathDetection,
@@ -100,6 +105,7 @@ export type AIBackend =
   | 'muse'
   | 'devin'
   | 'kiro'
+  | 'copilot'
 export type CliType = AIBackend | ForgeCli
 
 export const AI_BACKENDS: AIBackend[] = [
@@ -115,6 +121,7 @@ export const AI_BACKENDS: AIBackend[] = [
   'muse',
   'devin',
   'kiro',
+  'copilot',
 ]
 
 export interface CliProgress {
@@ -225,6 +232,7 @@ const SOURCE_KEYS: Record<Exclude<CliType, 'cursor'>, SourceKey> = {
   muse: 'muse_cli_source',
   devin: 'devin_cli_source',
   kiro: 'kiro_cli_source',
+  copilot: 'copilot_cli_source',
   gh: 'gh_cli_source',
   glab: 'glab_cli_source',
   tea: 'tea_cli_source',
@@ -379,6 +387,7 @@ export function useCliSetupFlows(): Record<CliType, CliFlow> {
   const museSetup = useMuseCliSetup()
   const devinSetup = useDevinCliSetup()
   const kiroSetup = useKiroCliSetup()
+  const copilotSetup = useCopilotCliSetup()
   const ghSetup = useGhCliSetup()
   const glabSetup = useGlabCliSetup()
   const teaSetup = useTeaCliSetup()
@@ -395,6 +404,7 @@ export function useCliSetupFlows(): Record<CliType, CliFlow> {
   const musePath = useMusePathDetection()
   const devinPath = useDevinPathDetection()
   const kiroPath = useKiroPathDetection()
+  const copilotPath = useCopilotPathDetection()
   const ghPath = useGhPathDetection()
   const glabPath = useGlabPathDetection()
   const teaPath = useTeaPathDetection()
@@ -421,6 +431,10 @@ export function useCliSetupFlows(): Record<CliType, CliFlow> {
   const museAuth = useMuseCliAuth({ enabled: !!museSetup.status?.installed })
   const devinAuth = useDevinCliAuth({ enabled: !!devinSetup.status?.installed })
   const kiroAuth = useKiroCliAuth({ enabled: !!kiroSetup.status?.installed })
+  // Copilot has no auth check: installed counts as signed in.
+  const copilotAuth = useCopilotCliAuth({
+    enabled: !!copilotSetup.status?.installed,
+  })
   const ghAuth = useGhCliAuth({ enabled: !!ghSetup.status?.installed })
   const glabAuth = useGlabCliAuth({ enabled: !!glabSetup.status?.installed })
   const teaAuth = useTeaCliAuth({ enabled: !!teaSetup.status?.installed })
@@ -455,6 +469,7 @@ export function useCliSetupFlows(): Record<CliType, CliFlow> {
     muse: m('muse', museSetup, museAuth, musePath),
     devin: m('devin', devinSetup, devinAuth, devinPath),
     kiro: m('kiro', kiroSetup, kiroAuth, kiroPath),
+    copilot: m('copilot', copilotSetup, copilotAuth, copilotPath),
     gh: m('gh', ghSetup, ghAuth, ghPath),
     glab: m('glab', glabSetup, glabAuth, glabPath),
     tea: m('tea', teaSetup, teaAuth, teaPath),

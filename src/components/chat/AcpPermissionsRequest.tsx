@@ -8,7 +8,7 @@ import { ApprovalCard } from './ApprovalCard'
 
 interface AcpPermissionRequest {
   request_id: string
-  backend: 'grok' | 'kimi' | 'kiro'
+  backend: 'grok' | 'kimi' | 'kiro' | 'copilot'
   title: string
   kind: string
   options: { optionId: string; name: string; kind: string }[]
@@ -19,6 +19,7 @@ const ACP_BACKEND_LABELS: Record<AcpPermissionRequest['backend'], string> = {
   grok: 'Grok',
   kimi: 'Kimi',
   kiro: 'Kiro',
+  copilot: 'Copilot',
 }
 
 const ACP_OPTION_LABELS: Record<string, string> = {

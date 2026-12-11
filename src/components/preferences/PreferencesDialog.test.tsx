@@ -53,6 +53,10 @@ vi.mock('./panes/KiroPane', () => ({
   KiroPane: () => <div>Kiro pane</div>,
 }))
 
+vi.mock('./panes/CopilotPane', () => ({
+  CopilotPane: () => <div>Copilot pane</div>,
+}))
+
 vi.mock('./panes/BackendProviders', () => ({
   ClaudeProvidersSection: () => <div>Claude providers</div>,
   CodexProvidersSection: () => <div>Codex providers</div>,

@@ -6,6 +6,8 @@ import { resolveDefaultModelForBackend } from '@/lib/session-defaults'
 import {
   DEVIN_MODEL_OPTIONS,
   KIRO_MODEL_OPTIONS,
+  COPILOT_MODEL_OPTIONS,
+  COPILOT_EFFORT_LEVEL_OPTIONS,
   ANTIGRAVITY_EFFORT_LEVEL_OPTIONS,
   EFFORT_LEVEL_OPTIONS,
   MUSE_EFFORT_LEVEL_OPTIONS,
@@ -70,6 +72,35 @@ describe('KIRO_MODEL_OPTIONS', () => {
     expect(defaultPreferences.selected_kiro_model).toBe(goDefault)
     expect(resolveDefaultModelForBackend('kiro', undefined)).toBe(goDefault)
     expect(KIRO_MODEL_OPTIONS.map(option => option.value)).toContain(goDefault)
+  })
+})
+
+describe('COPILOT_MODEL_OPTIONS', () => {
+  it('offers the namespaced copilot/auto default that TS and Go both store', () => {
+    const goDefaults = [
+      ...goPreferencesSource.matchAll(/SelectedCopilotModel:\s*"([^"]+)"/g),
+    ].map(match => match[1])
+    const goDefault = goDefaults[0]
+
+    expect(goDefaults.length).toBeGreaterThan(0)
+    expect(new Set(goDefaults)).toEqual(new Set(['copilot/auto']))
+    expect(defaultPreferences.selected_copilot_model).toBe(goDefault)
+    expect(resolveDefaultModelForBackend('copilot', undefined)).toBe(goDefault)
+    expect(COPILOT_MODEL_OPTIONS.map(option => option.value)).toContain(
+      goDefault
+    )
+  })
+})
+
+describe('COPILOT_EFFORT_LEVEL_OPTIONS', () => {
+  it('matches the Copilot CLI reasoning efforts', () => {
+    expect(COPILOT_EFFORT_LEVEL_OPTIONS.map(option => option.value)).toEqual([
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max',
+    ])
   })
 })
 

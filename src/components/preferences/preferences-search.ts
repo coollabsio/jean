@@ -141,6 +141,22 @@ const paneEntries: PreferenceSearchEntry[] = [
     anchorId: 'pref-pane-kiro',
   },
   {
+    id: 'pane-copilot',
+    pane: 'copilot',
+    paneTitle: 'Copilot',
+    type: 'pane',
+    title: 'Copilot Settings',
+    keywords: [
+      'copilot',
+      'github copilot',
+      'copilot cli',
+      'acp',
+      'copilot model',
+      'beta',
+    ],
+    anchorId: 'pref-pane-copilot',
+  },
+  {
     id: 'pane-github',
     pane: 'github',
     paneTitle: 'Git Provider',

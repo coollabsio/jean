@@ -20,6 +20,7 @@ import {
 import { useMuseCliStatus, useMuseCliAuth } from '@/services/muse-cli'
 import { useDevinCliStatus, useDevinCliAuth } from '@/services/devin-cli'
 import { useKiroCliStatus, useKiroCliAuth } from '@/services/kiro-cli'
+import { useCopilotCliStatus, useCopilotCliAuth } from '@/services/copilot-cli'
 import type { CliBackend } from '@/types/preferences'
 
 /**
@@ -76,6 +77,7 @@ export function useInstalledBackends(options?: {
   const muse = useMuseCliStatus({ enabled, serverId })
   const devin = useDevinCliStatus({ enabled, serverId })
   const kiro = useKiroCliStatus({ enabled, serverId })
+  const copilot = useCopilotCliStatus({ enabled, serverId })
 
   const installedBackends = useMemo(() => {
     const backends: CliBackend[] = []
@@ -91,6 +93,7 @@ export function useInstalledBackends(options?: {
     if (antigravity.data?.installed) backends.push('antigravity')
     if (muse.data?.installed) backends.push('muse')
     if (kiro.data?.installed) backends.push('kiro')
+    if (copilot.data?.installed) backends.push('copilot')
     return backends
   }, [
     claude.data?.installed,
@@ -105,6 +108,7 @@ export function useInstalledBackends(options?: {
     antigravity.data?.installed,
     muse.data?.installed,
     kiro.data?.installed,
+    copilot.data?.installed,
   ])
 
   const isLoading =
@@ -119,7 +123,8 @@ export function useInstalledBackends(options?: {
     antigravity.isLoading ||
     muse.isLoading ||
     devin.isLoading ||
-    kiro.isLoading
+    kiro.isLoading ||
+    copilot.isLoading
 
   return {
     installedBackends,
@@ -149,6 +154,7 @@ export function useBackendAuthStatuses(options?: {
   const antigravity = useAntigravityCliStatus({ enabled, serverId })
   const muse = useMuseCliStatus({ enabled, serverId })
   const kiro = useKiroCliStatus({ enabled, serverId })
+  const copilot = useCopilotCliStatus({ enabled, serverId })
 
   const claudeAuth = useClaudeCliAuth({
     enabled: enabled && !!claude.data?.installed,
@@ -198,6 +204,10 @@ export function useBackendAuthStatuses(options?: {
     enabled: enabled && !!kiro.data?.installed,
     serverId,
   })
+  const copilotAuth = useCopilotCliAuth({
+    enabled: enabled && !!copilot.data?.installed,
+    serverId,
+  })
 
   const authByBackend = useMemo(() => {
     const map: Partial<Record<CliBackend, boolean | undefined>> = {
@@ -219,6 +229,7 @@ export function useBackendAuthStatuses(options?: {
       muse: resolvedAuth(muse.data?.installed, museAuth.data),
       devin: resolvedAuth(devin.data?.installed, devinAuth.data),
       kiro: resolvedAuth(kiro.data?.installed, kiroAuth.data),
+      copilot: resolvedAuth(copilot.data?.installed, copilotAuth.data),
     }
     return map
   }, [
@@ -246,6 +257,8 @@ export function useBackendAuthStatuses(options?: {
     devinAuth.data,
     kiro.data?.installed,
     kiroAuth.data,
+    copilot.data?.installed,
+    copilotAuth.data,
   ])
 
   const isStatusLoading =
@@ -260,7 +273,8 @@ export function useBackendAuthStatuses(options?: {
     antigravity.isLoading ||
     muse.isLoading ||
     devin.isLoading ||
-    kiro.isLoading
+    kiro.isLoading ||
+    copilot.isLoading
 
   const isAuthLoading =
     (!!claude.data?.installed && claudeAuth.isLoading) ||
@@ -274,7 +288,8 @@ export function useBackendAuthStatuses(options?: {
     (!!antigravity.data?.installed && antigravityAuth.isLoading) ||
     (!!muse.data?.installed && museAuth.isLoading) ||
     (!!devin.data?.installed && devinAuth.isLoading) ||
-    (!!kiro.data?.installed && kiroAuth.isLoading)
+    (!!kiro.data?.installed && kiroAuth.isLoading) ||
+    (!!copilot.data?.installed && copilotAuth.isLoading)
 
   const authQueries = {
     claude: [claude, claudeAuth],
@@ -289,6 +304,7 @@ export function useBackendAuthStatuses(options?: {
     muse: [muse, museAuth],
     devin: [devin, devinAuth],
     kiro: [kiro, kiroAuth],
+    copilot: [copilot, copilotAuth],
   } as const
   const authQueriesRef = useRef(authQueries)
   // Latest-ref sync: intentionally runs after every render (authQueries is rebuilt each render).

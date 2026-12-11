@@ -337,6 +337,7 @@ func DefaultModelForBackend(b model.Backend, prefs *preferences.AppPreferences) 
 		model.BackendAntigravity: prefs.SelectedAntigravityModel,
 		model.BackendMuse:        prefs.SelectedMuseModel,
 		model.BackendKiro:        prefs.SelectedKiroModel,
+		model.BackendCopilot:     prefs.SelectedCopilotModel,
 	}[b]
 	if strings.TrimSpace(m) == "" {
 		return nil

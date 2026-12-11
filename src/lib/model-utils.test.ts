@@ -40,6 +40,12 @@ describe('getModelImpliedBackend', () => {
     expect(resolveBackend('kiro/claude-sonnet-4.6')).toBe('kiro')
   })
 
+  it('treats copilot/ model ids as Copilot, including Codex- and Claude-named ones', () => {
+    expect(getModelImpliedBackend('copilot/auto')).toBe('copilot')
+    expect(resolveBackend('copilot/gpt-5.3-codex')).toBe('copilot')
+    expect(resolveBackend('copilot/claude-sonnet-4.6')).toBe('copilot')
+  })
+
   it('implies no backend for a bare auto id, so it cannot identify Kiro', () => {
     expect(getModelImpliedBackend('auto')).toBeNull()
   })

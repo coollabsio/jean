@@ -64,6 +64,7 @@ export type Backend =
   | 'antigravity'
   | 'muse'
   | 'kiro'
+  | 'copilot'
 
 /** Wire-compatible execution policies. Plan remains a read-only workflow. */
 export type ExecutionMode = 'plan' | 'build' | 'yolo' | 'supervised' | 'auto'
@@ -338,6 +339,8 @@ export interface Session {
   antigravity_session_id?: string
   /** Muse Code MSP session ID for resuming conversations */
   muse_session_id?: string | null
+  /** GitHub Copilot CLI ACP session ID for resuming conversations */
+  copilot_session_id?: string
   /** Selected model for this session */
   selected_model?: string
   /** Selected thinking level for this session */

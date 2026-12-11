@@ -1,4 +1,4 @@
-// Package acp is the approval bridge for ACP agents (Grok, Kimi, Kiro),
+// Package acp is the approval bridge for ACP agents (Grok, Kimi, Kiro, Copilot),
 // including the Grok and Kimi detached hosts.
 //
 // An ACP agent asks for a tool permission with session/request_permission.
@@ -8,7 +8,7 @@
 // lives in the detached host process: the host writes the request and its
 // resolution to the run log, the Jean tailer mirrors them into session
 // metadata (HandleLogEvent), and respond_acp_permission sends the choice to
-// the host socket. Off Unix, and for Kiro (always attached), the agent runs
+// the host socket. Off Unix, and for Kiro and Copilot (always attached), the agent runs
 // inside Jean and the reply goes straight to Reply.
 //
 // acp imports no backend: Grok and Kimi register their host senders with
@@ -389,7 +389,7 @@ func Respond(rt *core.Runtime, sessionID, requestID, option string) error {
 	if !allowedReply(request.Options, option) {
 		return errInvalidOption
 	}
-	// Kiro has no detached host: its request waits in this process.
+	// Kiro and Copilot have no detached host: its request waits in this process.
 	send, hosted := hostSender(request.Backend)
 	if !detachedHosts || !hosted {
 		return Reply(requestID, option)

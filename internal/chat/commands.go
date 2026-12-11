@@ -254,6 +254,8 @@ func clearResumeID(s *model.Session, b model.Backend) {
 		s.MuseSessionID = nil
 	case model.BackendKiro:
 		s.KiroSessionID = nil
+	case model.BackendCopilot:
+		s.CopilotSessionID = nil
 	}
 }
 

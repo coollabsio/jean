@@ -35,6 +35,7 @@ import {
   isAntigravityCliModel,
   isMuseModel,
   isKiroModel,
+  isCopilotModel,
 } from '@/types/preferences'
 
 const ALL_MODEL_OPTIONS = [
@@ -82,6 +83,8 @@ export function getMessageModelLabel(model: string): string {
     return formatModelIdTailLabel(model.slice('muse/'.length))
   if (isKiroModel(model))
     return formatModelIdTailLabel(model.slice('kiro/'.length))
+  if (isCopilotModel(model))
+    return formatModelIdTailLabel(model.slice('copilot/'.length))
   return model.includes('/') ? formatOpencodeModelLabel(model) : model
 }
 
@@ -111,6 +114,7 @@ export function getMessagePromptModelLabel(model: string): string {
     return `Antigravity CLI · ${getMessageModelLabel(model)}`
   if (isMuseModel(model)) return `Muse · ${getMessageModelLabel(model)}`
   if (isKiroModel(model)) return `Kiro · ${getMessageModelLabel(model)}`
+  if (isCopilotModel(model)) return `Copilot · ${getMessageModelLabel(model)}`
   if (isClaudeMessageModel(model))
     return `Claude · ${getMessageModelLabel(model)}`
   return getMessageModelLabel(model)
@@ -133,6 +137,7 @@ export function inferBackendFromModel(
   if (isAntigravityCliModel(model)) return 'antigravity'
   if (isMuseModel(model)) return 'muse'
   if (isKiroModel(model)) return 'kiro'
+  if (isCopilotModel(model)) return 'copilot'
   if (isCodexModel(model)) return 'codex'
   if (isClaudeMessageModel(model)) return 'claude'
   // Legacy short aliases + bare Claude ids

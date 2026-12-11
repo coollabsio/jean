@@ -4,7 +4,7 @@ Users can give extra flags to each backend CLI in **Settings > Backends > <backe
 
 ## Storage
 
-- `AppPreferences.cli_extra_args`: a map from the backend id (`claude`, `codex`, `opencode`, `cursor`, `pi`, `commandcode`, `grok`, `kimi`, `devin`, `antigravity`, `muse`, `kiro`) to one string. Go: `CLIExtraArgs map[string]string` with json tag `cli_extra_args` in `internal/preferences/types_gen.go`. A missing key decodes to an empty map.
+- `AppPreferences.cli_extra_args`: a map from the backend id (`claude`, `codex`, `opencode`, `cursor`, `pi`, `commandcode`, `grok`, `kimi`, `devin`, `antigravity`, `muse`, `kiro`, `copilot`) to one string. Go: `CLIExtraArgs map[string]string` with json tag `cli_extra_args` in `internal/preferences/types_gen.go`. A missing key decodes to an empty map.
 - TypeScript: `cli_extra_args: Partial<Record<CliBackend, string>>` in `src/types/preferences.ts`.
 - UI: `src/components/preferences/panes/CliExtraArgsSection.tsx`, shown on every CLI backend tab by `BackendsPane.tsx`. It saves through `patch_preferences`, so it needs no new command.
 
@@ -37,6 +37,7 @@ These are reserved and always dropped, because Jean parses the output, controls 
 | Devin        | `-p/--print`, `--output-format`, `--permission-mode`, `--dangerously-skip-permissions`, `--resume`, `--continue`, `--cloud`                                                                                                                                                                                             |
 | Antigravity  | `-p/--print/--prompt`, `--output-format`, `--mode`, `--sandbox`, `--dangerously-skip-permissions`, `-r/--resume/--conversation`, `--json-schema`                                                                                                                                                                        |
 | Muse         | `--json`, `--permission-profile`, `--output-schema`, `--trust-workspace`, `--disable-request-user-input`, `--disable-sandbox`, `--yolo`                                                                                                                                                                                 |
+| Copilot      | `--acp`, `--stdio`, `--port`, `-p/--prompt`, `--output-format`, `--resume`, `--continue`, `--mode`, `--plan`, `--autopilot`, `--allow-all`, `--allow-all-tools`, `--allow-all-paths`, `--allow-all-urls`, `--yolo`, `--model`, `--effort`, `--reasoning-effort`                                                         |
 | Kiro         | `acp`, `--agent-engine`, `--auth-method`, `--authMethod`, `-a`, `--trust-all-tools`, `--trust-tools`, `--agent`, `--model`, `--effort`, `--login`                                                                                                                                                                       |
 
 Flags Jean sets on a spawn, such as `--model`, `--effort`, `--tools` or `--max-turns`, are also dropped on that spawn. Use Jean's model and effort pickers for those.
@@ -60,6 +61,7 @@ Add the args at every new spawn site of a backend CLI, after Jean's flags and be
 | Devin        | `internal/chat/devin/devin.go` (`devin acp`)                                              | none (Devin has no one-shot path)                                                                                         |
 | Antigravity  | `internal/chat/antigravity/antigravity.go`                                                | `internal/chat/antigravity/antigravity.go`                                                                                |
 | Muse         | `internal/chat/muse/turn.go` (`muse serve`)                                               | `internal/chat/muse/oneshot.go` (`muse exec`)                                                                             |
+| Copilot      | `internal/chat/copilot/copilot.go` (`copilot --acp --stdio`)                              | none (magic prompts fall back to Claude)                                                                                  |
 | Kiro         | `internal/chat/kiro/kiro.go` (`kiro-cli acp`)                                             | none (magic prompts fall back to Claude)                                                                                  |
 
 Shared servers (OpenCode server, Codex app-server) read the value when they start. A change applies after the server restarts.

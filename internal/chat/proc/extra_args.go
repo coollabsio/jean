@@ -78,6 +78,15 @@ var reservedFlags = map[model.Backend][]string{
 		"--trust-all-tools", "--trust-tools", "--agent", "--model", "--effort",
 		"--login",
 	},
+	// From the Copilot CLI command reference (copilot 1.0.124). Jean serves
+	// ACP over stdio and sets mode, permissions, model and effort over ACP;
+	// the allow-all flags bypass Jean's permission prompts.
+	model.BackendCopilot: {
+		"--acp", "--stdio", "--port", "-p", "--prompt", "--output-format",
+		"--resume", "--continue", "--mode", "--plan", "--autopilot",
+		"--allow-all", "--allow-all-tools", "--allow-all-paths", "--allow-all-urls",
+		"--yolo", "--model", "--effort", "--reasoning-effort",
+	},
 	model.BackendMuse: {
 		"--json", "--permission-profile", "--output-schema", "--trust-workspace",
 		"--disable-request-user-input", "--disable-sandbox", "--yolo",

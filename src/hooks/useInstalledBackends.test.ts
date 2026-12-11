@@ -20,6 +20,7 @@ const BACKENDS: CliBackend[] = [
   'antigravity',
   'muse',
   'kiro',
+  'copilot',
 ]
 
 const status = Object.fromEntries(
@@ -94,6 +95,10 @@ vi.mock('@/services/muse-cli', () => ({
 vi.mock('@/services/kiro-cli', () => ({
   useKiroCliStatus: () => statusQuery('kiro'),
   useKiroCliAuth: () => authQuery('kiro'),
+}))
+vi.mock('@/services/copilot-cli', () => ({
+  useCopilotCliStatus: () => statusQuery('copilot'),
+  useCopilotCliAuth: () => authQuery('copilot'),
 }))
 
 describe('isBackendUsable', () => {

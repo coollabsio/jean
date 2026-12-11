@@ -43,6 +43,25 @@ describe('resolveReasoningControl', () => {
     expect(control.kind !== 'hidden' && control.value).toBe('xhigh')
   })
 
+  it('lists the Copilot effort levels and maps ultracode to max', () => {
+    const control = resolveReasoningControl({
+      ...base,
+      backend: 'copilot',
+      model: 'copilot/auto',
+      effortLevel: 'ultracode',
+    })
+    expect(control.kind).toBe('effort')
+    if (control.kind === 'hidden') throw new Error('expected effort control')
+    expect(control.options.map(option => option.value)).toEqual([
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max',
+    ])
+    expect(control.value).toBe('max')
+  })
+
   it('hides the panel when the model or backend has no reasoning control', () => {
     expect(
       resolveReasoningControl({
