@@ -85,16 +85,24 @@ export function RowNumber({ children }: { children: ReactNode }) {
 export function ListGroupHeader({
   label,
   count,
+  leading,
+  trailing,
 }: {
   label: string
   count?: number
+  /** Content before the label, such as a drag handle. */
+  leading?: ReactNode
+  /** Content at the right end of the header. */
+  trailing?: ReactNode
 }) {
   return (
     <div className="mt-1 mb-0.5 flex h-7 items-center gap-1.5 rounded-md bg-muted/50 px-2 text-xs first:mt-0">
+      {leading}
       <span className="font-medium">{label}</span>
       {count !== undefined && (
         <span className="tabular-nums text-muted-foreground">{count}</span>
       )}
+      {trailing && <div className="ml-auto flex items-center">{trailing}</div>}
     </div>
   )
 }

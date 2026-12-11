@@ -3575,6 +3575,17 @@ export function ProjectCanvasView({
                         draggableEnabled={
                           !isMobile && serverGroupIds.length > 1
                         }
+                        previousServerId={
+                          serverGroupIds[
+                            serverGroupIds.indexOf(serverId) - 1
+                          ] ?? null
+                        }
+                        nextServerId={
+                          serverGroupIds[
+                            serverGroupIds.indexOf(serverId) + 1
+                          ] ?? null
+                        }
+                        showMoveButtons={isMobile && serverGroupIds.length > 1}
                         onMove={moveCanvasServerGroup}
                       />
                     ) : null
