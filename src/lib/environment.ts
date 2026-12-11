@@ -99,6 +99,13 @@ export const canOpenInEditor = (): boolean =>
 export const canOpenInTerminal = (): boolean =>
   canOpenNativeApps() || canOpenRemoteTerminalLocally()
 
+/**
+ * The Browser tab needs the desktop shell's native web view. Jean's phone app
+ * and web access have none, and server projects cannot use it.
+ */
+export const canShowBrowserPane = (isServerProject = false): boolean =>
+  isNativeApp() && hasLocalMachine() && !isServerProject
+
 /** A file manager can only browse paths owned by the local desktop backend. */
 export const canOpenInFinder = (serverId?: string): boolean =>
   isLocalBackend() && hasLocalMachine() && (!serverId || serverId === 'local')

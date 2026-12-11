@@ -71,7 +71,7 @@ import {
 } from '@/services/git-status'
 import { isBaseSession, type Project, type Worktree } from '@/types/projects'
 import type { Session } from '@/types/chat'
-import { isNativeApp } from '@/lib/environment'
+import { canShowBrowserPane, isNativeApp } from '@/lib/environment'
 import { isImeComposingEvent } from '@/lib/ime-composition'
 import { toast } from 'sonner'
 import { ChatWindow } from './ChatWindow'
@@ -1158,7 +1158,9 @@ export const SessionChatModal = memo(function SessionChatModal({
       onUncommittedDiffClick={handleUncommittedDiffClick}
       onBranchDiffClick={handleBranchDiffClick}
       onToggleTerminal={handleToggleModalTerminal}
-      onToggleBrowser={isNativeApp() ? handleToggleModalBrowser : undefined}
+      onToggleBrowser={
+        canShowBrowserPane() ? handleToggleModalBrowser : undefined
+      }
       packageScripts={packageScripts}
       onRunPackageScript={handlePackageScript}
       serverProject={project.server ? project : null}

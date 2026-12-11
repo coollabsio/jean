@@ -30,7 +30,7 @@ describe('SessionChatModal responsive header actions', () => {
   it('routes compact terminal and browser actions through the worktree menu', () => {
     expect(source).toContain('onToggleTerminal={handleToggleModalTerminal}')
     expect(source).toMatch(
-      /onToggleBrowser=\{\s*isNativeApp\(\) \? handleToggleModalBrowser : undefined\s*\}/
+      /onToggleBrowser=\{\s*canShowBrowserPane\(\) \? handleToggleModalBrowser : undefined\s*\}/
     )
   })
 
