@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/coollabsio/jean/internal/chat/acp"
@@ -25,6 +26,10 @@ import (
 // interjectMethod is Grok's ACP extension for mid-turn user text. Bare
 // `x.ai/interject` answers -32601 Method not found.
 const interjectMethod = "_x.ai/interject"
+
+// terminalDrainTimeout bounds the wait for a terminal's output pipes after
+// its command exits.
+const terminalDrainTimeout = 2 * time.Second
 
 // acpWriter is the Grok child's stdin plus the request id counter. The
 // prompt loop and mid-turn interjections share it.
@@ -497,10 +502,28 @@ func (c *clientState) createTerminal(w *acpWriter, id, params any) error {
 		return fmt.Errorf("Failed to spawn Grok ACP terminal command: %v", err)
 	}
 	terminal := &acpTerminal{cmd: cmd, limit: int(limit), done: make(chan struct{})}
-	go terminal.read(stdoutR)
-	go terminal.read(stderrR)
+	var readers sync.WaitGroup
+	readers.Add(2)
+	for _, r := range []*os.File{stdoutR, stderrR} {
+		go func() {
+			defer readers.Done()
+			terminal.read(r)
+		}()
+	}
 	go func() {
 		_ = cmd.Wait()
+		// Wait returns before the readers drain the pipes; without this,
+		// terminal/output after exit can miss the last output. A background
+		// grandchild can hold the pipes open, so the wait is bounded.
+		drained := make(chan struct{})
+		go func() {
+			readers.Wait()
+			close(drained)
+		}()
+		select {
+		case <-drained:
+		case <-time.After(terminalDrainTimeout):
+		}
 		terminal.state = cmd.ProcessState
 		close(terminal.done)
 	}()
