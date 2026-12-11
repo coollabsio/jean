@@ -7,17 +7,18 @@ import {
 } from '@/components/ui/dropdown-menu'
 
 /**
- * Mobile: a dropdown next to a magic option to run it, or to run it and then
- * close the session. On mobile the menu opens as a bottom sheet.
+ * Mobile: a dropdown next to a magic option with its alternative action (run it
+ * and then close the session). The row button already runs the base action.
+ * On mobile the menu opens as a bottom sheet.
  */
 export function CloseAfterMenu({
   label,
   disabled,
-  onRun,
+  onRunAndClose,
 }: {
   label: string
   disabled?: boolean
-  onRun: (closeSession: boolean) => void
+  onRunAndClose: () => void
 }) {
   return (
     <DropdownMenu>
@@ -32,10 +33,7 @@ export function CloseAfterMenu({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => onRun(false)}>
-          {label}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => onRun(true)}>
+        <DropdownMenuItem onSelect={onRunAndClose}>
           {label} & close session
         </DropdownMenuItem>
       </DropdownMenuContent>

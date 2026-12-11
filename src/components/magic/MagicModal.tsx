@@ -2224,7 +2224,7 @@ ${resolveInstructions}`
         <CloseAfterMenu
           label={option.label}
           disabled={isDisabled}
-          onRun={closeSession => executeAction(option.id, { closeSession })}
+          onRunAndClose={() => executeAction(option.id, { closeSession: true })}
         />
       </div>
     )

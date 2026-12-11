@@ -223,9 +223,7 @@ export function MobileToolbarMenu({
                       <CloseAfterMenu
                         label={option.label}
                         disabled={unavailable}
-                        onRun={closeSession =>
-                          runOption(option.id, closeSession)
-                        }
+                        onRunAndClose={() => runOption(option.id, true)}
                       />
                     )}
                     <button
