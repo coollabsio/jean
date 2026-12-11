@@ -149,6 +149,21 @@ func TestPostMessageTimesOutOnceWithoutRetry(t *testing.T) {
 	}
 }
 
+// A chat turn POST has no time limit (#1017): timeout 0 must wait for the
+// reply, not end at once.
+func TestPostMessageWithoutATimeLimitWaitsForTheReply(t *testing.T) {
+	fake := newV1Fake(t)
+	fake.handle("POST /session/s/message", func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(100 * time.Millisecond)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	})
+	result, stopped, err := v1PostMessageCancellable(context.Background(), make(chan struct{}),
+		fake.srv.URL+"/session/s/message", "/tmp", map[string]any{}, "j", "s", 0)
+	if err != nil || stopped || result.status != http.StatusOK || string(result.body) != `{"ok":true}` {
+		t.Fatalf("result %+v stopped=%v err=%v", result, stopped, err)
+	}
+}
+
 func TestPostMessageStopsAtOnceOnCancelOrForceAbort(t *testing.T) {
 	block := make(chan struct{})
 	srv := newBlockingServer(t, block)

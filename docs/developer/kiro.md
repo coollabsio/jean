@@ -121,7 +121,8 @@ In Plan mode, a completed turn with text and no plan tool gets a synthetic
 seconds for the `session/prompt` response, then kills the process tree. A turn
 counts as cancelled when Jean requested it or when Kiro reports
 `stopReason: "cancelled"`. Each ACP request waits up to 60 seconds for a reply.
-The prompt turn times out after 30 minutes without any message from Kiro. Kiro
+The prompt turn has no time limit: it ends with the prompt response, a cancel,
+or when Kiro closes its output (the process stopped). Kiro
 owns its cancel flag and saves its session id before prompting, as Devin does.
 
 ## Context and MCP

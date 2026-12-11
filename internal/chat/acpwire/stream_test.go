@@ -1,8 +1,10 @@
 package acpwire
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -158,6 +160,38 @@ func TestReaderChecksDeadlineAndCancellationBeforeWaiting(t *testing.T) {
 	reader.Cancelled.Cancel()
 	if _, err := reader.Next(time.Now().Add(time.Minute), true); err == nil || !strings.Contains(err.Error(), "cancelled") {
 		t.Fatalf("err %v", err)
+	}
+}
+
+// A prompt turn has no time limit (#1017): a silent agent keeps the turn
+// open, and only the agent closing its output ends it.
+func TestPromptWaitsThroughSilenceAndEndsWhenTheAgentStops(t *testing.T) {
+	_, reader := channelReader()
+	if value, err := reader.Next(time.Time{}, false); value != nil || err != nil {
+		t.Fatalf("no deadline must not time out: %v %v", value, err)
+	}
+
+	newConn := func() (chan Line, *Conn) {
+		lines, reader := channelReader()
+		return lines, &Conn{Label: "Devin", Stdin: io.Discard, Reader: reader, Log: &bytes.Buffer{}, SessionID: "s"}
+	}
+	lines, conn := newConn()
+	go func() {
+		time.Sleep(3 * pollInterval)
+		lines <- Line{Text: `{"jsonrpc":"2.0","id":1,"result":{"stopReason":"end_turn"}}`}
+	}()
+	var resp Response
+	if err := conn.Prompt(nil, &resp); err != nil || resp.Cancelled {
+		t.Fatalf("silent turn: err %v cancelled %v", err, resp.Cancelled)
+	}
+
+	lines, conn = newConn()
+	go func() {
+		time.Sleep(3 * pollInterval)
+		close(lines)
+	}()
+	if err := conn.Prompt(nil, &Response{}); err == nil || !strings.Contains(err.Error(), "exited") {
+		t.Fatalf("stopped agent: err %v", err)
 	}
 }
 

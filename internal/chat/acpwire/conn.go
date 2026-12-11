@@ -10,7 +10,6 @@ import (
 
 const (
 	RequestTimeout = 60 * time.Second
-	PromptTimeout  = 1800 * time.Second
 	// CancelGrace is how long a cancelled prompt may take to acknowledge
 	// session/cancel.
 	CancelGrace = 5 * time.Second
@@ -126,7 +125,9 @@ func (c *Conn) WriteLog(value any) error {
 // prompt's response, persisting every session/update of the session before
 // it is emitted. A cancel sends session/cancel and gives the agent
 // CancelGrace to acknowledge. The turn ends with Jean's result line in the
-// run log. The prompt response, not any update, ends the turn.
+// run log. The prompt response, not any update, ends the turn. A turn has no
+// time limit: one tool can stay silent for a long time (#1017). It fails only
+// when the agent closes its output (the process stopped).
 func (c *Conn) Prompt(prompt []any, resp *Response) error {
 	sessionID := c.SessionID
 	promptID, err := c.send("session/prompt", map[string]any{"sessionId": sessionID, "prompt": prompt})
@@ -134,7 +135,7 @@ func (c *Conn) Prompt(prompt []any, resp *Response) error {
 		return err
 	}
 	cancelled := c.Reader.Cancelled.Cancelled
-	deadline := time.Now().Add(PromptTimeout)
+	var deadline time.Time // none until a cancel
 	cancelSent := false
 	for {
 		if !cancelSent && cancelled() {
@@ -151,9 +152,6 @@ func (c *Conn) Prompt(prompt []any, resp *Response) error {
 		}
 		if value == nil {
 			continue
-		}
-		if !cancelSent {
-			deadline = time.Now().Add(PromptTimeout)
 		}
 		if handled, err := c.handleReverseRequest(value); err != nil {
 			return err

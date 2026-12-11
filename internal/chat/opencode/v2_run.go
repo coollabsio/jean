@@ -34,8 +34,10 @@ var (
 	v2ConnectTimeout = 5 * time.Second
 	// v2DisconnectLimit: give up when the event stream stays down this long.
 	v2DisconnectLimit = 30 * time.Second
-	// v2TurnTimeout is the limit of the blocking 1.x /message request.
-	v2TurnTimeout     = 1800 * time.Second
+	// v2TurnTimeout is the limit of a chat turn; 0 is no limit. Agentic
+	// turns can run for hours: the user cancels them, and a lost server
+	// ends them through v2DisconnectLimit (#1017). Tests set a limit.
+	v2TurnTimeout     time.Duration
 	v2InterruptSettle = 3 * time.Second
 	// v2OneShotTimeout is the limit of the 1.x one-shot request.
 	v2OneShotTimeout = 600 * time.Second
@@ -386,7 +388,10 @@ func v2WaitConnected(ctx context.Context, events *v2EventStream) (bool, error) {
 // outcome is unknown when Jean cancelled the turn (the server is asked to
 // interrupt it).
 func v2WaitForOutcome(ctx context.Context, client *v2Client, events *v2EventStream, state *v2TurnState, opencodeSessionID string, timeout time.Duration, onEmit func(v2Emit)) (v2Outcome, error) {
-	deadline := time.Now().Add(timeout)
+	var deadline time.Time
+	if timeout > 0 {
+		deadline = time.Now().Add(timeout)
+	}
 	var disconnectedSince time.Time
 	tick := time.NewTicker(v2PollInterval)
 	defer tick.Stop()
@@ -395,7 +400,7 @@ func v2WaitForOutcome(ctx context.Context, client *v2Client, events *v2EventStre
 			v2InterruptAndSettle(client, events, state, opencodeSessionID)
 			return v2Outcome{}, nil
 		}
-		if time.Now().After(deadline) {
+		if !deadline.IsZero() && time.Now().After(deadline) {
 			v2InterruptAndSettle(client, events, state, opencodeSessionID)
 			return v2Outcome{}, fmt.Errorf("OpenCode 2.x turn did not finish within %d minutes", int(timeout.Minutes()))
 		}

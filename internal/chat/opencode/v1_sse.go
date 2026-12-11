@@ -2,7 +2,9 @@ package opencode
 
 import (
 	"context"
+	"fmt"
 	"log"
+	"net/http"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -451,20 +453,27 @@ func v1MarkSteered(opencodeSessionID string) {
 	}
 }
 
-// v1WaitForSessionIdle blocks (cancel-aware, bounded) until the session
-// reaches a stable session.idle: every steered prompt finished and none
-// restarted streaming.
-func v1WaitForSessionIdle(sub *v1Subscriber, opencodeSessionID string) {
-	const maxWait = 1800 * time.Second
+// Steered-run idle wait; variables so tests can shorten them.
+var (
+	// v1IdlePollInterval: how often the wait asks the server for the
+	// session status, in case the session.idle event is lost.
+	v1IdlePollInterval = 5 * time.Second
+	// v1IdlePollFailLimit: give up when the server stays unreachable this
+	// long (it stopped).
+	v1IdlePollFailLimit = 30 * time.Second
+)
+
+// v1WaitForSessionIdle blocks until the session reaches a stable
+// session.idle: every steered prompt finished and none restarted streaming.
+// It has no time limit (#1017): it ends on a cancel, on idle (from the event
+// or the server's session status), or when the server stays unreachable.
+func v1WaitForSessionIdle(sub *v1Subscriber, baseURL, workingDir, opencodeSessionID string) {
 	const grace = 500 * time.Millisecond
-	deadline := time.Now().Add(maxWait)
 	log.Printf("OpenCode: steered run waiting for session.idle opencode_session=%s", opencodeSessionID)
+	lastPoll := time.Now()
+	var failingSince time.Time
 	for {
 		if sub.cancelled() {
-			return
-		}
-		if !time.Now().Before(deadline) {
-			log.Printf("OpenCode: steered run idle-wait timed out opencode_session=%s", opencodeSessionID)
 			return
 		}
 		if sub.sessionIdle.Load() {
@@ -477,8 +486,51 @@ func v1WaitForSessionIdle(sub *v1Subscriber, opencodeSessionID string) {
 			}
 			continue
 		}
+		if time.Since(lastPoll) >= v1IdlePollInterval {
+			lastPoll = time.Now()
+			idle, err := v1SessionIsIdle(baseURL, workingDir, opencodeSessionID)
+			switch {
+			case err != nil:
+				if failingSince.IsZero() {
+					failingSince = time.Now()
+				}
+				if time.Since(failingSince) > v1IdlePollFailLimit {
+					log.Printf("OpenCode: steered run idle-wait gave up, server unreachable opencode_session=%s: %v", opencodeSessionID, err)
+					return
+				}
+			case idle:
+				// Let trailing streamed parts arrive first.
+				time.Sleep(grace)
+				log.Printf("OpenCode: steered run idle per session status opencode_session=%s", opencodeSessionID)
+				return
+			default:
+				failingSince = time.Time{}
+			}
+		}
 		time.Sleep(100 * time.Millisecond)
 	}
+}
+
+// v1SessionIsIdle asks GET /session/status, a map of the busy sessions: a
+// session missing from it is idle (https://opencode.ai/docs/server).
+func v1SessionIsIdle(baseURL, workingDir, opencodeSessionID string) (bool, error) {
+	resp, err := v1Send(context.Background(), 5*time.Second, http.MethodGet,
+		v1Query(v1URL(baseURL, "session", "status"), workingDir, true), nil)
+	if err != nil {
+		return false, err
+	}
+	if !resp.ok() {
+		return false, fmt.Errorf("session status: %s", resp.statusText())
+	}
+	statuses, err := resp.decode()
+	if err != nil {
+		return false, err
+	}
+	status, ok := jsonGet(statuses, opencodeSessionID)
+	if !ok || status == nil {
+		return true, nil
+	}
+	return jsonStrOr(status, "type", "") == "idle", nil
 }
 
 // v1UnseenSuffix is the part of fullText after emittedLen bytes, "" when

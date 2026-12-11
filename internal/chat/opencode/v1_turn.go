@@ -26,7 +26,9 @@ import (
 
 const (
 	v1API = opencodeserver.APIV1
-	// v1TurnTimeout bounds every request of a turn; agentic turns run long.
+	// v1TurnTimeout bounds the short requests of a turn. The blocking
+	// /message request has no limit: agentic turns can run for hours, the
+	// user cancels them, and a stopped server closes the connection (#1017).
 	v1TurnTimeout = 1800 * time.Second
 	// v1TrailingEventsWait lets the listener drain trailing events before
 	// the turn decides whether the POST response must replay the stream.
@@ -111,7 +113,7 @@ func runTurnV1(ctx context.Context, rt *core.Runtime, server opencodeserver.Serv
 	postStart := time.Now()
 	msgURL := v1URL(baseURL, "session", opencodeSessionID, "message")
 	log.Printf("OpenCode: message POST start jean_session=%s opencode_session=%s url=%s", req.SessionID, opencodeSessionID, msgURL)
-	result, stopped, err := v1PostMessageCancellable(ctx, sub.forceAbort, msgURL, workingDir, payload, req.SessionID, opencodeSessionID, v1TurnTimeout)
+	result, stopped, err := v1PostMessageCancellable(ctx, sub.forceAbort, msgURL, workingDir, payload, req.SessionID, opencodeSessionID, 0)
 	if err != nil {
 		return response{}, err
 	}
@@ -162,7 +164,7 @@ func runTurnV1(ctx context.Context, rt *core.Runtime, server opencodeserver.Serv
 	// A steered prompt keeps running after the original turn's POST
 	// returns; wait for session.idle so its output is in the SSE blocks.
 	if sub.steered.Load() {
-		v1WaitForSessionIdle(sub, opencodeSessionID)
+		v1WaitForSessionIdle(sub, baseURL, workingDir, opencodeSessionID)
 	}
 
 	// SSE sees intermediate thinking and tool blocks the POST response
@@ -614,7 +616,7 @@ func (r v1MessageResult) statusText() string { return v1StatusText(r.status) }
 // stopping early on a cancel or a force abort (then it aborts the session
 // server-side and reports stopped). The POST is never retried: it appends a
 // user message, and a timed-out request may already have been accepted
-// (#587).
+// (#587). timeout 0 is no limit.
 func v1PostMessageCancellable(ctx context.Context, forceAbort <-chan struct{}, msgURL, workingDir string, payload any, jeanSessionID, opencodeSessionID string, timeout time.Duration) (result v1MessageResult, stopped bool, err error) {
 	data, err := json.Marshal(payload)
 	if err != nil {
@@ -642,7 +644,12 @@ func v1PostMessageCancellable(ctx context.Context, forceAbort <-chan struct{}, m
 		return v1MessageResult{}, true, nil
 	}
 
-	reqCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	reqCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	if timeout > 0 {
+		var cancelTimeout context.CancelFunc
+		reqCtx, cancelTimeout = context.WithTimeout(reqCtx, timeout)
+		defer cancelTimeout()
+	}
 	done := make(chan outcome, 1)
 	go func() {
 		req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, v1Query(msgURL, workingDir, true), strings.NewReader(string(data)))
