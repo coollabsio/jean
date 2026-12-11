@@ -1,45 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { FileDiffMetadata } from '@pierre/diffs'
 import {
   applyViewedToggle,
   computeViewedPaths,
-  hashFileDiff,
   type DiffViewedFiles,
 } from './diff-viewed'
-
-function fileDiff(overrides: Partial<FileDiffMetadata> = {}): FileDiffMetadata {
-  return {
-    name: 'src/a.ts',
-    type: 'change',
-    hunks: [],
-    splitLineCount: 0,
-    unifiedLineCount: 0,
-    isPartial: true,
-    deletionLines: ['old line\n'],
-    additionLines: ['new line\n'],
-    ...overrides,
-  } as FileDiffMetadata
-}
-
-describe('hashFileDiff', () => {
-  it('is stable for equal content and changes when the patch changes', () => {
-    expect(hashFileDiff(fileDiff())).toBe(hashFileDiff(fileDiff()))
-    expect(hashFileDiff(fileDiff())).not.toBe(
-      hashFileDiff(fileDiff({ additionLines: ['new line!\n'] }))
-    )
-    expect(hashFileDiff(fileDiff())).not.toBe(
-      hashFileDiff(fileDiff({ type: 'new' }))
-    )
-  })
-
-  it('separates deletions from additions', () => {
-    expect(
-      hashFileDiff(fileDiff({ deletionLines: ['x'], additionLines: [] }))
-    ).not.toBe(
-      hashFileDiff(fileDiff({ deletionLines: [], additionLines: ['x'] }))
-    )
-  })
-})
 
 describe('computeViewedPaths', () => {
   const files = [

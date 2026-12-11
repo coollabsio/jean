@@ -113,7 +113,7 @@ describe('GitDiffModal ownership', () => {
     vi.mocked(getGitDiff).mockClear()
   })
 
-  it('loads the diff for the worktree that opened the dialog', async () => {
+  it('loads the file list, then only the selected file, for the worktree that opened the dialog', async () => {
     renderGitDiffModal()
 
     await screen.findByTestId('file-diff')
@@ -123,7 +123,16 @@ describe('GitDiffModal ownership', () => {
       'uncommitted',
       'main',
       undefined,
-      'wt-1'
+      'wt-1',
+      { filesOnly: true }
+    )
+    expect(getGitDiff).toHaveBeenCalledWith(
+      '/tmp/worktree',
+      'uncommitted',
+      'main',
+      undefined,
+      'wt-1',
+      { paths: [mockDiff.files[0]?.path] }
     )
   })
 })

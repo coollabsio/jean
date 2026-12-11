@@ -5,11 +5,14 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"hash"
+	"hash/fnv"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/coollabsio/jean/internal/platform"
 )
@@ -26,9 +29,12 @@ const (
 
 // diffBuilder parses a unified diff one line chunk at a time and keeps
 // bounded patch text. Counts stay exact for files whose hunks are dropped.
+// With filesOnly it keeps no patch text and sets DiffFile.Hash instead.
 type diffBuilder struct {
-	files []DiffFile
-	raw   bytes.Buffer
+	files     []DiffFile
+	raw       bytes.Buffer
+	filesOnly bool
+	hash      hash.Hash64 // cur's patch text, filesOnly only
 
 	cur     *DiffFile
 	header  []byte // cur's lines before its first hunk
@@ -46,6 +52,8 @@ func (b *diffBuilder) write(chunk []byte, start bool) {
 	}
 	switch {
 	case b.discard:
+	case b.filesOnly:
+		_, _ = b.hash.Write(chunk)
 	case b.toBody:
 		b.appendBody(chunk)
 	default:
@@ -61,6 +69,9 @@ func (b *diffBuilder) classify(chunk []byte) {
 		full := strings.TrimRight(string(chunk), "\r\n")
 		b.cur = &DiffFile{Path: gsParseDiffGitNewPath(full), Status: "modified"}
 		b.toBody, b.discard = false, false
+		if b.filesOnly {
+			b.hash = fnv.New64a()
+		}
 		return
 	}
 	b.discard = b.cur == nil
@@ -114,7 +125,11 @@ func (b *diffBuilder) flush() {
 	if b.cur == nil {
 		return
 	}
-	if b.raw.Len()+len(b.header) <= diffMaxTotalPatchBytes {
+	if b.filesOnly {
+		if b.cur.Hash == "" && b.hash != nil {
+			b.cur.Hash = fmt.Sprintf("%016x", b.hash.Sum64())
+		}
+	} else if b.raw.Len()+len(b.header) <= diffMaxTotalPatchBytes {
 		b.raw.Write(b.header)
 		if len(b.header) > 0 && b.header[len(b.header)-1] != '\n' {
 			b.raw.WriteByte('\n')
@@ -127,7 +142,7 @@ func (b *diffBuilder) flush() {
 		b.cur.TooLarge = true
 	}
 	b.files = append(b.files, *b.cur)
-	b.cur, b.header, b.body, b.inHunk = nil, b.header[:0], nil, false
+	b.cur, b.header, b.body, b.inHunk, b.hash = nil, b.header[:0], nil, false, nil
 }
 
 // addFile adds a file given as its header and hunk text.
@@ -146,40 +161,63 @@ func (b *diffBuilder) addFile(f DiffFile, header, body string) {
 func (b *diffBuilder) addUntracked(repoPath, file, status string) {
 	header := fmt.Sprintf("diff --git a/%s b/%s\nnew file mode 100644\n--- /dev/null\n+++ b/%s\n", file, file, file)
 	full := filepath.Join(repoPath, file)
+	f := DiffFile{Path: file, Status: status}
 	if info, err := os.Stat(full); err == nil && info.Size() > diffMaxFilePatchBytes {
-		lines, binary := diffCountLines(full)
-		b.addFile(DiffFile{Path: file, Status: status, Additions: lines, IsBinary: binary, TooLarge: !binary}, header, "")
+		lines, binary, hash := diffCountLines(full)
+		f.Additions, f.IsBinary, f.TooLarge = lines, binary, !binary
+		if b.filesOnly {
+			f.Hash = hash
+		}
+		b.addFile(f, header, "")
 		return
 	}
-	content, ok := gsReadText(full)
-	if !ok {
-		b.addFile(DiffFile{Path: file, Status: status, IsBinary: true}, "", "")
+	data, err := os.ReadFile(full)
+	if b.filesOnly {
+		f.Hash = diffHash(data)
+	}
+	if err != nil || !utf8.Valid(data) {
+		f.IsBinary = true
+		b.addFile(f, "", "")
 		return
 	}
-	lines := gsLines(content)
+	lines := gsLines(string(data))
+	f.Additions = uint32(len(lines))
+	if b.filesOnly {
+		b.addFile(f, header, "")
+		return
+	}
 	var body strings.Builder
 	fmt.Fprintf(&body, "@@ -0,0 +1,%d @@\n", len(lines))
 	for _, l := range lines {
 		body.WriteString("+" + l + "\n")
 	}
-	b.addFile(DiffFile{Path: file, Status: status, Additions: uint32(len(lines))}, header, body.String())
+	b.addFile(f, header, body.String())
 }
 
-// diffCountLines counts a file's lines as gsLines does, and reports a NUL
-// byte in its first chunk as binary.
-func diffCountLines(path string) (lines uint32, binary bool) {
+// diffHash is DiffFile.Hash of a file's content.
+func diffHash(data []byte) string {
+	h := fnv.New64a()
+	_, _ = h.Write(data)
+	return fmt.Sprintf("%016x", h.Sum64())
+}
+
+// diffCountLines counts a file's lines as gsLines does, reports a NUL byte
+// in its first chunk as binary, and hashes the content as diffHash does.
+func diffCountLines(path string) (lines uint32, binary bool, hash string) {
 	f, err := os.Open(path)
 	if err != nil {
-		return 0, true
+		return 0, true, ""
 	}
 	defer f.Close()
+	h := fnv.New64a()
 	buf := make([]byte, diffReadChunkBytes)
 	var last byte = '\n'
 	for first := true; ; first = false {
 		n, err := f.Read(buf)
 		if first && bytes.IndexByte(buf[:n], 0) >= 0 {
-			return 0, true
+			binary = true
 		}
+		_, _ = h.Write(buf[:n])
 		lines += uint32(bytes.Count(buf[:n], []byte{'\n'}))
 		if n > 0 {
 			last = buf[n-1]
@@ -188,10 +226,14 @@ func diffCountLines(path string) (lines uint32, binary bool) {
 			break
 		}
 	}
+	hash = fmt.Sprintf("%016x", h.Sum64())
+	if binary {
+		return 0, true, hash
+	}
 	if last != '\n' {
 		lines++
 	}
-	return lines, false
+	return lines, false, hash
 }
 
 func (b *diffBuilder) finish() ([]DiffFile, string) {
@@ -231,10 +273,10 @@ func ParseUnifiedDiff(raw string) ([]DiffFile, string) {
 	return b.finish()
 }
 
-// streamGitDiff runs a git diff command and parses its stdout as it arrives,
-// so a huge diff never sits in memory whole. env, when set, replaces the
-// command's environment. code is git's exit code.
-func streamGitDiff(dir string, env []string, args ...string) (b *diffBuilder, stderr string, code int, err error) {
+// streamGitDiff runs a git diff command and parses its stdout into b as it
+// arrives, so a huge diff never sits in memory whole. env, when set, replaces
+// the command's environment. code is git's exit code.
+func streamGitDiff(b *diffBuilder, dir string, env []string, args ...string) (stderr string, code int, err error) {
 	cmd := platform.SilentCommand("git", args...)
 	cmd.Dir = dir
 	if env != nil {
@@ -244,12 +286,11 @@ func streamGitDiff(dir string, env []string, args ...string) (b *diffBuilder, st
 	cmd.Stderr = &errOut
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, "", -1, err
+		return "", -1, err
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, "", -1, err
+		return "", -1, err
 	}
-	b = &diffBuilder{}
 	readErr := b.feed(stdout)
 	if readErr != nil {
 		_, _ = io.Copy(io.Discard, stdout)
@@ -261,10 +302,10 @@ func streamGitDiff(dir string, env []string, args ...string) (b *diffBuilder, st
 	case errors.As(waitErr, &exitErr):
 		code = exitErr.ExitCode()
 	default:
-		return nil, "", -1, waitErr
+		return "", -1, waitErr
 	}
 	if readErr != nil {
-		return nil, "", -1, readErr
+		return "", -1, readErr
 	}
-	return b, platform.Lossy(errOut.Bytes()), code, nil
+	return platform.Lossy(errOut.Bytes()), code, nil
 }

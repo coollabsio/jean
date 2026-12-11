@@ -353,7 +353,8 @@ func ckptDiffCommits(repoPath, from, to string) (*GitDiff, error) {
 	if to != "" {
 		args = append(args, to)
 	}
-	b, stderr, code, err := streamGitDiff(repoPath, nil, args...)
+	b := &diffBuilder{}
+	stderr, code, err := streamGitDiff(b, repoPath, nil, args...)
 	if err != nil {
 		return nil, fmt.Errorf("Failed to run git diff: %v", err)
 	}
