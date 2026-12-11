@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Download, FolderOpen } from '@/components/icons/reicon'
 import {
@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { DirectoryBrowser } from '@/components/projects/DirectoryBrowser'
@@ -23,6 +24,7 @@ import { invokeForServer } from '@/lib/transport'
 import { projectsQueryKeys } from '@/services/projects'
 import {
   projectOriginUrlsQueryKey,
+  type EnvFileSource,
   type ProjectServerTarget,
 } from '@/services/project-server-targets'
 import type { Project } from '@/types/projects'
@@ -41,6 +43,29 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Unknown error occurred'
 }
 
+interface EnvFile {
+  name: string
+  contents: string
+}
+
+/** Copies env files to the new project. Returns the names it wrote: files that already exist on the target are kept. */
+async function copyEnvFiles(
+  source: EnvFileSource,
+  targetServerId: string,
+  targetProjectId: string,
+  names: string[]
+): Promise<string[]> {
+  const files = await invokeForServer<EnvFile[]>(
+    source.serverId,
+    'read_project_env_files',
+    { projectId: source.projectId, names }
+  )
+  return invokeForServer<string[]>(targetServerId, 'write_project_env_files', {
+    projectId: targetProjectId,
+    files,
+  })
+}
+
 export function CloneToServerDialog({
   target,
   onOpenChange,
@@ -49,11 +74,33 @@ export function CloneToServerDialog({
   const queryClient = useQueryClient()
   const [destination, setDestination] = useState('')
   const [browserOpen, setBrowserOpen] = useState(false)
+  const [copyEnv, setCopyEnv] = useState(false)
+  const envSource = target?.envSource ?? null
+  // Names only: contents are read after the user confirms the copy.
+  const { data: envFileNames = [] } = useQuery({
+    queryKey: [
+      'project-env-files',
+      envSource?.serverId,
+      envSource?.projectId,
+    ] as const,
+    queryFn: () =>
+      envSource
+        ? invokeForServer<string[]>(
+            envSource.serverId,
+            'list_project_env_files',
+            { projectId: envSource.projectId }
+          )
+        : Promise.resolve([]),
+    enabled: envSource !== null,
+    staleTime: 0,
+    retry: false,
+  })
   const lastDestination = target
     ? getLastProjectDestination(target.serverId)
     : undefined
 
   useEffect(() => {
+    setCopyEnv(false)
     if (!target) {
       setBrowserOpen(false)
       return
@@ -68,6 +115,7 @@ export function CloneToServerDialog({
     const path = destination.trim()
     if (!target || !path) return
     const { serverId, serverName, cloneUrl, repoName } = target
+    const envNames = copyEnv && envSource ? envFileNames : []
 
     // Close at once; the toast reports progress (background operation).
     onOpenChange(false)
@@ -94,7 +142,37 @@ export function CloneToServerDialog({
           queryKey: projectOriginUrlsQueryKey(serverId),
         }),
       ])
-      toast.success(`Cloned ${repoName} to ${serverName}`, { id: toastId })
+      if (envSource && envNames.length > 0) {
+        toast.loading(
+          `Copying env files from ${envSource.serverName} to ${serverName}...`,
+          { id: toastId }
+        )
+        try {
+          const written = await copyEnvFiles(
+            envSource,
+            serverId,
+            project.id,
+            envNames
+          )
+          const kept = envNames.filter(name => !written.includes(name))
+          toast.success(`Cloned ${repoName} to ${serverName}`, {
+            id: toastId,
+            description: [
+              written.length > 0 && `Copied ${written.join(', ')}.`,
+              kept.length > 0 && `Kept existing ${kept.join(', ')}.`,
+            ]
+              .filter(Boolean)
+              .join(' '),
+          })
+        } catch (error) {
+          toast.warning(
+            `Cloned ${repoName} to ${serverName}, but could not copy env files`,
+            { id: toastId, description: errorMessage(error) }
+          )
+        }
+      } else {
+        toast.success(`Cloned ${repoName} to ${serverName}`, { id: toastId })
+      }
       onCloned(serverId, project.id)
     } catch (error) {
       toast.error(`Failed to clone ${repoName} to ${serverName}`, {
@@ -102,7 +180,16 @@ export function CloneToServerDialog({
         description: errorMessage(error),
       })
     }
-  }, [destination, onCloned, onOpenChange, queryClient, target])
+  }, [
+    copyEnv,
+    destination,
+    envFileNames,
+    envSource,
+    onCloned,
+    onOpenChange,
+    queryClient,
+    target,
+  ])
 
   return (
     <Dialog open={target !== null} onOpenChange={onOpenChange}>
@@ -160,6 +247,33 @@ export function CloneToServerDialog({
               </Button>
             </div>
           </div>
+
+          {envSource && envFileNames.length > 0 && (
+            <div className="flex items-start gap-2 rounded-md border border-border/70 p-3">
+              <Checkbox
+                id="clone-to-server-copy-env"
+                checked={copyEnv}
+                onCheckedChange={value => setCopyEnv(value === true)}
+                className="mt-0.5"
+              />
+              <div className="min-w-0 space-y-1">
+                <Label
+                  htmlFor="clone-to-server-copy-env"
+                  className="text-xs leading-snug"
+                >
+                  Copy env files from {envSource.serverName}
+                </Label>
+                <p className="truncate font-mono text-2xs text-muted-foreground">
+                  {envFileNames.join(', ')}
+                </p>
+                <p className="text-2xs text-muted-foreground">
+                  These files can contain secrets. Jean copies them from{' '}
+                  {envSource.serverName} to {target?.serverName} after the
+                  clone, and keeps files that already exist there.
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
         <DialogFooter>
