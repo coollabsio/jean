@@ -353,7 +353,7 @@ type CanvasWorktreeDragState = WorktreeReorderDragState
 
 function SortableCanvasWorktreeSection({
   section,
-  rowState,
+  group,
   disabled,
   isDragging,
   closestEdge,
@@ -361,7 +361,8 @@ function SortableCanvasWorktreeSection({
   children,
 }: {
   section: WorktreeSection
-  rowState: CanvasRowState
+  /** Rows can only be dropped on rows of the same group. */
+  group: string
   disabled: boolean
   isDragging: boolean
   closestEdge: Edge | null
@@ -385,7 +386,7 @@ function SortableCanvasWorktreeSection({
             source.data.projectId === projectId &&
             source.data.scope === DRAG_SCOPE_CANVAS_WORKTREE_LIST &&
             source.data.worktreeId !== section.worktree.id &&
-            source.data.rowState === rowState
+            source.data.group === group
           )
         },
         getData: ({ input, element }) => {
@@ -418,14 +419,14 @@ function SortableCanvasWorktreeSection({
             projectId,
             worktreeId: section.worktree.id,
             scope: DRAG_SCOPE_CANVAS_WORKTREE_LIST,
-            rowState,
+            group,
           }),
         })
       )
     }
 
     return combine(...cleanupFns)
-  }, [disabled, projectId, rowState, section.worktree.id])
+  }, [disabled, projectId, group, section.worktree.id])
 
   return (
     <div
@@ -1083,9 +1084,10 @@ export function ProjectCanvasView({
     projectRank,
   ])
 
-  // Rows are grouped by state (Needs input, Running, Idle) like a mail inbox,
-  // or by Jean server when the canvas lists several servers and the user
-  // chose that. The sort mode still decides the order inside each group.
+  // Rows are grouped by state (Needs input, Running, Idle) like a mail inbox.
+  // When the canvas lists several servers and the user chose it, rows are
+  // first grouped by Jean server, with the state groups inside each server.
+  // The sort mode still decides the order inside each group.
   const groupByServer = showServerBadges && worktreeGroupMode === 'server'
   const sectionServerId = useCallback(
     (section: WorktreeSection) =>
@@ -1111,7 +1113,7 @@ export function ProjectCanvasView({
     () =>
       groupByServer
         ? sortByServerGroup(
-            orderedWorktreeSections,
+            sortByCanvasRowState(orderedWorktreeSections, getSectionRowState),
             sectionServerId,
             serverGroupIds
           )
@@ -1184,15 +1186,34 @@ export function ProjectCanvasView({
     [worktreeSections]
   )
 
+  // State groups are per server when rows are grouped by server.
+  const rowStateGroupKey = useCallback(
+    (section: WorktreeSection, rowState: CanvasRowState) =>
+      groupByServer ? `${sectionServerId(section)}\u0000${rowState}` : rowState,
+    [groupByServer, sectionServerId]
+  )
+
+  const canvasRowGroupById = useMemo(
+    () =>
+      new Map(
+        worktreeSections.map(section => [
+          section.worktree.id,
+          rowStateGroupKey(
+            section,
+            canvasRowStateById.get(section.worktree.id) ?? 'idle'
+          ),
+        ])
+      ),
+    [worktreeSections, canvasRowStateById, rowStateGroupKey]
+  )
+
   const canvasRowStateCounts = useMemo(() => {
-    const counts: Record<CanvasRowState, number> = {
-      waiting: 0,
-      running: 0,
-      idle: 0,
+    const counts = new Map<string, number>()
+    for (const key of canvasRowGroupById.values()) {
+      counts.set(key, (counts.get(key) ?? 0) + 1)
     }
-    for (const rowState of canvasRowStateById.values()) counts[rowState]++
     return counts
-  }, [canvasRowStateById])
+  }, [canvasRowGroupById])
 
   const canvasDraggableIdSet = useMemo(
     () => new Set(canvasDraggableIds),
@@ -1230,7 +1251,7 @@ export function ProjectCanvasView({
       const newIndex = canvasDraggableIds.indexOf(overId)
 
       if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return
-      if (canvasRowStateById.get(activeId) !== canvasRowStateById.get(overId)) {
+      if (canvasRowGroupById.get(activeId) !== canvasRowGroupById.get(overId)) {
         return
       }
 
@@ -1264,7 +1285,7 @@ export function ProjectCanvasView({
       canvasDraggableIdSet,
       canvasDraggableIds,
       canvasReorderEnabled,
-      canvasRowStateById,
+      canvasRowGroupById,
       orderedWorktreeSections,
       projectId,
       reorderWorktrees,
@@ -3530,7 +3551,8 @@ export function ProjectCanvasView({
               onDragEnd={handleNativeCanvasDragEnd}
             >
               {(() => {
-                let previousGroup: string | null = null
+                let previousServerId: string | null = null
+                let previousStateGroup: string | null = null
                 return worktreeSections.map(section => {
                   const currentIndex = cardIndex++
                   const rowState =
@@ -3538,10 +3560,9 @@ export function ProjectCanvasView({
                   const serverId = groupByServer
                     ? sectionServerId(section)
                     : null
-                  const group = serverId ?? rowState
-                  let groupHeader: React.ReactNode = null
-                  if (group !== previousGroup) {
-                    groupHeader = serverId ? (
+                  const stateGroup = rowStateGroupKey(section, rowState)
+                  const serverHeader =
+                    serverId && serverId !== previousServerId ? (
                       <CanvasServerGroupHeader
                         key={`server-group-${serverId}`}
                         projectId={projectId}
@@ -3556,15 +3577,20 @@ export function ProjectCanvasView({
                         }
                         onMove={moveCanvasServerGroup}
                       />
-                    ) : (
-                      <ListGroupHeader
-                        key={`group-${rowState}`}
-                        label={CANVAS_ROW_STATE_LABELS[rowState]}
-                        count={canvasRowStateCounts[rowState]}
-                      />
-                    )
-                  }
-                  previousGroup = group
+                    ) : null
+                  const groupHeader =
+                    stateGroup !== previousStateGroup ? (
+                      <>
+                        {serverHeader}
+                        <ListGroupHeader
+                          key={`group-${stateGroup}`}
+                          label={CANVAS_ROW_STATE_LABELS[rowState]}
+                          count={canvasRowStateCounts.get(stateGroup) ?? 0}
+                        />
+                      </>
+                    ) : null
+                  previousServerId = serverId
+                  previousStateGroup = stateGroup
                   const isReorderDisabled =
                     !canvasReorderEnabled ||
                     reorderWorktrees.isPending ||
@@ -3576,7 +3602,7 @@ export function ProjectCanvasView({
                         {groupHeader}
                         <SortableCanvasWorktreeSection
                           section={section}
-                          rowState={rowState}
+                          group={stateGroup}
                           disabled={true}
                           isDragging={
                             canvasDragState.draggingId === section.worktree.id
@@ -3608,7 +3634,7 @@ export function ProjectCanvasView({
                       {groupHeader}
                       <SortableCanvasWorktreeSection
                         section={section}
-                        rowState={rowState}
+                        group={stateGroup}
                         disabled={isReorderDisabled}
                         isDragging={
                           canvasDragState.draggingId === section.worktree.id
