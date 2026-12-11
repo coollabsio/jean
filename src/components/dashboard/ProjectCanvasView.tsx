@@ -115,6 +115,7 @@ import {
 } from '@/services/projects'
 import { chatQueryKeys, cancelChatMessage, useSession } from '@/services/chat'
 import { JeanLoadingScreen } from '@/components/shared/JeanLoadingScreen'
+import { isAppStarting } from '@/lib/app-loader'
 import { CanvasLoadingView } from './CanvasLoadingView'
 import {
   useDependabotAlerts,
@@ -1528,6 +1529,11 @@ export function ProjectCanvasView({
     () => !!useChatStore.getState().lastOpenedPerProject[projectId]
   )
   const [sessionRestoreSettled, setSessionRestoreSettled] = useState(false)
+  // At startup the logo screen stays until the reopened session is ready. On
+  // a project switch the session view opens at once and fills in.
+  const [startupRestore] = useState(
+    () => awaitingSessionRestore && isAppStarting()
+  )
   const restoredSessionId = useChatStore(state =>
     selectedWorktreeModal
       ? (state.activeSessionIds[selectedWorktreeModal.worktreeId] ?? null)
@@ -2850,7 +2856,7 @@ export function ProjectCanvasView({
   // Keep the startup loading screen over the reopened session until its
   // messages load, so the app shows one loader instead of three in a row.
   const restoredSessionTarget =
-    awaitingSessionRestore && !sessionRestoreSettled && selectedWorktreeModal
+    startupRestore && !sessionRestoreSettled && selectedWorktreeModal
       ? selectedWorktreeModal
       : null
   const { isLoading: restoredSessionLoading } = useSession(
@@ -2865,7 +2871,16 @@ export function ProjectCanvasView({
   }
 
   if (restoringSession) {
-    return <JeanLoadingScreen />
+    if (startupRestore) return <JeanLoadingScreen />
+    // Keep the canvas empty until the session opens, so the worktree list
+    // does not flash first.
+    return (
+      <CanvasLoadingView
+        projectName={project?.name ?? ''}
+        titleBarNameSlot={titleBarNameSlot}
+        skeleton={false}
+      />
+    )
   }
   if (isLoading && worktreeSections.length === 0) {
     return (
@@ -3733,9 +3748,7 @@ export function ProjectCanvasView({
 
       {/* Session Chat Modal */}
       {sessionModalMounted && (
-        <Suspense
-          fallback={awaitingSessionRestore ? <JeanLoadingScreen /> : null}
-        >
+        <Suspense fallback={startupRestore ? <JeanLoadingScreen /> : null}>
           <SessionChatModal
             worktreeId={selectedWorktreeModal?.worktreeId ?? ''}
             worktreePath={selectedWorktreeModal?.worktreePath ?? ''}

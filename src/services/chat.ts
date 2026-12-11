@@ -911,14 +911,15 @@ export function prefetchSession(
   queryClient: QueryClient,
   sessionId: string,
   worktreeId: string,
-  worktreePath: string
+  worktreePath: string,
+  gcTime = SESSION_GC_TIME
 ): Promise<void> {
   return queryClient.prefetchQuery({
     queryKey: chatQueryKeys.session(sessionId),
     queryFn: () =>
       fetchSession(queryClient, sessionId, worktreeId, worktreePath),
     staleTime: SESSION_STALE_TIME,
-    gcTime: SESSION_GC_TIME,
+    gcTime,
   })
 }
 
