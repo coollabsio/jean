@@ -457,10 +457,12 @@ func staticCacheControl(relative string) string {
 // nativeClientOrigins are always allowed by CORS: the desktop window, which
 // keeps the Tauri origin of Jean 1.0 (internal/desktop/window/origin.go);
 // the MyGo origins of earlier Go builds (WebView2 serves them as
-// http://mygo.localhost); and the Vite dev server.
+// http://mygo.localhost); the Android phone app (its web view serves the
+// app at https://mygo.localhost); and the Vite dev server.
 var nativeClientOrigins = []string{
 	"mygo://localhost",
 	"http://mygo.localhost",
+	"https://mygo.localhost",
 	"tauri://localhost",
 	"http://tauri.localhost",
 	"https://tauri.localhost",

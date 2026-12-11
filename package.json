@@ -37,6 +37,8 @@
     "mygo:dev": "go tool mygo dev",
     "mobile:ios:dev": "bun run build && go tool mygo dev -platform ios mobile",
     "mobile:ios:build": "go tool mygo build -platform ios mobile",
+    "mobile:android:dev": "bun run build && go tool mygo dev -platform android mobile",
+    "mobile:android:build": "go tool mygo build -platform android mobile",
     "mygo:build": "MYGO_LDFLAGS='-X github.com/coollabsio/jean/internal/jeanmcp.BuildMode=prod' go tool mygo build",
     "install:local": "bun scripts/install-local-macos.mjs",
     "install:local:server": "bun scripts/install-local-server.mjs",

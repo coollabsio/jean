@@ -30,5 +30,11 @@
     },
     "buildNumber": "1"
   },
+  "android": {
+    "permissions": [
+      "CAMERA"
+    ],
+    "splash": "#0a0a0a"
+  },
   "buildCommand": "bun run --cwd .. build"
 }

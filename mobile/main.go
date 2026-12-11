@@ -20,6 +20,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/core"
 	_ "github.com/coollabsio/jean/internal/preferences"
+	"github.com/coollabsio/jean/mobile/androidweb"
 )
 
 // Jean is the service the page calls, as in the desktop app (cmd/jean).
@@ -88,6 +89,12 @@ func main() {
 		pair.mu.Lock()
 		pair.win = win
 		pair.mu.Unlock()
+		// Android only: other systems lack the module (ErrUnsupported).
+		if policy, err := androidweb.NewWebPolicy(); err == nil {
+			if err := policy.AllowHTTP(win); err != nil {
+				log.Printf("jean-mobile: http:// servers stay blocked: %v", err)
+			}
+		}
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

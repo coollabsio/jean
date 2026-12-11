@@ -1,6 +1,6 @@
 # Phone app
 
-`mobile/` is a separate MyGo project: Jean's app for iPhone and iPad (prototype). It shows the same page as the desktop app, with all machines on it (projects, sessions and the Inbox from every machine). Phones cannot run `git` or the agent CLIs, so the app has no local machine. Every machine is a remote Jean server (`jean --headless` or `jean-server`).
+`mobile/` is a separate MyGo project: Jean's app for iPhone, iPad and Android (prototype). It shows the same page as the desktop app, with all machines on it (projects, sessions and the Inbox from every machine). Phones cannot run `git` or the agent CLIs, so the app has no local machine. Every machine is a remote Jean server (`jean --headless` or `jean-server`).
 
 ## How it works
 
@@ -33,9 +33,11 @@ The link only fills the form. The user taps "Save & Connect". A code from someon
 ## Commands
 
 ```sh
-bun run mobile:ios:dev    # needs a Mac with Xcode and a booted iOS 26+ simulator (older runtimes lack libswiftWebKit)
-bun run mobile:ios:build  # a signed .ipa; set ios.team in mobile/mygo.json
-go test ./mobile/         # pairing link handoff
+bun run mobile:ios:dev        # needs a Mac with Xcode and a booted iOS 26+ simulator (older runtimes lack libswiftWebKit)
+bun run mobile:ios:build      # a signed .ipa; set ios.team in mobile/mygo.json
+bun run mobile:android:dev    # the emulator or device that adb reaches
+bun run mobile:android:build  # mobile/build/android/*.apk and *.aab
+go test ./mobile/             # pairing link handoff
 ```
 
 Both build the frontend first (`dev` runs `bun run build`: `mobile/mygo.json` has no `devUrl`, so `mygo dev` embeds `dist/` as it is; restart it after frontend changes. `build` runs `buildCommand`). The bundled frontend has the app's version (`package.json`, not `mobile/mygo.json`). Each time the app connects to a server with a different version, it shows a "Jean version mismatch: <server>" toast, one for each server (`negotiate` in `src/lib/server-connections.ts`). The desktop app shows it only when you add a server.
@@ -58,6 +60,27 @@ To upload from a Mac instead: install an "Apple Distribution" certificate and an
 
 `mobile/mygo.json` sets `NSAllowsArbitraryLoadsInWebContent` and `NSAllowsLocalNetworking`, so the page can reach `http://` servers (LAN, Tailscale). App Store review asks why: prefer `https://` servers for a release.
 
+## Android
+
+Android builds on any system. It needs the Android SDK (platform 36), the NDK, `adb` and JDK 17 or later; `go tool mygo doctor` checks them. MyGo finds the SDK in `ANDROID_HOME` or its usual place, the newest NDK in it, and the JDK in `JAVA_HOME`. Without Android Studio:
+
+```sh
+# cmdline-tools from https://developer.android.com/studio#command-line-tools-only, in $ANDROID_HOME/cmdline-tools/latest
+sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.1.0" "ndk;28.2.13676358" \
+  "emulator" "system-images;android-36;google_apis;x86_64"
+avdmanager create avd -n jean_pixel -k "system-images;android-36;google_apis;x86_64" -d pixel_7
+emulator -avd jean_pixel -no-window -gpu swiftshader_indirect &   # needs /dev/kvm
+```
+
+On the emulator, `10.0.2.2` is the host's `127.0.0.1`: pair with `http://10.0.2.2:<port>`. Test with a server that has a token: a `--no-token` server refuses WebSockets from other origins, so the app (and the desktop app) cannot connect to it. To inspect the page, build with `-debug` (`go tool mygo build -platform android/amd64 -skip-build-command -debug mobile`), then `adb forward tcp:9333 localabstract:webview_devtools_remote_$(adb shell pidof io.coollabs.jean)` and use the Chrome DevTools protocol on port 9333.
+
+Android's web view serves the page at `https://mygo.localhost` (not `mygo://localhost`):
+
+- The server's CORS list allows that origin (`nativeClientOrigins`, `internal/server/server.go`).
+- Android blocks `http://` from an `https://` page (mixed content) and all cleartext traffic. Jean servers on a LAN or Tailscale are often `http://`. `mobile/androidweb` is a MyGo native module in Kotlin: its library manifest sets `usesCleartextTraffic` (Gradle merges it into the app's manifest), and `WebPolicy.AllowHTTP` sets the window's web view to allow mixed content. `mobile/main.go` calls it after it opens the window; other systems lack the module. This is the Android form of iOS's `NSAllowsArbitraryLoadsInWebContent`.
+
+Release builds are signed with the debug key until `android.keystore` and `android.keyAlias` are set in `mobile/mygo.json`, with `MYGO_ANDROID_KEYSTORE_PASSWORD` and `MYGO_ANDROID_KEY_PASSWORD`. Google Play refuses the debug key. `go tool mygo publish -platform android mobile` uploads the `.aab` with `MYGO_PLAY_SERVICE_ACCOUNT`, after the first upload in Play Console.
+
 ## End-to-end test on Linux
 
 The same Go code runs on desktops, so the flows can be tested without a Mac. `mobile/automation_e2e.go` adds MyGo's automation plugin with the `e2e` tag:
@@ -77,8 +100,7 @@ A `jean://` argument tests the deep link at start. The page is a web page for th
 - A command with no server-scoped id goes to the phone core, which answers "Unknown command". For each call, do one of these: send a scoped id (`worktreeId`, `projectId`, `sessionId`), use `invokeForServer` / `invokeForOptionalServer` with the owner server (for example the git init modal, Sentry token test, server-wide skill lists, `list_pending_wakeups` for each server that comes online), or skip the call when `!hasLocalMachine()` (update checks, cleanup, `get_app_data_dir`, `get_active_terminals`, emergency data, `set_app_focus_state`, clearing `set_active_worktree_for_polling`, the local entry of `connectedServerIds()`). `triggerImmediateGitPoll` / `triggerImmediateRemotePoll` take the worktree id; with no id, the phone app skips them. Still unrouted and harmless: CLI install and version checks, `list_ssh_tunnel_status`.
 - iOS suspends the app soon after it goes to the background, and its sockets die. The app cannot keep them open. When the app comes back, each machine's `WsTransport` reconnects by itself: the wake aborts a sign-in probe that hangs on the old network path, and a socket that was up for a while retries at once. Meanwhile the page keeps the last data, and after 1.5 s a small `ReconnectingPill` shows at the top (iOS app and mobile web). The full `ServerOfflineView` shows only for a first connect, an auth error, or an incompatible server. Actions that change data (Send, plan approvals, commit) call `blockWhileOffline` (`src/lib/server-reachability.ts`) first, because they would act on old data.
 - SSH remotes are not supported: their tunnel runs in the local core. The add form shows only the URL mode.
-- Android: the server's CORS list allows `mygo://localhost` (iOS) but not `https://mygo.localhost` (Android).
 - Tokens are in the page's `localStorage`, as on the desktop. `mygo.Secrets` (Keychain) would be safer.
 - The phone core shows local notifications (`send_native_notification`, `mobile/notify.go`) when a session finishes or waits for input while the app is open. iOS asks for permission the first time. `opener_open_url` opens links in Safari or the app for the link, and the clipboard commands read and write text and PNG images (`mobile/shell.go`).
 - `isLocalBackend()` is true in the phone app (the active connection is the phone core), so it does not mean "this device can open apps". `canOpenNativeApps()` and `canOpenInFinder()` also check `hasLocalMachine()`. Gate local-only features (native file pickers, the Browser tab, SSH install, terminal file links, the desktop updater) with `hasLocalMachine()` too. No push notifications: when iOS suspends the app, nothing arrives (MyGo `plugins/push` and a server-side sender are needed).
-- Not built or run on iOS yet: that needs a Mac with Xcode.
+- Not built or run on iOS yet: that needs a Mac with Xcode. Android is built and run on an emulator only, not on a phone or in Google Play yet.
