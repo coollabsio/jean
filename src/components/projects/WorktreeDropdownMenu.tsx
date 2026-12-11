@@ -6,6 +6,7 @@ import {
   Code,
   FolderOpen,
   GitBranch,
+  GitBranchPlus,
   GitPullRequestArrow,
   Globe,
   Maximize,
@@ -115,10 +116,12 @@ export function WorktreeDropdownMenu({
     showDeleteConfirm,
     setShowDeleteConfirm,
     isBase,
+    canNewWorktreeFromBranch,
     runScripts,
     preferences,
     handleRun,
     handleRunCommand,
+    handleNewWorktreeFromBranch,
     handleOpenInFinder,
     handleOpenInTerminal,
     handleOpenInEditor,
@@ -313,6 +316,13 @@ export function WorktreeDropdownMenu({
             <DropdownMenuItem onClick={handleNewWorktree}>
               <GitBranch className="mr-2 h-4 w-4" />
               New Worktree
+            </DropdownMenuItem>
+          )}
+
+          {!isServer && canNewWorktreeFromBranch && (
+            <DropdownMenuItem onClick={handleNewWorktreeFromBranch}>
+              <GitBranchPlus className="mr-2 h-4 w-4" />
+              New Worktree from Branch
             </DropdownMenuItem>
           )}
 

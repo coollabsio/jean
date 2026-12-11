@@ -1,3 +1,4 @@
+import { Slot } from '@radix-ui/react-slot'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -19,10 +20,24 @@ export function WorktreeContextMenu({
   serverId,
   children,
 }: WorktreeContextMenuProps) {
+  // No items: swallow the right-click so neither an empty menu nor the
+  // sidebar's own menu opens on this row.
+  if (!actions.hasMenuItems) {
+    return (
+      <Slot
+        onContextMenu={event => {
+          event.preventDefault()
+          event.stopPropagation()
+        }}
+      >
+        {children}
+      </Slot>
+    )
+  }
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-      <ContextMenuContent className="w-48">
+      <ContextMenuContent className="w-64">
         <WorktreeMenuItems
           ui={contextMenuPrimitives}
           actions={actions}

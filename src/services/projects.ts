@@ -976,6 +976,7 @@ export function useCreateWorktree() {
     mutationFn: async ({
       projectId,
       baseBranch,
+      fromLocalBase,
       issueContext,
       prContext,
       securityContext,
@@ -990,6 +991,8 @@ export function useCreateWorktree() {
     }: {
       projectId: string
       baseBranch?: string
+      /** Start at the local base branch (stack on another worktree's branch) */
+      fromLocalBase?: boolean
       issueContext?: {
         number: number
         title: string
@@ -1085,6 +1088,7 @@ export function useCreateWorktree() {
       const worktree = await invoke<Worktree>('create_worktree', {
         projectId,
         baseBranch,
+        fromLocalBase,
         issueContext,
         prContext,
         securityContext,

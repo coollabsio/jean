@@ -35,6 +35,9 @@ func init() {
 type cwCreateArgs struct {
 	ProjectID  string  `json:"projectId"`
 	BaseBranch *string `json:"baseBranch"`
+	// FromLocalBase starts the new branch at the local base branch, so a
+	// worktree stacked on another worktree's branch gets its unpushed commits.
+	FromLocalBase bool `json:"fromLocalBase"`
 	worktreeContexts
 	CustomName     *string `json:"customName"`
 	AutoOpenInJean *bool   `json:"autoOpenInJean"`
@@ -54,6 +57,7 @@ type cwJob struct {
 	name, path               string
 	base                     string
 	baseRemote               *string // set for a remote-qualified base like fork/main
+	localBase                bool    // start at the local base branch (stacked worktrees)
 	autoPull                 bool
 	origin                   *projects.WorktreeOrigin
 	autoOpen                 bool
@@ -105,6 +109,7 @@ func cwCreateWorktree(rt *core.Runtime, a cwCreateArgs) (projects.Worktree, erro
 		path:         filepath.Join(worktreesDir, projects.SanitizeFolderName(name)),
 		base:         base,
 		baseRemote:   baseRemote,
+		localBase:    a.FromLocalBase,
 		autoPull:     autoPull,
 		origin:       origin,
 		autoOpen:     a.AutoOpenInJean == nil || *a.AutoOpenInJean,
@@ -337,8 +342,9 @@ func (j *cwJob) run(rt *core.Runtime) {
 }
 
 // startPoint is the ref the new branch starts from. A remote-qualified base
-// is fetched and used as <remote>/<base>. Otherwise origin/<base> wins over
-// a possibly stale local branch, after a fetch when auto-pull is on.
+// is fetched and used as <remote>/<base>. A local base (stacked worktree)
+// uses the local branch. Otherwise origin/<base> wins over a possibly stale
+// local branch, after a fetch when auto-pull is on.
 func (j *cwJob) startPoint() string {
 	if j.baseRemote != nil {
 		remote := *j.baseRemote
@@ -346,6 +352,9 @@ func (j *cwJob) startPoint() string {
 			log.Printf("Failed to fetch %s/%s: %v", remote, j.base, err)
 		}
 		return remote + "/" + j.base
+	}
+	if j.localBase && branchExists(j.projectPath, j.base) {
+		return j.base
 	}
 	if j.autoPull {
 		err := gitFetch(j.projectPath, j.base, "")
