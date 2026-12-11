@@ -55,7 +55,12 @@ export type MagicOption =
 export interface MagicActionOptions {
   /** Close the session after the action succeeds (Shift, or the mobile dropdown). */
   closeSession?: boolean
+  /** open-pr only: after the PR is created, merge it and delete the worktree. */
+  mergeAndRemove?: boolean
 }
+
+/** Dropdown label of the Create PR row's "create, merge, remove" action. */
+export const CREATE_MERGE_REMOVE_LABEL = 'Create, merge & remove worktree'
 
 /** `magic-option` event detail: an option, or an option with run options. */
 export type MagicOptionEventDetail =

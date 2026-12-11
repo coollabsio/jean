@@ -12,6 +12,7 @@ import {
   RowActions,
   RowAge,
   compactRowClass,
+  ROW_TYPE_ICON,
   revealOnRowHover,
 } from './compact-list'
 
@@ -72,7 +73,7 @@ export function SentryIssueItem({
       {isCreating ? (
         <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
       ) : (
-        <AlertTriangle className="size-3.5 shrink-0 text-warning" />
+        <AlertTriangle className={`${ROW_TYPE_ICON} text-warning`} />
       )}
       <button
         type="button"

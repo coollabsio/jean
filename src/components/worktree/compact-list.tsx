@@ -29,6 +29,9 @@ export const revealOnRowHover = (shown: boolean) =>
     ? undefined
     : 'md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100'
 
+/** Leading type/state icon of a row; hidden on narrow (mobile) screens to save space. */
+export const ROW_TYPE_ICON = 'hidden size-3.5 shrink-0 sm:block'
+
 export const ROW_ACTION_BUTTON =
   'inline-flex size-6 items-center justify-center rounded text-foreground/80 transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30'
 

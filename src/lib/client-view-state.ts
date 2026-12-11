@@ -130,6 +130,24 @@ function isCanvasSettings(value: unknown): value is ProjectCanvasSettingsState {
   ) {
     return false
   }
+  const groupMode = value.worktree_group_mode
+  if (
+    groupMode !== undefined &&
+    groupMode !== 'state' &&
+    groupMode !== 'server'
+  ) {
+    return false
+  }
+  const groupOrder = value.server_group_order
+  if (
+    groupOrder !== undefined &&
+    !(
+      Array.isArray(groupOrder) &&
+      groupOrder.every(id => typeof id === 'string')
+    )
+  ) {
+    return false
+  }
   return [value.pinned_labels, value.labels].every(
     labels =>
       labels === undefined || (Array.isArray(labels) && labels.every(isLabel))

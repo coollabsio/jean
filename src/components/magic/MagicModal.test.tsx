@@ -570,6 +570,72 @@ describe('MagicModal manual PR link', () => {
     ).toBeInTheDocument()
   })
 
+  it('creates a PR, merges it, and deletes the worktree from the Create dropdown', async () => {
+    const user = userEvent.setup()
+    mocks.invokeMock.mockImplementation((command: string) => {
+      if (command === 'create_pr_with_ai_content') {
+        return Promise.resolve({
+          pr_number: 7,
+          pr_url: 'https://github.com/o/r/pull/7',
+          title: 'Add feature',
+          existing: false,
+        })
+      }
+      if (command === 'merge_github_pr') {
+        return Promise.resolve({ merged: true, message: 'Merged: Add feature' })
+      }
+      return Promise.resolve(null)
+    })
+    render(<MagicModal />)
+
+    await user.click(screen.getByRole('button', { name: 'Create options' }))
+    await user.click(
+      await screen.findByRole('menuitem', {
+        name: 'Create, merge & remove worktree',
+      })
+    )
+
+    await waitFor(() => {
+      expect(mocks.invokeMock).toHaveBeenCalledWith('delete_worktree', {
+        worktreeId: 'wt-1',
+      })
+    })
+    const commands = mocks.invokeMock.mock.calls.map(call => call[0])
+    expect(commands.indexOf('create_pr_with_ai_content')).toBeLessThan(
+      commands.indexOf('merge_github_pr')
+    )
+    expect(commands.indexOf('merge_github_pr')).toBeLessThan(
+      commands.indexOf('delete_worktree')
+    )
+  })
+
+  it('does not merge or delete the worktree when PR creation fails', async () => {
+    mocks.invokeMock.mockImplementation((command: string) =>
+      command === 'create_pr_with_ai_content'
+        ? Promise.reject(new Error('push failed'))
+        : Promise.resolve(null)
+    )
+    render(<MagicModal />)
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('magic-option', {
+          detail: { option: 'open-pr', mergeAndRemove: true },
+        })
+      )
+    })
+
+    await waitFor(() => {
+      expect(mocks.toastError).toHaveBeenCalledWith(
+        'Failed to create PR: Error: push failed',
+        expect.any(Object)
+      )
+    })
+    const commands = mocks.invokeMock.mock.calls.map(call => call[0])
+    expect(commands).not.toContain('merge_github_pr')
+    expect(commands).not.toContain('delete_worktree')
+  })
+
   it('opens a Link PR dialog and links the selected PR number', async () => {
     const user = userEvent.setup()
     render(<MagicModal />)

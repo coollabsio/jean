@@ -28,6 +28,25 @@ export interface ServerConnectionSnapshot {
   capabilities: Readonly<Record<string, number>>
 }
 
+/**
+ * True when the server's lists can show its data: it is online, or it was
+ * connected and its socket is reconnecting (the phone app drops its sockets
+ * in the background). Lists keep the last data while it reconnects, so they
+ * do not empty and fill again. Actions still check the real status
+ * (`blockWhileOffline`). A request sent now waits for the socket, and times
+ * out if the server stays down.
+ */
+export function showsServerData(
+  snapshot: ServerConnectionSnapshot | undefined
+): boolean {
+  if (!snapshot) return false
+  return (
+    snapshot.status === 'local' ||
+    snapshot.status === 'online' ||
+    (snapshot.status === 'connecting' && snapshot.lastConnectedAt !== null)
+  )
+}
+
 export interface ServerAdapter {
   readonly connected: boolean
   readonly authError: string | null

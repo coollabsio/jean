@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { RemoteConnection } from './remote-connections'
-import { ServerConnectionManager } from './server-connections'
+import { ServerConnectionManager, showsServerData } from './server-connections'
 
 function remote(id: string): RemoteConnection {
   return {
@@ -87,6 +87,36 @@ describe('ServerConnectionManager', () => {
 
     expect(adapters.r1.reconnect).not.toHaveBeenCalled()
     expect(adapters.r2.reconnect).toHaveBeenCalledOnce()
+  })
+
+  it('keeps showing data of a server that reconnects, not of one never connected', () => {
+    let notifyAdapter: () => void = () => undefined
+    const remoteAdapter = {
+      ...adapter(),
+      connected: false,
+      subscribe: (callback: () => void) => {
+        notifyAdapter = callback
+        return () => undefined
+      },
+    }
+    const manager = new ServerConnectionManager({
+      isNative: () => true,
+      invokeLocal: vi.fn(),
+      createRemote: () => remoteAdapter,
+    })
+    manager.sync([remote('r1')])
+    expect(showsServerData(manager.getSnapshot().get('r1'))).toBe(false)
+
+    remoteAdapter.connected = true
+    notifyAdapter()
+    expect(showsServerData(manager.getSnapshot().get('r1'))).toBe(true)
+
+    // The phone app went to the background: the socket drops and reconnects.
+    remoteAdapter.connected = false
+    notifyAdapter()
+    const snapshot = manager.getSnapshot().get('r1')
+    expect(snapshot?.status).toBe('connecting')
+    expect(showsServerData(snapshot)).toBe(true)
   })
 
   it('notifies reconnect listeners only after a dropped socket reconnects', () => {

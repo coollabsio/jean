@@ -45,6 +45,7 @@ import {
   RowAge,
   RowNumber,
   compactRowClass,
+  ROW_TYPE_ICON,
   githubAvatarUrl,
   revealOnRowHover,
 } from './compact-list'
@@ -225,7 +226,7 @@ export function IssueItem({
       ) : (
         <CircleDot
           className={cn(
-            'size-3.5 shrink-0',
+            ROW_TYPE_ICON,
             issue.state === 'OPEN' ? 'text-success' : 'text-merged'
           )}
         />
@@ -326,7 +327,7 @@ export function PRItem({
       ) : (
         <GitPullRequest
           className={cn(
-            'size-3.5 shrink-0',
+            ROW_TYPE_ICON,
             pr.isDraft
               ? 'text-muted-foreground'
               : pr.state === 'OPEN'
@@ -423,7 +424,7 @@ export function BranchItem({
       {isCreating ? (
         <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
       ) : (
-        <GitBranch className="size-3.5 shrink-0 text-muted-foreground" />
+        <GitBranch className={cn(ROW_TYPE_ICON, 'text-muted-foreground')} />
       )}
       <button
         type="button"
@@ -615,7 +616,7 @@ export function SecurityAlertItem({
       ) : (
         <Shield
           className={cn(
-            'size-3.5 shrink-0',
+            ROW_TYPE_ICON,
             alert.state === 'open' ? 'text-warning' : 'text-muted-foreground'
           )}
         />
@@ -710,7 +711,7 @@ export function AdvisoryItem({
       ) : (
         <ShieldAlert
           className={cn(
-            'size-3.5 shrink-0',
+            ROW_TYPE_ICON,
             advisory.state === 'published'
               ? 'text-warning'
               : 'text-muted-foreground'

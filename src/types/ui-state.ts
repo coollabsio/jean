@@ -24,6 +24,10 @@ export interface AutoResumeEntry {
 
 export interface ProjectCanvasSettingsState {
   worktree_sort_mode?: 'created' | 'last_activity' | 'manual'
+  /** Client view state only (not in the server UIState file). */
+  worktree_group_mode?: 'state' | 'server'
+  /** Client view state only: server ids in canvas group order. */
+  server_group_order?: string[]
   pinned_labels?: LabelData[]
   labels?: LabelData[]
 }

@@ -44,6 +44,7 @@ import {
   Search,
   X,
   ArrowUpDown,
+  Layers,
   Settings,
   Download,
   Plus,
@@ -60,7 +61,6 @@ import {
   Folder,
   MoreHorizontal,
   FolderOpen,
-  Home,
   Terminal,
   Trash2,
   GripVertical,
@@ -129,7 +129,12 @@ import { useChatStore } from '@/store/chat-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useUIStore } from '@/store/ui-store'
 import { useTerminalStore } from '@/store/terminal-store'
-import { isBaseSession, type Project, type Worktree } from '@/types/projects'
+import {
+  isBaseSession,
+  type Project,
+  type Worktree,
+  type WorktreeGroupMode,
+} from '@/types/projects'
 import { getEditorLabel, getTerminalLabel } from '@/types/preferences'
 import type { LabelData, Session, WorktreeSessions } from '@/types/chat'
 import { countUnreadFailedWorkflowRuns } from '@/components/shared/workflow-run-utils'
@@ -200,6 +205,14 @@ import {
 import { MrRobotPanel, MrRobotProgress } from './MrRobotPanel'
 import { CanvasWorktreeRow, getSessionMetrics } from './CanvasWorktreeRow'
 import { ListGroupHeader } from '@/components/worktree/compact-list'
+import { CanvasServerGroupHeader } from './CanvasServerGroupHeader'
+import {
+  moveServerGroup,
+  orderServerGroups,
+  sortByServerGroup,
+} from './canvas-server-groups'
+import { serverTagName } from '@/components/projects/ServerTag'
+import { projectServerId } from '@/components/projects/server-filter'
 import {
   CANVAS_ROW_STATE_LABELS,
   getCanvasRowState,
@@ -255,6 +268,13 @@ interface ProjectCanvasViewProps {
 
 const EMPTY_PINNED_LABELS: LabelData[] = []
 const EMPTY_LABELS: LabelData[] = []
+
+const WORKTREE_GROUP_OPTIONS: { value: WorktreeGroupMode; label: string }[] = [
+  { value: 'state', label: 'Status' },
+  { value: 'server', label: 'Jean instance' },
+]
+
+const EMPTY_SERVER_GROUP_ORDER: string[] = []
 
 const WORKTREE_SORT_OPTIONS: { value: WorktreeSortMode; label: string }[] = [
   { value: 'created', label: 'Creation date' },
@@ -468,6 +488,15 @@ export function ProjectCanvasView({
   const worktreeSortMode = useProjectsStore(
     state =>
       state.projectCanvasSettings[projectId]?.worktreeSortMode ?? 'created'
+  )
+  const worktreeGroupMode = useProjectsStore(
+    state =>
+      state.projectCanvasSettings[projectId]?.worktreeGroupMode ?? 'state'
+  )
+  const savedServerGroupOrder = useProjectsStore(
+    state =>
+      state.projectCanvasSettings[projectId]?.serverGroupOrder ??
+      EMPTY_SERVER_GROUP_ORDER
   )
   const projectPinnedLabels = useProjectsStore(
     state =>
@@ -1001,11 +1030,60 @@ export function ProjectCanvasView({
     projectRank,
   ])
 
-  // Rows are grouped by state (Needs input, Running, Idle) like a mail inbox.
-  // The sort mode still decides the order inside each group.
+  // Rows are grouped by state (Needs input, Running, Idle) like a mail inbox,
+  // or by Jean server when the canvas lists several servers and the user
+  // chose that. The sort mode still decides the order inside each group.
+  const groupByServer = showServerBadges && worktreeGroupMode === 'server'
+  const sectionServerId = useCallback(
+    (section: WorktreeSection) =>
+      projectServerId(projectsById.get(section.worktree.project_id) ?? project),
+    [projectsById, project]
+  )
+  const serverGroupIds = useMemo(
+    () =>
+      groupByServer
+        ? orderServerGroups(
+            orderedWorktreeSections.map(sectionServerId),
+            savedServerGroupOrder
+          )
+        : EMPTY_SERVER_GROUP_ORDER,
+    [
+      groupByServer,
+      orderedWorktreeSections,
+      sectionServerId,
+      savedServerGroupOrder,
+    ]
+  )
   const worktreeSections = useMemo(
-    () => sortByCanvasRowState(orderedWorktreeSections, getSectionRowState),
-    [orderedWorktreeSections]
+    () =>
+      groupByServer
+        ? sortByServerGroup(
+            orderedWorktreeSections,
+            sectionServerId,
+            serverGroupIds
+          )
+        : sortByCanvasRowState(orderedWorktreeSections, getSectionRowState),
+    [groupByServer, orderedWorktreeSections, sectionServerId, serverGroupIds]
+  )
+  const serverGroupCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    if (!groupByServer) return counts
+    for (const section of worktreeSections) {
+      const serverId = sectionServerId(section)
+      counts.set(serverId, (counts.get(serverId) ?? 0) + 1)
+    }
+    return counts
+  }, [groupByServer, worktreeSections, sectionServerId])
+  const moveCanvasServerGroup = useCallback(
+    (activeId: string, targetId: string, edge: Edge | null) => {
+      useProjectsStore
+        .getState()
+        .setProjectCanvasServerGroupOrder(
+          projectId,
+          moveServerGroup(serverGroupIds, activeId, targetId, edge)
+        )
+    },
+    [projectId, serverGroupIds]
   )
 
   // Summary counts are independent of canvas search and the selected tab.
@@ -2806,11 +2884,6 @@ export function ProjectCanvasView({
           Import Existing Worktree
         </DropdownMenuItem>
 
-        <DropdownMenuItem onSelect={() => createBaseSession.mutate(projectId)}>
-          <Home className="h-4 w-4" />
-          Open Base Session
-        </DropdownMenuItem>
-
         <DropdownMenuItem
           onSelect={() =>
             useProjectsStore.getState().openProjectSettings(projectId)
@@ -2990,6 +3063,39 @@ export function ProjectCanvasView({
                 }
               >
                 {WORKTREE_SORT_OPTIONS.map(option => (
+                  <DropdownMenuRadioItem
+                    key={option.value}
+                    value={option.value}
+                  >
+                    {option.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        )}
+
+        {/* Server groups exist only when the canvas lists several servers
+            (native app); web access and mobile list one server. */}
+        {showServerBadges && !isMobile && (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger className="gap-2">
+              <Layers className="h-4 w-4 text-muted-foreground" />
+              Group worktrees
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="w-44">
+              <DropdownMenuRadioGroup
+                value={worktreeGroupMode}
+                onValueChange={value =>
+                  useProjectsStore
+                    .getState()
+                    .setProjectCanvasWorktreeGroupMode(
+                      projectId,
+                      value as WorktreeGroupMode
+                    )
+                }
+              >
+                {WORKTREE_GROUP_OPTIONS.map(option => (
                   <DropdownMenuRadioItem
                     key={option.value}
                     value={option.value}
@@ -3353,20 +3459,41 @@ export function ProjectCanvasView({
               onDragEnd={handleNativeCanvasDragEnd}
             >
               {(() => {
-                let previousRowState: CanvasRowState | null = null
+                let previousGroup: string | null = null
                 return worktreeSections.map(section => {
                   const currentIndex = cardIndex++
                   const rowState =
                     canvasRowStateById.get(section.worktree.id) ?? 'idle'
-                  const groupHeader =
-                    rowState !== previousRowState ? (
+                  const serverId = groupByServer
+                    ? sectionServerId(section)
+                    : null
+                  const group = serverId ?? rowState
+                  let groupHeader: React.ReactNode = null
+                  if (group !== previousGroup) {
+                    groupHeader = serverId ? (
+                      <CanvasServerGroupHeader
+                        key={`server-group-${serverId}`}
+                        projectId={projectId}
+                        serverId={serverId}
+                        label={serverTagName(
+                          projectsById.get(section.worktree.project_id) ??
+                            project
+                        )}
+                        count={serverGroupCounts.get(serverId) ?? 0}
+                        draggableEnabled={
+                          !isMobile && serverGroupIds.length > 1
+                        }
+                        onMove={moveCanvasServerGroup}
+                      />
+                    ) : (
                       <ListGroupHeader
                         key={`group-${rowState}`}
                         label={CANVAS_ROW_STATE_LABELS[rowState]}
                         count={canvasRowStateCounts[rowState]}
                       />
-                    ) : null
-                  previousRowState = rowState
+                    )
+                  }
+                  previousGroup = group
                   const isReorderDisabled =
                     !canvasReorderEnabled ||
                     reorderWorktrees.isPending ||
@@ -3437,7 +3564,7 @@ export function ProjectCanvasView({
                               ).default_branch
                             }
                             serverProject={
-                              showServerBadges
+                              showServerBadges && !groupByServer
                                 ? projectsById.get(section.worktree.project_id)
                                 : undefined
                             }
