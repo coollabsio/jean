@@ -153,6 +153,13 @@ There is no switching: sessions, terminals, file previews, and git actions run
 on the server that owns the project. Uncheck **Include in combined dashboard**
 to hide a server without removing it.
 
+To start a new worktree on another machine, use **Run on** in the new session
+dialog. Copies of one repository on several servers match by their git origin.
+If a server does not have the repository yet, **Clone to <server>** clones it
+there. You can also copy the project's `.env` files to the new clone: this step
+is off by default, and Jean never replaces env files that exist on the target.
+Web Access stays on its own server and does not show **Run on**.
+
 ### Headless server (`jean-server`)
 
 Run Jean as a standalone Linux server with browser Web Access. The server has
