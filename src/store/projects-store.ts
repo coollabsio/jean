@@ -106,9 +106,6 @@ interface ProjectsUIState {
   /** Server that owns gitInitModalPath (undefined = this Jean) */
   gitInitModalServerId: string | undefined
 
-  // Clone project modal state
-  cloneModalOpen: boolean
-
   // Jean.json config wizard state
   jeanConfigWizardOpen: boolean
   jeanConfigWizardProjectId: string | null
@@ -166,8 +163,6 @@ interface ProjectsUIState {
   closeProjectSettings: () => void
   openGitInitModal: (path: string, serverId?: string) => void
   closeGitInitModal: () => void
-  openCloneModal: () => void
-  closeCloneModal: () => void
   openJeanConfigWizard: (projectId: string) => void
   closeJeanConfigWizard: () => void
   setEditingFolderId: (id: string | null) => void
@@ -230,7 +225,6 @@ export const useProjectsStore = create<ProjectsUIState>()(
       gitInitModalOpen: false,
       gitInitModalPath: null,
       gitInitModalServerId: undefined,
-      cloneModalOpen: false,
       jeanConfigWizardOpen: false,
       jeanConfigWizardProjectId: null,
       editingFolderId: null,
@@ -801,20 +795,6 @@ export const useProjectsStore = create<ProjectsUIState>()(
           },
           undefined,
           'closeGitInitModal'
-        ),
-
-      openCloneModal: () =>
-        set(
-          state => (state.cloneModalOpen ? state : { cloneModalOpen: true }),
-          undefined,
-          'openCloneModal'
-        ),
-
-      closeCloneModal: () =>
-        set(
-          state => (state.cloneModalOpen ? { cloneModalOpen: false } : state),
-          undefined,
-          'closeCloneModal'
         ),
 
       openJeanConfigWizard: projectId =>
