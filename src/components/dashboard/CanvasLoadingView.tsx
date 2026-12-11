@@ -15,9 +15,12 @@ const SHOW_DELAY_MS = 200
 export function CanvasLoadingView({
   projectName,
   titleBarNameSlot,
+  skeleton = true,
 }: {
   projectName: string
   titleBarNameSlot: HTMLElement | null
+  /** False keeps the area empty, e.g. while a session reopens over it. */
+  skeleton?: boolean
 }) {
   const [startup] = useState(isAppStarting)
   const [visible, setVisible] = useState(false)
@@ -35,7 +38,7 @@ export function CanvasLoadingView({
           <h2 className="truncate text-sm font-medium">{projectName}</h2>,
           titleBarNameSlot
         )}
-      {visible && (
+      {skeleton && visible && (
         <div
           role="status"
           aria-label="Loading worktrees"

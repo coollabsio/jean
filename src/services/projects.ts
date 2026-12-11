@@ -389,6 +389,19 @@ export async function fetchAndSeedProjectBootstrap(
  */
 export const CANVAS_GC_TIME = 1000 * 60 * 30
 
+/**
+ * Warm a project's canvas data (worktrees and session lists, no messages), so
+ * switching to the project shows its canvas at once. Errors are ignored.
+ */
+export function prefetchProjectCanvas(
+  queryClient: QueryClient,
+  projectId: string
+): Promise<void> {
+  return queryClient.prefetchQuery(
+    projectBootstrapQueryOptions(projectId, queryClient)
+  )
+}
+
 function projectBootstrapQueryOptions(
   projectId: string,
   queryClient: QueryClient

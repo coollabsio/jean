@@ -171,7 +171,11 @@ export const MainWindowContent = memo(function MainWindowContent({
   const nonChatContent = unreachableServer ? (
     <ServerOfflineView server={unreachableServer} />
   ) : selectedProjectId && selectedProject ? (
-    <Suspense fallback={<JeanLoadingScreen />}>
+    <Suspense
+      fallback={
+        <JeanLoadingScreen message={`Loading ${selectedProject.name}...`} />
+      }
+    >
       <ProjectCanvasView
         key={selectedProjectId}
         projectId={selectedProjectId}
