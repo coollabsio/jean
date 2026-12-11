@@ -27,6 +27,7 @@ import {
   FolderTree,
   LayoutList,
 } from '@/components/icons/reicon'
+import { useQuery } from '@tanstack/react-query'
 import {
   parsePatchFiles,
   type SelectedLineRange,
@@ -57,8 +58,7 @@ import {
 import { cn } from '@/lib/utils'
 import { generateId } from '@/lib/uuid'
 import { getFilename } from '@/lib/path-utils'
-import { findBackendFile, getFileLineStats } from '@/lib/diff-stats'
-import { computeViewedPaths, hashFileDiff } from '@/lib/diff-viewed'
+import { computeViewedPaths } from '@/lib/diff-viewed'
 import {
   useDiffViewedFiles,
   useSetDiffFileViewed,
@@ -104,7 +104,7 @@ import {
   getStatusColor,
   type DiffComment,
 } from './MemoizedFileDiff'
-import type { GitDiff, DiffRequest } from '@/types/git-diff'
+import type { DiffFile, GitDiff, DiffRequest } from '@/types/git-diff'
 import { DEFAULT_KEYBINDINGS, eventMatchesShortcut } from '@/types/keybindings'
 
 // PERFORMANCE: Stable empty array reference for files without comments
@@ -249,6 +249,52 @@ function hasSelectedText(): boolean {
   return (window.getSelection()?.toString().trim().length ?? 0) > 0
 }
 
+const STATUS_TO_DIFF_TYPE: Record<string, FileDiffMetadata['type']> = {
+  deleted: 'deleted',
+  added: 'new',
+  untracked: 'new',
+  renamed: 'rename-changed',
+  modified: 'change',
+}
+
+/** A hunk-less FileDiffMetadata for a listed file whose patch is not loaded. */
+function placeholderFileDiff(file: DiffFile): FileDiffMetadata {
+  return {
+    name: file.path,
+    prevName: file.old_path ?? undefined,
+    type: STATUS_TO_DIFF_TYPE[file.status] ?? 'change',
+    hunks: [],
+    splitLineCount: 0,
+    unifiedLineCount: 0,
+    isPartial: true,
+    deletionLines: [],
+    additionLines: [],
+  }
+}
+
+/** Loads one listed file's patch (both paths of a rename, so git sees it). */
+async function loadFileDiff(
+  request: DiffRequest & { type: 'uncommitted' | 'branch' },
+  file: { fileName: string; oldPath: string | null }
+): Promise<{ fileDiff: FileDiffMetadata | null; file: DiffFile | null }> {
+  const paths = file.oldPath ? [file.oldPath, file.fileName] : [file.fileName]
+  const result = await getGitDiff(
+    request.worktreePath,
+    request.type,
+    request.baseBranch,
+    request.baseRemote,
+    request.worktreeId,
+    { paths }
+  )
+  const backendFile = result.files.find(f => f.path === file.fileName) ?? null
+  const fileDiff = result.raw_patch
+    ? (parsePatchFiles(result.raw_patch)
+        .flatMap(patch => patch.files)
+        .find(f => (f.name || f.prevName) === file.fileName) ?? null)
+    : null
+  return { fileDiff, file: backendFile }
+}
+
 /**
  * Modal dialog for viewing GitHub-style git diffs using @pierre/diffs
  */
@@ -364,7 +410,8 @@ export function GitDiffModal({
           request.type,
           request.baseBranch,
           request.baseRemote,
-          request.worktreeId
+          request.worktreeId,
+          { filesOnly: true }
         )
         if (!isCurrent()) return
         setDiff(result)
@@ -620,77 +667,23 @@ export function GitDiffModal({
     [annotationsByFile]
   )
 
-  // Parse the raw patch into individual file diffs
-  const parsedFiles = useMemo(() => {
-    if (!diff?.raw_patch) return []
-    try {
-      return parsePatchFiles(diff.raw_patch)
-    } catch (e) {
-      console.error('Failed to parse patch:', e)
-      return []
-    }
-  }, [diff?.raw_patch])
-
-  // Flatten files into stable array for sidebar and selection
-  // Pre-compute stats to avoid calculation during render
-  // Also merge any files from the backend that the patch parser missed (e.g., deleted/binary files)
-  const flattenedFiles = useMemo(() => {
-    const fromPatch = parsedFiles.flatMap((patch, patchIndex) =>
-      patch.files.map((fileDiff, fileIndex) => {
-        const { additions, deletions } = getFileLineStats(fileDiff, diff?.files)
-        return {
-          fileDiff,
-          fileName: fileDiff.name || fileDiff.prevName || 'unknown',
-          key: `${patchIndex}-${fileIndex}`,
-          additions,
-          deletions,
-          isBinary:
-            diff?.files?.find(backendFile =>
-              [fileDiff.name, fileDiff.prevName].includes(backendFile.path)
-            )?.is_binary ?? false,
-          tooLarge: findBackendFile(fileDiff, diff?.files)?.too_large ?? false,
-        }
-      })
-    )
-
-    // Add files from backend that the patch parser missed (deleted, binary, etc.)
-    if (diff?.files) {
-      const parsedPaths = new Set(fromPatch.map(f => f.fileName))
-      const statusToType: Record<string, string> = {
-        deleted: 'deleted',
-        added: 'new',
-        untracked: 'new',
-        renamed: 'rename-changed',
-        modified: 'change',
-      }
-      for (const backendFile of diff.files) {
-        if (!parsedPaths.has(backendFile.path)) {
-          fromPatch.push({
-            fileDiff: {
-              name: backendFile.path,
-              prevName: backendFile.old_path ?? undefined,
-              type: (statusToType[backendFile.status] ??
-                'change') as FileDiffMetadata['type'],
-              hunks: [],
-              splitLineCount: 0,
-              unifiedLineCount: 0,
-              isPartial: true,
-              deletionLines: [],
-              additionLines: [],
-            },
-            fileName: backendFile.path,
-            key: `backend-${backendFile.path}`,
-            additions: backendFile.additions,
-            deletions: backendFile.deletions,
-            isBinary: backendFile.is_binary,
-            tooLarge: backendFile.too_large,
-          })
-        }
-      }
-    }
-
-    return fromPatch
-  }, [parsedFiles, diff?.files])
+  // The modal loads a file list (no patch text); each file's patch loads on
+  // selection (selectedPatch below). fileDiff is a hunk-less placeholder.
+  const flattenedFiles = useMemo(
+    () =>
+      (diff?.files ?? []).map(file => ({
+        fileDiff: placeholderFileDiff(file),
+        fileName: file.path,
+        oldPath: file.old_path,
+        key: file.path,
+        hash: file.hash ?? '',
+        additions: file.additions,
+        deletions: file.deletions,
+        isBinary: file.is_binary,
+        tooLarge: file.too_large,
+      })),
+    [diff?.files]
+  )
 
   // Filter files by search pattern
   const filteredFiles = useMemo(() => {
@@ -753,6 +746,43 @@ export function GitDiffModal({
       ? filteredFiles[selectedFileIndex]
       : null
 
+  // Load only the selected file's patch. The hash in the key refetches it
+  // when the file's change does.
+  const patchRequest =
+    diffRequest &&
+    (activeDiffType === 'uncommitted' || activeDiffType === 'branch')
+      ? { ...diffRequest, type: activeDiffType }
+      : null
+  const selectedPatch = useQuery({
+    queryKey: [
+      'git-file-diff',
+      patchRequest?.worktreePath,
+      patchRequest?.type,
+      patchRequest?.baseBranch,
+      patchRequest?.baseRemote,
+      selectedFile?.oldPath,
+      selectedFile?.fileName,
+      selectedFile?.hash,
+    ],
+    queryFn: () => {
+      if (!patchRequest || !selectedFile) throw new Error('No file selected')
+      return loadFileDiff(patchRequest, selectedFile)
+    },
+    enabled: !!patchRequest && !!selectedFile && !selectedFile.isBinary,
+    staleTime: Infinity,
+    gcTime: 5 * 60_000,
+  })
+  const shownFile = selectedFile && {
+    ...selectedFile,
+    fileDiff: selectedPatch.data?.fileDiff ?? selectedFile.fileDiff,
+    isBinary: selectedPatch.data?.file?.is_binary ?? selectedFile.isBinary,
+    tooLarge: selectedPatch.data?.file?.too_large ?? selectedFile.tooLarge,
+  }
+  const patchPending =
+    !!selectedFile &&
+    selectedPatch.isPending &&
+    selectedPatch.fetchStatus !== 'idle'
+
   // Check if there are any files to display
   const hasFiles = flattenedFiles.length > 0
 
@@ -768,10 +798,7 @@ export function GitDiffModal({
   const { mutate: setFileViewed } = useSetDiffFileViewed()
   const fileHashes = useMemo(
     () =>
-      flattenedFiles.map(file => ({
-        path: file.fileName,
-        hash: hashFileDiff(file.fileDiff),
-      })),
+      flattenedFiles.map(file => ({ path: file.fileName, hash: file.hash })),
     [flattenedFiles]
   )
   const viewedPaths = useMemo(
@@ -1678,21 +1705,29 @@ export function GitDiffModal({
                           (isSwitching || isLoading) && 'opacity-60'
                         )}
                       >
-                        {selectedFile ? (
+                        {patchPending ? (
+                          <div className="flex items-center justify-center h-full text-muted-foreground">
+                            Loading diff…
+                          </div>
+                        ) : selectedPatch.isError ? (
+                          <div className="flex items-center justify-center h-full text-destructive">
+                            Failed to load diff: {String(selectedPatch.error)}
+                          </div>
+                        ) : shownFile ? (
                           <div className="px-1">
                             <MemoizedFileDiff
-                              key={selectedFile.key}
-                              fileDiff={selectedFile.fileDiff}
-                              fileName={selectedFile.fileName}
+                              key={shownFile.key}
+                              fileDiff={shownFile.fileDiff}
+                              fileName={shownFile.fileName}
                               rootPath={diffRequest?.worktreePath}
                               resourceOwnerId={diffRequest?.worktreeId}
-                              isBinary={selectedFile.isBinary}
-                              tooLarge={selectedFile.tooLarge}
+                              isBinary={shownFile.isBinary}
+                              tooLarge={shownFile.tooLarge}
                               annotations={getAnnotationsForFile(
-                                selectedFile.fileName
+                                shownFile.fileName
                               )}
                               selectedLines={
-                                activeFileName === selectedFile.fileName
+                                activeFileName === shownFile.fileName
                                   ? selectedRange
                                   : null
                               }
@@ -1706,14 +1741,14 @@ export function GitDiffModal({
                                 'github-light'
                               }
                               diffStyle={diffStyle}
-                              viewed={viewedPaths.has(selectedFile.fileName)}
+                              viewed={viewedPaths.has(shownFile.fileName)}
                               onViewedChange={
                                 viewedDiffType && viewedWorktreeId
                                   ? handleViewedChange
                                   : undefined
                               }
                               onLineSelected={getLineSelectedCallback(
-                                selectedFile.fileName
+                                shownFile.fileName
                               )}
                               onRemoveComment={handleRemoveComment}
                             />
@@ -1800,21 +1835,29 @@ export function GitDiffModal({
                             (isSwitching || isLoading) && 'opacity-60'
                           )}
                         >
-                          {selectedFile ? (
+                          {patchPending ? (
+                            <div className="flex items-center justify-center h-full text-muted-foreground">
+                              Loading diff…
+                            </div>
+                          ) : selectedPatch.isError ? (
+                            <div className="flex items-center justify-center h-full text-destructive">
+                              Failed to load diff: {String(selectedPatch.error)}
+                            </div>
+                          ) : shownFile ? (
                             <div className="px-2">
                               <MemoizedFileDiff
-                                key={selectedFile.key}
-                                fileDiff={selectedFile.fileDiff}
-                                fileName={selectedFile.fileName}
+                                key={shownFile.key}
+                                fileDiff={shownFile.fileDiff}
+                                fileName={shownFile.fileName}
                                 rootPath={diffRequest?.worktreePath}
                                 resourceOwnerId={diffRequest?.worktreeId}
-                                isBinary={selectedFile.isBinary}
-                                tooLarge={selectedFile.tooLarge}
+                                isBinary={shownFile.isBinary}
+                                tooLarge={shownFile.tooLarge}
                                 annotations={getAnnotationsForFile(
-                                  selectedFile.fileName
+                                  shownFile.fileName
                                 )}
                                 selectedLines={
-                                  activeFileName === selectedFile.fileName
+                                  activeFileName === shownFile.fileName
                                     ? selectedRange
                                     : null
                                 }
@@ -1828,14 +1871,14 @@ export function GitDiffModal({
                                   'github-light'
                                 }
                                 diffStyle={diffStyle}
-                                viewed={viewedPaths.has(selectedFile.fileName)}
+                                viewed={viewedPaths.has(shownFile.fileName)}
                                 onViewedChange={
                                   viewedDiffType && viewedWorktreeId
                                     ? handleViewedChange
                                     : undefined
                                 }
                                 onLineSelected={getLineSelectedCallback(
-                                  selectedFile.fileName
+                                  shownFile.fileName
                                 )}
                                 onRemoveComment={handleRemoveComment}
                               />

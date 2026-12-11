@@ -335,8 +335,13 @@ func gsSumNumstat(out string) (added, removed uint32) {
 // gsUntrackedFiles lists untracked, non-ignored files with raw UTF-8 paths.
 // It stops at gsUntrackedMaxFiles: a worktree with an unignored dependency
 // folder has hundreds of thousands, and the status poll asks every time.
-func gsUntrackedFiles(repoPath string) []string {
-	cmd := platform.SilentCommand("git", append(append([]string{}, gsNoQuotePathArgs...), "ls-files", "--others", "--exclude-standard")...)
+func gsUntrackedFiles(repoPath string, paths ...string) []string {
+	args := append([]string{"--literal-pathspecs"}, gsNoQuotePathArgs...)
+	args = append(args, "ls-files", "--others", "--exclude-standard")
+	if len(paths) > 0 {
+		args = append(append(args, "--"), paths...)
+	}
+	cmd := platform.SilentCommand("git", args...)
 	cmd.Dir = repoPath
 	stdout, err := cmd.StdoutPipe()
 	if err != nil || cmd.Start() != nil {
@@ -450,6 +455,9 @@ type DiffFile struct {
 	IsBinary  bool    `json:"is_binary"`
 	// TooLarge: the patch has only this file's header, not its hunks.
 	TooLarge bool `json:"too_large"`
+	// Hash identifies the file's change; it changes when the change does.
+	// Set only by a GitDiffScope.FilesOnly listing.
+	Hash string `json:"hash,omitempty"`
 }
 
 // GitDiff is the get_git_diff and get_commit_diff response.
@@ -610,9 +618,18 @@ func gsParseDiffGitNewPath(line string) string {
 	return gsStripABPrefix(parts[len(parts)-1])
 }
 
+// GitDiffScope narrows GetGitDiff. The zero value is the whole diff.
+type GitDiffScope struct {
+	// FilesOnly lists the files with their counts and Hash, without patch text.
+	FilesOnly bool
+	// Paths limits the diff to these repo-relative paths (literal pathspecs).
+	// Give both paths of a rename, so git still detects it.
+	Paths []string
+}
+
 // GetGitDiff returns the "uncommitted" (working directory vs HEAD, untracked
 // files included) or "branch" (<base>...HEAD) diff of a repository.
-func GetGitDiff(repoPath, diffType string, baseBranch, baseRemote *string) (*GitDiff, error) {
+func GetGitDiff(repoPath, diffType string, baseBranch, baseRemote *string, scope GitDiffScope) (*GitDiff, error) {
 	base := "main"
 	if baseBranch != nil {
 		base = *baseBranch
@@ -636,7 +653,12 @@ func GetGitDiff(repoPath, diffType string, baseBranch, baseRemote *string) (*Git
 		return nil, fmt.Errorf("Invalid diff_type: %s", diffType)
 	}
 
-	b, stderr, code, err := streamGitDiff(repoPath, nil, append(append([]string{}, gsNoQuotePathArgs...), args...)...)
+	if len(scope.Paths) > 0 {
+		args = append(append(args, "--"), scope.Paths...)
+	}
+	b := &diffBuilder{filesOnly: scope.FilesOnly}
+	gitArgs := append(append([]string{"--literal-pathspecs"}, gsNoQuotePathArgs...), args...)
+	stderr, code, err := streamGitDiff(b, repoPath, nil, gitArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("Failed to run git diff: %v", err)
 	}
@@ -644,7 +666,7 @@ func GetGitDiff(repoPath, diffType string, baseBranch, baseRemote *string) (*Git
 		return nil, fmt.Errorf("Git diff failed: %s", stderr)
 	}
 	if diffType == "uncommitted" {
-		for _, file := range gsUntrackedFiles(repoPath) {
+		for _, file := range gsUntrackedFiles(repoPath, scope.Paths...) {
 			b.addUntracked(repoPath, file, "untracked")
 		}
 	}
@@ -839,14 +861,16 @@ func gsParsePorcelainFiles(porcelain string) [][2]string {
 }
 
 type gsGitDiffArgs struct {
-	WorktreePath string  `json:"worktreePath"`
-	DiffType     string  `json:"diffType"`
-	BaseBranch   *string `json:"baseBranch"`
-	BaseRemote   *string `json:"baseRemote"`
+	WorktreePath string   `json:"worktreePath"`
+	DiffType     string   `json:"diffType"`
+	BaseBranch   *string  `json:"baseBranch"`
+	BaseRemote   *string  `json:"baseRemote"`
+	FilesOnly    bool     `json:"filesOnly"`
+	Paths        []string `json:"paths"`
 }
 
 func getGitDiffCmd(_ context.Context, _ *core.Runtime, a gsGitDiffArgs) (*GitDiff, error) {
-	return GetGitDiff(a.WorktreePath, a.DiffType, a.BaseBranch, a.BaseRemote)
+	return GetGitDiff(a.WorktreePath, a.DiffType, a.BaseBranch, a.BaseRemote, GitDiffScope{FilesOnly: a.FilesOnly, Paths: a.Paths})
 }
 
 // gsStatusBase is the branch status compares a worktree against: its stored

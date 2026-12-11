@@ -742,12 +742,21 @@ function withWorktreeOwner(
  * @param baseBranch - Base branch name (used for "branch" diff type)
  * @param baseRemote - Remote the base branch lives on (defaults to origin)
  */
+/** Narrows getGitDiff. */
+export interface GitDiffScope {
+  /** List the files with counts and hash, without patch text */
+  filesOnly?: boolean
+  /** Only these repo-relative paths (both paths of a rename) */
+  paths?: string[]
+}
+
 export async function getGitDiff(
   worktreePath: string,
   diffType: 'uncommitted' | 'branch',
   baseBranch?: string,
   baseRemote?: string,
-  worktreeId?: string
+  worktreeId?: string,
+  scope?: GitDiffScope
 ): Promise<GitDiff> {
   if (!isTauri()) {
     throw new Error('Git diff needs a backend connection')
@@ -759,9 +768,11 @@ export async function getGitDiff(
       diffType,
       baseBranch,
       baseRemote,
+      ...scope,
     })
   )
-  if (worktreeId) syncGitStatusDiffTotals(worktreeId, diff)
+  // A path-limited diff has the totals of its paths only.
+  if (worktreeId && !scope?.paths) syncGitStatusDiffTotals(worktreeId, diff)
   return diff
 }
 

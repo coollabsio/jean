@@ -158,7 +158,7 @@ func TestUncommittedStatsMatchTheDiffModalForRestagedFiles(t *testing.T) {
 	gsWrite(t, filepath.Join(repo, "file.txt"), "c\n")
 	gsWrite(t, filepath.Join(repo, "new.txt"), "x\ny\n")
 
-	diff, err := GetGitDiff(repo, "uncommitted", nil, nil)
+	diff, err := GetGitDiff(repo, "uncommitted", nil, nil, GitDiffScope{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +259,7 @@ func TestUncommittedDiffWorksBeforeFirstCommit(t *testing.T) {
 	repo := t.TempDir()
 	gitT(t, repo, "init")
 	gsWrite(t, filepath.Join(repo, "hello.txt"), "hello\n")
-	d, err := GetGitDiff(repo, "uncommitted", nil, nil)
+	d, err := GetGitDiff(repo, "uncommitted", nil, nil, GitDiffScope{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +329,7 @@ func TestUncommittedDiffHandlesNonASCIIFilenames(t *testing.T) {
 	untracked := "新しい.md"
 	gsWrite(t, filepath.Join(repo, untracked), "new content\n")
 
-	d, err := GetGitDiff(repo, "uncommitted", nil, nil)
+	d, err := GetGitDiff(repo, "uncommitted", nil, nil, GitDiffScope{})
 	if err != nil {
 		t.Fatal(err)
 	}
