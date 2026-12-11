@@ -92,7 +92,7 @@ export function DevToolsDropdown({
       const model =
         session?.selected_model ??
         preferences?.selected_codex_model ??
-        'gpt-6.2-sol'
+        'gpt-6.3-astra'
       const executionMode = (store.executionModes[sessionId] ??
         session?.selected_execution_mode ??
         'plan') as ExecutionMode

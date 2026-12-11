@@ -430,9 +430,10 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
   const codexReasoning = getCatalogModelReasoning(
     modelCatalog,
     'codex',
-    preferences?.selected_codex_model ?? 'gpt-6.2-sol'
+    preferences?.selected_codex_model ?? 'gpt-6.3-astra'
   )
-  const selectedCodexModel = preferences?.selected_codex_model ?? 'gpt-6.2-sol'
+  const selectedCodexModel =
+    preferences?.selected_codex_model ?? 'gpt-6.3-astra'
   const selectedCodexReasoningOptions = withAdaptiveEffortOption(
     codexReasoning?.type === 'effort'
       ? codexReasoning.levels
@@ -2696,7 +2697,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
         >
           <InlineField label="Model">
             <Select
-              value={preferences?.selected_codex_model ?? 'gpt-6.2-sol'}
+              value={preferences?.selected_codex_model ?? 'gpt-6.3-astra'}
               onValueChange={handleCodexModelChange}
             >
               <SelectTrigger>

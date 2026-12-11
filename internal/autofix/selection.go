@@ -256,7 +256,7 @@ func normalizeClaudeProvider(backend string, provider *string) *string {
 func defaultModelForBackend(backend string) string {
 	switch backend {
 	case "codex":
-		return "gpt-6.2-sol" // the preferences default Codex model
+		return "gpt-6.3-astra" // the preferences default Codex model
 	case "opencode":
 		return "opencode/gpt-6.1-sol" // the preferences default OpenCode model
 	case "cursor":

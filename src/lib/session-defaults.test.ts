@@ -21,7 +21,7 @@ const preferences = {
 describe('resolveDefaultModelForBackend', () => {
   it.each([
     ['claude', 'claude-opus-5-5'],
-    ['codex', 'gpt-6.2-sol'],
+    ['codex', 'gpt-6.3-astra'],
     ['opencode', 'opencode/gpt-6.1-sol'],
     ['cursor', 'cursor/auto'],
   ] as const)(

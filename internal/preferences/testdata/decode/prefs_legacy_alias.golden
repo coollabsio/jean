@@ -191,7 +191,7 @@
   "default_backend": "claude",
   "disabled_backends": [],
   "default_new_session_kind": "chat",
-  "selected_codex_model": "gpt-6.2-sol",
+  "selected_codex_model": "gpt-6.3-astra",
   "selected_opencode_model": "opencode/gpt-6.1-sol",
   "selected_cursor_model": "cursor/auto",
   "selected_pi_model": "pi/sonnet",

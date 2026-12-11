@@ -131,7 +131,7 @@ func TestDetectsBackendQuotaOrAuthErrors(t *testing.T) {
 
 func TestDefaultModelsCoverAllAutoFixBackends(t *testing.T) {
 	for backend, want := range map[string]string{
-		"claude": "claude-opus-5-5", "codex": "gpt-6.2-sol", "opencode": "opencode/gpt-6.1-sol",
+		"claude": "claude-opus-5-5", "codex": "gpt-6.3-astra", "opencode": "opencode/gpt-6.1-sol",
 		"grok": "grok/grok-4.6", "antigravity": "antigravity/auto", "muse": "muse/default",
 		"cursor": "cursor/auto", "pi": "pi/sonnet", "commandcode": "commandcode/default",
 	} {

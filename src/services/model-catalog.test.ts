@@ -299,6 +299,7 @@ describe('model catalog', () => {
       'gpt-6-sol',
       'gpt-6.1-sol',
       'gpt-6.1-terra',
+      'gpt-6.3-astra',
       'gpt-6.2-sol',
       'gpt-6.2-astra',
     ]) {
@@ -318,6 +319,7 @@ describe('model catalog', () => {
 
   it('exposes fast mode for bundled GPT 6 models', () => {
     for (const model of [
+      'gpt-6.3-astra',
       'gpt-6.2-sol',
       'gpt-6.2-astra',
       'gpt-6.1-sol',

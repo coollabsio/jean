@@ -186,6 +186,8 @@ func TestSplitFastCodexModel(t *testing.T) {
 		{"gpt-6.1-terra-fast", "gpt-6.1-terra", true},
 		{"gpt-6.1-terra", "gpt-6.1-terra", false},
 		{"gpt-6.2-sol-fast", "gpt-6.2-sol", true},
+		{"gpt-6.3-astra-fast", "gpt-6.3-astra", true},
+		{"gpt-6.3-astra", "gpt-6.3-astra", false},
 		{"gpt-5.5-fast", "gpt-5.5", true},
 		{"gpt-5.4-fast", "gpt-5.4", true},
 		{"gpt-5.3-fast", "gpt-5.3", false},

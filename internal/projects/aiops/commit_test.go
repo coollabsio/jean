@@ -76,7 +76,7 @@ func TestResolveCommitMessageModel(t *testing.T) {
 		t.Errorf("stale claude model: %s", got)
 	}
 	prefs.SelectedCodexModel = "invalid"
-	if got := resolveCommitMessageModel(model.BackendCodex, "sonnet", prefs); got != "gpt-6.2-sol" {
+	if got := resolveCommitMessageModel(model.BackendCodex, "sonnet", prefs); got != "gpt-6.3-astra" {
 		t.Errorf("invalid preference: %s", got)
 	}
 	if got := resolveCommitMessageModel(model.BackendCodex, "gpt-5.6-terra", preferences.Default()); got != "gpt-5.6-terra" {

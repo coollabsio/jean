@@ -235,11 +235,11 @@ func TestLoadKeepsReviewCommentsOverridesAndFillsFinalReview(t *testing.T) {
 func TestFinalReviewModelFollowsItsBackend(t *testing.T) {
 	rt := newRuntime(t)
 	writePrefsFile(t, rt, map[string]any{
-		"selected_codex_model":  "gpt-6.2-sol",
+		"selected_codex_model":  "gpt-6.3-astra",
 		"magic_prompt_models":   map[string]any{"final_review_model": "claude-opus-5-5"},
 		"magic_prompt_backends": map[string]any{"final_review_backend": "codex"},
 	})
-	if got := loadPrefs(t, rt).MagicPromptModels.FinalReviewModel; got != "gpt-6.2-sol" {
+	if got := loadPrefs(t, rt).MagicPromptModels.FinalReviewModel; got != "gpt-6.3-astra" {
 		t.Fatalf("final_review_model = %q, want the codex model", got)
 	}
 }

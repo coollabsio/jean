@@ -1074,13 +1074,13 @@ function makeMagicPromptModelsPreset(
   }
 }
 
-/** Codex preset: use GPT-6.2 Sol for all magic prompts */
+/** Codex preset: use GPT-6.3 Astra for all magic prompts */
 export const CODEX_DEFAULT_MAGIC_PROMPT_MODELS: MagicPromptModels =
-  makeMagicPromptModelsPreset('gpt-6.2-sol')
+  makeMagicPromptModelsPreset('gpt-6.3-astra')
 
-/** Codex fast preset: use GPT-6.2 Sol Fast for all magic prompts */
+/** Codex fast preset: use GPT-6.3 Astra Fast for all magic prompts */
 export const CODEX_FAST_DEFAULT_MAGIC_PROMPT_MODELS: MagicPromptModels =
-  makeMagicPromptModelsPreset('gpt-6.2-sol-fast')
+  makeMagicPromptModelsPreset('gpt-6.3-astra-fast')
 
 /** GPT-5.6 Codex presets for all magic prompts */
 export const CODEX_56_SOL_DEFAULT_MAGIC_PROMPT_MODELS: MagicPromptModels =
@@ -2212,6 +2212,8 @@ export const effortLevelOptions: {
 // Codex Types
 // =============================================================================
 export type CodexModel =
+  | 'gpt-6.3-astra'
+  | 'gpt-6.3-astra-fast'
   | 'gpt-6.2-sol'
   | 'gpt-6.2-sol-fast'
   | 'gpt-6.2-astra'
@@ -2248,6 +2250,7 @@ export type CodexModel =
 // Codex models that support fast service tier. Fast mode is exposed via a
 // separate UI toggle, not as standalone dropdown entries.
 export const CODEX_FAST_MODEL_MAP = {
+  'gpt-6.3-astra': 'gpt-6.3-astra-fast',
   'gpt-6.2-sol': 'gpt-6.2-sol-fast',
   'gpt-6.2-astra': 'gpt-6.2-astra-fast',
   'gpt-6.1-sol': 'gpt-6.1-sol-fast',
@@ -2300,6 +2303,7 @@ export function getCodexFastInfo(model: string): CodexFastInfo {
 }
 
 export const codexModelOptions: { value: CodexModel; label: string }[] = [
+  { value: 'gpt-6.3-astra', label: 'GPT 6.3 Astra' },
   { value: 'gpt-6.2-sol', label: 'GPT 6.2 Sol' },
   { value: 'gpt-6.2-astra', label: 'GPT 6.2 Astra' },
   { value: 'gpt-6.1-sol', label: 'GPT 6.1 Sol' },
@@ -2325,6 +2329,8 @@ export const codexDefaultModelOptions: {
   value: CodexModel
   label: string
 }[] = [
+  { value: 'gpt-6.3-astra', label: 'GPT 6.3 Astra' },
+  { value: 'gpt-6.3-astra-fast', label: 'GPT 6.3 Astra Fast' },
   { value: 'gpt-6.2-sol', label: 'GPT 6.2 Sol' },
   { value: 'gpt-6.2-sol-fast', label: 'GPT 6.2 Sol Fast' },
   { value: 'gpt-6.2-astra', label: 'GPT 6.2 Astra' },
@@ -2355,6 +2361,7 @@ export const codexDefaultModelOptions: {
     option =>
       // react-doctor-disable-next-line react-doctor/js-set-map-lookups -- runs once at module load over a short model list
       ![
+        'gpt-6.3-astra',
         'gpt-6.2-sol',
         'gpt-6.2-astra',
         'gpt-6.1-sol',
@@ -2397,7 +2404,7 @@ export function normalizeCodexModel(model: string): CodexModel {
     ]
   }
 
-  return isCodexModel(model) ? model : 'gpt-6.2-sol'
+  return isCodexModel(model) ? model : 'gpt-6.3-astra'
 }
 
 export type CodexReasoningEffort = string
@@ -2962,7 +2969,7 @@ export const defaultPreferences: AppPreferences = {
   default_backend: 'claude', // Default: Claude
   disabled_backends: [], // Default: every backend enabled
   default_new_session_kind: 'chat', // Default: Jean Chat for CMD+T
-  selected_codex_model: 'gpt-6.2-sol', // Default: latest Codex model
+  selected_codex_model: 'gpt-6.3-astra', // Default: latest Codex model
   selected_opencode_model: 'opencode/gpt-6.1-sol', // Default OpenCode model
   selected_cursor_model: 'cursor/auto', // Default Cursor model
   selected_pi_model: 'pi/sonnet', // Default PI model

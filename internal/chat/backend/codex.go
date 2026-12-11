@@ -18,6 +18,8 @@ const CodexOneShotModelVerbosity = "low"
 // Jean MCP server use it.
 func SplitFastCodexModel(model string) (string, bool) {
 	switch model {
+	case "gpt-6.3-astra-fast":
+		return "gpt-6.3-astra", true
 	case "gpt-6.2-sol-fast":
 		return "gpt-6.2-sol", true
 	case "gpt-6.2-astra-fast":

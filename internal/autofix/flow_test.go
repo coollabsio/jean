@@ -289,14 +289,14 @@ func TestScanStartsIssueAndAutoYoloRunsApprovedPlan(t *testing.T) {
 		t.Fatal("yolo prompt not sent")
 	}
 	if req.SessionID != "sess-wt-7" || req.WorktreeID != "wt-7" || req.Message != yoloPrompt ||
-		*req.Model != "gpt-6.2-sol" || *req.ExecutionMode != "yolo" || *req.Backend != "codex" ||
+		*req.Model != "gpt-6.3-astra" || *req.ExecutionMode != "yolo" || *req.Backend != "codex" ||
 		*req.ThinkingLevel != model.ThinkingOff || *req.EffortLevel != model.EffortMedium || req.CustomProfileName != nil {
 		t.Fatalf("send %+v", req)
 	}
 	if got := callsOf("mark_plan_approved"); len(got) != 1 || got[0]["messageId"] != "msg-1" {
 		t.Fatalf("mark_plan_approved %v", got)
 	}
-	for command, want := range map[string]any{"set_session_backend": "codex", "set_session_model": "gpt-6.2-sol", "set_session_provider": nil} {
+	for command, want := range map[string]any{"set_session_backend": "codex", "set_session_model": "gpt-6.3-astra", "set_session_provider": nil} {
 		got := callsOf(command)
 		key := strings.TrimPrefix(command, "set_session_")
 		if len(got) != 1 || got[0][key] != want || got[0]["sessionId"] != "sess-wt-7" {
