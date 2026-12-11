@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -581,5 +582,42 @@ func TestListenerCoolsDownAfterShortLivedStreams(t *testing.T) {
 	v1sse.mu.Unlock()
 	if running {
 		t.Error("a listener in cooldown must not restart")
+	}
+}
+
+// The steered-run idle wait has no time limit (#1017). Without the
+// session.idle event it ends when the server reports the session idle, or
+// when the server stays unreachable.
+func TestSteeredIdleWaitEndsOnServerStatusOrLostServer(t *testing.T) {
+	prevPoll, prevFail := v1IdlePollInterval, v1IdlePollFailLimit
+	v1IdlePollInterval, v1IdlePollFailLimit = 20*time.Millisecond, 300*time.Millisecond
+	t.Cleanup(func() { v1IdlePollInterval, v1IdlePollFailLimit = prevPoll, prevFail })
+
+	fake := newV1Fake(t)
+	var busy atomic.Bool
+	busy.Store(true)
+	fake.handle("GET /session/status", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("directory") != "/tmp/w" {
+			t.Errorf("directory %q", r.URL.RawQuery)
+		}
+		body := `{"ses_other":{"type":"busy"}}`
+		if busy.Load() {
+			body = `{"ses_1":{"type":"busy"},"ses_other":{"type":"busy"}}`
+		}
+		fmt.Fprint(w, body)
+	})
+	sub := newV1Subscriber(context.Background(), nil, "jean-1", "wt-1", "run-1", "")
+	go func() { time.Sleep(150 * time.Millisecond); busy.Store(false) }()
+	start := time.Now()
+	v1WaitForSessionIdle(sub, fake.srv.URL, "/tmp/w", "ses_1")
+	if d := time.Since(start); d < 150*time.Millisecond {
+		t.Fatalf("returned while busy after %v", d)
+	}
+
+	fake.srv.Close()
+	start = time.Now()
+	v1WaitForSessionIdle(sub, fake.srv.URL, "/tmp/w", "ses_1")
+	if d := time.Since(start); d < 300*time.Millisecond || d > 3*time.Second {
+		t.Fatalf("unreachable server: returned after %v", d)
 	}
 }

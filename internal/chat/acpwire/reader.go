@@ -66,14 +66,15 @@ type Reader struct {
 }
 
 // Next returns the next message, or nil when none arrived within the poll
-// interval or the line is not JSON. It fails at the deadline, when the agent
+// interval or the line is not JSON. It fails at the deadline (zero: none),
+// when the agent
 // closed its output, and (with observeCancel) when the turn is cancelled.
 // Both checks come before waiting.
 func (r *Reader) Next(deadline time.Time, observeCancel bool) (any, error) {
 	if observeCancel && r.Cancelled.Cancelled() {
 		return nil, fmt.Errorf("%s request cancelled", r.Label)
 	}
-	if !time.Now().Before(deadline) {
+	if !deadline.IsZero() && !time.Now().Before(deadline) {
 		return nil, fmt.Errorf("%s ACP response timed out", r.Label)
 	}
 	timer := time.NewTimer(pollInterval)

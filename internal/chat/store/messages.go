@@ -344,7 +344,7 @@ func parseAssistantMessage(rt *core.Runtime, sessionID string, sessionBackend mo
 	if msg.Content == "" && len(msg.ToolCalls) == 0 {
 		switch run.Status {
 		case model.RunCrashed:
-			msg.Content = "*Response lost - Jean was closed before receiving a response.*"
+			msg.Content = "*Response lost - the run ended before Jean received a response.*"
 		case model.RunCompleted:
 			// An invisible empty message would hide the run (#188).
 			log.Printf("Completed run %s for session %s has empty JSONL content", run.RunID, sessionID)

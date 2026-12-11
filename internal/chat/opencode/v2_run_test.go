@@ -81,6 +81,20 @@ func TestRunTurnV2StreamsATurnToItsEnd(t *testing.T) {
 	}
 }
 
+// A chat turn has no time limit by default (#1017): 0 must not end it.
+func TestRunTurnV2WithoutATimeLimitRunsToItsEnd(t *testing.T) {
+	rt, _ := newTestRuntime(t)
+	fake := newFakeV2(t)
+	v2TurnTimeout = 0
+	fake.onPrompt = scriptTurn("session.execution.succeeded",
+		ev("session.text.delta", map[string]any{"assistantMessageID": "b", "ordinal": 0, "delta": "done"}),
+	)
+	resp, err := runTurnV2(context.Background(), rt, fake.opencodeServer(), v2Req(rt))
+	if err != nil || resp.Cancelled || resp.Content != "done" {
+		t.Fatalf("response %+v err %v", resp, err)
+	}
+}
+
 func TestRunTurnV2FailedTurnEmitsTheError(t *testing.T) {
 	rt, events := newTestRuntime(t)
 	fake := newFakeV2(t)
