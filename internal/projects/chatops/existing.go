@@ -146,7 +146,7 @@ type exSetupResult struct {
 // create_worktree_from_existing_branch and checkout_pr do. A failing script
 // is recorded, not fatal.
 func exRunSetupScript(worktreePath, projectPath, branch string) *exSetupResult {
-	config := resolveJeanConfig(worktreePath, projectPath)
+	config := projects.ResolveJeanConfig(worktreePath, projectPath)
 	if config == nil || config.Scripts.Setup == nil {
 		return nil
 	}

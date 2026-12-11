@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@/test/test-utils'
 import { defaultPreferences } from '@/types/preferences'
 import { MagicPromptsPane } from './MagicPromptsPane'
+import type { EffectiveMagic } from '@/services/magic'
+import type * as MagicModule from '@/services/magic'
+import type * as TransportModule from '@/lib/transport'
 
 const mutateMock = vi.fn()
 let installedBackendsMock = ['claude', 'codex']
@@ -36,6 +39,38 @@ vi.mock('@/services/preferences', () => ({
   }),
   usePatchPreferences: () => ({ mutate: mutateMock }),
 }))
+
+const invokeForServerMock = vi.fn()
+let effectiveMagicMock: EffectiveMagic | undefined
+
+vi.mock('@/lib/transport', async importOriginal => ({
+  ...(await importOriginal<typeof TransportModule>()),
+  invokeForServer: (...args: unknown[]) => invokeForServerMock(...args),
+}))
+
+vi.mock('@/services/magic', async importOriginal => ({
+  ...(await importOriginal<typeof MagicModule>()),
+  useEffectiveMagic: () => ({ data: effectiveMagicMock, isLoading: false }),
+}))
+
+function makeEffectiveMagic(
+  sources: EffectiveMagic['sources'] = {}
+): EffectiveMagic {
+  return {
+    magic_prompts: defaultPreferences.magic_prompts,
+    magic_prompt_models: defaultPreferences.magic_prompt_models,
+    magic_prompt_providers: defaultPreferences.magic_prompt_providers,
+    magic_prompt_backends: defaultPreferences.magic_prompt_backends,
+    magic_prompt_efforts: defaultPreferences.magic_prompt_efforts,
+    magic_prompt_modes: {
+      ...defaultPreferences.magic_prompt_modes,
+      investigate_issue_mode: 'plan',
+    },
+    magic_code_review_configs: [],
+    custom_magic_commands: [],
+    sources,
+  }
+}
 
 vi.mock('@/hooks/useInstalledBackends', () => ({
   useInstalledBackends: () => ({ installedBackends: installedBackendsMock }),
@@ -151,6 +186,9 @@ class ResizeObserverMock {
 
 beforeEach(() => {
   mutateMock.mockReset()
+  invokeForServerMock.mockReset()
+  invokeForServerMock.mockResolvedValue({})
+  effectiveMagicMock = undefined
   installedBackendsMock = ['claude', 'codex']
   codexCatalogOptionsMock = [{ value: 'gpt-6-astra', label: 'GPT 6 Astra' }]
   preferencesMock = { ...defaultPreferences }
@@ -1011,5 +1049,99 @@ describe('MagicPromptsPane', () => {
     expect(
       within(review).getByRole('combobox', { name: 'Review 1 reasoning' })
     ).toHaveClass('w-full')
+  })
+})
+
+describe('MagicPromptsPane in project mode', () => {
+  it('writes a changed setting as a project override', async () => {
+    const user = userEvent.setup()
+    effectiveMagicMock = makeEffectiveMagic()
+    render(<MagicPromptsPane projectId="proj-1" />)
+
+    await user.click(screen.getByRole('combobox', { name: 'Default mode' }))
+    await user.click(screen.getByRole('option', { name: 'Full access' }))
+
+    await vi.waitFor(() =>
+      expect(invokeForServerMock).toHaveBeenCalledWith(
+        'local',
+        'set_project_magic_value',
+        {
+          projectId: 'proj-1',
+          group: 'modes',
+          key: 'investigate_issue_mode',
+          value: 'yolo',
+        }
+      )
+    )
+    expect(invokeForServerMock).toHaveBeenCalledTimes(1)
+    expect(mutateMock).not.toHaveBeenCalled()
+  })
+
+  it('removes a project override on reset', async () => {
+    const user = userEvent.setup()
+    effectiveMagicMock = makeEffectiveMagic({
+      modes: { investigate_issue_mode: 'project' },
+    })
+    render(<MagicPromptsPane projectId="proj-1" />)
+
+    await user.click(
+      screen.getByRole('button', { name: 'Reset mode to inherited value' })
+    )
+
+    await vi.waitFor(() =>
+      expect(invokeForServerMock).toHaveBeenCalledWith(
+        'local',
+        'set_project_magic_value',
+        {
+          projectId: 'proj-1',
+          group: 'modes',
+          key: 'investigate_issue_mode',
+          value: null,
+        }
+      )
+    )
+  })
+
+  it('marks prompt text that comes from jean.json', () => {
+    effectiveMagicMock = makeEffectiveMagic({
+      prompts: { investigate_issue: 'jean_json' },
+    })
+    render(<MagicPromptsPane projectId="proj-1" />)
+
+    expect(screen.getByText('From jean.json')).toBeInTheDocument()
+    expect(screen.queryByTestId('magic-prompts-bulk-controls')).toBeNull()
+  })
+
+  it('overrides the review runners with the inherited list', async () => {
+    const user = userEvent.setup()
+    effectiveMagicMock = makeEffectiveMagic()
+    render(<MagicPromptsPane projectId="proj-1" />)
+
+    await user.click(screen.getByRole('combobox', { name: 'Magic prompt' }))
+    await user.click(screen.getByRole('option', { name: 'Code Review' }))
+    expect(
+      screen.getByRole('combobox', { name: 'Review 1 backend' })
+    ).toBeDisabled()
+    await user.click(
+      screen.getByRole('switch', {
+        name: 'Override reviewers for this project',
+      })
+    )
+
+    await vi.waitFor(() =>
+      expect(invokeForServerMock).toHaveBeenCalledWith(
+        'local',
+        'set_project_magic_review_configs',
+        {
+          projectId: 'proj-1',
+          configs: [
+            expect.objectContaining({
+              backend: 'claude',
+              model: expect.any(String),
+            }),
+          ],
+        }
+      )
+    )
   })
 })

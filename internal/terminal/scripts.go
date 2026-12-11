@@ -8,11 +8,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/coollabsio/jean/internal/core"
-	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/projects"
 )
 
@@ -120,11 +118,11 @@ func packageManagerBinary(manager string) string {
 
 // --- jean.json resolution ---------------------------------------------------
 //
-// The projects package has ReadJeanConfig but not the worktree/project
-// resolution, so this package has its own.
+// projects.ResolveJeanConfig picks between the worktree and project copies;
+// this package maps a worktree path to its project.
 
 func resolveJeanConfigForWorktree(rt *core.Runtime, worktreePath string) *projects.JeanConfig {
-	return resolveJeanConfig(worktreePath, projectPathForWorktree(rt, worktreePath))
+	return projects.ResolveJeanConfig(worktreePath, projectPathForWorktree(rt, worktreePath))
 }
 
 func projectPathForWorktree(rt *core.Runtime, worktreePath string) string {
@@ -145,67 +143,4 @@ func projectPathForWorktree(rt *core.Runtime, worktreePath string) string {
 		return ""
 	}
 	return ""
-}
-
-type jeanConfigCandidate struct {
-	config      *projects.JeanConfig
-	dirty       bool
-	committedAt uint64
-}
-
-// resolveJeanConfig reads jean.json for a worktree, preferring the project's
-// copy when it is newer: a locally edited (dirty) file wins over a clean one,
-// otherwise the later commit wins, with ties going to the project.
-func resolveJeanConfig(worktreePath, projectPath string) *projects.JeanConfig {
-	worktree := jeanConfigCandidateAt(worktreePath)
-	var project *jeanConfigCandidate
-	if projectPath != "" && !sameRepoPath(projectPath, worktreePath) {
-		project = jeanConfigCandidateAt(projectPath)
-	}
-	switch {
-	case worktree == nil && project == nil:
-		return nil
-	case project == nil:
-		return worktree.config
-	case worktree == nil:
-		return project.config
-	case project.dirty && !worktree.dirty:
-		return project.config
-	case worktree.dirty && !project.dirty:
-		return worktree.config
-	case project.committedAt >= worktree.committedAt:
-		return project.config
-	}
-	return worktree.config
-}
-
-func jeanConfigCandidateAt(path string) *jeanConfigCandidate {
-	config := projects.ReadJeanConfig(path)
-	if config == nil {
-		return nil
-	}
-	return &jeanConfigCandidate{config: config, dirty: jeanJSONIsDirty(path), committedAt: jeanJSONCommittedAt(path)}
-}
-
-func sameRepoPath(left, right string) bool {
-	return filepath.Clean(strings.TrimRight(left, `/\`)) == filepath.Clean(strings.TrimRight(right, `/\`))
-}
-
-// jeanJSONIsDirty: outside a git checkout (or when git fails) an on-disk
-// file is locally authoritative.
-func jeanJSONIsDirty(repoPath string) bool {
-	out, err := platform.WSLAwareCommand("git", repoPath, "status", "--porcelain", "--untracked-files=normal", "--", "jean.json").Output()
-	if err != nil {
-		return true
-	}
-	return strings.TrimSpace(string(out)) != ""
-}
-
-func jeanJSONCommittedAt(repoPath string) uint64 {
-	out, err := platform.WSLAwareCommand("git", repoPath, "log", "-1", "--format=%ct", "--", "jean.json").Output()
-	if err != nil {
-		return 0
-	}
-	ts, _ := strconv.ParseUint(strings.TrimSpace(string(out)), 10, 64)
-	return ts
 }

@@ -636,6 +636,12 @@
   "delete_pi_provider": {
     "args": null
   },
+  "delete_project_magic_command": {
+    "args": [
+      "commandId",
+      "projectId"
+    ]
+  },
   "delete_secret": {
     "args": [
       "id"
@@ -1011,6 +1017,12 @@
       "prNumber",
       "projectPath",
       "sessionId",
+      "worktreeId"
+    ]
+  },
+  "get_effective_magic_settings": {
+    "args": [
+      "projectId",
       "worktreeId"
     ]
   },
@@ -2990,6 +3002,20 @@
       "projectId"
     ]
   },
+  "set_project_magic_review_configs": {
+    "args": [
+      "configs",
+      "projectId"
+    ]
+  },
+  "set_project_magic_value": {
+    "args": [
+      "group",
+      "key",
+      "projectId",
+      "value"
+    ]
+  },
   "set_recent_session_pinned": {
     "args": null
   },
@@ -3551,6 +3577,12 @@
   },
   "upsert_pi_provider": {
     "args": null
+  },
+  "upsert_project_magic_command": {
+    "args": [
+      "command",
+      "projectId"
+    ]
   },
   "validate_http_bind_host": {
     "args": [

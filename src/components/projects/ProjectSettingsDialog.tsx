@@ -1,5 +1,12 @@
 import { useState, useCallback } from 'react'
-import { Bot, Settings, Plug, FileJson, Cable } from '@/components/icons/reicon'
+import {
+  Bot,
+  Settings,
+  Plug,
+  FileJson,
+  Cable,
+  Wand2,
+} from '@/components/icons/reicon'
 import { ModalCloseButton } from '@/components/ui/modal-close-button'
 import { SettingsPage } from '@/components/preferences/SettingsPage'
 import {
@@ -26,6 +33,8 @@ import { McpServersPane } from './panes/McpServersPane'
 import { JeanJsonPane } from './panes/JeanJsonPane'
 import { AutoFixPane } from './panes/AutoFixPane'
 import { IntegrationsPane } from './panes/IntegrationsPane'
+import { MagicPromptsPane } from '@/components/preferences/panes/MagicPromptsPane'
+import { cn } from '@/lib/utils'
 
 type ProjectSettingsPane =
   | 'general'
@@ -33,11 +42,13 @@ type ProjectSettingsPane =
   | 'mcp-servers'
   | 'jean-json'
   | 'auto-fix'
+  | 'magic-prompts'
 
 const navigationItems = [
   { id: 'general' as const, name: 'General', icon: Settings },
   { id: 'integrations' as const, name: 'Integrations', icon: Cable },
   { id: 'auto-fix' as const, name: 'Mr. Robot', icon: Bot },
+  { id: 'magic-prompts' as const, name: 'Magic Prompts', icon: Wand2 },
   { id: 'mcp-servers' as const, name: 'MCP Servers', icon: Plug },
   { id: 'jean-json' as const, name: 'Jean.json', icon: FileJson },
 ]
@@ -50,6 +61,8 @@ const getPaneTitle = (pane: ProjectSettingsPane): string => {
       return 'Integrations'
     case 'auto-fix':
       return 'Mr. Robot'
+    case 'magic-prompts':
+      return 'Magic Prompts'
     case 'mcp-servers':
       return 'MCP Servers'
     case 'jean-json':
@@ -188,7 +201,12 @@ function ProjectSettingsDialogContent({
             {safeProjectId && projectPath && (
               <div
                 key={activePane}
-                className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col gap-10 py-10"
+                className={cn(
+                  'mx-auto flex w-full min-w-0 flex-col gap-10 py-10',
+                  activePane === 'magic-prompts'
+                    ? 'max-w-[1200px]'
+                    : 'max-w-[760px]'
+                )}
               >
                 <h1 className="text-[30px] leading-9 font-medium tracking-tight text-foreground">
                   {getPaneTitle(activePane)}
@@ -210,6 +228,9 @@ function ProjectSettingsDialogContent({
                 )}
                 {activePane === 'auto-fix' && (
                   <AutoFixPane projectId={safeProjectId} />
+                )}
+                {activePane === 'magic-prompts' && (
+                  <MagicPromptsPane projectId={safeProjectId} />
                 )}
                 {activePane === 'jean-json' && (
                   <JeanJsonPane

@@ -89,7 +89,8 @@ import {
 import { useLoadedLinearIssueContexts } from '@/services/linear'
 import { useLoadedSentryContexts } from '@/services/sentry'
 import { useChatStore, DEFAULT_THINKING_LEVEL } from '@/store/chat-store'
-import { usePreferences, usePatchPreferences } from '@/services/preferences'
+import { usePatchPreferences } from '@/services/preferences'
+import { useMagicPreferences } from '@/services/magic'
 import { getLabelTextColor } from '@/lib/label-colors'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import { SettingsTargetProvider } from '@/lib/settings-target'
@@ -198,6 +199,7 @@ import { useUIStore } from '@/store/ui-store'
 import { buildMcpConfigJson } from '@/services/mcp'
 import { CHECK_GITHUB_ISSUES_PROMPT } from '@/lib/github-discovery-prompt'
 import { routeCurrentSessionMagicPrompt } from '@/lib/magic-prompt-pty'
+import type { CustomMagicCommandDetail } from '@/lib/custom-magic-command'
 import { buildCommentAndCloseIssuePrompt } from '@/lib/github-issue-close-prompt'
 import { buildCommitInSessionPrompt } from '@/lib/commit-in-session-prompt'
 import { withCloseSessionStep } from '@/lib/close-session-prompt'
@@ -229,7 +231,7 @@ import {
 import { useAvailablePiModels } from '@/services/pi-cli'
 import { usePrStatus, usePrStatusEvents } from '@/services/pr-status'
 import type { PrDisplayStatus, CheckStatus } from '@/types/pr-status'
-import type { QueuedMessage, Session } from '@/types/chat'
+import type { ExecutionMode, QueuedMessage, Session } from '@/types/chat'
 import type { DiffRequest } from '@/types/git-diff'
 import {
   getEffectiveSessionWaiting,
@@ -747,7 +749,8 @@ const ChatWindowContent = memo(function ChatWindowContent({
     isSessionSwitching,
   ])
 
-  const { data: preferences } = usePreferences()
+  // Magic settings merged with this worktree's project overrides.
+  const preferences = useMagicPreferences({ worktreeId: activeWorktreeId })
   const patchPreferences = usePatchPreferences()
   const sessionModalOpen = useUIStore(state => state.sessionChatModalOpen)
   const focusChatShortcut = formatShortcutDisplay(
@@ -1974,15 +1977,19 @@ const ChatWindowContent = memo(function ChatWindowContent({
     handleClearClaudeGoal,
   ])
 
-  // Sends a magic prompt to this session with the selected backend/model/mode
+  // Sends a magic prompt to this session with the selected backend/model/mode.
+  // `executionMode` switches the session's mode for this and later runs.
   const sendMagicPrompt = useCallback(
-    (prompt: string, closeSession = false) => {
+    (prompt: string, closeSession = false, executionMode?: ExecutionMode) => {
       const message = withCloseSessionStep(
         prompt,
         closeSession ? activeSessionId : null
       )
       if (routeCurrentSessionMagicPrompt(activeSessionId, message) !== 'chat') {
         return
+      }
+      if (executionMode && activeSessionId) {
+        setExecutionMode(activeSessionId, executionMode)
       }
       sendMessageNow({
         id: generateId(),
@@ -1993,7 +2000,7 @@ const ChatWindowContent = memo(function ChatWindowContent({
         pendingTextFiles: [],
         model: selectedModelRef.current,
         provider: selectedProviderRef.current,
-        executionMode: executionModeRef.current,
+        executionMode: executionMode ?? executionModeRef.current,
         thinkingLevel: selectedThinkingLevelRef.current,
         effortLevel: usesEffortFor(
           selectedBackendRef.current,
@@ -2006,7 +2013,20 @@ const ChatWindowContent = memo(function ChatWindowContent({
         queuedAt: Date.now(),
       })
     },
-    [activeSessionId, getMcpConfig, sendMessageNow]
+    [activeSessionId, getMcpConfig, sendMessageNow, setExecutionMode]
+  )
+
+  // Custom magic command with target current_session: send in the active
+  // session of this worktree. False tells the runner to open a new session.
+  const handleCustomCommand = useCallback(
+    (detail: CustomMagicCommandDetail) => {
+      if (!activeSessionId || detail.worktreeId !== activeWorktreeId) {
+        return false
+      }
+      sendMagicPrompt(detail.prompt, false, detail.executionMode)
+      return true
+    },
+    [activeSessionId, activeWorktreeId, sendMagicPrompt]
   )
 
   const handleCommitInSession = useCallback(
@@ -2315,6 +2335,7 @@ const ChatWindowContent = memo(function ChatWindowContent({
     handleInvestigateWorkflowRun,
     handleInvestigate,
     handleReviewComments,
+    handleCustomCommand,
     isModal,
     sessionModalOpen,
   })

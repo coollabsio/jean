@@ -526,6 +526,7 @@ export const ChatToolbar = memo(function ChatToolbar({
             {onOpenMagicModal && (
               <MobileToolbarMenu
                 isDisabled={false}
+                worktreeId={worktreeId}
                 hasOpenPr={hasOpenPr}
                 hasIssueContexts={loadedIssueContexts.length > 0}
                 hasSentryContexts={loadedSentryContexts.length > 0}

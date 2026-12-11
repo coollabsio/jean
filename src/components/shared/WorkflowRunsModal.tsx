@@ -51,7 +51,7 @@ import {
   chatQueryKeys,
 } from '@/services/chat'
 import type { WorktreeSessions } from '@/types/chat'
-import { usePreferences } from '@/services/preferences'
+import { useMagicPreferences } from '@/services/magic'
 import { openExternal } from '@/lib/platform'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { resolveBackend } from '@/lib/model-utils'
@@ -165,7 +165,10 @@ export function WorkflowRunsModal() {
   const targetServerId = projects?.find(
     project => project.id === workflowRunsModalProjectId
   )?.serverId
-  const { data: preferences } = usePreferences(targetServerId)
+  const preferences = useMagicPreferences(
+    { projectId: workflowRunsModalProjectId },
+    targetServerId
+  )
   const setWorkflowRunsModalOpen = useUIStore(
     state => state.setWorkflowRunsModalOpen
   )

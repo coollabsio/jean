@@ -523,7 +523,7 @@ func runReviewWithAIRegistered(ctx context.Context, rt *core.Runtime, a runRevie
 
 	magicBackend := deref(a.Backend)
 	if a.Backend == nil {
-		magicBackend = magicBackendPref(rt, func(m preferences.MagicPromptBackends) *string { return m.CodeReviewBackend })
+		magicBackend = magicBackendPref(rt, worktree.ID, "", func(m preferences.MagicPromptBackends) *string { return m.CodeReviewBackend })
 	}
 	response, err := generateReview(ctx, rt, reviewRequest{
 		prompt: prompt, model: deref(a.Model), customProfile: deref(a.CustomProfileName),

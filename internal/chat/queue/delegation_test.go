@@ -188,7 +188,7 @@ func TestArmedRunEndEnqueuesOneUpdateWithoutRecapAndDisarms(t *testing.T) {
 			t.Fatalf("%s = %s", key, m[key])
 		}
 	}
-	req, err := sendRequest(e.rt, q[0])
+	req, err := sendRequest(e.rt, q[0], "")
 	must(t, err)
 	if req.IncludeRecap == nil || *req.IncludeRecap {
 		t.Fatal("update turn includes the recap")

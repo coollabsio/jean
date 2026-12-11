@@ -27,7 +27,7 @@ import { Markdown } from '@/components/ui/markdown'
 import { MessageThreadContextMenu } from '@/components/chat/message-thread-context-menu'
 import { cn } from '@/lib/utils'
 import { Kbd } from '@/components/ui/kbd'
-import { usePreferences } from '@/services/preferences'
+import { useMagicPreferences } from '@/services/magic'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import { useGhLogin } from '@/hooks/useGhLogin'
 import { useGlabLogin } from '@/hooks/useGlabLogin'
@@ -96,7 +96,7 @@ export function LoadContextModal({
   const serverId = worktreeId
     ? parseServerResourceKey(worktreeId)?.serverId
     : undefined
-  const { data: preferences } = usePreferences(serverId)
+  const preferences = useMagicPreferences({ worktreeId }, serverId)
 
   // Resolve the project's git host provider for provider-aware auth + wording.
   const { data: providerInfo, isLoading: isProviderLoading } =

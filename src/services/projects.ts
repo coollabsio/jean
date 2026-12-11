@@ -48,6 +48,7 @@ import type {
   WorktreeSetupCompleteEvent,
   RecentWorktreeItem,
   RecentWorktreesResponse,
+  JeanMagic,
 } from '@/types/projects'
 import { isFolder } from '@/types/projects'
 import type {
@@ -2520,6 +2521,7 @@ export interface JeanConfig {
   }
   ports?: PortEntry[] | null
   provider?: ProviderConfig | null
+  magic?: JeanMagic | null
 }
 
 /**

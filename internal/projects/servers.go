@@ -631,9 +631,13 @@ func ServerSystemPrompt(rt *core.Runtime, worktreeID string) (prompt string, ok 
 	if project == nil || project.Server == nil {
 		return "", false
 	}
+	var prefs *preferences.AppPreferences
+	if p, err := preferences.Load(rt); err == nil {
+		prefs = &p
+	}
 	template := DefaultServerSystemPrompt()
-	if prefs, err := preferences.Load(rt); err == nil && prefs.MagicPrompts.ServerSystemPrompt != nil {
-		if custom := strings.TrimSpace(*prefs.MagicPrompts.ServerSystemPrompt); custom != "" {
+	if stored := effectiveMagicIn(data, prefs, worktreeID, "").MagicPrompts.ServerSystemPrompt; stored != nil {
+		if custom := strings.TrimSpace(*stored); custom != "" {
 			template = custom
 		}
 	}

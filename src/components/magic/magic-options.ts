@@ -16,8 +16,10 @@ import {
   MessageSquare,
   RefreshCw,
   ShieldAlert,
+  Sparkles,
   Undo2,
 } from '@/components/icons/reicon'
+import type { MagicCommand } from '@/types/preferences'
 
 /*
  * Shared magic menu definition. Used by MagicModal (desktop + mobile grid) and
@@ -52,6 +54,22 @@ export type MagicOption =
   | 'review-comments'
   | 'revert-last-commit'
 
+/** Menu id of a custom magic command: `custom:<command id>`. */
+export type CustomMagicOptionId = `custom:${string}`
+
+export function customMagicOptionId(commandId: string): CustomMagicOptionId {
+  return `custom:${commandId}`
+}
+
+export function isCustomMagicOption(id: string): id is CustomMagicOptionId {
+  return id.startsWith('custom:')
+}
+
+/** Command id of a `custom:<id>` menu id. */
+export function customMagicCommandId(id: CustomMagicOptionId): string {
+  return id.slice('custom:'.length)
+}
+
 export interface MagicActionOptions {
   /** Close the session after the action succeeds (Shift, or the mobile dropdown). */
   closeSession?: boolean
@@ -60,17 +78,27 @@ export interface MagicActionOptions {
 /** `magic-option` event detail: an option, or an option with run options. */
 export type MagicOptionEventDetail =
   | MagicOption
-  | ({ option: MagicOption } & MagicActionOptions)
+  | CustomMagicOptionId
+  | ({ option: MagicOption | CustomMagicOptionId } & MagicActionOptions)
 
 /** Options shown as menu items (load-context is only reachable via events). */
 export type MagicMenuOption = Exclude<MagicOption, 'load-context'>
 
+/** Any menu item id: a built-in option or a custom command. */
+export type MagicMenuItemId = MagicMenuOption | CustomMagicOptionId
+
 export interface MagicOptionItem {
-  id: MagicMenuOption
+  id: MagicMenuItemId
   label: string
   icon: typeof GitCommitHorizontal
+  /** Shortcut key. Empty for custom commands past the ninth. */
   key: string
+  /** Custom commands: where the command comes from, e.g. `jean_json`. */
+  source?: string
 }
+
+/** Custom commands only get digit keys, and only in the native app. */
+export const CUSTOM_MAGIC_KEY_COUNT = 9
 
 export interface MagicSection {
   header: string
@@ -93,7 +121,7 @@ export interface MagicOptionAvailability {
 
 /** Whether an option is unavailable because required context is missing. */
 export function isMagicOptionUnavailable(
-  option: MagicOption,
+  option: MagicOption | CustomMagicOptionId,
   {
     hasOpenPr,
     hasIssueContexts,
@@ -119,7 +147,12 @@ export function isMagicOptionUnavailable(
   }
 }
 
-export function buildMagicColumns(hasOpenPr: boolean): MagicColumns {
+export function buildMagicColumns(
+  hasOpenPr: boolean,
+  customCommands: readonly (Pick<MagicCommand, 'id' | 'name'> & {
+    source?: string
+  })[] = []
+): MagicColumns {
   const left: MagicSection[] = [
     {
       header: 'Context',
@@ -270,6 +303,19 @@ export function buildMagicColumns(hasOpenPr: boolean): MagicColumns {
       ],
     },
   ]
+
+  if (customCommands.length > 0) {
+    right.push({
+      header: 'Custom',
+      options: customCommands.map((command, index) => ({
+        id: customMagicOptionId(command.id),
+        label: command.name,
+        icon: Sparkles,
+        key: index < CUSTOM_MAGIC_KEY_COUNT ? String(index + 1) : '',
+        source: command.source,
+      })),
+    })
+  }
 
   return { left, right, all: [...left, ...right] }
 }

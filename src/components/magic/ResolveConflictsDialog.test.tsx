@@ -9,6 +9,9 @@ const prefsState: { value: Partial<AppPreferences> } = { value: {} }
 vi.mock('@/services/preferences', () => ({
   usePreferences: () => ({ data: prefsState.value }),
 }))
+vi.mock('@/services/magic', () => ({
+  useMagicPreferences: () => prefsState.value,
+}))
 vi.mock('@/services/projects', () => ({
   useWorktree: () => ({ data: null }),
   useProjects: () => ({ data: [] }),

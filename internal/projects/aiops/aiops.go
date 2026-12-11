@@ -19,6 +19,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/preferences"
+	"github.com/coollabsio/jean/internal/projects"
 )
 
 func deref[T any](p *T) T {
@@ -99,7 +100,29 @@ func readPreferences(rt *core.Runtime) preferences.AppPreferences {
 	return p
 }
 
+// readMagicPreferences is readPreferences with the magic prompt settings of
+// the worktree's (or project's) overrides. Empty ids give the global ones.
+func readMagicPreferences(rt *core.Runtime, worktreeID, projectID string) preferences.AppPreferences {
+	p := readPreferences(rt)
+	projects.ApplyEffectiveMagic(rt, &p, worktreeID, projectID)
+	return p
+}
+
 // magicBackendPref returns a per-operation backend preference ("" for none).
-func magicBackendPref(rt *core.Runtime, pick func(preferences.MagicPromptBackends) *string) string {
-	return deref(pick(readPreferences(rt).MagicPromptBackends))
+func magicBackendPref(rt *core.Runtime, worktreeID, projectID string, pick func(preferences.MagicPromptBackends) *string) string {
+	return deref(pick(readMagicPreferences(rt, worktreeID, projectID).MagicPromptBackends))
+}
+
+// projectIDForPath is the id of the project checked out at path ("" if none).
+func projectIDForPath(rt *core.Runtime, path string) string {
+	data, err := projects.LoadProjectsData(rt)
+	if err != nil {
+		return ""
+	}
+	for i := range data.Projects {
+		if data.Projects[i].Path == path {
+			return data.Projects[i].ID
+		}
+	}
+	return ""
 }

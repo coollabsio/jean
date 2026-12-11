@@ -17,6 +17,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/preferences"
+	"github.com/coollabsio/jean/internal/projects"
 )
 
 // Context summaries saved from a session.
@@ -103,8 +104,11 @@ func GenerateContextFromSession(ctx context.Context, rt *core.Runtime, req Gener
 	prompt = strings.ReplaceAll(prompt, "{conversation}", formatMessagesForSummary(messages))
 
 	magicBackend := ""
-	if prefs, err := preferences.Read(rt); err == nil && prefs.MagicPromptBackends.ContextSummaryBackend != nil {
-		magicBackend = *prefs.MagicPromptBackends.ContextSummaryBackend
+	if prefs, err := preferences.Read(rt); err == nil {
+		projects.ApplyEffectiveMagic(rt, &prefs, req.WorktreeID, "")
+		if prefs.MagicPromptBackends.ContextSummaryBackend != nil {
+			magicBackend = *prefs.MagicPromptBackends.ContextSummaryBackend
+		}
 	}
 	summary, err := summarize(ctx, rt, summaryRequest{
 		prompt:            prompt,

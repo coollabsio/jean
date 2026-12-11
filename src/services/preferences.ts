@@ -97,6 +97,9 @@ export function applyOneShotKeybindingMigrations(
 import { hasBackend, hasBackendTransport } from '@/lib/environment'
 import { preserveQueryCacheOnError } from '@/lib/query-error'
 
+/** `magicQueryKeys.all` (services/magic imports this module). */
+const MAGIC_QUERY_KEY = ['magic'] as const
+
 // Query keys for preferences
 export const preferencesQueryKeys = {
   all: ['preferences'] as const,
@@ -205,6 +208,7 @@ export function useUpdateServerPreferences() {
     onSuccess: envelope => {
       queryClient.setQueryData(['server-preferences', serverId], envelope)
       queryClient.invalidateQueries({ queryKey: preferencesQueryKeys.all })
+      queryClient.invalidateQueries({ queryKey: MAGIC_QUERY_KEY })
     },
   })
 }
@@ -296,6 +300,7 @@ export function usePatchPreferences() {
       queryClient.invalidateQueries({
         queryKey,
       })
+      queryClient.invalidateQueries({ queryKey: MAGIC_QUERY_KEY })
       logger.info('Preferences cache invalidated after patch')
     },
     onError: () => {
@@ -344,6 +349,7 @@ export function useSavePreferences() {
       queryClient.invalidateQueries({
         queryKey: preferencesQueryKeys.preferences(),
       })
+      queryClient.invalidateQueries({ queryKey: MAGIC_QUERY_KEY })
       logger.info('Preferences cache updated')
     },
   })

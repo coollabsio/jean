@@ -95,7 +95,7 @@ import {
 import { useTheme } from '@/hooks/use-theme'
 import { useUIStore } from '@/store/ui-store'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { usePreferences } from '@/services/preferences'
+import { useMagicPreferences } from '@/services/magic'
 import { CommitsTabView } from './CommitsTabView'
 import { CheckpointsTabView } from './CheckpointsTabView'
 import { GitDiffFileTree } from './GitDiffFileTree'
@@ -278,7 +278,9 @@ export function GitDiffModal({
   const dialogContentRef = useRef<HTMLDivElement>(null)
   const { theme } = useTheme()
   const isMobile = useIsMobile()
-  const { data: preferences } = usePreferences()
+  const preferences = useMagicPreferences({
+    worktreeId: diffRequest?.worktreeId,
+  })
   const gitDiffSelectedFiles = useUIStore(state => state.gitDiffSelectedFiles)
   const gitDiffViewMode = useUIStore(state => state.gitDiffViewMode)
   const setGitDiffViewMode = useUIStore(state => state.setGitDiffViewMode)

@@ -66,6 +66,15 @@ const mocks = vi.hoisted(() => {
     preferencesServerId: vi.fn(),
     worktreePaths: {} as Record<string, string>,
     worktree,
+    customCommands: [] as {
+      id: string
+      name: string
+      prompt: string
+      target: 'new_session' | 'current_session'
+      source: 'global' | 'jean_json' | 'project'
+    }[],
+    runCustomMagicCommand: vi.fn(),
+    isNativeApp: false,
   }
 })
 
@@ -277,6 +286,19 @@ vi.mock('@/services/commit-jobs', () => ({
 }))
 
 vi.mock('@/lib/transport', () => ({ invoke: mocks.invokeMock }))
+vi.mock('@/services/magic', async importOriginal => ({
+  ...(await importOriginal()),
+  useEffectiveMagic: () => ({
+    data: { custom_magic_commands: mocks.customCommands },
+  }),
+}))
+vi.mock('@/lib/custom-magic-command', () => ({
+  runCustomMagicCommand: mocks.runCustomMagicCommand,
+}))
+vi.mock('@/lib/environment', async importOriginal => ({
+  ...(await importOriginal()),
+  isNativeApp: () => mocks.isNativeApp,
+}))
 vi.mock('@/lib/platform', () => ({
   openExternal: mocks.openExternal,
   isMacOS: false,
@@ -343,6 +365,8 @@ describe('MagicModal manual PR link', () => {
     mocks.selectedWorktreeId = 'wt-1'
     mocks.installedBackends = ['claude', 'codex']
     mocks.resolveConflictsBackend = 'codex'
+    mocks.customCommands = []
+    mocks.isNativeApp = false
     mocks.invokeMock.mockImplementation((command: string) => {
       if (command === 'detect_and_link_pr') return Promise.resolve(null)
       if (command === 'link_worktree_pr') {
@@ -879,6 +903,65 @@ describe('MagicModal manual PR link', () => {
 
     expect(screen.queryByRole('button', { name: /release post/i })).toBeNull()
   })
+
+  it('runs a custom command from the Custom section on canvas', async () => {
+    const user = userEvent.setup()
+    mocks.customCommands = [
+      {
+        id: 'lint',
+        name: 'Lint Fix',
+        prompt: 'Fix lint on {branch}',
+        target: 'current_session',
+        source: 'jean_json',
+      },
+    ]
+    render(<MagicModal />)
+
+    const section = screen.getByTestId('magic-column-right')
+    expect(within(section).getByText('Custom')).toBeInTheDocument()
+    const action = screen.getByRole('button', { name: 'Lint Fix' })
+    expect(action).toBeEnabled()
+    expect(action).toHaveAttribute('title', 'From jean.json')
+    await user.click(action)
+
+    expect(mocks.runCustomMagicCommand).toHaveBeenCalledWith(
+      expect.objectContaining({
+        command: expect.objectContaining({ id: 'lint' }),
+        worktree: expect.objectContaining({
+          id: 'wt-1',
+          path: '/repo/worktree',
+        }),
+      })
+    )
+  })
+
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])(
+    'digit keys run custom commands only in the native app (native=%s)',
+    async (native, calls) => {
+      const user = userEvent.setup()
+      mocks.isNativeApp = native
+      mocks.customCommands = [
+        {
+          id: 'docs',
+          name: 'Docs',
+          prompt: 'Write docs',
+          target: 'new_session',
+          source: 'global',
+        },
+      ]
+      render(<MagicModal />)
+
+      expect(
+        screen.getByRole('button', { name: native ? 'Docs 1' : 'Docs' })
+      ).toBeInTheDocument()
+      await user.keyboard('1')
+
+      expect(mocks.runCustomMagicCommand).toHaveBeenCalledTimes(calls)
+    }
+  )
 
   it('shows the fork session magic command', () => {
     render(<MagicModal />)

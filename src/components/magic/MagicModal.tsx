@@ -34,7 +34,7 @@ import {
   useLoadedPRContexts,
   useLoadedAdvisoryContexts,
 } from '@/services/github'
-import { usePreferences } from '@/services/preferences'
+import { useEffectiveMagic, useMagicPreferences } from '@/services/magic'
 import { useLoadedSentryContexts } from '@/services/sentry'
 import { useAvailableOpencodeModels } from '@/services/opencode-cli'
 import { useAvailableGrokModels } from '@/services/grok-cli'
@@ -122,6 +122,8 @@ import {
 import { DesktopBackendModelPicker } from '@/components/chat/toolbar/DesktopBackendModelPicker'
 import { ReviewMethodModal } from '@/components/chat/ReviewMethodModal'
 import { startJeanReviewSession } from '@/lib/jean-review'
+import { runCustomMagicCommand } from '@/lib/custom-magic-command'
+import { isNativeApp } from '@/lib/environment'
 import {
   ResolveConflictsDialog,
   type ResolveConflictsOverride,
@@ -129,9 +131,12 @@ import {
 import { resolveMcpConfigForSend } from '@/services/mcp'
 import {
   buildMagicColumns,
+  customMagicCommandId,
+  isCustomMagicOption,
   isMagicOptionUnavailable,
+  type CustomMagicOptionId,
   type MagicOption,
-  type MagicMenuOption,
+  type MagicMenuItemId,
   type MagicActionOptions,
   type MagicOptionEventDetail,
   type MagicOptionItem,
@@ -162,6 +167,18 @@ const CANVAS_ALLOWED_OPTIONS = new Set<MagicOption>([
   'resolve-conflicts',
   'linked-projects',
 ])
+
+/** Custom commands run on canvas too: without an open session they start one. */
+function isCanvasAllowed(id: MagicOption | CustomMagicOptionId): boolean {
+  return isCustomMagicOption(id) || CANVAS_ALLOWED_OPTIONS.has(id)
+}
+
+const CUSTOM_MAGIC_SOURCE_HINTS: Record<string, string> = {
+  jean_json: 'From jean.json',
+  project: 'From project settings',
+}
+
+const EMPTY_CUSTOM_COMMANDS: never[] = []
 
 /** Canvas options that navigate to worktree chat and dispatch a magic-command event */
 const CANVAS_NAVIGATE_AND_DISPATCH_OPTIONS = new Set<MagicOption>(['merge'])
@@ -257,7 +274,7 @@ export function MagicModal() {
   const investigateContentRef = useRef<HTMLDivElement>(null)
   const hasInitializedRef = useRef(false)
   const [selectedOption, setSelectedOption] =
-    useState<MagicMenuOption>('inject-session')
+    useState<MagicMenuItemId>('inject-session')
   const [investigateDialogOpen, setInvestigateDialogOpen] = useState(false)
   const [investigateType, setInvestigateType] =
     useState<InvestigateType | null>(null)
@@ -382,8 +399,19 @@ export function MagicModal() {
   })
   const { data: modelCatalog } = useModelCatalog()
 
-  // Build columns dynamically based on PR state
-  const magicColumns = useMemo(() => buildMagicColumns(hasOpenPr), [hasOpenPr])
+  const selectedProjectId = useProjectsStore(state => state.selectedProjectId)
+  const { data: effectiveMagic } = useEffectiveMagic({
+    worktreeId: selectedWorktreeId,
+    projectId: selectedProjectId,
+  })
+  const customCommands =
+    effectiveMagic?.custom_magic_commands ?? EMPTY_CUSTOM_COMMANDS
+
+  // Build columns dynamically based on PR state and custom commands
+  const magicColumns = useMemo(
+    () => buildMagicColumns(hasOpenPr, customCommands),
+    [hasOpenPr, customCommands]
+  )
 
   // Flatten all options for arrow key navigation
   const allOptions = useMemo(
@@ -418,8 +446,10 @@ export function MagicModal() {
     () => ({ close: closeSession, restore: restoreSession }),
     [closeSession, restoreSession]
   )
-  const selectedProjectId = useProjectsStore(state => state.selectedProjectId)
-  const { data: preferences } = usePreferences(targetServerId)
+  const preferences = useMagicPreferences(
+    { worktreeId: selectedWorktreeId, projectId: selectedProjectId },
+    targetServerId
+  )
   const { data: projects } = useProjects()
   const project = worktree
     ? projects?.find(p => p.id === worktree.project_id)
@@ -1890,7 +1920,34 @@ ${resolveInstructions}`
   }, [executeGitDirectly, selectedWorktreeId, setMagicModalOpen])
 
   const executeAction = useCallback(
-    async (option: MagicOption, options?: MagicActionOptions) => {
+    async (
+      option: MagicOption | CustomMagicOptionId,
+      options?: MagicActionOptions
+    ) => {
+      if (isCustomMagicOption(option)) {
+        setMagicModalOpen(false)
+        const commandId = customMagicCommandId(option)
+        const command = customCommands.find(c => c.id === commandId)
+        if (!command) return
+        if (!selectedWorktreeId || !worktree?.path) {
+          notify('No worktree selected', undefined, { type: 'error' })
+          return
+        }
+        try {
+          await runCustomMagicCommand({
+            command,
+            // The selected id is the routed form the chat store uses.
+            worktree: { ...worktree, id: selectedWorktreeId },
+            project,
+            preferences,
+            queryClient,
+          })
+        } catch (error) {
+          toast.error(`Failed to run ${command.name}: ${error}`)
+        }
+        return
+      }
+
       // Block disabled options on canvas
       if (isOnCanvas && !CANVAS_ALLOWED_OPTIONS.has(option)) {
         return
@@ -2098,16 +2155,18 @@ ${resolveInstructions}`
       selectedWorktreeId,
       selectedProjectId,
       setMagicModalOpen,
-      worktree?.pr_url,
       isOnCanvas,
       executeGitDirectly,
       hasIssueContexts,
       hasSentryContexts,
       hasPrContexts,
       hasAdvisoryContexts,
-      worktree?.path,
-      worktree?.pr_number,
+      worktree,
       detectLinkPrForCurrentBranch,
+      customCommands,
+      project,
+      preferences,
+      queryClient,
     ]
   )
 
@@ -2137,6 +2196,18 @@ ${resolveInstructions}`
         return
       }
 
+      // Digits run custom commands, in the native app only.
+      if (isNativeApp() && /^[1-9]$/.test(key)) {
+        const custom = magicColumns.all
+          .flatMap(section => section.options)
+          .find(option => isCustomMagicOption(option.id) && option.key === key)
+        if (custom) {
+          e.preventDefault()
+          executeAction(custom.id)
+          return
+        }
+      }
+
       if (key === 'enter') {
         e.preventDefault()
         executeAction(selectedOption, { closeSession })
@@ -2153,7 +2224,7 @@ ${resolveInstructions}`
         }
       }
     },
-    [executeAction, selectedOption, allOptions]
+    [executeAction, selectedOption, allOptions, magicColumns]
   )
 
   const handleInvestigateKeyDown = useCallback(
@@ -2172,8 +2243,11 @@ ${resolveInstructions}`
   const renderOption = (option: MagicOptionItem, mobile = false) => {
     const Icon = option.icon
     const isSelected = selectedOption === option.id
+    const isCustom = isCustomMagicOption(option.id)
+    // Custom command keys are native-only; built-in letters also show in web.
+    const shownKey = isCustom && !isNativeApp() ? '' : option.key
     const isDisabled =
-      (isOnCanvas && !CANVAS_ALLOWED_OPTIONS.has(option.id)) ||
+      (isOnCanvas && !isCanvasAllowed(option.id)) ||
       isMagicOptionUnavailable(option.id, {
         hasOpenPr,
         hasIssueContexts,
@@ -2185,7 +2259,10 @@ ${resolveInstructions}`
     const button = (
       <button
         type="button"
-        aria-label={mobile ? option.label : `${option.label} ${option.key}`}
+        aria-label={
+          mobile || !shownKey ? option.label : `${option.label} ${shownKey}`
+        }
+        title={option.source && CUSTOM_MAGIC_SOURCE_HINTS[option.source]}
         disabled={isDisabled}
         onClick={e => executeAction(option.id, { closeSession: e.shiftKey })}
         onMouseEnter={() => setSelectedOption(option.id)}
@@ -2210,7 +2287,9 @@ ${resolveInstructions}`
               )}
           </span>
         </span>
-        {!mobile && <Kbd data-web-visible>{option.key}</Kbd>}
+        {!mobile && shownKey && (
+          <Kbd data-web-visible={isCustom ? undefined : true}>{shownKey}</Kbd>
+        )}
       </button>
     )
 

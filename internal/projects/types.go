@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/preferences"
 )
 
 // The JSON shapes below keep the field names and field order of the
@@ -223,9 +224,10 @@ type ProviderConfig struct {
 
 // JeanConfig is jean.json.
 type JeanConfig struct {
-	Scripts  JeanScripts     `json:"scripts"`
-	Ports    []PortEntry     `json:"ports,omitzero"`
-	Provider *ProviderConfig `json:"provider,omitempty"`
+	Scripts  JeanScripts            `json:"scripts"`
+	Ports    []PortEntry            `json:"ports,omitzero"`
+	Provider *ProviderConfig        `json:"provider,omitempty"`
+	Magic    *preferences.JeanMagic `json:"magic,omitempty"`
 }
 
 // JeanScripts is the scripts section of jean.json.
@@ -312,33 +314,34 @@ func NormalizeSentryProjectLinks(links []SentryProjectLink) []SentryProjectLink 
 
 // Project is a git project added to Jean, or a folder that groups projects.
 type Project struct {
-	ID                     string                  `json:"id"`
-	Name                   string                  `json:"name"`
-	Path                   string                  `json:"path"`
-	DefaultBranch          string                  `json:"default_branch"`
-	AddedAt                uint64                  `json:"added_at"`
-	Order                  uint32                  `json:"order"`
-	ParentID               *string                 `json:"parent_id,omitempty"`
-	IsFolder               bool                    `json:"is_folder"`
-	AvatarPath             *string                 `json:"avatar_path,omitempty"`
-	DefaultAvatarPath      *string                 `json:"default_avatar_path,omitempty"`
-	EnabledMCPServers      []string                `json:"enabled_mcp_servers,omitzero"`
-	KnownMCPServers        []string                `json:"known_mcp_servers,omitempty"`
-	CustomSystemPrompt     *string                 `json:"custom_system_prompt,omitempty"`
-	DefaultProvider        *string                 `json:"default_provider,omitempty"`
-	DefaultBackend         *string                 `json:"default_backend,omitempty"`
-	WorktreesDir           *string                 `json:"worktrees_dir,omitempty"`
-	LinearAPIKey           *string                 `json:"linear_api_key,omitempty"`
-	LinearTeamID           *string                 `json:"linear_team_id,omitempty"`
-	Plane                  *PlaneProjectSettings   `json:"plane,omitempty"`
-	SentryAuthToken        *string                 `json:"sentry_auth_token,omitempty"`
-	SentryOrganizationSlug *string                 `json:"sentry_organization_slug,omitempty"`
-	SentryProjectSlug      *string                 `json:"sentry_project_slug,omitempty"`
-	SentryProjects         []SentryProjectLink     `json:"sentry_projects,omitempty"`
-	SentryBaseURL          *string                 `json:"sentry_base_url,omitempty"`
-	LinkedProjectIDs       []string                `json:"linked_project_ids,omitempty"`
-	AutoFixSettings        *ProjectAutoFixSettings `json:"auto_fix_settings,omitempty"`
-	Server                 *ProjectServer          `json:"server,omitempty"`
+	ID                     string                      `json:"id"`
+	Name                   string                      `json:"name"`
+	Path                   string                      `json:"path"`
+	DefaultBranch          string                      `json:"default_branch"`
+	AddedAt                uint64                      `json:"added_at"`
+	Order                  uint32                      `json:"order"`
+	ParentID               *string                     `json:"parent_id,omitempty"`
+	IsFolder               bool                        `json:"is_folder"`
+	AvatarPath             *string                     `json:"avatar_path,omitempty"`
+	DefaultAvatarPath      *string                     `json:"default_avatar_path,omitempty"`
+	EnabledMCPServers      []string                    `json:"enabled_mcp_servers,omitzero"`
+	KnownMCPServers        []string                    `json:"known_mcp_servers,omitempty"`
+	CustomSystemPrompt     *string                     `json:"custom_system_prompt,omitempty"`
+	DefaultProvider        *string                     `json:"default_provider,omitempty"`
+	DefaultBackend         *string                     `json:"default_backend,omitempty"`
+	WorktreesDir           *string                     `json:"worktrees_dir,omitempty"`
+	LinearAPIKey           *string                     `json:"linear_api_key,omitempty"`
+	LinearTeamID           *string                     `json:"linear_team_id,omitempty"`
+	Plane                  *PlaneProjectSettings       `json:"plane,omitempty"`
+	SentryAuthToken        *string                     `json:"sentry_auth_token,omitempty"`
+	SentryOrganizationSlug *string                     `json:"sentry_organization_slug,omitempty"`
+	SentryProjectSlug      *string                     `json:"sentry_project_slug,omitempty"`
+	SentryProjects         []SentryProjectLink         `json:"sentry_projects,omitempty"`
+	SentryBaseURL          *string                     `json:"sentry_base_url,omitempty"`
+	LinkedProjectIDs       []string                    `json:"linked_project_ids,omitempty"`
+	AutoFixSettings        *ProjectAutoFixSettings     `json:"auto_fix_settings,omitempty"`
+	Server                 *ProjectServer              `json:"server,omitempty"`
+	Magic                  *preferences.MagicOverrides `json:"magic,omitempty"`
 }
 
 // EffectiveSentryLinks returns the assigned Sentry projects. A stored list

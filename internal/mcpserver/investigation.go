@@ -383,6 +383,7 @@ func startAutoinvestigating(c *call, pendingWorktree any, kind InvestigationKind
 	if err != nil {
 		return nil, err
 	}
+	projects.ApplyEffectiveMagic(c.rt, &prefs, worktreeID, "")
 	sel := resolveInvestigationSelection(c.rt, prefs, ready, kind)
 	prompt := BuildInvestigationPrompt(prefs, ready, kind)
 	var customProfile *string

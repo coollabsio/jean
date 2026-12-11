@@ -320,7 +320,7 @@ func (j *cwJob) run(rt *core.Runtime) {
 
 	// The record carries setup_script without setup_output: "setup pending".
 	var setupScript *string
-	if config := resolveJeanConfig(j.path, j.projectPath); config != nil {
+	if config := projects.ResolveJeanConfig(j.path, j.projectPath); config != nil {
 		setupScript = config.Scripts.Setup
 	}
 	worktree, err := j.saveRecord(rt, branch, setupScript, pushRemote, pushBranch)

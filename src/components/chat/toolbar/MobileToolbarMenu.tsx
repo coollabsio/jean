@@ -2,6 +2,8 @@ import { Fragment, useMemo, useState } from 'react'
 import { Star, Wand2 } from '@/components/icons/reicon'
 import { cn } from '@/lib/utils'
 import { usePatchPreferences, usePreferences } from '@/services/preferences'
+import { useEffectiveMagic } from '@/services/magic'
+import { isNativeApp } from '@/lib/environment'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,15 +16,24 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import {
   buildMagicColumns,
+  isCustomMagicOption,
   isMagicOptionUnavailable,
+  type MagicMenuItemId,
   type MagicMenuOption,
   type MagicOptionEventDetail,
+  type MagicOptionItem,
   type MagicSection,
 } from '@/components/magic/magic-options'
 import { CloseAfterMenu } from '@/components/magic/CloseAfterMenu'
 import { CLOSE_AFTER_OPTIONS } from '@/lib/close-session-toast-action'
 
 const EMPTY_FAVORITES: string[] = []
+const EMPTY_CUSTOM_COMMANDS: never[] = []
+
+/** Custom command keys are native-only hints; built-in letters always show. */
+function shownKey(option: MagicOptionItem): string {
+  return isCustomMagicOption(option.id) && !isNativeApp() ? '' : option.key
+}
 
 /** Moves favorited options into a leading "Favorites" section, in star order. */
 function withFavoritesFirst(
@@ -35,7 +46,7 @@ function withFavoritesFirst(
     sections.flatMap(section => section.options).map(o => [o.id, o] as const)
   )
   const favoriteOptions = favorites.flatMap(id => {
-    const option = byId.get(id as MagicMenuOption)
+    const option = byId.get(id as MagicMenuItemId)
     return option ? [option] : []
   })
   if (favoriteOptions.length === 0) return sections
@@ -52,6 +63,8 @@ function withFavoritesFirst(
 
 interface MobileToolbarMenuProps {
   isDisabled: boolean
+  /** Worktree whose custom magic commands are listed */
+  worktreeId?: string | null
   hasOpenPr: boolean
   hasIssueContexts: boolean
   hasSentryContexts?: boolean
@@ -73,6 +86,7 @@ interface MobileToolbarMenuProps {
 
 export function MobileToolbarMenu({
   isDisabled,
+  worktreeId,
   hasOpenPr,
   hasIssueContexts,
   hasSentryContexts = false,
@@ -92,7 +106,13 @@ export function MobileToolbarMenu({
 }: MobileToolbarMenuProps) {
   const isMobile = useIsMobile()
   const [menuOpen, setMenuOpen] = useState(false)
-  const magicColumns = useMemo(() => buildMagicColumns(hasOpenPr), [hasOpenPr])
+  const { data: effectiveMagic } = useEffectiveMagic({ worktreeId })
+  const customCommands =
+    effectiveMagic?.custom_magic_commands ?? EMPTY_CUSTOM_COMMANDS
+  const magicColumns = useMemo(
+    () => buildMagicColumns(hasOpenPr, customCommands),
+    [hasOpenPr, customCommands]
+  )
   const { data: preferences } = usePreferences()
   const patchPreferences = usePatchPreferences()
   const favorites = preferences?.favorite_magic_options ?? EMPTY_FAVORITES
@@ -100,7 +120,7 @@ export function MobileToolbarMenu({
     () => withFavoritesFirst(magicColumns.all, favorites),
     [magicColumns, favorites]
   )
-  const toggleFavorite = (id: MagicMenuOption) =>
+  const toggleFavorite = (id: MagicMenuItemId) =>
     patchPreferences.mutate({
       favorite_magic_options: favorites.includes(id)
         ? favorites.filter(favorite => favorite !== id)
@@ -163,10 +183,20 @@ export function MobileToolbarMenu({
       useUIStore.getState().setResolveConflictsDialogOpen(true),
   }
 
-  const runOption = (id: MagicMenuOption, closeSession: boolean) => {
-    setMenuOpen(false)
-    if (!closeSession) {
+  const runItem = (id: MagicMenuItemId) => {
+    if (!isCustomMagicOption(id)) {
       handlers[id]()
+      return
+    }
+    // MagicModal (always mounted) runs custom commands.
+    const detail: MagicOptionEventDetail = id
+    window.dispatchEvent(new CustomEvent('magic-option', { detail }))
+  }
+
+  const runOption = (id: MagicMenuItemId, closeSession: boolean) => {
+    setMenuOpen(false)
+    if (!closeSession || isCustomMagicOption(id)) {
+      runItem(id)
       return
     }
     // MagicModal runs the commit and closes the session after it.
@@ -278,12 +308,12 @@ export function MobileToolbarMenu({
                 <DropdownMenuItem
                   key={option.id}
                   disabled={isMagicOptionUnavailable(option.id, availability)}
-                  onSelect={handlers[option.id]}
+                  onSelect={() => runItem(option.id)}
                 >
                   <Icon className="h-4 w-4" />
                   {option.label}
                   <span className="ml-auto text-xs text-muted-foreground/70">
-                    {option.key}
+                    {shownKey(option)}
                   </span>
                 </DropdownMenuItem>
               )

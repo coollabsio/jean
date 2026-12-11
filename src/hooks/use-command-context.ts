@@ -25,6 +25,7 @@ import type {
 } from '@/types/chat'
 import type { Project } from '@/types/projects'
 import { useQueryClient } from '@tanstack/react-query'
+import { getMagicPreferences } from '@/services/magic'
 import { useInstalledBackends } from '@/hooks/useInstalledBackends'
 import { chatQueryKeys } from '@/services/chat'
 import { projectsQueryKeys, useOpenProjectOnGitHub } from '@/services/projects'
@@ -817,32 +818,32 @@ export function useCommandContext(
 
     const toastId = toast.loading('Regenerating session title...')
     try {
+      const magicPreferences = await getMagicPreferences(
+        queryClient,
+        { worktreeId },
+        preferences
+      )
       await invoke('regenerate_session_name', {
         worktreeId,
         worktreePath,
         sessionId,
-        customPrompt: preferences?.magic_prompts?.session_naming ?? null,
-        model: preferences?.magic_prompt_models?.session_naming_model ?? null,
+        customPrompt: magicPreferences.magic_prompts?.session_naming ?? null,
+        model:
+          magicPreferences.magic_prompt_models?.session_naming_model ?? null,
         customProfileName: resolveMagicPromptProvider(
-          preferences?.magic_prompt_providers,
+          magicPreferences.magic_prompt_providers,
           'session_naming_provider',
-          preferences?.default_provider
+          magicPreferences.default_provider
         ),
         reasoningEffort:
-          preferences?.magic_prompt_efforts?.session_naming_effort ?? null,
+          magicPreferences.magic_prompt_efforts?.session_naming_effort ?? null,
       })
       toast.success('Session title will update shortly', { id: toastId })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       toast.error(`Failed to regenerate: ${message}`, { id: toastId })
     }
-  }, [
-    preferences?.magic_prompts?.session_naming,
-    preferences?.magic_prompt_models?.session_naming_model,
-    preferences?.magic_prompt_providers,
-    preferences?.default_provider,
-    preferences?.magic_prompt_efforts?.session_naming_effort,
-  ])
+  }, [queryClient, preferences])
 
   // State getter - Check if run script is available
   const hasRunScript = useCallback(() => {

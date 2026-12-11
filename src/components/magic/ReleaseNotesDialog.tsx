@@ -35,7 +35,7 @@ import {
 } from '@/services/projects'
 import { useCreateSession, useSendMessage } from '@/services/chat'
 import { useChatStore } from '@/store/chat-store'
-import { usePreferences } from '@/services/preferences'
+import { useMagicPreferences } from '@/services/magic'
 import { resolveMcpConfigForSend } from '@/services/mcp'
 import { buildReleaseNotesFromTagSessionPrompt } from '@/lib/release-notes-prompt'
 import { isBaseSession, type GitHubRelease } from '@/types/projects'
@@ -59,7 +59,10 @@ export function ReleaseNotesDialog() {
     () => projects?.find(item => item.id === selectedProjectId),
     [projects, selectedProjectId]
   )
-  const { data: preferences } = usePreferences(project?.serverId)
+  const preferences = useMagicPreferences(
+    { projectId: selectedProjectId },
+    project?.serverId
+  )
   const [releases, setReleases] = useState<GitHubRelease[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [isLaunching, setIsLaunching] = useState(false)

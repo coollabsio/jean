@@ -37,6 +37,7 @@ type AppPreferences struct {
 	MagicPromptBackends             MagicPromptBackends         `json:"magic_prompt_backends"`
 	MagicPromptEfforts              MagicPromptReasoningEfforts `json:"magic_prompt_efforts"`
 	MagicPromptModes                MagicPromptModes            `json:"magic_prompt_modes"`
+	CustomMagicCommands             []MagicCommand              `json:"custom_magic_commands"`
 	MagicModelsAutoInitialized      bool                        `json:"magic_models_auto_initialized"`
 	CommitCloseIssue                bool                        `json:"commit_close_issue"`
 	FileEditMode                    string                      `json:"file_edit_mode"`
@@ -190,6 +191,7 @@ func defaultAppPreferences() AppPreferences {
 		MagicPromptBackends:             defaultMagicPromptBackends(),
 		MagicPromptEfforts:              defaultMagicPromptReasoningEfforts(),
 		MagicPromptModes:                defaultMagicPromptModes(),
+		CustomMagicCommands:             []MagicCommand{},
 		MagicModelsAutoInitialized:      false,
 		CommitCloseIssue:                false,
 		FileEditMode:                    "inline",
@@ -349,6 +351,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		MagicPromptBackends:             defaultMagicPromptBackends(),
 		MagicPromptEfforts:              defaultMagicPromptReasoningEfforts(),
 		MagicPromptModes:                defaultMagicPromptModes(),
+		CustomMagicCommands:             []MagicCommand{},
 		MagicModelsAutoInitialized:      false,
 		CommitCloseIssue:                false,
 		FileEditMode:                    "inline",
@@ -498,6 +501,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "magic_prompt_backends", alias: "", required: false, nullable: false}, &x.MagicPromptBackends),
 		decodeField(obj, fieldSpec{key: "magic_prompt_efforts", alias: "", required: false, nullable: false}, &x.MagicPromptEfforts),
 		decodeField(obj, fieldSpec{key: "magic_prompt_modes", alias: "", required: false, nullable: false}, &x.MagicPromptModes),
+		decodeField(obj, fieldSpec{key: "custom_magic_commands", alias: "", required: false, nullable: false}, &x.CustomMagicCommands),
 		decodeField(obj, fieldSpec{key: "magic_models_auto_initialized", alias: "", required: false, nullable: false}, &x.MagicModelsAutoInitialized),
 		decodeField(obj, fieldSpec{key: "commit_close_issue", alias: "", required: false, nullable: false}, &x.CommitCloseIssue),
 		decodeField(obj, fieldSpec{key: "file_edit_mode", alias: "", required: false, nullable: false}, &x.FileEditMode),

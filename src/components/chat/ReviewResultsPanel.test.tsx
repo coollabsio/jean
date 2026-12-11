@@ -23,6 +23,9 @@ vi.mock('@/lib/environment', () => ({
 vi.mock('@/services/preferences', () => ({
   usePreferences: () => ({ data: preferencesMock }),
 }))
+vi.mock('@/services/magic', () => ({
+  useMagicPreferences: () => preferencesMock,
+}))
 
 describe('ReviewResultsPanel', () => {
   beforeEach(() => {

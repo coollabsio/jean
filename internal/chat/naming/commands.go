@@ -55,6 +55,7 @@ func regenerateSessionNameCmd(_ context.Context, rt *core.Runtime, a regenerateA
 	}
 	var backendOverride *string
 	if prefs, err := preferences.Read(rt); err == nil {
+		projects.ApplyEffectiveMagic(rt, &prefs, a.WorktreeID, "")
 		backendOverride = prefs.MagicPromptBackends.SessionNamingBackend
 	}
 	SpawnNaming(rt, backend.NamingRequest{
@@ -109,6 +110,7 @@ func TriggerTerminalSessionNaming(rt *core.Runtime, sessionID, firstPrompt strin
 	if err != nil {
 		return
 	}
+	projects.ApplyEffectiveMagic(rt, &prefs, worktreeID, "")
 	generateBranch := branchCandidate && prefs.AutoBranchNaming && shouldAutoNameBranch(worktree)
 	generateSession := sessionCandidate && prefs.AutoSessionNaming
 	if generateBranch || generateSession {

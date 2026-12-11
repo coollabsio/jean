@@ -574,58 +574,6 @@ func cleanupStaleBranch(repoPath, branch string) {
 // jean.json and the setup/teardown scripts
 // =============================================================================
 
-type jeanConfigCandidate struct {
-	config      *projects.JeanConfig
-	dirty       bool
-	committedAt uint64
-}
-
-// resolveJeanConfig reads jean.json for a worktree, preferring the newest
-// project-level copy: an uncommitted copy wins over a committed one, then the
-// newer commit wins (ties go to the project). projectPath "" skips the project.
-func resolveJeanConfig(worktreePath, projectPath string) *projects.JeanConfig {
-	worktree := jeanConfigCandidateAt(worktreePath)
-	var project *jeanConfigCandidate
-	if projectPath != "" && !sameRepoPath(projectPath, worktreePath) {
-		project = jeanConfigCandidateAt(projectPath)
-	}
-	switch {
-	case worktree == nil && project == nil:
-		return nil
-	case project == nil:
-		return worktree.config
-	case worktree == nil:
-		return project.config
-	case project.dirty && !worktree.dirty:
-		return project.config
-	case worktree.dirty && !project.dirty:
-		return worktree.config
-	case project.committedAt >= worktree.committedAt:
-		return project.config
-	default:
-		return worktree.config
-	}
-}
-
-func jeanConfigCandidateAt(path string) *jeanConfigCandidate {
-	config := projects.ReadJeanConfig(path)
-	if config == nil {
-		return nil
-	}
-	c := &jeanConfigCandidate{config: config, dirty: true}
-	if r, err := runGit(path, "status", "--porcelain", "--untracked-files=normal", "--", "jean.json"); err == nil && r.ok {
-		c.dirty = strings.TrimSpace(r.stdout) != ""
-	}
-	if r, err := runGit(path, "log", "-1", "--format=%ct", "--", "jean.json"); err == nil && r.ok {
-		c.committedAt, _ = strconv.ParseUint(strings.TrimSpace(r.stdout), 10, 64)
-	}
-	return c
-}
-
-func sameRepoPath(left, right string) bool {
-	return filepath.Clean(strings.TrimRight(left, `/\`)) == filepath.Clean(strings.TrimRight(right, `/\`))
-}
-
 // jeanScriptTimeout bounds setup and teardown scripts (JEAN_SCRIPT_TIMEOUT).
 var jeanScriptTimeout = 15 * time.Minute
 

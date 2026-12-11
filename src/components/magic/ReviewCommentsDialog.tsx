@@ -38,7 +38,7 @@ import { useUIStore } from '@/store/ui-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useChatStore } from '@/store/chat-store'
 import { useProjects, useWorktree } from '@/services/projects'
-import { usePreferences } from '@/services/preferences'
+import { useMagicPreferences } from '@/services/magic'
 import { useCreateSession, useSendMessage } from '@/services/chat'
 import { resolveMcpConfigForSend } from '@/services/mcp'
 import { parseServerResourceKey } from '@/lib/server-resource'
@@ -334,7 +334,10 @@ export function ReviewCommentsDialog() {
   const serverId = selectedWorktreeId
     ? parseServerResourceKey(selectedWorktreeId)?.serverId
     : undefined
-  const { data: preferences } = usePreferences(serverId)
+  const preferences = useMagicPreferences(
+    { worktreeId: selectedWorktreeId },
+    serverId
+  )
   const { data: projects } = useProjects()
   const { installedBackends } = useInstalledBackends({ serverId })
   const createSession = useCreateSession()

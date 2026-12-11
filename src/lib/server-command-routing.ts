@@ -626,6 +626,10 @@ export function decorateServerResult<T>(
       'rename_folder',
       'move_item',
       'update_project_settings',
+      'set_project_magic_value',
+      'set_project_magic_review_configs',
+      'upsert_project_magic_command',
+      'delete_project_magic_command',
     ].includes(command)
   ) {
     return decorateProject(serverId, value) as T

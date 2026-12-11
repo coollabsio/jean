@@ -185,8 +185,9 @@ func generateReleaseNotes(ctx context.Context, rt *core.Runtime, a releaseNotesA
 	if a.Model != nil {
 		modelName = *a.Model
 	}
-	// Per-operation backend, else the global default (no worktree here).
-	b := backend.ResolveMagicPromptBackend(rt, magicBackendPref(rt, func(m preferences.MagicPromptBackends) *string { return m.ReleaseNotesBackend }), nil)
+	// Per-operation backend (project-aware), else the global default (no worktree here).
+	releaseBackend := magicBackendPref(rt, "", projectIDForPath(rt, a.ProjectPath), func(m preferences.MagicPromptBackends) *string { return m.ReleaseNotesBackend })
+	b := backend.ResolveMagicPromptBackend(rt, releaseBackend, nil)
 	text, err := runMagicJSON(ctx, rt, magicRequest{
 		backend:       b,
 		prompt:        prompt,

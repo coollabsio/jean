@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useChatStore } from '@/store/chat-store'
 import type { ExecutionMode } from '@/types/chat'
 import type { CliBackend } from '@/types/preferences'
+import type { CustomMagicCommandDetail } from '@/lib/custom-magic-command'
 
 export interface WorkflowRunDetail {
   workflowName: string
@@ -45,6 +46,8 @@ interface MagicCommandHandlers {
     prompt: string | string[],
     options?: { executionMode?: ExecutionMode; override?: InvestigateOverride }
   ) => void
+  /** Send a custom command prompt; false when this window cannot take it. */
+  handleCustomCommand: (detail: CustomMagicCommandDetail) => boolean
 }
 
 interface UseMagicCommandsOptions extends MagicCommandHandlers {
@@ -84,6 +87,7 @@ export function useMagicCommands({
   handleInvestigateWorkflowRun,
   handleInvestigate,
   handleReviewComments,
+  handleCustomCommand,
   isModal = false,
   sessionModalOpen = false,
 }: UseMagicCommandsOptions): void {
@@ -109,6 +113,7 @@ export function useMagicCommands({
     handleInvestigateWorkflowRun,
     handleInvestigate,
     handleReviewComments,
+    handleCustomCommand,
   })
 
   // Update refs in useLayoutEffect to avoid linter warning about ref updates during render
@@ -135,6 +140,7 @@ export function useMagicCommands({
       handleInvestigateWorkflowRun,
       handleInvestigate,
       handleReviewComments,
+      handleCustomCommand,
     }
   })
 
@@ -232,6 +238,15 @@ export function useMagicCommands({
         case 'investigate-workflow-run':
           handlers.handleInvestigateWorkflowRun(rest as WorkflowRunDetail)
           break
+        case 'custom': {
+          // The runner reads `handled` after the synchronous dispatch and
+          // opens a new session when no window took the prompt.
+          const detail = e.detail as unknown as CustomMagicCommandDetail
+          if (!detail.handled && handlers.handleCustomCommand(detail)) {
+            detail.handled = true
+          }
+          break
+        }
         case 'review-comments': {
           const detail = rest as {
             prompt?: string
