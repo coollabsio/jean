@@ -2115,7 +2115,8 @@ export function useSendMessage() {
         sendStartedAt: useChatStore.getState().sendStartedAt[sessionId],
       }
     },
-    onSuccess: (response, { sessionId, worktreeId }, context) => {
+    onSuccess: (response, variables, context) => {
+      const { sessionId, worktreeId } = variables
       endOwnSend(sessionId)
       console.log(
         `[SendMutation] onSuccess sessionId=${sessionId} cancelled=${response.cancelled}`,
@@ -2125,12 +2126,35 @@ export function useSendMessage() {
           ),
         }
       )
-      // All cancelled responses are handled by the chat:cancelled event handler,
-      // which already correctly restores the user message (undo path) or preserves
-      // the partial assistant response (preserve path). Letting onSuccess proceed
-      // for cancelled responses with content would corrupt history by replacing
-      // a pre-existing assistant message from a previous turn.
+      // chat:cancelled and chat:user-turn own cancelled turns: the partial
+      // reply stays, or the prompt goes back to the composer. Letting
+      // onSuccess proceed would replace an assistant message of an earlier
+      // turn. A turn the backend withdrew before any output (for example the
+      // CLI is not logged in) also resolves here as cancelled, so if the
+      // verdict could not restore the prompt, restore it here (#701).
       if (response.cancelled) {
+        void (async () => {
+          const userTurn = await awaitUserTurnOutcome(sessionId)
+          const store = useChatStore.getState()
+          const isSameSend =
+            store.sendStartedAt[sessionId] === context?.sendStartedAt
+          if (userTurn === 'persisted') return
+          if (store.sendingSessionIds[sessionId] && !isSameSend) return
+          if (store.sendingSessionIds[sessionId]) {
+            store.removeSendingSession(sessionId)
+            store.clearExecutingMode(sessionId)
+          }
+          restoreRejectedSend(sessionId, variables.message)
+          if (context?.previous) {
+            queryClient.setQueryData(
+              chatQueryKeys.session(sessionId),
+              context.previous
+            )
+          }
+          queryClient.invalidateQueries({
+            queryKey: chatQueryKeys.sessions(worktreeId),
+          })
+        })()
         return
       }
 
