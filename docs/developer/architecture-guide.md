@@ -879,6 +879,21 @@ A magic prompt or investigation that opens a NEW session follows the `default_ne
 
 Keep Jean Chat for runs that must work with no open client (backend-owned background investigations), and for flows that need Jean structured output or Jean plan approval.
 
+### Magic prompt layers (global, jean.json, project)
+
+Magic prompt settings have three layers. `preferences.MergeMagic` (`internal/preferences/magic.go`) merges them per key; an absent or empty value inherits the next layer:
+
+| Setting | Precedence |
+|---|---|
+| Prompt text (`magic_prompts` keys) | project (`projects.json` `magic`) > `jean.json` `magic` > global preferences > built-in default |
+| Models, backends, providers, efforts, modes, review runners | project > global > default |
+| Custom commands (`custom_magic_commands`) | merged by `id`: project > `jean.json` > global |
+
+- `jean.json` comes from the repo, so Jean does not trust it. Its `magic` block (`preferences.JeanMagic`) holds prompt text and commands only. Its commands always run in `plan` mode with the default backend and model. A project command with the same `id` replaces it, so the user can pick another mode locally.
+- `projects.ResolveEffectiveMagic(rt, worktreeID, projectID)` loads the three layers. It reads `jean.json` with `projects.ResolveJeanConfig`, the same worktree-or-project copy selection the run scripts use. It runs no git commands when no copy has a `magic` block.
+- Go code that reads magic settings for a known worktree calls `projects.ApplyEffectiveMagic(rt, &prefs, worktreeID, projectID)` right after it loads preferences. If `projects.json` cannot be read, it falls back to the global settings. The project `custom_system_prompt` stays separate and is still added to the global system prompt.
+- Commands: `get_effective_magic_settings`, `set_project_magic_value`, `set_project_magic_review_configs`, `upsert_project_magic_command`, `delete_project_magic_command`. Writes invalidate `projects` and `magic`.
+
 ### UI Primitives
 
 Use these shared primitives instead of one-off styling:

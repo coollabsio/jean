@@ -275,7 +275,7 @@ func drain(rt *core.Runtime, worktreeID, worktreePath, sessionID string, release
 		if !ok {
 			queuedLabel = "<unknown>"
 		}
-		req, err := sendRequest(rt, queued)
+		req, err := sendRequest(rt, queued, worktreeID)
 		if err != nil {
 			log.Printf("[QueueDrain] dropping malformed queued message session=%s message_id=%s: %v", sessionID, queuedLabel, err)
 			continue

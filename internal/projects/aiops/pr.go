@@ -503,7 +503,7 @@ func createPRWithAIContent(ctx context.Context, rt *core.Runtime, a createPRArgs
 		repo: path, currentBranch: current, targetBranch: target,
 		customPrompt: deref(a.CustomPrompt), model: deref(a.Model), context: contextContent,
 		customProfile: deref(a.CustomProfileName), worktreeID: worktree.ID,
-		magicBackend: deref(readPreferences(rt).MagicPromptBackends.PRContentBackend),
+		magicBackend: deref(readMagicPreferences(rt, worktree.ID, "").MagicPromptBackends.PRContentBackend),
 		effort:       deref(a.ReasoningEffort), headRef: "HEAD",
 	})
 	if cerr := creation.check(); cerr != nil {
@@ -611,7 +611,7 @@ func prCommitMessage(ctx context.Context, rt *core.Runtime, path, worktreeID str
 		customProfile: deref(a.CustomProfileName),
 		dir:           path,
 		worktreeID:    worktreeID,
-		magicBackend:  deref(readPreferences(rt).MagicPromptBackends.CommitMessageBackend),
+		magicBackend:  deref(readMagicPreferences(rt, worktreeID, "").MagicPromptBackends.CommitMessageBackend),
 		effort:        deref(a.ReasoningEffort),
 	})
 }

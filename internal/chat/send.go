@@ -195,7 +195,7 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 	plan := planResume(rt, session, effectiveBackend, customProfileName)
 	messageForBackend := req.Message
 	if plan.handoff {
-		messageForBackend = buildHandoffMessage(rt, sid, req.Message, plan, effectiveBackend, customProfileName)
+		messageForBackend = buildHandoffMessage(rt, sid, wid, req.Message, plan, effectiveBackend, customProfileName)
 	}
 
 	writer, err := store.StartRun(rt, store.StartRunArgs{
@@ -663,7 +663,7 @@ func planResume(rt *core.Runtime, session *model.Session, b model.Backend, custo
 
 // buildHandoffMessage prepends the hidden provider-switch handoff; the plain
 // message when there is no history to hand off.
-func buildHandoffMessage(rt *core.Runtime, sid, message string, plan resumePlan, current model.Backend, customProfile *string) string {
+func buildHandoffMessage(rt *core.Runtime, sid, wid, message string, plan resumePlan, current model.Backend, customProfile *string) string {
 	history := buildHandoffHistoryText(rt, sid, plan.previousMetadata)
 	if strings.TrimSpace(history) == "" {
 		log.Printf("[SendChat] provider-switch handoff requested but history empty session=%s current=%s", sid, current)
@@ -673,9 +673,11 @@ func buildHandoffMessage(rt *core.Runtime, sid, message string, plan resumePlan,
 		return message
 	}
 	template := preferences.DefaultProviderSwitchHandoffPrompt
-	if prefs := loadPreferences(rt); prefs != nil && prefs.MagicPrompts.ProviderSwitchHandoff != nil &&
-		strings.TrimSpace(*prefs.MagicPrompts.ProviderSwitchHandoff) != "" {
-		template = *prefs.MagicPrompts.ProviderSwitchHandoff
+	if prefs := loadPreferences(rt); prefs != nil {
+		custom := projects.EffectiveMagicFor(rt, prefs, wid, "").MagicPrompts.ProviderSwitchHandoff
+		if custom != nil && strings.TrimSpace(*custom) != "" {
+			template = *custom
+		}
 	}
 	var prompt string
 	if plan.profileHandoff {
@@ -850,6 +852,7 @@ func startAutoNaming(rt *core.Runtime, req *backend.SendRequest, index *model.Wo
 		log.Printf("[Naming] Skipping auto-naming for session=%s: failed to load preferences: %v", sid, err)
 		return nil, nil
 	}
+	projects.ApplyEffectiveMagic(rt, &prefs, wid, "")
 	data, _ := projects.LoadProjectsData(rt)
 	var worktree *projects.Worktree
 	if data != nil {

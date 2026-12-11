@@ -405,6 +405,7 @@ func (s *state) startInvestigation(ctx context.Context, rt *core.Runtime, projec
 	if err != nil {
 		return err
 	}
+	projects.ApplyEffectiveMagic(rt, &prefs, worktree.ID, project.ID)
 	prompt := investigationPrompt(prefs.MagicPrompts.InvestigateIssue, preferences.DefaultInvestigateIssuePrompt, worktree.IssueNumber)
 	planModel := defaultModelForBackend(settings.PlanningBackend)
 	if settings.PlanningModel != nil {

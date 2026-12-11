@@ -17,6 +17,21 @@ export interface MagicCodeReviewConfig {
   fix_mode?: MagicPromptExecutionMode | null
 }
 
+/** Where a custom magic command sends its prompt. */
+export type MagicCommandTarget = 'new_session' | 'current_session'
+
+/** A user-defined magic command (global prefs or projects.json `magic.commands`). */
+export interface MagicCommand {
+  id: string
+  name: string
+  prompt: string
+  target: MagicCommandTarget
+  mode?: ExecutionMode | null
+  backend?: string | null
+  model?: string | null
+  reasoning_effort?: string | null
+}
+
 // =============================================================================
 // Notification Sounds
 // =============================================================================
@@ -1399,6 +1414,7 @@ export interface AppPreferences {
   magic_prompt_backends: MagicPromptBackends // Per-prompt backend overrides (null = use project/global default_backend)
   magic_prompt_efforts: MagicPromptReasoningEfforts // Per-prompt reasoning effort overrides (null = model default)
   magic_prompt_modes: MagicPromptModes // Per-prompt execution modes for magic prompts that send chat turns
+  custom_magic_commands?: MagicCommand[] // User-defined magic commands (global layer)
   file_edit_mode: FileEditMode // How to edit files: inline (Pierre) or external (VS Code, etc.)
   ai_language: string // Preferred language for AI responses (empty = default)
   waiting_sound: NotificationSound // Sound when session is waiting for input
@@ -2890,6 +2906,7 @@ export const defaultPreferences: AppPreferences = {
   magic_prompt_backends: DEFAULT_MAGIC_PROMPT_BACKENDS,
   magic_prompt_efforts: DEFAULT_MAGIC_PROMPT_EFFORTS,
   magic_prompt_modes: DEFAULT_MAGIC_PROMPT_MODES,
+  custom_magic_commands: [],
   file_edit_mode: 'inline',
   ai_language: '', // Default: empty (Claude's default behavior)
   waiting_sound: 'none',

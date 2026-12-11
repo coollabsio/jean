@@ -8,6 +8,7 @@ import {
   usePreferences,
 } from '@/services/preferences'
 import { chatQueryKeys } from '@/services/chat'
+import { getMagicPreferences } from '@/services/magic'
 import {
   providerSupportsAdaptiveThinking,
   resolveBackend,
@@ -557,7 +558,7 @@ export async function processBackgroundInvestigation(
 ): Promise<void> {
   const serverId =
     parseServerResourceKey(worktreeId)?.serverId ?? LOCAL_SERVER_ID
-  const preferences =
+  const serverPreferences =
     serverId === LOCAL_SERVER_ID
       ? localPreferences
       : await queryClient.fetchQuery({
@@ -565,6 +566,10 @@ export async function processBackgroundInvestigation(
           queryFn: () => loadPreferencesForServer(serverId),
           staleTime: 1000 * 60 * 5,
         })
+  // Magic prompt settings with this worktree's project overrides.
+  const preferences = serverPreferences
+    ? await getMagicPreferences(queryClient, { worktreeId }, serverPreferences)
+    : serverPreferences
   const worktreePath = useChatStore.getState().worktreePaths[worktreeId]
   if (!worktreePath) {
     // Throw so the caller keeps the auto-investigate flag and retries instead

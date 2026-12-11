@@ -140,11 +140,7 @@ func codexSystemPrompt(rt *core.Runtime, req promptRequest) string {
 	prefs := readPreferencesFile(rt)
 	global, ok := projects.ServerSystemPrompt(rt, req.WorktreeID)
 	if !ok {
-		var stored *string
-		if prefs != nil {
-			stored = prefs.MagicPrompts.GlobalSystemPrompt
-		}
-		global = resolveCodexGlobalSystemPrompt(stored, req.ExecutionMode)
+		global = resolveCodexGlobalSystemPrompt(effectiveMagicPrompts(rt, req.WorktreeID, prefs).GlobalSystemPrompt, req.ExecutionMode)
 	}
 	appendSubagentPolicyBeforeGlobal(&parts, req.ParallelPrompt, applyAgentBrowserPreference(global, prefs))
 	appendProjectPrompts(rt, &parts, req.WorktreeID, linkedLong, false)
@@ -213,22 +209,17 @@ func kimiSystemPrompt(rt *core.Runtime, req promptRequest, localFilesAvailable b
 // preferences, not from a send.
 func terminalContextContent(rt *core.Runtime, sessionID, worktreeID string, includeRecap bool) string {
 	prefs := readPreferencesFile(rt)
+	magic := effectiveMagicPrompts(rt, worktreeID, prefs)
 	var parts []string
-	var parallel *string
-	if prefs == nil {
-		// No preferences file: keep the default fan-out prompt, as chat sends do.
-		parallel = core.Ptr(preferences.DefaultParallelExecutionPrompt())
-	} else {
+	if prefs != nil {
 		appendLanguage(&parts, prefs.AILanguage)
-		parallel = resolveStoredParallelExecutionPrompt(prefs.MagicPrompts.ParallelExecution)
 	}
+	// No preferences file and no override: the default fan-out prompt, as
+	// chat sends use.
+	parallel := resolveStoredParallelExecutionPrompt(magic.ParallelExecution)
 	global, ok := projects.ServerSystemPrompt(rt, worktreeID)
 	if !ok {
-		var stored *string
-		if prefs != nil {
-			stored = prefs.MagicPrompts.GlobalSystemPrompt
-		}
-		global = effectiveGlobalSystemPrompt(stored)
+		global = effectiveGlobalSystemPrompt(magic.GlobalSystemPrompt)
 	}
 	appendSubagentPolicyBeforeGlobal(&parts, parallel, applyAgentBrowserPreference(global, prefs))
 	appendProjectPrompts(rt, &parts, worktreeID, linkedLong, true)
@@ -356,11 +347,13 @@ func serverOrEffectiveGlobalPrompt(rt *core.Runtime, worktreeID string, prefs *p
 	if prompt, ok := projects.ServerSystemPrompt(rt, worktreeID); ok {
 		return prompt
 	}
-	var stored *string
-	if prefs != nil {
-		stored = prefs.MagicPrompts.GlobalSystemPrompt
-	}
-	return effectiveGlobalSystemPrompt(stored)
+	return effectiveGlobalSystemPrompt(effectiveMagicPrompts(rt, worktreeID, prefs).GlobalSystemPrompt)
+}
+
+// effectiveMagicPrompts is the magic prompts with the worktree's project
+// and jean.json overrides; nil prefs stands for the defaults.
+func effectiveMagicPrompts(rt *core.Runtime, worktreeID string, prefs *preferences.AppPreferences) preferences.MagicPrompts {
+	return projects.EffectiveMagicFor(rt, prefs, worktreeID, "").MagicPrompts
 }
 
 // sessionGlobalSystemPrompt is resolve_session_global_system_prompt.

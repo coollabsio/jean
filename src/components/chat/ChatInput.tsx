@@ -22,7 +22,8 @@ import type {
   Session,
 } from '@/types/chat'
 import type { AppPreferences, CliBackend } from '@/types/preferences'
-import { preferencesQueryKeys, usePreferences } from '@/services/preferences'
+import { preferencesQueryKeys } from '@/services/preferences'
+import { useMagicPreferences } from '@/services/magic'
 import {
   FileMentionPopover,
   type FileMentionPopoverHandle,
@@ -132,7 +133,7 @@ export const ChatInput = memo(function ChatInput({
   investigatePRPrompt,
 }: ChatInputProps) {
   const isMobile = useIsMobile()
-  const { data: preferences } = usePreferences()
+  const preferences = useMagicPreferences({ worktreeId: activeWorktreeId })
   const zenMode = useUIStore(state => state.zenMode)
   const resizeTextarea = useAutoResize(inputRef)
   const fileInputRef = useRef<HTMLInputElement | null>(null)

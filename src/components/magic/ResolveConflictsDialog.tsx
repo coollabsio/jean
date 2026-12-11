@@ -22,7 +22,7 @@ import { useChatStore } from '@/store/chat-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useUIStore } from '@/store/ui-store'
 import { useWorktree, useProjects } from '@/services/projects'
-import { usePreferences } from '@/services/preferences'
+import { useMagicPreferences } from '@/services/magic'
 import { useAvailableOpencodeModels } from '@/services/opencode-cli'
 import { useAvailableGrokModels } from '@/services/grok-cli'
 import { useAvailableKimiModels } from '@/services/kimi-cli'
@@ -102,7 +102,10 @@ export function ResolveConflictsDialog({
   const targetServerId = selectedWorktreeId
     ? parseServerResourceKey(selectedWorktreeId)?.serverId
     : undefined
-  const { data: preferences } = usePreferences(targetServerId)
+  const preferences = useMagicPreferences(
+    { worktreeId: selectedWorktreeId },
+    targetServerId
+  )
   const { installedBackends } = useInstalledBackends({
     serverId: targetServerId,
   })

@@ -36,7 +36,7 @@ import type {
   StoredReviewResults,
 } from '@/types/projects'
 import { DEFAULT_MAGIC_PROMPT_MODES } from '@/types/preferences'
-import { usePreferences } from '@/services/preferences'
+import { useMagicPreferences } from '@/services/magic'
 import {
   codeReviewConfigKey,
   resolveCodeReviewFixMode,
@@ -332,7 +332,10 @@ export function ReviewResultsPanel({
   const activeRowRefs = useRef<Record<number, HTMLDivElement | null>>({})
   const isMobile = useIsMobile()
   const showKeyboardHints = isNativeApp() && !isMobile
-  const { data: preferences } = usePreferences()
+  const sessionWorktreeId = useChatStore(
+    state => state.sessionWorktreeMap[sessionId]
+  )
+  const preferences = useMagicPreferences({ worktreeId: sessionWorktreeId })
 
   const storedReviewResults = useChatStore(
     state => state.reviewResults[sessionId]

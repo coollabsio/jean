@@ -118,7 +118,7 @@ func TestSendRequestFromQueuedMessage(t *testing.T) {
 	})
 
 	req, err := sendRequest(e.rt, msg(t, `{"id": "q", "message": " hi ", "provider": "work", "model": " opus ",
-		"thinkingLevel": "think", "effortLevel": "high", "commandAllowedTools": ["Read", "Bash(npm:*)"], "includeRecap": false}`))
+		"thinkingLevel": "think", "effortLevel": "high", "commandAllowedTools": ["Read", "Bash(npm:*)"], "includeRecap": false}`), "")
 	must(t, err)
 	if req.Message != " hi " || *req.Model != "opus" || *req.CustomProfileName != "work" || *req.AILanguage != "German" ||
 		*req.ChromeEnabled || *req.IncludeRecap || *req.ThinkingLevel != "think" || *req.EffortLevel != "high" {
@@ -134,16 +134,16 @@ func TestSendRequestFromQueuedMessage(t *testing.T) {
 		t.Fatalf("unset fields leaked: %+v", req)
 	}
 
-	req, err = sendRequest(e.rt, msg(t, `{"message": "x", "provider": "__anthropic__", "allowAllTools": true, "chromeEnabled": true, "parallelExecutionPrompt": "custom"}`))
+	req, err = sendRequest(e.rt, msg(t, `{"message": "x", "provider": "__anthropic__", "allowAllTools": true, "chromeEnabled": true, "parallelExecutionPrompt": "custom"}`), "")
 	must(t, err)
 	if req.CustomProfileName != nil || req.AllowedTools != nil || !*req.ChromeEnabled || *req.ParallelExecutionPrompt != "custom" {
 		t.Fatalf("req = %+v", req)
 	}
 
-	if _, err := sendRequest(e.rt, msg(t, `{"message": "  "}`)); err == nil || err.Error() != "queued message is empty" {
+	if _, err := sendRequest(e.rt, msg(t, `{"message": "  "}`), ""); err == nil || err.Error() != "queued message is empty" {
 		t.Fatalf("empty: %v", err)
 	}
-	if _, err := sendRequest(e.rt, msg(t, `{"message": "x", "effortLevel": 7}`)); err == nil || !strings.HasPrefix(err.Error(), "invalid effortLevel: ") {
+	if _, err := sendRequest(e.rt, msg(t, `{"message": "x", "effortLevel": 7}`), ""); err == nil || !strings.HasPrefix(err.Error(), "invalid effortLevel: ") {
 		t.Fatalf("bad effort: %v", err)
 	}
 }

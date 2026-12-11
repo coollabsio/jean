@@ -70,7 +70,7 @@ func lcDeleteWorktree(rt *core.Runtime, worktreeID string, skipTeardown bool) er
 
 	teardownScript := ""
 	if !skipTeardown {
-		if config := resolveJeanConfig(worktree.Path, projectPath); config != nil {
+		if config := projects.ResolveJeanConfig(worktree.Path, projectPath); config != nil {
 			teardownScript = deref(config.Scripts.Teardown)
 		}
 	}

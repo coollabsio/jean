@@ -16,7 +16,7 @@ import { githubLinkRepoArg, type GitHubItemLink } from '@/lib/github-item-link'
 import { getCurrentWorktree } from '@/lib/local-file'
 import { getModifierSymbol, openExternal } from '@/lib/platform'
 import { fetchIssueContext, fetchPullRequestContext } from '@/services/github'
-import { usePreferences } from '@/services/preferences'
+import { useMagicPreferences } from '@/services/magic'
 import {
   useCreateWorktree,
   useGitHubRemotes,
@@ -47,7 +47,7 @@ export function GitHubLinkMenuItems({
     { worktreeId: worktreeId ?? '' },
     Boolean(worktreeId && worktree)
   )
-  const { data: preferences } = usePreferences()
+  const preferences = useMagicPreferences({ worktreeId })
   const createWorktree = useCreateWorktree()
 
   const repo = worktree && remotes ? githubLinkRepoArg(link, remotes) : null

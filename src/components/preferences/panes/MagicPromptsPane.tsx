@@ -122,6 +122,17 @@ import {
   resolveCodeReviewConfigs,
 } from '@/lib/code-review-configs'
 import { getMagicPromptModelReasoning } from './magic-prompt-reasoning'
+import { applyEffectiveMagic, useEffectiveMagic } from '@/services/magic'
+import { parseServerResourceKey } from '@/lib/server-resource'
+import { LOCAL_SERVER_ID } from '@/types/server-resource'
+import {
+  globalMagicValue,
+  useProjectMagicWrites,
+  type MagicGroup,
+  type MagicPatch,
+} from '@/components/projects/panes/project-magic-writes'
+import { MagicOverrideHint } from './MagicOverrideHint'
+import { MagicCommandsSection } from './MagicCommandsSection'
 
 interface VariableInfo {
   name: string
@@ -669,6 +680,11 @@ export function getMagicPromptItemId(key: keyof MagicPrompts): string {
 
 interface MagicPromptsPaneProps {
   searchTargetPromptKey?: keyof MagicPrompts | null
+  /**
+   * Project mode: show the project's effective values and write the
+   * project's local overrides (projects.json) instead of the preferences.
+   */
+  projectId?: string
 }
 
 function formatOpenCodeLabel(value: string) {
@@ -680,8 +696,21 @@ function formatOpenCodeLabel(value: string) {
 
 export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
   searchTargetPromptKey = null,
+  projectId,
 }) => {
-  const { data: preferences } = usePreferences()
+  const isProject = Boolean(projectId)
+  const projectServerId = projectId
+    ? (parseServerResourceKey(projectId)?.serverId ?? LOCAL_SERVER_ID)
+    : undefined
+  const { data: preferences } = usePreferences(projectServerId)
+  const { data: effectiveMagic, isLoading: isEffectiveMagicLoading } =
+    useEffectiveMagic({ projectId })
+  const projectWrites = useProjectMagicWrites(projectId ?? '')
+  // Values shown and edited: the project's effective values in project mode.
+  const magicSource = isProject
+    ? applyEffectiveMagic(preferences, effectiveMagic)
+    : preferences
+  const sources = effectiveMagic?.sources
   const { data: serverCapabilities } = useServerCapabilities()
   const patchPreferences = usePatchPreferences()
   const [selectedKey, setSelectedKey] =
@@ -836,20 +865,51 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     [availableMuseModels]
   )
 
-  const currentPrompts = preferences?.magic_prompts ?? DEFAULT_MAGIC_PROMPTS
+  const currentPrompts = magicSource?.magic_prompts ?? DEFAULT_MAGIC_PROMPTS
   const currentModels =
-    preferences?.magic_prompt_models ?? DEFAULT_MAGIC_PROMPT_MODELS
+    magicSource?.magic_prompt_models ?? DEFAULT_MAGIC_PROMPT_MODELS
   const currentProviders =
-    preferences?.magic_prompt_providers ?? DEFAULT_MAGIC_PROMPT_PROVIDERS
+    magicSource?.magic_prompt_providers ?? DEFAULT_MAGIC_PROMPT_PROVIDERS
   const currentBackends =
-    preferences?.magic_prompt_backends ?? DEFAULT_MAGIC_PROMPT_BACKENDS
+    magicSource?.magic_prompt_backends ?? DEFAULT_MAGIC_PROMPT_BACKENDS
   const currentEfforts =
-    preferences?.magic_prompt_efforts ?? DEFAULT_MAGIC_PROMPT_EFFORTS
+    magicSource?.magic_prompt_efforts ?? DEFAULT_MAGIC_PROMPT_EFFORTS
   const currentModes =
-    preferences?.magic_prompt_modes ?? DEFAULT_MAGIC_PROMPT_MODES
+    magicSource?.magic_prompt_modes ?? DEFAULT_MAGIC_PROMPT_MODES
   const profiles = useMemo(
     () => preferences?.custom_cli_profiles ?? [],
     [preferences?.custom_cli_profiles]
+  )
+  const writeMagic = useCallback(
+    (patch: MagicPatch) => {
+      if (!projectId) {
+        patchPreferences.mutate(patch)
+        return
+      }
+      // Project mode writes only the keys that change, as project overrides.
+      projectWrites.applyPatch(
+        {
+          magic_prompts: currentPrompts,
+          magic_prompt_models: currentModels,
+          magic_prompt_providers: currentProviders,
+          magic_prompt_backends: currentBackends,
+          magic_prompt_efforts: currentEfforts,
+          magic_prompt_modes: currentModes,
+        },
+        patch
+      )
+    },
+    [
+      projectId,
+      patchPreferences,
+      projectWrites,
+      currentPrompts,
+      currentModels,
+      currentProviders,
+      currentBackends,
+      currentEfforts,
+      currentModes,
+    ]
   )
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
   const bundledSelectedConfig = PROMPT_CONFIGS.find(c => c.key === selectedKey)!
@@ -1058,14 +1118,14 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
   const codeReviewConfigs = useMemo(
     () =>
       resolveCodeReviewConfigs({
-        configured: preferences?.magic_code_review_configs,
+        configured: magicSource?.magic_code_review_configs,
         fallbackBackend: effectiveBackend,
         fallbackModel: currentModels.code_review_model,
       }),
     [
       currentModels.code_review_model,
       effectiveBackend,
-      preferences?.magic_code_review_configs,
+      magicSource?.magic_code_review_configs,
     ]
   )
   const showProviderControl =
@@ -1087,7 +1147,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
       if (!preferences || configs.length === 0) return
       const first = configs[0]
       if (!first) return
-      patchPreferences.mutate({
+      writeMagic({
         magic_code_review_configs: configs,
         magic_prompt_backends: {
           ...currentBackends,
@@ -1103,13 +1163,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
         },
       })
     },
-    [
-      preferences,
-      patchPreferences,
-      currentBackends,
-      currentModels,
-      currentEfforts,
-    ]
+    [preferences, writeMagic, currentBackends, currentModels, currentEfforts]
   )
 
   const updateCodeReviewConfig = useCallback(
@@ -1173,7 +1227,67 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     saveCodeReviewConfigs,
   ])
 
-  const isModified = currentPrompts[selectedKey] !== null
+  const isPromptCustomized = (key: keyof MagicPrompts) =>
+    isProject ? Boolean(sources?.prompts?.[key]) : currentPrompts[key] !== null
+  const isModified = isProject
+    ? sources?.prompts?.[selectedKey] === 'project'
+    : currentPrompts[selectedKey] !== null
+  const reviewConfigsOverridden = sources?.review_configs?.['*'] === 'project'
+
+  const handleReviewOverrideChange = useCallback(
+    (override: boolean) => {
+      if (override) {
+        projectWrites.setReviewConfigs(codeReviewConfigs)
+        return
+      }
+      projectWrites.setReviewConfigs(null)
+      const keys = [
+        ['backends', 'code_review_backend'],
+        ['models', 'code_review_model'],
+        ['efforts', 'code_review_effort'],
+      ] as const
+      for (const [group, key] of keys) {
+        if (sources?.[group]?.[key] === 'project') {
+          projectWrites.resetValue(group, key)
+        }
+      }
+    },
+    [codeReviewConfigs, projectWrites, sources]
+  )
+
+  const commandRunner = useMemo(
+    () => ({
+      backends: magicPromptBackends,
+      getModelOptions: getReviewModelOptions,
+      getReasoning: (config: { backend: string; model: string }) =>
+        getReviewReasoning({
+          backend: config.backend,
+          model: config.model as MagicPromptModel,
+        }),
+    }),
+    [magicPromptBackends, getReviewModelOptions, getReviewReasoning]
+  )
+
+  /** Project mode: hint + reset under a setting row. */
+  const renderOverrideHint = (
+    group: MagicGroup,
+    key: string | undefined,
+    label: string,
+    fallback?: string | null,
+    format: (value: string) => string = value => value
+  ) => {
+    if (!isProject || !key) return null
+    const globalValue = globalMagicValue(preferences, group, key) || fallback
+    return (
+      <MagicOverrideHint
+        inset
+        label={label}
+        source={sources?.[group]?.[key]}
+        globalValue={globalValue ? format(globalValue) : null}
+        onReset={() => projectWrites.resetValue(group, key)}
+      />
+    )
+  }
 
   // Sync local value when selection changes or external value updates
   useEffect(() => {
@@ -1236,8 +1350,10 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
         if (!preferences) return
         // Save null if matches default (auto-updates on new versions), otherwise save the value
         const valueToSave =
-          newValue === selectedConfig.defaultValue ? null : newValue
-        patchPreferences.mutate({
+          !isProject && newValue === selectedConfig.defaultValue
+            ? null
+            : newValue
+        writeMagic({
           magic_prompts: {
             ...currentPrompts,
             [selectedKey]: valueToSave,
@@ -1247,7 +1363,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     },
     [
       preferences,
-      patchPreferences,
+      writeMagic,
       currentPrompts,
       selectedKey,
       selectedConfig.defaultValue,
@@ -1261,8 +1377,10 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     }
     if (localValue !== currentValue && preferences) {
       const valueToSave =
-        localValue === selectedConfig.defaultValue ? null : localValue
-      patchPreferences.mutate({
+        !isProject && localValue === selectedConfig.defaultValue
+          ? null
+          : localValue
+      writeMagic({
         magic_prompts: {
           ...currentPrompts,
           [selectedKey]: valueToSave,
@@ -1273,7 +1391,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     localValue,
     currentValue,
     preferences,
-    patchPreferences,
+    writeMagic,
     currentPrompts,
     selectedKey,
     selectedConfig.defaultValue,
@@ -1281,13 +1399,13 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
 
   const handleReset = useCallback(() => {
     if (!preferences) return
-    patchPreferences.mutate({
+    writeMagic({
       magic_prompts: {
         ...currentPrompts,
         [selectedKey]: null,
       },
     })
-  }, [preferences, patchPreferences, currentPrompts, selectedKey])
+  }, [preferences, writeMagic, currentPrompts, selectedKey])
 
   const handleModelChange = useCallback(
     (model: MagicPromptModel) => {
@@ -1299,7 +1417,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
         currentProvider,
         profiles
       )
-      patchPreferences.mutate({
+      writeMagic({
         magic_prompt_models: {
           ...currentModels,
           [selectedConfig.modelKey]: model,
@@ -1320,7 +1438,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
       selectedConfig.effortKey,
       modelCatalog,
       effectiveBackend,
-      patchPreferences,
+      writeMagic,
       currentModels,
       currentEfforts,
       currentProvider,
@@ -1331,14 +1449,14 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
   const handleReasoningChange = useCallback(
     (reasoning: string) => {
       if (!preferences || !selectedConfig.effortKey) return
-      patchPreferences.mutate({
+      writeMagic({
         magic_prompt_efforts: {
           ...currentEfforts,
           [selectedConfig.effortKey]: reasoning,
         },
       })
     },
-    [preferences, selectedConfig.effortKey, patchPreferences, currentEfforts]
+    [preferences, selectedConfig.effortKey, writeMagic, currentEfforts]
   )
 
   const handleProviderChange = useCallback(
@@ -1368,7 +1486,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
                 )?.default ?? null,
             }))
           : undefined
-      patchPreferences.mutate({
+      writeMagic({
         magic_prompt_providers: {
           ...currentProviders,
           [selectedConfig.providerKey]: selectedProvider,
@@ -1386,7 +1504,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     },
     [
       preferences,
-      patchPreferences,
+      writeMagic,
       currentProviders,
       currentEfforts,
       currentModel,
@@ -1437,7 +1555,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
             profiles
           )
         : undefined
-      patchPreferences.mutate({
+      writeMagic({
         magic_prompt_backends: {
           ...currentBackends,
           [selectedConfig.backendKey]: backend,
@@ -1462,7 +1580,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     },
     [
       preferences,
-      patchPreferences,
+      writeMagic,
       currentBackends,
       currentModels,
       currentEfforts,
@@ -1488,14 +1606,14 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
   const handleModeChange = useCallback(
     (mode: MagicPromptExecutionMode) => {
       if (!preferences || !selectedConfig.modeKey) return
-      patchPreferences.mutate({
+      writeMagic({
         magic_prompt_modes: {
           ...currentModes,
           [selectedConfig.modeKey]: mode,
         },
       })
     },
-    [preferences, patchPreferences, currentModes, selectedConfig.modeKey]
+    [preferences, writeMagic, currentModes, selectedConfig.modeKey]
   )
 
   const getBulkModelOptions = (
@@ -1566,7 +1684,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
       if (config.modeKey) modes[config.modeKey] = bulkMode
       if (config.providerKey) providers[config.providerKey] = provider
     }
-    patchPreferences.mutate({
+    writeMagic({
       magic_prompt_models: models,
       magic_code_review_configs: [
         {
@@ -1594,7 +1712,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     currentModels,
     currentBackends,
     currentModes,
-    patchPreferences,
+    writeMagic,
     modelCatalog,
   ])
 
@@ -1613,8 +1731,10 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
         const prevValue = currentPrompts[prevKey] ?? prevConfig.defaultValue
         if (localValue !== prevValue) {
           const valueToSave =
-            localValue === prevConfig.defaultValue ? null : localValue
-          patchPreferences.mutate({
+            !isProject && localValue === prevConfig.defaultValue
+              ? null
+              : localValue
+          writeMagic({
             magic_prompts: {
               ...currentPrompts,
               [prevKey]: valueToSave,
@@ -1626,109 +1746,127 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     }
   }, [selectedKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (isProject && !effectiveMagic) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {isEffectiveMagicLoading
+          ? 'Loading magic prompts…'
+          : 'This Jean server cannot store project magic prompts. Update Jean on the server to use them.'}
+      </p>
+    )
+  }
+
   return (
     <div className="flex flex-col min-h-0 flex-1">
-      <div
-        data-testid="magic-prompts-bulk-controls"
-        className="mb-4 flex shrink-0 flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-card px-5 py-4"
-      >
-        <span className="text-xs text-muted-foreground">All prompts:</span>
-        <Popover
-          open={bulkModelPopoverOpen}
-          onOpenChange={setBulkModelPopoverOpen}
+      {isProject && (
+        <p className="mb-4 shrink-0 text-xs text-muted-foreground">
+          Changes here apply to this project only and are saved on this machine.
+          Prompt text can also come from the repository&apos;s jean.json.
+        </p>
+      )}
+      {!isProject && (
+        <div
+          data-testid="magic-prompts-bulk-controls"
+          className="mb-4 flex shrink-0 flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-card px-5 py-4"
         >
-          <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              role="combobox"
-              aria-label="Model for all prompts"
-              disabled={installedBackends.length === 0}
-              aria-expanded={bulkModelPopoverOpen}
-              className="h-7 text-xs"
+          <span className="text-xs text-muted-foreground">All prompts:</span>
+          <Popover
+            open={bulkModelPopoverOpen}
+            onOpenChange={setBulkModelPopoverOpen}
+          >
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                role="combobox"
+                aria-label="Model for all prompts"
+                disabled={installedBackends.length === 0}
+                aria-expanded={bulkModelPopoverOpen}
+                className="h-7 text-xs"
+              >
+                {bulkSelection ? (
+                  <>
+                    {getBackendPlainLabel(bulkSelection.backend)}
+                    {bulkSelection.backend === 'claude' && bulkProvider
+                      ? ` (${bulkProvider})`
+                      : ''}{' '}
+                    · {bulkSelection.label}
+                  </>
+                ) : (
+                  'Select model'
+                )}
+                <ChevronsUpDown className="size-3.5" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="start"
+              className="w-[min(36rem,calc(100vw-2rem))] p-0"
             >
-              {bulkSelection ? (
-                <>
-                  {getBackendPlainLabel(bulkSelection.backend)}
-                  {bulkSelection.backend === 'claude' && bulkProvider
-                    ? ` (${bulkProvider})`
-                    : ''}{' '}
-                  · {bulkSelection.label}
-                </>
-              ) : (
-                'Select model'
-              )}
-              <ChevronsUpDown className="size-3.5" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="start"
-            className="w-[min(36rem,calc(100vw-2rem))] p-0"
+              <BackendModelPickerContent
+                open={bulkModelPopoverOpen}
+                selectedBackend={
+                  bulkSelection?.backend ?? installedBackends[0] ?? 'claude'
+                }
+                selectedModel={bulkSelection?.model ?? ''}
+                selectedProvider={bulkProvider}
+                installedBackends={installedBackends}
+                customCliProfiles={profiles}
+                onProviderChange={
+                  profiles.length > 0 ? handleBulkProviderChange : undefined
+                }
+                onModelChange={model =>
+                  handleBulkModelChange(
+                    bulkSelection?.backend ?? installedBackends[0] ?? 'claude',
+                    model
+                  )
+                }
+                onBackendModelChange={handleBulkModelChange}
+                onRequestClose={() => setBulkModelPopoverOpen(false)}
+              />
+            </PopoverContent>
+          </Popover>
+          <label
+            className={cn(
+              'flex items-center gap-1.5 text-xs',
+              !bulkFastModel && 'opacity-50'
+            )}
           >
-            <BackendModelPickerContent
-              open={bulkModelPopoverOpen}
-              selectedBackend={
-                bulkSelection?.backend ?? installedBackends[0] ?? 'claude'
-              }
-              selectedModel={bulkSelection?.model ?? ''}
-              selectedProvider={bulkProvider}
-              installedBackends={installedBackends}
-              customCliProfiles={profiles}
-              onProviderChange={
-                profiles.length > 0 ? handleBulkProviderChange : undefined
-              }
-              onModelChange={model =>
-                handleBulkModelChange(
-                  bulkSelection?.backend ?? installedBackends[0] ?? 'claude',
-                  model
-                )
-              }
-              onBackendModelChange={handleBulkModelChange}
-              onRequestClose={() => setBulkModelPopoverOpen(false)}
+            <Switch
+              aria-label="Fast mode for all prompts"
+              checked={bulkFast && Boolean(bulkFastModel)}
+              disabled={!bulkFastModel}
+              onCheckedChange={setBulkFast}
             />
-          </PopoverContent>
-        </Popover>
-        <label
-          className={cn(
-            'flex items-center gap-1.5 text-xs',
-            !bulkFastModel && 'opacity-50'
-          )}
-        >
-          <Switch
-            aria-label="Fast mode for all prompts"
-            checked={bulkFast && Boolean(bulkFastModel)}
-            disabled={!bulkFastModel}
-            onCheckedChange={setBulkFast}
-          />
-          Fast
-        </label>
-        <Select
-          value={bulkMode}
-          onValueChange={value =>
-            setBulkMode(value as MagicPromptExecutionMode)
-          }
-        >
-          <SelectTrigger
-            aria-label="Mode for all prompts"
-            size="sm"
-            className="h-7 w-24 text-xs"
+            Fast
+          </label>
+          <Select
+            value={bulkMode}
+            onValueChange={value =>
+              setBulkMode(value as MagicPromptExecutionMode)
+            }
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="plan">Plan</SelectItem>
-            <SelectItem value="yolo">Full access</SelectItem>
-          </SelectContent>
-        </Select>
-        <Button
-          size="sm"
-          className="h-7 text-xs"
-          disabled={!bulkSelection}
-          onClick={handleApplyToAll}
-        >
-          Apply to all prompts
-        </Button>
-      </div>
+            <SelectTrigger
+              aria-label="Mode for all prompts"
+              size="sm"
+              className="h-7 w-24 text-xs"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="plan">Plan</SelectItem>
+              <SelectItem value="yolo">Full access</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button
+            size="sm"
+            className="h-7 text-xs"
+            disabled={!bulkSelection}
+            onClick={handleApplyToAll}
+          >
+            Apply to all prompts
+          </Button>
+        </div>
+      )}
 
       {/* Master-detail layout */}
       <div className="flex flex-1 min-h-0 min-w-0 flex-col divide-y divide-border/70 overflow-hidden rounded-xl border border-border/70 bg-card md:flex-row md:divide-x md:divide-y-0">
@@ -1765,7 +1903,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
                 {section.label}
               </h4>
               {section.configs.map(config => {
-                const promptIsModified = currentPrompts[config.key] !== null
+                const promptIsModified = isPromptCustomized(config.key)
                 return (
                   <button
                     type="button"
@@ -1802,6 +1940,14 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
             <p className="text-xs text-muted-foreground mt-0.5">
               {selectedConfig.description}
             </p>
+            {isProject && (
+              <MagicOverrideHint
+                className="mt-1"
+                label="prompt"
+                source={sources?.prompts?.[selectedKey]}
+                onReset={handleReset}
+              />
+            )}
           </div>
 
           {/* Backend / Model / Provider / Reset row */}
@@ -1816,8 +1962,23 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
                 : 'flex flex-wrap items-center gap-2'
             )}
           >
+            {selectedKey === 'code_review' && isProject && (
+              <label className="flex items-center gap-2 text-xs">
+                <Switch
+                  aria-label="Override reviewers for this project"
+                  checked={reviewConfigsOverridden}
+                  onCheckedChange={handleReviewOverrideChange}
+                />
+                {reviewConfigsOverridden
+                  ? 'Reviewers overridden for this project'
+                  : 'Override reviewers for this project (uses global reviewers)'}
+              </label>
+            )}
             {selectedKey === 'code_review' && (
-              <div className="flex w-full flex-col gap-2">
+              <fieldset
+                disabled={isProject && !reviewConfigsOverridden}
+                className="m-0 flex w-full min-w-0 flex-col gap-2 border-0 p-0 disabled:opacity-60"
+              >
                 {codeReviewConfigs.map((config, index) => {
                   const reasoning = getReviewReasoning(config)
                   const selectedReviewReasoning = reasoning
@@ -2026,7 +2187,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
                   <Plus className="size-3.5" />
                   Add review
                 </Button>
-              </div>
+              </fieldset>
             )}
             {selectedKey !== 'code_review' && currentBackend !== undefined && (
               <div
@@ -2113,6 +2274,15 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
                 </Select>
               </div>
             )}
+            {selectedKey !== 'code_review' &&
+              currentBackend !== undefined &&
+              renderOverrideHint(
+                'backends',
+                selectedConfig.backendKey,
+                'backend',
+                preferences?.default_backend ?? 'claude',
+                value => getBackendPlainLabel(value as CliBackend)
+              )}
             {showProviderControl && (
               <div
                 data-testid="magic-prompt-provider-control"
@@ -2141,6 +2311,13 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
                 </Select>
               </div>
             )}
+            {showProviderControl &&
+              renderOverrideHint(
+                'providers',
+                selectedConfig.providerKey,
+                'provider',
+                'Anthropic'
+              )}
             {selectedKey !== 'code_review' && currentModel && (
               <div
                 data-testid="magic-prompt-model-control"
@@ -2495,6 +2672,14 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
                 </Popover>
               </div>
             )}
+            {selectedKey !== 'code_review' &&
+              currentModel &&
+              renderOverrideHint(
+                'models',
+                selectedConfig.modelKey,
+                'model',
+                selectedConfig.defaultModel
+              )}
             {selectedConfig.effortKey && selectedKey !== 'code_review' && (
               <div
                 data-testid="magic-prompt-reasoning-control"
@@ -2527,6 +2712,12 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
                 </Select>
               </div>
             )}
+            {selectedKey !== 'code_review' &&
+              renderOverrideHint(
+                'efforts',
+                selectedConfig.effortKey,
+                'reasoning'
+              )}
             {currentMode && (
               <div
                 data-testid="magic-prompt-mode-control"
@@ -2548,7 +2739,16 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
                 </Select>
               </div>
             )}
-            {selectedKey === 'commit_message' && (
+            {currentMode &&
+              renderOverrideHint(
+                'modes',
+                selectedConfig.modeKey,
+                'mode',
+                selectedConfig.modeKey &&
+                  DEFAULT_MAGIC_PROMPT_MODES[selectedConfig.modeKey],
+                value => (value === 'yolo' ? 'Full access' : 'Plan')
+              )}
+            {selectedKey === 'commit_message' && !isProject && (
               <div className="flex flex-col gap-2">
                 <label className="flex items-center gap-2 text-xs">
                   <Switch
@@ -2601,6 +2801,20 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
             placeholder={selectedConfig.defaultValue}
           />
         </div>
+      </div>
+
+      <div className="mt-10 shrink-0">
+        <MagicCommandsSection
+          runner={commandRunner}
+          project={
+            isProject
+              ? {
+                  writes: projectWrites,
+                  commands: effectiveMagic?.custom_magic_commands ?? [],
+                }
+              : undefined
+          }
+        />
       </div>
     </div>
   )

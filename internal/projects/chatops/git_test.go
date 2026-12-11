@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/coollabsio/jean/internal/platform"
+	"github.com/coollabsio/jean/internal/projects"
 )
 
 func TestCreateWorktreeAndRemoveIt(t *testing.T) {
@@ -154,7 +155,7 @@ func TestResolveJeanConfigPrefersDirtyThenNewest(t *testing.T) {
 	gitT(t, repo, "worktree", "add", "-q", "-b", "f", wt)
 
 	setup := func() string {
-		c := resolveJeanConfig(wt, repo)
+		c := projects.ResolveJeanConfig(wt, repo)
 		if c == nil || c.Scripts.Setup == nil {
 			return ""
 		}
@@ -179,7 +180,7 @@ func TestResolveJeanConfigPrefersDirtyThenNewest(t *testing.T) {
 	if got := setup(); got != "echo newer" {
 		t.Fatalf("newer worktree commit: %q", got)
 	}
-	if resolveJeanConfig(t.TempDir(), "") != nil {
+	if projects.ResolveJeanConfig(t.TempDir(), "") != nil {
 		t.Fatal("config without jean.json")
 	}
 }

@@ -10,6 +10,7 @@ import { useChatStore } from '@/store/chat-store'
 import { isPanelTerminal, useTerminalStore } from '@/store/terminal-store'
 import { useBrowserStore } from '@/store/browser-store'
 import { projectsQueryKeys } from '@/services/projects'
+import { magicQueryKeys } from '@/services/magic'
 import { chatQueryKeys, restoreReturnedQueuedMessage } from '@/services/chat'
 import { MCP_SERVERS_KEY } from '@/services/mcp'
 import { claudeCliQueryKeys } from '@/services/claude-cli'
@@ -287,11 +288,16 @@ export function applyCacheInvalidationKeys(
         queryClient.invalidateQueries({
           queryKey: ['multi-server', 'projects'],
         })
+        queryClient.invalidateQueries({ queryKey: magicQueryKeys.all })
         break
       case 'preferences':
         queryClient.invalidateQueries({
           queryKey: ['preferences'],
         })
+        queryClient.invalidateQueries({ queryKey: magicQueryKeys.all })
+        break
+      case 'magic':
+        queryClient.invalidateQueries({ queryKey: magicQueryKeys.all })
         break
       case 'ui-state':
         queryClient.invalidateQueries({

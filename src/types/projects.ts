@@ -1,5 +1,36 @@
 import type { LabelData, Session } from '@/types/chat'
 import type { AdvisoryContext, SecurityAlertContext } from '@/types/github'
+import type { MagicCodeReviewConfig, MagicCommand } from '@/types/preferences'
+
+/**
+ * Per-project magic overrides (projects.json `magic`, local machine only).
+ * Map keys are the json keys of the matching global `magic_*` struct; an
+ * absent key inherits the global value.
+ */
+export interface MagicOverrides {
+  prompts?: Record<string, string>
+  models?: Record<string, string>
+  backends?: Record<string, string>
+  providers?: Record<string, string>
+  efforts?: Record<string, string>
+  modes?: Record<string, string>
+  review_configs?: MagicCodeReviewConfig[]
+  commands?: MagicCommand[]
+}
+
+/** A custom command shared in a repo's jean.json (prompt text only). */
+export interface JeanMagicCommand {
+  id: string
+  name: string
+  prompt: string
+  target: MagicCommand['target']
+}
+
+/** jean.json `magic` block. Untrusted: prompt text only. */
+export interface JeanMagic {
+  prompts?: Record<string, string>
+  commands?: JeanMagicCommand[]
+}
 
 /**
  * Type of session (base branch or worktree)
@@ -182,6 +213,8 @@ export interface Project {
   has_base_session?: boolean
   /** SSH target when this project is a managed server */
   server?: ProjectServer | null
+  /** Per-project magic prompt/setting overrides (absent = inherit global) */
+  magic?: MagicOverrides
 }
 
 export function isServerProject(project: Project): boolean {

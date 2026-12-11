@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useGhLogin } from '@/hooks/useGhLogin'
-import { usePreferences } from '@/services/preferences'
+import { useMagicPreferences } from '@/services/magic'
 import { useProjects } from '@/services/projects'
 import {
   resolveMagicPromptProvider,
@@ -156,7 +156,10 @@ function NewWorktreeModalContent({
   // Hooks
   const data = useNewWorktreeData(projectId, searchQuery, includeClosed)
   const targetServerId = data.selectedProject?.serverId
-  const { data: preferences } = usePreferences(targetServerId)
+  const preferences = useMagicPreferences(
+    { projectId: data.selectedProjectId },
+    targetServerId
+  )
   const { installedBackends } = useInstalledBackends({
     enabled: newWorktreeModalOpen,
     serverId: targetServerId,

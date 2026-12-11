@@ -27,6 +27,7 @@ function renderUseMagicCommands(
     handleInvestigateWorkflowRun: vi.fn(),
     handleInvestigate: vi.fn(),
     handleReviewComments: vi.fn(),
+    handleCustomCommand: vi.fn(() => false),
     ...overrides,
   }
   renderHook(() => useMagicCommands(handlers))
@@ -37,6 +38,40 @@ describe('useMagicCommands review comments batch', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     useChatStore.getState().setPendingMagicCommand(null)
+  })
+
+  it('marks a custom command handled only when the window sends it', () => {
+    const handleCustomCommand = vi.fn(() => true)
+    renderUseMagicCommands({ handleCustomCommand })
+    const detail = {
+      command: 'custom',
+      commandId: 'lint',
+      worktreeId: 'wt-1',
+      prompt: 'Run lint',
+      executionMode: 'build',
+      handled: false,
+    }
+
+    window.dispatchEvent(new CustomEvent('magic-command', { detail }))
+
+    expect(handleCustomCommand).toHaveBeenCalledWith(detail)
+    expect(detail.handled).toBe(true)
+  })
+
+  it('leaves a custom command unhandled when the window declines it', () => {
+    renderUseMagicCommands()
+    const detail = {
+      command: 'custom',
+      commandId: 'lint',
+      worktreeId: 'other-wt',
+      prompt: 'Run lint',
+      executionMode: 'plan',
+      handled: false,
+    }
+
+    window.dispatchEvent(new CustomEvent('magic-command', { detail }))
+
+    expect(detail.handled).toBe(false)
   })
 
   it('dispatches the fork session magic command', () => {

@@ -6,6 +6,13 @@ import { MobileToolbarMenu } from './MobileToolbarMenu'
 const mocks = vi.hoisted(() => ({
   favoriteMagicOptions: [] as string[],
   patchPreferences: vi.fn(),
+  customCommands: [] as { id: string; name: string }[],
+}))
+
+vi.mock('@/services/magic', () => ({
+  useEffectiveMagic: () => ({
+    data: { custom_magic_commands: mocks.customCommands },
+  }),
 }))
 
 vi.mock('@/services/preferences', () => ({
@@ -18,6 +25,7 @@ vi.mock('@/services/preferences', () => ({
 beforeEach(() => {
   mocks.favoriteMagicOptions = []
   mocks.patchPreferences.mockReset()
+  mocks.customCommands = []
   vi.stubGlobal(
     'matchMedia',
     vi.fn().mockImplementation(() => ({
@@ -91,6 +99,62 @@ describe('MobileToolbarMenu', () => {
       value: originalInnerWidth,
     })
   })
+
+  it.each([
+    ['mobile', 390],
+    ['narrow desktop', 1024],
+  ])(
+    'forwards a custom command to the magic modal (%s)',
+    async (_label, width) => {
+      const user = userEvent.setup()
+      const originalInnerWidth = window.innerWidth
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: width,
+      })
+      mocks.customCommands = [{ id: 'lint', name: 'Lint Fix' }]
+      const options: unknown[] = []
+      const onOption = (event: Event) =>
+        options.push((event as CustomEvent).detail)
+      window.addEventListener('magic-option', onOption)
+      try {
+        render(
+          <MobileToolbarMenu
+            isDisabled={false}
+            worktreeId="wt-1"
+            hasOpenPr={false}
+            hasIssueContexts={false}
+            hasPrContexts={false}
+            onLoadContext={vi.fn()}
+            onCommit={vi.fn()}
+            onCommitAndPush={vi.fn()}
+            onRevertLastCommit={vi.fn()}
+            onOpenPr={vi.fn()}
+            onReview={vi.fn()}
+            onMerge={vi.fn()}
+            onMergePr={vi.fn()}
+            handleSyncClick={vi.fn()}
+            handlePullClick={vi.fn()}
+            handlePushClick={vi.fn()}
+          />
+        )
+
+        await user.click(screen.getByRole('button', { name: /more actions/i }))
+        expect(screen.getByText('Custom')).toBeInTheDocument()
+        // Custom digit keys are native-only hints.
+        expect(screen.queryByText('1')).not.toBeInTheDocument()
+        await user.click(screen.getByText('Lint Fix'))
+
+        expect(options).toEqual(['custom:lint'])
+      } finally {
+        window.removeEventListener('magic-option', onOption)
+        Object.defineProperty(window, 'innerWidth', {
+          configurable: true,
+          value: originalInnerWidth,
+        })
+      }
+    }
+  )
 
   it('renders verb sections only and excludes settings/contexts', async () => {
     const user = userEvent.setup()

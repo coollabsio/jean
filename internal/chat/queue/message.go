@@ -10,6 +10,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/model"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/preferences"
+	"github.com/coollabsio/jean/internal/projects"
 )
 
 // A queued message is the frontend's QueuedMessage object, kept as opaque
@@ -208,7 +209,7 @@ func decodeEnum[T any](obj map[string]any, key string) (*T, error) {
 
 // sendRequest turns a queued message into send_chat_message arguments. The
 // settings the message does not carry come from preferences.
-func sendRequest(rt *core.Runtime, queued model.Value) (backend.SendRequest, error) {
+func sendRequest(rt *core.Runtime, queued model.Value, worktreeID string) (backend.SendRequest, error) {
 	obj := object(queued)
 	message, err := buildWithRefs(obj)
 	if err != nil {
@@ -228,6 +229,7 @@ func sendRequest(rt *core.Runtime, queued model.Value) (backend.SendRequest, err
 
 	var prefs *preferences.AppPreferences
 	if p, err := preferences.Read(rt); err == nil {
+		projects.ApplyEffectiveMagic(rt, &p, worktreeID, "")
 		prefs = &p
 	}
 

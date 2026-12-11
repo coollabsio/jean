@@ -622,6 +622,7 @@ func createCommitWithAI(ctx context.Context, rt *core.Runtime, a commitArgs) (*C
 	if worktree != nil {
 		worktreeID = worktree.ID
 	}
+	projects.ApplyEffectiveMagic(rt, &prefs, worktreeID, "")
 	message, err := generateCommitMessage(ctx, rt, commitMessageRequest{
 		prompt: prompt, model: deref(a.Model), customProfile: deref(a.CustomProfileName),
 		dir: path, worktreeID: worktreeID, magicBackend: deref(prefs.MagicPromptBackends.CommitMessageBackend),
@@ -653,7 +654,7 @@ func generateMergeCommitMessage(rt *core.Runtime, worktreePath, worktreeID strin
 	diff, _ := getStagedDiff(worktreePath)
 	diffStat, _ := getStagedDiffStat(worktreePath)
 	recent, _ := getRecentCommits(worktreePath, 5)
-	prefs := readPreferences(rt)
+	prefs := readMagicPreferences(rt, worktreeID, "")
 	return generateCommitMessage(context.Background(), rt, commitMessageRequest{
 		prompt:       buildCommitPrompt(commitMessagePrompt, diffStat, status, diff, recent),
 		dir:          worktreePath,

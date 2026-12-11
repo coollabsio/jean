@@ -90,7 +90,7 @@ func commitJean(t *testing.T, dir, run, date string) {
 }
 
 func resolvedRun(worktree, project string) string {
-	config := resolveJeanConfig(worktree, project)
+	config := projects.ResolveJeanConfig(worktree, project)
 	if config == nil || config.Scripts.Run == nil {
 		return ""
 	}

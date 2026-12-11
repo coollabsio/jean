@@ -144,6 +144,7 @@
     "final_review_mode": "yolo",
     "resolve_conflicts_mode": "yolo"
   },
+  "custom_magic_commands": [],
   "magic_models_auto_initialized": false,
   "commit_close_issue": false,
   "file_edit_mode": "inline",

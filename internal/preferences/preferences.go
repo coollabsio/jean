@@ -214,6 +214,7 @@ func readPreferencesFile(path string) (p AppPreferences, raw map[string]json.Raw
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return p, nil, false, fmt.Errorf("Failed to parse preferences: %v", err)
 	}
+	p.CustomMagicCommands = validMagicCommands(p.CustomMagicCommands)
 	return p, raw, true, nil
 }
 
