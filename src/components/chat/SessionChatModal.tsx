@@ -1081,6 +1081,9 @@ export const SessionChatModal = memo(function SessionChatModal({
     // Don't close if ESC originated inside the pinned terminal
     if (terminalAncestor) return
 
+    // Mark the key as handled: on macOS, WebKit sends an Escape the page
+    // did not prevent up the native responder chain, which beeps.
+    e.preventDefault()
     handleClose()
   })
 
