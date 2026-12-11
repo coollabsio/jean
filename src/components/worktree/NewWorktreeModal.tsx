@@ -392,7 +392,8 @@ function NewWorktreeModalContent({
         Investigate with
       </span>
       <DesktopBackendModelPicker
-        triggerClassName="!flex h-6 min-w-0 max-w-full border-transparent bg-transparent px-2"
+        triggerClassName="!flex h-6 min-w-0 shrink border-transparent bg-transparent px-2"
+        keyboardShortcuts={false}
         selectedBackend={investigationBackend}
         selectedModel={investigationModel}
         selectedProvider={
