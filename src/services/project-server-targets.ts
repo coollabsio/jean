@@ -14,6 +14,14 @@ import { isFolder, isServerProject, type Project } from '@/types/projects'
 import { LOCAL_SERVER_ID, type ServerId } from '@/types/server-resource'
 
 export const CROSS_SERVER_CAPABILITY = 'cross_server_worktrees'
+export const ENV_FILES_CAPABILITY = 'project_env_files'
+
+/** Project whose env files a fresh clone can copy (after the user opts in). */
+export interface EnvFilesSource {
+  serverId: string
+  serverName: string
+  projectId: string
+}
 
 export type ProjectServerTarget =
   | {
@@ -32,6 +40,8 @@ export type ProjectServerTarget =
       serverName: string
       cloneUrl: string
       repoName: string
+      /** Null when the source or this server cannot copy env files. */
+      envSource: EnvFilesSource | null
     }
   | {
       /** The local server while the local dashboard is off: listed, not selectable. */
@@ -49,6 +59,8 @@ export interface TargetServer {
   status: ServerConnectionStatus
   /** Server answers `get_project_origin_urls` and accepts single-target prompts. */
   capable: boolean
+  /** Server answers the `*_project_env_files` commands. */
+  envFiles: boolean
   /** Local server with the local dashboard off: shown, but never a target. */
   turnedOff: boolean
 }
@@ -143,6 +155,16 @@ export function buildProjectServerTargets({
     return compareServers(a, b) || a.path.localeCompare(b.path)
   })
 
+  const sourceServer = serverById.get(sourceServerId)
+  const envSource: EnvFilesSource | null =
+    sourceServer?.envFiles && isOnline(sourceServer.status) && !source.offline
+      ? {
+          serverId: sourceServerId,
+          serverName: source.serverName ?? sourceServer.name,
+          projectId: source.id,
+        }
+      : null
+
   const serversWithProject = new Set(existing.map(target => target.serverId))
   const repoName = repoKey.slice(repoKey.lastIndexOf('/') + 1)
   const cloneUrl = stripUrlCredentials(sourceOrigin)
@@ -159,6 +181,7 @@ export function buildProjectServerTargets({
       serverName: server.name,
       cloneUrl,
       repoName,
+      envSource: server.envFiles ? envSource : null,
     }))
     .sort(compareServers)
 
@@ -262,6 +285,9 @@ export function targetServersFromSnapshots(
     capable:
       snapshot.status === 'local' ||
       (snapshot.capabilities[CROSS_SERVER_CAPABILITY] ?? 0) >= 1,
+    envFiles:
+      snapshot.status === 'local' ||
+      (snapshot.capabilities[ENV_FILES_CAPABILITY] ?? 0) >= 1,
     turnedOff: snapshot.status === 'local' && !localDashboardEnabled,
   }))
 }

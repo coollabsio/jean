@@ -48,6 +48,7 @@ const servers: TargetServer[] = [
     name: 'Local',
     status: 'local',
     capable: true,
+    envFiles: true,
     turnedOff: false,
   },
   {
@@ -55,6 +56,7 @@ const servers: TargetServer[] = [
     name: 'zeta',
     status: 'online',
     capable: true,
+    envFiles: true,
     turnedOff: false,
   },
   {
@@ -62,6 +64,7 @@ const servers: TargetServer[] = [
     name: 'alpha',
     status: 'online',
     capable: true,
+    envFiles: true,
     turnedOff: false,
   },
   {
@@ -69,6 +72,7 @@ const servers: TargetServer[] = [
     name: 'old',
     status: 'online',
     capable: false,
+    envFiles: false,
     turnedOff: false,
   },
   {
@@ -76,6 +80,7 @@ const servers: TargetServer[] = [
     name: 'down',
     status: 'offline',
     capable: true,
+    envFiles: true,
     turnedOff: false,
   },
   {
@@ -83,6 +88,7 @@ const servers: TargetServer[] = [
     name: 'empty',
     status: 'online',
     capable: true,
+    envFiles: true,
     turnedOff: false,
   },
   {
@@ -90,6 +96,7 @@ const servers: TargetServer[] = [
     name: 'gone',
     status: 'connecting',
     capable: true,
+    envFiles: true,
     turnedOff: false,
   },
 ]
@@ -181,6 +188,51 @@ describe('buildProjectServerTargets', () => {
     expect(JSON.stringify(targets)).not.toContain('ghp_secret')
   })
 
+  it('offers env files of the source project to clone targets', () => {
+    const { targets } = buildProjectServerTargets({
+      sourceProjectId: 'zeta:z1',
+      projects,
+      servers,
+      originUrls,
+    })
+    const alpha = targets.find(t => t.serverId === 'alpha')
+    expect(alpha).toMatchObject({
+      kind: 'clone',
+      envSource: { serverId: 'zeta', serverName: 'zeta', projectId: 'zeta:z1' },
+    })
+  })
+
+  it('offers no env files when the source or the target cannot copy them', () => {
+    const noEnvTarget = servers.map(server =>
+      server.serverId === 'alpha' ? { ...server, envFiles: false } : server
+    )
+    const fromZeta = buildProjectServerTargets({
+      sourceProjectId: 'zeta:z1',
+      projects,
+      servers: noEnvTarget,
+      originUrls,
+    })
+    expect(fromZeta.targets.find(t => t.serverId === 'alpha')).toMatchObject({
+      envSource: null,
+    })
+    expect(fromZeta.targets.find(t => t.serverId === 'empty')).toMatchObject({
+      envSource: { serverId: 'zeta' },
+    })
+
+    const noEnvSource = servers.map(server =>
+      server.serverId === 'zeta' ? { ...server, envFiles: false } : server
+    )
+    const { targets } = buildProjectServerTargets({
+      sourceProjectId: 'zeta:z1',
+      projects,
+      servers: noEnvSource,
+      originUrls,
+    })
+    for (const clone of targets.filter(t => t.kind === 'clone')) {
+      expect(clone).toMatchObject({ envSource: null })
+    }
+  })
+
   it('returns no targets when only the source would show', () => {
     const { targets, repoKey } = buildProjectServerTargets({
       sourceProjectId: 'l1',
@@ -266,7 +318,10 @@ describe('targetServersFromSnapshots', () => {
   })
   const snapshots = [
     snapshot('local', 'local'),
-    snapshot('remote', 'online', { cross_server_worktrees: 1 }),
+    snapshot('remote', 'online', {
+      cross_server_worktrees: 1,
+      project_env_files: 1,
+    }),
     snapshot('old', 'online'),
   ]
 
@@ -277,6 +332,7 @@ describe('targetServersFromSnapshots', () => {
         name: 'local',
         status: 'local',
         capable: true,
+        envFiles: true,
         turnedOff: true,
       },
       {
@@ -284,6 +340,7 @@ describe('targetServersFromSnapshots', () => {
         name: 'remote',
         status: 'online',
         capable: true,
+        envFiles: true,
         turnedOff: false,
       },
       {
@@ -291,6 +348,7 @@ describe('targetServersFromSnapshots', () => {
         name: 'old',
         status: 'online',
         capable: false,
+        envFiles: false,
         turnedOff: false,
       },
     ])

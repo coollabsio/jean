@@ -1957,6 +1957,11 @@
   "list_plugin_skills": {
     "args": []
   },
+  "list_project_env_files": {
+    "args": [
+      "projectId"
+    ]
+  },
   "list_projects": {
     "args": []
   },
@@ -2379,6 +2384,11 @@
   "read_plan_file": {
     "args": [
       "path"
+    ]
+  },
+  "read_project_env_files": {
+    "args": [
+      "projectId"
     ]
   },
   "rebase_worktree": {
@@ -3583,6 +3593,12 @@
     "args": [
       "content",
       "path"
+    ]
+  },
+  "write_project_env_files": {
+    "args": [
+      "files",
+      "projectId"
     ]
   }
 }
