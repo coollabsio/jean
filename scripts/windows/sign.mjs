@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { copyFileSync, mkdtempSync, renameSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { URL } from 'node:url'
 
 // Azure errors worth another attempt: InternalError, HTTP 429/5xx and
 // dropped connections. Credential and permission errors never match.
