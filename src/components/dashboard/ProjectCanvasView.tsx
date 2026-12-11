@@ -289,6 +289,55 @@ interface WorktreeSection {
   isPending?: boolean
 }
 
+function CanvasOptionSheet<T extends string>({
+  open,
+  onOpenChange,
+  title,
+  description,
+  options,
+  value,
+  onSelect,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  description: string
+  options: { value: T; label: string }[]
+  value: T
+  onSelect: (value: T) => void
+}) {
+  return (
+    <BottomSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={description}
+    >
+      {options.map(option => {
+        const selected = option.value === value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            className={cn(
+              'flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left active:bg-accent',
+              selected && 'bg-accent'
+            )}
+            aria-pressed={selected}
+            onClick={() => {
+              onSelect(option.value)
+              onOpenChange(false)
+            }}
+          >
+            <span className="flex-1 font-medium">{option.label}</span>
+            {selected && <Check className="h-4 w-4 shrink-0" />}
+          </button>
+        )
+      })}
+    </BottomSheet>
+  )
+}
+
 function canManuallyReorderWorktree(worktree: Worktree): boolean {
   return (
     !isBaseSession(worktree) &&
@@ -527,6 +576,7 @@ export function ProjectCanvasView({
   const canOpenTerminal = canOpenInTerminal()
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false)
   const [isSortSheetOpen, setIsSortSheetOpen] = useState(false)
+  const [isGroupSheetOpen, setIsGroupSheetOpen] = useState(false)
   const showWorktreeLabelContextMenu = shouldShowWorktreeLabelContextMenu({
     isMobile,
     isNative: isTauri(),
@@ -3076,7 +3126,13 @@ export function ProjectCanvasView({
         )}
 
         {/* Server groups exist only when the canvas lists several servers
-            (native app); web access and mobile list one server. */}
+            (native app, including the phone app); web access lists one. */}
+        {showServerBadges && isMobile && (
+          <DropdownMenuItem onSelect={() => setIsGroupSheetOpen(true)}>
+            <Layers className="h-4 w-4 text-muted-foreground" />
+            Group worktrees
+          </DropdownMenuItem>
+        )}
         {showServerBadges && !isMobile && (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger className="gap-2">
@@ -3208,41 +3264,39 @@ export function ProjectCanvasView({
                   </h2>
                   {projectMenu}
                   {isMobile && (
-                    <BottomSheet
-                      open={isSortSheetOpen}
-                      onOpenChange={setIsSortSheetOpen}
-                      title="Sort worktrees"
-                      description="Choose how worktrees are ordered in this project."
-                    >
-                      {WORKTREE_SORT_OPTIONS.map(option => {
-                        const selected = option.value === worktreeSortMode
-                        return (
-                          <button
-                            key={option.value}
-                            type="button"
-                            className={cn(
-                              'flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left active:bg-accent',
-                              selected && 'bg-accent'
-                            )}
-                            aria-pressed={selected}
-                            onClick={() => {
-                              useProjectsStore
-                                .getState()
-                                .setProjectCanvasWorktreeSortMode(
-                                  projectId,
-                                  option.value
-                                )
-                              setIsSortSheetOpen(false)
-                            }}
-                          >
-                            <span className="flex-1 font-medium">
-                              {option.label}
-                            </span>
-                            {selected && <Check className="h-4 w-4 shrink-0" />}
-                          </button>
-                        )
-                      })}
-                    </BottomSheet>
+                    <>
+                      <CanvasOptionSheet
+                        open={isSortSheetOpen}
+                        onOpenChange={setIsSortSheetOpen}
+                        title="Sort worktrees"
+                        description="Choose how worktrees are ordered in this project."
+                        options={WORKTREE_SORT_OPTIONS}
+                        value={worktreeSortMode}
+                        onSelect={value =>
+                          useProjectsStore
+                            .getState()
+                            .setProjectCanvasWorktreeSortMode(projectId, value)
+                        }
+                      />
+                      {showServerBadges && (
+                        <CanvasOptionSheet
+                          open={isGroupSheetOpen}
+                          onOpenChange={setIsGroupSheetOpen}
+                          title="Group worktrees"
+                          description="Choose how worktrees are grouped in this project."
+                          options={WORKTREE_GROUP_OPTIONS}
+                          value={worktreeGroupMode}
+                          onSelect={value =>
+                            useProjectsStore
+                              .getState()
+                              .setProjectCanvasWorktreeGroupMode(
+                                projectId,
+                                value
+                              )
+                          }
+                        />
+                      )}
+                    </>
                   )}
                   {/* Mobile: magnifier icon inline with badges */}
                   {isMobile &&
