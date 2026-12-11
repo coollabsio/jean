@@ -71,6 +71,18 @@ Installed apps accept only updates signed with the private key that matches the 
 
 `mygo.json` has no `updates` section now, so builds do not write update files. See [auto-updates.md](./auto-updates.md).
 
+## Windows code signing
+
+The release signs the Windows executables with Azure Artifact Signing, so that SmartScreen shows the publisher (issue #384).
+
+- The Windows job of `release.yml` downloads jsign 7.6 (pinned by SHA-256) and sets `windows.signCommand` in `mygo.json` to `node scripts/windows/sign.mjs %1`. Local builds stay unsigned.
+- `mygo build` runs that command for `Jean.exe`, the uninstaller, and the installer. It signs before it writes the update archives and manifests, so the update hashes cover the signed files.
+- `server-release.yml` signs `jean-server-windows-*.exe` on Linux with the same script, before it makes the zip archives and their `.sha256` files.
+- The step "Verify Windows signatures" (desktop only) stops the upload if an executable has no valid, timestamped signature from `AZURE_TRUSTED_SIGNING_PUBLISHER_NAME`.
+- Secrets: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` (an Entra app with the "Artifact Signing Certificate Profile Signer" role on the profile), `AZURE_TRUSTED_SIGNING_ENDPOINT`, `AZURE_TRUSTED_SIGNING_ACCOUNT_NAME`, `AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME`, and `AZURE_TRUSTED_SIGNING_PUBLISHER_NAME`. In `coollabsio/jean` a missing secret fails the release. Forks build unsigned files.
+- The client secret expires (24 months at most). Make a new one in the Entra app and update `AZURE_CLIENT_SECRET` before then.
+- SmartScreen reputation still grows over time: new releases can show a warning for some days, but with the publisher name.
+
 ## Troubleshooting
 
 - **Workflow does not start:** make sure the tag starts with `v` (for example `v1.0.0`) and the release is published.
