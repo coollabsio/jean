@@ -11,7 +11,6 @@ import {
   Terminal,
   Folder,
   Settings,
-  Github,
   GitPullRequest,
   CircleDot,
   MessagesSquare,
@@ -33,7 +32,7 @@ import {
   pullRequestWebUrl,
 } from '@/lib/git-provider'
 import { providerLabels, useProjectGitProvider } from '@/services/git-provider'
-import { GitLabIcon } from '@/components/icons/GitLabIcon'
+import { GIT_PROVIDER_ICONS } from '@/components/icons/git-provider-icons'
 import { useUIStore } from '@/store/ui-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useChatStore } from '@/store/chat-store'
@@ -195,9 +194,7 @@ export function OpenInModal() {
   )
   const gitProvider = gitProviderInfo?.provider ?? 'github'
   const forgeLabels = providerLabels(gitProvider)
-  const forgeHost =
-    gitProviderInfo?.host ??
-    (gitProvider === 'gitlab' ? 'gitlab.com' : 'github.com')
+  const forgeHost = gitProviderInfo?.host ?? forgeLabels.defaultHost
 
   const { data: ports } = usePorts(targetPath, targetOwner)
 
@@ -225,7 +222,7 @@ export function OpenInModal() {
       {
         id: 'github',
         label: forgeLabels.name,
-        icon: gitProvider === 'gitlab' ? GitLabIcon : Github,
+        icon: GIT_PROVIDER_ICONS[gitProvider],
         key: 'G',
       },
       ...(worktree?.pr_url

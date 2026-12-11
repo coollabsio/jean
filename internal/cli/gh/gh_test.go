@@ -126,7 +126,7 @@ func TestAppendSystemPrompt(t *testing.T) {
 	rt, _ := isolate(t)
 	parts := []string{"intro", "## Rules\n- a\n\n## GitHub Issue and Discussion Discovery\n- search\n\n## Next\n- b"}
 	AppendSystemPrompt(rt, &parts)
-	if len(parts) != 4 {
+	if len(parts) != 5 {
 		t.Fatalf("got %d parts: %q", len(parts), parts)
 	}
 	if strings.Contains(parts[1], "Discovery") || !strings.Contains(parts[1], "## Next") {
@@ -137,6 +137,9 @@ func TestAppendSystemPrompt(t *testing.T) {
 	}
 	if !strings.Contains(parts[3], "Do NOT run `glab`") {
 		t.Fatalf("glab note: %q", parts[3])
+	}
+	if !strings.Contains(parts[4], "Do NOT run `tea`") {
+		t.Fatalf("tea note: %q", parts[4])
 	}
 
 	managed := ManagedBinaryPath(rt)

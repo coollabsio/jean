@@ -30,7 +30,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { usePreferences } from '@/services/preferences'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import { useGhLogin } from '@/hooks/useGhLogin'
-import { useGlabLogin } from '@/hooks/useGlabLogin'
+import { useForgeLogin } from '@/hooks/useForgeLogin'
 import { useProjectGitProvider, providerLabels } from '@/services/git-provider'
 import { GitHubItemPanel } from '@/components/github/GitHubItemPanel'
 import { githubQueryKeys } from '@/services/github'
@@ -92,7 +92,6 @@ export function LoadContextModal({
 }: LoadContextModalProps) {
   const queryClient = useQueryClient()
   const { triggerLogin: triggerGhLogin, isGhInstalled } = useGhLogin()
-  const { triggerLogin: triggerGlabLogin, isGlabInstalled } = useGlabLogin()
   const serverId = worktreeId
     ? parseServerResourceKey(worktreeId)?.serverId
     : undefined
@@ -103,13 +102,12 @@ export function LoadContextModal({
     useProjectGitProvider(worktreePath, { worktreeId })
   const provider = providerInfo?.provider ?? 'github'
   // Until the provider resolves it defaults to `github`; auth-error UI must wait
-  // for this so a GitLab project never flashes the GitHub sign-in prompt.
+  // for this so a GitLab or Gitea project never flashes the GitHub sign-in prompt.
   const providerResolved = !isProviderLoading
   const labels = providerLabels(provider)
-  const triggerLogin = provider === 'gitlab' ? triggerGlabLogin : triggerGhLogin
-  const isCliInstalled = provider === 'gitlab' ? isGlabInstalled : isGhInstalled
-  // Security (Dependabot/advisories) is GitHub-only; hide it for GitLab.
-  const securityTabEnabled = provider !== 'gitlab'
+  const { triggerLogin, isCliInstalled } = useForgeLogin(provider)
+  // Security (Dependabot/advisories) is GitHub-only.
+  const securityTabEnabled = provider === 'github'
   const displayTabs = TABS.filter(
     tab => tab.id !== 'security' || securityTabEnabled
   ).map(tab =>

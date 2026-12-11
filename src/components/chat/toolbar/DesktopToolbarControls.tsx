@@ -217,9 +217,7 @@ export function DesktopToolbarControls({
   })
   const gitProvider = gitProviderInfo?.provider ?? 'github'
   const forgeLabels = providerLabels(gitProvider)
-  const forgeHost =
-    gitProviderInfo?.host ??
-    (gitProvider === 'gitlab' ? 'gitlab.com' : 'github.com')
+  const forgeHost = gitProviderInfo?.host ?? forgeLabels.defaultHost
   const forgeRepoUrl = (owner: string, repo: string) =>
     hostedRepoWebUrl(forgeHost, owner, repo)
 

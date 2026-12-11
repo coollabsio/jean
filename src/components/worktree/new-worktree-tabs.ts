@@ -42,7 +42,7 @@ export const TABS: Tab[] = [
   { id: 'plane', label: 'Plane', key: '9', icon: PlaneIcon },
 ]
 
-/** Tabs that only exist for GitHub projects (hidden for GitLab). */
+/** Tabs that only exist for GitHub projects (hidden for GitLab and Gitea). */
 export const GITHUB_ONLY_TABS: ReadonlySet<TabId> = new Set([
   'security',
   'discussions',

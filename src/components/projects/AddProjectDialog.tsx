@@ -392,6 +392,12 @@ export function AddProjectDialog() {
                       <BetaBadge />
                     </span>
                   </SelectItem>
+                  <SelectItem value="gitea">
+                    <span className="inline-flex items-center gap-1.5">
+                      Gitea
+                      <BetaBadge />
+                    </span>
+                  </SelectItem>
                   <SelectItem value="custom">Custom</SelectItem>
                 </SelectContent>
               </Select>

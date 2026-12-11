@@ -3,11 +3,10 @@ import {
   Code,
   Terminal,
   FolderOpen,
-  Github,
   ExternalLink,
   Settings,
 } from '@/components/icons/reicon'
-import { GitLabIcon } from '@/components/icons/GitLabIcon'
+import { GIT_PROVIDER_ICONS } from '@/components/icons/git-provider-icons'
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -178,7 +177,7 @@ export function OpenInSubmenu({
     canFinder && { id: 'finder', Icon: FolderOpen, label: 'Finder' },
     branch && {
       id: 'github',
-      Icon: gitProvider === 'gitlab' ? GitLabIcon : Github,
+      Icon: GIT_PROVIDER_ICONS[gitProvider],
       label: forgeName,
     },
   ].filter(target => !!target)

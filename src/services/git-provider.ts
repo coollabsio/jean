@@ -33,6 +33,13 @@ export const gitProviderQueryKeys = {
     ] as const,
 }
 
+/** Treats a provider this frontend does not know as GitHub. */
+export function parseGitProviderInfo(info: GitProviderInfo): GitProviderInfo {
+  return Object.hasOwn(PROVIDER_LABELS, info.provider)
+    ? info
+    : { ...info, provider: 'github' }
+}
+
 /**
  * Resolve a project's git host provider. Defaults to GitHub when unknown or
  * without a backend connection, matching the backend's fallback.
@@ -48,11 +55,12 @@ export function useProjectGitProvider(
         return { provider: 'github', host: 'github.com' }
       }
       try {
-        return await invoke<GitProviderInfo>('get_git_provider', {
+        const info = await invoke<GitProviderInfo>('get_git_provider', {
           worktreeId: owner.worktreeId ?? undefined,
           projectId: owner.projectId ?? undefined,
           projectPath,
         })
+        return parseGitProviderInfo(info)
       } catch {
         return { provider: 'github', host: 'github.com' }
       }
@@ -63,9 +71,9 @@ export function useProjectGitProvider(
   })
 }
 
-/** Provider-specific wording used across issue/PR UI. */
+/** Provider-specific wording and defaults used across issue/PR UI. */
 export interface ProviderLabels {
-  /** "GitHub" | "GitLab" */
+  /** "GitHub" | "GitLab" | "Gitea" */
   name: string
   /** "Pull Request" | "Merge Request" */
   pullRequest: string
@@ -73,25 +81,39 @@ export interface ProviderLabels {
   pullRequestShort: string
   /** "PRs" | "MRs" */
   pullRequestsShort: string
-  /** "Sign in to GitHub" | "Sign in to GitLab" */
+  /** "Sign in to GitHub" | "Sign in to GitLab" | "Sign in to Gitea" */
   signIn: string
+  /** Web host used when the project's host is unknown. */
+  defaultHost: string
 }
 
-export function providerLabels(provider: GitProvider): ProviderLabels {
-  if (provider === 'gitlab') {
-    return {
-      name: 'GitLab',
-      pullRequest: 'Merge Request',
-      pullRequestShort: 'MR',
-      pullRequestsShort: 'MRs',
-      signIn: 'Sign in to GitLab',
-    }
-  }
-  return {
+const PROVIDER_LABELS: Record<GitProvider, ProviderLabels> = {
+  github: {
     name: 'GitHub',
     pullRequest: 'Pull Request',
     pullRequestShort: 'PR',
     pullRequestsShort: 'PRs',
     signIn: 'Sign in to GitHub',
-  }
+    defaultHost: 'github.com',
+  },
+  gitlab: {
+    name: 'GitLab',
+    pullRequest: 'Merge Request',
+    pullRequestShort: 'MR',
+    pullRequestsShort: 'MRs',
+    signIn: 'Sign in to GitLab',
+    defaultHost: 'gitlab.com',
+  },
+  gitea: {
+    name: 'Gitea',
+    pullRequest: 'Pull Request',
+    pullRequestShort: 'PR',
+    pullRequestsShort: 'PRs',
+    signIn: 'Sign in to Gitea',
+    defaultHost: 'gitea.com',
+  },
+}
+
+export function providerLabels(provider: GitProvider): ProviderLabels {
+  return PROVIDER_LABELS[provider]
 }

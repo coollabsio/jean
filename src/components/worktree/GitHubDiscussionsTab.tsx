@@ -5,7 +5,7 @@ import {
   MessagesSquare,
 } from '@/components/icons/reicon'
 import { isGhAuthError } from '@/services/github'
-import { GhAuthError } from '@/components/shared/GhAuthError'
+import { ForgeCliAuthError } from '@/components/shared/ForgeCliAuthError'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 import {
@@ -103,7 +103,11 @@ export function GitHubDiscussionsTab({
 
         {error &&
           (isGhAuthError(error) ? (
-            <GhAuthError onLogin={onLogin} isGhInstalled={isGhInstalled} />
+            <ForgeCliAuthError
+              provider="github"
+              onLogin={onLogin}
+              isCliInstalled={isGhInstalled}
+            />
           ) : (
             <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
               <AlertCircle className="h-5 w-5 text-destructive mb-2" />

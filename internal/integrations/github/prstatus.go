@@ -1,6 +1,7 @@
 package github
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -90,13 +91,23 @@ type restReview struct {
 	State string `json:"state"`
 }
 
-// GetPRStatus fetches the status of a worktree's linked PR (GitHub) or MR
-// (GitLab, through the delegate).
+// GetPRStatus fetches the status of a worktree's linked PR, from gh or the
+// project's forge.
 func GetPRStatus(rt *core.Runtime, repoPath string, prNumber uint32, prURL, worktreeID string) (PRStatus, error) {
-	if gl := gitlabFor(repoPath); gl != nil {
-		return mrStatus(rt, gl, repoPath, prNumber, prURL, worktreeID)
+	f := ForgeFor(repoPath)
+	if f == nil {
+		return githubPRStatus(rt, repoPath, prNumber, prURL, worktreeID)
 	}
-	return githubPRStatus(rt, repoPath, prNumber, prURL, worktreeID)
+	s, err := f.GetPRStatus(context.Background(), rt, repoPath, prNumber)
+	if err != nil {
+		return PRStatus{}, err
+	}
+	return PRStatus{
+		WorktreeID: worktreeID, PRNumber: prNumber, PRURL: prURL, BaseBranch: s.BaseBranch,
+		State: s.State, IsDraft: s.IsDraft, ReviewDecision: s.ReviewDecision, CheckStatus: s.CheckStatus,
+		DisplayStatus: computeDisplayStatus(s.State, s.IsDraft, s.ReviewDecision), Mergeable: s.Mergeable,
+		CheckedAt: uint64(time.Now().Unix()),
+	}, nil
 }
 
 // githubPRStatus uses REST, not `gh pr view`: agents spend the GraphQL quota
@@ -244,7 +255,6 @@ func parsePRState(s string) PRState {
 	case "CLOSED":
 		return PRStateClosed
 	}
-	// OPEN, OPENED, and GitLab's LOCKED (open but discussion-locked) are open.
 	return PRStateOpen
 }
 
@@ -294,52 +304,4 @@ func computeDisplayStatus(state PRState, isDraft bool, decision *ReviewDecision)
 		return DisplayReview
 	}
 	return DisplayOpen
-}
-
-// mrStatus maps a GitLab merge request onto PRStatus. GitLab has no review
-// decision; CI comes from the pipeline, mergeability from merge_status.
-func mrStatus(rt *core.Runtime, gl GitLab, repoPath string, number uint32, prURL, worktreeID string) (PRStatus, error) {
-	raw, err := gl.FetchMRStatus(rt, repoPath, number)
-	if err != nil {
-		return PRStatus{}, err
-	}
-	state := parsePRState(raw.State)
-	status := PRStatus{
-		WorktreeID: worktreeID, PRNumber: number, PRURL: prURL, BaseBranch: raw.TargetBranch,
-		State: state, IsDraft: raw.IsDraft, DisplayStatus: computeDisplayStatus(state, raw.IsDraft, nil),
-		CheckedAt: uint64(time.Now().Unix()),
-	}
-	if raw.PipelineStatus != nil {
-		status.CheckStatus = parseGitLabPipelineStatus(*raw.PipelineStatus)
-	}
-	if raw.MergeStatus != nil {
-		m := parseGitLabMergeStatus(*raw.MergeStatus)
-		status.Mergeable = &m
-	}
-	return status, nil
-}
-
-func parseGitLabPipelineStatus(s string) *CheckStatus {
-	var c CheckStatus
-	switch s {
-	case "success":
-		c = CheckSuccess
-	case "failed":
-		c = CheckFailure
-	case "running", "pending", "created", "waiting_for_resource", "preparing", "scheduled", "manual":
-		c = CheckPending
-	default:
-		return nil
-	}
-	return &c
-}
-
-func parseGitLabMergeStatus(s string) MergeableStatus {
-	switch s {
-	case "can_be_merged", "mergeable":
-		return Mergeable
-	case "cannot_be_merged", "cannot_be_merged_recheck", "broken_status", "conflict":
-		return Conflicting
-	}
-	return Unknown
 }

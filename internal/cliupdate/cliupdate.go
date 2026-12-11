@@ -27,7 +27,7 @@ type Output struct {
 }
 
 var allowedCLITypes = []string{
-	"claude", "codex", "opencode", "gh", "glab", "coderabbit", "pi", "commandcode", "grok", "devin",
+	"claude", "codex", "opencode", "gh", "glab", "tea", "coderabbit", "pi", "commandcode", "grok", "devin",
 }
 
 var allowedCommands = []string{

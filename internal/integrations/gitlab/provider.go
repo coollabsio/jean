@@ -8,9 +8,3 @@ func gitlabHost(projectPath string) string {
 	_, host := projects.ResolveGitProvider(projectPath)
 	return host
 }
-
-// isGitLabProject is resolve_git_provider(path).0 == GitLab.
-func isGitLabProject(projectPath string) bool {
-	provider, _ := projects.ResolveGitProvider(projectPath)
-	return provider == projects.ProviderGitLab
-}

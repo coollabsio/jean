@@ -78,6 +78,12 @@ import {
   useGlabCliSetup,
   useGlabPathDetection,
 } from '@/services/glab-cli'
+import {
+  useTeaCliAuth,
+  useTeaCliSetup,
+  useTeaPathDetection,
+} from '@/services/tea-cli'
+import { FORGE_CLIS, isForgeCli, type ForgeCli } from '@/services/forge-cli'
 import { usePatchPreferences, usePreferences } from '@/services/preferences'
 import type { AppPreferences } from '@/types/preferences'
 
@@ -94,7 +100,7 @@ export type AIBackend =
   | 'muse'
   | 'devin'
   | 'kiro'
-export type CliType = AIBackend | 'gh' | 'glab'
+export type CliType = AIBackend | ForgeCli
 
 export const AI_BACKENDS: AIBackend[] = [
   'claude',
@@ -150,8 +156,7 @@ export interface CliFlow {
 }
 
 export function cliLabel(cli: CliType): string {
-  if (cli === 'gh') return 'GitHub CLI'
-  if (cli === 'glab') return 'GitLab CLI'
+  if (isForgeCli(cli)) return FORGE_CLIS[cli].name
   return getBackendLabel(cli)
 }
 
@@ -222,9 +227,8 @@ const SOURCE_KEYS: Record<Exclude<CliType, 'cursor'>, SourceKey> = {
   kiro: 'kiro_cli_source',
   gh: 'gh_cli_source',
   glab: 'glab_cli_source',
+  tea: 'tea_cli_source',
 }
-
-const GH_LOGIN_ARGS = ['auth', 'login']
 
 // Parallel installs each patch their CLI source. Local patch_preferences is
 // load-merge-save and remote patches carry an expected revision, so
@@ -243,7 +247,7 @@ function isAuthenticated(cli: CliType, auth: AuthQuery): boolean {
 }
 
 function loginArgsFor(cli: CliType, status: StatusLike | undefined) {
-  if (cli === 'gh' || cli === 'glab') return GH_LOGIN_ARGS
+  if (isForgeCli(cli)) return FORGE_CLIS[cli].loginArgs
   return loginArgsForBackend(cli, status?.supports_auth_command ?? true)
 }
 
@@ -377,6 +381,7 @@ export function useCliSetupFlows(): Record<CliType, CliFlow> {
   const kiroSetup = useKiroCliSetup()
   const ghSetup = useGhCliSetup()
   const glabSetup = useGlabCliSetup()
+  const teaSetup = useTeaCliSetup()
 
   const claudePath = useClaudePathDetection()
   const codexPath = useCodexPathDetection()
@@ -392,6 +397,7 @@ export function useCliSetupFlows(): Record<CliType, CliFlow> {
   const kiroPath = useKiroPathDetection()
   const ghPath = useGhPathDetection()
   const glabPath = useGlabPathDetection()
+  const teaPath = useTeaPathDetection()
 
   const claudeAuth = useClaudeCliAuth({
     enabled: !!claudeSetup.status?.installed,
@@ -417,6 +423,7 @@ export function useCliSetupFlows(): Record<CliType, CliFlow> {
   const kiroAuth = useKiroCliAuth({ enabled: !!kiroSetup.status?.installed })
   const ghAuth = useGhCliAuth({ enabled: !!ghSetup.status?.installed })
   const glabAuth = useGlabCliAuth({ enabled: !!glabSetup.status?.installed })
+  const teaAuth = useTeaCliAuth({ enabled: !!teaSetup.status?.installed })
 
   const m = (
     cli: Exclude<CliType, 'cursor'>,
@@ -450,5 +457,6 @@ export function useCliSetupFlows(): Record<CliType, CliFlow> {
     kiro: m('kiro', kiroSetup, kiroAuth, kiroPath),
     gh: m('gh', ghSetup, ghAuth, ghPath),
     glab: m('glab', glabSetup, glabAuth, glabPath),
+    tea: m('tea', teaSetup, teaAuth, teaPath),
   }
 }

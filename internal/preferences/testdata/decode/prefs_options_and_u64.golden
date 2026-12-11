@@ -238,6 +238,7 @@
   "kiro_cli_source": "jean",
   "gh_cli_source": "jean",
   "glab_cli_source": "jean",
+  "tea_cli_source": "jean",
   "wsl_mode_chosen": false,
   "wsl_enabled": false,
   "wsl_distro": "",

@@ -1,13 +1,12 @@
 import { Fragment, useCallback, useMemo, type ReactNode } from 'react'
 import { Loader2, AlertCircle } from '@/components/icons/reicon'
-import { githubItemKey, isGhAuthError } from '@/services/github'
+import { githubItemKey } from '@/services/github'
 import {
   isSameGitHubCreateTarget,
   reusesPrimaryGitHubSource,
 } from '@/lib/remote-worktree-sources'
-import { GhAuthError } from '@/components/shared/GhAuthError'
-import { isGlabAuthError } from '@/services/glab-cli'
-import { GlabAuthError } from '@/components/shared/GlabAuthError'
+import { isForgeCliAuthError } from '@/services/forge-cli'
+import { ForgeCliAuthError } from '@/components/shared/ForgeCliAuthError'
 import { providerLabels } from '@/services/git-provider'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { IssueItem } from './NewWorktreeItems'
@@ -50,7 +49,7 @@ export interface GitHubIssuesTabProps {
   /**
    * Whether the git-host provider has been resolved. While false the provider
    * still defaults to `github`, so we defer the auth-error branch to avoid a
-   * transient "Sign in to GitHub" flash on GitLab projects.
+   * transient "Sign in to GitHub" flash on GitLab or Gitea projects.
    */
   providerResolved?: boolean
   getContextMatches?: GetContextLinkMatches
@@ -180,19 +179,12 @@ export function GitHubIssuesTab({
 
         {error &&
           providerResolved &&
-          ((
-            provider === 'gitlab'
-              ? isGlabAuthError(error)
-              : isGhAuthError(error)
-          ) ? (
-            provider === 'gitlab' ? (
-              <GlabAuthError
-                onLogin={onLogin}
-                isGlabInstalled={isCliInstalled}
-              />
-            ) : (
-              <GhAuthError onLogin={onLogin} isGhInstalled={isCliInstalled} />
-            )
+          (isForgeCliAuthError(provider, error) ? (
+            <ForgeCliAuthError
+              provider={provider}
+              onLogin={onLogin}
+              isCliInstalled={isCliInstalled}
+            />
           ) : (
             <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
               <AlertCircle className="h-5 w-5 text-destructive mb-2" />

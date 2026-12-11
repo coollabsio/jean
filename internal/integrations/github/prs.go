@@ -1,6 +1,7 @@
 package github
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -50,8 +51,8 @@ func listPRsOnce(rt *core.Runtime, projectPath, state string, source *LinkedRepo
 // ListPRs mirrors list_github_prs. state is "open" (default), "closed",
 // "merged", or "all".
 func ListPRs(rt *core.Runtime, projectPath string, state *string) ([]PullRequest, error) {
-	if gl := gitlabFor(projectPath); gl != nil {
-		return gl.ListMRs(rt, projectPath, state)
+	if f := ForgeFor(projectPath); f != nil {
+		return f.ListPRs(context.Background(), rt, projectPath, state)
 	}
 	stateArg := "open"
 	if state != nil {
@@ -88,8 +89,8 @@ func searchPRsOnce(rt *core.Runtime, projectPath, query string, source *LinkedRe
 
 // SearchPRs mirrors search_github_prs.
 func SearchPRs(rt *core.Runtime, projectPath, query string) ([]PullRequest, error) {
-	if gl := gitlabFor(projectPath); gl != nil {
-		return gl.SearchMRs(rt, projectPath, query)
+	if f := ForgeFor(projectPath); f != nil {
+		return f.SearchPRs(context.Background(), rt, projectPath, query)
 	}
 	batches, err := collectLinked(projectPath, func(source *LinkedRepo) ([]PullRequest, error) {
 		return searchPRsOnce(rt, projectPath, query, source)
@@ -124,8 +125,8 @@ func viewPROnce(rt *core.Runtime, projectPath string, number uint32, source *Lin
 
 // GetPRByNumber mirrors get_github_pr_by_number.
 func GetPRByNumber(rt *core.Runtime, projectPath string, number uint32) (PullRequest, error) {
-	if gl := gitlabFor(projectPath); gl != nil {
-		return gl.GetMRByNumber(rt, projectPath, number)
+	if f := ForgeFor(projectPath); f != nil {
+		return f.GetPR(context.Background(), rt, projectPath, number)
 	}
 	prs, err := ListPRsByNumber(rt, projectPath, number)
 	if err != nil {
@@ -139,8 +140,8 @@ func GetPRByNumber(rt *core.Runtime, projectPath string, number uint32) (PullReq
 
 // ListPRsByNumber mirrors list_github_prs_by_number across linked remotes.
 func ListPRsByNumber(rt *core.Runtime, projectPath string, number uint32) ([]PullRequest, error) {
-	if gl := gitlabFor(projectPath); gl != nil {
-		pr, err := gl.GetMRByNumber(rt, projectPath, number)
+	if f := ForgeFor(projectPath); f != nil {
+		pr, err := f.GetPR(context.Background(), rt, projectPath, number)
 		if err != nil {
 			if strings.Contains(err.Error(), "not found") {
 				return []PullRequest{}, nil
@@ -166,8 +167,8 @@ func ParsePRDetail(stdout string) (PullRequestDetail, error) {
 
 // GetPR mirrors get_github_pr: the PR with comments, reviews and checks.
 func GetPR(rt *core.Runtime, projectPath string, number uint32, repo string) (PullRequestDetail, error) {
-	if gl := gitlabFor(projectPath); gl != nil {
-		return gl.GetMRDetail(rt, projectPath, number)
+	if f := ForgeFor(projectPath); f != nil {
+		return f.GetPRDetail(context.Background(), rt, projectPath, number)
 	}
 	args := withRepo([]string{"pr", "view", strconv.FormatUint(uint64(number), 10), "--json", prDetailJSON}, repo)
 	out, err := runGh(rt, projectPath, "gh pr view", args...)
@@ -277,8 +278,8 @@ func parseReviewThreads(stdout string) ([]reviewThread, error) {
 // GetPRReviewComments mirrors get_pr_review_comments. It reads GraphQL review
 // threads, so GitHub computes isOutdated and isResolved.
 func GetPRReviewComments(rt *core.Runtime, projectPath string, number uint32) ([]ReviewComment, error) {
-	if gl := gitlabFor(projectPath); gl != nil {
-		return gl.GetMRReviewComments(rt, projectPath, number)
+	if f := ForgeFor(projectPath); f != nil {
+		return f.GetPRReviewComments(context.Background(), rt, projectPath, number)
 	}
 	id, err := RepoIdentifierFor(projectPath)
 	if err != nil {
@@ -371,8 +372,8 @@ func truncateDiff(diff string) string {
 // gh run returns "" (the diff may not be available).
 func GetPRDiff(rt *core.Runtime, projectPath string, number uint32, repo string) (string, error) {
 	var diff string
-	if gl := gitlabFor(projectPath); gl != nil {
-		d, err := gl.GetMRDiff(rt, projectPath, number)
+	if f := ForgeFor(projectPath); f != nil {
+		d, err := f.GetPRDiff(context.Background(), rt, projectPath, number)
 		if err != nil {
 			return "", err
 		}

@@ -15,7 +15,6 @@ import (
 	"github.com/coollabsio/jean/internal/chat/backend"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/integrations/github"
-	"github.com/coollabsio/jean/internal/integrations/gitlab"
 	"github.com/coollabsio/jean/internal/integrations/linear"
 	"github.com/coollabsio/jean/internal/projects"
 )
@@ -479,13 +478,13 @@ func createPRWithAIContent(ctx context.Context, rt *core.Runtime, a createPRArgs
 		return nil, err
 	}
 
-	provider, _ := projects.ResolveGitProvider(path)
+	forge := github.ForgeFor(path)
 
 	// An open PR/MR for the branch is linked without spending AI tokens.
 	var existing *CreatePRResponse
-	if provider == projects.ProviderGitLab {
-		if mr, err := gitlab.ViewOpenMRForBranch(runCtx, rt, path, current); err == nil && mr != nil {
-			existing = &CreatePRResponse{PRNumber: mr.Number, PRURL: mr.URL, Title: mr.Title, Existing: true}
+	if forge != nil {
+		if pr, err := forge.FindOpenPRForBranch(runCtx, rt, path, current); err == nil && pr != nil {
+			existing = &CreatePRResponse{PRNumber: pr.Number, PRURL: pr.URL, Title: pr.Title, Existing: true}
 		}
 	} else {
 		existing = viewCurrentPR(rt, path)
@@ -543,20 +542,21 @@ func createPRWithAIContent(ctx context.Context, rt *core.Runtime, a createPRArgs
 		return nil, err
 	}
 
-	if provider == projects.ProviderGitLab {
-		created, err := gitlab.CreateMR(runCtx, rt, path, current, target, content.Title, content.Body)
+	if forge != nil {
+		noun := forge.Provider().PRNoun()
+		created, err := forge.CreatePR(runCtx, rt, path, current, target, content.Title, content.Body)
 		if err := creation.check(); err != nil {
 			return nil, err
 		}
 		if err != nil {
 			if msg := err.Error(); strings.Contains(msg, "already exists") || strings.Contains(msg, "409") {
-				if mr, verr := gitlab.ViewOpenMRForBranch(runCtx, rt, path, current); verr == nil && mr != nil {
-					saveWorktreePRLinkByPath(rt, path, mr.Number, mr.URL)
-					return &CreatePRResponse{PRNumber: mr.Number, PRURL: mr.URL, Title: mr.Title, Existing: true}, nil
+				if pr, verr := forge.FindOpenPRForBranch(runCtx, rt, path, current); verr == nil && pr != nil {
+					saveWorktreePRLinkByPath(rt, path, pr.Number, pr.URL)
+					return &CreatePRResponse{PRNumber: pr.Number, PRURL: pr.URL, Title: pr.Title, Existing: true}, nil
 				}
-				return nil, errors.New("A merge request for this branch already exists")
+				return nil, fmt.Errorf("A %s for this branch already exists", noun)
 			}
-			return nil, fmt.Errorf("Failed to create merge request: %v", err)
+			return nil, fmt.Errorf("Failed to create %s: %v", noun, err)
 		}
 		saveWorktreePRLinkByPath(rt, path, created.Number, created.URL)
 		return &CreatePRResponse{PRNumber: created.Number, PRURL: created.URL, Title: content.Title}, nil

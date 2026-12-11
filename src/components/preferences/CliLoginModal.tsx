@@ -15,6 +15,8 @@ import { updateTargetLabel } from '@/lib/environment'
 import { claudeCliQueryKeys } from '@/services/claude-cli'
 import { ghCliQueryKeys } from '@/services/gh-cli'
 import { glabCliQueryKeys } from '@/services/glab-cli'
+import { teaCliQueryKeys } from '@/services/tea-cli'
+import { FORGE_CLIS } from '@/services/forge-cli'
 import { codexCliQueryKeys } from '@/services/codex-cli'
 import { opencodeCliQueryKeys } from '@/services/opencode-cli'
 import { cursorCliQueryKeys } from '@/services/cursor-cli'
@@ -156,9 +158,7 @@ function CliLoginModalContent({
                             ? 'Muse CLI'
                             : cliType === 'kiro'
                               ? 'Kiro CLI'
-                              : cliType === 'glab'
-                                ? 'GitLab CLI'
-                                : 'GitHub CLI'
+                              : FORGE_CLIS[cliType ?? 'gh'].name
   const cliTitle =
     cliType === 'cursor' ||
     cliType === 'pi' ||
@@ -229,6 +229,9 @@ function CliLoginModalContent({
           queryClient.invalidateQueries({ queryKey: githubQueryKeys.all })
         } else if (cliType === 'glab') {
           queryClient.invalidateQueries({ queryKey: glabCliQueryKeys.all })
+          queryClient.invalidateQueries({ queryKey: githubQueryKeys.all })
+        } else if (cliType === 'tea') {
+          queryClient.invalidateQueries({ queryKey: teaCliQueryKeys.all })
           queryClient.invalidateQueries({ queryKey: githubQueryKeys.all })
         } else if (cliType === 'codex') {
           queryClient.invalidateQueries({ queryKey: codexCliQueryKeys.all })
