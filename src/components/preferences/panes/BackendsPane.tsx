@@ -1,10 +1,18 @@
 import { GitBranch, Rabbit, type LucideIcon } from '@/components/icons/reicon'
 import { BackendLabel, getBackendIcon } from '@/components/ui/backend-label'
-import { useInstalledBackends } from '@/hooks/useInstalledBackends'
+import { Switch } from '@/components/ui/switch'
+import {
+  useDisabledBackends,
+  useInstalledBackends,
+} from '@/hooks/useInstalledBackends'
+import { usePatchPreferences, usePreferences } from '@/services/preferences'
 import { useSettingsTargetServerId } from '@/lib/settings-target'
 import { cn } from '@/lib/utils'
 import type { PreferencePane } from '@/store/ui-store'
-import type { CliBackend } from '@/types/preferences'
+import { backendOptions, type CliBackend } from '@/types/preferences'
+import { InlineField } from '../InlineField'
+import { SettingsSection } from '../SettingsSection'
+import { toggleBackendPatch } from './disabled-backends'
 import { GeneralPane } from './GeneralPane'
 import { AntigravityPane } from './AntigravityPane'
 import { MusePane } from './MusePane'
@@ -62,11 +70,59 @@ function isCliBackendPane(
 }
 
 function BackendContent({ backend }: { backend: BackendPane }) {
+  const serverId = useSettingsTargetServerId()
+  const disabled = useDisabledBackends(serverId)
+  if (!isCliBackendPane(backend)) return <BackendSettings backend={backend} />
+  // A disabled backend shows only its switch: the settings below would probe
+  // its CLI.
+  if (disabled.has(backend)) return <BackendEnabledSection backend={backend} />
   return (
     <>
+      <BackendEnabledSection backend={backend} />
       <BackendSettings backend={backend} />
-      {isCliBackendPane(backend) && <CliExtraArgsSection backend={backend} />}
+      <CliExtraArgsSection backend={backend} />
     </>
+  )
+}
+
+function BackendEnabledSection({ backend }: { backend: CliBackend }) {
+  const serverId = useSettingsTargetServerId()
+  const { data: preferences } = usePreferences(serverId)
+  const patchPreferences = usePatchPreferences()
+  const { installedBackends } = useInstalledBackends({ serverId })
+  const name =
+    backendOptions.find(option => option.value === backend)?.label ?? backend
+  const disabledBackends = preferences?.disabled_backends ?? []
+  const enabled = !disabledBackends.includes(backend)
+
+  return (
+    <SettingsSection title="Backend">
+      <InlineField
+        label={`Enable ${name}`}
+        description={
+          enabled
+            ? `Turn off to hide ${name} from model pickers and block its runs. To remove a Jean-managed CLI, uninstall it below first.`
+            : `${name} is hidden and Jean does not run it. Turn it on to change its settings or uninstall its CLI.`
+        }
+      >
+        <Switch
+          aria-label={`Enable ${name}`}
+          checked={enabled}
+          disabled={!preferences}
+          onCheckedChange={checked =>
+            patchPreferences.mutate(
+              toggleBackendPatch(
+                backend,
+                checked,
+                disabledBackends,
+                preferences?.default_backend,
+                installedBackends
+              )
+            )
+          }
+        />
+      </InlineField>
+    </SettingsSection>
   )
 }
 
@@ -147,6 +203,7 @@ export function BackendsPane({
 }) {
   const serverId = useSettingsTargetServerId()
   const { installedBackends } = useInstalledBackends({ serverId })
+  const disabled = useDisabledBackends(serverId)
   const installed = new Set<CliBackend>(installedBackends)
   const orderedBackends = [
     ...CLI_BACKEND_PANES.filter(id => installed.has(id)),
@@ -171,6 +228,9 @@ export function BackendsPane({
             >
               <Icon aria-hidden="true" />
               <BackendLabel backend={id} />
+              {disabled.has(id) && (
+                <span className="text-xs text-muted-foreground">Off</span>
+              )}
             </BackendTab>
           )
         })}

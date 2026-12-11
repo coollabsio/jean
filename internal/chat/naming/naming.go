@@ -267,6 +267,9 @@ func generateNames(ctx context.Context, rt *core.Runtime, req backend.NamingRequ
 	var text string
 	var err error
 	if namer, capErr := backend.Capability[backend.NamingOneShotter](b); capErr == nil {
+		if err := backend.CheckEnabled(rt, b); err != nil {
+			return namingOutput{}, err
+		}
 		text, err = namer.NamingOneShot(ctx, rt, req, prompt)
 	} else {
 		shot := backend.OneShotRequest{Prompt: prompt, Model: req.Model, WorkingDir: req.WorktreePath, ExecutionMode: plan.mode}

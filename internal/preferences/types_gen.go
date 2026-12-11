@@ -85,6 +85,7 @@ type AppPreferences struct {
 	CanvasLayout                    string                      `json:"canvas_layout"`
 	DefaultExecutionMode            string                      `json:"default_execution_mode"`
 	DefaultBackend                  string                      `json:"default_backend"`
+	DisabledBackends                []string                    `json:"disabled_backends"`
 	DefaultNewSessionKind           string                      `json:"default_new_session_kind"`
 	SelectedCodexModel              string                      `json:"selected_codex_model"`
 	SelectedOpencodeModel           string                      `json:"selected_opencode_model"`
@@ -244,6 +245,7 @@ func defaultAppPreferences() AppPreferences {
 		CanvasLayout:                    "list",
 		DefaultExecutionMode:            "yolo",
 		DefaultBackend:                  "claude",
+		DisabledBackends:                []string{},
 		DefaultNewSessionKind:           "chat",
 		SelectedCodexModel:              "gpt-6.2-sol",
 		SelectedOpencodeModel:           "opencode/gpt-6.1-sol",
@@ -409,6 +411,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		CanvasLayout:                    "list",
 		DefaultExecutionMode:            "yolo",
 		DefaultBackend:                  "claude",
+		DisabledBackends:                []string{},
 		DefaultNewSessionKind:           "chat",
 		SelectedCodexModel:              "gpt-6.2-sol",
 		SelectedOpencodeModel:           "opencode/gpt-6.1-sol",
@@ -564,6 +567,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "canvas_layout", alias: "", required: false, nullable: false}, &x.CanvasLayout),
 		decodeField(obj, fieldSpec{key: "default_execution_mode", alias: "", required: false, nullable: false}, &x.DefaultExecutionMode),
 		decodeField(obj, fieldSpec{key: "default_backend", alias: "", required: false, nullable: false}, &x.DefaultBackend),
+		decodeField(obj, fieldSpec{key: "disabled_backends", alias: "", required: false, nullable: false}, &x.DisabledBackends),
 		decodeField(obj, fieldSpec{key: "default_new_session_kind", alias: "", required: false, nullable: false}, &x.DefaultNewSessionKind),
 		decodeField(obj, fieldSpec{key: "selected_codex_model", alias: "", required: false, nullable: false}, &x.SelectedCodexModel),
 		decodeField(obj, fieldSpec{key: "selected_opencode_model", alias: "", required: false, nullable: false}, &x.SelectedOpencodeModel),

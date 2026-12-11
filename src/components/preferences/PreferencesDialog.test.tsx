@@ -68,6 +68,7 @@ vi.mock('@/hooks/useInstalledBackends', () => ({
     installedBackends: ['codex', 'muse'],
     isLoading: false,
   }),
+  useDisabledBackends: () => new Set(),
 }))
 
 vi.mock('./panes/AppearancePane', () => ({

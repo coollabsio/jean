@@ -21,6 +21,7 @@ import { useMuseCliStatus, useMuseCliAuth } from '@/services/muse-cli'
 import { useDevinCliStatus, useDevinCliAuth } from '@/services/devin-cli'
 import { useKiroCliStatus, useKiroCliAuth } from '@/services/kiro-cli'
 import { useCopilotCliStatus, useCopilotCliAuth } from '@/services/copilot-cli'
+import { usePreferences } from '@/services/preferences'
 import type { CliBackend } from '@/types/preferences'
 
 /**
@@ -52,7 +53,20 @@ function resolvedAuth(
 }
 
 /**
- * Returns backends whose CLIs are currently installed.
+ * Backends the user turned off in Settings → Backends (`disabled_backends`).
+ * They are left out of every picker, and Jean does not probe or run them.
+ */
+export function useDisabledBackends(
+  serverId?: string
+): ReadonlySet<CliBackend> {
+  const { data: preferences } = usePreferences(serverId)
+  const disabled = preferences?.disabled_backends
+  return useMemo(() => new Set(disabled ?? []), [disabled])
+}
+
+/**
+ * Returns backends whose CLIs are currently installed and not
+ * disabled in Settings.
  *
  * Use this to filter backend/model selection UI so users can pick any installed
  * backend (including ones that still need login). Auth is checked at send time
@@ -65,19 +79,61 @@ export function useInstalledBackends(options?: {
 }) {
   const enabled = options?.enabled ?? true
   const serverId = options?.serverId
-  const claude = useClaudeCliStatus({ enabled, serverId })
-  const codex = useCodexCliStatus({ enabled, serverId })
-  const opencode = useOpencodeCliStatus({ enabled, serverId })
-  const cursor = useCursorCliStatus({ enabled, serverId })
-  const pi = usePiCliStatus({ enabled, serverId })
-  const commandcode = useCommandCodeCliStatus({ enabled, serverId })
-  const grok = useGrokCliStatus({ enabled, serverId })
-  const kimi = useKimiCliStatus({ enabled, serverId })
-  const antigravity = useAntigravityCliStatus({ enabled, serverId })
-  const muse = useMuseCliStatus({ enabled, serverId })
-  const devin = useDevinCliStatus({ enabled, serverId })
-  const kiro = useKiroCliStatus({ enabled, serverId })
-  const copilot = useCopilotCliStatus({ enabled, serverId })
+  const disabledBackends = useDisabledBackends(serverId)
+  const isOn = (backend: CliBackend) =>
+    enabled && !disabledBackends.has(backend)
+  const claude = useClaudeCliStatus({
+    enabled: isOn('claude'),
+    serverId,
+  })
+  const codex = useCodexCliStatus({
+    enabled: isOn('codex'),
+    serverId,
+  })
+  const opencode = useOpencodeCliStatus({
+    enabled: isOn('opencode'),
+    serverId,
+  })
+  const cursor = useCursorCliStatus({
+    enabled: isOn('cursor'),
+    serverId,
+  })
+  const pi = usePiCliStatus({
+    enabled: isOn('pi'),
+    serverId,
+  })
+  const commandcode = useCommandCodeCliStatus({
+    enabled: isOn('commandcode'),
+    serverId,
+  })
+  const grok = useGrokCliStatus({
+    enabled: isOn('grok'),
+    serverId,
+  })
+  const kimi = useKimiCliStatus({
+    enabled: isOn('kimi'),
+    serverId,
+  })
+  const antigravity = useAntigravityCliStatus({
+    enabled: isOn('antigravity'),
+    serverId,
+  })
+  const muse = useMuseCliStatus({
+    enabled: isOn('muse'),
+    serverId,
+  })
+  const devin = useDevinCliStatus({
+    enabled: isOn('devin'),
+    serverId,
+  })
+  const kiro = useKiroCliStatus({
+    enabled: isOn('kiro'),
+    serverId,
+  })
+  const copilot = useCopilotCliStatus({
+    enabled: isOn('copilot'),
+    serverId,
+  })
 
   const installedBackends = useMemo(() => {
     const backends: CliBackend[] = []
@@ -94,8 +150,9 @@ export function useInstalledBackends(options?: {
     if (muse.data?.installed) backends.push('muse')
     if (kiro.data?.installed) backends.push('kiro')
     if (copilot.data?.installed) backends.push('copilot')
-    return backends
+    return backends.filter(backend => !disabledBackends.has(backend))
   }, [
+    disabledBackends,
     claude.data?.installed,
     codex.data?.installed,
     opencode.data?.installed,
@@ -142,70 +199,112 @@ export function useBackendAuthStatuses(options?: {
 }) {
   const enabled = options?.enabled ?? true
   const serverId = options?.serverId
-  const claude = useClaudeCliStatus({ enabled, serverId })
-  const codex = useCodexCliStatus({ enabled, serverId })
-  const opencode = useOpencodeCliStatus({ enabled, serverId })
-  const cursor = useCursorCliStatus({ enabled, serverId })
-  const pi = usePiCliStatus({ enabled, serverId })
-  const commandcode = useCommandCodeCliStatus({ enabled, serverId })
-  const grok = useGrokCliStatus({ enabled, serverId })
-  const kimi = useKimiCliStatus({ enabled, serverId })
-  const devin = useDevinCliStatus({ enabled, serverId })
-  const antigravity = useAntigravityCliStatus({ enabled, serverId })
-  const muse = useMuseCliStatus({ enabled, serverId })
-  const kiro = useKiroCliStatus({ enabled, serverId })
-  const copilot = useCopilotCliStatus({ enabled, serverId })
+  const disabledBackends = useDisabledBackends(serverId)
+  const isOn = (backend: CliBackend) =>
+    enabled && !disabledBackends.has(backend)
+  const claude = useClaudeCliStatus({
+    enabled: isOn('claude'),
+    serverId,
+  })
+  const codex = useCodexCliStatus({
+    enabled: isOn('codex'),
+    serverId,
+  })
+  const opencode = useOpencodeCliStatus({
+    enabled: isOn('opencode'),
+    serverId,
+  })
+  const cursor = useCursorCliStatus({
+    enabled: isOn('cursor'),
+    serverId,
+  })
+  const pi = usePiCliStatus({
+    enabled: isOn('pi'),
+    serverId,
+  })
+  const commandcode = useCommandCodeCliStatus({
+    enabled: isOn('commandcode'),
+    serverId,
+  })
+  const grok = useGrokCliStatus({
+    enabled: isOn('grok'),
+    serverId,
+  })
+  const kimi = useKimiCliStatus({
+    enabled: isOn('kimi'),
+    serverId,
+  })
+  const devin = useDevinCliStatus({
+    enabled: isOn('devin'),
+    serverId,
+  })
+  const antigravity = useAntigravityCliStatus({
+    enabled: isOn('antigravity'),
+    serverId,
+  })
+  const muse = useMuseCliStatus({
+    enabled: isOn('muse'),
+    serverId,
+  })
+  const kiro = useKiroCliStatus({
+    enabled: isOn('kiro'),
+    serverId,
+  })
+  const copilot = useCopilotCliStatus({
+    enabled: isOn('copilot'),
+    serverId,
+  })
 
   const claudeAuth = useClaudeCliAuth({
-    enabled: enabled && !!claude.data?.installed,
+    enabled: isOn('claude') && !!claude.data?.installed,
     serverId,
   })
   const codexAuth = useCodexCliAuth({
-    enabled: enabled && !!codex.data?.installed,
+    enabled: isOn('codex') && !!codex.data?.installed,
     serverId,
   })
   const opencodeAuth = useOpencodeCliAuth({
-    enabled: enabled && !!opencode.data?.installed,
+    enabled: isOn('opencode') && !!opencode.data?.installed,
     serverId,
   })
   const cursorAuth = useCursorCliAuth({
-    enabled: enabled && !!cursor.data?.installed,
+    enabled: isOn('cursor') && !!cursor.data?.installed,
     serverId,
   })
   const piAuth = usePiCliAuth({
-    enabled: enabled && !!pi.data?.installed,
+    enabled: isOn('pi') && !!pi.data?.installed,
     serverId,
   })
   const commandcodeAuth = useCommandCodeCliAuth({
-    enabled: enabled && !!commandcode.data?.installed,
+    enabled: isOn('commandcode') && !!commandcode.data?.installed,
     serverId,
   })
   const grokAuth = useGrokCliAuth({
-    enabled: enabled && !!grok.data?.installed,
+    enabled: isOn('grok') && !!grok.data?.installed,
     serverId,
   })
   const kimiAuth = useKimiCliAuth({
-    enabled: enabled && !!kimi.data?.installed,
+    enabled: isOn('kimi') && !!kimi.data?.installed,
     serverId,
   })
   const devinAuth = useDevinCliAuth({
-    enabled: enabled && !!devin.data?.installed,
+    enabled: isOn('devin') && !!devin.data?.installed,
     serverId,
   })
   const antigravityAuth = useAntigravityCliAuth({
-    enabled: enabled && !!antigravity.data?.installed,
+    enabled: isOn('antigravity') && !!antigravity.data?.installed,
     serverId,
   })
   const museAuth = useMuseCliAuth({
-    enabled: enabled && !!muse.data?.installed,
+    enabled: isOn('muse') && !!muse.data?.installed,
     serverId,
   })
   const kiroAuth = useKiroCliAuth({
-    enabled: enabled && !!kiro.data?.installed,
+    enabled: isOn('kiro') && !!kiro.data?.installed,
     serverId,
   })
   const copilotAuth = useCopilotCliAuth({
-    enabled: enabled && !!copilot.data?.installed,
+    enabled: isOn('copilot') && !!copilot.data?.installed,
     serverId,
   })
 
@@ -231,8 +330,10 @@ export function useBackendAuthStatuses(options?: {
       kiro: resolvedAuth(kiro.data?.installed, kiroAuth.data),
       copilot: resolvedAuth(copilot.data?.installed, copilotAuth.data),
     }
+    for (const backend of disabledBackends) map[backend] = undefined
     return map
   }, [
+    disabledBackends,
     claude.data?.installed,
     claudeAuth.data,
     codex.data?.installed,

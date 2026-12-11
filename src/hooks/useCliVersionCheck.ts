@@ -370,8 +370,12 @@ export function useCliVersionCheck() {
         }
       )
 
+      const disabledBackends: readonly string[] =
+        preferences?.disabled_backends ?? []
       for (const { type, info, versions } of checks) {
         if (!info.version || !versions?.length) continue
+        // A disabled backend is never updated or reported as outdated.
+        if (disabledBackends.includes(type)) continue
         // OpenCode 2.x has another API and config schema than 1.x, so
         // updates never move an OpenCode install to another major version.
         const latestStable = latestStableUpdate(
@@ -502,6 +506,7 @@ export function useCliVersionCheck() {
     devinVersionsLoading,
     preferencesLoading,
     preferences?.auto_update_ai_backends,
+    preferences?.disabled_backends,
     preferences?.claude_cli_source,
     preferences?.codex_cli_source,
     preferences?.opencode_cli_source,

@@ -140,18 +140,19 @@ func TestRunOneShotUsesTheBackendOrFallsBackToClaude(t *testing.T) {
 	Register(model.BackendCodex, oneShotBackend{turnOnly{"codex"}, &codexGot})
 	Register(model.BackendDevin, turnOnly{"devin"})
 	ctx := context.Background()
+	rt := newRuntimeWithPrefs(t, "")
 
-	out, err := RunOneShot(ctx, nil, model.BackendCodex, OneShotRequest{Prompt: "p", JSONSchema: "{}"})
+	out, err := RunOneShot(ctx, rt, model.BackendCodex, OneShotRequest{Prompt: "p", JSONSchema: "{}"})
 	if err != nil || out != "codex:p" || codexGot.JSONSchema != "{}" {
 		t.Fatalf("codex one-shot = %q, %v, %+v", out, err, codexGot)
 	}
 	// Devin has no one-shot path: Claude answers.
-	out, err = RunOneShot(ctx, nil, model.BackendDevin, OneShotRequest{Prompt: "q"})
+	out, err = RunOneShot(ctx, rt, model.BackendDevin, OneShotRequest{Prompt: "q"})
 	if err != nil || out != "claude:q" {
 		t.Fatalf("devin one-shot = %q, %v", out, err)
 	}
 	// An unregistered backend is an error, not a silent Claude run.
-	if _, err := RunOneShot(ctx, nil, model.BackendKimi, OneShotRequest{}); !isUnavailable(err) {
+	if _, err := RunOneShot(ctx, rt, model.BackendKimi, OneShotRequest{}); !isUnavailable(err) {
 		t.Fatalf("kimi one-shot err = %v", err)
 	}
 }
@@ -159,9 +160,39 @@ func TestRunOneShotUsesTheBackendOrFallsBackToClaude(t *testing.T) {
 func TestRunOneShotWithoutClaudeReportsClaudeMissing(t *testing.T) {
 	isolateRegistry(t)
 	Register(model.BackendDevin, turnOnly{"devin"})
-	_, err := RunOneShot(context.Background(), nil, model.BackendDevin, OneShotRequest{})
+	_, err := RunOneShot(context.Background(), newRuntimeWithPrefs(t, ""), model.BackendDevin, OneShotRequest{})
 	if err == nil || err.Error() != "Claude CLI not installed" {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRunOneShotRefusesADisabledBackend(t *testing.T) {
+	isolateRegistry(t)
+	var claudeGot, codexGot OneShotRequest
+	Register(model.BackendClaude, oneShotBackend{turnOnly{"claude"}, &claudeGot})
+	Register(model.BackendCodex, oneShotBackend{turnOnly{"codex"}, &codexGot})
+	Register(model.BackendDevin, turnOnly{"devin"})
+	ctx := context.Background()
+	isDisabled := func(err error, want model.Backend) bool {
+		var e *DisabledError
+		return errors.As(err, &e) && e.Backend == want
+	}
+
+	rt := newRuntimeWithPrefs(t, `{"disabled_backends":["codex"]}`)
+	if _, err := RunOneShot(ctx, rt, model.BackendCodex, OneShotRequest{Prompt: "p"}); !isDisabled(err, model.BackendCodex) {
+		t.Fatalf("disabled codex one-shot err = %v", err)
+	}
+	if codexGot.Prompt != "" {
+		t.Fatalf("disabled codex ran: %+v", codexGot)
+	}
+	if out, err := RunOneShot(ctx, rt, model.BackendClaude, OneShotRequest{Prompt: "q"}); err != nil || out != "claude:q" {
+		t.Fatalf("enabled claude one-shot = %q, %v", out, err)
+	}
+
+	// The Claude fallback is refused too when Claude is the disabled one.
+	rt = newRuntimeWithPrefs(t, `{"disabled_backends":["claude"]}`)
+	if _, err := RunOneShot(ctx, rt, model.BackendDevin, OneShotRequest{}); !isDisabled(err, model.BackendClaude) {
+		t.Fatalf("devin fallback to disabled claude err = %v", err)
 	}
 }
 

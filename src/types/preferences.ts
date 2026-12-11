@@ -1467,6 +1467,7 @@ export interface AppPreferences {
 
   default_execution_mode: ExecutionMode // Default workflow/permission policy for new sessions
   default_backend: CliBackend // Default CLI backend for new sessions
+  disabled_backends: CliBackend[] // Backends turned off in Settings: hidden from pickers, Jean refuses to run them
   default_new_session_kind: NewSessionKind // Default action for CMD+T: 'chat', 'terminal', or a CLI backend
   selected_codex_model: CodexModel // Default Codex model
   selected_opencode_model: string // Default OpenCode model (provider/model)
@@ -2959,6 +2960,7 @@ export const defaultPreferences: AppPreferences = {
   opinionated_auto_update: [],
   default_execution_mode: 'yolo', // Default: Full access
   default_backend: 'claude', // Default: Claude
+  disabled_backends: [], // Default: every backend enabled
   default_new_session_kind: 'chat', // Default: Jean Chat for CMD+T
   selected_codex_model: 'gpt-6.2-sol', // Default: latest Codex model
   selected_opencode_model: 'opencode/gpt-6.1-sol', // Default OpenCode model
