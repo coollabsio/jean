@@ -72,9 +72,13 @@ func TestHasDescendantInOtherSessionDetectsSetsidChild(t *testing.T) {
 		t.Skip("perl is not installed")
 	}
 	_, root := startShell(t, "perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' sleep 60 & wait")
-	time.Sleep(300 * time.Millisecond)
-	if !HasDescendantInOtherSession(root) {
-		t.Fatal("setsid child must count as another session")
+	// Poll: on a loaded CI runner perl can take longer than a fixed sleep to
+	// start and call setsid().
+	for deadline := time.Now().Add(10 * time.Second); !HasDescendantInOtherSession(root); {
+		if time.Now().After(deadline) {
+			t.Fatal("setsid child must count as another session")
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 }
 
