@@ -11,6 +11,15 @@ import { usePreferences } from '@/services/preferences'
 import { useSessions } from '@/services/chat'
 import { useTerminalStore } from '@/store/terminal-store'
 import { useUIStore } from '@/store/ui-store'
+import {
+  canOpenInEditor,
+  canOpenInFinder,
+  canOpenInTerminal,
+} from '@/lib/environment'
+import {
+  canCreateWorktreeFromBranch,
+  useNewWorktreeFromBranch,
+} from './useNewWorktreeFromBranch'
 
 interface UseWorktreeMenuActionsProps {
   worktree: Worktree
@@ -30,6 +39,18 @@ export function useWorktreeMenuActions({
   const { data: preferences } = usePreferences()
   const { data: sessionsData } = useSessions(worktree.id, worktree.path)
   const isBase = isBaseSession(worktree)
+  const newWorktreeFromBranch = useNewWorktreeFromBranch()
+  const canNewWorktreeFromBranch = canCreateWorktreeFromBranch(worktree)
+
+  // Mirrors WorktreeMenuItems: without any item the sidebar menus would
+  // open empty (web access base session).
+  const hasMenuItems =
+    canNewWorktreeFromBranch ||
+    runScripts.length > 0 ||
+    canOpenInEditor() ||
+    canOpenInTerminal() ||
+    canOpenInFinder(worktree.serverId) ||
+    !isBase
 
   const hasMessages = sessionsData?.sessions?.some(
     session => session.messages.length > 0
@@ -80,6 +101,11 @@ export function useWorktreeMenuActions({
     })
   }, [openInEditor, worktree.path, worktree.id, preferences?.editor])
 
+  const handleNewWorktreeFromBranch = useCallback(
+    () => newWorktreeFromBranch(worktree),
+    [newWorktreeFromBranch, worktree]
+  )
+
   // The base session is permanent: it never closes.
   const handleClose = useCallback(() => {
     if (isBase) return
@@ -104,6 +130,8 @@ export function useWorktreeMenuActions({
     showDeleteConfirm,
     setShowDeleteConfirm,
     isBase,
+    canNewWorktreeFromBranch,
+    hasMenuItems,
     hasMessages,
     runScripts,
     preferences,
@@ -111,6 +139,7 @@ export function useWorktreeMenuActions({
     // Handlers
     handleRun,
     handleRunCommand,
+    handleNewWorktreeFromBranch,
     handleOpenTerminalPanel,
     handleOpenInFinder,
     handleOpenInTerminal,

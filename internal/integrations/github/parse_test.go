@@ -231,25 +231,6 @@ func TestLinkedReposKeepSameNumberDistinct(t *testing.T) {
 	}
 }
 
-func TestForgeWebBaseURL(t *testing.T) {
-	for in, want := range map[string]string{
-		"git@github.com:acme/app.git":            "https://github.com/acme/app",
-		"https://user@github.com/acme/app.git/":  "https://github.com/acme/app",
-		"ssh://git@gitlab.example.com/g/sub/app": "https://gitlab.example.com/g/sub/app",
-		"http://gitlab.local:8080/team/app.git":  "http://gitlab.local:8080/team/app",
-	} {
-		if got, ok := forgeWebBaseURL(in, false); !ok || got != want {
-			t.Errorf("%q: got %q %v", in, got, ok)
-		}
-	}
-	if _, ok := forgeWebBaseURL("git@bitbucket.org:acme/app.git", false); ok {
-		t.Error("bitbucket accepted")
-	}
-	if got, ok := forgeWebBaseURL("git@git.acme.dev:team/app.git", true); !ok || got != "https://git.acme.dev/team/app" {
-		t.Errorf("self-hosted gitlab: %q %v", got, ok)
-	}
-}
-
 func TestContextLinkUsageOnlyIncludesCurrentRepo(t *testing.T) {
 	entry := func(ids ...string) ContextRef { return ContextRef{Sessions: append([]string{}, ids...)} }
 	refs := &ContextReferences{
@@ -546,17 +527,5 @@ func TestPRStatusComputation(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("%s missing %s", got, want)
 		}
-	}
-}
-
-func TestGitLabStatusMapping(t *testing.T) {
-	if c := parseGitLabPipelineStatus("manual"); c == nil || *c != CheckPending {
-		t.Error("manual pipeline")
-	}
-	if parseGitLabPipelineStatus("canceled") != nil {
-		t.Error("canceled pipeline")
-	}
-	if parseGitLabMergeStatus("conflict") != Conflicting || parseGitLabMergeStatus("can_be_merged") != Mergeable || parseGitLabMergeStatus("checking") != Unknown {
-		t.Error("merge status")
 	}
 }

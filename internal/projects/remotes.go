@@ -24,7 +24,7 @@ type GitRemote struct {
 	Name string `json:"name"`
 }
 
-// GitHubRemote is a GitHub or GitLab remote with its web base URL.
+// GitHubRemote is a forge remote (GitHub, GitLab or Gitea) with its web base URL.
 type GitHubRemote struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
@@ -67,14 +67,14 @@ func getGitHubRemotes(_ context.Context, _ *core.Runtime, a repoPathArgs) ([]Git
 	if err != nil {
 		return nil, err
 	}
-	treatAsGitLab := pmProjectUsesGitLab(a.RepoPath)
+	provider := pmProvider(a.RepoPath)
 	remotes := []GitHubRemote{}
 	for _, name := range names {
 		r, err := runGit(a.RepoPath, "remote", "get-url", name)
 		if err != nil || !r.ok {
 			continue
 		}
-		if url, ok := pmForgeWebBaseURL(strings.TrimSpace(r.stdout), treatAsGitLab); ok {
+		if url, ok := ForgeWebBaseURL(strings.TrimSpace(r.stdout), provider); ok {
 			remotes = append(remotes, GitHubRemote{Name: name, URL: url})
 		}
 	}
@@ -88,7 +88,7 @@ func getGitHubBranchURL(_ context.Context, _ *core.Runtime, a pmRepoBranchArgs) 
 	if err != nil {
 		return "", err
 	}
-	return pmBranchWebURL(webURL, a.Branch, pmProjectUsesGitLab(a.RepoPath)), nil
+	return BranchWebURL(webURL, a.Branch, pmProvider(a.RepoPath)), nil
 }
 
 func getGitHubRepoURL(_ context.Context, _ *core.Runtime, a repoPathArgs) (string, error) {
@@ -107,7 +107,7 @@ func pmRemoteNames(repoPath string) ([]string, error) {
 	return nonEmptyTrimmedLines(r.stdout), nil
 }
 
-// pmForgeURLForRemote returns the GitHub or GitLab web URL of remote.
+// pmForgeURLForRemote returns the forge web URL of remote.
 func pmForgeURLForRemote(repoPath, remote string) (string, error) {
 	r, err := runGit(repoPath, "remote", "get-url", remote)
 	if err != nil {
@@ -117,27 +117,24 @@ func pmForgeURLForRemote(repoPath, remote string) (string, error) {
 		return "", fmt.Errorf("Failed to get remote URL: %s", r.stderr)
 	}
 	remoteURL := strings.TrimSpace(r.stdout)
-	url, ok := pmForgeWebBaseURL(remoteURL, pmProjectUsesGitLab(repoPath))
+	url, ok := ForgeWebBaseURL(remoteURL, pmProvider(repoPath))
 	if !ok {
-		return "", fmt.Errorf("Remote URL is not a GitHub or GitLab repository: %s", remoteURL)
+		return "", fmt.Errorf("Remote URL is not a GitHub, GitLab or Gitea repository: %s", remoteURL)
 	}
 	return url, nil
 }
 
-func pmProjectUsesGitLab(repoPath string) bool {
+// pmProvider is the project's resolved git provider.
+func pmProvider(repoPath string) GitProvider {
 	provider, _ := ResolveGitProvider(repoPath)
-	return provider == ProviderGitLab
+	return provider
 }
 
-// pmHostUsesGitLabWebPaths reports whether a host uses GitLab's `/-/` paths.
-func pmHostUsesGitLabWebPaths(host string) bool {
-	return strings.Contains(asciiLower(host), "gitlab")
-}
-
-// pmForgeWebBaseURL turns a git remote into an https (or preserved http) web
-// base URL. It accepts github.com and GitLab hosts (name contains "gitlab", or
-// any non-github host when treatAsGitLab); other forges are rejected.
-func pmForgeWebBaseURL(remoteURL string, treatAsGitLab bool) (string, bool) {
+// ForgeWebBaseURL turns a git remote into an https (or preserved http) web
+// base URL. It accepts github.com, hosts whose name names a provider, and,
+// for a project that is not on GitHub, any host without "github" in it (a
+// self-hosted instance). Other remotes are rejected.
+func ForgeWebBaseURL(remoteURL string, provider GitProvider) (string, bool) {
 	host, ok := ExtractHost(remoteURL)
 	if !ok {
 		return "", false
@@ -147,8 +144,9 @@ func pmForgeWebBaseURL(remoteURL string, treatAsGitLab bool) (string, bool) {
 		return "", false
 	}
 	lower := asciiLower(host)
-	isGitLab := pmHostUsesGitLabWebPaths(host) || (treatAsGitLab && !strings.Contains(lower, "github"))
-	if lower != "github.com" && !isGitLab {
+	_, _, named := DetectProviderFromURL(remoteURL)
+	selfHosted := provider != ProviderGitHub && !strings.Contains(lower, "github")
+	if lower != "github.com" && !(named && !strings.Contains(lower, "github")) && !selfHosted {
 		return "", false
 	}
 	for _, scheme := range []string{"https", "http"} {
@@ -168,17 +166,20 @@ func pmForgeWebBaseURL(remoteURL string, treatAsGitLab bool) (string, bool) {
 	return "https://" + lower + "/" + path, true
 }
 
-// pmBranchWebURL is the branch page of a forge web URL. GitLab inserts `/-/`.
-func pmBranchWebURL(repoWebURL, branch string, gitlabPaths bool) string {
+// BranchWebURL is the branch page of a forge web URL. A host whose name
+// names a provider uses that provider's paths, else provider's.
+func BranchWebURL(repoWebURL, branch string, provider GitProvider) string {
 	base := strings.TrimRight(repoWebURL, "/")
-	gitlab := gitlabPaths
-	if !gitlab {
-		if host, ok := ExtractHost(repoWebURL); ok {
-			gitlab = pmHostUsesGitLabWebPaths(host)
+	if provider == ProviderGitHub {
+		if detected, _, ok := DetectProviderFromURL(repoWebURL); ok {
+			provider = detected
 		}
 	}
-	if gitlab {
+	switch provider {
+	case ProviderGitLab:
 		return base + "/-/tree/" + branch
+	case ProviderGitea:
+		return base + "/src/branch/" + branch
 	}
 	return base + "/tree/" + branch
 }

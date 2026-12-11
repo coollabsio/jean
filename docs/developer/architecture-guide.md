@@ -46,7 +46,7 @@ React (src/)  ── src/lib/transport.ts ──┬── MyGo bridge: call("Jea
 | `internal/projects/`                       | Projects, worktrees, git. `aiops/` (PR, commit, review with AI) and `chatops/` (worktree lifecycle that needs chat)                                                                              |
 | `internal/chat/`                           | Chat orchestrator (send, cancel, resume, prompts). Subpackages: `model`, `store`, `registry`, `proc`, `queue`, `sessions`, `naming`, `files`, `mcp`, `backend`, and one package per chat backend |
 | `internal/cli/<name>/`                     | CLI install, status, auth, and binary resolution per backend (`claude`, `codex`, `gh`, ...)                                                                                                      |
-| `internal/integrations/`                   | GitHub, GitLab, Linear, Plane, Sentry                                                                                                                                                            |
+| `internal/integrations/`                   | GitHub, GitLab, Gitea (also Forgejo and Codeberg), Linear, Plane, Sentry                                                                                                                         |
 | `internal/terminal/`                       | PTY terminals                                                                                                                                                                                    |
 | `internal/background/`                     | Git and PR polling, focus state                                                                                                                                                                  |
 | `internal/autofix/`                        | Mr. Robot                                                                                                                                                                                        |
@@ -67,7 +67,7 @@ React (src/)  ── src/lib/transport.ts ──┬── MyGo bridge: call("Jea
 ### Package rules
 
 - **No import cycles.** Lower packages never import higher ones. Order, low to high: `core`, `platform` → `preferences`, `chat/registry`, `chat/mcp`, `chat/model` → `projects`, `cli/*` → `integrations/*` → chat storage and backends → `chat` (orchestrator), `terminal`, `mcpserver`, `server` extras.
-- **Up-calls use hooks.** When a low package must call up, it exposes a hook (`SetXxx(func...)` or an exported `var Xxx func(...)`). The higher package installs it in `init()`. Examples: `preferences.RegisterCLISourceDetector`, `preferences.OnBeforeSave` / `OnAfterSave`, `projects.SetBaseSessionRestorer`, `terminal.SetSessionNamer`, `background.SetWakeupFirer`.
+- **Up-calls use hooks.** When a low package must call up, it exposes a hook (`SetXxx(func...)` or an exported `var Xxx func(...)`). The higher package installs it in `init()`. Examples: `preferences.RegisterCLISourceDetector`, `preferences.OnBeforeSave` / `OnAfterSave`, `github.SetForge`, `projects.SetBaseSessionRestorer`, `terminal.SetSessionNamer`, `background.SetWakeupFirer`.
 - **Backend parsers register up.** `store.RegisterBackendLog(backend, store.BackendLog{...})` installs a backend's run-log parser. Each backend calls it from `init()`. Use the same pattern for any other "call every backend" switch.
 - **CLI packages** (`internal/cli/<name>`) export `ResolveBinary(rt *core.Runtime) string`. Chat backends call it to find the binary.
 - **Desktop-only commands** (dialogs, clipboard, file reads, window control, opener) use `core.CommandLocal` or `core.RegisterLocal`. They live under `internal/desktop/...`, which only `cmd/jean` imports. Over WebSocket they return `Unknown command`.
@@ -143,6 +143,35 @@ The picker shows issues and PRs in separate batches of eight. Each group has its
 The picker header has a Refresh button beside Include closed/merged. It invalidates only the active project's issue, PR, security, advisory, and Linear context queries, so the visible menu fetches fresh results without refreshing unrelated projects.
 
 **Investigate in the Current Worktree** creates a new session. Pass the selected issue context to `start_background_investigation`; the backend must save its session reference before it queues the prompt. This keeps the issue available to later commands in that session, including Comment & Close Issue.
+
+### Git hosting providers (forges)
+
+A project's git provider is GitHub, GitLab, or Gitea. Gitea also covers Forgejo and Codeberg, which serve the same API. `projects.ResolveGitProvider` (`internal/projects/provider.go`) picks the provider in this order:
+
+1. `provider.git` in `jean.json` (`"github"`, `"gitlab"`, or `"gitea"`), with an optional `provider.host`.
+2. The origin host, when its name contains `github`, `gitlab`, `gitea`, `forgejo`, or `codeberg`.
+3. A tea login whose URL host or SSH host is the origin host. Jean reads tea's `config.yml` from tea's XDG config directory (`$XDG_CONFIG_HOME/tea`, else `~/.config/tea` on Linux, `~/Library/Application Support/tea` on macOS, `%LOCALAPPDATA%\tea` on Windows), or the legacy `~/.tea/tea.yml`.
+4. A host that glab is configured for (`GITLAB_HOST`, `GL_HOST`, glab's `config.yml`).
+5. GitHub.
+
+`GitProvider` carries the per-provider facts: `DefaultHost`, `DisplayName`, `PRNoun` ("merge request" on GitLab), and `PRHeadRef` (`merge-requests/N/head` on GitLab, `pull/N/head` elsewhere). `projects.ForgeWebBaseURL` and `projects.BranchWebURL` build web URLs for every provider. Branch pages are `/tree/` on GitHub, `/-/tree/` on GitLab, and `/src/branch/` on Gitea.
+
+The issue and PR commands keep their `github` names for every provider. `internal/integrations/github` serves GitHub with `gh`. For other providers it calls the `github.Forge` registered for the provider, which `github.ForgeFor(projectPath)` returns (nil for GitHub). Forge packages cannot be imported by `github`, because they import it for the shared types. Each one registers in `init()`:
+
+- `internal/integrations/gitlab` runs `glab api` with `GITLAB_HOST` set to the provider host.
+- `internal/integrations/gitea` runs `tea api -i` with `--login <name>` for the tea login that serves the host. When no login matches, it omits `--login` and tea matches the git remote itself. API paths are `/repos/<owner>/<repo>/...`, from the last two path segments of the origin remote, so sub-path installs work.
+
+A `Forge` serves reads (issues, PRs, labels, review comments, diff), PR status for polling (`ForgePRStatus`), and the write path that `chatops` and `aiops` use: find the open PR for a branch, look up a PR, create, merge, and open the new-PR page. A forge maps its own vocabulary (pipeline states, merge statuses, review states) onto the `github` types, so no caller branches on the provider. Features that only GitHub has (Dependabot alerts, security advisories, Actions runs, discussions, comments) return empty lists or an error that names the provider.
+
+Notes on `tea api`:
+
+- tea exits 0 for every HTTP status. Jean always passes `-i`, which writes the status line and headers to stderr, and reads the status and `X-Total-Count` from there.
+- Request bodies go as JSON on stdin (`-d @-`), so long PR descriptions never reach the command line. `--data` needs tea 0.13.0. tea 0.12.0 has `tea api` without it, and splits `--field` values at commas, so `tea.MinVersion` is 0.13.0.
+- List calls ask for 100 items. Gitea caps a page at `[api] MAX_RESPONSE_ITEMS` (50 by default).
+- Gitea has no merged-PR filter and no text search on `/pulls`. Jean lists closed PRs and keeps the merged ones, and searches PRs through `/issues?type=pulls&q=`. Search results have no branch names.
+- Merge uses the repository's default merge style when it is allowed, else the first allowed style, and passes the head SHA it checked.
+
+`internal/cli/tea` installs tea into `<app data>/tea-cli/`. Releases are plain executables at `https://dl.gitea.com/tea/<version>/tea-<version>-<os>-<arch>[.exe]`, checked against `checksums.txt` in the same directory. `tea_cli_source` chooses the Jean-managed binary or tea on `PATH`. `check_tea_cli_auth` runs `tea login list --output json`, picks the login for the host, and, on tea 0.16+, runs `tea login status` to check its token. Users log in with `tea login add` in a terminal.
 
 ### The "Onion" State Architecture
 
@@ -1262,6 +1291,7 @@ In the native app, the user can pick which Jean server (local or a connected rem
 - **Project identity across servers** is the normalized git origin URL (`host/owner/repo`), computed client-side by `normalizeRepoKey` in `src/lib/repo-key.ts`. Project ids differ per server, and paths differ per machine.
 - **`get_project_origin_urls`** (no args, `internal/projects/originurls.go`) returns `{ rawProjectId: originUrl }` for each git project. Folders and SSH server projects (`Server != nil`) are skipped. Projects without `origin` are absent. Lookups run concurrently (4 at a time) and are cached in memory per path while `.git/config` keeps its mtime and size. The raw URL can contain credentials: the backend never logs it, and the client strips credentials (`stripUrlCredentials`) before it shows or clones a URL.
 - **Capability gate:** `get_server_capabilities` publishes `cross_server_worktrees: 1`. The client offers a server as a clone target, or sends the draft composer's one-target `start_prompt_on_models`, only when the server has it.
+- **Env file copy after a clone** (`internal/projects/envfiles.go`, capability `project_env_files: 1`): the clone dialog lists the env files of the first online copy (`list_project_env_files`) and shows an unchecked "Copy env files" box with a secrets warning. Only if the user checks it, the client reads the files from that copy (`read_project_env_files`) and writes them to the new project (`write_project_env_files`). All three take a `projectId`, never a path. Only allow-listed names in the project root (`.env`, `.env.local`, `.env.development[.local]`, `.env.production[.local]`) are accepted; symlinks and files over 1MB are refused. Writes use mode 0600 and never replace an existing file.
 - **`start_prompt_on_models`** accepts 1 to 6 targets and an optional `baseBranch` (blank = project default). The "Prompt multiple models" UI keeps its own minimum of 2.
 
 ## Web access authentication

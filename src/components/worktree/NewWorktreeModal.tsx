@@ -12,7 +12,7 @@ import { DesktopBackendModelPicker } from '@/components/chat/toolbar/DesktopBack
 import { useInstalledBackends } from '@/hooks/useInstalledBackends'
 import { useContextLinkUsage } from '@/hooks/useContextLinkUsage'
 import { resolveSelectedModelForBackend } from '@/lib/session-defaults'
-import { useGlabLogin } from '@/hooks/useGlabLogin'
+import { useForgeLogin } from '@/hooks/useForgeLogin'
 import { useProjectGitProvider, providerLabels } from '@/services/git-provider'
 import {
   Dialog,
@@ -123,7 +123,6 @@ function NewWorktreeModalContent({
   onTargetChange,
 }: NewWorktreeModalContentProps) {
   const { triggerLogin: triggerGhLogin, isGhInstalled } = useGhLogin()
-  const { triggerLogin: triggerGlabLogin, isGlabInstalled } = useGlabLogin()
   const { newWorktreeModalOpen } = useUIStore()
 
   // Local state
@@ -173,21 +172,19 @@ function NewWorktreeModalContent({
     })
   const provider = providerInfo?.provider ?? 'github'
   // Until the provider resolves it defaults to `github`; auth-error UI must wait
-  // for this so a GitLab project never flashes the GitHub sign-in prompt.
+  // for this so a GitLab or Gitea project never flashes the GitHub sign-in prompt.
   const providerResolved = !isProviderLoading
   const labels = providerLabels(provider)
-  const triggerLogin = provider === 'gitlab' ? triggerGlabLogin : triggerGhLogin
-  const isCliInstalled = provider === 'gitlab' ? isGlabInstalled : isGhInstalled
-  // Security (Dependabot/advisories) and Discussions are GitHub-only; hide
-  // them for GitLab.
-  const githubOnlyTabsEnabled = provider !== 'gitlab'
+  const { triggerLogin, isCliInstalled } = useForgeLogin(provider)
+  // Security (Dependabot/advisories) and Discussions are GitHub-only.
+  const githubOnlyTabsEnabled = provider === 'github'
   const displayTabs = TABS.filter(
     tab => !GITHUB_ONLY_TABS.has(tab.id) || githubOnlyTabsEnabled
   ).map(tab =>
     tab.id === 'prs' ? { ...tab, label: labels.pullRequestsShort } : tab
   )
   // If the active tab was hidden (e.g. Security selected, then provider resolves
-  // to GitLab), fall back to a safe default instead of a blank hidden tab.
+  // to GitLab or Gitea), fall back to a safe default instead of a blank hidden tab.
   const activeTabAvailable = displayTabs.some(tab => tab.id === activeTab)
 
   // Existing worktrees/sessions per issue/PR/alert/Linear issue (duplicate guard)

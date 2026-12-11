@@ -1,6 +1,7 @@
 import {
   Code,
   FolderOpen,
+  GitBranchPlus,
   Play,
   Terminal,
   Trash2,
@@ -30,10 +31,12 @@ export function WorktreeMenuItems({
   const {
     setShowDeleteConfirm,
     isBase,
+    canNewWorktreeFromBranch,
     runScripts,
     preferences,
     handleRun,
     handleRunCommand,
+    handleNewWorktreeFromBranch,
     handleOpenInFinder,
     handleOpenInTerminal,
     handleOpenInEditor,
@@ -41,6 +44,12 @@ export function WorktreeMenuItems({
 
   return (
     <>
+      {canNewWorktreeFromBranch && (
+        <ui.Item onClick={handleNewWorktreeFromBranch}>
+          <GitBranchPlus className="mr-2 h-4 w-4" />
+          New Worktree from Branch
+        </ui.Item>
+      )}
       {runScripts.length === 1 && (
         <ui.Item onClick={handleRun}>
           <Play className="mr-2 h-4 w-4" />

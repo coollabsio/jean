@@ -419,6 +419,19 @@
   "check_system_prerequisites": {
     "args": []
   },
+  "check_tea_cli_auth": {
+    "args": [
+      "hostname"
+    ]
+  },
+  "check_tea_cli_installed": {
+    "args": []
+  },
+  "check_tea_cli_version_exists": {
+    "args": [
+      "version"
+    ]
+  },
   "check_wsl_tool": {
     "args": [
       "distro",
@@ -725,6 +738,9 @@
   "detect_pi_in_path": {
     "args": null
   },
+  "detect_tea_in_path": {
+    "args": []
+  },
   "dialog_ask": {
     "local": true,
     "args": [
@@ -935,6 +951,9 @@
   },
   "get_available_pi_versions": {
     "args": null
+  },
+  "get_available_tea_versions": {
+    "args": []
   },
   "get_claude_usage": {
     "args": []
@@ -1625,6 +1644,11 @@
       "viaTunnel"
     ]
   },
+  "install_tea_cli": {
+    "args": [
+      "version"
+    ]
+  },
   "is_wsl_available": {
     "args": []
   },
@@ -1968,6 +1992,11 @@
   },
   "list_plugin_skills": {
     "args": []
+  },
+  "list_project_env_files": {
+    "args": [
+      "projectId"
+    ]
   },
   "list_projects": {
     "args": []
@@ -2391,6 +2420,12 @@
   "read_plan_file": {
     "args": [
       "path"
+    ]
+  },
+  "read_project_env_files": {
+    "args": [
+      "names",
+      "projectId"
     ]
   },
   "rebase_worktree": {
@@ -3435,6 +3470,9 @@
   "uninstall_pi_cli": {
     "args": null
   },
+  "uninstall_tea_cli": {
+    "args": []
+  },
   "update_antigravity_cli": {
     "args": null
   },
@@ -3615,6 +3653,12 @@
     "args": [
       "content",
       "path"
+    ]
+  },
+  "write_project_env_files": {
+    "args": [
+      "files",
+      "projectId"
     ]
   }
 }

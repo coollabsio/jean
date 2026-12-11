@@ -390,6 +390,19 @@ export async function fetchAndSeedProjectBootstrap(
  */
 export const CANVAS_GC_TIME = 1000 * 60 * 30
 
+/**
+ * Warm a project's canvas data (worktrees and session lists, no messages), so
+ * switching to the project shows its canvas at once. Errors are ignored.
+ */
+export function prefetchProjectCanvas(
+  queryClient: QueryClient,
+  projectId: string
+): Promise<void> {
+  return queryClient.prefetchQuery(
+    projectBootstrapQueryOptions(projectId, queryClient)
+  )
+}
+
 function projectBootstrapQueryOptions(
   projectId: string,
   queryClient: QueryClient
@@ -977,6 +990,7 @@ export function useCreateWorktree() {
     mutationFn: async ({
       projectId,
       baseBranch,
+      fromLocalBase,
       issueContext,
       prContext,
       securityContext,
@@ -991,6 +1005,8 @@ export function useCreateWorktree() {
     }: {
       projectId: string
       baseBranch?: string
+      /** Start at the local base branch (stack on another worktree's branch) */
+      fromLocalBase?: boolean
       issueContext?: {
         number: number
         title: string
@@ -1086,6 +1102,7 @@ export function useCreateWorktree() {
       const worktree = await invoke<Worktree>('create_worktree', {
         projectId,
         baseBranch,
+        fromLocalBase,
         issueContext,
         prContext,
         securityContext,

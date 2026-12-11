@@ -11,13 +11,14 @@ import (
 	"unicode"
 
 	"github.com/coollabsio/jean/internal/cli/glab"
+	"github.com/coollabsio/jean/internal/cli/tea"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
-// Package direction: gh imports glab (AppendSystemPrompt adds the GitLab
-// guidance too); glab never imports gh.
+// Package direction: gh imports glab and tea (AppendSystemPrompt adds the
+// GitLab and Gitea guidance too); neither imports gh.
 
 // CLIDirName is the directory under the app data dir that holds the
 // Jean-managed gh binary.
@@ -145,13 +146,15 @@ func StripGitHubDiscoverySection(prompt string) string {
 	return before + "\n\n" + after
 }
 
-// AppendSystemPrompt adds GitHub and GitLab CLI guidance based on which
-// binaries are installed.
+// AppendSystemPrompt adds GitHub, GitLab and Gitea CLI guidance based on
+// which binaries are installed.
 func AppendSystemPrompt(rt *core.Runtime, parts *[]string) {
 	path, ok := ResolveAvailableBinary(rt)
 	appendGHPrompt(parts, path, ok)
 	glabPath, glabOK := glab.ResolveAvailableBinary(rt)
 	glab.AppendPrompt(parts, glabPath, glabOK)
+	teaPath, teaOK := tea.ResolveAvailableBinary(rt)
+	tea.AppendPrompt(parts, teaPath, teaOK)
 }
 
 func appendGHPrompt(parts *[]string, path string, ok bool) {
@@ -160,7 +163,7 @@ func appendGHPrompt(parts *[]string, path string, ok bool) {
 		*parts = append(*parts, fmt.Sprintf(
 			"When running GitHub CLI commands for GitHub remotes, use the full path to the embedded binary: %s\n"+
 				"Do NOT use bare `gh` — always use the full path above.\n"+
-				"Do not use `gh` for GitLab remotes.", path))
+				"Do not use `gh` for GitLab or Gitea remotes.", path))
 	case ok:
 	default:
 		for i, part := range *parts {

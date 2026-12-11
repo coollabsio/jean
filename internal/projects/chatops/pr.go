@@ -12,7 +12,7 @@ import (
 	"github.com/coollabsio/jean/internal/background"
 	"github.com/coollabsio/jean/internal/cli/gh"
 	"github.com/coollabsio/jean/internal/core"
-	"github.com/coollabsio/jean/internal/integrations/gitlab"
+	"github.com/coollabsio/jean/internal/integrations/github"
 	"github.com/coollabsio/jean/internal/projects"
 )
 
@@ -215,12 +215,12 @@ func prLinkWorktreePRCmd(ctx context.Context, rt *core.Runtime, a prLinkArgs) (d
 		return detectPRResponse{}, errors.New("PR number must be greater than 0")
 	}
 	var link detectPRResponse
-	if isGitLabRepo(a.WorktreePath) {
-		mr, err := gitlab.GetMRBrief(ctx, rt, a.WorktreePath, a.PRNumber)
+	if forge := github.ForgeFor(a.WorktreePath); forge != nil {
+		pr, err := forge.GetPRLink(ctx, rt, a.WorktreePath, a.PRNumber)
 		if err != nil {
 			return detectPRResponse{}, err
 		}
-		link = detectPRResponse{PRNumber: mr.Number, PRURL: mr.URL, Title: mr.Title}
+		link = detectPRResponse{PRNumber: pr.Number, PRURL: pr.URL, Title: pr.Title}
 	} else {
 		r, err := runCmd(ghCommand(gh.ResolveBinary(rt), a.WorktreePath,
 			"pr", "view", strconv.FormatUint(uint64(a.PRNumber), 10), "--json", "number,url,title"))
@@ -292,13 +292,13 @@ func prParsePRViewLink(output []byte) (*detectPRResponse, error) {
 // prViewPRLinkByNumber resolves a PR (GitLab: MR) by number; a failed lookup
 // is nil, not an error.
 func prViewPRLinkByNumber(ctx context.Context, rt *core.Runtime, worktreePath string, prNumber uint32) (*detectPRResponse, error) {
-	if isGitLabRepo(worktreePath) {
-		mr, err := gitlab.GetMRBrief(ctx, rt, worktreePath, prNumber)
+	if forge := github.ForgeFor(worktreePath); forge != nil {
+		pr, err := forge.GetPRLink(ctx, rt, worktreePath, prNumber)
 		if err != nil {
-			log.Printf("glab MR !%d lookup failed: %v", prNumber, err)
+			log.Printf("%s PR #%d lookup failed: %v", forge.Provider().DisplayName(), prNumber, err)
 			return nil, nil
 		}
-		return &detectPRResponse{PRNumber: mr.Number, PRURL: mr.URL, Title: mr.Title}, nil
+		return &detectPRResponse{PRNumber: pr.Number, PRURL: pr.URL, Title: pr.Title}, nil
 	}
 	r, err := runCmd(ghCommand(gh.ResolveBinary(rt), worktreePath,
 		"pr", "view", strconv.FormatUint(uint64(prNumber), 10), "--json", "number,url,title"))
@@ -435,23 +435,23 @@ func prMergeGitHubPRCmd(ctx context.Context, rt *core.Runtime, a prPathArgs) (pr
 }
 
 func prMergeGitHubPR(ctx context.Context, rt *core.Runtime, worktreePath string) (prMergePRResponse, error) {
-	// GitLab enforces mergeability server-side.
-	if isGitLabRepo(worktreePath) {
+	// Forges check mergeability in MergePR.
+	if forge := github.ForgeFor(worktreePath); forge != nil {
 		branch, err := getCurrentBranch(worktreePath)
 		if err != nil {
 			return prMergePRResponse{}, err
 		}
-		mr, err := gitlab.ViewOpenMRForBranch(ctx, rt, worktreePath, branch)
+		pr, err := forge.FindOpenPRForBranch(ctx, rt, worktreePath, branch)
 		if err != nil {
 			return prMergePRResponse{}, err
 		}
-		if mr == nil {
-			return prMergePRResponse{}, errors.New("No open merge request found for this branch")
+		if pr == nil {
+			return prMergePRResponse{}, fmt.Errorf("No open %s found for this branch", forge.Provider().PRNoun())
 		}
-		if err := gitlab.MergeMR(ctx, rt, worktreePath, mr.Number); err != nil {
+		if err := forge.MergePR(ctx, rt, worktreePath, pr.Number); err != nil {
 			return prMergePRResponse{}, err
 		}
-		return prMergePRResponse{Merged: true, Message: "Merged: " + mr.Title}, nil
+		return prMergePRResponse{Merged: true, Message: "Merged: " + pr.Title}, nil
 	}
 
 	ghBinary := gh.ResolveBinary(rt)
@@ -520,8 +520,8 @@ func prOpenPullRequestCmd(ctx context.Context, rt *core.Runtime, a prOpenArgs) (
 		base = b
 	}
 	draft := deref(a.Draft)
-	if isGitLabRepo(wt.Path) {
-		return gitlab.OpenMRWeb(ctx, rt, wt.Path, draft, base)
+	if forge := github.ForgeFor(wt.Path); forge != nil {
+		return forge.OpenNewPRPage(ctx, rt, wt.Path, draft, base)
 	}
 	return prOpenPullRequest(wt.Path, a.Title, a.Body, draft, base, gh.ResolveBinary(rt))
 }

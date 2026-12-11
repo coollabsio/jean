@@ -5,6 +5,8 @@ import { ProjectAvatar } from './ProjectAvatar'
 import { cn } from '@/lib/utils'
 import type { Project } from '@/types/projects'
 import { isBaseSession } from '@/types/projects'
+import { useQueryClient } from '@tanstack/react-query'
+import { prefetchProjectOpen } from '@/services/project-preload'
 import { useProjectsStore } from '@/store/projects-store'
 import { useChatStore } from '@/store/chat-store'
 import { useUIStore } from '@/store/ui-store'
@@ -131,6 +133,13 @@ export function ProjectTreeItem({ project }: ProjectTreeItemProps) {
     isMobile,
   ])
 
+  // Warm the canvas and its reopened session, so the switch shows no loader.
+  const queryClient = useQueryClient()
+  const handleMouseEnter = useCallback(() => {
+    if (isOffline || isSelected) return
+    void prefetchProjectOpen(queryClient, project.id)
+  }, [isOffline, isSelected, queryClient, project.id])
+
   const handleDoubleClick = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation()
@@ -229,6 +238,7 @@ export function ProjectTreeItem({ project }: ProjectTreeItemProps) {
           // the row.
           role="presentation"
           onClick={handleClick}
+          onMouseEnter={handleMouseEnter}
           onDoubleClick={handleDoubleClick}
           data-testid={`project-row-${project.id}`}
         >

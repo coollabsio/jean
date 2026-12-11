@@ -39,6 +39,12 @@ export type SessionType = 'worktree' | 'base'
 
 export type WorktreeSortMode = 'created' | 'last_activity' | 'manual'
 
+/**
+ * How the project canvas groups its rows. 'state' groups by Needs input,
+ * Running and Idle; 'server' groups by the Jean server a worktree lives on.
+ */
+export type WorktreeGroupMode = 'state' | 'server'
+
 export type WorktreeOrigin = 'manual' | 'auto_fix'
 
 export interface ProjectAutoFixSettings {

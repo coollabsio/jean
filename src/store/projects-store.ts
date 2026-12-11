@@ -2,7 +2,11 @@ import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
 import { closeLeftSidebarOnMobile } from '@/store/ui-store'
 import type { LabelData } from '@/types/chat'
-import type { Project, WorktreeSortMode } from '@/types/projects'
+import type {
+  Project,
+  WorktreeGroupMode,
+  WorktreeSortMode,
+} from '@/types/projects'
 import type { CanvasServerFilter } from '@/lib/canvas-server-members'
 
 /** Add or remove ids. Returns null when the set would not change. */
@@ -27,6 +31,10 @@ function withMembership(
 
 export interface ProjectCanvasSettings {
   worktreeSortMode?: WorktreeSortMode
+  /** Client-only: how the canvas groups rows. Absent = 'state'. */
+  worktreeGroupMode?: WorktreeGroupMode
+  /** Client-only: server ids in the order of their canvas groups. */
+  serverGroupOrder?: string[]
   pinnedLabels?: LabelData[]
   labels?: LabelData[]
 }
@@ -98,9 +106,6 @@ interface ProjectsUIState {
   /** Server that owns gitInitModalPath (undefined = this Jean) */
   gitInitModalServerId: string | undefined
 
-  // Clone project modal state
-  cloneModalOpen: boolean
-
   // Jean.json config wizard state
   jeanConfigWizardOpen: boolean
   jeanConfigWizardProjectId: string | null
@@ -158,8 +163,6 @@ interface ProjectsUIState {
   closeProjectSettings: () => void
   openGitInitModal: (path: string, serverId?: string) => void
   closeGitInitModal: () => void
-  openCloneModal: () => void
-  closeCloneModal: () => void
   openJeanConfigWizard: (projectId: string) => void
   closeJeanConfigWizard: () => void
   setEditingFolderId: (id: string | null) => void
@@ -170,6 +173,14 @@ interface ProjectsUIState {
   setProjectCanvasWorktreeSortMode: (
     projectId: string,
     sortMode: WorktreeSortMode
+  ) => void
+  setProjectCanvasWorktreeGroupMode: (
+    projectId: string,
+    groupMode: WorktreeGroupMode
+  ) => void
+  setProjectCanvasServerGroupOrder: (
+    projectId: string,
+    serverIds: string[]
   ) => void
   setProjectCanvasPinnedLabels: (
     projectId: string,
@@ -214,7 +225,6 @@ export const useProjectsStore = create<ProjectsUIState>()(
       gitInitModalOpen: false,
       gitInitModalPath: null,
       gitInitModalServerId: undefined,
-      cloneModalOpen: false,
       jeanConfigWizardOpen: false,
       jeanConfigWizardProjectId: null,
       editingFolderId: null,
@@ -354,6 +364,10 @@ export const useProjectsStore = create<ProjectsUIState>()(
                     worktreeSortMode:
                       state.projectCanvasSettings[projectId]
                         ?.worktreeSortMode ?? projectSettings.worktreeSortMode,
+                    worktreeGroupMode:
+                      state.projectCanvasSettings[projectId]?.worktreeGroupMode,
+                    serverGroupOrder:
+                      state.projectCanvasSettings[projectId]?.serverGroupOrder,
                   },
                 ])
               )
@@ -389,6 +403,52 @@ export const useProjectsStore = create<ProjectsUIState>()(
           },
           undefined,
           'setProjectCanvasWorktreeSortMode'
+        ),
+
+      setProjectCanvasWorktreeGroupMode: (projectId, groupMode) =>
+        set(
+          state => {
+            const current =
+              state.projectCanvasSettings[projectId]?.worktreeGroupMode ??
+              'state'
+            if (current === groupMode) return state
+            return {
+              projectCanvasSettings: {
+                ...state.projectCanvasSettings,
+                [projectId]: {
+                  ...state.projectCanvasSettings[projectId],
+                  worktreeGroupMode: groupMode,
+                },
+              },
+            }
+          },
+          undefined,
+          'setProjectCanvasWorktreeGroupMode'
+        ),
+
+      setProjectCanvasServerGroupOrder: (projectId, serverIds) =>
+        set(
+          state => {
+            const current =
+              state.projectCanvasSettings[projectId]?.serverGroupOrder ?? []
+            if (
+              current.length === serverIds.length &&
+              current.every((id, index) => id === serverIds[index])
+            ) {
+              return state
+            }
+            return {
+              projectCanvasSettings: {
+                ...state.projectCanvasSettings,
+                [projectId]: {
+                  ...state.projectCanvasSettings[projectId],
+                  serverGroupOrder: serverIds,
+                },
+              },
+            }
+          },
+          undefined,
+          'setProjectCanvasServerGroupOrder'
         ),
 
       setProjectCanvasPinnedLabels: (projectId, pinnedLabels) =>
@@ -735,20 +795,6 @@ export const useProjectsStore = create<ProjectsUIState>()(
           },
           undefined,
           'closeGitInitModal'
-        ),
-
-      openCloneModal: () =>
-        set(
-          state => (state.cloneModalOpen ? state : { cloneModalOpen: true }),
-          undefined,
-          'openCloneModal'
-        ),
-
-      closeCloneModal: () =>
-        set(
-          state => (state.cloneModalOpen ? { cloneModalOpen: false } : state),
-          undefined,
-          'closeCloneModal'
         ),
 
       openJeanConfigWizard: projectId =>

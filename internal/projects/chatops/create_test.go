@@ -445,3 +445,37 @@ func TestCWCreateWorktreeSnakeCaseArgs(t *testing.T) {
 		t.Fatal("auto_open_in_jean false")
 	}
 }
+
+// A worktree stacked on another worktree's branch starts at the local tip
+// (unpushed commits included), even with auto-pull on and a stale origin.
+func TestCWCreateWorktreeFromLocalBase(t *testing.T) {
+	p := newCWProject(t, true)
+	origin := filepath.Join(t.TempDir(), "origin.git")
+	gitT(t, p.repo, "init", "-q", "--bare", origin)
+	gitT(t, p.repo, "remote", "add", "origin", origin)
+	gitT(t, p.repo, "checkout", "-q", "-b", "feat")
+	commitFile(t, p.repo, "pushed.txt", "pushed\n")
+	gitT(t, p.repo, "push", "-q", "origin", "feat")
+	commitFile(t, p.repo, "local.txt", "not pushed\n")
+	gitT(t, p.repo, "checkout", "-q", "main")
+
+	pending := p.create(map[string]any{"customName": "stacked", "baseBranch": "feat", "fromLocalBase": true})
+	if deref(pending.BaseBranch) != "feat" {
+		t.Fatalf("base = %s", deref(pending.BaseBranch))
+	}
+	wt := p.created()
+	if gitT(t, wt.Path, "rev-parse", "HEAD") != gitT(t, p.repo, "rev-parse", "feat") {
+		t.Fatal("stacked worktree must start at the local feat branch")
+	}
+	if got := p.stored(pending.ID); deref(got.BaseBranch) != "feat" {
+		t.Fatalf("stored base_branch = %v", got.BaseBranch)
+	}
+
+	// Without the flag, origin/feat wins.
+	p.create(map[string]any{"customName": "from-origin", "baseBranch": "feat"})
+	events := cwWaitEvents(p.h, "worktree:created", 2)
+	second := decode[projects.WorktreeCreatedEvent](t, events[1]).Worktree
+	if gitT(t, second.Path, "rev-parse", "HEAD") != gitT(t, p.repo, "rev-parse", "origin/feat") {
+		t.Fatal("default worktree must start at origin/feat")
+	}
+}

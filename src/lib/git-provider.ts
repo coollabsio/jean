@@ -1,8 +1,11 @@
-export type GitProvider = 'github' | 'gitlab' | 'custom'
+export type GitProvider = 'github' | 'gitlab' | 'gitea' | 'custom'
 
-const providerHosts: Record<Exclude<GitProvider, 'custom'>, string> = {
+type HostedProvider = Exclude<GitProvider, 'custom'>
+
+const providerHosts: Record<HostedProvider, string> = {
   github: 'https://github.com',
   gitlab: 'https://gitlab.com',
+  gitea: 'https://gitea.com',
 }
 
 /**
@@ -49,17 +52,38 @@ export function webUrlLooksLikeGitlab(url: string): boolean {
   }
 }
 
+/** URL path segments for branches, issues, and pull requests per provider. */
+const webPaths: Record<
+  HostedProvider,
+  { branch: string; issue: string; pullRequest: string }
+> = {
+  github: { branch: '/tree/', issue: '/issues/', pullRequest: '/pull/' },
+  gitlab: {
+    branch: '/-/tree/',
+    issue: '/-/issues/',
+    pullRequest: '/-/merge_requests/',
+  },
+  gitea: { branch: '/src/branch/', issue: '/issues/', pullRequest: '/pulls/' },
+}
+
 /**
- * GitLab web paths when the project provider is GitLab, or when the URL host
- * itself looks like GitLab. Self-hosted instances whose hostname does not
- * contain `gitlab` rely on the resolved provider.
+ * The resolved provider picks the path style. Without one, a URL host that
+ * looks like GitLab still gets GitLab paths; anything else gets GitHub paths.
  */
-export function usesGitlabWebPaths(
-  provider: GitProvider | undefined,
-  url?: string
-): boolean {
-  if (provider === 'gitlab') return true
-  return url ? webUrlLooksLikeGitlab(url) : false
+function webPathsFor(provider: GitProvider | undefined, url: string) {
+  if (provider === 'gitlab' || provider === 'gitea') return webPaths[provider]
+  if (webUrlLooksLikeGitlab(url)) return webPaths.gitlab
+  return webUrlLooksLikeGitea(url) ? webPaths.gitea : webPaths.github
+}
+
+/** Hosts Jean treats as Gitea (matches DetectProviderFromURL in Go). */
+function webUrlLooksLikeGitea(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase()
+    return ['gitea', 'forgejo', 'codeberg'].some(name => host.includes(name))
+  } catch {
+    return false
+  }
 }
 
 /** `https://host/owner/repo`, keeping a nested GitLab group inside `owner`. */
@@ -81,10 +105,7 @@ export function branchWebUrl(
   provider?: GitProvider
 ): string {
   const base = trimTrailingSlash(repoWebUrl)
-  const segment = usesGitlabWebPaths(provider, repoWebUrl)
-    ? '/-/tree/'
-    : '/tree/'
-  return `${base}${segment}${branch}`
+  return `${base}${webPathsFor(provider, repoWebUrl).branch}${branch}`
 }
 
 export function issueWebUrl(
@@ -93,10 +114,7 @@ export function issueWebUrl(
   provider?: GitProvider
 ): string {
   const base = trimTrailingSlash(repoWebUrl)
-  const path = usesGitlabWebPaths(provider, repoWebUrl)
-    ? `/-/issues/${number}`
-    : `/issues/${number}`
-  return `${base}${path}`
+  return `${base}${webPathsFor(provider, repoWebUrl).issue}${number}`
 }
 
 export function pullRequestWebUrl(
@@ -105,8 +123,5 @@ export function pullRequestWebUrl(
   provider?: GitProvider
 ): string {
   const base = trimTrailingSlash(repoWebUrl)
-  const path = usesGitlabWebPaths(provider, repoWebUrl)
-    ? `/-/merge_requests/${number}`
-    : `/pull/${number}`
-  return `${base}${path}`
+  return `${base}${webPathsFor(provider, repoWebUrl).pullRequest}${number}`
 }

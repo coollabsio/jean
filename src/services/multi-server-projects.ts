@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useRemoteConnections } from '@/lib/remote-connections'
 import {
   invokeOnServer,
+  showsServerData,
   useServerConnectionSnapshots,
 } from '@/lib/server-connections'
 import { registerServerResourcePath } from '@/lib/server-command-routing'
@@ -148,7 +149,7 @@ export function useMultiServerProjects(enabled = true) {
     .map(connection => ({
       serverId: connection.id,
       name: connection.name,
-      online: snapshots.get(connection.id)?.status === 'online',
+      online: showsServerData(snapshots.get(connection.id)),
     }))
   const sourceKey = sources
     .map(source => `${source.serverId}:${source.online}:${source.name}`)

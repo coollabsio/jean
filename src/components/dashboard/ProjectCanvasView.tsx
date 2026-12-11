@@ -1,4 +1,5 @@
 import { Kbd } from '@/components/ui/kbd'
+import { useNewWorktreeFromBranch } from '@/components/projects/useNewWorktreeFromBranch'
 import { createPortal } from 'react-dom'
 import {
   TITLEBAR_ACTIONS_SLOT_ID,
@@ -44,6 +45,7 @@ import {
   Search,
   X,
   ArrowUpDown,
+  Layers,
   Settings,
   Download,
   Plus,
@@ -60,7 +62,6 @@ import {
   Folder,
   MoreHorizontal,
   FolderOpen,
-  Home,
   Terminal,
   Trash2,
   GripVertical,
@@ -114,6 +115,7 @@ import {
 } from '@/services/projects'
 import { chatQueryKeys, cancelChatMessage, useSession } from '@/services/chat'
 import { JeanLoadingScreen } from '@/components/shared/JeanLoadingScreen'
+import { isAppStarting } from '@/lib/app-loader'
 import { CanvasLoadingView } from './CanvasLoadingView'
 import {
   useDependabotAlerts,
@@ -129,7 +131,12 @@ import { useChatStore } from '@/store/chat-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useUIStore } from '@/store/ui-store'
 import { useTerminalStore } from '@/store/terminal-store'
-import { isBaseSession, type Project, type Worktree } from '@/types/projects'
+import {
+  isBaseSession,
+  type Project,
+  type Worktree,
+  type WorktreeGroupMode,
+} from '@/types/projects'
 import { getEditorLabel, getTerminalLabel } from '@/types/preferences'
 import type { LabelData, Session, WorktreeSessions } from '@/types/chat'
 import { countUnreadFailedWorkflowRuns } from '@/components/shared/workflow-run-utils'
@@ -200,6 +207,14 @@ import {
 import { MrRobotPanel, MrRobotProgress } from './MrRobotPanel'
 import { CanvasWorktreeRow, getSessionMetrics } from './CanvasWorktreeRow'
 import { ListGroupHeader } from '@/components/worktree/compact-list'
+import { CanvasServerGroupHeader } from './CanvasServerGroupHeader'
+import {
+  moveServerGroup,
+  orderServerGroups,
+  sortByServerGroup,
+} from './canvas-server-groups'
+import { serverTagName } from '@/components/projects/ServerTag'
+import { projectServerId } from '@/components/projects/server-filter'
 import {
   CANVAS_ROW_STATE_LABELS,
   getCanvasRowState,
@@ -256,6 +271,13 @@ interface ProjectCanvasViewProps {
 const EMPTY_PINNED_LABELS: LabelData[] = []
 const EMPTY_LABELS: LabelData[] = []
 
+const WORKTREE_GROUP_OPTIONS: { value: WorktreeGroupMode; label: string }[] = [
+  { value: 'state', label: 'Status' },
+  { value: 'server', label: 'Jean instance' },
+]
+
+const EMPTY_SERVER_GROUP_ORDER: string[] = []
+
 const WORKTREE_SORT_OPTIONS: { value: WorktreeSortMode; label: string }[] = [
   { value: 'created', label: 'Creation date' },
   { value: 'last_activity', label: 'Last activity' },
@@ -267,6 +289,55 @@ interface WorktreeSection {
   cards: SessionCardData[]
   deletedSessionActivityAt?: number
   isPending?: boolean
+}
+
+function CanvasOptionSheet<T extends string>({
+  open,
+  onOpenChange,
+  title,
+  description,
+  options,
+  value,
+  onSelect,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  description: string
+  options: { value: T; label: string }[]
+  value: T
+  onSelect: (value: T) => void
+}) {
+  return (
+    <BottomSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={description}
+    >
+      {options.map(option => {
+        const selected = option.value === value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            className={cn(
+              'flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left active:bg-accent',
+              selected && 'bg-accent'
+            )}
+            aria-pressed={selected}
+            onClick={() => {
+              onSelect(option.value)
+              onOpenChange(false)
+            }}
+          >
+            <span className="flex-1 font-medium">{option.label}</span>
+            {selected && <Check className="h-4 w-4 shrink-0" />}
+          </button>
+        )
+      })}
+    </BottomSheet>
+  )
 }
 
 function canManuallyReorderWorktree(worktree: Worktree): boolean {
@@ -469,6 +540,15 @@ export function ProjectCanvasView({
     state =>
       state.projectCanvasSettings[projectId]?.worktreeSortMode ?? 'created'
   )
+  const worktreeGroupMode = useProjectsStore(
+    state =>
+      state.projectCanvasSettings[projectId]?.worktreeGroupMode ?? 'state'
+  )
+  const savedServerGroupOrder = useProjectsStore(
+    state =>
+      state.projectCanvasSettings[projectId]?.serverGroupOrder ??
+      EMPTY_SERVER_GROUP_ORDER
+  )
   const projectPinnedLabels = useProjectsStore(
     state =>
       state.projectCanvasSettings[projectId]?.pinnedLabels ??
@@ -498,10 +578,12 @@ export function ProjectCanvasView({
   const canOpenTerminal = canOpenInTerminal()
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false)
   const [isSortSheetOpen, setIsSortSheetOpen] = useState(false)
+  const [isGroupSheetOpen, setIsGroupSheetOpen] = useState(false)
   const showWorktreeLabelContextMenu = shouldShowWorktreeLabelContextMenu({
     isMobile,
     isNative: isTauri(),
   })
+  const newWorktreeFromBranch = useNewWorktreeFromBranch()
   const disableWorktreeTextSelection = shouldDisableWorktreeTextSelection({
     isMobile,
   })
@@ -511,7 +593,7 @@ export function ProjectCanvasView({
     projectId: project?.id,
   })
   const gitProvider = gitProviderInfo?.provider ?? 'github'
-  const isGitlab = gitProvider === 'gitlab'
+  const isGithub = gitProvider === 'github'
   const forgeLabels = providerLabels(gitProvider)
   const { data: openPRs } = useGitHubPRs(project?.path ?? null, 'open', {
     ownerId: projectId ?? undefined,
@@ -519,11 +601,11 @@ export function ProjectCanvasView({
 
   // Forge counts for the project actions menu. Trigger the gh auth query
   // directly so it works on web access (App.tsx only runs it in native mode).
-  const { data: ghAuth } = useGhCliAuth({ enabled: !isGitlab })
-  const githubCountsEnabled = !isGitlab && !!ghAuth?.authenticated
+  const { data: ghAuth } = useGhCliAuth({ enabled: isGithub })
+  const githubCountsEnabled = isGithub && !!ghAuth?.authenticated
   const FORGE_COUNT_STALE_TIME = 5 * 60 * 1000
   const { data: issueResult } = useGitHubIssues(project?.path ?? null, 'open', {
-    enabled: isGitlab || githubCountsEnabled,
+    enabled: !isGithub || githubCountsEnabled,
     staleTime: FORGE_COUNT_STALE_TIME,
     ownerId: projectId ?? undefined,
   })
@@ -1001,11 +1083,60 @@ export function ProjectCanvasView({
     projectRank,
   ])
 
-  // Rows are grouped by state (Needs input, Running, Idle) like a mail inbox.
-  // The sort mode still decides the order inside each group.
+  // Rows are grouped by state (Needs input, Running, Idle) like a mail inbox,
+  // or by Jean server when the canvas lists several servers and the user
+  // chose that. The sort mode still decides the order inside each group.
+  const groupByServer = showServerBadges && worktreeGroupMode === 'server'
+  const sectionServerId = useCallback(
+    (section: WorktreeSection) =>
+      projectServerId(projectsById.get(section.worktree.project_id) ?? project),
+    [projectsById, project]
+  )
+  const serverGroupIds = useMemo(
+    () =>
+      groupByServer
+        ? orderServerGroups(
+            orderedWorktreeSections.map(sectionServerId),
+            savedServerGroupOrder
+          )
+        : EMPTY_SERVER_GROUP_ORDER,
+    [
+      groupByServer,
+      orderedWorktreeSections,
+      sectionServerId,
+      savedServerGroupOrder,
+    ]
+  )
   const worktreeSections = useMemo(
-    () => sortByCanvasRowState(orderedWorktreeSections, getSectionRowState),
-    [orderedWorktreeSections]
+    () =>
+      groupByServer
+        ? sortByServerGroup(
+            orderedWorktreeSections,
+            sectionServerId,
+            serverGroupIds
+          )
+        : sortByCanvasRowState(orderedWorktreeSections, getSectionRowState),
+    [groupByServer, orderedWorktreeSections, sectionServerId, serverGroupIds]
+  )
+  const serverGroupCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    if (!groupByServer) return counts
+    for (const section of worktreeSections) {
+      const serverId = sectionServerId(section)
+      counts.set(serverId, (counts.get(serverId) ?? 0) + 1)
+    }
+    return counts
+  }, [groupByServer, worktreeSections, sectionServerId])
+  const moveCanvasServerGroup = useCallback(
+    (activeId: string, targetId: string, edge: Edge | null) => {
+      useProjectsStore
+        .getState()
+        .setProjectCanvasServerGroupOrder(
+          projectId,
+          moveServerGroup(serverGroupIds, activeId, targetId, edge)
+        )
+    },
+    [projectId, serverGroupIds]
   )
 
   // Summary counts are independent of canvas search and the selected tab.
@@ -1398,6 +1529,11 @@ export function ProjectCanvasView({
     () => !!useChatStore.getState().lastOpenedPerProject[projectId]
   )
   const [sessionRestoreSettled, setSessionRestoreSettled] = useState(false)
+  // At startup the logo screen stays until the reopened session is ready. On
+  // a project switch the session view opens at once and fills in.
+  const [startupRestore] = useState(
+    () => awaitingSessionRestore && isAppStarting()
+  )
   const restoredSessionId = useChatStore(state =>
     selectedWorktreeModal
       ? (state.activeSessionIds[selectedWorktreeModal.worktreeId] ?? null)
@@ -2720,7 +2856,7 @@ export function ProjectCanvasView({
   // Keep the startup loading screen over the reopened session until its
   // messages load, so the app shows one loader instead of three in a row.
   const restoredSessionTarget =
-    awaitingSessionRestore && !sessionRestoreSettled && selectedWorktreeModal
+    startupRestore && !sessionRestoreSettled && selectedWorktreeModal
       ? selectedWorktreeModal
       : null
   const { isLoading: restoredSessionLoading } = useSession(
@@ -2735,7 +2871,16 @@ export function ProjectCanvasView({
   }
 
   if (restoringSession) {
-    return <JeanLoadingScreen />
+    if (startupRestore) return <JeanLoadingScreen />
+    // Keep the canvas empty until the session opens, so the worktree list
+    // does not flash first.
+    return (
+      <CanvasLoadingView
+        projectName={project?.name ?? ''}
+        titleBarNameSlot={titleBarNameSlot}
+        skeleton={false}
+      />
+    )
   }
   if (isLoading && worktreeSections.length === 0) {
     return (
@@ -2806,11 +2951,6 @@ export function ProjectCanvasView({
           Import Existing Worktree
         </DropdownMenuItem>
 
-        <DropdownMenuItem onSelect={() => createBaseSession.mutate(projectId)}>
-          <Home className="h-4 w-4" />
-          Open Base Session
-        </DropdownMenuItem>
-
         <DropdownMenuItem
           onSelect={() =>
             useProjectsStore.getState().openProjectSettings(projectId)
@@ -2847,7 +2987,7 @@ export function ProjectCanvasView({
             ? `${openPRCount} ${forgeLabels.pullRequestsShort}`
             : forgeLabels.pullRequestsShort}
         </DropdownMenuItem>
-        {!isGitlab && (
+        {isGithub && (
           <DropdownMenuItem
             onSelect={() =>
               useUIStore.getState().setWorkflowRunsModalOpen(true, {
@@ -2868,7 +3008,7 @@ export function ProjectCanvasView({
                 : 'Workflows'}
           </DropdownMenuItem>
         )}
-        {!isGitlab && (
+        {isGithub && (
           <DropdownMenuItem
             onSelect={() => {
               useProjectsStore.getState().selectProject(projectId)
@@ -3002,6 +3142,45 @@ export function ProjectCanvasView({
           </DropdownMenuSub>
         )}
 
+        {/* Server groups exist only when the canvas lists several servers
+            (native app, including the phone app); web access lists one. */}
+        {showServerBadges && isMobile && (
+          <DropdownMenuItem onSelect={() => setIsGroupSheetOpen(true)}>
+            <Layers className="h-4 w-4 text-muted-foreground" />
+            Group worktrees
+          </DropdownMenuItem>
+        )}
+        {showServerBadges && !isMobile && (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger className="gap-2">
+              <Layers className="h-4 w-4 text-muted-foreground" />
+              Group worktrees
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="w-44">
+              <DropdownMenuRadioGroup
+                value={worktreeGroupMode}
+                onValueChange={value =>
+                  useProjectsStore
+                    .getState()
+                    .setProjectCanvasWorktreeGroupMode(
+                      projectId,
+                      value as WorktreeGroupMode
+                    )
+                }
+              >
+                {WORKTREE_GROUP_OPTIONS.map(option => (
+                  <DropdownMenuRadioItem
+                    key={option.value}
+                    value={option.value}
+                  >
+                    {option.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        )}
+
         <DropdownMenuSeparator />
 
         <DropdownMenuItem
@@ -3102,41 +3281,39 @@ export function ProjectCanvasView({
                   </h2>
                   {projectMenu}
                   {isMobile && (
-                    <BottomSheet
-                      open={isSortSheetOpen}
-                      onOpenChange={setIsSortSheetOpen}
-                      title="Sort worktrees"
-                      description="Choose how worktrees are ordered in this project."
-                    >
-                      {WORKTREE_SORT_OPTIONS.map(option => {
-                        const selected = option.value === worktreeSortMode
-                        return (
-                          <button
-                            key={option.value}
-                            type="button"
-                            className={cn(
-                              'flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left active:bg-accent',
-                              selected && 'bg-accent'
-                            )}
-                            aria-pressed={selected}
-                            onClick={() => {
-                              useProjectsStore
-                                .getState()
-                                .setProjectCanvasWorktreeSortMode(
-                                  projectId,
-                                  option.value
-                                )
-                              setIsSortSheetOpen(false)
-                            }}
-                          >
-                            <span className="flex-1 font-medium">
-                              {option.label}
-                            </span>
-                            {selected && <Check className="h-4 w-4 shrink-0" />}
-                          </button>
-                        )
-                      })}
-                    </BottomSheet>
+                    <>
+                      <CanvasOptionSheet
+                        open={isSortSheetOpen}
+                        onOpenChange={setIsSortSheetOpen}
+                        title="Sort worktrees"
+                        description="Choose how worktrees are ordered in this project."
+                        options={WORKTREE_SORT_OPTIONS}
+                        value={worktreeSortMode}
+                        onSelect={value =>
+                          useProjectsStore
+                            .getState()
+                            .setProjectCanvasWorktreeSortMode(projectId, value)
+                        }
+                      />
+                      {showServerBadges && (
+                        <CanvasOptionSheet
+                          open={isGroupSheetOpen}
+                          onOpenChange={setIsGroupSheetOpen}
+                          title="Group worktrees"
+                          description="Choose how worktrees are grouped in this project."
+                          options={WORKTREE_GROUP_OPTIONS}
+                          value={worktreeGroupMode}
+                          onSelect={value =>
+                            useProjectsStore
+                              .getState()
+                              .setProjectCanvasWorktreeGroupMode(
+                                projectId,
+                                value
+                              )
+                          }
+                        />
+                      )}
+                    </>
                   )}
                   {/* Mobile: magnifier icon inline with badges */}
                   {isMobile &&
@@ -3353,20 +3530,41 @@ export function ProjectCanvasView({
               onDragEnd={handleNativeCanvasDragEnd}
             >
               {(() => {
-                let previousRowState: CanvasRowState | null = null
+                let previousGroup: string | null = null
                 return worktreeSections.map(section => {
                   const currentIndex = cardIndex++
                   const rowState =
                     canvasRowStateById.get(section.worktree.id) ?? 'idle'
-                  const groupHeader =
-                    rowState !== previousRowState ? (
+                  const serverId = groupByServer
+                    ? sectionServerId(section)
+                    : null
+                  const group = serverId ?? rowState
+                  let groupHeader: React.ReactNode = null
+                  if (group !== previousGroup) {
+                    groupHeader = serverId ? (
+                      <CanvasServerGroupHeader
+                        key={`server-group-${serverId}`}
+                        projectId={projectId}
+                        serverId={serverId}
+                        label={serverTagName(
+                          projectsById.get(section.worktree.project_id) ??
+                            project
+                        )}
+                        count={serverGroupCounts.get(serverId) ?? 0}
+                        draggableEnabled={
+                          !isMobile && serverGroupIds.length > 1
+                        }
+                        onMove={moveCanvasServerGroup}
+                      />
+                    ) : (
                       <ListGroupHeader
                         key={`group-${rowState}`}
                         label={CANVAS_ROW_STATE_LABELS[rowState]}
                         count={canvasRowStateCounts[rowState]}
                       />
-                    ) : null
-                  previousRowState = rowState
+                    )
+                  }
+                  previousGroup = group
                   const isReorderDisabled =
                     !canvasReorderEnabled ||
                     reorderWorktrees.isPending ||
@@ -3437,7 +3635,7 @@ export function ProjectCanvasView({
                               ).default_branch
                             }
                             serverProject={
-                              showServerBadges
+                              showServerBadges && !groupByServer
                                 ? projectsById.get(section.worktree.project_id)
                                 : undefined
                             }
@@ -3455,6 +3653,11 @@ export function ProjectCanvasView({
                             onSetLabels={
                               showWorktreeLabelContextMenu
                                 ? openWorktreeLabelModal
+                                : undefined
+                            }
+                            onNewWorktreeFromBranch={
+                              showWorktreeLabelContextMenu
+                                ? newWorktreeFromBranch
                                 : undefined
                             }
                             onResolveConflicts={handleCanvasResolveConflicts}
@@ -3545,9 +3748,7 @@ export function ProjectCanvasView({
 
       {/* Session Chat Modal */}
       {sessionModalMounted && (
-        <Suspense
-          fallback={awaitingSessionRestore ? <JeanLoadingScreen /> : null}
-        >
+        <Suspense fallback={startupRestore ? <JeanLoadingScreen /> : null}>
           <SessionChatModal
             worktreeId={selectedWorktreeModal?.worktreeId ?? ''}
             worktreePath={selectedWorktreeModal?.worktreePath ?? ''}

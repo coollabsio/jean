@@ -13,7 +13,7 @@ import (
 )
 
 // Dependabot alerts and repository security advisories, both read through
-// `gh api` (REST). GitLab has neither: lists are empty, single reads fail.
+// `gh api` (REST). Other forges have neither: lists are empty, single reads fail.
 
 type dependabotAlertRaw struct {
 	Number     uint32 `json:"number"`
@@ -185,7 +185,7 @@ func FormatAdvisoryContextMarkdown(ctx AdvisoryContext) string {
 // (default), "dismissed", "fixed", or "auto_dismissed". A repository without
 // Dependabot returns an empty list.
 func ListDependabotAlerts(rt *core.Runtime, projectPath string, state *string) ([]DependabotAlert, error) {
-	if gitlabFor(projectPath) != nil {
+	if ForgeFor(projectPath) != nil {
 		return []DependabotAlert{}, nil
 	}
 	id, err := RepoIdentifierFor(projectPath)
@@ -226,8 +226,8 @@ func ListDependabotAlerts(rt *core.Runtime, projectPath string, state *string) (
 
 // GetDependabotAlert returns one Dependabot alert.
 func GetDependabotAlert(rt *core.Runtime, projectPath string, number uint32) (DependabotAlert, error) {
-	if gitlabFor(projectPath) != nil {
-		return DependabotAlert{}, errors.New("Security alerts are not available for GitLab projects.")
+	if f := ForgeFor(projectPath); f != nil {
+		return DependabotAlert{}, errors.New(unavailableOn(f, "Security alerts"))
 	}
 	id, err := RepoIdentifierFor(projectPath)
 	if err != nil {
@@ -256,8 +256,8 @@ func GetDependabotAlert(rt *core.Runtime, projectPath string, number uint32) (De
 // LoadSecurityAlertContext fetches a Dependabot alert and saves it as a
 // context of sessionID.
 func LoadSecurityAlertContext(rt *core.Runtime, sessionID string, number uint32, projectPath string) (LoadedSecurityAlertContext, error) {
-	if gitlabFor(projectPath) != nil {
-		return LoadedSecurityAlertContext{}, errors.New("Security alerts are not available for GitLab projects.")
+	if f := ForgeFor(projectPath); f != nil {
+		return LoadedSecurityAlertContext{}, errors.New(unavailableOn(f, "Security alerts"))
 	}
 	id, err := RepoIdentifierFor(projectPath)
 	if err != nil {
@@ -403,7 +403,7 @@ func SecurityContextContent(rt *core.Runtime, sessionID string, number uint32, p
 // ListRepositoryAdvisories lists repository security advisories. state is
 // "draft", "published", "triage", "closed", or nil for all.
 func ListRepositoryAdvisories(rt *core.Runtime, projectPath string, state *string) ([]RepositoryAdvisory, error) {
-	if gitlabFor(projectPath) != nil {
+	if ForgeFor(projectPath) != nil {
 		return []RepositoryAdvisory{}, nil
 	}
 	id, err := RepoIdentifierFor(projectPath)
@@ -444,8 +444,8 @@ func ListRepositoryAdvisories(rt *core.Runtime, projectPath string, state *strin
 
 // GetRepositoryAdvisory returns one repository security advisory.
 func GetRepositoryAdvisory(rt *core.Runtime, projectPath, ghsaID string) (RepositoryAdvisory, error) {
-	if gitlabFor(projectPath) != nil {
-		return RepositoryAdvisory{}, errors.New("Security advisories are not available for GitLab projects.")
+	if f := ForgeFor(projectPath); f != nil {
+		return RepositoryAdvisory{}, errors.New(unavailableOn(f, "Security advisories"))
 	}
 	id, err := RepoIdentifierFor(projectPath)
 	if err != nil {
@@ -473,8 +473,8 @@ func GetRepositoryAdvisory(rt *core.Runtime, projectPath, ghsaID string) (Reposi
 
 // LoadAdvisoryContext fetches an advisory and saves it as a context of sessionID.
 func LoadAdvisoryContext(rt *core.Runtime, sessionID, ghsaID, projectPath string) (LoadedAdvisoryContext, error) {
-	if gitlabFor(projectPath) != nil {
-		return LoadedAdvisoryContext{}, errors.New("Security advisories are not available for GitLab projects.")
+	if f := ForgeFor(projectPath); f != nil {
+		return LoadedAdvisoryContext{}, errors.New(unavailableOn(f, "Security advisories"))
 	}
 	id, err := RepoIdentifierFor(projectPath)
 	if err != nil {

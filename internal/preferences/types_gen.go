@@ -14,6 +14,8 @@ type AppPreferences struct {
 	TerminalFont                    string                      `json:"terminal_font"`
 	TerminalFontSize                uint32                      `json:"terminal_font_size"`
 	TerminalFontCustom              *string                     `json:"terminal_font_custom"`
+	TerminalShell                   *string                     `json:"terminal_shell"`
+	TerminalShellArgs               *string                     `json:"terminal_shell_args"`
 	Editor                          string                      `json:"editor"`
 	OpenIn                          string                      `json:"open_in"`
 	AutoBranchNaming                bool                        `json:"auto_branch_naming"`
@@ -137,6 +139,7 @@ type AppPreferences struct {
 	KiroCLISource                   string                      `json:"kiro_cli_source"`
 	GHCLISource                     string                      `json:"gh_cli_source"`
 	GlabCLISource                   string                      `json:"glab_cli_source"`
+	TeaCLISource                    string                      `json:"tea_cli_source"`
 	WSLModeChosen                   bool                        `json:"wsl_mode_chosen"`
 	WSLEnabled                      bool                        `json:"wsl_enabled"`
 	WSLDistro                       string                      `json:"wsl_distro"`
@@ -168,6 +171,8 @@ func defaultAppPreferences() AppPreferences {
 		TerminalFont:                    "jetbrains-mono",
 		TerminalFontSize:                13,
 		TerminalFontCustom:              nil,
+		TerminalShell:                   nil,
+		TerminalShellArgs:               nil,
 		Editor:                          "zed",
 		OpenIn:                          "editor",
 		AutoBranchNaming:                true,
@@ -290,6 +295,7 @@ func defaultAppPreferences() AppPreferences {
 		KiroCLISource:                   "jean",
 		GHCLISource:                     "jean",
 		GlabCLISource:                   "jean",
+		TeaCLISource:                    "jean",
 		WSLModeChosen:                   false,
 		WSLEnabled:                      false,
 		WSLDistro:                       "",
@@ -328,6 +334,8 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		TerminalFont:                    "jetbrains-mono",
 		TerminalFontSize:                13,
 		TerminalFontCustom:              nil,
+		TerminalShell:                   nil,
+		TerminalShellArgs:               nil,
 		Editor:                          "zed",
 		OpenIn:                          "editor",
 		AutoBranchNaming:                true,
@@ -450,6 +458,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		KiroCLISource:                   "jean",
 		GHCLISource:                     "jean",
 		GlabCLISource:                   "jean",
+		TeaCLISource:                    "jean",
 		WSLModeChosen:                   false,
 		WSLEnabled:                      false,
 		WSLDistro:                       "",
@@ -478,6 +487,8 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "terminal_font", alias: "", required: false, nullable: false}, &x.TerminalFont),
 		decodeField(obj, fieldSpec{key: "terminal_font_size", alias: "", required: false, nullable: false}, &x.TerminalFontSize),
 		decodeField(obj, fieldSpec{key: "terminal_font_custom", alias: "", required: false, nullable: true}, &x.TerminalFontCustom),
+		decodeField(obj, fieldSpec{key: "terminal_shell", alias: "", required: false, nullable: true}, &x.TerminalShell),
+		decodeField(obj, fieldSpec{key: "terminal_shell_args", alias: "", required: false, nullable: true}, &x.TerminalShellArgs),
 		decodeField(obj, fieldSpec{key: "editor", alias: "", required: false, nullable: false}, &x.Editor),
 		decodeField(obj, fieldSpec{key: "open_in", alias: "", required: false, nullable: false}, &x.OpenIn),
 		decodeField(obj, fieldSpec{key: "auto_branch_naming", alias: "", required: false, nullable: false}, &x.AutoBranchNaming),
@@ -601,6 +612,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "kiro_cli_source", alias: "", required: false, nullable: false}, &x.KiroCLISource),
 		decodeField(obj, fieldSpec{key: "gh_cli_source", alias: "", required: false, nullable: false}, &x.GHCLISource),
 		decodeField(obj, fieldSpec{key: "glab_cli_source", alias: "", required: false, nullable: false}, &x.GlabCLISource),
+		decodeField(obj, fieldSpec{key: "tea_cli_source", alias: "", required: false, nullable: false}, &x.TeaCLISource),
 		decodeField(obj, fieldSpec{key: "wsl_mode_chosen", alias: "", required: false, nullable: false}, &x.WSLModeChosen),
 		decodeField(obj, fieldSpec{key: "wsl_enabled", alias: "", required: false, nullable: false}, &x.WSLEnabled),
 		decodeField(obj, fieldSpec{key: "wsl_distro", alias: "", required: false, nullable: false}, &x.WSLDistro),

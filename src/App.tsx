@@ -124,6 +124,7 @@ import { RemoteConnectionRecovery } from './components/remote/RemoteConnectionRe
 import { getStartupOnboardingAction } from './lib/startup-onboarding'
 import { dismissTransientUi } from './lib/dismiss-transient-ui'
 import { JeanLoadingScreen } from './components/shared/JeanLoadingScreen'
+import { useProjectCanvasPreload } from '@/services/project-preload'
 import { ReconnectingPill } from './components/layout/ReconnectingPill'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { releaseBootLoader } from './lib/app-loader'
@@ -188,6 +189,7 @@ function App() {
   const [platformVersion, setPlatformVersion] = useState(0)
   const [webReconnecting, setWebReconnecting] = useState(false)
   const queryClient = useQueryClient()
+  useProjectCanvasPreload()
   const hasStartedTransportRef = useRef(false)
 
   // Loading screens of the first render hold the loader by now.

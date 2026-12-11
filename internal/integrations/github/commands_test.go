@@ -15,6 +15,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/cli/gh"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/projects"
 )
 
 // End-to-end tests through core.Dispatch: a real local git repository for
@@ -479,32 +480,35 @@ func TestWorkflowRunsCommand(t *testing.T) {
 	}
 }
 
-// fakeGitLab routes every project to GitLab and records what was delegated.
-type fakeGitLab struct {
-	GitLab
+// fakeForge serves GitLab projects and records what was delegated.
+type fakeForge struct {
+	Forge
 	calls []string
 }
 
-func (f *fakeGitLab) IsGitLabProject(string) bool { return true }
-func (f *fakeGitLab) ListIssues(_ *core.Runtime, _ string, state *string) (IssueListResult, error) {
+func (f *fakeForge) Provider() projects.GitProvider { return projects.ProviderGitLab }
+func (f *fakeForge) ListIssues(_ context.Context, _ *core.Runtime, _ string, state *string) (IssueListResult, error) {
 	f.calls = append(f.calls, "ListIssues "+deref(state))
 	return IssueListResult{Issues: []Issue{}}, nil
 }
-func (f *fakeGitLab) FetchMRStatus(*core.Runtime, string, uint32) (MRStatus, error) {
-	return MRStatus{State: "opened", PipelineStatus: ptr("running"), MergeStatus: ptr("can_be_merged"), TargetBranch: "develop"}, nil
+func (f *fakeForge) GetPRStatus(context.Context, *core.Runtime, string, uint32) (ForgePRStatus, error) {
+	return ForgePRStatus{State: PRStateOpen, CheckStatus: ptr(CheckPending), Mergeable: ptr(Mergeable), BaseBranch: "develop"}, nil
 }
 
-func TestGitLabProjectsDelegate(t *testing.T) {
+func TestForgeProjectsDelegate(t *testing.T) {
 	h := newHarness(t)
-	gl := &fakeGitLab{}
-	SetGitLab(gl)
-	t.Cleanup(func() { SetGitLab(nil) })
+	fake := &fakeForge{}
+	SetForge(projects.ProviderGitLab, fake)
+	t.Cleanup(func() { SetForge(projects.ProviderGitLab, nil) })
 	repo := gitRepo(t, [2]string{"origin", "git@git.example.com:team/app.git"})
+	if err := os.WriteFile(filepath.Join(repo, "jean.json"), []byte(`{"provider":{"git":"gitlab"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	calls := fakeGh(t, func(args []string) procOutput { return failed("must not run gh") })
 
 	h.mustCall("list_github_issues", map[string]any{"projectPath": repo, "state": "all"})
-	if !reflect.DeepEqual(gl.calls, []string{"ListIssues all"}) {
-		t.Errorf("delegated %v", gl.calls)
+	if !reflect.DeepEqual(fake.calls, []string{"ListIssues all"}) {
+		t.Errorf("delegated %v", fake.calls)
 	}
 	for name, want := range map[string]string{
 		"list_dependabot_alerts":     `[]`,
@@ -516,13 +520,16 @@ func TestGitLabProjectsDelegate(t *testing.T) {
 			t.Errorf("%s: %s", name, got)
 		}
 	}
-	// Self-hosted GitLab counts as a forge, so the repository key resolves.
+	if _, err := GetDependabotAlert(h.rt, repo, 1); err == nil || err.Error() != "Security alerts are not available for GitLab projects." {
+		t.Errorf("dependabot alert: %v", err)
+	}
+	// A self-hosted forge counts as a forge, so the repository key resolves.
 	if id, err := RepoIdentifierFor(repo); err != nil || id.Key() != "team-app" {
 		t.Errorf("identifier %v %v", id, err)
 	}
 	status, err := GetPRStatus(h.rt, repo, 4, "https://git.example.com/team/app/-/merge_requests/4", "wt")
-	if err != nil || status.BaseBranch != "develop" || *status.CheckStatus != CheckPending || *status.Mergeable != Mergeable || status.ReviewDecision != nil || status.DisplayStatus != DisplayOpen {
-		t.Errorf("mr status %+v %v", status, err)
+	if err != nil || status.BaseBranch != "develop" || *status.CheckStatus != CheckPending || *status.Mergeable != Mergeable || status.ReviewDecision != nil || status.DisplayStatus != DisplayOpen || status.PRNumber != 4 || status.WorktreeID != "wt" {
+		t.Errorf("forge status %+v %v", status, err)
 	}
 	if len(*calls) != 0 {
 		t.Errorf("gh ran for a GitLab project: %v", *calls)

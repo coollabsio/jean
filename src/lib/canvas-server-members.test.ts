@@ -30,6 +30,7 @@ const clone: ProjectServerTarget = {
   serverName: 'C',
   cloneUrl: 'https://example.com/acme/api.git',
   repoName: 'api',
+  envSource: null,
 }
 
 function worktree(id: string, projectId: string): Worktree {

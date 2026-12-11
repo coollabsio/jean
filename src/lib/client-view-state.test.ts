@@ -182,6 +182,12 @@ describe('client view state', () => {
         project_canvas_settings: {
           good: { worktree_sort_mode: 'created' },
           bad: { worktree_sort_mode: 'newest' },
+          grouped: {
+            worktree_group_mode: 'server',
+            server_group_order: ['remote-1', 'local'],
+          },
+          badGroup: { worktree_group_mode: 'label' },
+          badOrder: { server_group_order: [1] },
         },
         project_canvas_active_filters: {
           good: 'all',
@@ -199,6 +205,10 @@ describe('client view state', () => {
       terminal_visible_by_worktree: { good: false },
       project_canvas_settings: {
         good: { worktree_sort_mode: 'created' },
+        grouped: {
+          worktree_group_mode: 'server',
+          server_group_order: ['remote-1', 'local'],
+        },
       },
       project_canvas_active_filters: {
         good: 'all',

@@ -223,8 +223,8 @@ func tryRemoveEphemeralRemote(repoPath, remote string) {
 // Forge remotes
 // =============================================================================
 
-// getGitHubRemotes lists remotes whose URL is a GitHub or GitLab repository,
-// as web URLs, origin first.
+// getGitHubRemotes lists remotes whose URL is a forge repository, as web
+// URLs, origin first.
 func getGitHubRemotes(repoPath string) ([]projects.GitHubRemote, error) {
 	r, err := runGit(repoPath, "remote")
 	if err != nil {
@@ -233,15 +233,14 @@ func getGitHubRemotes(repoPath string) ([]projects.GitHubRemote, error) {
 	if !r.ok {
 		return nil, fmt.Errorf("Failed to list remotes: %s", r.stderr)
 	}
-	provider, _ := projects.ResolveGitProvider(repoPath)
-	treatAsGitLab := provider == projects.ProviderGitLab
+	provider := gitProvider(repoPath)
 	remotes := []projects.GitHubRemote{}
 	for _, name := range nonEmptyTrimmedLines(r.stdout) {
 		u, err := runGit(repoPath, "remote", "get-url", name)
 		if err != nil || !u.ok {
 			continue
 		}
-		if url, ok := forgeWebBaseURL(strings.TrimSpace(u.stdout), treatAsGitLab); ok {
+		if url, ok := projects.ForgeWebBaseURL(strings.TrimSpace(u.stdout), provider); ok {
 			remotes = append(remotes, projects.GitHubRemote{Name: name, URL: url})
 		}
 	}
@@ -249,42 +248,10 @@ func getGitHubRemotes(repoPath string) ([]projects.GitHubRemote, error) {
 	return remotes, nil
 }
 
-// forgeWebBaseURL turns a git remote into a web base URL for github.com and
-// GitLab hosts; other forges are rejected.
-func forgeWebBaseURL(remoteURL string, treatAsGitLab bool) (string, bool) {
-	host, ok := projects.ExtractHost(remoteURL)
-	if !ok {
-		return "", false
-	}
-	path, ok := projects.ExtractRepoPath(remoteURL)
-	if !ok {
-		return "", false
-	}
-	lower := asciiLower(host)
-	isGitLab := strings.Contains(lower, "gitlab") || (treatAsGitLab && !strings.Contains(lower, "github"))
-	if lower != "github.com" && !isGitLab {
-		return "", false
-	}
-	for _, scheme := range []string{"https", "http"} {
-		rest, found := strings.CutPrefix(remoteURL, scheme+"://")
-		if !found {
-			continue
-		}
-		authority, _, _ := strings.Cut(rest, "/")
-		if i := strings.LastIndex(authority, "@"); i >= 0 {
-			authority = authority[i+1:]
-		}
-		if authority == "" {
-			return "", false
-		}
-		return scheme + "://" + authority + "/" + path, true
-	}
-	return "https://" + lower + "/" + path, true
-}
-
-func isGitLabRepo(repoPath string) bool {
+// gitProvider is the project's resolved git provider.
+func gitProvider(repoPath string) projects.GitProvider {
 	provider, _ := projects.ResolveGitProvider(repoPath)
-	return provider == projects.ProviderGitLab
+	return provider
 }
 
 // =============================================================================
@@ -388,10 +355,7 @@ func fetchPRToBranch(repoPath string, prNumber uint32, localBranch, remote strin
 	if remote == "" {
 		remote = "origin"
 	}
-	refspec := fmt.Sprintf("pull/%d/head:%s", prNumber, localBranch)
-	if isGitLabRepo(repoPath) {
-		refspec = fmt.Sprintf("merge-requests/%d/head:%s", prNumber, localBranch)
-	}
+	refspec := gitProvider(repoPath).PRHeadRef(prNumber) + ":" + localBranch
 	r, err := runGit(repoPath, "fetch", remote, refspec)
 	if err != nil {
 		return fmt.Errorf("Failed to fetch PR #%d: %v", prNumber, err)
@@ -403,13 +367,16 @@ func fetchPRToBranch(repoPath string, prNumber uint32, localBranch, remote strin
 }
 
 // ghPRCheckout runs `gh pr checkout` in worktreePath and returns the branch
-// checked out. branchName and repo are optional (""). GitLab fetches the MR
-// head with plain git instead.
+// checked out. branchName and repo are optional (""). Other forges fetch the
+// PR head with plain git instead.
 func ghPRCheckout(worktreePath string, prNumber uint32, branchName, gh, repo string) (string, error) {
-	if isGitLabRepo(worktreePath) {
+	if provider := gitProvider(worktreePath); provider != projects.ProviderGitHub {
 		branch := branchName
 		if branch == "" {
-			branch = fmt.Sprintf("mr-%d", prNumber)
+			branch = fmt.Sprintf("pr-%d", prNumber)
+			if provider == projects.ProviderGitLab {
+				branch = fmt.Sprintf("mr-%d", prNumber)
+			}
 		}
 		if err := fetchPRToBranch(worktreePath, prNumber, branch, ""); err != nil {
 			return "", err

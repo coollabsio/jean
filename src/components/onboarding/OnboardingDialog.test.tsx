@@ -25,6 +25,7 @@ type CliKey =
   | 'kiro'
   | 'gh'
   | 'glab'
+  | 'tea'
 
 interface CliMock {
   installed: boolean
@@ -49,6 +50,7 @@ const mocks = vi.hoisted(() => {
     'kiro',
     'gh',
     'glab',
+    'tea',
   ] as const
   const cli = Object.fromEntries(
     keys.map(key => [
@@ -229,6 +231,11 @@ vi.mock('@/services/glab-cli', () => ({
   useGlabCliAuth: () => authResult('glab'),
   useGlabPathDetection: () => pathResult('glab'),
 }))
+vi.mock('@/services/tea-cli', () => ({
+  useTeaCliSetup: () => useSetupResult('tea'),
+  useTeaCliAuth: () => authResult('tea'),
+  useTeaPathDetection: () => pathResult('tea'),
+}))
 
 vi.mock('@/services/prerequisites', () => ({
   checkSystemPrerequisites: mocks.checkSystemPrerequisites,
@@ -251,6 +258,7 @@ vi.mock('@/services/preferences', () => ({
       kiro_cli_source: 'jean',
       gh_cli_source: 'jean',
       glab_cli_source: 'jean',
+      tea_cli_source: 'jean',
     },
   }),
   usePatchPreferences: () => ({
@@ -524,7 +532,7 @@ describe('OnboardingDialog', () => {
       await goToSetup(user)
 
       expect(
-        await screen.findByText(/GitHub CLI is optional/)
+        await screen.findByText(/GitHub, GitLab, and Gitea CLIs are optional/)
       ).toBeInTheDocument()
       const finish = await screen.findByRole('button', { name: 'Finish' })
       expect(finish).toBeEnabled()
@@ -544,7 +552,7 @@ describe('OnboardingDialog', () => {
       await goToSetup(user)
 
       expect(
-        await screen.findByText(/GitLab CLI is optional/)
+        await screen.findByText(/GitHub, GitLab, and Gitea CLIs are optional/)
       ).toBeInTheDocument()
       const finish = await screen.findByRole('button', { name: 'Finish' })
       expect(finish).toBeEnabled()
@@ -560,6 +568,39 @@ describe('OnboardingDialog', () => {
 
       await user.click(finish)
       expect(await screen.findByText("You're ready")).toBeInTheDocument()
+    })
+
+    it('shows optional Gitea CLI and still finishes with only an AI backend', async () => {
+      setCli('claude', { installed: true, authenticated: true })
+      const user = userEvent.setup()
+      render(<OnboardingDialog />)
+      await goToSetup(user)
+
+      const finish = await screen.findByRole('button', { name: 'Finish' })
+      expect(finish).toBeEnabled()
+
+      const teaRow = screen.getByTestId('setup-row-tea')
+      expect(within(teaRow).getByText('Gitea CLI')).toBeInTheDocument()
+      expect(within(teaRow).getByText('optional')).toBeInTheDocument()
+      expect(within(teaRow).getByText('Beta')).toHaveClass('bg-warning/10')
+      await user.click(within(teaRow).getByRole('button', { name: 'Skip' }))
+      expect(screen.queryByTestId('setup-row-tea')).not.toBeInTheDocument()
+      expect(screen.getByTestId('setup-row-glab')).toBeInTheDocument()
+
+      await user.click(finish)
+      expect(await screen.findByText("You're ready")).toBeInTheDocument()
+    })
+
+    it('lists a signed-in Gitea CLI as ready', async () => {
+      setCli('claude', { installed: true, authenticated: true })
+      setCli('tea', { installed: true, authenticated: true })
+      const user = userEvent.setup()
+      render(<OnboardingDialog />)
+      await goToSetup(user)
+
+      await user.click(await screen.findByRole('button', { name: 'Finish' }))
+      expect(await screen.findByText(/Ready: .*Gitea CLI/)).toBeInTheDocument()
+      expect(screen.queryByText(/Ready: .*GitLab CLI/)).toBeNull()
     })
   })
 

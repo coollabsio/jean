@@ -9,7 +9,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/cli/gh"
 	"github.com/coollabsio/jean/internal/core"
-	"github.com/coollabsio/jean/internal/integrations/gitlab"
+	"github.com/coollabsio/jean/internal/integrations/github"
 )
 
 // detectPRResponse is the result of PR detection (snake_case JSON).
@@ -80,12 +80,12 @@ func findOpenPRForBranch(ctx context.Context, rt *core.Runtime, worktreePath str
 	if err != nil {
 		return nil, err
 	}
-	if isGitLabRepo(worktreePath) {
-		mr, err := gitlab.ViewOpenMRForBranch(ctx, rt, worktreePath, branch)
-		if err != nil || mr == nil {
+	if forge := github.ForgeFor(worktreePath); forge != nil {
+		pr, err := forge.FindOpenPRForBranch(ctx, rt, worktreePath, branch)
+		if err != nil || pr == nil {
 			return nil, err
 		}
-		return &detectPRResponse{PRNumber: mr.Number, PRURL: mr.URL, Title: mr.Title}, nil
+		return &detectPRResponse{PRNumber: pr.Number, PRURL: pr.URL, Title: pr.Title}, nil
 	}
 	r, err := runCmd(ghCommand(gh.ResolveBinary(rt), worktreePath,
 		"pr", "list", "--state", "open", "--head", branch,

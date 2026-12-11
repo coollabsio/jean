@@ -44,6 +44,10 @@ func TestDetectProviderClassifiesHosts(t *testing.T) {
 		"git@github.com:o/r.git":             {"github", "github.com"},
 		"https://gitlab.com/g/r.git":         {"gitlab", "gitlab.com"},
 		"https://gitlab.example.com/g/r.git": {"gitlab", "gitlab.example.com"},
+		"git@codeberg.org:o/r.git":           {"gitea", "codeberg.org"},
+		"https://gitea.com/o/r.git":          {"gitea", "gitea.com"},
+		"ssh://git@git.gitea.io:2222/o/r":    {"gitea", "git.gitea.io"},
+		"https://forgejo.example.org/o/r":    {"gitea", "forgejo.example.org"},
 	} {
 		p, host, ok := DetectProviderFromURL(in)
 		if !ok || [2]string{string(p), host} != want {
@@ -72,30 +76,116 @@ func gitRepoWithOrigin(t *testing.T, url string) string {
 	return dir
 }
 
+// cliHosts fakes the tea and glab logins.
+func cliHosts(tea, glab []string) []pvHostSource {
+	return []pvHostSource{
+		{ProviderGitea, func() []string { return tea }},
+		{ProviderGitLab, func() []string { return glab }},
+	}
+}
+
 func TestResolveGitProvider(t *testing.T) {
 	dir := gitRepoWithOrigin(t, "git@Git.Company.com:group/sub/repo.git")
-	if p, host := pvResolveGitProvider(dir, func() []string { return []string{"gitlab.com", "git.company.com"} }); p != ProviderGitLab || host != "Git.Company.com" {
+	if p, host := pvResolveGitProvider(dir, cliHosts(nil, []string{"gitlab.com", "git.company.com"})); p != ProviderGitLab || host != "Git.Company.com" {
 		t.Fatalf("glab host: %v %v", p, host)
+	}
+	if p, _ := pvResolveGitProvider(dir, cliHosts([]string{"git.company.com"}, []string{"git.company.com"})); p != ProviderGitea {
+		t.Fatalf("a tea login wins over glab: %v", p)
 	}
 
 	dir = gitRepoWithOrigin(t, "https://git.company.com/group/repo.git")
-	if p, host := pvResolveGitProvider(dir, func() []string { return nil }); p != ProviderGitHub || host != "git.company.com" {
+	if p, host := pvResolveGitProvider(dir, cliHosts(nil, nil)); p != ProviderGitHub || host != "git.company.com" {
 		t.Fatalf("fallthrough: %v %v", p, host)
 	}
 	os.WriteFile(filepath.Join(dir, "jean.json"), []byte(`{"provider":{"git":"github"}}`), 0o644)
-	if p, _ := pvResolveGitProvider(dir, func() []string { return []string{"git.company.com"} }); p != ProviderGitHub {
+	if p, _ := pvResolveGitProvider(dir, cliHosts([]string{"git.company.com"}, []string{"git.company.com"})); p != ProviderGitHub {
 		t.Fatalf("explicit github: %v", p)
 	}
 	os.WriteFile(filepath.Join(dir, "jean.json"), []byte(`{"provider":{"git":"gitlab","host":"https://user@gl.example.com/x/"}}`), 0o644)
-	if p, host := pvResolveGitProvider(dir, func() []string { return nil }); p != ProviderGitLab || host != "gl.example.com" {
+	if p, host := pvResolveGitProvider(dir, cliHosts(nil, nil)); p != ProviderGitLab || host != "gl.example.com" {
 		t.Fatalf("explicit gitlab: %v %v", p, host)
+	}
+	os.WriteFile(filepath.Join(dir, "jean.json"), []byte(`{"provider":{"git":"Gitea"}}`), 0o644)
+	if p, host := pvResolveGitProvider(dir, cliHosts(nil, nil)); p != ProviderGitea || host != "git.company.com" {
+		t.Fatalf("explicit gitea: %v %v", p, host)
 	}
 
 	noRemote := t.TempDir()
 	gitT(t, noRemote, "init")
 	os.WriteFile(filepath.Join(noRemote, "jean.json"), []byte(`{"provider":{"git":"gitlab"}}`), 0o644)
-	if p, host := pvResolveGitProvider(noRemote, func() []string { return nil }); p != ProviderGitLab || host != "gitlab.com" {
+	if p, host := pvResolveGitProvider(noRemote, cliHosts(nil, nil)); p != ProviderGitLab || host != "gitlab.com" {
 		t.Fatalf("default host: %v %v", p, host)
+	}
+	os.WriteFile(filepath.Join(noRemote, "jean.json"), []byte(`{"provider":{"git":"gitea"}}`), 0o644)
+	if p, host := pvResolveGitProvider(noRemote, cliHosts(nil, nil)); p != ProviderGitea || host != "gitea.com" {
+		t.Fatalf("gitea default host: %v %v", p, host)
+	}
+}
+
+func TestTeaLoginsMakeTheirHostsGitea(t *testing.T) {
+	home, configHome := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+	t.Setenv("GITLAB_HOST", "")
+	t.Setenv("GL_HOST", "")
+	t.Setenv("GLAB_CONFIG_DIR", t.TempDir())
+	writeTeaConfig := func(path, content string) {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The shape `tea login add` writes.
+	writeTeaConfig(filepath.Join(configHome, "tea", "config.yml"), `logins:
+    - name: work
+      url: https://code.acme.io
+      token: secret
+      default: false
+      ssh_host: ssh.acme.io:2222
+      user: me
+    - name: local
+      url: http://127.0.0.1:3000/
+      ssh_host: 127.0.0.1
+preferences:
+    editor: false
+`)
+	for origin, want := range map[string]GitProvider{
+		"https://code.acme.io/team/app.git":       ProviderGitea,
+		"ssh://git@ssh.acme.io:2222/team/app.git": ProviderGitea,
+		"http://127.0.0.1:3000/team/app.git":      ProviderGitea,
+		"https://other.example/team/app.git":      ProviderGitHub,
+	} {
+		if got, _ := ResolveGitProvider(gitRepoWithOrigin(t, origin)); got != want {
+			t.Errorf("%s: %s, want %s", origin, got, want)
+		}
+	}
+	if l, ok := TeaLoginForHost("SSH.acme.io"); !ok || l.Name != "work" {
+		t.Errorf("login for ssh host: %+v %v", l, ok)
+	}
+	if _, ok := TeaLoginForHost("other.example"); ok {
+		t.Error("unknown host matched a login")
+	}
+}
+
+func TestTeaConfigPathFallsBackToLegacyFile(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
+	current := filepath.Join(home, "xdg", "tea", "config.yml")
+	if got := pvTeaConfigPath(home); got != current {
+		t.Fatalf("no file: %s", got)
+	}
+	legacy := filepath.Join(home, ".tea", "tea.yml")
+	os.MkdirAll(filepath.Dir(legacy), 0o755)
+	os.WriteFile(legacy, []byte("logins: []\n"), 0o600)
+	if got := pvTeaConfigPath(home); got != legacy {
+		t.Fatalf("legacy only: %s", got)
+	}
+	os.MkdirAll(filepath.Dir(current), 0o755)
+	os.WriteFile(current, []byte("logins: []\n"), 0o600)
+	if got := pvTeaConfigPath(home); got != current {
+		t.Fatalf("both: %s", got)
 	}
 }
 

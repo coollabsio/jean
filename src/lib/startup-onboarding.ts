@@ -69,7 +69,7 @@ export function getStartupOnboardingAction({
   if (aiAuthPending || ghAuthPending) return 'wait'
 
   // Any authenticated AI backend counts (Claude, Codex, Grok, Pi, …).
-  // GitHub CLI is optional (GitLab users should not be blocked).
+  // GitHub CLI is optional (GitLab and Gitea users should not be blocked).
   const hasAiBackendReady = aiStatuses.some((status, index) =>
     isReady(status, aiAuth[index])
   )

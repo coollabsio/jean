@@ -9,6 +9,15 @@ import {
 } from './git-provider'
 
 describe('buildCloneUrl', () => {
+  it('adds the Gitea host to a repository path', () => {
+    expect(buildCloneUrl('gitea', 'https://gitea.com/owner/repo.git')).toBe(
+      'https://gitea.com/owner/repo.git'
+    )
+    expect(buildCloneUrl('gitea', 'owner/repo')).toBe(
+      'https://gitea.com/owner/repo'
+    )
+  })
+
   it('adds the GitHub host to a repository path', () => {
     expect(buildCloneUrl('github', 'coollabsio/coolify')).toBe(
       'https://github.com/coollabsio/coolify'
@@ -85,5 +94,24 @@ describe('forge web urls', () => {
     expect(
       branchWebUrl('https://git.company.com/team/app', 'main', 'gitlab')
     ).toBe('https://git.company.com/team/app/-/tree/main')
+  })
+
+  it('uses Gitea paths for a Codeberg remote without a resolved provider', () => {
+    expect(branchWebUrl('https://codeberg.org/o/r', 'main')).toBe(
+      'https://codeberg.org/o/r/src/branch/main'
+    )
+  })
+
+  it('uses Gitea paths for a self-hosted Gitea or Forgejo project', () => {
+    const repo = hostedRepoWebUrl('codeberg.org', 'owner', 'repo')
+    expect(issueWebUrl(repo, 3, 'gitea')).toBe(
+      'https://codeberg.org/owner/repo/issues/3'
+    )
+    expect(pullRequestWebUrl(repo, 3, 'gitea')).toBe(
+      'https://codeberg.org/owner/repo/pulls/3'
+    )
+    expect(branchWebUrl(repo, 'feature/one', 'gitea')).toBe(
+      'https://codeberg.org/owner/repo/src/branch/feature/one'
+    )
   })
 })

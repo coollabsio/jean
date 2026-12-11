@@ -5,6 +5,7 @@ import {
   CircleDot,
   Code,
   GitBranch,
+  GitBranchPlus,
   GitMerge,
   GitPullRequest,
   GitPullRequestArrow,
@@ -22,6 +23,7 @@ import {
 } from '@/components/ui/context-menu'
 import { compactRowClass, RowAge } from '@/components/worktree/compact-list'
 import { ServerTag } from '@/components/projects/ServerTag'
+import { canCreateWorktreeFromBranch } from '@/components/projects/useNewWorktreeFromBranch'
 import {
   getStackedBaseBranch,
   resolveStackedOnPr,
@@ -172,6 +174,7 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
   onSelect,
   onDiffClick,
   onSetLabels,
+  onNewWorktreeFromBranch,
   onResolveConflicts,
   disableTextSelection = false,
 }: {
@@ -193,6 +196,8 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
   onSelect?: (rowIndex: number) => void
   onDiffClick?: (request: DiffRequest) => void
   onSetLabels?: (worktree: Worktree) => void
+  /** Creates a worktree stacked on this worktree's branch */
+  onNewWorktreeFromBranch?: (worktree: Worktree) => void
   onResolveConflicts?: (worktree: Worktree) => void
   disableTextSelection?: boolean
 }) {
@@ -589,7 +594,11 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
   const showSyncDetails = compact && (behindCount > 0 || unpushedCount > 0)
   const hasCompactDetails = showPrDetails || showDiffDetails || showSyncDetails
 
-  if (!onSetLabels && !hasCompactDetails) return row
+  const showNewWorktreeFromBranch =
+    !!onNewWorktreeFromBranch && canCreateWorktreeFromBranch(worktree)
+
+  if (!onSetLabels && !hasCompactDetails && !showNewWorktreeFromBranch)
+    return row
 
   return (
     <ContextMenu>
@@ -625,7 +634,15 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
             </span>
           </ContextMenuItem>
         )}
-        {onSetLabels && hasCompactDetails && <ContextMenuSeparator />}
+        {(onSetLabels || showNewWorktreeFromBranch) && hasCompactDetails && (
+          <ContextMenuSeparator />
+        )}
+        {showNewWorktreeFromBranch && (
+          <ContextMenuItem onSelect={() => onNewWorktreeFromBranch(worktree)}>
+            <GitBranchPlus className="mr-2 h-4 w-4" />
+            New worktree from branch
+          </ContextMenuItem>
+        )}
         {onSetLabels && (
           <ContextMenuItem onSelect={handleSetLabels}>
             <Tag className="mr-2 h-4 w-4" />

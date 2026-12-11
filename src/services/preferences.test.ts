@@ -498,6 +498,23 @@ describe('preferences service', () => {
       )
     })
 
+    it('defaults the Gitea CLI source to Jean-managed when a server omits it', async () => {
+      const { invokeForServer } = await import('@/lib/transport')
+      vi.mocked(invokeForServer).mockResolvedValueOnce({
+        schemaVersion: 1,
+        revision: 'revision-1',
+        preferences: { glab_cli_source: 'path' },
+      })
+
+      const { result } = renderHook(() => usePreferences(), {
+        wrapper: createServerWrapper(queryClient, 'dev-server'),
+      })
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      expect(result.current.data?.tea_cli_source).toBe('jean')
+      expect(result.current.data?.glab_cli_source).toBe('path')
+    })
+
     it('uses the attached server browser hostname', async () => {
       const { invokeForServer } = await import('@/lib/transport')
       vi.mocked(invokeForServer).mockResolvedValueOnce({
@@ -614,6 +631,7 @@ describe('preferences service', () => {
         grok_cli_source: 'jean',
         gh_cli_source: 'jean',
         glab_cli_source: 'jean',
+        tea_cli_source: 'jean',
         wsl_mode_chosen: false,
         wsl_enabled: false,
         wsl_distro: '',
@@ -777,6 +795,7 @@ describe('preferences service', () => {
         grok_cli_source: 'jean',
         gh_cli_source: 'jean',
         glab_cli_source: 'jean',
+        tea_cli_source: 'jean',
         wsl_mode_chosen: false,
         wsl_enabled: false,
         wsl_distro: '',
@@ -961,6 +980,7 @@ describe('preferences service', () => {
         grok_cli_source: 'jean',
         gh_cli_source: 'jean',
         glab_cli_source: 'jean',
+        tea_cli_source: 'jean',
         wsl_mode_chosen: false,
         wsl_enabled: false,
         wsl_distro: '',
@@ -1092,6 +1112,7 @@ describe('preferences service', () => {
         grok_cli_source: 'jean',
         gh_cli_source: 'jean',
         glab_cli_source: 'jean',
+        tea_cli_source: 'jean',
         wsl_mode_chosen: false,
         wsl_enabled: false,
         wsl_distro: '',
@@ -1225,6 +1246,7 @@ describe('preferences service', () => {
         grok_cli_source: 'jean',
         gh_cli_source: 'jean',
         glab_cli_source: 'jean',
+        tea_cli_source: 'jean',
         wsl_mode_chosen: false,
         wsl_enabled: false,
         wsl_distro: '',
@@ -1400,6 +1422,7 @@ describe('preferences service', () => {
         grok_cli_source: 'jean',
         gh_cli_source: 'jean',
         glab_cli_source: 'jean',
+        tea_cli_source: 'jean',
         wsl_mode_chosen: false,
         wsl_enabled: false,
         wsl_distro: '',
@@ -1531,6 +1554,7 @@ describe('preferences service', () => {
         grok_cli_source: 'jean',
         gh_cli_source: 'jean',
         glab_cli_source: 'jean',
+        tea_cli_source: 'jean',
         wsl_mode_chosen: false,
         wsl_enabled: false,
         wsl_distro: '',

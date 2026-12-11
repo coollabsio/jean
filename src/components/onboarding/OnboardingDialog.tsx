@@ -72,6 +72,7 @@ import {
   type AIBackend,
   type CliType,
 } from './cli-setup-flows'
+import { FORGE_CLI_IDS } from '@/services/forge-cli'
 import { BackendPicker, preselectBackends } from './BackendPicker'
 import { SetupChecklist } from './SetupChecklist'
 import { OnboardingProgress } from './OnboardingProgress'
@@ -272,7 +273,6 @@ function OnboardingDialogContent({
   const allLoading = aiLoading || flows.gh.statusLoading || flows.gh.authLoading
   const readyBackends = AI_BACKENDS.filter(b => flows[b].ready)
   const ghReady = flows.gh.ready
-  const glabReady = flows.glab.ready
 
   const goToBackends = useCallback(
     (opts?: { replace?: boolean }) => {
@@ -559,8 +559,8 @@ function OnboardingDialogContent({
         return {
           title: 'Setting up',
           description: serverName
-            ? `On ${serverName}. GitHub CLI is optional. GitLab CLI is optional.`
-            : 'GitHub CLI is optional. GitLab CLI is optional.',
+            ? `On ${serverName}. GitHub, GitLab, and Gitea CLIs are optional.`
+            : 'GitHub, GitLab, and Gitea CLIs are optional.',
         }
       case 'complete':
         return {
@@ -595,8 +595,7 @@ function OnboardingDialogContent({
   const canGoBack = historyStack.length > 0 && step !== 'complete'
   const readyClis: CliType[] = [
     ...selectedBackends.filter(b => flows[b].ready),
-    ...(ghReady ? (['gh'] as const) : []),
-    ...(glabReady ? (['glab'] as const) : []),
+    ...FORGE_CLI_IDS.filter(cli => flows[cli].ready),
   ]
 
   const renderPrerequisites = () => {

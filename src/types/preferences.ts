@@ -1386,6 +1386,8 @@ export interface AppPreferences {
   terminal_renderer?: TerminalRenderer // Embedded terminal renderer: 'xterm' or 'ghostty-web' (experimental)
   terminal_font?: TerminalFont // Embedded terminal font
   terminal_font_custom?: string | null // Font family used when terminal_font is 'custom'
+  terminal_shell?: string | null // Shell of the integrated terminal; null/empty = platform default
+  terminal_shell_args?: string | null // Arguments for terminal_shell, split on spaces (quotes group)
   terminal_font_size?: number // Embedded terminal font size in pixels
   editor: EditorApp // Editor app: 'zed' | 'vscode' | 'vscodium' | 'cursor' | 'xcode' | 'intellij'
   open_in: OpenInDefault // Default Open In action: 'editor' | 'terminal' | 'finder' | 'github'
@@ -1522,6 +1524,7 @@ export interface AppPreferences {
   kiro_cli_source?: 'jean' | 'path' // Kiro CLI source: 'jean' (managed) or 'path' (system PATH)
   gh_cli_source: 'jean' | 'path' // GitHub CLI source: 'jean' (managed) or 'path' (system PATH)
   glab_cli_source: 'jean' | 'path' // GitLab CLI source: 'jean' (managed) or 'path' (system PATH)
+  tea_cli_source: 'jean' | 'path' // Gitea CLI source: 'jean' (managed) or 'path' (system PATH)
   pi_cli_source: 'jean' | 'path' // PI CLI source: 'jean' (managed) or 'path' (system PATH)
   commandcode_cli_source?: 'jean' | 'path' // Command Code CLI source: 'jean' (managed) or 'path' (system PATH)
   wsl_mode_chosen: boolean // Whether WSL mode selection has been made (prevents re-asking on Windows)
@@ -2877,6 +2880,8 @@ export const defaultPreferences: AppPreferences = {
   terminal_renderer: 'xterm',
   terminal_font: 'jetbrains-mono',
   terminal_font_custom: null,
+  terminal_shell: null,
+  terminal_shell_args: null,
   terminal_font_size: 13,
   editor: 'zed',
   open_in: 'editor',
@@ -2998,6 +3003,7 @@ export const defaultPreferences: AppPreferences = {
   kiro_cli_source: 'jean', // Default: Jean-managed
   gh_cli_source: 'jean', // Default: Jean-managed
   glab_cli_source: 'jean', // Default: Jean-managed
+  tea_cli_source: 'jean', // Default: Jean-managed
   pi_cli_source: 'jean', // Default: Jean-managed
   commandcode_cli_source: 'jean', // Default: Jean-managed
   wsl_mode_chosen: false, // Default: not yet chosen

@@ -49,9 +49,9 @@ func countFailedWorkflows(runs []WorkflowRun) uint32 {
 }
 
 // ListWorkflowRuns returns the 100 latest runs,
-// optionally for one branch. GitLab projects get an empty result.
+// optionally for one branch. Projects on other forges get an empty result.
 func ListWorkflowRuns(rt *core.Runtime, projectPath string, branch *string) (WorkflowRunsResult, error) {
-	if gitlabFor(projectPath) != nil {
+	if ForgeFor(projectPath) != nil {
 		return WorkflowRunsResult{Runs: []WorkflowRun{}}, nil
 	}
 	args := []string{"run", "list", "--json", "databaseId,name,displayTitle,status,conclusion,event,headBranch,createdAt,url,workflowName", "-L", "100"}

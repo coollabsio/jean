@@ -7,38 +7,44 @@ import (
 
 func TestForgeWebBaseURL(t *testing.T) {
 	for _, c := range []struct {
-		remote string
-		gitlab bool
-		want   string
+		remote   string
+		provider GitProvider
+		want     string
 	}{
-		{"https://github.com/owner/repo.git", false, "https://github.com/owner/repo"},
-		{"git@github.com:owner/repo.git", false, "https://github.com/owner/repo"},
-		{"git@gitlab.com:group/sub/repo.git", false, "https://gitlab.com/group/sub/repo"},
-		{"https://gitlab.example.com:8443/group/repo.git", false, "https://gitlab.example.com:8443/group/repo"},
-		{"https://user:tok@github.com/owner/repo", false, "https://github.com/owner/repo"},
-		{"https://git.company.com/team/app.git", false, ""},
-		{"https://git.company.com/team/app.git", true, "https://git.company.com/team/app"},
-		{"https://bitbucket.org/team/app.git", false, ""},
-		{"https://github.acme.com/owner/repo.git", false, ""},
+		{"https://github.com/owner/repo.git", ProviderGitHub, "https://github.com/owner/repo"},
+		{"git@github.com:owner/repo.git", ProviderGitHub, "https://github.com/owner/repo"},
+		{"git@gitlab.com:group/sub/repo.git", ProviderGitHub, "https://gitlab.com/group/sub/repo"},
+		{"https://gitlab.example.com:8443/group/repo.git", ProviderGitHub, "https://gitlab.example.com:8443/group/repo"},
+		{"https://user:tok@github.com/owner/repo", ProviderGitHub, "https://github.com/owner/repo"},
+		{"https://git.company.com/team/app.git", ProviderGitHub, ""},
+		{"https://git.company.com/team/app.git", ProviderGitLab, "https://git.company.com/team/app"},
+		{"https://git.company.com/team/app.git", ProviderGitea, "https://git.company.com/team/app"},
+		{"git@codeberg.org:owner/repo.git", ProviderGitHub, "https://codeberg.org/owner/repo"},
+		{"http://gitea.local:3000/owner/repo.git", ProviderGitHub, "http://gitea.local:3000/owner/repo"},
+		{"https://bitbucket.org/team/app.git", ProviderGitHub, ""},
+		{"https://github.acme.com/owner/repo.git", ProviderGitHub, ""},
+		{"https://github.acme.com/owner/repo.git", ProviderGitea, ""},
 	} {
-		got, ok := pmForgeWebBaseURL(c.remote, c.gitlab)
+		got, ok := ForgeWebBaseURL(c.remote, c.provider)
 		if got != c.want || ok != (c.want != "") {
-			t.Errorf("%s (gitlab=%v) = %q, %v; want %q", c.remote, c.gitlab, got, ok, c.want)
+			t.Errorf("%s (%s) = %q, %v; want %q", c.remote, c.provider, got, ok, c.want)
 		}
 	}
 }
 
-func TestBranchWebURLUsesGitLabTreePath(t *testing.T) {
+func TestBranchWebURLUsesEachProvidersTreePath(t *testing.T) {
 	for _, c := range []struct {
 		base, branch string
-		gitlab       bool
+		provider     GitProvider
 		want         string
 	}{
-		{"https://github.com/owner/repo", "feature/one", false, "https://github.com/owner/repo/tree/feature/one"},
-		{"https://gitlab.com/group/sub/repo", "feature/one", false, "https://gitlab.com/group/sub/repo/-/tree/feature/one"},
-		{"https://git.company.com/team/app", "main", true, "https://git.company.com/team/app/-/tree/main"},
+		{"https://github.com/owner/repo", "feature/one", ProviderGitHub, "https://github.com/owner/repo/tree/feature/one"},
+		{"https://gitlab.com/group/sub/repo", "feature/one", ProviderGitHub, "https://gitlab.com/group/sub/repo/-/tree/feature/one"},
+		{"https://git.company.com/team/app", "main", ProviderGitLab, "https://git.company.com/team/app/-/tree/main"},
+		{"https://codeberg.org/owner/repo", "main", ProviderGitHub, "https://codeberg.org/owner/repo/src/branch/main"},
+		{"https://git.company.com/team/app", "fix/x", ProviderGitea, "https://git.company.com/team/app/src/branch/fix/x"},
 	} {
-		if got := pmBranchWebURL(c.base, c.branch, c.gitlab); got != c.want {
+		if got := BranchWebURL(c.base, c.branch, c.provider); got != c.want {
 			t.Errorf("%s = %q, want %q", c.base, got, c.want)
 		}
 	}
@@ -94,7 +100,7 @@ func TestRemoteCommandsAgainstARepo(t *testing.T) {
 	}
 
 	gitT(t, repo, "remote", "set-url", "origin", "https://git.company.com/team/app.git")
-	if _, err := h.call("get_github_repo_url", args); err == nil || err.Error() != "Remote URL is not a GitHub or GitLab repository: https://git.company.com/team/app.git" {
+	if _, err := h.call("get_github_repo_url", args); err == nil || err.Error() != "Remote URL is not a GitHub, GitLab or Gitea repository: https://git.company.com/team/app.git" {
 		t.Fatalf("unknown forge: %v", err)
 	}
 }

@@ -15,7 +15,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { RevertLastCommitDialog } from '@/components/shared/RevertLastCommitDialog'
-import { CloseAfterMenu } from '@/components/magic/CloseAfterMenu'
+import {
+  MagicOptionMenu,
+  type MagicOptionMenuItem,
+} from '@/components/magic/MagicOptionMenu'
 import {
   BOTTOM_SHEET_ROW_CLASS,
   BottomSheet,
@@ -131,6 +134,7 @@ import {
 import { resolveMcpConfigForSend } from '@/services/mcp'
 import {
   buildMagicColumns,
+  CREATE_MERGE_REMOVE_LABEL,
   customMagicCommandId,
   isCustomMagicOption,
   isMagicOptionUnavailable,
@@ -706,12 +710,46 @@ export function MagicModal() {
       option: MagicOption,
       override?: { backend: CliBackend; model: string },
       reviewSource: 'ai' | 'coderabbit-cli' | 'coderabbit-pr' = 'ai',
-      closeSession = false
+      closeSession = false,
+      mergeAndRemove = false
     ) => {
       if (!selectedWorktreeId || !worktree?.path) return
 
       const { setWorktreeLoading, clearWorktreeLoading } =
         useChatStore.getState()
+
+      // Merge the worktree's open PR, then delete the worktree. Reports in
+      // one toast: the caller's loading toast when given, else a new one.
+      const mergePrAndRemoveWorktree = async (toastId?: string | number) => {
+        const id =
+          toastId ?? toast.loading('Merging PR and deleting worktree...')
+        try {
+          await invoke<MergePrResponse>('merge_github_pr', {
+            worktreeId: worktree.id,
+            worktreePath: worktree.path,
+          })
+        } catch (error) {
+          toast.error(`Failed to merge PR: ${error}`, { id })
+          return
+        }
+
+        try {
+          await invoke('delete_worktree', {
+            worktreeId: selectedWorktreeId,
+          })
+          queryClient.invalidateQueries({
+            queryKey: projectsQueryKeys.worktrees(worktree.project_id),
+          })
+          triggerImmediateGitPoll(selectedWorktreeId)
+          if (worktree.project_id) fetchWorktreesStatus(worktree.project_id)
+          toast.success(`PR merged and "${worktree.name}" deleted`, { id })
+        } catch (cleanupError) {
+          toast.error(
+            `PR merged, but failed to delete worktree: ${cleanupError}`,
+            { id }
+          )
+        }
+      }
 
       const doCommit = async (isPush: boolean, remote?: string) => {
         setWorktreeLoading(selectedWorktreeId, 'commit')
@@ -958,7 +996,11 @@ export function MagicModal() {
           }
           setWorktreeLoading(selectedWorktreeId, 'pr')
           const branch = worktree.branch ?? ''
-          const toastId = toast.loading(`Creating PR for ${branch}...`)
+          const toastId = toast.loading(
+            mergeAndRemove
+              ? `Creating PR for ${branch}, merging it, and deleting worktree...`
+              : `Creating PR for ${branch}...`
+          )
           try {
             const result = await invoke<CreatePrResponse>(
               'create_pr_with_ai_content',
@@ -995,23 +1037,26 @@ export function MagicModal() {
             })
             triggerImmediateGitPoll(worktree.id)
             if (worktree.project_id) fetchWorktreesStatus(worktree.project_id)
-            toast.success(
-              result.existing
-                ? `PR linked: ${result.title}`
-                : `PR created: ${result.title}`,
-              {
-                id: toastId,
-                action: {
-                  label: toastActionLabel('Open'),
-                  onClick: () => openExternal(result.pr_url),
-                },
-              }
-            )
+            if (!mergeAndRemove)
+              toast.success(
+                result.existing
+                  ? `PR linked: ${result.title}`
+                  : `PR created: ${result.title}`,
+                {
+                  id: toastId,
+                  action: {
+                    label: toastActionLabel('Open'),
+                    onClick: () => openExternal(result.pr_url),
+                  },
+                }
+              )
           } catch (error) {
             toast.error(`Failed to create PR: ${error}`, { id: toastId })
+            return
           } finally {
             clearWorktreeLoading(selectedWorktreeId)
           }
+          if (mergeAndRemove) await mergePrAndRemoveWorktree(toastId)
           break
         }
         case 'merge-pr': {
@@ -1019,35 +1064,7 @@ export function MagicModal() {
             toast.error('No PR open for this worktree')
             return
           }
-          const mergePrToastId = toast.loading('Merging PR...')
-          try {
-            const result = await invoke<MergePrResponse>('merge_github_pr', {
-              worktreeId: worktree.id,
-              worktreePath: worktree.path,
-            })
-            toast.success(result.message, { id: mergePrToastId })
-
-            const cleanupToastId = toast.loading('Deleting worktree...')
-            try {
-              await invoke('delete_worktree', {
-                worktreeId: selectedWorktreeId,
-              })
-              queryClient.invalidateQueries({
-                queryKey: projectsQueryKeys.worktrees(worktree.project_id),
-              })
-              triggerImmediateGitPoll(selectedWorktreeId)
-              if (worktree.project_id) fetchWorktreesStatus(worktree.project_id)
-              toast.success(`Deleted "${worktree.name}"`, {
-                id: cleanupToastId,
-              })
-            } catch (cleanupError) {
-              toast.error(`Failed to delete worktree: ${cleanupError}`, {
-                id: cleanupToastId,
-              })
-            }
-          } catch (error) {
-            toast.error(`Failed to merge PR: ${error}`, { id: mergePrToastId })
-          }
+          await mergePrAndRemoveWorktree()
           break
         }
         case 'resolve-conflicts': {
@@ -2093,6 +2110,19 @@ ${resolveInstructions}`
         return
       }
 
+      // Create the PR, merge it, and delete the worktree
+      if (option === 'open-pr' && options?.mergeAndRemove) {
+        setMagicModalOpen(false)
+        if (worktree?.pr_url || worktree?.pr_number) {
+          notify('This worktree already has a PR', undefined, {
+            type: 'error',
+          })
+          return
+        }
+        void executeGitDirectly('open-pr', undefined, undefined, false, true)
+        return
+      }
+
       // If PR already exists, open it in the browser instead of creating a new one
       if (option === 'open-pr' && (worktree?.pr_url || worktree?.pr_number)) {
         setMagicModalOpen(false)
@@ -2293,17 +2323,38 @@ ${resolveInstructions}`
       </button>
     )
 
-    if (!mobile || !canCloseAfter || !CLOSE_AFTER_OPTIONS.has(option.id)) {
+    const menuItems: MagicOptionMenuItem[] = []
+    if (mobile && canCloseAfter && CLOSE_AFTER_OPTIONS.has(option.id)) {
+      menuItems.push({
+        label: `${option.label} & close session`,
+        onSelect: () => executeAction(option.id, { closeSession: true }),
+      })
+    }
+    if (option.id === 'open-pr' && !hasOpenPr) {
+      menuItems.push({
+        label: CREATE_MERGE_REMOVE_LABEL,
+        onSelect: () => executeAction(option.id, { mergeAndRemove: true }),
+      })
+    }
+
+    if (menuItems.length === 0) {
       return <Fragment key={option.id}>{button}</Fragment>
     }
 
     return (
-      <div key={option.id} className="flex items-center">
+      <div
+        key={option.id}
+        className={cn(
+          'flex items-center',
+          isSelected && !isDisabled && !mobile && 'bg-accent'
+        )}
+      >
         {button}
-        <CloseAfterMenu
+        <MagicOptionMenu
           label={option.label}
           disabled={isDisabled}
-          onRun={closeSession => executeAction(option.id, { closeSession })}
+          compact={!mobile}
+          items={menuItems}
         />
       </div>
     )

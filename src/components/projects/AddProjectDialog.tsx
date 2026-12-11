@@ -5,21 +5,48 @@ import {
   useMemo,
   useState,
 } from 'react'
-import { isLocalBackend, isNativeApp } from '@/lib/environment'
+import { toast } from 'sonner'
+import { isNativeApp } from '@/lib/environment'
 import { invokeForServer } from '@/lib/transport'
-import { FolderOpen, FolderPlus, Globe } from '@/components/icons/reicon'
+import {
+  AlertCircle,
+  Check,
+  FolderOpen,
+  FolderPlus,
+  Globe,
+  Loader2,
+  type LucideIcon,
+} from '@/components/icons/reicon'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { BetaBadge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { cn } from '@/lib/utils'
 import { useProjectsStore } from '@/store/projects-store'
-import { useAddProject, useInitProject } from '@/services/projects'
-import { DirectoryBrowser } from '@/components/projects/DirectoryBrowser'
+import {
+  useAddProject,
+  useCloneProject,
+  useInitProject,
+} from '@/services/projects'
 import { ServerTargetSelect } from './ServerTargetSelect'
+import { FolderPicker } from './FolderPicker'
+import { FOLDER_DIALOG_CONTENT_CLASS } from './DirectoryBrowser'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import {
@@ -27,13 +54,77 @@ import {
   useRemoteConnections,
 } from '@/lib/remote-connections'
 import { hasLocalMachine } from '@/lib/mobile-shell'
-import { isClientMacOS } from '@/lib/platform'
-import { shouldUseDirectoryBrowser } from './project-dialog-routing'
 import {
   buildProjectDestination,
   getLastProjectDestination,
   rememberProjectDestination,
 } from '@/lib/project-destination'
+import {
+  buildCloneUrl,
+  stripProviderHost,
+  type GitProvider,
+} from '@/lib/git-provider'
+
+type NewProjectTab = 'add' | 'init' | 'clone'
+
+const TAB_INFO: Record<
+  NewProjectTab,
+  {
+    label: string
+    icon: LucideIcon
+    shortcut: string
+    description: string
+    action: string
+  }
+> = {
+  add: {
+    label: 'Existing',
+    icon: FolderOpen,
+    shortcut: 'A',
+    description: 'Open an existing git repository folder.',
+    action: 'Add project',
+  },
+  init: {
+    label: 'Initialize',
+    icon: FolderPlus,
+    shortcut: 'I',
+    description: 'Create a new folder with git initialized.',
+    action: 'Create project',
+  },
+  clone: {
+    label: 'Clone',
+    icon: Globe,
+    shortcut: 'C',
+    description: 'Clone a remote git repository into a folder.',
+    action: 'Clone',
+  },
+}
+const TABS = (Object.keys(TAB_INFO) as NewProjectTab[]).map(value => ({
+  value,
+  ...TAB_INFO[value],
+}))
+
+const DEFAULT_PROJECT_NAME = 'my-project'
+
+/** Extract a repository name from a git URL (strips .git suffix) */
+export function extractRepoName(url: string): string {
+  const trimmed = url.trim().replace(/\/+$/, '')
+  const lastSegment = trimmed.split('/').pop() ?? trimmed.split(':').pop() ?? ''
+  return lastSegment.replace(/\.git$/, '')
+}
+
+function errorText(error: unknown): string {
+  if (typeof error === 'string') return error
+  return error instanceof Error ? error.message : ''
+}
+
+function isNotGitRepositoryError(error: unknown): boolean {
+  const message = errorText(error)
+  return (
+    message.includes('not a git repository') ||
+    message.includes("ambiguous argument 'HEAD'")
+  )
+}
 
 export function AddProjectDialog() {
   const {
@@ -44,7 +135,17 @@ export function AddProjectDialog() {
   } = useProjectsStore()
   const addProject = useAddProject()
   const initProject = useInitProject()
-  const [browserMode, setBrowserMode] = useState<'select' | 'save' | null>(null)
+  const cloneProject = useCloneProject()
+
+  const [tab, setTab] = useState<NewProjectTab>('add')
+  const [currentPath, setCurrentPath] = useState<string | null>(null)
+  const [initName, setInitName] = useState(DEFAULT_PROJECT_NAME)
+  const [provider, setProvider] = useState<GitProvider>('github')
+  const [url, setUrl] = useState('')
+  // null = follow the repository name.
+  const [cloneName, setCloneName] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
   const parentServerId = addProjectParentFolderId
     ? parseServerResourceKey(addProjectParentFolderId)?.serverId
     : undefined
@@ -63,360 +164,330 @@ export function AddProjectDialog() {
   const effectiveServerId = parentServerId ?? targetServerId
   const lastDestination = useMemo(
     () => getLastProjectDestination(effectiveServerId),
+    // Re-read the saved destination each time the dialog opens.
     [addProjectDialogOpen, effectiveServerId]
   )
 
   useEffect(() => {
-    if (addProjectDialogOpen) {
-      setTargetServerId(currentServerId)
-    }
+    if (!addProjectDialogOpen) return
+    setTargetServerId(currentServerId)
+    setTab('add')
+    setCurrentPath(null)
+    setInitName(DEFAULT_PROJECT_NAME)
+    setProvider('github')
+    setUrl('')
+    setCloneName(null)
+    setError(null)
   }, [addProjectDialogOpen, currentServerId])
 
-  const handleCloneRemote = useCallback(() => {
-    const { openCloneModal } = useProjectsStore.getState()
-    openCloneModal()
+  const repoName = useMemo(() => extractRepoName(url), [url])
+  const cloneUrl = useMemo(() => buildCloneUrl(provider, url), [provider, url])
+  const folderName = (
+    tab === 'init' ? initName : tab === 'clone' ? (cloneName ?? repoName) : ''
+  ).trim()
+  const finalPath =
+    currentPath && tab !== 'add'
+      ? folderName
+        ? buildProjectDestination(currentPath, folderName)
+        : null
+      : currentPath
+  const isPending = addProject.isPending || initProject.isPending
+  const canSubmit =
+    !isPending && finalPath !== null && (tab !== 'clone' || Boolean(cloneUrl))
+  const activeTab = TAB_INFO[tab]
+
+  const selectTab = useCallback((next: NewProjectTab) => {
+    setTab(next)
+    setError(null)
   }, [])
 
-  const isPending = addProject.isPending || initProject.isPending
+  const close = useCallback(
+    () => setAddProjectDialogOpen(false),
+    [setAddProjectDialogOpen]
+  )
 
-  const handleAddExisting = useCallback(async () => {
-    // The rfd-backed native folder picker aborted Jean on macOS in issue #734.
-    // DirectoryBrowser provides the same selection without the AppKit path.
-    if (
-      shouldUseDirectoryBrowser({
-        isLocalBackend: isLocalBackend(),
-        isClientMacOS,
-        isLocalTarget: effectiveServerId === LOCAL_SERVER_ID,
-      })
-    ) {
-      setBrowserMode('select')
+  const handleSubmit = useCallback(async () => {
+    if (!canSubmit || !finalPath) return
+    setError(null)
+    const parentId = addProjectParentFolderId ?? undefined
+    const serverId = isNativeApp() ? effectiveServerId : undefined
+    rememberProjectDestination(effectiveServerId, finalPath)
+
+    if (tab === 'add') {
+      try {
+        await addProject.mutateAsync({ path: finalPath, parentId, serverId })
+        close()
+      } catch (err) {
+        // A folder without git (or without commits) goes to the git init flow.
+        // Other errors are shown by the mutation's onError toast.
+        if (isNotGitRepositoryError(err)) {
+          useProjectsStore
+            .getState()
+            .openGitInitModal(finalPath, effectiveServerId)
+        }
+      }
       return
     }
 
-    try {
-      const { nativeInvoke } = await import('@/lib/native-bridge')
-      const selected = await nativeInvoke<string | null>('dialog_open', {
-        directory: true,
-        title: 'Select a git repository',
-      })
-
-      if (selected && typeof selected === 'string') {
-        try {
-          await addProject.mutateAsync({
-            path: selected,
-            parentId: addProjectParentFolderId ?? undefined,
-            serverId: isNativeApp() ? effectiveServerId : undefined,
-          })
-          setAddProjectDialogOpen(false)
-        } catch (error) {
-          // Check if error is "not a git repository"
-          const errorMessage =
-            typeof error === 'string'
-              ? error
-              : error instanceof Error
-                ? error.message
-                : ''
-
-          if (
-            errorMessage.includes('not a git repository') ||
-            errorMessage.includes("ambiguous argument 'HEAD'")
-          ) {
-            // Open the git init modal instead of showing toast
-            // This handles both: folder without git, and git repo without commits
-            const { openGitInitModal } = useProjectsStore.getState()
-            openGitInitModal(selected, effectiveServerId)
-          }
-          // Other errors are handled by mutation's onError (shows toast)
+    if (tab === 'init') {
+      try {
+        const identity = await invokeForServer<{
+          name: string | null
+          email: string | null
+        }>(effectiveServerId, 'check_git_identity')
+        if (!identity.name || !identity.email) {
+          // GitInitModal asks for the git identity that the first commit needs.
+          useProjectsStore
+            .getState()
+            .openGitInitModal(finalPath, effectiveServerId)
+          return
         }
+      } catch {
+        // If the check fails, try anyway and let the error surface naturally.
       }
-    } catch (error) {
-      // User cancelled - don't show error
-      if (error instanceof Error && error.message.includes('cancel')) {
-        return
+      try {
+        await initProject.mutateAsync({ path: finalPath, parentId, serverId })
+        close()
+      } catch {
+        // Shown by the mutation's onError toast.
       }
-      // Other errors handled by mutation
+      return
+    }
+
+    // Clone: close at once and show progress in a toast.
+    close()
+    const toastId = toast.loading(`Cloning ${folderName || 'repository'}...`)
+    try {
+      await cloneProject.mutateAsync({
+        url: cloneUrl,
+        path: finalPath,
+        parentId,
+        serverId,
+      })
+    } catch {
+      // Shown by the mutation's onError toast.
+    } finally {
+      toast.dismiss(toastId)
     }
   }, [
     addProject,
     addProjectParentFolderId,
+    canSubmit,
+    close,
+    cloneProject,
+    cloneUrl,
     effectiveServerId,
-    setAddProjectDialogOpen,
+    finalPath,
+    folderName,
+    initProject,
+    tab,
   ])
 
-  const handleInitNew = useCallback(async () => {
-    if (
-      shouldUseDirectoryBrowser({
-        isLocalBackend: isLocalBackend(),
-        isClientMacOS,
-        isLocalTarget: effectiveServerId === LOCAL_SERVER_ID,
-      })
-    ) {
-      setBrowserMode('save')
+  const submitOnEnter = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Enter') return
+    e.preventDefault()
+    if (tab === 'clone' && !cloneUrl) {
+      setError('Please enter a repository.')
       return
     }
+    void handleSubmit()
+  }
 
-    try {
-      // Use save dialog to let user pick location and name for new project
-      const { nativeInvoke } = await import('@/lib/native-bridge')
-      const selected = await nativeInvoke<string | null>('dialog_save', {
-        title: 'Create new project',
-        defaultPath: lastDestination
-          ? buildProjectDestination(lastDestination, 'my-project')
-          : 'my-project',
-      })
-
-      if (selected && typeof selected === 'string') {
-        rememberProjectDestination(effectiveServerId, selected)
-        // Check if git identity is configured before init (commit requires it)
-        try {
-          const identity = await invokeForServer<{
-            name: string | null
-            email: string | null
-          }>(effectiveServerId, 'check_git_identity')
-          if (!identity.name || !identity.email) {
-            // Identity not configured - route through GitInitModal which handles identity setup
-            const { openGitInitModal } = useProjectsStore.getState()
-            openGitInitModal(selected, effectiveServerId)
-            return
-          }
-        } catch {
-          // If check fails, try anyway and let the error surface naturally
-        }
-
-        await initProject.mutateAsync({
-          path: selected,
-          parentId: addProjectParentFolderId ?? undefined,
-          serverId: isNativeApp() ? effectiveServerId : undefined,
-        })
-        setAddProjectDialogOpen(false)
-      }
-    } catch (error) {
-      // User cancelled - don't show error
-      if (error instanceof Error && error.message.includes('cancel')) {
-        return
-      }
-      // Other errors handled by mutation
-    }
-  }, [
-    initProject,
-    addProjectParentFolderId,
-    effectiveServerId,
-    lastDestination,
-    setAddProjectDialogOpen,
-  ])
-
-  const handleBrowserOpenChange = useCallback((open: boolean) => {
-    if (!open) setBrowserMode(null)
-  }, [])
-
-  const handleBrowserSelect = useCallback(
-    async (selected: string) => {
-      if (browserMode === 'select') {
-        try {
-          await addProject.mutateAsync({
-            path: selected,
-            parentId: addProjectParentFolderId ?? undefined,
-            serverId: isNativeApp() ? effectiveServerId : undefined,
-          })
-          setAddProjectDialogOpen(false)
-          setBrowserMode(null)
-        } catch (error) {
-          const errorMessage =
-            typeof error === 'string'
-              ? error
-              : error instanceof Error
-                ? error.message
-                : ''
-
-          if (
-            errorMessage.includes('not a git repository') ||
-            errorMessage.includes("ambiguous argument 'HEAD'")
-          ) {
-            const { openGitInitModal } = useProjectsStore.getState()
-            openGitInitModal(selected, effectiveServerId)
-            setBrowserMode(null)
-          }
-        }
-        return
-      }
-
-      if (browserMode === 'save') {
-        rememberProjectDestination(effectiveServerId, selected)
-        try {
-          const identity = await invokeForServer<{
-            name: string | null
-            email: string | null
-          }>(effectiveServerId, 'check_git_identity')
-          if (!identity.name || !identity.email) {
-            const { openGitInitModal } = useProjectsStore.getState()
-            openGitInitModal(selected, effectiveServerId)
-            setBrowserMode(null)
-            return
-          }
-        } catch {
-          // Ignore and let init flow surface errors
-        }
-
-        await initProject.mutateAsync({
-          path: selected,
-          parentId: addProjectParentFolderId ?? undefined,
-          serverId: isNativeApp() ? effectiveServerId : undefined,
-        })
-        setAddProjectDialogOpen(false)
-        setBrowserMode(null)
-      }
-    },
-    [
-      addProject,
-      addProjectParentFolderId,
-      browserMode,
-      effectiveServerId,
-      initProject,
-      setAddProjectDialogOpen,
-    ]
-  )
-
-  // Keyboard shortcuts: A = add existing, I = initialize new, C = clone
-  const onAddProjectKeyDown = useEffectEvent((e: KeyboardEvent) => {
-    // Don't intercept when another modal is on top
-    const { gitInitModalOpen, cloneModalOpen } = useProjectsStore.getState()
-    if (gitInitModalOpen || cloneModalOpen || browserMode !== null) return
-
-    // Don't intercept when typing in an input field
+  // Keyboard shortcuts: A = existing, I = initialize, C = clone
+  const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
+    if (useProjectsStore.getState().gitInitModalOpen) return
+    if (e.metaKey || e.ctrlKey || e.altKey) return
     const target = e.target as HTMLElement
     if (
       target.tagName === 'INPUT' ||
       target.tagName === 'TEXTAREA' ||
-      target.isContentEditable
+      target.isContentEditable ||
+      target.closest('[role="menu"],[role="listbox"]')
     )
       return
-
-    if (e.key === 'a' || e.key === 'A') {
-      e.preventDefault()
-      handleAddExisting()
-    } else if (e.key === 'i' || e.key === 'I') {
-      e.preventDefault()
-      handleInitNew()
-    } else if (e.key === 'c' || e.key === 'C') {
-      e.preventDefault()
-      handleCloneRemote()
-    }
+    const next = TABS.find(t => t.shortcut === e.key.toUpperCase())
+    if (!next) return
+    e.preventDefault()
+    selectTab(next.value)
   })
 
   useEffect(() => {
     if (!addProjectDialogOpen || isPending) return
-    const handleKeyDown = (e: KeyboardEvent) => onAddProjectKeyDown(e)
+    const handleKeyDown = (e: KeyboardEvent) => onKeyDown(e)
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [addProjectDialogOpen, isPending])
 
   return (
-    <>
-      {/*
-        DirectoryBrowser is a sibling Dialog, not nested under New Project.
-        Nested Radix dialogs trap focus poorly and have been implicated in
-        WebView2 freezes when alt-tabbing on Windows (issue #575).
-      */}
-      <Dialog
-        open={addProjectDialogOpen}
-        onOpenChange={setAddProjectDialogOpen}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>New Project</DialogTitle>
-            <DialogDescription>
-              Add an existing git repository or create a new one.
-            </DialogDescription>
-          </DialogHeader>
+    <Dialog open={addProjectDialogOpen} onOpenChange={setAddProjectDialogOpen}>
+      <DialogContent className={FOLDER_DIALOG_CONTENT_CLASS}>
+        <DialogHeader>
+          <DialogTitle>New Project</DialogTitle>
+          <DialogDescription>{activeTab.description}</DialogDescription>
+        </DialogHeader>
 
-          <div className="grid gap-3 py-4">
-            <ServerTargetSelect
-              value={effectiveServerId}
-              onChange={setTargetServerId}
-              disabled={isPending || parentServerId !== undefined}
-            />
-            <button
-              type="button"
-              onClick={handleAddExisting}
-              disabled={isPending}
-              className="flex items-start gap-4 rounded-lg border border-border p-4 text-left transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-                <FolderOpen className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <div className="flex-1 space-y-1">
-                <p className="text-sm font-medium leading-none">
-                  Add Existing Project
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Select a git repository from your computer
-                </p>
-              </div>
-              <Kbd className="mt-1 shrink-0">A</Kbd>
-            </button>
+        <ServerTargetSelect
+          value={effectiveServerId}
+          onChange={setTargetServerId}
+          disabled={isPending || parentServerId !== undefined}
+        />
 
-            <button
-              type="button"
-              onClick={handleInitNew}
-              disabled={isPending}
-              className="flex items-start gap-4 rounded-lg border border-border p-4 text-left transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-                <FolderPlus className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <div className="flex-1 space-y-1">
-                <p className="text-sm font-medium leading-none">
-                  Initialize New Project
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Create a new directory with git initialized
-                </p>
-              </div>
-              <Kbd className="mt-1 shrink-0">I</Kbd>
-            </button>
+        <div
+          role="tablist"
+          aria-label="New project type"
+          className="flex shrink-0 rounded-lg bg-muted p-1"
+        >
+          {TABS.map(item => {
+            const Icon = item.icon
+            const active = item.value === tab
+            return (
+              <button
+                key={item.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                disabled={isPending}
+                onClick={() => selectTab(item.value)}
+                className={cn(
+                  'flex flex-1 items-center justify-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50',
+                  active
+                    ? 'bg-background text-foreground shadow-sm ring-1 ring-ring'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                {item.label}
+                <Kbd className="shrink-0">{item.shortcut}</Kbd>
+              </button>
+            )
+          })}
+        </div>
 
-            <button
-              type="button"
-              onClick={handleCloneRemote}
-              disabled={isPending}
-              className="flex items-start gap-4 rounded-lg border border-border p-4 text-left transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-                <Globe className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <div className="flex-1 space-y-1">
-                <p className="text-sm font-medium leading-none">
-                  Clone from Remote
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Clone a repository from a git URL
-                </p>
-              </div>
-              <Kbd className="mt-1 shrink-0">C</Kbd>
-            </button>
+        {tab === 'clone' && (
+          <div className="grid shrink-0 grid-cols-[minmax(0,8rem)_minmax(0,1fr)] gap-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="clone-provider" className="text-xs">
+                Provider
+              </Label>
+              <Select
+                value={provider}
+                onValueChange={value => {
+                  const next = value as GitProvider
+                  setProvider(next)
+                  setUrl(current => stripProviderHost(next, current))
+                }}
+              >
+                <SelectTrigger
+                  id="clone-provider"
+                  aria-label="Git provider"
+                  className="w-full"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="github">GitHub</SelectItem>
+                  <SelectItem value="gitlab">
+                    <span className="inline-flex items-center gap-1.5">
+                      GitLab
+                      <BetaBadge />
+                    </span>
+                  </SelectItem>
+                  <SelectItem value="gitea">
+                    <span className="inline-flex items-center gap-1.5">
+                      Gitea
+                      <BetaBadge />
+                    </span>
+                  </SelectItem>
+                  <SelectItem value="custom">Custom</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="clone-url" className="text-xs">
+                {provider === 'custom' ? 'Repository URL' : 'Repository'}
+              </Label>
+              <Input
+                id="clone-url"
+                autoFocus
+                placeholder={
+                  provider === 'custom'
+                    ? 'https://example.com/user/repo.git'
+                    : 'user/repository'
+                }
+                value={url}
+                onChange={e =>
+                  setUrl(stripProviderHost(provider, e.target.value))
+                }
+                onKeyDown={submitOnEnter}
+              />
+            </div>
           </div>
-        </DialogContent>
-      </Dialog>
+        )}
 
-      <DirectoryBrowser
-        open={browserMode !== null}
-        onOpenChange={handleBrowserOpenChange}
-        onSelect={handleBrowserSelect}
-        mode={browserMode ?? 'select'}
-        title={
-          browserMode === 'save'
-            ? 'Create new project'
-            : 'Select existing project'
-        }
-        description={
-          browserMode === 'save'
-            ? 'Choose a parent directory and enter a new project folder name.'
-            : 'Choose an existing git repository folder.'
-        }
-        defaultName={browserMode === 'save' ? 'my-project' : undefined}
-        initialPath={browserMode === 'save' ? lastDestination : undefined}
-        serverId={isNativeApp() ? effectiveServerId : undefined}
-      />
-    </>
+        {tab !== 'add' && (
+          <div className="shrink-0 space-y-1.5">
+            <Label htmlFor="new-project-name" className="text-xs">
+              Folder name
+            </Label>
+            <Input
+              id="new-project-name"
+              placeholder={
+                tab === 'clone' ? 'repository' : DEFAULT_PROJECT_NAME
+              }
+              value={tab === 'init' ? initName : (cloneName ?? repoName)}
+              onChange={e =>
+                tab === 'init'
+                  ? setInitName(e.target.value)
+                  : setCloneName(e.target.value)
+              }
+              onKeyDown={submitOnEnter}
+            />
+          </div>
+        )}
+
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+          <span className="text-xs font-medium">
+            {tab === 'add' ? 'Repository folder' : 'Location'}
+          </span>
+          {addProjectDialogOpen && (
+            <FolderPicker
+              key={effectiveServerId}
+              serverId={isNativeApp() ? effectiveServerId : undefined}
+              initialPath={lastDestination}
+              onPathChange={setCurrentPath}
+            />
+          )}
+        </div>
+
+        {error && (
+          <div className="flex shrink-0 items-start gap-2 rounded-lg bg-destructive/10 p-3 text-destructive">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+            <div className="text-sm">{error}</div>
+          </div>
+        )}
+
+        <DialogFooter className="items-center gap-2 sm:justify-between">
+          <p
+            className="min-w-0 max-w-full truncate font-mono text-xs text-muted-foreground"
+            title={finalPath ?? undefined}
+          >
+            {finalPath}
+          </p>
+          <div className="flex shrink-0 justify-end gap-2">
+            <Button variant="outline" onClick={close} disabled={isPending}>
+              Cancel
+            </Button>
+            <Button onClick={() => void handleSubmit()} disabled={!canSubmit}>
+              {isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Check className="h-4 w-4" />
+              )}
+              {activeTab.action}
+            </Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

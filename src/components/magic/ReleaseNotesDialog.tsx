@@ -11,7 +11,7 @@ import { openMagicPromptInTerminal } from '@/lib/magic-prompt-session'
 import { invoke } from '@/lib/transport'
 import { isGhAuthError } from '@/services/github'
 import { useGhLogin } from '@/hooks/useGhLogin'
-import { GhAuthError } from '@/components/shared/GhAuthError'
+import { ForgeCliAuthError } from '@/components/shared/ForgeCliAuthError'
 import {
   Dialog,
   DialogClose,
@@ -289,9 +289,10 @@ export function ReleaseNotesDialog() {
           )}
           {error &&
             (isGhAuthError(error) ? (
-              <GhAuthError
+              <ForgeCliAuthError
+                provider="github"
                 onLogin={triggerLogin}
-                isGhInstalled={isGhInstalled}
+                isCliInstalled={isGhInstalled}
               />
             ) : (
               <div className="flex items-center justify-center gap-2 px-4 py-8 text-sm text-muted-foreground">

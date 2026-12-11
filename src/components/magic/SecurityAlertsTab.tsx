@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { isGhAuthError } from '@/services/github'
-import { GhAuthError } from '@/components/shared/GhAuthError'
+import { ForgeCliAuthError } from '@/components/shared/ForgeCliAuthError'
 import { LoadedSecurityItem, LoadedAdvisoryItem } from './LoadContextItems'
 import {
   AdvisoryItem,
@@ -279,7 +279,11 @@ export function SecurityAlertsTab({
 
         {combinedError &&
           (isGhAuthError(combinedError) ? (
-            <GhAuthError onLogin={onGhLogin} isGhInstalled={isGhInstalled} />
+            <ForgeCliAuthError
+              provider="github"
+              onLogin={onGhLogin}
+              isCliInstalled={isGhInstalled}
+            />
           ) : (
             <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
               <AlertCircle className="h-5 w-5 text-destructive mb-2" />
