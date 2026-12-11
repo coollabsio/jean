@@ -19,6 +19,7 @@ import {
   RowAge,
   RowNumber,
   compactRowClass,
+  ROW_TYPE_ICON,
   githubAvatarUrl,
 } from './compact-list'
 import type { GitHubDiscussion } from '@/types/github'
@@ -200,7 +201,7 @@ function DiscussionItem({
       ) : (
         <MessagesSquare
           className={cn(
-            'size-3.5 shrink-0',
+            ROW_TYPE_ICON,
             discussion.closed ? 'text-merged' : 'text-success'
           )}
         />

@@ -171,7 +171,7 @@ export function LoadedIssueItem({
         isDisabled && 'opacity-50'
       )}
     >
-      <CircleDot className="h-4 w-4 text-success flex-shrink-0" />
+      <CircleDot className="hidden sm:block h-4 w-4 text-success flex-shrink-0" />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">
@@ -227,7 +227,7 @@ export function LoadedPRItem({
         isDisabled && 'opacity-50'
       )}
     >
-      <GitPullRequest className="h-4 w-4 text-success flex-shrink-0" />
+      <GitPullRequest className="hidden sm:block h-4 w-4 text-success flex-shrink-0" />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">
@@ -283,7 +283,7 @@ export function LoadedSecurityItem({
         isDisabled && 'opacity-50'
       )}
     >
-      <Shield className="h-4 w-4 text-warning flex-shrink-0" />
+      <Shield className="hidden sm:block h-4 w-4 text-warning flex-shrink-0" />
       <SeverityBadge severity={context.severity} />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
@@ -337,7 +337,7 @@ export function LoadedAdvisoryItem({
         isDisabled && 'opacity-50'
       )}
     >
-      <ShieldAlert className="h-4 w-4 text-warning flex-shrink-0" />
+      <ShieldAlert className="hidden sm:block h-4 w-4 text-warning flex-shrink-0" />
       <SeverityBadge severity={context.severity} />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
@@ -404,7 +404,7 @@ export function ContextItem({
         data-item-index={index}
         className="w-full flex items-start gap-3 px-3 py-2 bg-accent"
       >
-        <FolderOpen className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
+        <FolderOpen className="hidden sm:block h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
         <div className="flex-1 min-w-0">
           <input
             ref={editInputRef}
@@ -446,7 +446,7 @@ export function ContextItem({
         {isLoading ? (
           <Loader2 className="h-4 w-4 mt-0.5 animate-spin text-muted-foreground flex-shrink-0" />
         ) : (
-          <FolderOpen className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
+          <FolderOpen className="hidden sm:block h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
         )}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
@@ -534,7 +534,7 @@ export function AttachedContextItem({
         isRemoving && 'opacity-50'
       )}
     >
-      <FolderOpen className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+      <FolderOpen className="hidden sm:block h-4 w-4 text-muted-foreground flex-shrink-0" />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <span className="text-sm truncate">
@@ -633,7 +633,7 @@ export function SessionGroup({
                       {isGenerating ? (
                         <Loader2 className="h-4 w-4 mt-0.5 animate-spin text-muted-foreground flex-shrink-0" />
                       ) : (
-                        <MessageSquare className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
+                        <MessageSquare className="hidden sm:block h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
                       )}
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-medium truncate">

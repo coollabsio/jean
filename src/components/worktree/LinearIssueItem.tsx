@@ -15,6 +15,7 @@ import {
   RowActions,
   RowAge,
   compactRowClass,
+  ROW_TYPE_ICON,
   revealOnRowHover,
 } from './compact-list'
 
@@ -80,7 +81,7 @@ export function LinearIssueItem({
         <Tooltip>
           <TooltipTrigger asChild>
             <div
-              className="size-3.5 shrink-0 rounded-full border-2"
+              className={`${ROW_TYPE_ICON} rounded-full border-2`}
               style={{ borderColor: issue.state.color }}
             />
           </TooltipTrigger>
