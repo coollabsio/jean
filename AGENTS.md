@@ -456,6 +456,7 @@ When adding a backend like Claude, Codex, OpenCode, Cursor, Pi, Command Code, or
 - [ ] Add backend label/icon/model options (`src/components/ui/backend-label.tsx`, `src/components/icons/`, `ChatToolbar.tsx`)
 - [ ] Add persisted preferences for default backend, selected model, reasoning/effort, source (`jean` vs `path`) when applicable
 - [ ] Add project-level `default_backend` support and build/yolo backend/model/effort overrides
+- [ ] Add the backend to `CLI_BACKEND_PANES` (`BackendsPane.tsx`) and to `useInstalledBackends`, so the user can disable it (`disabled_backends`). Chat turns (`runTurn`) and one-shots (`backend.RunOneShot`, naming) call `backend.CheckEnabled`; a new spawn path for chat or one-shot work must call it too
 - [ ] Keep persisted preference fields in `snake_case` and give new fields a safe default (`internal/preferences/types_gen.go`, `defaults.go`, `migrations.go`)
 
 **Install, status, auth, and login:**

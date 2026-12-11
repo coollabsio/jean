@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/coollabsio/jean/internal/chat/model"
@@ -83,6 +84,21 @@ func ResolveDefaultBackend(rt *core.Runtime, worktreeID *string) model.Backend {
 		}
 	}
 	return resolved
+}
+
+// BackendDisabled reports whether the user disabled b in Settings
+// (preferences' disabled_backends). It reads preferences.json directly and
+// never writes.
+func BackendDisabled(rt *core.Runtime, b model.Backend) bool {
+	data, err := os.ReadFile(filepath.Join(rt.DataDir, "preferences.json"))
+	if err != nil {
+		return false
+	}
+	var prefs preferences.AppPreferences
+	if json.Unmarshal(data, &prefs) != nil {
+		return false
+	}
+	return slices.Contains(prefs.DisabledBackends, b.String())
 }
 
 // CursorBuildAvailable reports whether Cursor Build mode can run: it needs

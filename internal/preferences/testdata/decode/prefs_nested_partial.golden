@@ -214,6 +214,7 @@
   "canvas_layout": "list",
   "default_execution_mode": "yolo",
   "default_backend": "claude",
+  "disabled_backends": [],
   "default_new_session_kind": "chat",
   "selected_codex_model": "gpt-6.2-sol",
   "selected_opencode_model": "opencode/gpt-6.1-sol",

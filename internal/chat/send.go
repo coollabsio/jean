@@ -325,6 +325,9 @@ func runTurn(ctx context.Context, rt *core.Runtime, b model.Backend, turn *backe
 	if err != nil {
 		return nil, err
 	}
+	if err := backend.CheckEnabled(rt, b); err != nil {
+		return nil, err
+	}
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			log.Printf("[SendChat] backend %s panicked: %v", b, recovered)
