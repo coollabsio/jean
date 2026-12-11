@@ -1046,17 +1046,19 @@ export const WorktreeItem = memo(function WorktreeItem({
             </span>
           )}
 
-          <RowOptionsMenu
-            label="Worktree options"
-            isMobile={isMobile}
-            contentClassName="w-48"
-          >
-            <WorktreeMenuItems
-              ui={dropdownMenuPrimitives}
-              actions={menuActions}
-              serverId={worktree.serverId}
-            />
-          </RowOptionsMenu>
+          {menuActions.hasMenuItems && (
+            <RowOptionsMenu
+              label="Worktree options"
+              isMobile={isMobile}
+              contentClassName="w-64"
+            >
+              <WorktreeMenuItems
+                ui={dropdownMenuPrimitives}
+                actions={menuActions}
+                serverId={worktree.serverId}
+              />
+            </RowOptionsMenu>
+          )}
         </div>
       </WorktreeContextMenu>
 
