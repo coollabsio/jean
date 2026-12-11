@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react'
-import { Star, Wand2 } from '@/components/icons/reicon'
+import { GitMerge, Star, Wand2 } from '@/components/icons/reicon'
 import { cn } from '@/lib/utils'
 import { usePatchPreferences, usePreferences } from '@/services/preferences'
 import {
@@ -14,12 +14,17 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import {
   buildMagicColumns,
+  CREATE_MERGE_REMOVE_LABEL,
   isMagicOptionUnavailable,
+  type MagicActionOptions,
   type MagicMenuOption,
   type MagicOptionEventDetail,
   type MagicSection,
 } from '@/components/magic/magic-options'
-import { CloseAfterMenu } from '@/components/magic/CloseAfterMenu'
+import {
+  MagicOptionMenu,
+  type MagicOptionMenuItem,
+} from '@/components/magic/MagicOptionMenu'
 import { CLOSE_AFTER_OPTIONS } from '@/lib/close-session-toast-action'
 
 const EMPTY_FAVORITES: string[] = []
@@ -163,15 +168,37 @@ export function MobileToolbarMenu({
       useUIStore.getState().setResolveConflictsDialogOpen(true),
   }
 
-  const runOption = (id: MagicMenuOption, closeSession: boolean) => {
+  const runOption = (id: MagicMenuOption, options?: MagicActionOptions) => {
     setMenuOpen(false)
-    if (!closeSession) {
+    if (!options) {
       handlers[id]()
       return
     }
-    // MagicModal runs the commit and closes the session after it.
-    const detail: MagicOptionEventDetail = { option: id, closeSession }
+    // MagicModal runs the action and its follow-up (close session, or merge
+    // the new PR and delete the worktree).
+    const detail: MagicOptionEventDetail = { option: id, ...options }
     window.dispatchEvent(new CustomEvent('magic-option', { detail }))
+  }
+
+  /** Alternative actions shown in a row's dropdown. */
+  const menuItemsFor = (
+    id: MagicMenuOption,
+    label: string
+  ): MagicOptionMenuItem[] => {
+    const items: MagicOptionMenuItem[] = []
+    if (CLOSE_AFTER_OPTIONS.has(id)) {
+      items.push({
+        label: `${label} & close session`,
+        onSelect: () => runOption(id, { closeSession: true }),
+      })
+    }
+    if (id === 'open-pr' && !hasOpenPr) {
+      items.push({
+        label: CREATE_MERGE_REMOVE_LABEL,
+        onSelect: () => runOption(id, { mergeAndRemove: true }),
+      })
+    }
+    return items
   }
 
   const trigger = (
@@ -208,22 +235,23 @@ export function MobileToolbarMenu({
                   option.id,
                   availability
                 )
+                const menuItems = menuItemsFor(option.id, option.label)
                 return (
                   <div key={option.id} className="flex items-center">
                     <button
                       type="button"
                       disabled={unavailable}
                       className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-lg px-3 text-left active:bg-accent disabled:opacity-40"
-                      onClick={() => runOption(option.id, false)}
+                      onClick={() => runOption(option.id)}
                     >
                       <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
                       <span className="truncate text-sm">{option.label}</span>
                     </button>
-                    {CLOSE_AFTER_OPTIONS.has(option.id) && (
-                      <CloseAfterMenu
+                    {menuItems.length > 0 && (
+                      <MagicOptionMenu
                         label={option.label}
                         disabled={unavailable}
-                        onRunAndClose={() => runOption(option.id, true)}
+                        items={menuItems}
                       />
                     )}
                     <button
@@ -273,17 +301,28 @@ export function MobileToolbarMenu({
             {section.options.map(option => {
               const Icon = option.icon
               return (
-                <DropdownMenuItem
-                  key={option.id}
-                  disabled={isMagicOptionUnavailable(option.id, availability)}
-                  onSelect={handlers[option.id]}
-                >
-                  <Icon className="h-4 w-4" />
-                  {option.label}
-                  <span className="ml-auto text-xs text-muted-foreground/70">
-                    {option.key}
-                  </span>
-                </DropdownMenuItem>
+                <Fragment key={option.id}>
+                  <DropdownMenuItem
+                    disabled={isMagicOptionUnavailable(option.id, availability)}
+                    onSelect={handlers[option.id]}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {option.label}
+                    <span className="ml-auto text-xs text-muted-foreground/70">
+                      {option.key}
+                    </span>
+                  </DropdownMenuItem>
+                  {option.id === 'open-pr' && !hasOpenPr && (
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        runOption(option.id, { mergeAndRemove: true })
+                      }
+                    >
+                      <GitMerge className="h-4 w-4" />
+                      {CREATE_MERGE_REMOVE_LABEL}
+                    </DropdownMenuItem>
+                  )}
+                </Fragment>
               )
             })}
           </Fragment>
