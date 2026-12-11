@@ -1,4 +1,5 @@
 import { Kbd } from '@/components/ui/kbd'
+import { useNewWorktreeFromBranch } from '@/components/projects/useNewWorktreeFromBranch'
 import { createPortal } from 'react-dom'
 import {
   TITLEBAR_ACTIONS_SLOT_ID,
@@ -581,6 +582,7 @@ export function ProjectCanvasView({
     isMobile,
     isNative: isTauri(),
   })
+  const newWorktreeFromBranch = useNewWorktreeFromBranch()
   const disableWorktreeTextSelection = shouldDisableWorktreeTextSelection({
     isMobile,
   })
@@ -3636,6 +3638,11 @@ export function ProjectCanvasView({
                             onSetLabels={
                               showWorktreeLabelContextMenu
                                 ? openWorktreeLabelModal
+                                : undefined
+                            }
+                            onNewWorktreeFromBranch={
+                              showWorktreeLabelContextMenu
+                                ? newWorktreeFromBranch
                                 : undefined
                             }
                             onResolveConflicts={handleCanvasResolveConflicts}
