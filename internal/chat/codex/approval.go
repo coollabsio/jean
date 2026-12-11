@@ -16,6 +16,7 @@ import (
 	clicodex "github.com/coollabsio/jean/internal/cli/codex"
 	"github.com/coollabsio/jean/internal/cli/gh"
 	"github.com/coollabsio/jean/internal/cli/glab"
+	"github.com/coollabsio/jean/internal/cli/tea"
 	"github.com/coollabsio/jean/internal/core"
 )
 
@@ -97,16 +98,21 @@ func handleApprovalRequest(rt *core.Runtime, sessionID, worktreeID string, rpcID
 			respond(map[string]any{"decision": "decline"}, "deny command approval in plan mode")
 			return
 		}
-		// Embedded CLIs are pre-approved (Claude's --allowedTools); gh and
-		// glab only when installed.
-		ghApproved, glabApproved := false, false
+		// Embedded CLIs are pre-approved (Claude's --allowedTools); gh, glab
+		// and tea only when installed.
+		ghApproved, glabApproved, teaApproved := false, false, false
 		if path, ok := gh.ResolveAvailableBinary(rt); ok {
 			ghApproved = strings.Contains(command, path) || strings.Contains(command, "gh-cli/gh")
 		}
 		if path, ok := glab.ResolveAvailableBinary(rt); ok {
 			glabApproved = strings.Contains(command, path) || strings.Contains(command, "glab-cli/glab")
 		}
-		if ghApproved || glabApproved || strings.Contains(command, "claude-cli/claude") {
+		if path, ok := tea.ResolveAvailableBinary(rt); ok {
+			// A bare "tea" path would match words such as "instead".
+			teaApproved = (strings.ContainsAny(path, `/\`) && strings.Contains(command, path)) ||
+				strings.Contains(command, "tea-cli/tea")
+		}
+		if ghApproved || glabApproved || teaApproved || strings.Contains(command, "claude-cli/claude") {
 			respond(map[string]any{"decision": "accept"}, "auto-accept CLI command")
 			return
 		}

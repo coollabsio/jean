@@ -4,7 +4,12 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/coollabsio/jean/internal/integrations/github"
 )
+
+// routesToGitLab reports whether the GitHub commands send dir to this forge.
+func routesToGitLab(dir string) bool { return github.ForgeFor(dir) == github.Forge(forge{}) }
 
 // Provider resolution itself is tested in internal/projects; these check
 // that glab calls see it.
@@ -27,7 +32,7 @@ func writeJeanJSON(t *testing.T, dir, content string) {
 func TestExplicitProviderGitOverridesUnknownHost(t *testing.T) {
 	dir := gitRepoWithOrigin(t, "https://git.company.com/group/repo.git")
 	writeJeanJSON(t, dir, `{"provider":{"git":"gitlab"}}`)
-	assertEqual(t, delegate{}.IsGitLabProject(dir), true)
+	assertEqual(t, routesToGitLab(dir), true)
 	assertEqual(t, gitlabHost(dir), "git.company.com")
 }
 
@@ -53,6 +58,6 @@ func TestGlabConfiguredHostsReadsEnvThenFirstConfig(t *testing.T) {
 		"git@code.acme.io:group/repo.git":     true,
 		"git@shadowed.example:group/repo.git": false, // only the first config counts
 	} {
-		assertEqual(t, delegate{}.IsGitLabProject(gitRepoWithOrigin(t, origin)), want)
+		assertEqual(t, routesToGitLab(gitRepoWithOrigin(t, origin)), want)
 	}
 }

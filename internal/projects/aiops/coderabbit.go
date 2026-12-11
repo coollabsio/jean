@@ -330,8 +330,8 @@ type triggerCodeRabbitArgs struct {
 // labels the worktree.
 func triggerCodeRabbitPRReview(_ context.Context, rt *core.Runtime, a triggerCodeRabbitArgs) (*TriggerCodeRabbitPRReviewResponse, error) {
 	path := a.WorktreePath
-	if provider, _ := projects.ResolveGitProvider(path); provider == projects.ProviderGitLab {
-		return nil, errors.New("Triggering a CodeRabbit review from Jean isn't supported on GitLab yet.")
+	if provider, _ := projects.ResolveGitProvider(path); provider != projects.ProviderGitHub {
+		return nil, fmt.Errorf("Triggering a CodeRabbit review from Jean isn't supported on %s yet.", provider.DisplayName())
 	}
 	if a.PRNumber == nil {
 		return nil, errors.New("Open or link a PR in Jean first")

@@ -1,5 +1,6 @@
 /**
- * One row per selected AI backend plus optional GitHub and GitLab CLIs.
+ * One row per selected AI backend plus the optional GitHub, GitLab, and Gitea
+ * CLIs.
  *
  * - Missing managed CLIs install automatically, all in parallel.
  * - CLIs found on PATH switch to the PATH binary automatically.
@@ -8,9 +9,15 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Github, Loader2 } from '@/components/icons/reicon'
+import { Loader2 } from '@/components/icons/reicon'
 import { BetaBadge } from '@/components/ui/badge'
-import { GitLabIcon } from '@/components/icons/GitLabIcon'
+import { GIT_PROVIDER_ICONS } from '@/components/icons/git-provider-icons'
+import {
+  FORGE_CLIS,
+  FORGE_CLI_IDS,
+  isForgeCli,
+  type ForgeCli,
+} from '@/services/forge-cli'
 import {
   BackendLabel,
   getBackendIcon,
@@ -73,12 +80,10 @@ export function SetupChecklist({
   loginSeed,
   cursorServerId,
 }: SetupChecklistProps) {
-  const [ghSkipped, setGhSkipped] = useState(false)
-  const [glabSkipped, setGlabSkipped] = useState(false)
+  const [skippedForgeClis, setSkippedForgeClis] = useState<ForgeCli[]>([])
   const rows: CliType[] = [
     ...backends,
-    ...(ghSkipped ? [] : (['gh'] as const)),
-    ...(glabSkipped ? [] : (['glab'] as const)),
+    ...FORGE_CLI_IDS.filter(cli => !skippedForgeClis.includes(cli)),
   ]
 
   // Auto actions already started during this checklist visit.
@@ -298,19 +303,12 @@ export function SetupChecklist({
         const flow = flows[cli]
         const state = states[cli]
         const isActive = active === cli
-        const Icon =
-          cli === 'gh'
-            ? Github
-            : cli === 'glab'
-              ? GitLabIcon
-              : getBackendIcon(cli)
-        const rowLabel =
-          cli === 'gh' || cli === 'glab'
-            ? flow.label
-            : getBackendPlainLabel(cli)
-        const canSkip =
-          state !== 'ready' &&
-          (cli === 'gh' || cli === 'glab' || backends.length > 1)
+        const forgeCli = isForgeCli(cli)
+        const Icon = forgeCli
+          ? GIT_PROVIDER_ICONS[FORGE_CLIS[cli].provider]
+          : getBackendIcon(cli)
+        const rowLabel = forgeCli ? flow.label : getBackendPlainLabel(cli)
+        const canSkip = state !== 'ready' && (forgeCli || backends.length > 1)
         // react-doctor-disable-next-line react-doctor/js-set-map-lookups -- fixed handful of CLI ids
         const waiting = interactive.includes(cli) && !isActive
         const cursorMissing = cli === 'cursor' && state === 'missing'
@@ -347,15 +345,15 @@ export function SetupChecklist({
             <div className="flex min-h-6 items-center gap-2 text-sm">
               <Icon className="size-4 shrink-0" />
               <span className="min-w-0 truncate">
-                {cli === 'gh' || cli === 'glab' ? (
+                {forgeCli ? (
                   <span className="inline-flex items-center gap-1.5">
                     {flow.label}
-                    {cli === 'glab' && <BetaBadge />}
+                    {cli !== 'gh' && <BetaBadge />}
                   </span>
                 ) : (
                   <BackendLabel backend={cli} />
                 )}
-                {(cli === 'gh' || cli === 'glab') && (
+                {forgeCli && (
                   <span className="ml-1.5 text-xs text-muted-foreground">
                     optional
                   </span>
@@ -379,9 +377,9 @@ export function SetupChecklist({
                 <button
                   type="button"
                   onClick={() => {
-                    if (cli === 'gh') setGhSkipped(true)
-                    else if (cli === 'glab') setGlabSkipped(true)
-                    else onSkip(cli as AIBackend)
+                    if (isForgeCli(cli))
+                      setSkippedForgeClis(prev => [...prev, cli])
+                    else onSkip(cli)
                   }}
                   className={ROW_TEXT_BUTTON}
                 >

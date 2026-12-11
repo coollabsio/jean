@@ -87,7 +87,7 @@ export const githubCommands: AppCommand[] = [
       const provider = context.queryClient.getQueryData<GitProviderInfo>(
         gitProviderQueryKeys.forPath(project.path, { projectId: project.id })
       )
-      return provider?.provider !== 'gitlab'
+      return (provider?.provider ?? 'github') === 'github'
     },
   },
 ]

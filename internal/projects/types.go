@@ -192,6 +192,8 @@ type GitProvider string
 const (
 	ProviderGitHub GitProvider = "github"
 	ProviderGitLab GitProvider = "gitlab"
+	// ProviderGitea also covers Forgejo and Codeberg, which share its API.
+	ProviderGitea GitProvider = "gitea"
 )
 
 func (p *GitProvider) UnmarshalJSON(data []byte) error {
@@ -206,6 +208,8 @@ func (p *GitProvider) UnmarshalJSON(data []byte) error {
 	switch value {
 	case "gitlab":
 		*p = ProviderGitLab
+	case "gitea":
+		*p = ProviderGitea
 	case "github", "":
 		*p = ProviderGitHub
 	default:

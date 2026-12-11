@@ -37,6 +37,7 @@ import type { Project, Worktree } from '@/types/projects'
 import { getEditorLabel, getTerminalLabel } from '@/types/preferences'
 import { ghCliQueryKeys, useGhCliAuth } from '@/services/gh-cli'
 import { useGlabCliAuth } from '@/services/glab-cli'
+import { useTeaCliAuth } from '@/services/tea-cli'
 import { providerLabels, useProjectGitProvider } from '@/services/git-provider'
 import {
   useDependabotAlerts,
@@ -164,15 +165,21 @@ export function WorktreeDropdownMenu({
     { projectId }
   )
   const gitProvider = gitProviderInfo?.provider ?? 'github'
-  const isGitlab = gitProvider === 'gitlab'
+  const isGithub = gitProvider === 'github'
   const forgeLabels = providerLabels(gitProvider)
   const { data: glabAuth } = useGlabCliAuth({
-    enabled: !isServer && isGitlab,
-    hostname: isGitlab ? gitProviderInfo?.host : null,
+    enabled: !isServer && gitProvider === 'gitlab',
+    hostname: gitProvider === 'gitlab' ? gitProviderInfo?.host : null,
   })
-  const forgeAuthenticated = isGitlab
-    ? (glabAuth?.authenticated ?? false)
-    : isGitHubAuthenticated
+  const { data: teaAuth } = useTeaCliAuth({
+    enabled: !isServer && gitProvider === 'gitea',
+    hostname: gitProvider === 'gitea' ? gitProviderInfo?.host : null,
+  })
+  const forgeAuthenticated = {
+    github: isGitHubAuthenticated,
+    gitlab: glabAuth?.authenticated ?? false,
+    gitea: teaAuth?.authenticated ?? false,
+  }[gitProvider]
   const { data: issueResult } = useGitHubIssues(projectPath, 'open', {
     enabled: !isServer && (forgeAuthenticated || projectId.includes(':')),
     staleTime: BADGE_STALE_TIME,
@@ -184,7 +191,7 @@ export function WorktreeDropdownMenu({
     ownerId: projectId,
   })
   const { data: alerts } = useDependabotAlerts(projectPath, projectId, 'open', {
-    enabled: !isServer && isGitHubAuthenticated && !isGitlab,
+    enabled: !isServer && isGitHubAuthenticated && isGithub,
     staleTime: BADGE_STALE_TIME,
   })
   const { data: advisories } = useRepositoryAdvisories(
@@ -192,7 +199,7 @@ export function WorktreeDropdownMenu({
     projectId,
     undefined,
     {
-      enabled: !isServer && isGitHubAuthenticated && !isGitlab,
+      enabled: !isServer && isGitHubAuthenticated && isGithub,
       staleTime: BADGE_STALE_TIME,
     }
   )
@@ -201,7 +208,7 @@ export function WorktreeDropdownMenu({
     projectId,
     undefined,
     {
-      enabled: !isServer && isGitHubAuthenticated && !isGitlab,
+      enabled: !isServer && isGitHubAuthenticated && isGithub,
       staleTime: BADGE_STALE_TIME,
     }
   )
@@ -504,7 +511,7 @@ export function WorktreeDropdownMenu({
                   : `${forgeLabels.pullRequest}s`}
               </DropdownMenuItem>
 
-              {!isGitlab && (
+              {isGithub && (
                 <DropdownMenuItem onClick={handleOpenWorkflowRuns}>
                   {failedWorkflowCount > 0 ? (
                     <AlertCircle className="mr-2 h-4 w-4 text-destructive" />
@@ -519,7 +526,7 @@ export function WorktreeDropdownMenu({
                 </DropdownMenuItem>
               )}
 
-              {!isGitlab && (showMobileGitHubItems || securityCount > 0) && (
+              {isGithub && (showMobileGitHubItems || securityCount > 0) && (
                 <DropdownMenuItem onClick={handleOpenSecurity}>
                   <ShieldAlert className="mr-2 h-4 w-4 text-warning" />
                   {securityCount > 0 ? `${securityCount} Security` : 'Security'}

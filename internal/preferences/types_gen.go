@@ -138,6 +138,7 @@ type AppPreferences struct {
 	KiroCLISource                   string                      `json:"kiro_cli_source"`
 	GHCLISource                     string                      `json:"gh_cli_source"`
 	GlabCLISource                   string                      `json:"glab_cli_source"`
+	TeaCLISource                    string                      `json:"tea_cli_source"`
 	WSLModeChosen                   bool                        `json:"wsl_mode_chosen"`
 	WSLEnabled                      bool                        `json:"wsl_enabled"`
 	WSLDistro                       string                      `json:"wsl_distro"`
@@ -292,6 +293,7 @@ func defaultAppPreferences() AppPreferences {
 		KiroCLISource:                   "jean",
 		GHCLISource:                     "jean",
 		GlabCLISource:                   "jean",
+		TeaCLISource:                    "jean",
 		WSLModeChosen:                   false,
 		WSLEnabled:                      false,
 		WSLDistro:                       "",
@@ -453,6 +455,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		KiroCLISource:                   "jean",
 		GHCLISource:                     "jean",
 		GlabCLISource:                   "jean",
+		TeaCLISource:                    "jean",
 		WSLModeChosen:                   false,
 		WSLEnabled:                      false,
 		WSLDistro:                       "",
@@ -605,6 +608,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "kiro_cli_source", alias: "", required: false, nullable: false}, &x.KiroCLISource),
 		decodeField(obj, fieldSpec{key: "gh_cli_source", alias: "", required: false, nullable: false}, &x.GHCLISource),
 		decodeField(obj, fieldSpec{key: "glab_cli_source", alias: "", required: false, nullable: false}, &x.GlabCLISource),
+		decodeField(obj, fieldSpec{key: "tea_cli_source", alias: "", required: false, nullable: false}, &x.TeaCLISource),
 		decodeField(obj, fieldSpec{key: "wsl_mode_chosen", alias: "", required: false, nullable: false}, &x.WSLModeChosen),
 		decodeField(obj, fieldSpec{key: "wsl_enabled", alias: "", required: false, nullable: false}, &x.WSLEnabled),
 		decodeField(obj, fieldSpec{key: "wsl_distro", alias: "", required: false, nullable: false}, &x.WSLDistro),

@@ -18,7 +18,7 @@ import {
 interface Params {
   activeTab: TabId
   setActiveTab: (tab: TabId) => void
-  /** Whether the GitHub-only Security and Discussions tabs are available (hidden for GitLab projects). */
+  /** Whether the GitHub-only Security and Discussions tabs are available (hidden for GitLab and Gitea projects). */
   githubOnlyTabsEnabled: boolean
   filteredIssues: GitHubIssue[]
   filteredPRs: GitHubPullRequest[]
@@ -139,7 +139,7 @@ export function useNewWorktreeKeyboard({
         const tab = TABS.find(t => t.key === key)
         if (tab) {
           e.preventDefault()
-          // GitHub-only tabs are hidden for GitLab; ignore their shortcut.
+          // GitHub-only tabs are hidden for GitLab and Gitea; ignore their shortcut.
           if (githubOnlyTabsEnabled || !GITHUB_ONLY_TABS.has(tab.id)) {
             setActiveTab(tab.id)
           }

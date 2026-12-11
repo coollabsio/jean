@@ -22,7 +22,7 @@ type TabId =
 
 interface UseLoadContextKeyboardOptions {
   activeTab: TabId
-  /** Whether the Security tab is available (hidden for GitLab projects). */
+  /** Whether the Security tab is available (hidden for GitLab and Gitea projects). */
   securityTabEnabled: boolean
   filteredIssues: GitHubIssue[]
   filteredPRs: GitHubPullRequest[]
@@ -103,7 +103,7 @@ export function useLoadContextKeyboard({
         }
         if (key === '4') {
           e.preventDefault()
-          // Security tab is hidden for GitLab projects — ignore its shortcut.
+          // Security tab is hidden for GitLab and Gitea projects — ignore its shortcut.
           if (securityTabEnabled) {
             onTabChange('security')
           }

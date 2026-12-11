@@ -21,6 +21,7 @@ import (
 	claudecli "github.com/coollabsio/jean/internal/cli/claude"
 	"github.com/coollabsio/jean/internal/cli/gh"
 	"github.com/coollabsio/jean/internal/cli/glab"
+	"github.com/coollabsio/jean/internal/cli/tea"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/jeanmcp"
 	"github.com/coollabsio/jean/internal/platform"
@@ -566,6 +567,16 @@ func buildArgs(rt *core.Runtime, in argsInput) ([]string, []string) {
 		args = append(args, "--allowedTools", "Bash(*"+glabPath+"*)")
 		if !strings.Contains(glabPath, "glab-cli/glab") {
 			args = append(args, "--allowedTools", "Bash(*glab-cli/glab*)")
+		}
+	}
+	if teaPath, ok := tea.ResolveAvailableBinary(rt); ok {
+		// A bare "tea" (PATH fallback) would allow any command containing
+		// "tea", such as "instead".
+		if strings.ContainsAny(teaPath, `/\`) {
+			args = append(args, "--allowedTools", "Bash(*"+teaPath+"*)")
+		}
+		if !strings.Contains(teaPath, "tea-cli/tea") {
+			args = append(args, "--allowedTools", "Bash(*tea-cli/tea*)")
 		}
 	}
 	args = append(args, "--allowedTools", "Bash(*claude-cli/claude*)")

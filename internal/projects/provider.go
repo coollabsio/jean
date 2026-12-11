@@ -3,7 +3,9 @@ package projects
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -15,8 +17,9 @@ import (
 )
 
 // Git hosting provider resolution.
-// Precedence: jean.json `provider.git` → origin remote host (github/gitlab in
-// the name) → origin host configured in glab → GitHub.
+// Precedence: jean.json `provider.git` → origin remote host (github, gitlab,
+// gitea, forgejo or codeberg in the name) → origin host of a tea login →
+// origin host configured in glab → GitHub.
 
 func init() {
 	core.CommandRequired("get_git_provider", []string{"project_path"}, getGitProvider)
@@ -24,10 +27,41 @@ func init() {
 
 // DefaultHost is the provider's public host.
 func (p GitProvider) DefaultHost() string {
-	if p == ProviderGitLab {
+	switch p {
+	case ProviderGitLab:
 		return "gitlab.com"
+	case ProviderGitea:
+		return "gitea.com"
 	}
 	return "github.com"
+}
+
+// DisplayName is the provider's name in user-facing messages.
+func (p GitProvider) DisplayName() string {
+	switch p {
+	case ProviderGitLab:
+		return "GitLab"
+	case ProviderGitea:
+		return "Gitea"
+	}
+	return "GitHub"
+}
+
+// PRNoun is what the provider calls a pull request.
+func (p GitProvider) PRNoun() string {
+	if p == ProviderGitLab {
+		return "merge request"
+	}
+	return "pull request"
+}
+
+// PRHeadRef is the remote ref that holds the head of PR number. GitLab
+// publishes merge requests under merge-requests/, GitHub and Gitea under pull/.
+func (p GitProvider) PRHeadRef(number uint32) string {
+	if p == ProviderGitLab {
+		return fmt.Sprintf("merge-requests/%d/head", number)
+	}
+	return fmt.Sprintf("pull/%d/head", number)
 }
 
 // pvAfterLast is the part of s after the last sep (all of s without one).
@@ -86,7 +120,7 @@ func ExtractRepoPath(remoteURL string) (string, bool) {
 }
 
 // DetectProviderFromURL classifies a remote by its host. ok is false when the
-// host names neither github nor gitlab (for example git.company.com).
+// host names no provider (for example git.company.com).
 func DetectProviderFromURL(remoteURL string) (provider GitProvider, host string, ok bool) {
 	host, ok = ExtractHost(remoteURL)
 	if !ok {
@@ -98,29 +132,47 @@ func DetectProviderFromURL(remoteURL string) (provider GitProvider, host string,
 		return ProviderGitHub, host, true
 	case strings.Contains(lower, "gitlab"):
 		return ProviderGitLab, host, true
+	case strings.Contains(lower, "gitea"), strings.Contains(lower, "forgejo"), strings.Contains(lower, "codeberg"):
+		return ProviderGitea, host, true
 	}
 	return "", "", false
 }
 
-// ResolveGitProvider is the effective provider and host of a repository.
-func ResolveGitProvider(repoPath string) (GitProvider, string) {
-	return pvResolveGitProvider(repoPath, pvGlabConfiguredHosts)
+// pvHostSource lists the hosts a forge CLI is logged in to. It classifies an
+// origin whose host names no provider.
+type pvHostSource struct {
+	provider GitProvider
+	hosts    func() []string
 }
 
-func pvResolveGitProvider(repoPath string, glabHosts func() []string) (GitProvider, string) {
+// pvCLIHostSources are consulted in order.
+var pvCLIHostSources = []pvHostSource{
+	{ProviderGitea, pvTeaLoginHosts},
+	{ProviderGitLab, pvGlabConfiguredHosts},
+}
+
+// ResolveGitProvider is the effective provider and host of a repository.
+func ResolveGitProvider(repoPath string) (GitProvider, string) {
+	return pvResolveGitProvider(repoPath, pvCLIHostSources)
+}
+
+func pvResolveGitProvider(repoPath string, cliHosts []pvHostSource) (GitProvider, string) {
 	cfg := pvReadProviderConfig(repoPath)
 	origin := pvOriginRemoteURL(repoPath)
 	originHost, hasOriginHost := ExtractHost(origin)
 
-	var provider GitProvider
+	provider := ProviderGitHub
 	if cfg != nil && cfg.Git != nil {
 		provider = *cfg.Git
 	} else if detected, _, ok := DetectProviderFromURL(origin); ok {
 		provider = detected
-	} else if hasOriginHost && pvContainsFold(glabHosts(), originHost) {
-		provider = ProviderGitLab
-	} else {
-		provider = ProviderGitHub
+	} else if hasOriginHost {
+		for _, src := range cliHosts {
+			if pvContainsFold(src.hosts(), originHost) {
+				provider = src.provider
+				break
+			}
+		}
 	}
 
 	// Host: explicit config → the origin host (covers self-hosted) → default.
@@ -269,6 +321,98 @@ func pvHostsFromGlabConfig(content string) []string {
 	return nil
 }
 
+// TeaLogin is one entry of `logins:` in tea's config.yml.
+type TeaLogin struct {
+	Name    string `yaml:"name"`
+	URL     string `yaml:"url"`
+	SSHHost string `yaml:"ssh_host"`
+}
+
+// Hosts are the bare hosts the login serves: its URL host and its SSH host.
+func (l TeaLogin) Hosts() []string {
+	var hosts []string
+	for _, raw := range []string{l.URL, l.SSHHost} {
+		if h := pvBareHost(raw); h != "" {
+			hosts = append(hosts, h)
+		}
+	}
+	return hosts
+}
+
+// TeaLoginForHost is the first tea login that serves host.
+func TeaLoginForHost(host string) (TeaLogin, bool) {
+	for _, l := range TeaLogins() {
+		if pvContainsFold(l.Hosts(), host) {
+			return l, true
+		}
+	}
+	return TeaLogin{}, false
+}
+
+// TeaLogins lists the logins in tea's config file, which tea finds the way
+// pvTeaConfigPath does. A missing or invalid file lists nothing.
+func TeaLogins() []TeaLogin {
+	home, _ := os.UserHomeDir()
+	content, err := os.ReadFile(pvTeaConfigPath(home))
+	if err != nil {
+		return nil
+	}
+	return pvParseTeaLogins(content)
+}
+
+func pvTeaLoginHosts() []string {
+	var hosts []string
+	for _, l := range TeaLogins() {
+		hosts = append(hosts, l.Hosts()...)
+	}
+	return hosts
+}
+
+// pvTeaConfigPath is tea's config file: tea/config.yml in the XDG config
+// home (github.com/adrg/xdg: XDG_CONFIG_HOME, else ~/.config on Linux,
+// ~/Library/Application Support on macOS, LOCALAPPDATA on Windows). tea
+// falls back to the legacy ~/.tea/tea.yml when only that exists.
+func pvTeaConfigPath(home string) string {
+	configHome := os.Getenv("XDG_CONFIG_HOME")
+	if !filepath.IsAbs(configHome) {
+		switch runtime.GOOS {
+		case "windows":
+			configHome = os.Getenv("LOCALAPPDATA")
+		case "darwin", "ios":
+			configHome = filepath.Join(home, "Library", "Application Support")
+		default:
+			configHome = filepath.Join(home, ".config")
+		}
+	}
+	current := filepath.Join(configHome, "tea", "config.yml")
+	if _, err := os.Stat(current); err != nil {
+		legacy := filepath.Join(home, ".tea", "tea.yml")
+		if _, err := os.Stat(legacy); err == nil {
+			return legacy
+		}
+	}
+	return current
+}
+
+func pvParseTeaLogins(content []byte) []TeaLogin {
+	var cfg struct {
+		Logins []TeaLogin `yaml:"logins"`
+	}
+	if err := yaml.Unmarshal(content, &cfg); err != nil {
+		return nil
+	}
+	return cfg.Logins
+}
+
+// pvBareHost is pvNormalizeHost without a port.
+func pvBareHost(raw string) string {
+	host := pvNormalizeHost(raw)
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		return h
+	}
+	return host
+}
+
 // pvNormalizeHost strips scheme, user@, path and trailing slash from a
 // user-supplied host, so it is a bare host for GITLAB_HOST / glab --hostname.
 func pvNormalizeHost(raw string) string {
@@ -279,7 +423,7 @@ func pvNormalizeHost(raw string) string {
 
 // GitProviderInfo is the resolved provider of a project, for provider-aware UI.
 type GitProviderInfo struct {
-	Provider string `json:"provider"` // "github" | "gitlab"
+	Provider string `json:"provider"` // "github" | "gitlab" | "gitea"
 	Host     string `json:"host"`
 }
 

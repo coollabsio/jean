@@ -74,6 +74,14 @@ import {
   glabCliQueryKeys,
 } from '@/services/glab-cli'
 import {
+  useTeaCliStatus,
+  useTeaCliAuth,
+  useTeaPathDetection,
+  useAvailableTeaVersions,
+  teaCliQueryKeys,
+} from '@/services/tea-cli'
+import { FORGE_CLIS } from '@/services/forge-cli'
+import {
   useCodexCliStatus,
   useCodexCliAuth,
   useAvailableCodexVersions,
@@ -145,6 +153,7 @@ import {
 import type { ClaudeAuthStatus } from '@/types/claude-cli'
 import type { GhAuthStatus } from '@/types/gh-cli'
 import type { GlabAuthStatus } from '@/types/glab-cli'
+import type { TeaAuthStatus } from '@/types/tea-cli'
 import type { CodexAuthStatus } from '@/types/codex-cli'
 import type { CodeRabbitAuthStatus } from '@/types/coderabbit-cli'
 import type { OpenCodeAuthStatus } from '@/types/opencode-cli'
@@ -358,6 +367,32 @@ function AutoCompactSelect({
   )
 }
 
+/** Jean-managed CLIs that Settings can uninstall (falls back to PATH). */
+const MANAGED_CLIS = {
+  claude: { name: 'Claude CLI', queryKeys: claudeCliQueryKeys.all },
+  codex: { name: 'Codex CLI', queryKeys: codexCliQueryKeys.all },
+  opencode: { name: 'OpenCode CLI', queryKeys: opencodeCliQueryKeys.all },
+  pi: { name: 'PI CLI', queryKeys: piCliQueryKeys.all },
+  gh: { name: FORGE_CLIS.gh.name, queryKeys: ghCliQueryKeys.all },
+  glab: { name: FORGE_CLIS.glab.name, queryKeys: glabCliQueryKeys.all },
+  tea: { name: FORGE_CLIS.tea.name, queryKeys: teaCliQueryKeys.all },
+  coderabbit: {
+    name: 'CodeRabbit CLI',
+    queryKeys: coderabbitCliQueryKeys.all,
+  },
+  commandcode: {
+    name: 'Command Code CLI',
+    queryKeys: commandcodeCliQueryKeys.all,
+  },
+  grok: { name: 'Grok CLI', queryKeys: grokCliQueryKeys.all },
+  kimi: { name: 'Kimi Code CLI', queryKeys: kimiCliQueryKeys.all },
+  devin: { name: 'Devin CLI', queryKeys: devinCliQueryKeys.all },
+} as const satisfies Record<
+  string,
+  { name: string; queryKeys: readonly unknown[] }
+>
+type ManagedCli = keyof typeof MANAGED_CLIS
+
 export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
   scope = 'general',
 }) => {
@@ -429,20 +464,9 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
   const isWebAccessView = !isNativeApp()
   const webAccessSoundsEnabled = preferences?.web_access_sounds_enabled ?? true
   const soundsEnabledInCurrentView = !isWebAccessView || webAccessSoundsEnabled
-  const [deleteCliTarget, setDeleteCliTarget] = useState<
-    | 'claude'
-    | 'codex'
-    | 'opencode'
-    | 'pi'
-    | 'gh'
-    | 'glab'
-    | 'coderabbit'
-    | 'commandcode'
-    | 'grok'
-    | 'kimi'
-    | 'devin'
-    | null
-  >(null)
+  const [deleteCliTarget, setDeleteCliTarget] = useState<ManagedCli | null>(
+    null
+  )
   const [isDeletingCli, setIsDeletingCli] = useState(false)
 
   const customCliProfiles = useMemo(
@@ -482,6 +506,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
   const { data: opencodePathDetection } = useOpenCodePathDetection()
   const { data: ghPathDetection } = useGhPathDetection()
   const { data: glabPathDetection } = useGlabPathDetection()
+  const { data: teaPathDetection } = useTeaPathDetection()
   const { data: coderabbitPathDetection } = useCodeRabbitPathDetection()
   const { data: cursorPathDetection } = useCursorPathDetection()
   const { data: piPathDetection } = usePiPathDetection()
@@ -502,6 +527,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
     isNewerVersion(claudeLatestStable.version, cliStatus.version)
   const { data: ghStatus, isLoading: isGhLoading } = useGhCliStatus()
   const { data: glabStatus, isLoading: isGlabLoading } = useGlabCliStatus()
+  const { data: teaStatus, isLoading: isTeaLoading } = useTeaCliStatus()
   const { data: cursorStatus, isLoading: isCursorLoading } =
     useCursorCliStatus()
   const { data: piStatus, isLoading: isPiLoading } = usePiCliStatus()
@@ -528,6 +554,16 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
     !!glabStatus?.version &&
     !!glabLatestStable &&
     isNewerVersion(glabLatestStable.version, glabStatus.version)
+  const isTeaPathSource = preferences?.tea_cli_source === 'path'
+  const { data: teaVersions, isLoading: isTeaVersionsLoading } =
+    useAvailableTeaVersions({
+      enabled: isTeaPathSource && !!teaStatus?.installed,
+    })
+  const teaLatestStable = teaVersions?.find(v => !v.prerelease)
+  const teaHasUpdate =
+    !!teaStatus?.version &&
+    !!teaLatestStable &&
+    isNewerVersion(teaLatestStable.version, teaStatus.version)
   const { data: codexStatus, isLoading: isCodexLoading } = useCodexCliStatus()
   const isCodexPathSource = preferences?.codex_cli_source === 'path'
   const { data: codexVersions, isLoading: isCodexVersionsLoading } =
@@ -577,6 +613,9 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
   })
   const { data: glabAuth, isLoading: isGlabAuthLoading } = useGlabCliAuth({
     enabled: !!glabStatus?.installed,
+  })
+  const { data: teaAuth, isLoading: isTeaAuthLoading } = useTeaCliAuth({
+    enabled: !!teaStatus?.installed,
   })
   const { data: codexAuth, isLoading: isCodexAuthLoading } = useCodexCliAuth({
     enabled: !!codexStatus?.installed,
@@ -638,6 +677,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
     claude: preferences?.claude_cli_source,
     gh: preferences?.gh_cli_source,
     glab: preferences?.glab_cli_source,
+    tea: preferences?.tea_cli_source,
     codex: preferences?.codex_cli_source,
     opencode: preferences?.opencode_cli_source,
     pi: preferences?.pi_cli_source,
@@ -652,6 +692,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
       claude: preferences?.claude_cli_source,
       gh: preferences?.gh_cli_source,
       glab: preferences?.glab_cli_source,
+      tea: preferences?.tea_cli_source,
       codex: preferences?.codex_cli_source,
       opencode: preferences?.opencode_cli_source,
       pi: preferences?.pi_cli_source,
@@ -669,6 +710,9 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
     }
     if (cur.glab !== prevSources.current.glab) {
       queryClient.invalidateQueries({ queryKey: glabCliQueryKeys.status() })
+    }
+    if (cur.tea !== prevSources.current.tea) {
+      queryClient.invalidateQueries({ queryKey: teaCliQueryKeys.status() })
     }
     if (cur.codex !== prevSources.current.codex) {
       queryClient.invalidateQueries({ queryKey: codexCliQueryKeys.status() })
@@ -703,6 +747,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
     preferences?.claude_cli_source,
     preferences?.gh_cli_source,
     preferences?.glab_cli_source,
+    preferences?.tea_cli_source,
     preferences?.codex_cli_source,
     preferences?.opencode_cli_source,
     preferences?.pi_cli_source,
@@ -730,6 +775,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
   const [checkingClaudeAuth, setCheckingClaudeAuth] = useState(false)
   const [checkingGhAuth, setCheckingGhAuth] = useState(false)
   const [checkingGlabAuth, setCheckingGlabAuth] = useState(false)
+  const [checkingTeaAuth, setCheckingTeaAuth] = useState(false)
   const [checkingCodexAuth, setCheckingCodexAuth] = useState(false)
   const [checkingCodeRabbitAuth, setCheckingCodeRabbitAuth] = useState(false)
   const [checkingOpenCodeAuth, setCheckingOpenCodeAuth] = useState(false)
@@ -963,58 +1009,30 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
     }
   }
 
+  const managedCliPathFound: Record<ManagedCli, boolean | undefined> = {
+    claude: pathDetection?.found,
+    codex: codexPathDetection?.found,
+    opencode: opencodePathDetection?.found,
+    pi: piPathDetection?.found,
+    gh: ghPathDetection?.found,
+    glab: glabPathDetection?.found,
+    tea: teaPathDetection?.found,
+    coderabbit: coderabbitPathDetection?.found,
+    commandcode: commandcodePathDetection?.found,
+    grok: grokPathDetection?.found,
+    kimi: kimiPathDetection?.found,
+    devin: devinPathDetection?.found,
+  }
+
   const handleConfirmDeleteCli = async () => {
     if (!deleteCliTarget) return
     const target = deleteCliTarget
-    const labelMap = {
-      claude: { name: 'Claude CLI', cmd: 'uninstall_claude_cli' as const },
-      codex: { name: 'Codex CLI', cmd: 'uninstall_codex_cli' as const },
-      opencode: {
-        name: 'OpenCode CLI',
-        cmd: 'uninstall_opencode_cli' as const,
-      },
-      pi: { name: 'PI CLI', cmd: 'uninstall_pi_cli' as const },
-      gh: { name: 'GitHub CLI', cmd: 'uninstall_gh_cli' as const },
-      glab: { name: 'GitLab CLI', cmd: 'uninstall_glab_cli' as const },
-      coderabbit: {
-        name: 'CodeRabbit CLI',
-        cmd: 'uninstall_coderabbit_cli' as const,
-      },
-      commandcode: {
-        name: 'Command Code CLI',
-        cmd: 'uninstall_commandcode_cli' as const,
-      },
-      grok: { name: 'Grok CLI', cmd: 'uninstall_grok_cli' as const },
-      kimi: { name: 'Kimi Code CLI', cmd: 'uninstall_kimi_cli' as const },
-      devin: { name: 'Devin CLI', cmd: 'uninstall_devin_cli' as const },
-    }
-    const { name, cmd } = labelMap[target]
+    const { name, queryKeys } = MANAGED_CLIS[target]
     setIsDeletingCli(true)
     const toastId = toast.loading(`Removing Jean-managed ${name}...`)
     try {
-      await invokeForOptionalServer(optionalServerId, cmd)
-      const sourceKey =
-        target === 'claude'
-          ? 'claude_cli_source'
-          : target === 'codex'
-            ? 'codex_cli_source'
-            : target === 'opencode'
-              ? 'opencode_cli_source'
-              : target === 'pi'
-                ? 'pi_cli_source'
-                : target === 'gh'
-                  ? 'gh_cli_source'
-                  : target === 'commandcode'
-                    ? 'commandcode_cli_source'
-                    : target === 'grok'
-                      ? 'grok_cli_source'
-                      : target === 'kimi'
-                        ? 'kimi_cli_source'
-                        : target === 'devin'
-                          ? 'devin_cli_source'
-                          : target === 'glab'
-                            ? 'glab_cli_source'
-                            : 'coderabbit_cli_source'
+      await invokeForOptionalServer(optionalServerId, `uninstall_${target}_cli`)
+      const sourceKey = `${target}_cli_source` as const
       await new Promise<void>((resolve, reject) => {
         patchPreferences.mutate(
           { [sourceKey]: 'path' } as Partial<AppPreferences>,
@@ -1024,51 +1042,8 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
           }
         )
       })
-      const queryKeys =
-        target === 'claude'
-          ? claudeCliQueryKeys.all
-          : target === 'codex'
-            ? codexCliQueryKeys.all
-            : target === 'opencode'
-              ? opencodeCliQueryKeys.all
-              : target === 'pi'
-                ? piCliQueryKeys.all
-                : target === 'gh'
-                  ? ghCliQueryKeys.all
-                  : target === 'commandcode'
-                    ? commandcodeCliQueryKeys.all
-                    : target === 'grok'
-                      ? grokCliQueryKeys.all
-                      : target === 'kimi'
-                        ? kimiCliQueryKeys.all
-                        : target === 'devin'
-                          ? devinCliQueryKeys.all
-                          : target === 'glab'
-                            ? glabCliQueryKeys.all
-                            : coderabbitCliQueryKeys.all
       queryClient.invalidateQueries({ queryKey: queryKeys })
-      const pathFound =
-        target === 'claude'
-          ? pathDetection?.found
-          : target === 'codex'
-            ? codexPathDetection?.found
-            : target === 'opencode'
-              ? opencodePathDetection?.found
-              : target === 'pi'
-                ? piPathDetection?.found
-                : target === 'gh'
-                  ? ghPathDetection?.found
-                  : target === 'commandcode'
-                    ? commandcodePathDetection?.found
-                    : target === 'grok'
-                      ? grokPathDetection?.found
-                      : target === 'kimi'
-                        ? kimiPathDetection?.found
-                        : target === 'devin'
-                          ? devinPathDetection?.found
-                          : target === 'glab'
-                            ? glabPathDetection?.found
-                            : coderabbitPathDetection?.found
+      const pathFound = managedCliPathFound[target]
       if (pathFound) {
         toast.success(`Jean-managed ${name} removed. Using system PATH.`, {
           id: toastId,
@@ -1107,6 +1082,19 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: glabCliQueryKeys.all })
+          },
+        }
+      )
+    }
+  }
+
+  const handleTeaSourceChange = (value: 'jean' | 'path') => {
+    if (preferences) {
+      patchPreferences.mutate(
+        { tea_cli_source: value },
+        {
+          onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: teaCliQueryKeys.all })
           },
         }
       )
@@ -1611,6 +1599,30 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
     openCliLoginModal('glab', glabStatus.path, ['auth', 'login'])
   }, [glabStatus?.path, openCliLoginModal, queryClient, serverId])
 
+  const handleTeaLogin = useCallback(async () => {
+    if (!teaStatus?.path) return
+
+    // First check if already authenticated
+    setCheckingTeaAuth(true)
+    try {
+      // Invalidate cache and refetch to get fresh status
+      await queryClient.invalidateQueries({ queryKey: teaCliQueryKeys.auth() })
+      const result = await queryClient.fetchQuery<TeaAuthStatus>({
+        queryKey: [...teaCliQueryKeys.auth(), serverId],
+      })
+
+      if (result?.authenticated) {
+        toast.success('Gitea CLI is already authenticated')
+        return
+      }
+    } finally {
+      setCheckingTeaAuth(false)
+    }
+
+    // Not authenticated, open login modal
+    openCliLoginModal('tea', teaStatus.path, FORGE_CLIS.tea.loginArgs)
+  }, [teaStatus?.path, openCliLoginModal, queryClient, serverId])
+
   const handleCodexLogin = useCallback(async () => {
     if (!codexStatus?.path) return
 
@@ -1696,6 +1708,11 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
     if (!glabStatus?.path) return
     openCliLoginModal('glab', glabStatus.path, ['auth', 'login'])
   }, [glabStatus?.path, openCliLoginModal])
+
+  const handleTeaRelogin = useCallback(() => {
+    if (!teaStatus?.path) return
+    openCliLoginModal('tea', teaStatus.path, FORGE_CLIS.tea.loginArgs)
+  }, [teaStatus?.path, openCliLoginModal])
 
   const handleCodexRelogin = useCallback(() => {
     if (!codexStatus?.path) return
@@ -2120,6 +2137,76 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
               ) : (
                 <CliChangeVersionButton
                   onClick={() => openCliUpdateModal('glab')}
+                />
+              )
+            }
+          />
+        </SettingsSection>
+      )}
+
+      {hasBackend() && scope === 'github' && (
+        <SettingsSection
+          title={
+            <span className="inline-flex items-center gap-1.5">
+              Gitea CLI
+              <BetaBadge />
+            </span>
+          }
+          anchorId="pref-gitea-section-cli"
+          actions={
+            <CliAuthActions
+              installed={!!teaStatus?.installed}
+              checking={checkingTeaAuth || isTeaAuthLoading}
+              authenticated={!!teaAuth?.authenticated}
+              onSignIn={handleTeaLogin}
+              onSignInAgain={handleTeaRelogin}
+            />
+          }
+        >
+          <CliInstallFields
+            backendName="Gitea CLI"
+            binary="tea"
+            source={preferences?.tea_cli_source ?? 'jean'}
+            onSourceChange={handleTeaSourceChange}
+            pathDetection={teaPathDetection}
+            activePath={
+              preferences?.tea_cli_source === 'path'
+                ? teaPathDetection?.path
+                : teaStatus?.path
+            }
+            loading={isTeaLoading}
+            installed={!!teaStatus?.installed}
+            version={teaStatus?.version}
+            description={
+              teaStatus?.installed
+                ? 'Enables Gitea, Forgejo, and Codeberg issues and pull requests'
+                : 'Optional — enables Gitea, Forgejo, and Codeberg issues and pull requests'
+            }
+            onInstall={() => openCliUpdateModal('tea')}
+            onUninstall={() => setDeleteCliTarget('tea')}
+            actions={
+              isTeaPathSource ? (
+                <CliUpdateButton
+                  checking={isTeaVersionsLoading}
+                  hasUpdate={teaHasUpdate}
+                  latestVersion={teaLatestStable?.version}
+                  onUpdate={() => {
+                    const action = getPathUpdateAction(
+                      teaStatus?.path,
+                      teaPathDetection?.package_manager,
+                      'tea',
+                      null
+                    )
+                    if (action) {
+                      openCliLoginModal('tea', action[0], action[1], 'update')
+                    } else {
+                      openCliUpdateModal('tea')
+                    }
+                  }}
+                />
+              ) : (
+                <CliChangeVersionButton
+                  onClick={() => openCliUpdateModal('tea')}
                 />
               )
             }
@@ -4337,51 +4424,12 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
           <AlertDialogHeader>
             <AlertDialogTitle>
               Delete Jean-managed{' '}
-              {deleteCliTarget === 'claude'
-                ? 'Claude CLI'
-                : deleteCliTarget === 'codex'
-                  ? 'Codex CLI'
-                  : deleteCliTarget === 'opencode'
-                    ? 'OpenCode CLI'
-                    : deleteCliTarget === 'coderabbit'
-                      ? 'CodeRabbit CLI'
-                      : deleteCliTarget === 'commandcode'
-                        ? 'Command Code CLI'
-                        : deleteCliTarget === 'grok'
-                          ? 'Grok CLI'
-                          : deleteCliTarget === 'kimi'
-                            ? 'Kimi Code CLI'
-                            : deleteCliTarget === 'devin'
-                              ? 'Devin CLI'
-                              : deleteCliTarget === 'pi'
-                                ? 'PI CLI'
-                                : 'GitHub CLI'}
-              ?
+              {deleteCliTarget ? MANAGED_CLIS[deleteCliTarget].name : ''}?
             </AlertDialogTitle>
             <AlertDialogDescription>
               {(() => {
                 const pathFound =
-                  deleteCliTarget === 'claude'
-                    ? pathDetection?.found
-                    : deleteCliTarget === 'codex'
-                      ? codexPathDetection?.found
-                      : deleteCliTarget === 'opencode'
-                        ? opencodePathDetection?.found
-                        : deleteCliTarget === 'gh'
-                          ? ghPathDetection?.found
-                          : deleteCliTarget === 'coderabbit'
-                            ? coderabbitPathDetection?.found
-                            : deleteCliTarget === 'commandcode'
-                              ? commandcodePathDetection?.found
-                              : deleteCliTarget === 'grok'
-                                ? grokPathDetection?.found
-                                : deleteCliTarget === 'kimi'
-                                  ? kimiPathDetection?.found
-                                  : deleteCliTarget === 'devin'
-                                    ? devinPathDetection?.found
-                                    : deleteCliTarget === 'pi'
-                                      ? piPathDetection?.found
-                                      : false
+                  deleteCliTarget && managedCliPathFound[deleteCliTarget]
                 return pathFound
                   ? 'The Jean-managed binary will be removed and the source will switch to System PATH. You can reinstall it later from this page.'
                   : 'The Jean-managed binary will be removed. No System PATH version was detected, so this backend will be unavailable until you reinstall it.'

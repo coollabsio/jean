@@ -113,54 +113,6 @@ func isMissingGitHubItem(stderr string) bool {
 }
 
 // =============================================================================
-// GitLab delegation
-// =============================================================================
-
-// GitLab is the GitLab side of the GitHub commands, used when a project
-// resolves to GitLab. This package cannot import the gitlab package (it
-// imports this one for the shared types), so internal/integrations/gitlab
-// installs itself with SetGitLab in init().
-type GitLab interface {
-	// IsGitLabProject reports whether the project's git provider is GitLab.
-	IsGitLabProject(projectPath string) bool
-	ListLabels(rt *core.Runtime, projectPath string) ([]Label, error)
-	ListIssues(rt *core.Runtime, projectPath string, state *string) (IssueListResult, error)
-	SearchIssues(rt *core.Runtime, projectPath, query string) ([]Issue, error)
-	GetIssueByNumber(rt *core.Runtime, projectPath string, number uint32) (Issue, error)
-	GetIssueDetail(rt *core.Runtime, projectPath string, number uint32) (IssueDetail, error)
-	ListMRs(rt *core.Runtime, projectPath string, state *string) ([]PullRequest, error)
-	SearchMRs(rt *core.Runtime, projectPath, query string) ([]PullRequest, error)
-	GetMRByNumber(rt *core.Runtime, projectPath string, number uint32) (PullRequest, error)
-	GetMRDetail(rt *core.Runtime, projectPath string, number uint32) (PullRequestDetail, error)
-	GetMRReviewComments(rt *core.Runtime, projectPath string, number uint32) ([]ReviewComment, error)
-	GetMRDiff(rt *core.Runtime, projectPath string, number uint32) (string, error)
-	FetchMRStatus(rt *core.Runtime, projectPath string, number uint32) (MRStatus, error)
-}
-
-// MRStatus is the part of gitlab.MRStatusRaw that PR status uses.
-type MRStatus struct {
-	State          string
-	IsDraft        bool
-	PipelineStatus *string
-	MergeStatus    *string
-	TargetBranch   string
-}
-
-var gitlab GitLab
-
-// SetGitLab installs the GitLab delegate. Until it is set, every project is
-// treated as GitHub.
-func SetGitLab(g GitLab) { gitlab = g }
-
-// gitlabFor returns the delegate when projectPath is a GitLab project.
-func gitlabFor(projectPath string) GitLab {
-	if gitlab != nil && gitlab.IsGitLabProject(projectPath) {
-		return gitlab
-	}
-	return nil
-}
-
-// =============================================================================
 // Remotes and repository identity
 // =============================================================================
 
@@ -202,10 +154,10 @@ func forgeURLForRemote(repoPath, remote string) (string, error) {
 		return "", fmt.Errorf("Failed to get remote URL: %s", out.stderr)
 	}
 	raw := strings.TrimSpace(out.stdout)
-	if url, ok := forgeWebBaseURL(raw, gitlabFor(repoPath) != nil); ok {
+	if url, ok := projects.ForgeWebBaseURL(raw, providerOf(repoPath)); ok {
 		return url, nil
 	}
-	return "", fmt.Errorf("Remote URL is not a GitHub or GitLab repository: %s", raw)
+	return "", fmt.Errorf("Remote URL is not a GitHub, GitLab or Gitea repository: %s", raw)
 }
 
 // Remote is a git remote with its normalized web URL.
@@ -214,8 +166,7 @@ type Remote struct {
 	URL  string `json:"url"`
 }
 
-// githubRemotes lists the remotes that point at GitHub or GitLab, origin
-// first.
+// githubRemotes lists the remotes that point at a forge, origin first.
 func githubRemotes(repoPath string) ([]Remote, error) {
 	out, err := runGit(repoPath, "remote")
 	if err != nil {
@@ -224,7 +175,7 @@ func githubRemotes(repoPath string) ([]Remote, error) {
 	if !out.ok {
 		return nil, fmt.Errorf("Failed to list remotes: %s", out.stderr)
 	}
-	treatAsGitLab := gitlabFor(repoPath) != nil
+	provider := providerOf(repoPath)
 	var remotes []Remote
 	for _, line := range strings.Split(out.stdout, "\n") {
 		name := strings.TrimSpace(line)
@@ -235,7 +186,7 @@ func githubRemotes(repoPath string) ([]Remote, error) {
 		if err != nil || !urlOut.ok {
 			continue
 		}
-		if url, ok := forgeWebBaseURL(strings.TrimSpace(urlOut.stdout), treatAsGitLab); ok {
+		if url, ok := projects.ForgeWebBaseURL(strings.TrimSpace(urlOut.stdout), provider); ok {
 			remotes = append(remotes, Remote{Name: name, URL: url})
 		}
 	}
@@ -249,40 +200,6 @@ func trimSuffixAll(s, suffix string) string {
 		s = strings.TrimSuffix(s, suffix)
 	}
 	return s
-}
-
-func hostUsesGitLabWebPaths(host string) bool {
-	lower := strings.ToLower(host)
-	return lower == "gitlab.com" || strings.Contains(lower, "gitlab")
-}
-
-// forgeWebBaseURL returns an https (or preserved
-// http) web URL for github.com and GitLab hosts, nothing for other forges.
-func forgeWebBaseURL(remoteURL string, treatAsGitLab bool) (string, bool) {
-	host, ok := projects.ExtractHost(remoteURL)
-	if !ok {
-		return "", false
-	}
-	path, ok := projects.ExtractRepoPath(remoteURL)
-	if !ok {
-		return "", false
-	}
-	lower := strings.ToLower(host)
-	isGitLab := hostUsesGitLabWebPaths(host) || (treatAsGitLab && !strings.Contains(lower, "github"))
-	if lower != "github.com" && !isGitLab {
-		return "", false
-	}
-	for _, scheme := range []string{"https", "http"} {
-		if rest, found := strings.CutPrefix(remoteURL, scheme+"://"); found {
-			authority, _, _ := strings.Cut(rest, "/")
-			authority = authority[strings.LastIndex(authority, "@")+1:]
-			if authority == "" {
-				return "", false
-			}
-			return scheme + "://" + authority + "/" + path, true
-		}
-	}
-	return "https://" + lower + "/" + path, true
 }
 
 // LinkedRepo is a GitHub repository reached through one of the project's

@@ -25,6 +25,8 @@ import { Button } from '@/components/ui/button'
 import { useClaudeCliSetup } from '@/services/claude-cli'
 import { useGhCliSetup } from '@/services/gh-cli'
 import { useGlabCliSetup } from '@/services/glab-cli'
+import { useTeaCliSetup } from '@/services/tea-cli'
+import { FORGE_CLIS } from '@/services/forge-cli'
 import { useCodexCliSetup } from '@/services/codex-cli'
 import { useOpenCodeCliSetup } from '@/services/opencode-cli'
 import { usePiCliSetup } from '@/services/pi-cli'
@@ -129,6 +131,27 @@ function GlabCliReinstallModalContent({ open, onOpenChange }: ModalProps) {
     <CliReinstallModalUI
       setup={setup}
       cliType="glab"
+      open={open}
+      onOpenChange={onOpenChange}
+    />
+  )
+}
+
+/**
+ * Gitea CLI specific modal - calls ONLY useTeaCliSetup
+ * This ensures only one event listener is active
+ */
+export function TeaCliReinstallModal({ open, onOpenChange }: ModalProps) {
+  if (!open) return null
+  return <TeaCliReinstallModalContent open={open} onOpenChange={onOpenChange} />
+}
+
+function TeaCliReinstallModalContent({ open, onOpenChange }: ModalProps) {
+  const setup = useTeaCliSetup()
+  return (
+    <CliReinstallModalUI
+      setup={setup}
+      cliType="tea"
       open={open}
       onOpenChange={onOpenChange}
     />
@@ -320,6 +343,7 @@ interface CliReinstallModalUIProps {
     | 'claude'
     | 'gh'
     | 'glab'
+    | 'tea'
     | 'codex'
     | 'opencode'
     | 'pi'
@@ -357,9 +381,7 @@ function CliReinstallModalUI({
                     ? 'Kimi Code CLI'
                     : cliType === 'devin'
                       ? 'Devin CLI'
-                      : cliType === 'glab'
-                        ? 'GitLab CLI'
-                        : 'GitHub CLI'
+                      : FORGE_CLIS[cliType].name
   const target = updateTargetLabel(useOptionalSettingsTargetServerId())
 
   // Store setup in ref for stable callback reference

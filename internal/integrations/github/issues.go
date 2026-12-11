@@ -1,6 +1,7 @@
 package github
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,8 +27,8 @@ func ParseLabelsResponse(stdout string) ([]Label, error) {
 
 // ListLabels returns every label, sorted case-insensitively.
 func ListLabels(rt *core.Runtime, projectPath string) ([]Label, error) {
-	if gl := gitlabFor(projectPath); gl != nil {
-		return gl.ListLabels(rt, projectPath)
+	if f := ForgeFor(projectPath); f != nil {
+		return f.ListLabels(context.Background(), rt, projectPath)
 	}
 	out, err := runGh(rt, projectPath, "gh label list", "label", "list", "--json", "name,color", "-L", "1000")
 	if err != nil {
@@ -123,8 +124,8 @@ func listIssuesOnce(rt *core.Runtime, projectPath, state string, source *LinkedR
 // ListIssues lists issues across every linked GitHub remote.
 // state is "open" (default), "closed", or "all".
 func ListIssues(rt *core.Runtime, projectPath string, state *string) (IssueListResult, error) {
-	if gl := gitlabFor(projectPath); gl != nil {
-		return gl.ListIssues(rt, projectPath, state)
+	if f := ForgeFor(projectPath); f != nil {
+		return f.ListIssues(context.Background(), rt, projectPath, state)
 	}
 	stateArg := "open"
 	if state != nil {
@@ -241,8 +242,8 @@ func searchIssuesOnce(rt *core.Runtime, projectPath, query string, source *Linke
 
 // SearchIssues searches issues (GitHub search syntax).
 func SearchIssues(rt *core.Runtime, projectPath, query string) ([]Issue, error) {
-	if gl := gitlabFor(projectPath); gl != nil {
-		return gl.SearchIssues(rt, projectPath, query)
+	if f := ForgeFor(projectPath); f != nil {
+		return f.SearchIssues(context.Background(), rt, projectPath, query)
 	}
 	batches, err := collectLinked(projectPath, func(source *LinkedRepo) ([]Issue, error) {
 		return searchIssuesOnce(rt, projectPath, query, source)
@@ -282,8 +283,8 @@ func viewIssueOnce(rt *core.Runtime, projectPath string, number uint32, source *
 
 // GetIssueByNumber returns the first match across linked remotes.
 func GetIssueByNumber(rt *core.Runtime, projectPath string, number uint32) (Issue, error) {
-	if gl := gitlabFor(projectPath); gl != nil {
-		return gl.GetIssueByNumber(rt, projectPath, number)
+	if f := ForgeFor(projectPath); f != nil {
+		return f.GetIssue(context.Background(), rt, projectPath, number)
 	}
 	issues, err := ListIssuesByNumber(rt, projectPath, number)
 	if err != nil {
@@ -298,8 +299,8 @@ func GetIssueByNumber(rt *core.Runtime, projectPath string, number uint32) (Issu
 // ListIssuesByNumber returns every issue with number: the same number in
 // two linked repositories is returned twice, each stamped with its source.
 func ListIssuesByNumber(rt *core.Runtime, projectPath string, number uint32) ([]Issue, error) {
-	if gl := gitlabFor(projectPath); gl != nil {
-		issue, err := gl.GetIssueByNumber(rt, projectPath, number)
+	if f := ForgeFor(projectPath); f != nil {
+		issue, err := f.GetIssue(context.Background(), rt, projectPath, number)
 		if err != nil {
 			if strings.Contains(err.Error(), "not found") {
 				return []Issue{}, nil
@@ -339,8 +340,8 @@ func byNumber[T any](projectPath string, view func(*LinkedRepo) (T, error)) ([]T
 // GetIssue returns the issue with comments. repo is
 // `owner/name` when the issue is not on the gh default repository.
 func GetIssue(rt *core.Runtime, projectPath string, number uint32, repo string) (IssueDetail, error) {
-	if gl := gitlabFor(projectPath); gl != nil {
-		return gl.GetIssueDetail(rt, projectPath, number)
+	if f := ForgeFor(projectPath); f != nil {
+		return f.GetIssueDetail(context.Background(), rt, projectPath, number)
 	}
 	args := withRepo([]string{"issue", "view", strconv.FormatUint(uint64(number), 10), "--json", issueListJSON + ",comments"}, repo)
 	out, err := runGh(rt, projectPath, "gh issue view", args...)
@@ -373,7 +374,7 @@ func AddComment(rt *core.Runtime, projectPath, kind string, number uint32, body,
 	if strings.TrimSpace(body) == "" {
 		return errors.New("Comment is empty")
 	}
-	if gitlabFor(projectPath) != nil {
+	if ForgeFor(projectPath) != nil {
 		return errors.New("Commenting is only supported for GitHub projects")
 	}
 	args := withRepo([]string{kind, "comment", strconv.FormatUint(uint64(number), 10), "--body-file", "-"}, repo)

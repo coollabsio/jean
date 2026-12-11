@@ -592,7 +592,7 @@ export function ProjectCanvasView({
     projectId: project?.id,
   })
   const gitProvider = gitProviderInfo?.provider ?? 'github'
-  const isGitlab = gitProvider === 'gitlab'
+  const isGithub = gitProvider === 'github'
   const forgeLabels = providerLabels(gitProvider)
   const { data: openPRs } = useGitHubPRs(project?.path ?? null, 'open', {
     ownerId: projectId ?? undefined,
@@ -600,11 +600,11 @@ export function ProjectCanvasView({
 
   // Forge counts for the project actions menu. Trigger the gh auth query
   // directly so it works on web access (App.tsx only runs it in native mode).
-  const { data: ghAuth } = useGhCliAuth({ enabled: !isGitlab })
-  const githubCountsEnabled = !isGitlab && !!ghAuth?.authenticated
+  const { data: ghAuth } = useGhCliAuth({ enabled: isGithub })
+  const githubCountsEnabled = isGithub && !!ghAuth?.authenticated
   const FORGE_COUNT_STALE_TIME = 5 * 60 * 1000
   const { data: issueResult } = useGitHubIssues(project?.path ?? null, 'open', {
-    enabled: isGitlab || githubCountsEnabled,
+    enabled: !isGithub || githubCountsEnabled,
     staleTime: FORGE_COUNT_STALE_TIME,
     ownerId: projectId ?? undefined,
   })
@@ -2972,7 +2972,7 @@ export function ProjectCanvasView({
             ? `${openPRCount} ${forgeLabels.pullRequestsShort}`
             : forgeLabels.pullRequestsShort}
         </DropdownMenuItem>
-        {!isGitlab && (
+        {isGithub && (
           <DropdownMenuItem
             onSelect={() =>
               useUIStore.getState().setWorkflowRunsModalOpen(true, {
@@ -2993,7 +2993,7 @@ export function ProjectCanvasView({
                 : 'Workflows'}
           </DropdownMenuItem>
         )}
-        {!isGitlab && (
+        {isGithub && (
           <DropdownMenuItem
             onSelect={() => {
               useProjectsStore.getState().selectProject(projectId)

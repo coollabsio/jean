@@ -52,7 +52,7 @@ describe('GeneralPane settings structure', () => {
       'utf8'
     )
 
-    expect(source.match(/<CliInstallFields/g)).toHaveLength(12)
+    expect(source.match(/<CliInstallFields/g)).toHaveLength(13)
   })
 
   it('renders the Kimi auto-steer toggle inside Kimi settings', () => {
@@ -262,7 +262,7 @@ describe('GeneralPane settings structure', () => {
     }
   })
 
-  it('marks the GitLab CLI settings section as beta', () => {
+  it('marks the GitLab and Gitea CLI settings sections as beta', () => {
     const source = readFileSync(
       'src/components/preferences/panes/GeneralPane.tsx',
       'utf8'
@@ -272,6 +272,11 @@ describe('GeneralPane settings structure', () => {
     const section = source.slice(anchor - 250, anchor)
     expect(section).toContain('GitLab CLI')
     expect(section).toContain('<BetaBadge />')
+    const gitea = source.indexOf('anchorId="pref-gitea-section-cli"')
+    expect(gitea).toBeGreaterThan(-1)
+    const giteaSection = source.slice(gitea - 250, gitea)
+    expect(giteaSection).toContain('Gitea CLI')
+    expect(giteaSection).toContain('<BetaBadge />')
     const githubCli = source.indexOf('title="GitHub CLI"')
     expect(githubCli).toBeGreaterThan(-1)
     expect(source.slice(githubCli, githubCli + 200)).not.toContain(

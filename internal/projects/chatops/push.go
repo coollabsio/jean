@@ -6,10 +6,12 @@ import (
 	"log"
 	"strconv"
 	"strings"
+
+	"github.com/coollabsio/jean/internal/projects"
 )
 
 // prPushResult is the result of a push. pushedRemote/pushedBranch are "" on
-// fallback, permission denial and GitLab pushes.
+// fallback, permission denial and pushes on other forges.
 type prPushResult struct {
 	output           string
 	fellBack         bool
@@ -187,8 +189,8 @@ func prForcePushHead(repoPath, remote, headRef string, startErr string) (prPushR
 // the fork remote (added when missing) for fork PRs. It falls back to a
 // regular push when gh or the PR push fails.
 func prGitPushToPR(repoPath string, prNumber uint32, ghBinary string) (prPushResult, error) {
-	// GitLab MR source branches are regular origin branches.
-	if isGitLabRepo(repoPath) {
+	// Off GitHub, PR source branches are taken to be regular origin branches.
+	if gitProvider(repoPath) != projects.ProviderGitHub {
 		out, err := prGitPush(repoPath, "origin")
 		if err != nil {
 			return prPushResult{}, err

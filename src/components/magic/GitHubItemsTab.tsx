@@ -13,10 +13,8 @@ import {
   TooltipContent,
 } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { isGhAuthError } from '@/services/github'
-import { GhAuthError } from '@/components/shared/GhAuthError'
-import { isGlabAuthError } from '@/services/glab-cli'
-import { GlabAuthError } from '@/components/shared/GlabAuthError'
+import { isForgeCliAuthError } from '@/services/forge-cli'
+import { ForgeCliAuthError } from '@/components/shared/ForgeCliAuthError'
 import { providerLabels } from '@/services/git-provider'
 import { LoadedIssueItem, LoadedPRItem } from './LoadContextItems'
 import { IssueItem, PRItem } from '@/components/worktree/NewWorktreeItems'
@@ -75,7 +73,7 @@ interface GitHubItemsTabProps {
   /**
    * Whether the git-host provider has been resolved. While false the provider
    * still defaults to `github`, so we defer the auth-error branch to avoid a
-   * transient "Sign in to GitHub" flash on GitLab projects.
+   * transient "Sign in to GitHub" flash on GitLab or Gitea projects.
    */
   providerResolved?: boolean
   /** Marks items that other worktrees/sessions already use */
@@ -238,19 +236,12 @@ export function GitHubItemsTab({
 
         {error &&
           providerResolved &&
-          ((
-            provider === 'gitlab'
-              ? isGlabAuthError(error)
-              : isGhAuthError(error)
-          ) ? (
-            provider === 'gitlab' ? (
-              <GlabAuthError
-                onLogin={onLogin}
-                isGlabInstalled={isCliInstalled}
-              />
-            ) : (
-              <GhAuthError onLogin={onLogin} isGhInstalled={isCliInstalled} />
-            )
+          (isForgeCliAuthError(provider, error) ? (
+            <ForgeCliAuthError
+              provider={provider}
+              onLogin={onLogin}
+              isCliInstalled={isCliInstalled}
+            />
           ) : (
             <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
               <AlertCircle className="h-5 w-5 text-destructive mb-2" />

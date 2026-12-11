@@ -14,7 +14,6 @@ import {
   Copy,
   ExternalLink,
   FolderOpen,
-  Github,
   GitMerge,
   GitPullRequest,
   MessagesSquare,
@@ -125,7 +124,7 @@ import {
   issueWebUrl,
   pullRequestWebUrl,
 } from '@/lib/git-provider'
-import { GitLabIcon } from '@/components/icons/GitLabIcon'
+import { GIT_PROVIDER_ICONS } from '@/components/icons/git-provider-icons'
 import { resolveStackedOnPr } from '@/components/chat/worktree-branch-badge'
 import { chatQueryKeys } from '@/services/chat'
 import { getResumeCommand } from '@/components/chat/session-card-utils'
@@ -458,9 +457,8 @@ export function MobileSettingsMenu({
   })
   const gitProvider = gitProviderInfo?.provider ?? 'github'
   const forgeLabels = providerLabels(gitProvider)
-  const forgeHost =
-    gitProviderInfo?.host ??
-    (gitProvider === 'gitlab' ? 'gitlab.com' : 'github.com')
+  const forgeHost = gitProviderInfo?.host ?? forgeLabels.defaultHost
+  const ForgeIcon = GIT_PROVIDER_ICONS[gitProvider]
   const { data: projects } = useProjects()
   const project = worktree
     ? projects?.find(p => p.id === worktree.project_id)
@@ -1195,11 +1193,7 @@ export function MobileSettingsMenu({
                     handleOpenGitHub()
                   }}
                 >
-                  {gitProvider === 'gitlab' ? (
-                    <GitLabIcon className="h-4 w-4" />
-                  ) : (
-                    <Github className="h-4 w-4" />
-                  )}
+                  <ForgeIcon className="h-4 w-4" />
                   {forgeLabels.name}
                   <ExternalLink className="ml-auto h-3.5 w-3.5 shrink-0 opacity-60" />
                 </DropdownMenuItem>
