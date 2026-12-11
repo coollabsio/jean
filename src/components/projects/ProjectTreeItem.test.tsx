@@ -108,7 +108,6 @@ describe('ProjectTreeItem', () => {
       projectSettingsInitialPane: null,
       gitInitModalOpen: false,
       gitInitModalPath: null,
-      cloneModalOpen: false,
       jeanConfigWizardOpen: false,
       jeanConfigWizardProjectId: null,
       editingFolderId: null,

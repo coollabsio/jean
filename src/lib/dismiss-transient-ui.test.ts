@@ -28,7 +28,6 @@ describe('dismissTransientUi', () => {
       projectSettingsInitialPane: null,
       addProjectDialogOpen: false,
       gitInitModalOpen: false,
-      cloneModalOpen: false,
       jeanConfigWizardOpen: false,
     })
     useBrowserStore.setState({ modalOpen: {} })

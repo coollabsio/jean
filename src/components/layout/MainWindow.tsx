@@ -135,11 +135,6 @@ const GitInitModal = lazyWithPreload(() =>
     default: mod.GitInitModal,
   }))
 )
-const CloneProjectModal = lazyWithPreload(() =>
-  import('@/components/projects/CloneProjectModal').then(mod => ({
-    default: mod.CloneProjectModal,
-  }))
-)
 const ReleaseNotesDialog = lazyWithPreload(() =>
   import('@/components/magic/ReleaseNotesDialog').then(mod => ({
     default: mod.ReleaseNotesDialog,
@@ -191,7 +186,6 @@ const IDLE_PRELOADS = [
   ReviewCommentsDialog,
   ReleaseNotesDialog,
   AddProjectDialog,
-  CloneProjectModal,
   GitInitModal,
   GlobalServerDialog,
   CliLoginModal,
@@ -334,7 +328,6 @@ export function MainWindow() {
     state => state.projectSettingsDialogOpen
   )
   const gitInitModalOpen = useProjectsStore(state => state.gitInitModalOpen)
-  const cloneModalOpen = useProjectsStore(state => state.cloneModalOpen)
   const jeanConfigWizardOpen = useProjectsStore(
     state => state.jeanConfigWizardOpen
   )
@@ -573,7 +566,6 @@ export function MainWindow() {
   const shouldRenderAddProjectDialog = useRetainedMount(addProjectDialogOpen)
   const shouldRenderServerDialog = useRetainedMount(serverDialogOpen)
   const shouldRenderGitInitModal = useRetainedMount(gitInitModalOpen)
-  const shouldRenderCloneProjectModal = useRetainedMount(cloneModalOpen)
   const shouldRenderCloseWorktreeDialog = useRetainedMount(closeConfirmOpen)
   const shouldRenderNewSessionModeModal = useRetainedMount(
     newSessionModeTarget !== null
@@ -880,11 +872,6 @@ export function MainWindow() {
       {shouldRenderGitInitModal && (
         <Suspense fallback={null}>
           <GitInitModal />
-        </Suspense>
-      )}
-      {shouldRenderCloneProjectModal && (
-        <Suspense fallback={null}>
-          <CloneProjectModal />
         </Suspense>
       )}
       {shouldRenderCloseWorktreeDialog && (
