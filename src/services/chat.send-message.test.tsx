@@ -335,6 +335,92 @@ describe('useSendMessage completion', () => {
     expect(state.lastSentMessages['session-1']).toBeUndefined()
   })
 
+  describe('when the backend withdraws the turn and replies cancelled (#701)', () => {
+    const image = { id: 'img-1', path: '/tmp/img.png', filename: 'img.png' }
+    const cancelledReply = {
+      ...message('a-cancel', 'assistant', ''),
+      cancelled: true,
+    }
+
+    async function sendUntilCancelled(
+      hook: ReturnType<typeof setup>['hook'],
+      verdict?: 'withdrawn' | 'persisted'
+    ) {
+      mockInvoke.mockImplementation(() => {
+        if (verdict) recordUserTurnOutcome('session-1', verdict)
+        return Promise.resolve(cancelledReply)
+      })
+      vi.useFakeTimers()
+      try {
+        await act(async () => {
+          await hook.result.current.mutateAsync({
+            sessionId: 'session-1',
+            worktreeId: 'worktree-1',
+            worktreePath: '/tmp/worktree-1',
+            message:
+              'second question\n\n[Image attached: /tmp/img.png - Use the Read tool to view this image]',
+            backend: 'codex',
+          })
+          await vi.advanceTimersByTimeAsync(USER_TURN_VERDICT_GRACE_MS * 2)
+        })
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+
+    beforeEach(() => {
+      useChatStore.setState({
+        inputDrafts: {},
+        pendingImages: {},
+        lastSentMessages: { 'session-1': 'second question' },
+        lastSentAttachments: {
+          'session-1': {
+            images: [image],
+            files: [],
+            textFiles: [],
+            skills: [],
+          },
+        },
+      } as never)
+    })
+
+    it.each([
+      ['no verdict arrives', undefined],
+      ['the verdict says withdrawn', 'withdrawn' as const],
+    ])(
+      'rolls back the prompt and restores the composer when %s',
+      async (_label, verdict) => {
+        const { hook, session } = setup([
+          message('u1', 'user', 'first question'),
+          message('a1', 'assistant', 'first answer'),
+        ])
+
+        await sendUntilCancelled(hook, verdict)
+
+        const state = useChatStore.getState()
+        expect(contents(session()?.messages)).toEqual([
+          'first question',
+          'first answer',
+        ])
+        expect(state.inputDrafts['session-1']).toBe('second question')
+        expect(state.pendingImages['session-1']).toEqual([image])
+        expect(state.sendingSessionIds['session-1']).toBeUndefined()
+      }
+    )
+
+    it('keeps history and an empty composer when the prompt was persisted', async () => {
+      const { hook, session } = setup([message('u1', 'user', 'first question')])
+
+      await sendUntilCancelled(hook, 'persisted')
+
+      expect(contents(session()?.messages)).toEqual([
+        'first question',
+        'second question\n\n[Image attached: /tmp/img.png - Use the Read tool to view this image]',
+      ])
+      expect(useChatStore.getState().inputDrafts['session-1']).toBeUndefined()
+    })
+  })
+
   it('keeps history and the composer when the backend recorded the prompt before failing', async () => {
     const { hook, session } = setup([message('u1', 'user', 'first question')])
     useChatStore.setState({
