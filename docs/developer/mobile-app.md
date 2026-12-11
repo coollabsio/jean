@@ -79,7 +79,23 @@ Android's web view serves the page at `https://mygo.localhost` (not `mygo://loca
 - The server's CORS list allows that origin (`nativeClientOrigins`, `internal/server/server.go`).
 - Android blocks `http://` from an `https://` page (mixed content) and all cleartext traffic. Jean servers on a LAN or Tailscale are often `http://`. `mobile/androidweb` is a MyGo native module in Kotlin: its library manifest sets `usesCleartextTraffic` (Gradle merges it into the app's manifest), and `WebPolicy.AllowHTTP` sets the window's web view to allow mixed content. `mobile/main.go` calls it after it opens the window; other systems lack the module. This is the Android form of iOS's `NSAllowsArbitraryLoadsInWebContent`.
 
-Release builds are signed with the debug key until `android.keystore` and `android.keyAlias` are set in `mobile/mygo.json`, with `MYGO_ANDROID_KEYSTORE_PASSWORD` and `MYGO_ANDROID_KEY_PASSWORD`. Google Play refuses the debug key. `go tool mygo publish -platform android mobile` uploads the `.aab` with `MYGO_PLAY_SERVICE_ACCOUNT`, after the first upload in Play Console.
+Local builds are signed with the debug key. Google Play refuses it, and an installed app refuses an update with another key.
+
+### Release APK
+
+The `publish-android` job of `.github/workflows/release.yml` adds `jean-android-<version>-arm64.apk` to each GitHub release. It sets `mobile/mygo.json`'s `version` to the release version (so the app and servers of the release match, and `versionCode` grows), and `android.keystore` and `android.keyAlias` from the secrets. It refuses an APK signed with the debug key. On `coollabsio/jean` it fails without the secrets; on forks it is skipped.
+
+Make the upload key once, and keep a backup: a lost key means users must uninstall the app to get updates.
+
+```sh
+keytool -genkeypair -keystore jean-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
+gh secret set ANDROID_KEYSTORE_BASE64 < <(base64 -w0 jean-upload.jks)
+gh secret set ANDROID_KEY_ALIAS --body upload
+gh secret set ANDROID_KEYSTORE_PASSWORD   # prompts
+gh secret set ANDROID_KEY_PASSWORD        # prompts; the store password, unless you gave the key its own
+```
+
+For Google Play later, upload this key in Play App Signing, so the APK and Play's builds have the same signature. `go tool mygo publish -platform android mobile` uploads the `.aab` with `MYGO_PLAY_SERVICE_ACCOUNT`, after the first upload in Play Console.
 
 ## End-to-end test on Linux
 

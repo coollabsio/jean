@@ -255,6 +255,121 @@ jobs:
           printf 'Uploading %s\n' "${manifests[@]}"
           gh release upload "$RELEASE_TAG" "${manifests[@]}" --clobber
 
+  # The Android phone app (mobile/) as an APK that users install from the
+  # release page. Every APK must be signed with the same key, or installed
+  # apps refuse the update. Secrets:
+  #   ANDROID_KEYSTORE_BASE64    base64 of the upload keystore (.jks)
+  #   ANDROID_KEYSTORE_PASSWORD  its password
+  #   ANDROID_KEY_ALIAS          the alias of the key in it
+  #   ANDROID_KEY_PASSWORD       the key's password
+  publish-android:
+    name: Publish Android app
+    needs: prepare-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.prepare-release.outputs.version }}
+    steps:
+      - name: Check Android signing secrets
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=""
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -z "$missing" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_REPOSITORY" = "coollabsio/jean" ]; then
+            echo "::error::Missing Android signing secrets:$missing"
+            exit 1
+          else
+            echo "::warning::Android app skipped (missing:$missing)"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.signing.outputs.enabled == 'true'
+      - uses: actions/setup-go@v5
+        if: steps.signing.outputs.enabled == 'true'
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+        if: steps.signing.outputs.enabled == 'true'
+        with:
+          bun-version: 1.4.4
+      - uses: actions/setup-java@v5
+        if: steps.signing.outputs.enabled == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - if: steps.signing.outputs.enabled == 'true'
+        run: bun install --frozen-lockfile
+
+      # The runner has the SDK and its cmdline-tools. Install the parts MyGo
+      # builds with, and pin the NDK (MyGo takes ANDROID_NDK_HOME first).
+      - name: Install Android SDK packages
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          ndk="28.2.13676358"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.1.0" "ndk;$ndk" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
+
+      # The app has Jean's version, so servers of this release show no
+      # version mismatch. versionCode comes from it (major*10000+minor*100+patch).
+      - name: Set version and signing key
+        if: steps.signing.outputs.enabled == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          keystore="$RUNNER_TEMP/upload.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          jq --arg v "$VERSION" --arg ks "$keystore" --arg alias "$ANDROID_KEY_ALIAS" \
+            '.version = $v | .android.keystore = $ks | .android.keyAlias = $alias' \
+            mobile/mygo.json > mobile/mygo.ci.json
+          mv mobile/mygo.ci.json mobile/mygo.json
+
+      # arm64 only: almost every phone, and a third of the size of all ABIs.
+      - name: Build the APK
+        if: steps.signing.outputs.enabled == 'true'
+        env:
+          MYGO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          MYGO_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: go tool mygo build -platform android/arm64 mobile
+
+      # Stops the upload when the APK is signed with the debug key.
+      - name: Verify the signature
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          apk="mobile/build/android/jean-mobile-$VERSION.apk"
+          certs="$("$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --print-certs "$apk")"
+          echo "$certs"
+          if grep -q "CN=Android Debug" <<< "$certs"; then
+            echo "::error::$apk is signed with the debug key"
+            exit 1
+          fi
+
+      - name: Upload to release
+        if: steps.signing.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
+        run: |
+          apk="$RUNNER_TEMP/jean-android-$VERSION-arm64.apk"
+          cp "mobile/build/android/jean-mobile-$VERSION.apk" "$apk"
+          gh release upload "$RELEASE_TAG" "$apk" --clobber
+
+      - name: Remove signing files
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
+
   # Jean 1.0 (Tauri) apps read latest.json and accept only files signed
   # with the Tauri key. Sign the Go app's files with it, so those apps
   # update to the Go app. Runs after the uploads, so latest.json never names
