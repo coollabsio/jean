@@ -607,6 +607,13 @@ describe('MagicModal manual PR link', () => {
     expect(commands.indexOf('merge_github_pr')).toBeLessThan(
       commands.indexOf('delete_worktree')
     )
+    // One toast for the whole flow: one loading state, one final result.
+    expect(mocks.toastLoading).toHaveBeenCalledTimes(1)
+    expect(mocks.toastSuccess).toHaveBeenCalledTimes(1)
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(
+      'PR merged and "feature" deleted',
+      { id: 'toast-1' }
+    )
   })
 
   it('does not merge or delete the worktree when PR creation fails', async () => {

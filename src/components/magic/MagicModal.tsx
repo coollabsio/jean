@@ -688,21 +688,21 @@ export function MagicModal() {
       const { setWorktreeLoading, clearWorktreeLoading } =
         useChatStore.getState()
 
-      // Merge the worktree's open PR, then delete the worktree.
-      const mergePrAndRemoveWorktree = async () => {
-        const mergePrToastId = toast.loading('Merging PR...')
+      // Merge the worktree's open PR, then delete the worktree. Reports in
+      // one toast: the caller's loading toast when given, else a new one.
+      const mergePrAndRemoveWorktree = async (toastId?: string | number) => {
+        const id =
+          toastId ?? toast.loading('Merging PR and deleting worktree...')
         try {
-          const result = await invoke<MergePrResponse>('merge_github_pr', {
+          await invoke<MergePrResponse>('merge_github_pr', {
             worktreeId: worktree.id,
             worktreePath: worktree.path,
           })
-          toast.success(result.message, { id: mergePrToastId })
         } catch (error) {
-          toast.error(`Failed to merge PR: ${error}`, { id: mergePrToastId })
+          toast.error(`Failed to merge PR: ${error}`, { id })
           return
         }
 
-        const cleanupToastId = toast.loading('Deleting worktree...')
         try {
           await invoke('delete_worktree', {
             worktreeId: selectedWorktreeId,
@@ -712,13 +712,12 @@ export function MagicModal() {
           })
           triggerImmediateGitPoll(selectedWorktreeId)
           if (worktree.project_id) fetchWorktreesStatus(worktree.project_id)
-          toast.success(`Deleted "${worktree.name}"`, {
-            id: cleanupToastId,
-          })
+          toast.success(`PR merged and "${worktree.name}" deleted`, { id })
         } catch (cleanupError) {
-          toast.error(`Failed to delete worktree: ${cleanupError}`, {
-            id: cleanupToastId,
-          })
+          toast.error(
+            `PR merged, but failed to delete worktree: ${cleanupError}`,
+            { id }
+          )
         }
       }
 
@@ -967,7 +966,11 @@ export function MagicModal() {
           }
           setWorktreeLoading(selectedWorktreeId, 'pr')
           const branch = worktree.branch ?? ''
-          const toastId = toast.loading(`Creating PR for ${branch}...`)
+          const toastId = toast.loading(
+            mergeAndRemove
+              ? `Creating PR for ${branch}, merging it, and deleting worktree...`
+              : `Creating PR for ${branch}...`
+          )
           try {
             const result = await invoke<CreatePrResponse>(
               'create_pr_with_ai_content',
@@ -1004,25 +1007,26 @@ export function MagicModal() {
             })
             triggerImmediateGitPoll(worktree.id)
             if (worktree.project_id) fetchWorktreesStatus(worktree.project_id)
-            toast.success(
-              result.existing
-                ? `PR linked: ${result.title}`
-                : `PR created: ${result.title}`,
-              {
-                id: toastId,
-                action: {
-                  label: toastActionLabel('Open'),
-                  onClick: () => openExternal(result.pr_url),
-                },
-              }
-            )
+            if (!mergeAndRemove)
+              toast.success(
+                result.existing
+                  ? `PR linked: ${result.title}`
+                  : `PR created: ${result.title}`,
+                {
+                  id: toastId,
+                  action: {
+                    label: toastActionLabel('Open'),
+                    onClick: () => openExternal(result.pr_url),
+                  },
+                }
+              )
           } catch (error) {
             toast.error(`Failed to create PR: ${error}`, { id: toastId })
             return
           } finally {
             clearWorktreeLoading(selectedWorktreeId)
           }
-          if (mergeAndRemove) await mergePrAndRemoveWorktree()
+          if (mergeAndRemove) await mergePrAndRemoveWorktree(toastId)
           break
         }
         case 'merge-pr': {
