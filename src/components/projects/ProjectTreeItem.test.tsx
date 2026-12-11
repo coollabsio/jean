@@ -32,6 +32,10 @@ vi.mock('@/services/projects', () => ({
   }),
 }))
 
+vi.mock('@/services/project-preload', () => ({
+  prefetchProjectOpen: vi.fn(() => Promise.resolve()),
+}))
+
 vi.mock('@/services/git-status', () => ({
   useFetchWorktreesStatus: () => undefined,
   useGitStatus: () => ({ data: null }),
