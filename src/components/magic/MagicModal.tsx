@@ -2211,6 +2211,19 @@ ${resolveInstructions}`
     return () => window.removeEventListener('magic-option', handleMagicOption)
   }, [executeAction])
 
+  // Shift on desktop: Create PR also merges it and removes the worktree;
+  // other options close the session after they succeed.
+  const shiftRunOptions = useCallback(
+    (
+      option: MagicOption | MagicMenuItemId,
+      shift: boolean
+    ): MagicActionOptions =>
+      option === 'open-pr' && !hasOpenPr
+        ? { mergeAndRemove: shift }
+        : { closeSession: shift },
+    [hasOpenPr]
+  )
+
   // Handle keyboard navigation
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -2218,11 +2231,9 @@ ${resolveInstructions}`
 
       // Check for direct key shortcuts (s, l, c, p, r)
       const mappedOption = KEY_TO_OPTION[key]
-      // Shift + key runs the action, then closes the session.
-      const closeSession = e.shiftKey
       if (mappedOption) {
         e.preventDefault()
-        executeAction(mappedOption, { closeSession })
+        executeAction(mappedOption, shiftRunOptions(mappedOption, e.shiftKey))
         return
       }
 
@@ -2240,7 +2251,10 @@ ${resolveInstructions}`
 
       if (key === 'enter') {
         e.preventDefault()
-        executeAction(selectedOption, { closeSession })
+        executeAction(
+          selectedOption,
+          shiftRunOptions(selectedOption, e.shiftKey)
+        )
       } else if (key === 'arrowdown' || key === 'arrowup') {
         e.preventDefault()
         const currentIndex = allOptions.indexOf(selectedOption)
@@ -2254,7 +2268,7 @@ ${resolveInstructions}`
         }
       }
     },
-    [executeAction, selectedOption, allOptions, magicColumns]
+    [executeAction, shiftRunOptions, selectedOption, allOptions, magicColumns]
   )
 
   const handleInvestigateKeyDown = useCallback(
@@ -2294,7 +2308,12 @@ ${resolveInstructions}`
         }
         title={option.source && CUSTOM_MAGIC_SOURCE_HINTS[option.source]}
         disabled={isDisabled}
-        onClick={e => executeAction(option.id, { closeSession: e.shiftKey })}
+        onClick={e =>
+          executeAction(
+            option.id,
+            mobile ? {} : shiftRunOptions(option.id, e.shiftKey)
+          )
+        }
         onMouseEnter={() => setSelectedOption(option.id)}
         className={cn(
           'group flex w-full items-center text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -2315,6 +2334,11 @@ ${resolveInstructions}`
               CLOSE_AFTER_OPTIONS.has(option.id) && (
                 <span className="block text-muted-foreground">(and close)</span>
               )}
+            {!mobile && shiftHeld && option.id === 'open-pr' && !hasOpenPr && (
+              <span className="block text-muted-foreground">
+                (merge &amp; remove worktree)
+              </span>
+            )}
           </span>
         </span>
         {!mobile && shownKey && (
@@ -2330,7 +2354,7 @@ ${resolveInstructions}`
         onSelect: () => executeAction(option.id, { closeSession: true }),
       })
     }
-    if (option.id === 'open-pr' && !hasOpenPr) {
+    if (mobile && option.id === 'open-pr' && !hasOpenPr) {
       menuItems.push({
         label: CREATE_MERGE_REMOVE_LABEL,
         onSelect: () => executeAction(option.id, { mergeAndRemove: true }),

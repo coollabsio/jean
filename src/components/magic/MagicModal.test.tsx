@@ -594,8 +594,7 @@ describe('MagicModal manual PR link', () => {
     ).toBeInTheDocument()
   })
 
-  it('creates a PR, merges it, and deletes the worktree from the Create dropdown', async () => {
-    const user = userEvent.setup()
+  it('creates a PR, merges it, and deletes the worktree with Shift-click on Create', async () => {
     mocks.invokeMock.mockImplementation((command: string) => {
       if (command === 'create_pr_with_ai_content') {
         return Promise.resolve({
@@ -612,12 +611,13 @@ describe('MagicModal manual PR link', () => {
     })
     render(<MagicModal />)
 
-    await user.click(screen.getByRole('button', { name: 'Create options' }))
-    await user.click(
-      await screen.findByRole('menuitem', {
-        name: 'Create, merge & remove worktree',
-      })
-    )
+    const create = screen.getByRole('button', { name: 'Create O' })
+    expect(
+      screen.queryByRole('button', { name: 'Create options' })
+    ).not.toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Shift', shiftKey: true })
+    expect(create).toHaveTextContent('(merge & remove worktree)')
+    fireEvent.click(create, { shiftKey: true })
 
     await waitFor(() => {
       expect(mocks.invokeMock).toHaveBeenCalledWith('delete_worktree', {
