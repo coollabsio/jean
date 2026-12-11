@@ -100,12 +100,14 @@ func GetCommitHistory(repoPath string, branch *string, limit, skip uint32) (*Com
 // for a root commit.
 func GetCommitDiff(repoPath, sha string) (*GitDiff, error) {
 	parent := sha + "^"
-	b, stderr, code, err := streamGitDiff(repoPath, nil, append(append([]string{}, gsNoQuotePathArgs...), "diff", "--unified=3", parent+".."+sha)...)
+	b := &diffBuilder{}
+	stderr, code, err := streamGitDiff(b, repoPath, nil, append(append([]string{}, gsNoQuotePathArgs...), "diff", "--unified=3", parent+".."+sha)...)
 	if err != nil {
 		return nil, fmt.Errorf("Failed to run git diff: %v", err)
 	}
 	if code != 0 {
-		b, stderr, code, err = streamGitDiff(repoPath, nil, append(append([]string{}, gsNoQuotePathArgs...), "diff-tree", "-p", "--unified=3", "--root", sha)...)
+		b = &diffBuilder{}
+		stderr, code, err = streamGitDiff(b, repoPath, nil, append(append([]string{}, gsNoQuotePathArgs...), "diff-tree", "-p", "--unified=3", "--root", sha)...)
 		if err != nil {
 			return nil, fmt.Errorf("Failed to run git diff-tree: %v", err)
 		}

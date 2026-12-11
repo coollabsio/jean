@@ -8,8 +8,8 @@ export interface DiffFile {
   path: string
   /** Previous file path (for renames) */
   old_path: string | null
-  /** File status: "added", "modified", "deleted", "renamed" */
-  status: 'added' | 'modified' | 'deleted' | 'renamed'
+  /** File status: "added", "modified", "deleted", "renamed", "untracked" */
+  status: 'added' | 'modified' | 'deleted' | 'renamed' | 'untracked'
   /** Lines added */
   additions: number
   /** Lines removed */
@@ -18,6 +18,8 @@ export interface DiffFile {
   is_binary: boolean
   /** True when raw_patch has only this file's header: the diff is too large */
   too_large: boolean
+  /** Identifies the file's change; set only by a files-only listing */
+  hash?: string
 }
 
 /** Metadata for a single commit */
