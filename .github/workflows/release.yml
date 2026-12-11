@@ -129,6 +129,60 @@ jobs:
             fs.writeFileSync("mygo.json", JSON.stringify(config, null, 2) + "\n")
           '
 
+      # Windows: Azure Artifact Signing through jsign, so that SmartScreen
+      # shows the publisher (#384). mygo build runs scripts/windows/sign.mjs
+      # for Jean.exe, the uninstaller and the installer, before it hashes the
+      # update archives. Forks without the secrets build unsigned files.
+      - name: Check Windows signing secrets
+        id: winsign
+        if: runner.os == 'Windows'
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          AZURE_TRUSTED_SIGNING_ACCOUNT_NAME: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT_NAME }}
+          AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME: ${{ secrets.AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME }}
+          AZURE_TRUSTED_SIGNING_PUBLISHER_NAME: ${{ secrets.AZURE_TRUSTED_SIGNING_PUBLISHER_NAME }}
+        run: |
+          missing=""
+          for name in AZURE_TENANT_ID AZURE_CLIENT_ID AZURE_CLIENT_SECRET \
+            AZURE_TRUSTED_SIGNING_ENDPOINT AZURE_TRUSTED_SIGNING_ACCOUNT_NAME \
+            AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME AZURE_TRUSTED_SIGNING_PUBLISHER_NAME; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -z "$missing" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_REPOSITORY" = "coollabsio/jean" ]; then
+            echo "::error::Missing Windows signing secrets:$missing"
+            exit 1
+          else
+            echo "::warning::Windows signing disabled (missing:$missing)"
+          fi
+
+      - name: Setup Java
+        if: steps.winsign.outputs.enabled == 'true'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Enable Windows signing
+        if: steps.winsign.outputs.enabled == 'true'
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 --retry-all-errors -o jsign.jar \
+            https://github.com/ebourg/jsign/releases/download/7.6/jsign-7.6.jar
+          echo "6cf58aa080e7ff82656f320cff8d4a3bff30408df8766806dcba3740dd839fa5  jsign.jar" | sha256sum -c -
+          echo "JSIGN_JAR=$RUNNER_TEMP/jsign.jar" >> "$GITHUB_ENV"
+          cd "$GITHUB_WORKSPACE"
+          node -e '
+            const fs = require("fs")
+            const config = JSON.parse(fs.readFileSync("mygo.json", "utf8"))
+            config.windows = { ...config.windows, signCommand: "node scripts/windows/sign.mjs %1" }
+            fs.writeFileSync("mygo.json", JSON.stringify(config, null, 2) + "\n")
+          '
+
       # The key signs the update archives and manifests; installed apps
       # accept only updates signed with it. GH_TOKEN lets mygo read earlier
       # releases' manifests for delta updates.
@@ -138,6 +192,12 @@ jobs:
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PLATFORM: ${{ matrix.platform }}
+          AZURE_TENANT_ID: ${{ runner.os == 'Windows' && secrets.AZURE_TENANT_ID || '' }}
+          AZURE_CLIENT_ID: ${{ runner.os == 'Windows' && secrets.AZURE_CLIENT_ID || '' }}
+          AZURE_CLIENT_SECRET: ${{ runner.os == 'Windows' && secrets.AZURE_CLIENT_SECRET || '' }}
+          AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ runner.os == 'Windows' && secrets.AZURE_TRUSTED_SIGNING_ENDPOINT || '' }}
+          AZURE_TRUSTED_SIGNING_ACCOUNT_NAME: ${{ runner.os == 'Windows' && secrets.AZURE_TRUSTED_SIGNING_ACCOUNT_NAME || '' }}
+          AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME: ${{ runner.os == 'Windows' && secrets.AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME || '' }}
         run: |
           if [ -z "$MYGO_UPDATER_PRIVATE_KEY" ]; then
             echo "MYGO_UPDATER_PRIVATE_KEY is not set: the release would have no update manifests"
@@ -148,6 +208,25 @@ jobs:
           else
             go tool mygo build -platform "$PLATFORM"
           fi
+
+      # Stops the upload when an executable is unsigned, signed by someone
+      # else, or has no timestamp.
+      - name: Verify Windows signatures
+        if: steps.winsign.outputs.enabled == 'true'
+        shell: pwsh
+        env:
+          PUBLISHER: ${{ secrets.AZURE_TRUSTED_SIGNING_PUBLISHER_NAME }}
+        run: |
+          $files = @(Get-ChildItem build/windows-*/*.exe)
+          if ($files.Count -eq 0) { throw 'No Windows executables under build/' }
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature -FilePath $f.FullName
+            $subject = "$($sig.SignerCertificate.Subject)"
+            Write-Host "$($f.Name): $($sig.Status) [$subject]"
+            if ($sig.Status -ne 'Valid') { throw "$($f.Name): signature is $($sig.Status): $($sig.StatusMessage)" }
+            if (-not $subject.Contains($env:PUBLISHER)) { throw "$($f.Name): not signed by $env:PUBLISHER" }
+            if (-not $sig.TimeStamperCertificate) { throw "$($f.Name): no timestamp" }
+          }
 
       # PKGBUILD has the same name for every architecture, so it stays out.
       # Manifests go last, so installed apps never see a manifest whose

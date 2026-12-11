@@ -113,6 +113,60 @@ jobs:
           curl --fail http://127.0.0.1:3457/readyz
           curl --fail --silent http://127.0.0.1:3457/ | grep -q '<div id="root"'
 
+      # Azure Artifact Signing through jsign (#384), before the archives and
+      # their SHA-256 files. See docs/developer/releases.md. Forks without
+      # the secrets ship unsigned binaries.
+      - name: Check Windows signing secrets
+        id: winsign
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          AZURE_TRUSTED_SIGNING_ACCOUNT_NAME: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT_NAME }}
+          AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME: ${{ secrets.AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME }}
+        run: |
+          missing=""
+          for name in AZURE_TENANT_ID AZURE_CLIENT_ID AZURE_CLIENT_SECRET \
+            AZURE_TRUSTED_SIGNING_ENDPOINT AZURE_TRUSTED_SIGNING_ACCOUNT_NAME \
+            AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -z "$missing" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_REPOSITORY" = "coollabsio/jean" ]; then
+            echo "::error::Missing Windows signing secrets:$missing"
+            exit 1
+          else
+            echo "::warning::Windows signing disabled (missing:$missing)"
+          fi
+
+      - name: Setup Java
+        if: steps.winsign.outputs.enabled == 'true'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Sign Windows binaries
+        if: steps.winsign.outputs.enabled == 'true'
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          AZURE_TRUSTED_SIGNING_ACCOUNT_NAME: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT_NAME }}
+          AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME: ${{ secrets.AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME }}
+        run: |
+          (cd "$RUNNER_TEMP" &&
+            curl -fsSL --retry 3 --retry-all-errors -o jsign.jar \
+              https://github.com/ebourg/jsign/releases/download/7.6/jsign-7.6.jar &&
+            echo "6cf58aa080e7ff82656f320cff8d4a3bff30408df8766806dcba3740dd839fa5  jsign.jar" | sha256sum -c -)
+          export JSIGN_JAR="$RUNNER_TEMP/jsign.jar"
+          for binary in bin/*.exe; do
+            node scripts/windows/sign.mjs "$binary"
+          done
+
       - name: Package archives
         env:
           VERSION: ${{ needs.metadata.outputs.version }}

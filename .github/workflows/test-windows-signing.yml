@@ -1,0 +1,144 @@
+# TEMPORARY: proves Windows signing (#384) before merge. Delete before merging.
+# Same steps as release.yml (Windows row) and server-release.yml, without
+# any upload to a release or registry.
+name: 'Test Windows signing (temporary)'
+
+on:
+  push:
+    branches: [windows-code-signing]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Sign jean-server (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build jean-server for Windows (no frontend)
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          for arch in amd64 arm64; do
+            GOOS=windows GOARCH=$arch go build -trimpath -ldflags "-s -w" \
+              -o "bin/jean-server-windows-${arch}.exe" ./cmd/jean-server
+          done
+      - name: Sign Windows binaries
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          AZURE_TRUSTED_SIGNING_ACCOUNT_NAME: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT_NAME }}
+          AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME: ${{ secrets.AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME }}
+        run: |
+          (cd "$RUNNER_TEMP" &&
+            curl -fsSL --retry 3 --retry-all-errors -o jsign.jar \
+              https://github.com/ebourg/jsign/releases/download/7.6/jsign-7.6.jar &&
+            echo "6cf58aa080e7ff82656f320cff8d4a3bff30408df8766806dcba3740dd839fa5  jsign.jar" | sha256sum -c -)
+          export JSIGN_JAR="$RUNNER_TEMP/jsign.jar"
+          for binary in bin/*.exe; do
+            node scripts/windows/sign.mjs "$binary"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-server
+          path: bin/*.exe
+
+  desktop:
+    name: Build and sign desktop (Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Enable Windows signing
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 --retry-all-errors -o jsign.jar \
+            https://github.com/ebourg/jsign/releases/download/7.6/jsign-7.6.jar
+          echo "6cf58aa080e7ff82656f320cff8d4a3bff30408df8766806dcba3740dd839fa5  jsign.jar" | sha256sum -c -
+          echo "JSIGN_JAR=$RUNNER_TEMP/jsign.jar" >> "$GITHUB_ENV"
+          cd "$GITHUB_WORKSPACE"
+          node -e '
+            const fs = require("fs")
+            const config = JSON.parse(fs.readFileSync("mygo.json", "utf8"))
+            config.windows = { ...config.windows, signCommand: "node scripts/windows/sign.mjs %1" }
+            fs.writeFileSync("mygo.json", JSON.stringify(config, null, 2) + "\n")
+          '
+      - name: Build
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          AZURE_TRUSTED_SIGNING_ACCOUNT_NAME: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT_NAME }}
+          AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME: ${{ secrets.AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME }}
+        run: go tool mygo build -platform windows/amd64
+      - name: Verify Windows signatures
+        shell: pwsh
+        env:
+          PUBLISHER: ${{ secrets.AZURE_TRUSTED_SIGNING_PUBLISHER_NAME }}
+        run: |
+          $files = @(Get-ChildItem build/windows-*/*.exe)
+          if ($files.Count -eq 0) { throw 'No Windows executables under build/' }
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature -FilePath $f.FullName
+            $subject = "$($sig.SignerCertificate.Subject)"
+            Write-Host "$($f.Name): $($sig.Status) [$subject]"
+            if ($sig.Status -ne 'Valid') { throw "$($f.Name): signature is $($sig.Status): $($sig.StatusMessage)" }
+            if (-not $subject.Contains($env:PUBLISHER)) { throw "$($f.Name): not signed by $env:PUBLISHER" }
+            if (-not $sig.TimeStamperCertificate) { throw "$($f.Name): no timestamp" }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-desktop
+          path: build/windows-amd64/*.exe
+
+  verify-server:
+    name: Verify jean-server signatures (Windows)
+    needs: server
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-server
+          path: bin
+      - name: Verify Windows signatures
+        shell: pwsh
+        env:
+          PUBLISHER: ${{ secrets.AZURE_TRUSTED_SIGNING_PUBLISHER_NAME }}
+        run: |
+          $files = @(Get-ChildItem bin/*.exe)
+          if ($files.Count -eq 0) { throw 'No executables' }
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature -FilePath $f.FullName
+            $subject = "$($sig.SignerCertificate.Subject)"
+            Write-Host "$($f.Name): $($sig.Status) [$subject]"
+            if ($sig.Status -ne 'Valid') { throw "$($f.Name): signature is $($sig.Status): $($sig.StatusMessage)" }
+            if (-not $subject.Contains($env:PUBLISHER)) { throw "$($f.Name): not signed by $env:PUBLISHER" }
+            if (-not $sig.TimeStamperCertificate) { throw "$($f.Name): no timestamp" }
+          }
