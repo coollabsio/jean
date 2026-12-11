@@ -188,49 +188,41 @@ describe('buildProjectServerTargets', () => {
     expect(JSON.stringify(targets)).not.toContain('ghp_secret')
   })
 
-  it('offers env files of the source project to clone targets', () => {
-    const { targets } = buildProjectServerTargets({
+  it('copies env files from the first online copy, when both servers can', () => {
+    const fromZeta = buildProjectServerTargets({
       sourceProjectId: 'zeta:z1',
       projects,
       servers,
       originUrls,
-    })
-    const alpha = targets.find(t => t.serverId === 'alpha')
-    expect(alpha).toMatchObject({
+    }).targets.find(t => t.serverId === 'alpha')
+    expect(fromZeta).toMatchObject({
       kind: 'clone',
       envSource: { serverId: 'zeta', serverName: 'zeta', projectId: 'zeta:z1' },
     })
-  })
 
-  it('offers no env files when the source or the target cannot copy them', () => {
-    const noEnvTarget = servers.map(server =>
-      server.serverId === 'alpha' ? { ...server, envFiles: false } : server
-    )
-    const fromZeta = buildProjectServerTargets({
-      sourceProjectId: 'zeta:z1',
-      projects,
-      servers: noEnvTarget,
-      originUrls,
-    })
-    expect(fromZeta.targets.find(t => t.serverId === 'alpha')).toMatchObject({
-      envSource: null,
-    })
-    expect(fromZeta.targets.find(t => t.serverId === 'empty')).toMatchObject({
-      envSource: { serverId: 'zeta' },
-    })
-
-    const noEnvSource = servers.map(server =>
+    // The source cannot copy (old server), so the next online copy does.
+    const noEnvOnZeta = servers.map(server =>
       server.serverId === 'zeta' ? { ...server, envFiles: false } : server
     )
-    const { targets } = buildProjectServerTargets({
+    const fromLocal = buildProjectServerTargets({
       sourceProjectId: 'zeta:z1',
       projects,
-      servers: noEnvSource,
+      servers: noEnvOnZeta,
       originUrls,
-    })
-    for (const clone of targets.filter(t => t.kind === 'clone')) {
-      expect(clone).toMatchObject({ envSource: null })
-    }
+    }).targets.find(t => t.serverId === 'alpha')
+    expect(fromLocal).toMatchObject({ envSource: { projectId: 'l1' } })
+
+    // A clone target that cannot write env files gets no source.
+    const alphaOld = servers.map(server =>
+      server.serverId === 'alpha' ? { ...server, envFiles: false } : server
+    )
+    const noTarget = buildProjectServerTargets({
+      sourceProjectId: 'zeta:z1',
+      projects,
+      servers: alphaOld,
+      originUrls,
+    }).targets.find(t => t.serverId === 'alpha')
+    expect(noTarget).toMatchObject({ kind: 'clone', envSource: null })
   })
 
   it('returns no targets when only the source would show', () => {
@@ -318,10 +310,7 @@ describe('targetServersFromSnapshots', () => {
   })
   const snapshots = [
     snapshot('local', 'local'),
-    snapshot('remote', 'online', {
-      cross_server_worktrees: 1,
-      project_env_files: 1,
-    }),
+    snapshot('remote', 'online', { cross_server_worktrees: 1 }),
     snapshot('old', 'online'),
   ]
 
@@ -340,7 +329,7 @@ describe('targetServersFromSnapshots', () => {
         name: 'remote',
         status: 'online',
         capable: true,
-        envFiles: true,
+        envFiles: false,
         turnedOff: false,
       },
       {

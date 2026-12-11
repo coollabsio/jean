@@ -8,6 +8,8 @@
   "terminal_font": "jetbrains-mono",
   "terminal_font_size": 13,
   "terminal_font_custom": null,
+  "terminal_shell": null,
+  "terminal_shell_args": null,
   "editor": "zed",
   "open_in": "editor",
   "auto_branch_naming": true,

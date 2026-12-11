@@ -3,6 +3,7 @@ import { useQueries } from '@tanstack/react-query'
 import { isNativeApp } from '@/lib/environment'
 import { normalizeRepoKey, stripUrlCredentials } from '@/lib/repo-key'
 import {
+  showsServerData,
   useServerConnectionSnapshots,
   type ServerConnectionSnapshot,
   type ServerConnectionStatus,
@@ -16,8 +17,8 @@ import { LOCAL_SERVER_ID, type ServerId } from '@/types/server-resource'
 export const CROSS_SERVER_CAPABILITY = 'cross_server_worktrees'
 export const ENV_FILES_CAPABILITY = 'project_env_files'
 
-/** Project whose env files a fresh clone can copy (after the user opts in). */
-export interface EnvFilesSource {
+/** Online copy of the repo that env files can be copied from after a clone. */
+export interface EnvFileSource {
   serverId: string
   serverName: string
   projectId: string
@@ -40,8 +41,8 @@ export type ProjectServerTarget =
       serverName: string
       cloneUrl: string
       repoName: string
-      /** Null when the source or this server cannot copy env files. */
-      envSource: EnvFilesSource | null
+      /** Null when no online copy (or this server) can copy env files. */
+      envSource: EnvFileSource | null
     }
   | {
       /** The local server while the local dashboard is off: listed, not selectable. */
@@ -155,15 +156,16 @@ export function buildProjectServerTargets({
     return compareServers(a, b) || a.path.localeCompare(b.path)
   })
 
-  const sourceServer = serverById.get(sourceServerId)
-  const envSource: EnvFilesSource | null =
-    sourceServer?.envFiles && isOnline(sourceServer.status) && !source.offline
-      ? {
-          serverId: sourceServerId,
-          serverName: source.serverName ?? sourceServer.name,
-          projectId: source.id,
-        }
-      : null
+  const envCopy = existing.find(
+    target => target.online && serverById.get(target.serverId)?.envFiles
+  )
+  const envSource: EnvFileSource | null = envCopy
+    ? {
+        serverId: envCopy.serverId,
+        serverName: envCopy.serverName,
+        projectId: envCopy.projectId,
+      }
+    : null
 
   const serversWithProject = new Set(existing.map(target => target.serverId))
   const repoName = repoKey.slice(repoKey.lastIndexOf('/') + 1)
@@ -280,7 +282,11 @@ export function targetServersFromSnapshots(
   return [...snapshots].map(snapshot => ({
     serverId: snapshot.serverId,
     name: snapshot.name,
-    status: snapshot.status,
+    // A reconnecting server keeps its place in the canvas and menus.
+    status:
+      snapshot.status === 'connecting' && showsServerData(snapshot)
+        ? 'online'
+        : snapshot.status,
     // The local backend is this build, so it always has the command.
     capable:
       snapshot.status === 'local' ||

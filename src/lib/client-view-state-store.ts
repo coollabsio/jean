@@ -22,6 +22,8 @@ export function captureClientViewState(): ClientViewState {
           projectId,
           {
             worktree_sort_mode: settings.worktreeSortMode,
+            worktree_group_mode: settings.worktreeGroupMode,
+            server_group_order: settings.serverGroupOrder,
             pinned_labels: settings.pinnedLabels,
             labels: settings.labels,
           },
@@ -71,6 +73,8 @@ export function applyClientViewState(state: ClientViewState): void {
             {
               ...currentProjects.projectCanvasSettings[projectId],
               worktreeSortMode: settings.worktree_sort_mode,
+              worktreeGroupMode: settings.worktree_group_mode,
+              serverGroupOrder: settings.server_group_order,
               labels: settings.labels,
             },
           ]

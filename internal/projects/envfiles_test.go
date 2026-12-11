@@ -3,71 +3,78 @@ package projects
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
+	"strings"
 	"testing"
 )
 
-func TestProjectEnvFilesCopy(t *testing.T) {
+func TestEnvFileCopyBetweenProjects(t *testing.T) {
 	h := newHarness(t)
-	src := initRepo(t, filepath.Join(t.TempDir(), "src"))
-	dst := initRepo(t, filepath.Join(t.TempDir(), "dst"))
-	writeFile := func(dir, name, body string) {
-		t.Helper()
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	writeFile(src, ".env", "A=1\n")
-	writeFile(src, ".env.local", "B=2\n")
-	writeFile(src, ".envrc", "not allowlisted\n")
-	if err := os.Symlink(filepath.Join(src, ".env"), filepath.Join(src, ".env.test")); err != nil {
-		t.Fatal(err)
-	}
-	writeFile(dst, ".env.local", "KEEP=1\n")
+	src, dst := t.TempDir(), t.TempDir()
 	h.save(&ProjectsData{Projects: []Project{
-		{ID: "src", Name: "src", Path: src},
-		{ID: "dst", Name: "dst", Path: dst},
-		{ID: "f1", Name: "folder", IsFolder: true},
+		{ID: "src", Name: "a", Path: src},
+		{ID: "dst", Name: "a", Path: dst},
+		{ID: "folder", Name: "f", IsFolder: true},
 	}})
+	os.WriteFile(filepath.Join(src, ".env"), []byte("TOKEN=1"), 0o644)
+	os.WriteFile(filepath.Join(src, ".env.local"), []byte("LOCAL=1"), 0o644)
+	os.WriteFile(filepath.Join(src, ".env.backup"), []byte("nope"), 0o644)
+	os.Mkdir(filepath.Join(src, "nested"), 0o755)
+	os.WriteFile(filepath.Join(src, "nested", ".env"), []byte("nested"), 0o644)
+	if runtime.GOOS != "windows" {
+		os.Symlink("/etc/passwd", filepath.Join(src, ".env.production"))
+	}
 
-	if got, want := h.mustCall("list_project_env_files", `{"projectId":"src"}`), `[".env",".env.local"]`; got != want {
-		t.Fatalf("list = %s, want %s", got, want)
+	listed := h.mustCall("list_project_env_files", `{"projectId":"src"}`)
+	if listed != `[".env",".env.local"]` {
+		t.Fatal(listed)
 	}
-	read := h.mustCall("read_project_env_files", `{"projectId":"src"}`)
-	if want := `[{"name":".env","content":"A=1\n"},{"name":".env.local","content":"B=2\n"}]`; read != want {
-		t.Fatalf("read = %s, want %s", read, want)
+	if out := h.mustCall("list_project_env_files", `{"projectId":"dst"}`); out != `[]` {
+		t.Fatal(out)
 	}
 
-	got := h.mustCall("write_project_env_files", `{"projectId":"dst","files":`+read+`}`)
-	if want := `{"written":[".env"],"skipped":[".env.local"]}`; got != want {
-		t.Fatalf("write = %s, want %s", got, want)
+	for _, names := range []string{`["../.env"]`, `["nested/.env"]`, `[".env.backup"]`} {
+		if _, err := h.call("read_project_env_files", `{"projectId":"src","names":`+names+`}`); err == nil || !strings.HasPrefix(err.Error(), "Refusing to copy") {
+			t.Fatal(names, err)
+		}
 	}
-	if b, _ := os.ReadFile(filepath.Join(dst, ".env.local")); string(b) != "KEEP=1\n" {
-		t.Fatalf("existing file was replaced: %q", b)
+	if runtime.GOOS != "windows" {
+		if _, err := h.call("read_project_env_files", `{"projectId":"src","names":[".env.production"]}`); err == nil {
+			t.Fatal("symlink read")
+		}
 	}
-	info, err := os.Stat(filepath.Join(dst, ".env"))
-	if err != nil {
+	for _, id := range []string{"nope", "folder"} {
+		if _, err := h.call("list_project_env_files", `{"projectId":"`+id+`"}`); err == nil || err.Error() != "Project not found: "+id {
+			t.Fatal(id, err)
+		}
+	}
+
+	files := h.mustCall("read_project_env_files", `{"projectId":"src","names":`+listed+`}`)
+	// An env file already in the target is kept, not replaced.
+	os.WriteFile(filepath.Join(dst, ".env.local"), []byte("KEEP=1"), 0o644)
+	written := h.mustCall("write_project_env_files", `{"projectId":"dst","files":`+files+`}`)
+	if written != `[".env"]` {
+		t.Fatal(written)
+	}
+	got := map[string]string{}
+	for _, name := range []string{".env", ".env.local"} {
+		b, _ := os.ReadFile(filepath.Join(dst, name))
+		got[name] = string(b)
+	}
+	if !reflect.DeepEqual(got, map[string]string{".env": "TOKEN=1", ".env.local": "KEEP=1"}) {
+		t.Fatal(got)
+	}
+	if runtime.GOOS != "windows" {
+		if info, _ := os.Stat(filepath.Join(dst, ".env")); info.Mode().Perm() != 0o600 {
+			t.Fatal(info.Mode())
+		}
+	}
+
+	if _, err := h.call("write_project_env_files", `{"projectId":"dst","files":[{"name":"../x","contents":"x"}]}`); err == nil || !strings.HasPrefix(err.Error(), "Refusing to copy") {
 		t.Fatal(err)
 	}
-	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
-		t.Fatalf("mode = %v, want 0600", info.Mode().Perm())
-	}
-
-	for _, bad := range []string{
-		`{"projectId":"dst","files":[{"name":"../.env","content":"x"}]}`,
-		`{"projectId":"dst","files":[{"name":".bashrc","content":"x"}]}`,
-		`{"projectId":"f1","files":[]}`,
-		`{"projectId":"missing"}`,
-	} {
-		cmd := "write_project_env_files"
-		if bad == `{"projectId":"missing"}` {
-			cmd = "list_project_env_files"
-		}
-		if _, err := h.call(cmd, bad); err == nil {
-			t.Fatalf("%s %s: want error", cmd, bad)
-		}
-	}
-	if _, err := os.Stat(filepath.Join(filepath.Dir(dst), ".env")); err == nil {
-		t.Fatal("wrote outside the project root")
+	if _, err := os.Stat(filepath.Join(filepath.Dir(dst), "x")); err == nil {
+		t.Fatal("wrote outside the project")
 	}
 }

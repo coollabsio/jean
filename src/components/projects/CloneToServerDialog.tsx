@@ -24,7 +24,7 @@ import { invokeForServer } from '@/lib/transport'
 import { projectsQueryKeys } from '@/services/projects'
 import {
   projectOriginUrlsQueryKey,
-  type EnvFilesSource,
+  type EnvFileSource,
   type ProjectServerTarget,
 } from '@/services/project-server-targets'
 import type { Project } from '@/types/projects'
@@ -45,25 +45,22 @@ function errorMessage(error: unknown): string {
 
 interface EnvFile {
   name: string
-  content: string
+  contents: string
 }
 
-/**
- * Copy the source project's env files to a fresh clone. The target keeps
- * files it already has. Contents pass through this client only.
- */
+/** Copies env files to the new project. Returns the names it wrote: files that already exist on the target are kept. */
 async function copyEnvFiles(
-  source: EnvFilesSource,
+  source: EnvFileSource,
   targetServerId: string,
-  targetProjectId: string
-): Promise<{ written: string[]; skipped: string[] }> {
+  targetProjectId: string,
+  names: string[]
+): Promise<string[]> {
   const files = await invokeForServer<EnvFile[]>(
     source.serverId,
     'read_project_env_files',
-    { projectId: source.projectId }
+    { projectId: source.projectId, names }
   )
-  if (files.length === 0) return { written: [], skipped: [] }
-  return invokeForServer(targetServerId, 'write_project_env_files', {
+  return invokeForServer<string[]>(targetServerId, 'write_project_env_files', {
     projectId: targetProjectId,
     files,
   })
@@ -79,26 +76,30 @@ export function CloneToServerDialog({
   const [browserOpen, setBrowserOpen] = useState(false)
   const [copyEnv, setCopyEnv] = useState(false)
   const envSource = target?.envSource ?? null
-  // Names only: contents are read after the user opts in and clones.
+  // Names only: contents are read after the user confirms the copy.
   const { data: envFileNames = [] } = useQuery({
-    queryKey: ['project-env-files', envSource?.serverId, envSource?.projectId],
+    queryKey: [
+      'project-env-files',
+      envSource?.serverId,
+      envSource?.projectId,
+    ] as const,
     queryFn: () =>
-      invokeForServer<string[]>(
-        envSource?.serverId ?? '',
-        'list_project_env_files',
-        { projectId: envSource?.projectId }
-      ),
+      envSource
+        ? invokeForServer<string[]>(
+            envSource.serverId,
+            'list_project_env_files',
+            { projectId: envSource.projectId }
+          )
+        : Promise.resolve([]),
     enabled: envSource !== null,
     staleTime: 0,
     retry: false,
   })
-  const offerEnvCopy = envSource !== null && envFileNames.length > 0
   const lastDestination = target
     ? getLastProjectDestination(target.serverId)
     : undefined
 
   useEffect(() => {
-    // Copying secrets is opt-in for each clone.
     setCopyEnv(false)
     if (!target) {
       setBrowserOpen(false)
@@ -114,19 +115,23 @@ export function CloneToServerDialog({
     const path = destination.trim()
     if (!target || !path) return
     const { serverId, serverName, cloneUrl, repoName } = target
+    const envNames = copyEnv && envSource ? envFileNames : []
 
     // Close at once; the toast reports progress (background operation).
     onOpenChange(false)
     const toastId = toast.loading(`Cloning ${repoName} to ${serverName}...`)
-    let project: Project
     try {
       // `invokeForServer` scopes the returned id for remote servers. Not
       // `useCloneProject`: it selects the project and opens its base session,
       // which would navigate away from the worktree being created.
-      project = await invokeForServer<Project>(serverId, 'clone_project', {
-        url: cloneUrl,
-        path,
-      })
+      const project = await invokeForServer<Project>(
+        serverId,
+        'clone_project',
+        {
+          url: cloneUrl,
+          path,
+        }
+      )
       rememberProjectDestination(serverId, path)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: projectsQueryKeys.list() }),
@@ -137,48 +142,49 @@ export function CloneToServerDialog({
           queryKey: projectOriginUrlsQueryKey(serverId),
         }),
       ])
-      toast.success(`Cloned ${repoName} to ${serverName}`, { id: toastId })
+      if (envSource && envNames.length > 0) {
+        toast.loading(
+          `Copying env files from ${envSource.serverName} to ${serverName}...`,
+          { id: toastId }
+        )
+        try {
+          const written = await copyEnvFiles(
+            envSource,
+            serverId,
+            project.id,
+            envNames
+          )
+          const kept = envNames.filter(name => !written.includes(name))
+          toast.success(`Cloned ${repoName} to ${serverName}`, {
+            id: toastId,
+            description: [
+              written.length > 0 && `Copied ${written.join(', ')}.`,
+              kept.length > 0 && `Kept existing ${kept.join(', ')}.`,
+            ]
+              .filter(Boolean)
+              .join(' '),
+          })
+        } catch (error) {
+          toast.warning(
+            `Cloned ${repoName} to ${serverName}, but could not copy env files`,
+            { id: toastId, description: errorMessage(error) }
+          )
+        }
+      } else {
+        toast.success(`Cloned ${repoName} to ${serverName}`, { id: toastId })
+      }
+      onCloned(serverId, project.id)
     } catch (error) {
       toast.error(`Failed to clone ${repoName} to ${serverName}`, {
         id: toastId,
         description: errorMessage(error),
       })
-      return
     }
-
-    if (copyEnv && offerEnvCopy && envSource) {
-      const envToastId = toast.loading(`Copying env files to ${serverName}...`)
-      try {
-        const { written, skipped } = await copyEnvFiles(
-          envSource,
-          serverId,
-          project.id
-        )
-        toast.success(
-          written.length > 0
-            ? `Copied ${written.join(', ')} to ${serverName}`
-            : `No env files copied to ${serverName}`,
-          {
-            id: envToastId,
-            description:
-              skipped.length > 0
-                ? `Kept the existing ${skipped.join(', ')}`
-                : undefined,
-          }
-        )
-      } catch (error) {
-        toast.error(`Failed to copy env files to ${serverName}`, {
-          id: envToastId,
-          description: errorMessage(error),
-        })
-      }
-    }
-    onCloned(serverId, project.id)
   }, [
     copyEnv,
     destination,
+    envFileNames,
     envSource,
-    offerEnvCopy,
     onCloned,
     onOpenChange,
     queryClient,
@@ -242,27 +248,28 @@ export function CloneToServerDialog({
             </div>
           </div>
 
-          {offerEnvCopy && (
+          {envSource && envFileNames.length > 0 && (
             <div className="flex items-start gap-2 rounded-md border border-border/70 p-3">
               <Checkbox
                 id="clone-to-server-copy-env"
                 checked={copyEnv}
-                onCheckedChange={checked => setCopyEnv(checked === true)}
+                onCheckedChange={value => setCopyEnv(value === true)}
                 className="mt-0.5"
               />
               <div className="min-w-0 space-y-1">
                 <Label
                   htmlFor="clone-to-server-copy-env"
-                  className="text-xs font-medium"
+                  className="text-xs leading-snug"
                 >
-                  Copy env files from {envSource?.serverName}
+                  Copy env files from {envSource.serverName}
                 </Label>
                 <p className="truncate font-mono text-2xs text-muted-foreground">
                   {envFileNames.join(', ')}
                 </p>
                 <p className="text-2xs text-muted-foreground">
-                  These files can contain secrets. Jean copies them once, after
-                  the clone, and keeps files that exist on {target?.serverName}.
+                  These files can contain secrets. Jean copies them from{' '}
+                  {envSource.serverName} to {target?.serverName} after the
+                  clone, and keeps files that already exist there.
                 </p>
               </div>
             </div>

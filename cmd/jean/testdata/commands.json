@@ -2388,6 +2388,7 @@
   },
   "read_project_env_files": {
     "args": [
+      "names",
       "projectId"
     ]
   },

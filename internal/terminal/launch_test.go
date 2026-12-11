@@ -101,7 +101,7 @@ func TestBuildLaunchSetsTerminalEnvironmentAndFallsBackToTempDir(t *testing.T) {
 	}
 	session := "sess-1"
 	command := "bun"
-	l, err := buildLaunch("/does/not/exist", &command, []string{"run", "dev"}, &session)
+	l, err := buildLaunch("/does/not/exist", &command, []string{"run", "dev"}, &session, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

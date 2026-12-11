@@ -75,7 +75,6 @@ export function dismissTransientUi(): void {
   if (projects.addProjectDialogOpen) projects.setAddProjectDialogOpen(false)
   if (projects.serverDialog) projects.setServerDialog(null)
   if (projects.gitInitModalOpen) projects.closeGitInitModal()
-  if (projects.cloneModalOpen) projects.closeCloneModal()
   if (projects.jeanConfigWizardOpen) projects.closeJeanConfigWizard()
 
   // Close any open browser modal drawers (portal/fixed layers).

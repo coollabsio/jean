@@ -14,6 +14,8 @@ type AppPreferences struct {
 	TerminalFont                    string                      `json:"terminal_font"`
 	TerminalFontSize                uint32                      `json:"terminal_font_size"`
 	TerminalFontCustom              *string                     `json:"terminal_font_custom"`
+	TerminalShell                   *string                     `json:"terminal_shell"`
+	TerminalShellArgs               *string                     `json:"terminal_shell_args"`
 	Editor                          string                      `json:"editor"`
 	OpenIn                          string                      `json:"open_in"`
 	AutoBranchNaming                bool                        `json:"auto_branch_naming"`
@@ -167,6 +169,8 @@ func defaultAppPreferences() AppPreferences {
 		TerminalFont:                    "jetbrains-mono",
 		TerminalFontSize:                13,
 		TerminalFontCustom:              nil,
+		TerminalShell:                   nil,
+		TerminalShellArgs:               nil,
 		Editor:                          "zed",
 		OpenIn:                          "editor",
 		AutoBranchNaming:                true,
@@ -326,6 +330,8 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		TerminalFont:                    "jetbrains-mono",
 		TerminalFontSize:                13,
 		TerminalFontCustom:              nil,
+		TerminalShell:                   nil,
+		TerminalShellArgs:               nil,
 		Editor:                          "zed",
 		OpenIn:                          "editor",
 		AutoBranchNaming:                true,
@@ -475,6 +481,8 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "terminal_font", alias: "", required: false, nullable: false}, &x.TerminalFont),
 		decodeField(obj, fieldSpec{key: "terminal_font_size", alias: "", required: false, nullable: false}, &x.TerminalFontSize),
 		decodeField(obj, fieldSpec{key: "terminal_font_custom", alias: "", required: false, nullable: true}, &x.TerminalFontCustom),
+		decodeField(obj, fieldSpec{key: "terminal_shell", alias: "", required: false, nullable: true}, &x.TerminalShell),
+		decodeField(obj, fieldSpec{key: "terminal_shell_args", alias: "", required: false, nullable: true}, &x.TerminalShellArgs),
 		decodeField(obj, fieldSpec{key: "editor", alias: "", required: false, nullable: false}, &x.Editor),
 		decodeField(obj, fieldSpec{key: "open_in", alias: "", required: false, nullable: false}, &x.OpenIn),
 		decodeField(obj, fieldSpec{key: "auto_branch_naming", alias: "", required: false, nullable: false}, &x.AutoBranchNaming),
