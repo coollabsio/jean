@@ -15,6 +15,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/jeanmcp"
 	"github.com/coollabsio/jean/internal/platform"
+	"github.com/coollabsio/jean/internal/preferences"
 )
 
 func init() {
@@ -191,7 +192,11 @@ const (
 func spawnTerminal(rt *core.Runtime, id, worktreePath string, cols, rows uint16, command *string, commandArgs []string, sessionID *string) error {
 	isCommand := command != nil && *command != ""
 	cols, rows = effectivePTYSize(cols, rows, isCommand)
-	l, err := buildLaunch(worktreePath, command, commandArgs, sessionID)
+	var customShell []string
+	if prefs, err := preferences.Load(rt); err == nil {
+		customShell = customShellArgv(prefs.TerminalShell, prefs.TerminalShellArgs, os.LookupEnv)
+	}
+	l, err := buildLaunch(worktreePath, command, commandArgs, sessionID, customShell)
 	if err != nil {
 		return err
 	}

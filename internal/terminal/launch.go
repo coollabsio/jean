@@ -43,7 +43,10 @@ func effectivePTYSize(cols, rows uint16, isCommand bool) (uint16, uint16) {
 // the user's interactive login shell, so version managers and PATH entries
 // such as ~/.bun/bin work. Windows runs structured commands directly, so
 // PowerShell does not rewrite quoted paths. WSL mode routes through wsl.exe.
-func buildLaunch(worktreePath string, command *string, commandArgs []string, sessionID *string) (launch, error) {
+// customShell (the terminal_shell preference, nil when unset) replaces the
+// shell of a plain terminal, also in WSL mode. Commands keep the default
+// shell: a custom shell may not accept `-l -i -c` or `-Command`.
+func buildLaunch(worktreePath string, command *string, commandArgs []string, sessionID *string, customShell []string) (launch, error) {
 	cwd := worktreePath
 	if info, err := os.Stat(worktreePath); err != nil || !info.IsDir() {
 		cwd = os.TempDir()
@@ -59,6 +62,8 @@ func buildLaunch(worktreePath string, command *string, commandArgs []string, ses
 
 	var l launch
 	switch {
+	case command == nil && customShell != nil:
+		l.argv = customShell
 	case wsl.Enabled && command != nil && commandArgs != nil:
 		l.argv = append([]string{"wsl.exe"}, wslExecArgs(wsl.Distro, cwd, *command, commandArgs)...)
 	case wsl.Enabled && command != nil:
@@ -80,7 +85,7 @@ func buildLaunch(worktreePath string, command *string, commandArgs []string, ses
 	}
 
 	// WSL mode sets the directory with --cd.
-	if !wsl.Enabled {
+	if !wsl.Enabled || customShell != nil {
 		l.dir = cwd
 	}
 	l.env = []string{"TERM=xterm-256color", "COLORTERM=truecolor"}
