@@ -218,13 +218,13 @@ not recreated as a blank terminal. Keep renderer scrollback bounded with
 `TERMINAL_SCROLLBACK_LINES` so output-heavy shells do not grow their
 browser-side buffers indefinitely.
 
-### Canvas viewport containment
+### Canvas rows: no `content-visibility`
 
-Project canvas sections use `content-visibility: auto` with an intrinsic size.
-This lets the browser skip layout and paint work for worktrees far outside the
-viewport while keeping their DOM nodes available for drag-and-drop and keyboard
-navigation. It is a low-risk intermediate optimization until full variable-row
-virtualization can account for the canvas's reorder and selection behavior.
+Do not put `content-visibility: auto` on project canvas rows. WebKit (iOS
+Safari, macOS WKWebView) sometimes does not paint a skipped row again when it
+comes back into view, for example after the worktree modal closes. The row then
+shows as an empty gap. See https://bugs.webkit.org/show_bug.cgi?id=264989 and
+https://bugs.webkit.org/show_bug.cgi?id=281570.
 
 Canvas session-card derivation is cached by immutable session object and
 session-specific live-state entries. An update for one session therefore does

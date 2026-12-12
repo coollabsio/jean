@@ -433,10 +433,7 @@ function SortableCanvasWorktreeSection({
       ref={elementRef}
       data-pdnd-worktree-id={section.worktree.id}
       data-pdnd-worktree-scope={DRAG_SCOPE_CANVAS_WORKTREE_LIST}
-      className={cn(
-        'relative transition-opacity [content-visibility:auto] [contain-intrinsic-size:0_36px]',
-        isDragging && 'opacity-40'
-      )}
+      className={cn('relative transition-opacity', isDragging && 'opacity-40')}
     >
       <DropIndicator edge={closestEdge} insetClassName="left-0 right-0" />
       {!disabled && (
