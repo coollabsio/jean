@@ -324,6 +324,33 @@ export interface ProjectBootstrap {
 }
 
 /**
+ * Seed a project's worktree list and per-worktree entries from a server list,
+ * keeping in-flight optimistic worktrees. Returns the merged list, which is
+ * also the data of the project's bootstrap query.
+ */
+export function seedProjectWorktrees(
+  queryClient: QueryClient,
+  projectId: string,
+  worktrees: Worktree[]
+): Worktree[] {
+  const previous = queryClient.getQueryData<Worktree[]>(
+    projectsQueryKeys.worktrees(projectId)
+  )
+  const merged = mergeWorktreesPreservingOptimistic(worktrees, previous)
+  queryClient.setQueryData(projectsQueryKeys.worktrees(projectId), merged)
+  for (const worktree of merged) {
+    queryClient.setQueryData(
+      [...projectsQueryKeys.all, 'worktree', worktree.id],
+      {
+        ...worktree,
+        status: worktree.status ?? 'ready',
+      }
+    )
+  }
+  return merged
+}
+
+/**
  * Fetch worktrees + all session lists in one backend round-trip and seed
  * TanStack caches so ProjectCanvasView does not waterfall N get_sessions.
  */
@@ -338,25 +365,11 @@ export async function fetchAndSeedProjectBootstrap(
     projectId,
   })
 
-  const previous = queryClient.getQueryData<Worktree[]>(
-    projectsQueryKeys.worktrees(projectId)
+  const merged = seedProjectWorktrees(
+    queryClient,
+    projectId,
+    bootstrap.worktrees ?? []
   )
-  const merged = mergeWorktreesPreservingOptimistic(
-    bootstrap.worktrees ?? [],
-    previous
-  )
-  queryClient.setQueryData(projectsQueryKeys.worktrees(projectId), merged)
-  for (const worktree of merged) {
-    const worktreeKey = [
-      ...projectsQueryKeys.all,
-      'worktree',
-      worktree.id,
-    ] as const
-    queryClient.setQueryData(worktreeKey, {
-      ...worktree,
-      status: worktree.status ?? 'ready',
-    })
-  }
 
   const sessionsByWorktree = bootstrap.sessionsByWorktree ?? {}
   const projectSessionIds = new Set<string>()

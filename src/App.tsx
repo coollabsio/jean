@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useIsRestoring, useQueryClient } from '@tanstack/react-query'
 import {
   connectTransport,
   ingestBootstrapEvents,
@@ -31,7 +31,7 @@ import { useNativeWindowCloseGuard } from '@/hooks/useNativeWindowCloseGuard'
 import { QuitConfirmationDialog } from '@/components/layout/QuitConfirmationDialog'
 import { openExternal, setServerPlatform } from '@/lib/platform'
 import { nativeInvoke, nativeListen } from '@/lib/native-bridge'
-import { projectsQueryKeys } from '@/services/projects'
+import { projectsQueryKeys, seedProjectWorktrees } from '@/services/projects'
 import { chatQueryKeys } from '@/services/chat'
 import {
   refreshRunStates,
@@ -44,7 +44,6 @@ import {
 } from '@/services/reconnect-resync'
 import { serverConnectionManager } from '@/lib/server-connections'
 import { invalidateMcpServers } from '@/services/mcp'
-import { mergeWorktreesPreservingOptimistic } from '@/lib/worktree-list-cache'
 import type { Session, WorktreeSessions } from '@/types/chat'
 import type { Worktree } from '@/types/projects'
 import { initializeCommandSystem } from './lib/commands'
@@ -132,6 +131,10 @@ import { useProjectCanvasPreload } from '@/services/project-preload'
 import { ReconnectingPill } from './components/layout/ReconnectingPill'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { releaseBootLoader } from './lib/app-loader'
+import {
+  clearPersistedQueryCache,
+  refreshRestoredQueries,
+} from './lib/query-persistence'
 import { NetworkOfflineScreen } from './components/shared/NetworkOfflineScreen'
 import { relaunchAfterUIStateSave } from './lib/ui-state-relaunch'
 
@@ -193,8 +196,27 @@ function App() {
   const [platformVersion, setPlatformVersion] = useState(0)
   const [webReconnecting, setWebReconnecting] = useState(false)
   const queryClient = useQueryClient()
+  // True until the query cache saved by the last run is restored.
+  const isRestoring = useIsRestoring()
   useProjectCanvasPreload()
   const hasStartedTransportRef = useRef(false)
+  const restoredQueriesRefreshedRef = useRef(false)
+
+  // Refresh what the saved cache restored once the startup data is in. Web
+  // Access waits for /api/init, whose seeded queries need no refetch.
+  useEffect(() => {
+    if (isRestoring || isPreloading || restoredQueriesRefreshedRef.current) {
+      return
+    }
+    restoredQueriesRefreshedRef.current = true
+    refreshRestoredQueries(queryClient)
+  }, [isRestoring, isPreloading, queryClient])
+
+  // A refused or missing token means this browser may no longer see the
+  // server's data: drop the saved copy.
+  useEffect(() => {
+    if (webBackend && wsAuthError) void clearPersistedQueryCache()
+  }, [webBackend, wsAuthError])
 
   // Loading screens of the first render hold the loader by now.
   useEffect(() => releaseBootLoader(), [])
@@ -433,19 +455,20 @@ function App() {
       if (data.projects) {
         queryClient.setQueryData(projectsQueryKeys.list(), data.projects)
       }
-      // Seed worktrees for each project (preserve in-flight pending/deleting)
+      // Seed worktrees for each project (preserve in-flight pending/deleting).
+      // The payload holds what bootstrap_project returns for the selected
+      // project (its sessions and run states are seeded below), so seed the
+      // canvas bootstrap query too instead of fetching it again.
       if (data.worktreesByProject) {
         for (const [projectId, worktrees] of Object.entries(
           data.worktreesByProject
         )) {
-          const previous = queryClient.getQueryData<Worktree[]>(
-            projectsQueryKeys.worktrees(projectId)
-          )
           queryClient.setQueryData(
-            projectsQueryKeys.worktrees(projectId),
-            mergeWorktreesPreservingOptimistic(
-              worktrees as Worktree[],
-              previous
+            projectsQueryKeys.bootstrap(projectId),
+            seedProjectWorktrees(
+              queryClient,
+              projectId,
+              worktrees as Worktree[]
             )
           )
         }
@@ -1666,6 +1689,10 @@ function App() {
   // on WS when preload failed and we have nothing to show.
   const blockOnWs =
     webBackend && !wsConnected && !wsAuthError && !hasPreloadedData()
+  // A start with a saved cache renders the last known data at once; preload
+  // and the socket update it when they arrive. Only a first run waits.
+  const hasCachedProjects =
+    queryClient.getQueryData(projectsQueryKeys.list()) !== undefined
 
   // A browser session that has not authenticated yet has nothing to show
   // behind the sign-in prompt. Render it alone instead of booting the whole
@@ -1680,7 +1707,10 @@ function App() {
     )
   }
 
-  if (isPreloading || blockOnWs) {
+  const waitingForStartupData =
+    isRestoring || ((isPreloading || blockOnWs) && !hasCachedProjects)
+
+  if (waitingForStartupData) {
     return (
       <>
         <JeanLoadingScreen />

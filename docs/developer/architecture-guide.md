@@ -934,7 +934,7 @@ src/
 │   ├── usePrWorktreeSweep.ts         # Sync PR worktrees for polling
 │   ├── useCliVersionCheck.ts         # CLI version monitoring
 │   ├── useTerminal.ts                # PTY terminal lifecycle
-│   └── ...                           # useGhLogin, useSessionPrefetch, etc.
+│   └── ...                           # useGhLogin, etc.
 ├── lib/
 │   ├── commands/          # Command system (registry + domain command files)
 │   ├── transport.ts       # invoke/listen over the MyGo bridge or WebSocket

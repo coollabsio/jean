@@ -150,6 +150,16 @@ export function useUIStatePersistence() {
 - Validates worktrees still exist before restoring
 - Saves are scoped by client id (`ui-clients/<client-id>.json`). Shared pins and pinned canvas labels stay in `ui-state.json`
 
+### Saved query cache (instant start)
+
+`src/main.tsx` wraps the app in `PersistQueryClientProvider`. Every start restores the last known projects, worktrees, session lists, preferences and UI state from IndexedDB, renders them at once, and then refetches them in the background (`refreshRestoredQueries`, called from `App.tsx`).
+
+- `PERSISTED_QUERIES` in `src/lib/query-persistence.ts` is the only list of saved query key prefixes. To save another query, add a rule there. Never save session message bodies (`['chat', 'session', id]`): they are large and change on every stream chunk.
+- A rule that holds secrets (tokens, API keys) needs a `redact` function. The saved copy drops them; the live cache keeps them. `query-persistence.test.ts` fails if a known secret reaches storage.
+- The IndexedDB key names the active connection (`queryCacheStorageKey`), so a client that switches servers never shows another server's data.
+- Sign-out and a refused Web Access token delete the saved copy (`clearPersistedQueryCache`).
+- The saved cache is dropped when the app version changes or after 7 days.
+
 ### useSessionStatePersistence
 
 Handles per-session state that's stored in session files (not ui-state.json):

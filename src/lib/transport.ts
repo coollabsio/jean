@@ -26,6 +26,7 @@ import {
   prepareRemoteTerminalOpenArgs,
 } from './remote-editor'
 import { warnRemoteVersionMismatch } from './remote-version'
+import { clearPersistedQueryCache } from './query-persistence'
 
 /**
  * Why the browser session is not authenticated yet.
@@ -1892,6 +1893,7 @@ export async function signOutOfWebAccess(): Promise<void> {
     // returns to the sign-in screen below.
   }
   localStorage.removeItem(LEGACY_WEB_TOKEN_KEY)
+  await clearPersistedQueryCache()
   // Reload on a bare origin. A bookmarked `?token=...` takes priority over
   // localStorage on boot, so keeping the current URL would sign us straight
   // back in and make the button look broken.
