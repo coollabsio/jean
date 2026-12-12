@@ -13,6 +13,7 @@ import {
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { useDelayedFlag } from '@/hooks/useDelayedFlag'
 import { formatShortcutDisplay, DEFAULT_KEYBINDINGS } from '@/types/keybindings'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { ChatSearchBar } from './ChatSearchBar'
@@ -392,6 +393,9 @@ export const ChatWindow = memo(function ChatWindow(
   )
 })
 
+/** A session refetch faster than this does not show the Syncing pill. */
+const SESSION_SYNC_BADGE_DELAY_MS = 400
+
 const ChatWindowContent = memo(function ChatWindowContent({
   isModal = false,
   worktreeId: propWorktreeId,
@@ -598,9 +602,12 @@ const ChatWindowContent = memo(function ChatWindowContent({
     sessionRenderTarget.worktreePath
   )
   // Cached messages show at once; this is true until the first fetch after
-  // opening the session replaces them with the server's latest data.
-  const isSessionSyncing =
-    !!session && isSessionFetching && !isSessionFetchedAfterMount
+  // opening the session replaces them with the server's latest data. The pill
+  // waits a moment so a fast refetch does not flash it.
+  const isSessionSyncing = useDelayedFlag(
+    !!session && isSessionFetching && !isSessionFetchedAfterMount,
+    SESSION_SYNC_BADGE_DELAY_MS
+  )
 
   // Opening a session asks the backend for that session's run state, so a
   // turn that started or finished elsewhere (another client, a remote server,
