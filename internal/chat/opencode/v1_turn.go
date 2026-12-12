@@ -115,7 +115,7 @@ func runTurnV1(ctx context.Context, rt *core.Runtime, server opencodeserver.Serv
 	log.Printf("OpenCode: message POST start jean_session=%s opencode_session=%s url=%s", req.SessionID, opencodeSessionID, msgURL)
 	result, stopped, err := v1PostMessageCancellable(ctx, sub.forceAbort, msgURL, workingDir, payload, req.SessionID, opencodeSessionID, 0)
 	if err != nil {
-		return response{}, err
+		return v1FollowAfterLostPost(ctx, em, sub, req, baseURL, workingDir, opencodeSessionID, err)
 	}
 	if stopped {
 		// An SSE-captured provider failure beats a plain cancel: local
@@ -183,6 +183,31 @@ func runTurnV1(ctx context.Context, rt *core.Runtime, server opencodeserver.Serv
 	}
 	em.done(req.ExecutionMode == "plan" && content != "")
 	return response{Content: content, SessionID: opencodeSessionID, ToolCalls: toolCalls, ContentBlocks: blocks, Usage: usage}, nil
+}
+
+// v1FollowAfterLostPost handles a message POST that failed. The connection
+// can drop while the server keeps running the turn (#1021), so it follows the
+// turn on SSE to session.idle and returns the streamed reply. When nothing
+// streamed (the server never took the message) or the server stopped, it
+// returns postErr with the partial reply, which the caller keeps in history.
+func v1FollowAfterLostPost(ctx context.Context, em emitter, sub *v1Subscriber, req turnRequest, baseURL, workingDir, opencodeSessionID string, postErr error) (response, error) {
+	log.Printf("OpenCode: message POST failed, following the turn on SSE jean_session=%s opencode_session=%s: %v", req.SessionID, opencodeSessionID, postErr)
+	idle := v1WaitForSessionIdle(sub, baseURL, workingDir, opencodeSessionID)
+	blocks, toolCalls := sub.takeAccumulated()
+	reply := v1CancelledResponseFromSSE(opencodeSessionID, blocks, toolCalls)
+	if ctx.Err() != nil {
+		return reply, nil
+	}
+	reply.Cancelled = false
+	if msg, ok := sub.takeUpstreamError(); ok {
+		return reply, errors.New(msg)
+	}
+	if !idle || !sub.streamedAny.Load() {
+		return reply, postErr
+	}
+	log.Printf("OpenCode: turn finished after the message POST failed jean_session=%s opencode_session=%s", req.SessionID, opencodeSessionID)
+	em.done(req.ExecutionMode == "plan" && reply.Content != "")
+	return reply, nil
 }
 
 // v1ParseMessageParts builds the turn result from the POST response and,

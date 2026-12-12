@@ -197,6 +197,7 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 	if plan.handoff {
 		messageForBackend = buildHandoffMessage(rt, sid, wid, req.Message, plan, effectiveBackend, customProfileName)
 	}
+	messageForBackend = withInterruptedTurnNote(plan.previousMetadata, messageForBackend)
 
 	writer, err := store.StartRun(rt, store.StartRunArgs{
 		SessionID: sid, WorktreeID: wid, SessionName: sessionName, Order: sessionOrder,
@@ -293,6 +294,11 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 
 	result, runErr := runTurn(runCtx, rt, effectiveBackend, turn)
 	if runErr != nil {
+		// Keep the partial reply of a turn that failed mid-run, so history
+		// shows it instead of "Response lost" (#1021).
+		if result != nil && needsSyntheticReply(effectiveBackend) && (strings.TrimSpace(result.Content) != "" || len(result.ToolCalls) > 0) {
+			store.AppendSyntheticReply(outputFile, result.Content, result.ContentBlocks, result.ToolCalls, strings.TrimSpace(messageForBackend))
+		}
 		return model.ChatMessage{}, failedTurn(rt, writer, req, effectiveBackend, cancelFlag, runErr)
 	}
 

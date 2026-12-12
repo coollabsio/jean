@@ -45,7 +45,12 @@ func (openCode) Run(ctx context.Context, rt *core.Runtime, req *backend.TurnRequ
 	})
 	if err != nil {
 		log.Printf("execute_opencode FAILED: %v", err)
-		return nil, err
+		// The partial reply of a turn that failed mid-run, so history keeps
+		// what was produced (#1021).
+		return &backend.TurnResult{
+			Content: resp.Content, ResumeID: resp.SessionID,
+			ToolCalls: resp.ToolCalls, ContentBlocks: resp.ContentBlocks,
+		}, err
 	}
 	return &backend.TurnResult{
 		Content:        resp.Content,

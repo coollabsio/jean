@@ -178,7 +178,8 @@ func runTurnV2(ctx context.Context, rt *core.Runtime, server opencodeserver.Serv
 	outcome, err := v2WaitForOutcome(ctx, client, events, state, opencodeSessionID, v2TurnTimeout,
 		func(e v2Emit) { v2HandleEmit(rt, em, client, req, e) })
 	if err != nil {
-		return response{}, err
+		// Keep what streamed: the caller saves it in history (#1021).
+		return v2Response(opencodeSessionID, state.finish(), false), err
 	}
 	return v2FinishTurn(ctx, em, req, opencodeSessionID, outcome, state.finish(), true)
 }

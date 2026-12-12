@@ -781,3 +781,57 @@ func TestHooksAreInstalled(t *testing.T) {
 		t.Errorf("Send seam: %v", err)
 	}
 }
+
+// A turn that dies mid-run keeps its partial reply in history, and the next
+// prompt tells the model which request was interrupted, so "continue"
+// resumes it and not an older finished task (#1021).
+func TestInterruptedOpenCodeTurnKeepsItsReplyAndIsNamedInTheNextPrompt(t *testing.T) {
+	h := newSendHarness(t)
+	session := h.createSession("opencode")
+	var messages []string
+	fail := true
+	setFakeRun(t, model.BackendOpencode, func(_ context.Context, _ *core.Runtime, req *backend.TurnRequest) (*backend.TurnResult, error) {
+		messages = append(messages, req.Message)
+		if fail {
+			return &backend.TurnResult{
+				Content: "Linted 3 of 5 files", ResumeID: "ses_1",
+				ContentBlocks: []model.ContentBlock{model.TextBlock("Linted 3 of 5 files")},
+			}, errors.New("Lost the OpenCode 2.x event stream: EOF")
+		}
+		return &backend.TurnResult{Content: "done", ResumeID: "ses_1"}, nil
+	})
+	if _, err := h.send(session.ID, "task B: lint all files", nil); err == nil {
+		t.Fatal("the turn must fail")
+	}
+	if run := h.runs(session.ID)[0]; run.Status != model.RunCrashed {
+		t.Fatalf("run %+v", run)
+	}
+	loaded, err := store.LoadSessionMessages(h.rt, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last := loaded[len(loaded)-1]; last.Content != "Linted 3 of 5 files" {
+		t.Errorf("crashed reply %q", last.Content)
+	}
+
+	fail = false
+	if _, err := h.send(session.ID, "Continue where you stopped", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.send(session.ID, "thanks", nil); err != nil {
+		t.Fatal(err)
+	}
+	if messages[0] != "task B: lint all files" {
+		t.Errorf("first prompt %q", messages[0])
+	}
+	if !strings.HasPrefix(messages[1], "<jean_interrupted_turn>") || !strings.Contains(messages[1], "\ntask B: lint all files\n") ||
+		!strings.HasSuffix(messages[1], "</jean_interrupted_turn>\n\nContinue where you stopped") {
+		t.Errorf("resume prompt:\n%s", messages[1])
+	}
+	if messages[2] != "thanks" {
+		t.Errorf("a prompt after a finished turn gets no note: %q", messages[2])
+	}
+	if run := h.runs(session.ID)[1]; run.UserMessage != "Continue where you stopped" {
+		t.Errorf("the visible user message is the plain prompt: %q", run.UserMessage)
+	}
+}

@@ -289,3 +289,25 @@ func equalOptional(a, b *string) bool {
 	}
 	return *a == *b
 }
+
+const interruptedTurnRequestMaxChars = 4_000
+
+// withInterruptedTurnNote prepends a hidden note when the session's last run
+// ended without finishing (crashed, or still Running after a Jean crash). The
+// model's last complete context is then an older finished task, so a plain
+// "continue" resumed that task instead of the interrupted one (#1021).
+func withInterruptedTurnNote(metadata *model.SessionMetadata, message string) string {
+	if metadata == nil || len(metadata.Runs) == 0 {
+		return message
+	}
+	last := &metadata.Runs[len(metadata.Runs)-1]
+	request := strings.TrimSpace(last.UserMessage)
+	if request == "" || (last.Status != model.RunCrashed && last.Status != model.RunRunning) {
+		return message
+	}
+	return "<jean_interrupted_turn>\n" +
+		"Your previous turn in this session was interrupted before it finished. Its request was:\n\n" +
+		headChars(request, interruptedTurnRequestMaxChars) + "\n\n" +
+		"If the user asks you to continue or resume, continue that request from where it stopped. Check the current state first, because some of its work may be done. Do not continue an earlier, finished task.\n" +
+		"</jean_interrupted_turn>\n\n" + message
+}

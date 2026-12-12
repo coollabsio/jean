@@ -475,3 +475,65 @@ func TestSteeredTurnWaitsForSessionIdle(t *testing.T) {
 		t.Errorf("steer %+v", steer)
 	}
 }
+
+// dropConnection closes the message POST without a response, as a proxy or
+// a network failure does.
+func dropConnection(t *testing.T, w http.ResponseWriter) {
+	t.Helper()
+	conn, _, err := w.(http.Hijacker).Hijack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn.Close()
+}
+
+// A dropped message POST does not end the turn: the server keeps running it,
+// so Jean follows it on SSE and saves the whole reply (#1021).
+func TestRunTurnFollowsTheTurnOnSSEWhenThePostDrops(t *testing.T) {
+	fake, rt, log := turnFake(t)
+	fake.handle("POST /session/ses_1/message", func(w http.ResponseWriter, r *http.Request) {
+		fake.send(`{"payload":{"type":"message.part.delta","properties":{"sessionID":"ses_1","partID":"p1","field":"text","delta":"Before"}}}`)
+		waitFor(t, "first chunk", func() bool { return len(log.named("chat:chunk")) == 1 })
+		dropConnection(t, w)
+		go func() {
+			time.Sleep(200 * time.Millisecond)
+			fake.send(`{"payload":{"type":"message.part.delta","properties":{"sessionID":"ses_1","partID":"p2","field":"text","delta":"After"}}}`)
+			waitFor(t, "second chunk", func() bool { return len(log.named("chat:chunk")) == 2 })
+			fake.send(`{"payload":{"type":"session.idle","properties":{"sessionID":"ses_1"}}}`)
+		}()
+	})
+	resp, err := runTurnV1(context.Background(), rt, fake.server(), turnRequestFor(t, "build"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []model.ContentBlock{model.TextBlock("Before"), model.TextBlock("After")}
+	if resp.Cancelled || fmt.Sprint(resp.ContentBlocks) != fmt.Sprint(want) {
+		t.Errorf("response %+v", resp)
+	}
+	if len(log.named("chat:done")) != 1 {
+		t.Error("the followed turn ends with chat:done")
+	}
+	if len(fake.recorded("POST", "/session/ses_1/message")) != 1 {
+		t.Error("the message is never sent twice")
+	}
+}
+
+// A dropped POST the server never took (it stays idle, nothing streams)
+// still fails the turn.
+func TestRunTurnFailsWhenThePostDropsBeforeTheServerTookIt(t *testing.T) {
+	prevPoll := v1IdlePollInterval
+	v1IdlePollInterval = 20 * time.Millisecond
+	t.Cleanup(func() { v1IdlePollInterval = prevPoll })
+	fake, rt, log := turnFake(t)
+	fake.json("GET /session/status", 200, `{}`)
+	fake.handle("POST /session/ses_1/message", func(w http.ResponseWriter, r *http.Request) {
+		dropConnection(t, w)
+	})
+	resp, err := runTurnV1(context.Background(), rt, fake.server(), turnRequestFor(t, "build"))
+	if err == nil || !strings.HasPrefix(err.Error(), "Failed to send OpenCode message") {
+		t.Fatalf("err %v", err)
+	}
+	if resp.Content != "" || len(log.named("chat:done")) != 0 {
+		t.Errorf("response %+v", resp)
+	}
+}

@@ -453,7 +453,7 @@ func v1MarkSteered(opencodeSessionID string) {
 	}
 }
 
-// Steered-run idle wait; variables so tests can shorten them.
+// Session idle wait; variables so tests can shorten them.
 var (
 	// v1IdlePollInterval: how often the wait asks the server for the
 	// session status, in case the session.idle event is lost.
@@ -467,22 +467,23 @@ var (
 // session.idle: every steered prompt finished and none restarted streaming.
 // It has no time limit (#1017): it ends on a cancel, on idle (from the event
 // or the server's session status), or when the server stays unreachable.
-func v1WaitForSessionIdle(sub *v1Subscriber, baseURL, workingDir, opencodeSessionID string) {
+// true when the session reached idle.
+func v1WaitForSessionIdle(sub *v1Subscriber, baseURL, workingDir, opencodeSessionID string) bool {
 	const grace = 500 * time.Millisecond
-	log.Printf("OpenCode: steered run waiting for session.idle opencode_session=%s", opencodeSessionID)
+	log.Printf("OpenCode: waiting for session.idle opencode_session=%s", opencodeSessionID)
 	lastPoll := time.Now()
 	var failingSince time.Time
 	for {
 		if sub.cancelled() {
-			return
+			return false
 		}
 		if sub.sessionIdle.Load() {
 			// A steered prompt mid-injection clears the flag on its first
 			// streamed part, so re-check after a short grace.
 			time.Sleep(grace)
 			if sub.sessionIdle.Load() {
-				log.Printf("OpenCode: steered run reached stable session.idle opencode_session=%s", opencodeSessionID)
-				return
+				log.Printf("OpenCode: reached stable session.idle opencode_session=%s", opencodeSessionID)
+				return true
 			}
 			continue
 		}
@@ -495,14 +496,14 @@ func v1WaitForSessionIdle(sub *v1Subscriber, baseURL, workingDir, opencodeSessio
 					failingSince = time.Now()
 				}
 				if time.Since(failingSince) > v1IdlePollFailLimit {
-					log.Printf("OpenCode: steered run idle-wait gave up, server unreachable opencode_session=%s: %v", opencodeSessionID, err)
-					return
+					log.Printf("OpenCode: idle-wait gave up, server unreachable opencode_session=%s: %v", opencodeSessionID, err)
+					return false
 				}
 			case idle:
 				// Let trailing streamed parts arrive first.
 				time.Sleep(grace)
-				log.Printf("OpenCode: steered run idle per session status opencode_session=%s", opencodeSessionID)
-				return
+				log.Printf("OpenCode: idle per session status opencode_session=%s", opencodeSessionID)
+				return true
 			default:
 				failingSince = time.Time{}
 			}

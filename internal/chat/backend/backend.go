@@ -24,7 +24,9 @@ type Backend interface {
 	// whose process the registry kills may ignore it.
 	//
 	// An error means the turn failed before it produced a response; its
-	// text reaches the user. A turn the provider answered
+	// text reaches the user. With the error, a backend that needs a
+	// synthetic reply may return the partial reply it streamed; it is saved
+	// in history. A turn the provider answered
 	// with an error event returns a result with ErrorEmitted set.
 	Run(ctx context.Context, rt *core.Runtime, req *TurnRequest) (*TurnResult, error)
 }
