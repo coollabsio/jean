@@ -2,54 +2,35 @@ import type { ChatMessage, ContentBlock, ToolCall } from '@/types/chat'
 import { useChatStore } from '@/store/chat-store'
 import { coalesceContentBlocks } from '@/components/chat/tool-call-utils'
 
-function blocksOverlap(snapshot: ContentBlock, live: ContentBlock): boolean {
-  if (snapshot.type !== live.type) return false
-
-  switch (snapshot.type) {
+/** The snapshot block already holds the live block (live can lag behind). */
+function snapshotHas(snapshot: ContentBlock, live: ContentBlock): boolean {
+  switch (live.type) {
     case 'text':
-      return live.type === 'text' && snapshot.text.endsWith(live.text)
+      return snapshot.type === 'text' && snapshot.text.includes(live.text)
     case 'thinking':
       return (
-        live.type === 'thinking' && snapshot.thinking.endsWith(live.thinking)
+        snapshot.type === 'thinking' &&
+        snapshot.thinking.includes(live.thinking)
       )
     case 'tool_use':
       return (
-        live.type === 'tool_use' && snapshot.tool_call_id === live.tool_call_id
+        snapshot.type === 'tool_use' &&
+        snapshot.tool_call_id === live.tool_call_id
       )
     case 'user_input':
-      return live.type === 'user_input' && snapshot.text === live.text
+      return snapshot.type === 'user_input' && snapshot.text === live.text
   }
 }
 
-function blocksSharePrefix(
-  full: ContentBlock[],
-  prefix: ContentBlock[]
-): boolean {
-  if (prefix.length === 0 || full.length < prefix.length) return false
-
-  return prefix.every((block, index) => {
-    const candidate = full[index]
-    if (!candidate || candidate.type !== block.type) return false
-
-    switch (block.type) {
-      case 'text':
-        return (
-          candidate.type === 'text' && candidate.text.startsWith(block.text)
-        )
-      case 'thinking':
-        return (
-          candidate.type === 'thinking' &&
-          candidate.thinking.startsWith(block.thinking)
-        )
-      case 'tool_use':
-        return (
-          candidate.type === 'tool_use' &&
-          candidate.tool_call_id === block.tool_call_id
-        )
-      case 'user_input':
-        return candidate.type === 'user_input' && candidate.text === block.text
-    }
-  })
+/** The live block is a longer copy of the snapshot block. */
+function liveExtends(snapshot: ContentBlock, live: ContentBlock): boolean {
+  if (snapshot.type === 'text' && live.type === 'text') {
+    return live.text.startsWith(snapshot.text)
+  }
+  if (snapshot.type === 'thinking' && live.type === 'thinking') {
+    return live.thinking.startsWith(snapshot.thinking)
+  }
+  return false
 }
 
 function mergeSnapshotBlocks(
@@ -74,41 +55,41 @@ function mergeSnapshotBlocks(
   })
   const snapshotCore = snapshot.filter(block => block.type !== 'user_input')
 
-  // A refreshed snapshot and the live stream often share their beginning.
-  // Keep the longer sequence instead of appending the shorter one twice.
-  if (blocksSharePrefix(snapshotCore, live)) {
-    return [...snapshot, ...pendingSteers]
-  }
-  if (blocksSharePrefix(live, snapshotCore)) {
-    // Live extends the snapshot: take the (possibly longer) live version of
-    // the last snapshot block, then the live blocks after it.
-    const lastCore = snapshot.lastIndexOf(snapshotCore.at(-1) as ContentBlock)
-    return [
-      ...snapshot.slice(0, lastCore),
-      ...live.slice(snapshotCore.length - 1, snapshotCore.length),
-      ...snapshot.slice(lastCore + 1),
-      ...live.slice(snapshotCore.length),
-      ...pendingSteers,
-    ]
-  }
-
-  const maxOverlap = Math.min(snapshotCore.length, live.length)
-  let overlap = 0
-
-  for (let size = maxOverlap; size > 0; size--) {
-    const snapshotStart = snapshotCore.length - size
-    const matches = live.slice(0, size).every((block, index) => {
-      const snapshotBlock = snapshotCore[snapshotStart + index]
-      return snapshotBlock ? blocksOverlap(snapshotBlock, block) : false
-    })
-    if (matches) {
-      overlap = size
-      break
+  // The snapshot is the complete record up to its end. Match the live blocks
+  // to it in order and drop each one it has. Live can start in the middle of
+  // the turn (late connect) or miss blocks (events lost while the phone
+  // slept), so a match can skip snapshot blocks. Only the live blocks after
+  // the last match are new: an unmatched block before it is one the snapshot
+  // does not keep (Codex reasoning deltas).
+  const merged = [...snapshot]
+  const last = snapshotCore.at(-1)
+  let cursor = 0
+  let newStart = 0
+  live.forEach((block, index) => {
+    let match = cursor
+    while (
+      match < snapshotCore.length &&
+      !snapshotHas(snapshotCore[match] as ContentBlock, block)
+    ) {
+      match++
     }
-  }
+    if (match < snapshotCore.length) {
+      cursor = match + 1
+      newStart = index + 1
+    } else if (
+      // Live streamed past the end of the last snapshot block.
+      cursor === snapshotCore.length - 1 &&
+      last &&
+      liveExtends(last, block)
+    ) {
+      merged[merged.lastIndexOf(last)] = block
+      cursor = snapshotCore.length
+      newStart = index + 1
+    }
+  })
 
   return [
-    ...coalesceContentBlocks([...snapshot, ...live.slice(overlap)]),
+    ...coalesceContentBlocks([...merged, ...live.slice(newStart)]),
     ...pendingSteers,
   ]
 }

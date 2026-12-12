@@ -265,6 +265,79 @@ describe('hydrateRunningSnapshot', () => {
     )
   })
 
+  it('does not repeat snapshot tools when live missed events before a steer', () => {
+    // The phone slept and lost tool-2 and its text; the steer arrived later.
+    useChatStore.setState({
+      streamingContentBlocks: {
+        'session-1': [
+          { type: 'text', text: 'Reading the import.' },
+          { type: 'tool_use', tool_call_id: 'tool-1' },
+          { type: 'tool_use', tool_call_id: 'tool-3' },
+          { type: 'user_input', text: 'but wait' },
+          { type: 'text', text: 'Good' },
+        ],
+      },
+    })
+
+    hydrateRunningSnapshot(
+      'session-1',
+      assistantMessage({
+        content_blocks: [
+          { type: 'text', text: 'Reading the import.' },
+          { type: 'tool_use', tool_call_id: 'tool-1' },
+          { type: 'text', text: 'Both paths call it.' },
+          { type: 'tool_use', tool_call_id: 'tool-2' },
+          { type: 'tool_use', tool_call_id: 'tool-3' },
+          { type: 'user_input', text: 'but wait' },
+        ],
+      })
+    )
+
+    expect(useChatStore.getState().streamingContentBlocks['session-1']).toEqual(
+      [
+        { type: 'text', text: 'Reading the import.' },
+        { type: 'tool_use', tool_call_id: 'tool-1' },
+        { type: 'text', text: 'Both paths call it.' },
+        { type: 'tool_use', tool_call_id: 'tool-2' },
+        { type: 'tool_use', tool_call_id: 'tool-3' },
+        { type: 'user_input', text: 'but wait' },
+        { type: 'text', text: 'Good' },
+      ]
+    )
+  })
+
+  it('drops live-only reasoning that sits before blocks the snapshot has', () => {
+    // Codex snapshots do not keep reasoning deltas.
+    useChatStore.setState({
+      streamingContentBlocks: {
+        'session-1': [
+          { type: 'thinking', thinking: 'Planning.' },
+          { type: 'text', text: 'Reading.' },
+          { type: 'tool_use', tool_call_id: 'tool-1' },
+          { type: 'text', text: 'New' },
+        ],
+      },
+    })
+
+    hydrateRunningSnapshot(
+      'session-1',
+      assistantMessage({
+        content_blocks: [
+          { type: 'text', text: 'Reading.' },
+          { type: 'tool_use', tool_call_id: 'tool-1' },
+        ],
+      })
+    )
+
+    expect(useChatStore.getState().streamingContentBlocks['session-1']).toEqual(
+      [
+        { type: 'text', text: 'Reading.' },
+        { type: 'tool_use', tool_call_id: 'tool-1' },
+        { type: 'text', text: 'New' },
+      ]
+    )
+  })
+
   it('keeps a snapshot steer when live blocks extend past it', () => {
     useChatStore.setState({
       streamingContentBlocks: {
