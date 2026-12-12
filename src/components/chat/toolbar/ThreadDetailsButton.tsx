@@ -276,6 +276,9 @@ export function ThreadDetailsButton({
       DEFAULT_KEYBINDINGS.open_quick_menu) as string
   )
 
+  // Mobile worktree list: MCP lives in settings, so only usage is left to show
+  if (!worktreeId && isMobile && usageEntries.length === 0) return null
+
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <Tooltip>
