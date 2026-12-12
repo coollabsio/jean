@@ -89,7 +89,8 @@ export function useAntigravityCliStatus(options?: {
         )
       } catch (error) {
         logger.error('Failed to check Antigravity CLI status', { error })
-        return { installed: false, version: null, path: null }
+        // Keep the last known status: a failed request is not "signed out".
+        throw error
       }
     },
     enabled: options?.enabled ?? true,
@@ -122,11 +123,8 @@ export function useAntigravityCliAuth(options?: {
         )
       } catch (error) {
         logger.error('Failed to check Antigravity CLI auth', { error })
-        return {
-          authenticated: false,
-          error: error instanceof Error ? error.message : String(error),
-          timedOut: false,
-        }
+        // Keep the last known status: a failed request is not "signed out".
+        throw error
       }
     },
     enabled: options?.enabled ?? true,

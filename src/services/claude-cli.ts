@@ -127,12 +127,8 @@ export function useClaudeCliStatus(options?: {
         return status
       } catch (error) {
         logger.error('Failed to check Claude CLI status', { error })
-        return {
-          installed: false,
-          version: null,
-          path: null,
-          supports_auth_command: false,
-        }
+        // Keep the last known status: a failed request is not "signed out".
+        throw error
       }
     },
     enabled: options?.enabled ?? true,
@@ -169,10 +165,8 @@ export function useClaudeCliAuth(options?: {
         return status
       } catch (error) {
         logger.error('Failed to check Claude CLI auth', { error })
-        return {
-          authenticated: false,
-          error: error instanceof Error ? error.message : String(error),
-        }
+        // Keep the last known status: a failed request is not "signed out".
+        throw error
       }
     },
     enabled: options?.enabled ?? true,

@@ -87,7 +87,8 @@ export function useCursorCliStatus(options?: {
         )
       } catch (error) {
         logger.error('Failed to check Cursor CLI status', { error })
-        return { installed: false, version: null, path: null }
+        // Keep the last known status: a failed request is not "signed out".
+        throw error
       }
     },
     enabled: options?.enabled ?? true,
@@ -121,11 +122,8 @@ export function useCursorCliAuth(options?: {
         )
       } catch (error) {
         logger.error('Failed to check Cursor CLI auth', { error })
-        return {
-          authenticated: false,
-          error: error instanceof Error ? error.message : String(error),
-          timed_out: false,
-        }
+        // Keep the last known status: a failed request is not "signed out".
+        throw error
       }
     },
     enabled: options?.enabled ?? true,

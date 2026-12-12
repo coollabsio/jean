@@ -89,7 +89,8 @@ async function fetchCopilotStatus(
     )
   } catch (error) {
     logger.error('Failed to check Copilot CLI status', { error })
-    return notInstalled
+    // Keep the last known status: a failed request is not "signed out".
+    throw error
   }
 }
 
