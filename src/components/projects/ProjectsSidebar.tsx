@@ -23,6 +23,7 @@ import {
   useProjects,
 } from '@/services/projects'
 import { logger } from '@/lib/logger'
+import { hasLocalMachine } from '@/lib/mobile-shell'
 import { invoke } from '@/lib/transport'
 import { isServerProject, type Project } from '@/types/projects'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
@@ -158,11 +159,15 @@ export function ProjectsSidebar() {
         projects.find(project => projectServerId(project) === serverFilter)
           ?.serverName ??
         'Local')
+  // The phone app has no local machine whose agent CLIs it could check:
+  // projects go to a remote server, which has its own CLIs.
+  const checkLocalBackends = hasLocalMachine()
   useEffect(() => scheduleIdleWork(() => setBackendCheckReady(true), 1500), [])
   const { installedBackends } = useInstalledBackends({
-    enabled: backendCheckReady,
+    enabled: checkLocalBackends && backendCheckReady,
   })
-  const setupIncomplete = installedBackends.length === 0
+  const setupIncomplete =
+    checkLocalBackends && (!backendCheckReady || installedBackends.length === 0)
 
   const handleNewProject = useCallback(() => {
     setAddProjectDialogOpen(true)
@@ -179,7 +184,7 @@ export function ProjectsSidebar() {
     >
       <SidebarHeader
         onAddProject={handleNewProject}
-        addProjectDisabled={!backendCheckReady || setupIncomplete}
+        addProjectDisabled={setupIncomplete}
         onNewFolder={handleNewFolder}
         newFolderDisabled={createFolder.isPending}
         onOpenServers={

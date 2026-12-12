@@ -5,10 +5,12 @@ import { ProjectsSidebar } from './ProjectsSidebar'
 import { useProjectsStore } from '@/store/projects-store'
 import { useUIStore } from '@/store/ui-store'
 import type * as EnvironmentModule from '@/lib/environment'
+import type * as MobileShellModule from '@/lib/mobile-shell'
 
 const mocks = vi.hoisted(() => ({
   createFolder: vi.fn(),
   isMobile: false,
+  hasLocalMachine: true,
 }))
 
 vi.mock('@/services/projects', () => ({
@@ -19,6 +21,10 @@ vi.mock('@/services/projects', () => ({
 }))
 vi.mock('@/hooks/useInstalledBackends', () => ({
   useInstalledBackends: () => ({ installedBackends: [] }),
+}))
+vi.mock('@/lib/mobile-shell', async importOriginal => ({
+  ...(await importOriginal<typeof MobileShellModule>()),
+  hasLocalMachine: () => mocks.hasLocalMachine,
 }))
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => mocks.isMobile }))
 vi.mock('@/components/layout/SidebarWidthContext', () => ({
@@ -41,6 +47,7 @@ describe('ProjectsSidebar header, footer and folder creation', () => {
   beforeEach(() => {
     mocks.createFolder.mockReset()
     mocks.isMobile = false
+    mocks.hasLocalMachine = true
     useProjectsStore.setState({
       addProjectDialogOpen: false,
       selectedProjectId: null,
@@ -68,6 +75,17 @@ describe('ProjectsSidebar header, footer and folder creation', () => {
         'data-disabled'
       )
     }
+  })
+
+  it('enables Add project in the phone app, which has no local CLIs', async () => {
+    const user = userEvent.setup()
+    mocks.hasLocalMachine = false
+    render(<ProjectsSidebar />)
+
+    await user.click(screen.getByRole('button', { name: 'New' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Add project' }))
+
+    expect(useProjectsStore.getState().addProjectDialogOpen).toBe(true)
   })
 
   it('opens the server dialog from the New menu', async () => {
