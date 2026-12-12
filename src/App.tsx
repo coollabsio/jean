@@ -120,6 +120,7 @@ import {
   getRemoteConnections,
   isConnectionSwitchPending,
 } from './lib/remote-connections'
+import { preferencesQueryKeys } from '@/services/preferences'
 import { RemoteConnectionRecovery } from './components/remote/RemoteConnectionRecovery'
 import { getStartupOnboardingAction } from './lib/startup-onboarding'
 import { dismissTransientUi } from './lib/dismiss-transient-ui'
@@ -941,20 +942,21 @@ function App() {
 
   const wsConnected = useWsConnectionStatus()
   const wsCheckingConnection = useWsConnectionChecking()
-  const webConnectedOnceRef = useRef(false)
+  const connectedOnceRef = useRef(false)
   useEffect(() => {
     if (!webBackend || !wsConnected) return
+    const firstConnect = !connectedOnceRef.current
+    connectedOnceRef.current = true
     // Web access resyncs a reconnect in the recovery handler above.
-    if (!isNativeApp()) {
-      if (webConnectedOnceRef.current) return
-      webConnectedOnceRef.current = true
-    }
+    if (!isNativeApp() && !firstConnect) return
 
     // First connect: invalidate non-preloaded queries. If the HTTP preload
     // failed, invalidate everything so it fetches over the open WebSocket.
+    // Native reconnect: the preload is old and `cache:invalidate` events sent
+    // during the gap were lost, so preferences and projects refetch too.
     // `cancelRefetch: false`: a query whose request waited for this socket is
     // already loading and is not sent twice.
-    if (hasPreloadedData()) {
+    if (firstConnect && hasPreloadedData()) {
       logger.info('WebSocket connected, invalidating dynamic queries')
       queryClient.invalidateQueries(
         {
@@ -966,6 +968,18 @@ function App() {
               key !== 'ui-state' &&
               key !== 'chat'
             )
+          },
+        },
+        { cancelRefetch: false }
+      )
+    } else if (!firstConnect) {
+      logger.info('WebSocket reconnected, invalidating server queries')
+      // 'ui-state' is owned by this client; 'chat' is refreshed below.
+      queryClient.invalidateQueries(
+        {
+          predicate: query => {
+            const key = query.queryKey[0]
+            return key !== 'ui-state' && key !== 'chat'
           },
         },
         { cancelRefetch: false }
@@ -988,6 +1002,10 @@ function App() {
   useEffect(
     () =>
       serverConnectionManager.onRemoteReconnect(serverId => {
+        // Preference changes made on that server during the gap were lost.
+        void queryClient.invalidateQueries({
+          queryKey: preferencesQueryKeys.preferences(serverId),
+        })
         void refreshRunStates(queryClient, {
           serverId,
           invalidateSessions: true,
