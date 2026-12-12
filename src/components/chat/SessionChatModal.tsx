@@ -58,6 +58,7 @@ import {
 } from '@/services/chat'
 import { useQueryClient } from '@tanstack/react-query'
 import { useHoverIntent } from '@/hooks/useHoverIntent'
+import { preloadWhenIdle } from '@/lib/lazy-preload'
 import { usePackageScripts, type PackageScript } from '@/services/projects'
 import { useGitHubPRs } from '@/services/github'
 import { usePrStatus } from '@/services/pr-status'
@@ -134,6 +135,9 @@ import {
   resolveStackedOnPr,
 } from './worktree-branch-badge'
 import { isUnreadSession } from '@/components/unread/unread-utils'
+
+/** Touch devices preload all open sessions of a worktree up to this count. */
+const MAX_PRELOADED_SESSIONS = 10
 
 /** Track whether any waiting tabs are off-screen to the left or right */
 function useOffScreenWaiting(
@@ -761,6 +765,29 @@ export const SessionChatModal = memo(function SessionChatModal({
       void prefetchSession(queryClient, sessionId, worktreeId, worktreePath)
     }
   })
+
+  // Touch devices (iOS) have no hover intent. Load the other open sessions of
+  // the worktree when idle, so a session switch shows no loader. Skip large
+  // worktrees, because messages can be large.
+  const preloadSessionIds = useMemo(() => {
+    if (!isTouch || !isOpen) return ''
+    const open = openSessions(sessions)
+    if (open.length > MAX_PRELOADED_SESSIONS) return ''
+    return open
+      .map(session => session.id)
+      .filter(id => id !== currentSessionId)
+      .join(',')
+  }, [currentSessionId, isOpen, isTouch, sessions])
+  useEffect(() => {
+    if (!preloadSessionIds || !worktreeId || !worktreePath) return
+    return preloadWhenIdle(
+      preloadSessionIds
+        .split(',')
+        .map(
+          id => () => prefetchSession(queryClient, id, worktreeId, worktreePath)
+        )
+    )
+  }, [preloadSessionIds, queryClient, worktreeId, worktreePath])
 
   const handleTabClick = useCallback(
     (sessionId: string) => {
