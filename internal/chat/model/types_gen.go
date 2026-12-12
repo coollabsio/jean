@@ -1554,11 +1554,14 @@ func (x *AllSessionsResponse) UnmarshalJSON(data []byte) error {
 	)
 }
 
-// An OpenCode 2.x turn on the server: its session and the inbox id of its
-// prompt (2.x uses that id for the user message too).
+// An OpenCode turn on the server: its session and the inbox id of its
+// prompt (2.x uses that id for the user message too). A 1.x turn has API
+// "1" and no prompt id: its messages are the ones created from StartedAtMs.
 type OpenCodeTurnRef struct {
-	SessionID string `json:"session_id"`
-	PromptID  string `json:"prompt_id"`
+	SessionID   string `json:"session_id"`
+	PromptID    string `json:"prompt_id"`
+	API         string `json:"api,omitempty"`
+	StartedAtMs uint64 `json:"started_at_ms,omitempty"`
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -1571,6 +1574,8 @@ func (x *OpenCodeTurnRef) UnmarshalJSON(data []byte) error {
 	return firstError(
 		decodeField(obj, fieldSpec{key: "session_id", alias: "", required: true, option: false, nullOK: false}, &x.SessionID),
 		decodeField(obj, fieldSpec{key: "prompt_id", alias: "", required: true, option: false, nullOK: false}, &x.PromptID),
+		decodeField(obj, fieldSpec{key: "api", alias: "", required: false, option: false, nullOK: false}, &x.API),
+		decodeField(obj, fieldSpec{key: "started_at_ms", alias: "", required: false, option: false, nullOK: false}, &x.StartedAtMs),
 	)
 }
 
@@ -1624,8 +1629,8 @@ type RunEntry struct {
 	// Codex turn ID — set when a turn is in-flight, cleared on completion.
 	// Presence indicates a turn was active when Jean crashed.
 	CodexTurnID *string `json:"codex_turn_id,omitempty"`
-	// OpenCode 2.x turn that runs on the server: set when the prompt is
-	// queued. Lets a restarted Jean re-attach to the turn.
+	// OpenCode turn that runs on the server: set when the prompt is sent.
+	// Lets a restarted Jean re-attach to the turn.
 	OpencodeTurn *OpenCodeTurnRef `json:"opencode_turn,omitempty"`
 	// Cursor chat ID — persisted per-run so future runs can resume the same chat.
 	CursorChatID *string `json:"cursor_chat_id,omitempty"`

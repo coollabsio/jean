@@ -7,6 +7,6 @@
 // keep_ai_servers_warm is off). Server.API tells a 1.x server from a 2.x one;
 // the 2.x API needs HTTP Basic auth (Server.Authorize).
 //
-// A 2.x server with unfinished turns survives Jean's exit on Unix. The next
+// A server with unfinished turns survives Jean's exit on Unix. The next
 // Jean adopts it from opencode-server.pid in the app data directory.
 package opencodeserver

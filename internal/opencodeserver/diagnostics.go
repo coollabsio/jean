@@ -1,8 +1,6 @@
 package opencodeserver
 
 import (
-	"bufio"
-	"io"
 	"log"
 	"strings"
 	"sync"
@@ -116,17 +114,4 @@ func (d *diagnostics) summary() string {
 		return "no managed-server output captured"
 	}
 	return strings.Join(lines[max(0, len(lines)-diagnosticTailSize):], " | ")
-}
-
-// follow pushes every line of r until it ends.
-func (d *diagnostics) follow(stream string, r io.ReadCloser, generation uint64) {
-	defer r.Close()
-	scanner := bufio.NewScanner(r)
-	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
-	for scanner.Scan() {
-		d.push(stream, scanner.Text(), generation)
-	}
-	// Keep draining after an overlong line so the server never blocks on a
-	// full pipe.
-	_, _ = io.Copy(io.Discard, r)
 }

@@ -111,6 +111,7 @@ func runTurnV1(ctx context.Context, rt *core.Runtime, server opencodeserver.Serv
 	}
 
 	postStart := time.Now()
+	v1RecordTurn(rt, req, opencodeSessionID, postStart)
 	msgURL := v1URL(baseURL, "session", opencodeSessionID, "message")
 	log.Printf("OpenCode: message POST start jean_session=%s opencode_session=%s url=%s", req.SessionID, opencodeSessionID, msgURL)
 	result, stopped, err := v1PostMessageCancellable(ctx, sub.forceAbort, msgURL, workingDir, payload, req.SessionID, opencodeSessionID, 0)

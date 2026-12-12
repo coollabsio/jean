@@ -44,7 +44,7 @@ type cancelEntry struct {
 	flag              *CancelFlag
 	opencodeSessionID string // "" until UpdateCancelFlagContext
 	workingDir        string
-	// The turn runs on an OpenCode 2.x server that outlives Jean.
+	// The turn runs on an OpenCode server that outlives Jean.
 	survivable bool
 }
 
@@ -242,7 +242,7 @@ func UpdateCancelFlagContext(sessionID, opencodeSessionID, workingDir string) {
 }
 
 // MarkCancelFlagSurvivable marks the session's OpenCode turn as one that
-// survives Jean quitting (OpenCode 2.x on Unix).
+// survives Jean quitting (a recorded OpenCode turn on Unix).
 func MarkCancelFlagSurvivable(sessionID string) {
 	mu.Lock()
 	defer mu.Unlock()
@@ -435,7 +435,7 @@ func isActivelyManagedLocked(sessionID string) bool {
 }
 
 // HasNonsurvivableRunningSessions reports whether a running session would die
-// with Jean: OpenCode 1.x turns (2.x turns marked survivable live on),
+// with Jean: OpenCode turns not marked survivable (recorded turns live on),
 // non-detached processes, and Codex turns on Windows.
 func HasNonsurvivableRunningSessions() bool {
 	mu.Lock()

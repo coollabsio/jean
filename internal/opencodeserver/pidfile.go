@@ -13,7 +13,7 @@ import (
 )
 
 // pidRecord is opencode-server.pid, which lets the next Jean clean up after a
-// crash or adopt a 2.x server left running for unfinished turns.
+// crash or adopt a server left running for unfinished turns.
 type pidRecord struct {
 	JeanPID   int `json:"jean_pid"`
 	ServerPID int `json:"server_pid"`
@@ -58,24 +58,36 @@ func readPIDFile(path string) (pidRecord, bool) {
 	return record, true
 }
 
-// adopt takes over a 2.x server that an earlier Jean left running for
+// adopt takes over a server that an earlier Jean left running for
 // unfinished turns (shutdown, cleanupOrphaned).
 func (m *manager) adopt(rt *core.Runtime) *serverProcess {
 	path := filepath.Join(rt.DataDir, pidFileName)
 	record, ok := readPIDFile(path)
-	if !ok || record.Password == nil {
+	if !ok || record.Port != m.port || !keptForUnfinishedTurns(rt, m.url(), record) {
 		return nil
 	}
-	password := *record.Password
-	if record.Port != m.port || !platform.IsProcessAlive(record.ServerPID) {
-		return nil
+	api, password := APIV1, ""
+	if record.Password != nil {
+		api, password = APIV2, *record.Password
 	}
-	if probeHealth(m.url(), password) != healthyV2 {
-		return nil
-	}
-	log.Printf("Adopted the OpenCode 2.x server (PID %d) left running for unfinished turns", record.ServerPID)
+	log.Printf("Adopted the OpenCode %s server (PID %d) left running for unfinished turns", api, record.ServerPID)
 	writePIDFile(path, record.ServerPID, m.port, password)
-	return &serverProcess{pid: record.ServerPID, api: APIV2, password: password, pidFile: path}
+	return &serverProcess{pid: record.ServerPID, api: api, password: password, pidFile: path}
+}
+
+// keptForUnfinishedTurns reports a server that an earlier Jean left running
+// for unfinished turns. A 1.x server (no password) must not belong to a
+// Jean that still runs: that Jean owns it. A 2.x server keeps its password
+// in the record, so it was never shared.
+func keptForUnfinishedTurns(rt *core.Runtime, url string, record pidRecord) bool {
+	if !platform.IsProcessAlive(record.ServerPID) {
+		return false
+	}
+	if record.Password != nil {
+		return probeHealth(url, *record.Password) == healthyV2 && store.HasIncompleteOpencodeTurns(rt)
+	}
+	return record.JeanPID != os.Getpid() && !platform.IsProcessAlive(record.JeanPID) &&
+		probeHealth(url, "") == healthyV1 && store.HasIncompleteOpencodeTurns(rt)
 }
 
 // cleanupOrphaned kills a server left behind by a Jean that crashed. It runs
@@ -93,12 +105,9 @@ func (m *manager) cleanupOrphaned(rt *core.Runtime) {
 	}
 
 	url := m.url()
-	// A 2.x server kept for unfinished turns: leave it for adopt.
-	if record.Password != nil &&
-		platform.IsProcessAlive(record.ServerPID) &&
-		probeHealth(url, *record.Password) == healthyV2 &&
-		store.HasIncompleteOpencodeTurns(rt) {
-		log.Printf("[OPENCODE CLEANUP] Keeping OpenCode 2.x server (PID %d) for unfinished turns", record.ServerPID)
+	// A server kept for unfinished turns: leave it for adopt.
+	if keptForUnfinishedTurns(rt, url, record) {
+		log.Printf("[OPENCODE CLEANUP] Keeping OpenCode server (PID %d) for unfinished turns", record.ServerPID)
 		return
 	}
 
