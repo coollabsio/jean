@@ -59,11 +59,13 @@ func readPIDFile(path string) (pidRecord, bool) {
 }
 
 // adopt takes over a server that an earlier Jean left running for
-// unfinished turns (shutdown, cleanupOrphaned).
+// unfinished turns (shutdown, cleanupOrphaned). It does not check the turns
+// again: they can be cleared after startup, and only the record knows a 2.x
+// server's password.
 func (m *manager) adopt(rt *core.Runtime) *serverProcess {
 	path := filepath.Join(rt.DataDir, pidFileName)
 	record, ok := readPIDFile(path)
-	if !ok || record.Port != m.port || !keptForUnfinishedTurns(rt, m.url(), record) {
+	if !ok || record.Port != m.port || !adoptable(m.url(), record) {
 		return nil
 	}
 	api, password := APIV1, ""
@@ -76,18 +78,24 @@ func (m *manager) adopt(rt *core.Runtime) *serverProcess {
 }
 
 // keptForUnfinishedTurns reports a server that an earlier Jean left running
-// for unfinished turns. A 1.x server (no password) must not belong to a
-// Jean that still runs: that Jean owns it. A 2.x server keeps its password
-// in the record, so it was never shared.
+// for unfinished turns.
 func keptForUnfinishedTurns(rt *core.Runtime, url string, record pidRecord) bool {
+	return adoptable(url, record) && store.HasIncompleteOpencodeTurns(rt)
+}
+
+// adoptable reports a recorded server that this Jean can take over. A 1.x
+// server (no password) must not belong to a Jean that still runs: that Jean
+// owns it. A 2.x server keeps its password in the record, so it was never
+// shared.
+func adoptable(url string, record pidRecord) bool {
 	if !platform.IsProcessAlive(record.ServerPID) {
 		return false
 	}
 	if record.Password != nil {
-		return probeHealth(url, *record.Password) == healthyV2 && store.HasIncompleteOpencodeTurns(rt)
+		return probeHealth(url, *record.Password) == healthyV2
 	}
 	return record.JeanPID != os.Getpid() && !platform.IsProcessAlive(record.JeanPID) &&
-		probeHealth(url, "") == healthyV1 && store.HasIncompleteOpencodeTurns(rt)
+		probeHealth(url, "") == healthyV1
 }
 
 // cleanupOrphaned kills a server left behind by a Jean that crashed. It runs

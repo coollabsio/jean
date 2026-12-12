@@ -250,7 +250,7 @@ func resumeTurn(ctx context.Context, rt *core.Runtime, sessionID, worktreeID, ru
 	if err != nil {
 		log.Printf("Resume OpenCode turn failed for run %s: %v", runID, err)
 		// Keep what the turn produced, as a failed send does (#1021).
-		if resp.Content != "" || len(resp.ToolCalls) > 0 {
+		if resp.Content != "" || len(resp.ToolCalls) > 0 || len(resp.ContentBlocks) > 0 {
 			store.AppendSyntheticReply(outputFile, resp.Content, resp.ContentBlocks, resp.ToolCalls, "")
 		}
 		if err := writer.Crash(); err != nil {

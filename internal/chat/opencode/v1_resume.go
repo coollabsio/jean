@@ -72,8 +72,21 @@ func resumeTurnV1(ctx context.Context, rt *core.Runtime, server opencodeserver.S
 	v1ResurfacePermissions(ctx, baseURL, workingDir, opencodeSessionID)
 
 	idle := v1WaitForSessionIdle(sub, baseURL, workingDir, opencodeSessionID)
-	if fresh, err := v1TurnMessages(ctx, baseURL, workingDir, turn); err == nil {
-		messages = fresh
+	messages, err = v1FinalTurnMessages(ctx, baseURL, workingDir, turn)
+	if err != nil {
+		// The first snapshot is older than what SSE streamed, and it cannot
+		// prove the turn finished: keep the SSE reply and report the error.
+		blocks, toolCalls := sub.takeAccumulated()
+		reply := v1CancelledResponseFromSSE(opencodeSessionID, blocks, toolCalls)
+		if ctx.Err() != nil {
+			return reply, nil
+		}
+		reply.Cancelled = false
+		if msg, ok := sub.takeUpstreamError(); ok {
+			return reply, errors.New(msg)
+		}
+		log.Printf("OpenCode: 1.x turn of run %s has no final history (idle=%v): %v", req.RunID, idle, err)
+		return reply, err
 	}
 	reply := v1ReplyFromMessages(ctx, req, workingDir, opencodeSessionID, messages)
 	if ctx.Err() != nil {
@@ -93,6 +106,30 @@ func resumeTurnV1(ctx context.Context, rt *core.Runtime, server opencodeserver.S
 		return reply, errV1TurnLost
 	}
 	return reply, nil
+}
+
+// v1FinalHistoryAttempts and v1FinalHistoryRetryWait bound the retries of
+// the history fetch that builds the final reply. Vars for tests.
+var (
+	v1FinalHistoryAttempts  = 3
+	v1FinalHistoryRetryWait = time.Second
+)
+
+// v1FinalTurnMessages loads the turn's messages after it ended, with
+// retries: only this fetch has the whole reply and its completion time.
+func v1FinalTurnMessages(ctx context.Context, baseURL, workingDir string, turn model.OpenCodeTurnRef) ([]any, error) {
+	var err error
+	for attempt := 1; attempt <= v1FinalHistoryAttempts; attempt++ {
+		var messages []any
+		if messages, err = v1TurnMessages(ctx, baseURL, workingDir, turn); err == nil {
+			return messages, nil
+		}
+		log.Printf("OpenCode: final history fetch %d/%d failed: %v", attempt, v1FinalHistoryAttempts, err)
+		if attempt < v1FinalHistoryAttempts {
+			time.Sleep(v1FinalHistoryRetryWait)
+		}
+	}
+	return nil, err
 }
 
 // v1TurnMessages lists the assistant messages of the turn, oldest first.
@@ -137,11 +174,13 @@ func v1ReplayParts(sub *v1Subscriber, parts []any, workingDir string) {
 	sub.mu.Lock()
 	defer sub.mu.Unlock()
 	for _, part := range parts {
-		// Tracks text and reasoning without emitting them; emits tools.
+		// A part SSE already streamed emits only its unseen suffix here. A
+		// new part is only tracked (tools are emitted), so emit its text.
+		_, seen := sub.tracked[jsonStrOr(part, "id", "")]
 		v1ProcessMessagePart(part, sub, workingDir)
 		text := jsonStrOr(part, "text", "")
 		switch {
-		case text == "" || sub.cancelled():
+		case seen || text == "" || sub.cancelled():
 		case jsonStrOr(part, "type", "") == "text":
 			sub.emitChunk(text)
 		case jsonStrOr(part, "type", "") == "reasoning":
@@ -177,7 +216,7 @@ func v1TurnFinished(messages []any) bool {
 // (its session or a child) asked while Jean was closed: their events are
 // gone, and the turn waits for an answer.
 func v1ResurfacePermissions(ctx context.Context, baseURL, workingDir, opencodeSessionID string) {
-	resp, err := v1Send(context.WithoutCancel(ctx), v1TurnTimeout, http.MethodGet, v1Query(baseURL+"/permission", workingDir, true), nil)
+	resp, err := v1Send(ctx, v1TurnTimeout, http.MethodGet, v1Query(baseURL+"/permission", workingDir, true), nil)
 	if err != nil || !resp.ok() {
 		log.Printf("OpenCode: could not list pending permissions: %v", err)
 		return
@@ -188,8 +227,40 @@ func v1ResurfacePermissions(ctx context.Context, baseURL, workingDir, opencodeSe
 	}
 	requests, _ := parsed.([]any)
 	for _, request := range requests {
-		if root, _, ok := v1Resolve(jsonStrOr(request, "sessionID", "")); ok && root == opencodeSessionID {
+		sessionID := jsonStrOr(request, "sessionID", "")
+		v1RestoreLineage(ctx, baseURL, workingDir, sessionID)
+		if root, _, ok := v1Resolve(sessionID); ok && root == opencodeSessionID {
 			v1HandlePermissionAsked("permission.asked", request, "", false)
 		}
+	}
+}
+
+// v1RestoreLineageDepth bounds the walk up a session's parents.
+const v1RestoreLineageDepth = 16
+
+// v1RestoreLineage loads the parents of a session from the server until it
+// reaches a session Jean follows. After a restart the child→parent links of
+// a running turn are gone (SSE does not send old sessions again), so without
+// them a subagent's pending permission would not reach its turn.
+func v1RestoreLineage(ctx context.Context, baseURL, workingDir, sessionID string) {
+	for range v1RestoreLineageDepth {
+		if _, _, ok := v1Resolve(sessionID); ok || sessionID == "" {
+			return
+		}
+		resp, err := v1Send(ctx, v1TurnTimeout, http.MethodGet,
+			v1Query(v1URL(baseURL, "session", sessionID), workingDir, true), nil)
+		if err != nil || !resp.ok() {
+			return
+		}
+		parsed, err := parseJSON(resp.body)
+		if err != nil {
+			return
+		}
+		parentID := jsonStrOr(parsed, "parentID", "")
+		if parentID == "" {
+			return
+		}
+		v1RememberParent(sessionID, parentID)
+		sessionID = parentID
 	}
 }

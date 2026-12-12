@@ -389,6 +389,15 @@ func TestShutdownKeepsAV2ServerWithUnfinishedTurnsForTheNextJean(t *testing.T) {
 
 	next := f.newManager(f.m.port, "")
 	next.cleanupOrphaned(f.rt) // keeps it: unfinished turns
+	// The user clears the turn before the first acquire: the recorded
+	// password must still give access to the kept server.
+	err = store.WithMetadataMut(f.rt, "session-1", "worktree-1", "Session 1", 0, func(m *model.SessionMetadata) error {
+		m.Runs = nil
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	adopted, err := next.acquire(f.rt)
 	if err != nil {
 		t.Fatal(err)

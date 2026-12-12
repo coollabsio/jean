@@ -2,6 +2,7 @@ package opencode
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -106,6 +107,35 @@ func TestResumeTurnV1ReportsALostTurnWithItsPartialReply(t *testing.T) {
 	}
 }
 
+// After a restart Jean has no child→parent links. A permission that a
+// subagent (child or grandchild session) asked while Jean was closed still
+// shows again; a permission of an unrelated session does not.
+func TestResumeTurnV1ResurfacesChildPermissionsAfterARestart(t *testing.T) {
+	shortIdlePoll(t)
+	fake, rt, log := turnFake(t)
+	fake.json("GET /session/status", 200, `{}`)
+	fake.json("GET /session/ses_1/message", 200, "[]")
+	fake.json("GET /session/ses_child", 200, `{"id":"ses_child","parentID":"ses_1"}`)
+	fake.json("GET /session/ses_grandchild", 200, `{"id":"ses_grandchild","parentID":"ses_child"}`)
+	fake.json("GET /session/ses_other", 200, `{"id":"ses_other"}`)
+	fake.json("GET /permission", 200, `[
+		{"id":"per_root","sessionID":"ses_1","permission":"bash","patterns":["rm"]},
+		{"id":"per_child","sessionID":"ses_grandchild","permission":"edit","patterns":["a.go"]},
+		{"id":"per_other","sessionID":"ses_other","permission":"bash","patterns":["ls"]}]`)
+
+	_, _ = resumeTurnV1(context.Background(), rt, fake.server(), turnRequestFor(t, "build"), v1ResumeTurn)
+
+	asks := fmt.Sprint(log.named("chat:opencode_permission_request"))
+	for _, id := range []string{"per_root", "per_child"} {
+		if !strings.Contains(asks, id) {
+			t.Errorf("permission %s not shown again: %s", id, asks)
+		}
+	}
+	if strings.Contains(asks, "per_other") {
+		t.Errorf("unrelated permission shown: %s", asks)
+	}
+}
+
 // A turn the server never answered (no assistant message) is lost too.
 func TestResumeTurnV1WithoutAReplyIsLost(t *testing.T) {
 	shortIdlePoll(t)
@@ -181,5 +211,107 @@ func TestResumeCrashesALostV1TurnAndKeepsItsPartialReply(t *testing.T) {
 	data, _ := os.ReadFile(output)
 	if !strings.Contains(string(data), `"text":"Half done"`) {
 		t.Fatalf("run log lacks the partial reply:\n%s", data)
+	}
+}
+
+// A part SSE streamed before the history GET replays only its unseen
+// suffix; a part SSE never saw replays in full.
+func TestReplayPartsEmitsOnlyUnseenText(t *testing.T) {
+	v1ResetForTest(t)
+	rt, log := newTestRuntime(t)
+	sub := v1TestSubscriberOn(t, rt, "ses_r", "/tmp/r", "jean-r")
+
+	v1ProcessEvent(partEvent(`{"id":"p1","sessionID":"ses_r","type":"text","text":""}`))
+	v1ProcessEvent(deltaEvent("p1", "text", "Before"))
+	v1ProcessEvent(partEvent(`{"id":"r1","sessionID":"ses_r","type":"reasoning","text":""}`))
+	v1ProcessEvent(deltaEvent("r1", "text", "Plan"))
+
+	parts, err := parseJSON([]byte(`[
+		{"id":"r1","sessionID":"ses_r","type":"reasoning","text":"Plan more"},
+		{"id":"p1","sessionID":"ses_r","type":"text","text":"BeforeAfter"},
+		{"id":"p2","sessionID":"ses_r","type":"text","text":"New"}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v1ReplayParts(sub, parts.([]any), "/tmp/r")
+
+	var chunks, thinking []string
+	for _, p := range log.named("chat:chunk") {
+		var e struct{ Content string }
+		_ = json.Unmarshal(p, &e)
+		chunks = append(chunks, e.Content)
+	}
+	for _, p := range log.named("chat:thinking") {
+		var e struct{ Content string }
+		_ = json.Unmarshal(p, &e)
+		thinking = append(thinking, e.Content)
+	}
+	if got := strings.Join(chunks, ""); got != "BeforeAfterNew" {
+		t.Errorf("chunks %q", chunks)
+	}
+	if got := strings.Join(thinking, ""); got != "Plan more" {
+		t.Errorf("thinking %q", thinking)
+	}
+}
+
+func shortFinalHistoryRetry(t *testing.T) {
+	prev := v1FinalHistoryRetryWait
+	v1FinalHistoryRetryWait = time.Millisecond
+	t.Cleanup(func() { v1FinalHistoryRetryWait = prev })
+}
+
+// resumeWithFailingFinalHistory resumes a turn whose first history GET has
+// "Before", SSE then streams "After", and the next `failures` GETs fail.
+func resumeWithFailingFinalHistory(t *testing.T, failures int32) (response, error) {
+	t.Helper()
+	shortFinalHistoryRetry(t)
+	fake, rt, log := turnFake(t)
+	before := `{"id":"p1","type":"text","text":"Before"}`
+	var fetches atomic.Int32
+	fake.handle("GET /session/ses_1/message", func(w http.ResponseWriter, _ *http.Request) {
+		n := fetches.Add(1)
+		switch {
+		case n == 1:
+			io.WriteString(w, "["+v1HistoryMessage("assistant", 1002, false, before)+"]")
+			go func() {
+				waitFor(t, "replayed chunk", func() bool { return len(log.named("chat:chunk")) == 1 })
+				fake.send(`{"payload":{"type":"message.part.delta","properties":{"sessionID":"ses_1","partID":"p2","field":"text","delta":"After"}}}`)
+				waitFor(t, "streamed chunk", func() bool { return len(log.named("chat:chunk")) == 2 })
+				fake.send(`{"payload":{"type":"session.idle","properties":{"sessionID":"ses_1"}}}`)
+			}()
+		case n <= 1+failures:
+			w.WriteHeader(http.StatusInternalServerError)
+		default:
+			io.WriteString(w, "["+v1HistoryMessage("assistant", 1002, true, before+`,{"id":"p2","type":"text","text":"After"}`)+"]")
+		}
+	})
+	fake.json("GET /permission", 200, `[]`)
+	req := turnRequestFor(t, "build")
+	req.Prompt = ""
+	return resumeTurnV1(context.Background(), rt, fake.server(), req, v1ResumeTurn)
+}
+
+// A final history GET that fails once is retried, so a turn the server
+// finished is recognized as finished.
+func TestResumeTurnV1RetriesTheFinalHistoryFetch(t *testing.T) {
+	resp, err := resumeWithFailingFinalHistory(t, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Content != "Before\n\nAfter" {
+		t.Errorf("reply %+v", resp)
+	}
+}
+
+// When the final history stays unavailable, the reply keeps what SSE
+// streamed after the first snapshot, and the turn is not reported done.
+func TestResumeTurnV1KeepsTheSSEReplyWithoutFinalHistory(t *testing.T) {
+	resp, err := resumeWithFailingFinalHistory(t, 100)
+	if err == nil {
+		t.Fatal("a turn without final history must not be reported done")
+	}
+	want := []model.ContentBlock{model.TextBlock("Before"), model.TextBlock("After")}
+	if resp.Cancelled || fmt.Sprint(resp.ContentBlocks) != fmt.Sprint(want) {
+		t.Fatalf("reply %+v", resp)
 	}
 }

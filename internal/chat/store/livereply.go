@@ -48,9 +48,14 @@ func updateLiveReply(sessionID string, update func(*liveReply)) {
 	liveMu.Unlock()
 }
 
-// RecordLiveText appends streamed reply text.
-func RecordLiveText(sessionID, text string) {
+// RecordLiveText appends streamed reply text. A runID that is not the
+// recorded run's (a late chunk of a cancelled run) is dropped; "" is not
+// checked.
+func RecordLiveText(sessionID, runID, text string) {
 	updateLiveReply(sessionID, func(r *liveReply) {
+		if runID != "" && r.runID != runID {
+			return
+		}
 		if n := len(r.blocks); n > 0 && r.blocks[n-1].Type == model.BlockText {
 			r.blocks[n-1].Text += text
 			return

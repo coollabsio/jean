@@ -159,7 +159,7 @@ func NewEvents(rt *core.Runtime, sessionID, worktreeID string) Events {
 
 // Chunk emits chat:chunk. runID "" omits run_id.
 func (e Events) Chunk(content, runID string) {
-	store.RecordLiveText(e.sessionID, content)
+	store.RecordLiveText(e.sessionID, runID, content)
 	e.emit(EventChunk, ChunkEvent{SessionID: e.sessionID, WorktreeID: e.worktreeID, Content: content, RunID: core.OptionalString(runID)})
 }
 
