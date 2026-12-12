@@ -54,6 +54,17 @@ export async function resyncAfterReconnect(
       else showFinishedRun(queryClient, sessionId, session)
     })
   )
+  refetchAfterReconnect(queryClient)
+}
+
+/**
+ * Refetch what a socket drop can leave stale or failed: requests sent in the
+ * gap failed, and the events that would have refreshed them were lost. Web
+ * Access calls it from `resyncAfterReconnect`; native calls it when one of
+ * its remote servers reconnects (the phone app drops its sockets in the
+ * background).
+ */
+export function refetchAfterReconnect(queryClient: QueryClient): void {
   // `cancelRefetch: false`: a session reload started when the run states
   // ended its run is not cancelled and sent again, and other queries are not
   // sent twice.

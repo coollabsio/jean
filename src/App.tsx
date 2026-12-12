@@ -38,6 +38,7 @@ import {
   refreshRunStatesOnFocus,
 } from '@/services/run-states'
 import {
+  refetchAfterReconnect,
   refreshQueuedMessages,
   resyncAfterReconnect,
 } from '@/services/reconnect-resync'
@@ -123,7 +124,6 @@ import {
   getRemoteConnections,
   isConnectionSwitchPending,
 } from './lib/remote-connections'
-import { preferencesQueryKeys } from '@/services/preferences'
 import { RemoteConnectionRecovery } from './components/remote/RemoteConnectionRecovery'
 import { getStartupOnboardingAction } from './lib/startup-onboarding'
 import { dismissTransientUi } from './lib/dismiss-transient-ui'
@@ -1007,14 +1007,11 @@ function App() {
   useEffect(
     () =>
       serverConnectionManager.onRemoteReconnect(serverId => {
-        // Preference changes made on that server during the gap were lost.
-        void queryClient.invalidateQueries({
-          queryKey: preferencesQueryKeys.preferences(serverId),
-        })
-        void refreshRunStates(queryClient, {
-          serverId,
-          invalidateSessions: true,
-        })
+        // Chat state first, as on web access; then everything else, so
+        // projects and worktrees that failed to load in the gap come back.
+        void refreshRunStates(queryClient, { serverId }).finally(() =>
+          refetchAfterReconnect(queryClient)
+        )
         void refreshQueuedMessages(serverId)
       }),
     [queryClient]
