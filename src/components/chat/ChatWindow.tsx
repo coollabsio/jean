@@ -13,7 +13,7 @@ import {
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { useDelayedFlag } from '@/hooks/useDelayedFlag'
+import { useSessionOpenSync } from './hooks/useSessionOpenSync'
 import { formatShortcutDisplay, DEFAULT_KEYBINDINGS } from '@/types/keybindings'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { ChatSearchBar } from './ChatSearchBar'
@@ -595,17 +595,17 @@ const ChatWindowContent = memo(function ChatWindowContent({
     data: session,
     isLoading,
     isFetching: isSessionFetching,
-    isFetchedAfterMount: isSessionFetchedAfterMount,
   } = useSession(
     deferredSessionId,
     sessionRenderTarget.worktreeId,
     sessionRenderTarget.worktreePath
   )
-  // Cached messages show at once; this is true until the first fetch after
-  // opening the session replaces them with the server's latest data. The pill
-  // waits a moment so a fast refetch does not flash it.
-  const isSessionSyncing = useDelayedFlag(
-    !!session && isSessionFetching && !isSessionFetchedAfterMount,
+  // Cached messages show at once. The pill covers only the refetch that
+  // starts when the session opens, and waits a moment so a fast one does not
+  // flash it.
+  const isSessionSyncing = useSessionOpenSync(
+    deferredSessionId,
+    !!session && isSessionFetching,
     SESSION_SYNC_BADGE_DELAY_MS
   )
 
