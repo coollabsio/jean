@@ -2,10 +2,12 @@ import type { Query, QueryClient } from '@tanstack/react-query'
 import { invoke } from '@/lib/transport'
 import { hydrateRunningSnapshot } from '@/lib/hydrate-running-snapshot'
 import { logger } from '@/lib/logger'
+import { parseServerResourceKey } from '@/lib/server-resource'
 import { chatQueryKeys } from '@/services/chat'
 import { refreshRunStates } from '@/services/run-states'
 import { useChatStore } from '@/store/chat-store'
 import type { ChatMessage, QueuedMessage, Session } from '@/types/chat'
+import { LOCAL_SERVER_ID } from '@/types/server-resource'
 
 /**
  * Bring a Web Access page back in line with its server after the socket
@@ -73,6 +75,30 @@ export async function resyncAfterReconnect(
     predicate: query => refetchable(query) && isExternalData(query),
     refetchType: 'none',
   })
+}
+
+/**
+ * Native app: reload the queue of each session that still lists queued
+ * prompts. The drain's `queue:updated` events sent while the socket was down
+ * were lost, so prompts that already ran would stay listed. `serverId` limits
+ * the reload to that server's sessions.
+ */
+export async function refreshQueuedMessages(serverId?: string): Promise<void> {
+  const { messageQueues } = useChatStore.getState()
+  const sessionIds = Object.entries(messageQueues)
+    .filter(([sessionId, queue]) => {
+      if (!queue.length) return false
+      if (!serverId) return true
+      const owner = parseServerResourceKey(sessionId)?.serverId
+      return serverId === LOCAL_SERVER_ID ? !owner : owner === serverId
+    })
+    .map(([sessionId]) => sessionId)
+  await Promise.all(
+    sessionIds.map(async sessionId => {
+      const session = await fetchSessionTail(sessionId)
+      if (session) restoreQueue(sessionId, session.queued_messages ?? [])
+    })
+  )
 }
 
 const EXTERNAL_DATA_ROOTS = new Set([

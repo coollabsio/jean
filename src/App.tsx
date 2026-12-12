@@ -37,7 +37,10 @@ import {
   refreshRunStates,
   refreshRunStatesOnFocus,
 } from '@/services/run-states'
-import { resyncAfterReconnect } from '@/services/reconnect-resync'
+import {
+  refreshQueuedMessages,
+  resyncAfterReconnect,
+} from '@/services/reconnect-resync'
 import { serverConnectionManager } from '@/lib/server-connections'
 import { invalidateMcpServers } from '@/services/mcp'
 import { mergeWorktreesPreservingOptimistic } from '@/lib/worktree-list-cache'
@@ -993,8 +996,10 @@ function App() {
 
     // Native desktop keeps its shell across remote socket drops, so a run
     // that finished during the gap would stay "sending" (no reload resync).
+    // Queued prompts that ran during the gap would stay listed too.
     if (isNativeApp()) {
       void refreshRunStates(queryClient, { invalidateSessions: true })
+      if (!firstConnect) void refreshQueuedMessages()
     }
   }, [wsConnected, queryClient, webBackend])
 
@@ -1010,6 +1015,7 @@ function App() {
           serverId,
           invalidateSessions: true,
         })
+        void refreshQueuedMessages(serverId)
       }),
     [queryClient]
   )
@@ -1020,6 +1026,7 @@ function App() {
     let unlisten: (() => void) | undefined
     void listen('ws:resync', () => {
       void refreshRunStates(queryClient, { invalidateSessions: true })
+      void refreshQueuedMessages()
     }).then(fn => {
       unlisten = fn
     })
