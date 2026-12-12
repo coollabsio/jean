@@ -601,11 +601,15 @@ const ChatWindowContent = memo(function ChatWindowContent({
     sessionRenderTarget.worktreePath
   )
   // Cached messages show at once. The pill covers only the refetch that
-  // starts when the session opens, and waits a moment so a fast one does not
-  // flash it.
+  // starts when a running session opens, and waits a moment so a fast one
+  // does not flash it. A stopped session's cache is kept current by
+  // cache:invalidate, so its refetch runs silently.
+  const isCachedSessionRunning =
+    isSendingForSession ||
+    !!session?.messages.at(-1)?.id.startsWith('running-')
   const isSessionSyncing = useSessionOpenSync(
     deferredSessionId,
-    !!session && isSessionFetching,
+    !!session && isSessionFetching && isCachedSessionRunning,
     SESSION_SYNC_BADGE_DELAY_MS
   )
 
