@@ -1388,6 +1388,38 @@ describe('transport bootstrap', () => {
     adapter.dispose()
   })
 
+  it('replaces a dead socket after resume when its close event never comes', async () => {
+    vi.useFakeTimers()
+    const transport = await loadTransportModule()
+    const adapter = createRemoteAdapter(transport)
+    adapter.enableConnect()
+    await flushAsync()
+    const states: boolean[] = []
+    adapter.subscribe(() => states.push(adapter.connected))
+
+    // iOS: a socket that died in the background stays CLOSING after close().
+    const dead = getWs(0)
+    dead.close.mockImplementation(() => {
+      dead.readyState = MockWebSocket.CLOSING
+    })
+    const pending = adapter.invoke('list_projects')
+    vi.setSystemTime(Date.now() + 60_000)
+    document.dispatchEvent(new Event('visibilitychange'))
+
+    await expect(pending).rejects.toThrow('WebSocket disconnected')
+    await vi.advanceTimersByTimeAsync(0)
+    await flushAsync()
+    expect(MockWebSocket.instances).toHaveLength(2)
+    // Offline, then online again: listeners see a reconnect and resync.
+    expect(states[0]).toBe(false)
+    expect(adapter.connected).toBe(true)
+
+    // A late close event from the dead socket does not end the new one.
+    dead.onclose?.(new Event('close'))
+    expect(adapter.connected).toBe(true)
+    adapter.dispose()
+  })
+
   it('aborts a parallel remote adapter sign-in probe that hangs after resume', async () => {
     vi.useFakeTimers()
     const transport = await loadTransportModule()

@@ -1044,7 +1044,7 @@ export class WsTransport {
 
     if (this.ws) {
       this.manualReconnectPending = true
-      this.ws.close()
+      this.dropSocket()
       return
     }
 
@@ -1127,22 +1127,19 @@ export class WsTransport {
     base.searchParams.set('token', token)
     const url = base.toString()
 
-    this.ws = new WebSocket(url)
+    const socket = new WebSocket(url)
+    this.ws = socket
     this.clearConnectWatchdog()
     this.connectWatchdog = setTimeout(() => {
       if (this.ws?.readyState === WebSocket.CONNECTING) {
         console.warn(
           '[WsTransport] WebSocket connect watchdog fired, retrying connection'
         )
-        try {
-          this.ws.close()
-        } catch {
-          // Ignore close errors; the initial-connect retry handles recovery.
-        }
+        this.dropSocket()
       }
     }, WsTransport.CONNECT_TIMEOUT)
 
-    this.ws.onopen = () => {
+    socket.onopen = () => {
       const reconnected = this._hasConnectedOnce
       this.openedAt = Date.now()
       this.clearConnectWatchdog()
@@ -1192,7 +1189,7 @@ export class WsTransport {
       })
     }
 
-    this.ws.onmessage = event => {
+    socket.onmessage = event => {
       this._lastInbound = Date.now()
       this.inboundFrames++
       try {
@@ -1203,52 +1200,71 @@ export class WsTransport {
       }
     }
 
-    this.ws.onclose = () => {
-      const wasConnected = this._connected
+    socket.onclose = () => {
+      // A socket replaced while it was closing must not end its successor.
+      if (this.ws === socket) this.handleSocketClosed()
+    }
+  }
 
-      if (wasConnected) this.notifyDisconnected()
+  /** Give up on the current socket now, without its `close` event. A socket
+   *  that died while the phone slept can stay CLOSING for minutes, and until
+   *  `close` fires nothing marks the server offline, reconnects, or resyncs. */
+  private dropSocket(): void {
+    const socket = this.ws
+    if (!socket) return
+    socket.onopen = null
+    socket.onmessage = null
+    socket.onerror = null
+    socket.onclose = null
+    try {
+      socket.close()
+    } catch {
+      // Ignore close errors; the socket is no longer used.
+    }
+    this.handleSocketClosed()
+  }
 
-      this.clearConnectWatchdog()
-      this.stopLivenessTimer()
-      this.ws = null
-      // Held events were never dispatched, so the next resync covers them.
-      this.heldEvents = null
+  private handleSocketClosed(): void {
+    const wasConnected = this._connected
 
-      this.setConnected(false)
-      if (wasConnected && !this.config && getActiveRemoteConnection()) {
-        this.setAuthError(
-          'Connection to the selected Jean server was lost.',
-          'unreachable'
-        )
-      }
+    if (wasConnected) this.notifyDisconnected()
 
-      // Clear event buffer — stale events from a dead connection
-      // must not be delivered when the next connection opens.
-      this.eventBuffer.clear()
+    this.clearConnectWatchdog()
+    this.stopLivenessTimer()
+    this.ws = null
+    // Held events were never dispatched, so the next resync covers them.
+    this.heldEvents = null
 
-      // Reject all pending command promises immediately — the server
-      // response will never arrive on this socket. Prevents waiting
-      // the full timeout (up to 10 min for long-running commands).
-      for (const [, pending] of this.pending.entries()) {
-        clearTimeout(pending.timeout)
-        pending.reject(new Error('WebSocket disconnected'))
-      }
-      this.pending.clear()
-
-      // Their callers were just rejected above. Drop the unsent messages so
-      // the next connection cannot run commands nobody waits for.
-      this.queue = []
-
-      if (this.manualReconnectPending) {
-        this.manualReconnectPending = false
-        this.connect()
-      } else {
-        this.scheduleConnectRetry()
-      }
+    this.setConnected(false)
+    if (wasConnected && !this.config && getActiveRemoteConnection()) {
+      this.setAuthError(
+        'Connection to the selected Jean server was lost.',
+        'unreachable'
+      )
     }
 
-    this.ws.onerror = () => {
-      // onclose will fire after onerror
+    // Clear event buffer — stale events from a dead connection
+    // must not be delivered when the next connection opens.
+    this.eventBuffer.clear()
+
+    // Reject all pending command promises immediately — the server
+    // response will never arrive on this socket. Prevents waiting
+    // the full timeout (up to 10 min for long-running commands).
+    for (const [, pending] of this.pending.entries()) {
+      clearTimeout(pending.timeout)
+      pending.reject(new Error('WebSocket disconnected'))
+    }
+    this.pending.clear()
+
+    // Their callers were just rejected above. Drop the unsent messages so
+    // the next connection cannot run commands nobody waits for.
+    this.queue = []
+
+    if (this.manualReconnectPending) {
+      this.manualReconnectPending = false
+      this.connect()
+    } else {
+      this.scheduleConnectRetry()
     }
   }
 
@@ -1553,11 +1569,7 @@ export class WsTransport {
         console.warn(
           '[WsTransport] No inbound traffic, closing stale connection'
         )
-        try {
-          this.ws.close()
-        } catch {
-          // Ignore close errors; a successful close starts the reconnect.
-        }
+        this.dropSocket()
       }
     }, WsTransport.LIVENESS_CHECK_INTERVAL)
   }
@@ -1584,11 +1596,7 @@ export class WsTransport {
       // the liveness timeout immediately so iOS resume adds no extra delay.
       if (Date.now() - this._lastInbound > this.inboundTimeout) {
         console.warn('[WsTransport] Stale socket after resume, reconnecting')
-        try {
-          this.ws?.close()
-        } catch {
-          // Ignore close errors; a successful close starts the reconnect.
-        }
+        this.dropSocket()
         return
       }
       if (!this.config && !isNativeApp()) this.checkConnectionAfterWake()
@@ -1644,7 +1652,7 @@ export class WsTransport {
         }
       })
       .catch(() => {
-        if (this.ws === socket) socket.close()
+        if (this.ws === socket) this.dropSocket()
       })
       .finally(() => {
         if (timeout) clearTimeout(timeout)
@@ -1674,17 +1682,13 @@ export class WsTransport {
     if (remaining > 0) await sleep(remaining)
     if (!isSilent()) return
     console.warn('[WsTransport] Socket silent while server answers, closing')
-    socket.close()
+    this.dropSocket()
   }
 
   private restartConnectionAttempt(): void {
     this.clearConnectWatchdog()
     if (this.ws) {
-      try {
-        this.ws.close()
-      } catch {
-        // Ignore close errors; initial connection retry will recover.
-      }
+      this.dropSocket()
       return
     }
     this.scheduleConnectRetry()
