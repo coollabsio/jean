@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { usePreferences, usePatchPreferences } from '@/services/preferences'
+import { isRestoredFromCache } from '@/lib/query-persistence'
 import {
   type CodexProviderProfile,
   type CustomCliProfile,
@@ -180,7 +181,10 @@ const QwenCloudEndpointSelect: React.FC<{
 )
 
 export const ClaudeProvidersSection: React.FC = () => {
-  const { data: preferences } = usePreferences()
+  const { data: preferences, dataUpdatedAt } = usePreferences()
+  // The stored cache keeps profiles without their credential env vars. Saving
+  // the list from that copy would erase them on the server.
+  const profilesRestored = isRestoredFromCache(dataUpdatedAt)
   const patchPreferences = usePatchPreferences()
   const profiles = preferences?.custom_cli_profiles ?? []
   const customModels = preferences?.custom_claude_models ?? []
@@ -192,12 +196,16 @@ export const ClaudeProvidersSection: React.FC = () => {
       description="Custom Claude CLI settings profiles (Anthropic-compatible endpoints)."
       anchorId="pref-providers-section-claude-cli"
     >
-      <CliProfilesEditor
-        profiles={profiles}
-        onSave={updated =>
-          patchPreferences.mutate({ custom_cli_profiles: updated })
-        }
-      />
+      {profilesRestored ? (
+        <p className="text-sm text-muted-foreground">Loading profiles…</p>
+      ) : (
+        <CliProfilesEditor
+          profiles={profiles}
+          onSave={updated =>
+            patchPreferences.mutate({ custom_cli_profiles: updated })
+          }
+        />
+      )}
 
       <InlineField
         layout="stacked"

@@ -392,7 +392,7 @@ export function useChatHistory(
 // ============================================================================
 
 const SESSIONS_STALE_TIME = 1000 * 60 * 5 // enables instant tab bar rendering from cache
-const SESSIONS_GC_TIME = 1000 * 60 * 2
+const SESSIONS_GC_TIME = 1000 * 60 * 10
 const SESSION_STALE_TIME = 1000 * 60 * 5 // enables instant session switching from cache
 const SESSION_GC_TIME = 1000 * 60 * 5
 

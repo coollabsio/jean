@@ -1,7 +1,8 @@
 import type { Project } from '@/types/projects'
 import { serverResourceKey } from '@/lib/server-resource'
 import type { ServerId, ServerOwned } from '@/types/server-resource'
-import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRemoteConnections } from '@/lib/remote-connections'
 import {
   invokeOnServer,
@@ -112,13 +113,28 @@ export async function loadProjectsForServers(
         }
       }
 
-      const snapshot = loadProjectSnapshot(storage, source.serverId)
-      return snapshot
-        ? decorateProjects(source, snapshot.projects, true, snapshot.cachedAt)
-        : []
+      return snapshotProjects(source, storage)
     })
   )
   return groups.flat()
+}
+
+function snapshotProjects(
+  source: ServerProjectSource,
+  storage: ProjectSnapshotStorage
+): MultiServerProject[] {
+  const snapshot = loadProjectSnapshot(storage, source.serverId)
+  return snapshot
+    ? decorateProjects(source, snapshot.projects, true, snapshot.cachedAt)
+    : []
+}
+
+/** The last confirmed projects of each server, read without a request. */
+export function loadProjectSnapshots(
+  sources: ServerProjectSource[],
+  storage: ProjectSnapshotStorage
+): MultiServerProject[] {
+  return sources.flatMap(source => snapshotProjects(source, storage))
 }
 
 export function toRoutedProjects(projects: MultiServerProject[]): Project[] {
@@ -151,9 +167,26 @@ export function useMultiServerProjects(enabled = true) {
       name: connection.name,
       online: showsServerData(snapshots.get(connection.id)),
     }))
+  // The key leaves out the online state: a server that connects refetches
+  // the same entry, so the list never empties while the request runs.
   const sourceKey = sources
-    .map(source => `${source.serverId}:${source.online}:${source.name}`)
+    .map(source => `${source.serverId}:${source.name}`)
     .join('|')
+  const onlineKey = sources.map(source => source.online).join('|')
+  const queryClient = useQueryClient()
+  const previousOnlineKey = useRef(onlineKey)
+  useEffect(() => {
+    if (previousOnlineKey.current === onlineKey) return
+    previousOnlineKey.current = onlineKey
+    // A request started with the old online state must not be reused.
+    const filters = {
+      queryKey: ['multi-server', 'projects', sourceKey],
+      exact: true,
+    }
+    void queryClient
+      .cancelQueries(filters)
+      .then(() => queryClient.invalidateQueries(filters))
+  }, [onlineKey, sourceKey, queryClient])
 
   return useQuery({
     queryKey: ['multi-server', 'projects', sourceKey],
@@ -163,6 +196,9 @@ export function useMultiServerProjects(enabled = true) {
         (serverId, command) => invokeOnServer<Project[]>(serverId, command),
         window.localStorage
       ),
+    // Show the saved projects at once, before the first request answers.
+    placeholderData: previous =>
+      previous ?? loadProjectSnapshots(sources, window.localStorage),
     enabled: enabled && sources.length > 0,
     staleTime: 60_000,
     refetchInterval: 60_000,

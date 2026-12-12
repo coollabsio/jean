@@ -113,9 +113,7 @@ import {
   CANVAS_GC_TIME,
   type PackageScript,
 } from '@/services/projects'
-import { chatQueryKeys, cancelChatMessage, useSession } from '@/services/chat'
-import { JeanLoadingScreen } from '@/components/shared/JeanLoadingScreen'
-import { isAppStarting } from '@/lib/app-loader'
+import { chatQueryKeys, cancelChatMessage } from '@/services/chat'
 import { CanvasLoadingView } from './CanvasLoadingView'
 import {
   useDependabotAlerts,
@@ -1546,17 +1544,6 @@ export function ProjectCanvasView({
   const [awaitingSessionRestore] = useState(
     () => !!useChatStore.getState().lastOpenedPerProject[projectId]
   )
-  const [sessionRestoreSettled, setSessionRestoreSettled] = useState(false)
-  // At startup the logo screen stays until the reopened session is ready. On
-  // a project switch the session view opens at once and fills in.
-  const [startupRestore] = useState(
-    () => awaitingSessionRestore && isAppStarting()
-  )
-  const restoredSessionId = useChatStore(state =>
-    selectedWorktreeModal
-      ? (state.activeSessionIds[selectedWorktreeModal.worktreeId] ?? null)
-      : null
-  )
   const searchInputRef = useRef<HTMLInputElement>(null)
   // Track highlighted card to survive reordering
   const highlightedCardRef = useRef<CanvasHighlight | null>(null)
@@ -2871,25 +2858,7 @@ export function ProjectCanvasView({
     selectedIndex === null &&
     (isLoading || flatCards.some(fc => !fc.isPending && fc.card))
 
-  // Keep the startup loading screen over the reopened session until its
-  // messages load, so the app shows one loader instead of three in a row.
-  const restoredSessionTarget =
-    startupRestore && !sessionRestoreSettled && selectedWorktreeModal
-      ? selectedWorktreeModal
-      : null
-  const { isLoading: restoredSessionLoading } = useSession(
-    restoredSessionTarget ? restoredSessionId : null,
-    restoredSessionTarget?.worktreeId ?? null,
-    restoredSessionTarget?.worktreePath ?? null
-  )
-  const restoredSessionPending =
-    !!restoredSessionTarget && sessionModalOpen && restoredSessionLoading
-  if (restoredSessionTarget && !restoredSessionPending) {
-    setSessionRestoreSettled(true)
-  }
-
   if (restoringSession) {
-    if (startupRestore) return <JeanLoadingScreen />
     // Keep the canvas empty until the session opens, so the worktree list
     // does not flash first.
     return (
@@ -3774,11 +3743,9 @@ export function ProjectCanvasView({
         </AlertDialogContent>
       </AlertDialog>
 
-      {restoredSessionPending && <JeanLoadingScreen />}
-
       {/* Session Chat Modal */}
       {sessionModalMounted && (
-        <Suspense fallback={startupRestore ? <JeanLoadingScreen /> : null}>
+        <Suspense fallback={null}>
           <SessionChatModal
             worktreeId={selectedWorktreeModal?.worktreeId ?? ''}
             worktreePath={selectedWorktreeModal?.worktreePath ?? ''}

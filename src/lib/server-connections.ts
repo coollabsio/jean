@@ -69,7 +69,11 @@ interface ManagerDependencies {
     args?: Record<string, unknown>
   ) => Promise<unknown>
   createRemote: (connection: RemoteConnection) => ServerAdapter
+  /** Keeps when each server last connected, across app starts. */
+  storage?: Pick<Storage, 'getItem' | 'setItem'>
 }
+
+const LAST_CONNECTED_PREFIX = 'jean-server-last-connected:'
 
 interface ManagedRemote {
   adapter: ServerAdapter
@@ -110,6 +114,7 @@ const defaultDependencies: ManagerDependencies = {
   isNative: () => isNativeApp(),
   invokeLocal: invokeLocalCore,
   createRemote: createRemoteAdapter,
+  storage: typeof window === 'undefined' ? undefined : window.localStorage,
 }
 
 export class ServerConnectionManager {
@@ -158,7 +163,11 @@ export class ServerConnectionManager {
         signature: this.signature(connection),
         connection,
         unsubscribe: () => undefined,
-        lastConnectedAt: adapter.connected ? Date.now() : null,
+        // A server this device reached in an earlier run counts as connected
+        // before: its cached lists stay visible while the socket connects.
+        lastConnectedAt: adapter.connected
+          ? Date.now()
+          : this.loadLastConnected(connection.id),
         wasConnected: adapter.connected,
         externallyManaged,
         compatibility: 'unchecked',
@@ -173,7 +182,10 @@ export class ServerConnectionManager {
           !managed.wasConnected &&
           managed.lastConnectedAt !== null
         managed.wasConnected = adapter.connected
-        if (adapter.connected) managed.lastConnectedAt = Date.now()
+        if (adapter.connected) {
+          managed.lastConnectedAt = Date.now()
+          this.saveLastConnected(connection.id, managed.lastConnectedAt)
+        }
         if (reconnected) this.notifyReconnect(connection.id)
         this.rebuildSnapshot()
         if (adapter.connected) void this.negotiate(connection.id, managed)
@@ -302,6 +314,25 @@ export class ServerConnectionManager {
       connection.token,
       connection.enabled !== false,
     ])
+  }
+
+  private loadLastConnected(serverId: ServerId): number | null {
+    const raw = this.dependencies.storage?.getItem(
+      LAST_CONNECTED_PREFIX + serverId
+    )
+    const at = Number(raw)
+    return raw && Number.isFinite(at) && at > 0 ? at : null
+  }
+
+  private saveLastConnected(serverId: ServerId, at: number): void {
+    try {
+      this.dependencies.storage?.setItem(
+        LAST_CONNECTED_PREFIX + serverId,
+        String(at)
+      )
+    } catch {
+      // Full or blocked storage only loses the cold-start shortcut.
+    }
   }
 
   private rebuildSnapshot(): void {
