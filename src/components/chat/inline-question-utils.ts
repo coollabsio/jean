@@ -49,6 +49,22 @@ function nearestLine(lines: string[], from: number, step: 1 | -1): number {
   return -1
 }
 
+/**
+ * True for a numbered question line ("3. Which rule?"): it has the reply cue,
+ * or the next line is a cue that starts a new "1." list. Such a line is not an
+ * option of the list above it.
+ */
+function isNumberedQuestion(lines: string[], index: number): boolean {
+  const line = lines[index] ?? ''
+  if (!ITEM_RE.test(line)) return false
+  if (REPLY_CUE_RE.test(line)) return true
+  const cue = nearestLine(lines, index + 1, 1)
+  const cueLine = lines[cue] ?? ''
+  if (!REPLY_CUE_RE.test(cueLine) || ITEM_RE.test(cueLine)) return false
+  const next = nearestLine(lines, cue + 1, 1)
+  return ITEM_RE.exec(lines[next] ?? '')?.[1] === '1'
+}
+
 /** Numbered lists of 2+ items with a reply cue on the line before or after. */
 function cuedLists(lines: string[]): NumberedList[] {
   const found: NumberedList[] = []
@@ -65,7 +81,7 @@ function cuedLists(lines: string[]): NumberedList[] {
   }
 
   for (const [index, line] of lines.entries()) {
-    const item = ITEM_RE.exec(line)
+    const item = isNumberedQuestion(lines, index) ? null : ITEM_RE.exec(line)
     if (!item) {
       // Blank lines and indented continuation lines stay inside a list
       if (line.trim() && !/^\s{2,}\S/.test(line)) {

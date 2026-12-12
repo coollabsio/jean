@@ -114,6 +114,43 @@ describe('parseInlineQuestions with several questions', () => {
     })
   })
 
+  it('reads numbered questions as questions, not as options', () => {
+    const numbered = [
+      '1. OSS threshold: are we registered? Reply with a number:',
+      '1. Yes',
+      '2. No',
+      '2. Exchange rate: which rule?',
+      'Reply with a number:',
+      '1. Original rate',
+      '2. Rate on the correction day',
+      '3. Ask the adviser',
+      '3. Index gap: how do we check it? Reply with a number:',
+      '1. Run the test',
+      '2. Skip it',
+    ].join('\n')
+    expect(parseInlineQuestions(numbered)?.questions).toEqual([
+      {
+        question: '1. OSS threshold: are we registered?',
+        options: ['Yes', 'No'],
+        multiple: false,
+      },
+      {
+        question: '2. Exchange rate: which rule?',
+        options: [
+          'Original rate',
+          'Rate on the correction day',
+          'Ask the adviser',
+        ],
+        multiple: false,
+      },
+      {
+        question: '3. Index gap: how do we check it?',
+        options: ['Run the test', 'Skip it'],
+        multiple: false,
+      },
+    ])
+  })
+
   it('answers each question with its picks in order', () => {
     const asked = parseInlineQuestions(text)
     if (!asked) throw new Error('missing fixture')
