@@ -66,6 +66,16 @@ vi.mock('@/lib/environment', async importOriginal => ({
       .__JEAN_TEST_IS_NATIVE__ ?? true,
 }))
 
+let viewedSessionIds = new Set<string>()
+let windowActive = true
+vi.mock('@/lib/session-notifications', () => ({
+  isSessionCurrentlyViewed: (id: string) => viewedSessionIds.has(id),
+}))
+vi.mock('@/lib/native-window', () => ({
+  isWindowActive: () => windowActive,
+  onWindowActivated: () => () => undefined,
+}))
+
 const selectProjectMock = vi.fn()
 vi.mock('@/store/projects-store', () => ({
   useProjectsStore: {
@@ -167,6 +177,8 @@ describe('UnreadBell', () => {
     allSessionsLoading = false
     allSessionsFetching = false
     sendingSessionIds = {}
+    viewedSessionIds = new Set()
+    windowActive = true
     finishedSessionAnimationEnabled = true
     allSessions = {
       entries: [
@@ -417,6 +429,28 @@ describe('UnreadBell', () => {
     expect(row?.querySelector('svg')?.getAttribute('class') ?? '').toContain(
       'animate-spin'
     )
+  })
+
+  it('marks a finished session read while it is open on screen', async () => {
+    viewedSessionIds = new Set(['session-2'])
+    renderWithQueryClient(<UnreadBell />)
+
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith('set_session_last_opened', {
+        sessionId: 'session-2',
+      })
+    })
+    expect(invokeMock).not.toHaveBeenCalledWith('set_session_last_opened', {
+      sessionId: 'session-1',
+    })
+  })
+
+  it('does not mark the open session read while the window has no focus', () => {
+    viewedSessionIds = new Set(['session-2'])
+    windowActive = false
+    renderWithQueryClient(<UnreadBell />)
+
+    expect(invokeMock).not.toHaveBeenCalled()
   })
 
   it('marks the focused unread session read when R is pressed', async () => {

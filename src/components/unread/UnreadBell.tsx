@@ -34,6 +34,8 @@ import type { Session } from '@/types/chat'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { isNativeApp } from '@/lib/environment'
 import { isUnreadSession } from './unread-utils'
+import { isSessionCurrentlyViewed } from '@/lib/session-notifications'
+import { isWindowActive, onWindowActivated } from '@/lib/native-window'
 
 function formatRelativeTime(timestamp: number): string {
   const ms = timestamp < 1_000_000_000_000 ? timestamp * 1000 : timestamp
@@ -371,6 +373,21 @@ export function UnreadBell() {
     },
     [markSessionsReadOptimistically, queryClient]
   )
+
+  // A finished session that is open on screen is already seen. Its row can
+  // still turn up when the session is saved again after the run's read mark
+  // (or the run ended while the window had no focus), so mark it read here.
+  useEffect(() => {
+    const markViewedRead = () => {
+      if (!isWindowActive()) return
+      const viewed = unreadItems.filter(item =>
+        isSessionCurrentlyViewed(item.session.id)
+      )
+      if (viewed.length > 0) void markSessionsOpened(viewed)
+    }
+    markViewedRead()
+    return onWindowActivated(markViewedRead)
+  }, [unreadItems, markSessionsOpened])
 
   const handleMarkAllRead = useCallback(async () => {
     await markSessionsOpened(displayItems)
