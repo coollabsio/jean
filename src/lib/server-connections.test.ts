@@ -34,7 +34,74 @@ function adapter() {
   }
 }
 
+function memoryStorage(initial: Record<string, string> = {}) {
+  const items = new Map(Object.entries(initial))
+  return {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+    items,
+  }
+}
+
 describe('ServerConnectionManager', () => {
+  it('shows cached data of a server reached in an earlier run while it connects', () => {
+    const offline = { ...adapter(), connected: false }
+    const manager = new ServerConnectionManager({
+      isNative: () => true,
+      invokeLocal: vi.fn(),
+      createRemote: () => offline,
+      storage: memoryStorage({ 'jean-server-last-connected:r1': '1700' }),
+    })
+
+    manager.sync([remote('r1')])
+
+    const snapshot = manager.getSnapshot().get('r1')
+    expect(snapshot?.status).toBe('connecting')
+    expect(snapshot?.lastConnectedAt).toBe(1700)
+    expect(showsServerData(snapshot)).toBe(true)
+  })
+
+  it('waits for a server this device never reached', () => {
+    const offline = { ...adapter(), connected: false }
+    const manager = new ServerConnectionManager({
+      isNative: () => true,
+      invokeLocal: vi.fn(),
+      createRemote: () => offline,
+      storage: memoryStorage(),
+    })
+
+    manager.sync([remote('r1')])
+
+    expect(showsServerData(manager.getSnapshot().get('r1'))).toBe(false)
+  })
+
+  it('remembers a connect for the next run', () => {
+    let notify: () => void = () => undefined
+    const remoteAdapter = {
+      ...adapter(),
+      connected: false,
+      subscribe: vi.fn((listener: () => void) => {
+        notify = listener
+        return () => undefined
+      }),
+    }
+    const storage = memoryStorage()
+    const manager = new ServerConnectionManager({
+      isNative: () => true,
+      invokeLocal: vi.fn(),
+      createRemote: () => remoteAdapter,
+      storage,
+    })
+
+    manager.sync([remote('r1')])
+    remoteAdapter.connected = true
+    notify()
+
+    expect(Number(storage.items.get('jean-server-last-connected:r1'))).toBe(
+      manager.getSnapshot().get('r1')?.lastConnectedAt
+    )
+  })
+
   it('routes by server and isolates removal', async () => {
     const adapters = { r1: adapter(), r2: adapter() }
     const invokeLocal = vi.fn(async () => 'local')
