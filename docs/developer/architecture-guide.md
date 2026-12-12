@@ -778,6 +778,12 @@ Additional systems (no dedicated docs yet):
     `hydrateRunningSnapshot` (`dedupeReplayedOutput`). The held events then
     pass the replay filter, so text that is already in the snapshot is not
     shown twice.
+  - Backends with a synthetic reply (`needsSyntheticReply`: OpenCode, Cursor,
+    Command Code, ...) write their reply to the run log only when the turn
+    ends. While the turn runs, `backend.Events` records the streamed reply in
+    memory (`internal/chat/store/livereply.go`), and the running message of
+    `get_session` carries it. A send or an OpenCode resume starts the record
+    with `store.BeginLiveReply` and ends it with `store.EndLiveReply`.
   - The page reloads only when the server changed: `/api/auth` reports another
     `webBuildId`, or the heartbeat carries another `boot_id` (a restarted
     server has new sequence numbers and no terminals). Before that reload, the

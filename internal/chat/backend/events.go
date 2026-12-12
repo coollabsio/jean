@@ -159,11 +159,13 @@ func NewEvents(rt *core.Runtime, sessionID, worktreeID string) Events {
 
 // Chunk emits chat:chunk. runID "" omits run_id.
 func (e Events) Chunk(content, runID string) {
+	store.RecordLiveText(e.sessionID, content)
 	e.emit(EventChunk, ChunkEvent{SessionID: e.sessionID, WorktreeID: e.worktreeID, Content: content, RunID: core.OptionalString(runID)})
 }
 
 // ToolUse emits chat:tool_use. parentToolUseID "" omits the field.
 func (e Events) ToolUse(id, name string, input model.Value, parentToolUseID string) {
+	store.RecordLiveToolUse(e.sessionID, model.ToolCall{ID: id, Name: name, Input: input, ParentToolUseID: core.OptionalString(parentToolUseID)})
 	e.emit(EventToolUse, ToolUseEvent{
 		SessionID: e.sessionID, WorktreeID: e.worktreeID,
 		ID: id, Name: name, Input: input, ParentToolUseID: core.OptionalString(parentToolUseID),
@@ -172,20 +174,24 @@ func (e Events) ToolUse(id, name string, input model.Value, parentToolUseID stri
 
 // ToolBlock emits chat:tool_block.
 func (e Events) ToolBlock(toolCallID string) {
+	store.RecordLiveToolBlock(e.sessionID, toolCallID)
 	e.emit(EventToolBlock, ToolBlockEvent{SessionID: e.sessionID, WorktreeID: e.worktreeID, ToolCallID: toolCallID})
 }
 
 // ToolResult emits chat:tool_result. isError nil omits the field. A long
 // output is capped (model.CapToolOutput), as on history load.
 func (e Events) ToolResult(toolUseID, output string, isError *bool) {
+	output = model.CapToolOutput(output)
+	store.RecordLiveToolResult(e.sessionID, toolUseID, output, isError)
 	e.emit(EventToolResult, ToolResultEvent{
 		SessionID: e.sessionID, WorktreeID: e.worktreeID,
-		ToolUseID: toolUseID, Output: model.CapToolOutput(output), IsError: isError,
+		ToolUseID: toolUseID, Output: output, IsError: isError,
 	})
 }
 
 // Thinking emits chat:thinking.
 func (e Events) Thinking(content string) {
+	store.RecordLiveThinking(e.sessionID, content)
 	e.emit(EventThinking, ThinkingEvent{SessionID: e.sessionID, WorktreeID: e.worktreeID, Content: content})
 }
 

@@ -273,7 +273,9 @@ func placeholderMessage(sessionID string, run *model.RunEntry, idPrefix, content
 // message comes from parsedRuns while its log and run entry are unchanged.
 func assistantMessageForRun(rt *core.Runtime, sessionID string, sessionBackend model.Backend, run *model.RunEntry) model.ChatMessage {
 	if unfinished(run) {
-		return parseAssistantMessage(rt, sessionID, sessionBackend, run)
+		msg := parseAssistantMessage(rt, sessionID, sessionBackend, run)
+		fillFromLiveReply(sessionID, run.RunID, &msg)
+		return msg
 	}
 	path, err := RunLogPath(rt, sessionID, run.RunID)
 	var info os.FileInfo
