@@ -213,6 +213,12 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 	}
 	defer writer.Close()
 	runID := writer.RunID()
+	if needsSyntheticReply(effectiveBackend) {
+		// The reply reaches the run log only when the turn ends: keep it in
+		// memory meanwhile, for clients that reconnect mid-turn (#1021).
+		store.BeginLiveReply(sid, runID)
+		defer store.EndLiveReply(sid, runID)
+	}
 
 	// Recent sessions come from run metadata: invalidate once the run is
 	// durable. The new run also clears the finished/unread state.

@@ -171,7 +171,7 @@ func (openCode) Steer(_ context.Context, rt *core.Runtime, req backend.SteerRequ
 	return nil
 }
 
-// Resume re-attaches to an OpenCode 2.x turn that ran while Jean was closed.
+// Resume re-attaches to an OpenCode turn that ran while Jean was closed.
 func (openCode) Resume(_ context.Context, rt *core.Runtime, req backend.ResumeRequest) (backend.ResumeOutcome, error) {
 	turn := req.Run.OpencodeTurn
 	if turn == nil {
@@ -201,6 +201,8 @@ func (openCode) Resume(_ context.Context, rt *core.Runtime, req backend.ResumeRe
 	}
 	go func() {
 		defer req.Done()
+		store.BeginLiveReply(sessionID, runID)
+		defer store.EndLiveReply(sessionID, runID)
 		resumeTurn(flag.Context(), rt, sessionID, req.WorktreeID, runID, *turn, executionMode, req.OutputFile)
 		registry.CleanupOwnedSessionRegistrations(sessionID, 0, flag)
 	}()
@@ -219,14 +221,23 @@ func resumeTurn(ctx context.Context, rt *core.Runtime, sessionID, worktreeID, ru
 	var resp response
 	server, err := acquireServer(rt)
 	if err == nil {
-		resp, err = resumeTurnV2(ctx, rt, server, turnRequest{
+		req := turnRequest{
 			SessionID:         sessionID,
 			WorktreeID:        worktreeID,
 			RunID:             runID,
 			WorkingDir:        workingDir,
 			ExistingSessionID: turn.SessionID,
 			ExecutionMode:     executionMode,
-		}, turn)
+		}
+		switch {
+		case turn.API == v1TurnAPI && server.API == opencodeserver.APIV1:
+			resp, err = resumeTurnV1(ctx, rt, server, req, turn)
+		case turn.API == "" && server.API == opencodeserver.APIV2:
+			resp, err = resumeTurnV2(ctx, rt, server, req, turn)
+		default:
+			// The server that ran the turn stopped, and another version runs.
+			err = errV1TurnLost
+		}
 		releaseServer(rt)
 	}
 	writer, writerErr := store.ResumeRunLogWriter(rt, sessionID, runID)
@@ -238,6 +249,10 @@ func resumeTurn(ctx context.Context, rt *core.Runtime, sessionID, worktreeID, ru
 	em := newEmitter(rt, sessionID, worktreeID)
 	if err != nil {
 		log.Printf("Resume OpenCode turn failed for run %s: %v", runID, err)
+		// Keep what the turn produced, as a failed send does (#1021).
+		if resp.Content != "" || len(resp.ToolCalls) > 0 || len(resp.ContentBlocks) > 0 {
+			store.AppendSyntheticReply(outputFile, resp.Content, resp.ContentBlocks, resp.ToolCalls, "")
+		}
 		if err := writer.Crash(); err != nil {
 			log.Printf("Failed to mark OpenCode run as crashed: %v", err)
 		}

@@ -778,6 +778,12 @@ Additional systems (no dedicated docs yet):
     `hydrateRunningSnapshot` (`dedupeReplayedOutput`). The held events then
     pass the replay filter, so text that is already in the snapshot is not
     shown twice.
+  - Backends with a synthetic reply (`needsSyntheticReply`: OpenCode, Cursor,
+    Command Code, ...) write their reply to the run log only when the turn
+    ends. While the turn runs, `backend.Events` records the streamed reply in
+    memory (`internal/chat/store/livereply.go`), and the running message of
+    `get_session` carries it. A send or an OpenCode resume starts the record
+    with `store.BeginLiveReply` and ends it with `store.EndLiveReply`.
   - The page reloads only when the server changed: `/api/auth` reports another
     `webBuildId`, or the heartbeat carries another `boot_id` (a restarted
     server has new sequence numbers and no terminals). Before that reload, the
@@ -1212,21 +1218,32 @@ to the 1.x files.
 - **MCP config**: 2.x reads `mcp.servers.<name>` with a `disabled` flag;
   1.x reads `mcp.<name>` with `enabled`. Jean writes the shape of the
   installed CLI (`opencode.IsV2` in `internal/cli/opencode`) and reads both.
-- **Restarts** (Unix): a 2.x turn survives Jean quitting or crashing.
-  - When the prompt is queued, the run stores `opencode_turn` (session id
-    and prompt inbox id), and the turn no longer blocks quit
-    (`registry.MarkCancelFlagSurvivable`).
-  - The managed 2.x server writes to `opencode-server.log`, not to pipes,
-    and its PID file (mode 0600) holds the password. While unfinished 2.x
-    turns exist (`store.HasIncompleteOpencodeTurns`), quit and startup
-    cleanup keep the server, and the next start adopts it (`adopt` in
-    `internal/opencodeserver/pidfile.go`).
+- **Restarts** (Unix): a 1.x or 2.x turn survives Jean quitting or crashing
+  (1.x since #1021).
+  - The run stores `opencode_turn`: on 2.x when the prompt is queued
+    (session id and prompt inbox id), on 1.x just before the message POST
+    (session id, `api: "1"`, `started_at_ms`). The turn then no longer
+    blocks quit (`registry.MarkCancelFlagSurvivable`).
+  - The managed server (1.x and 2.x) writes to `opencode-server.log`, not to
+    pipes, which would break when Jean exits. The PID file (mode 0600) holds
+    the 2.x password. While unfinished turns exist
+    (`store.HasIncompleteOpencodeTurns`), quit and startup cleanup keep the
+    server, and the next start adopts it (`adopt` in
+    `internal/opencodeserver/pidfile.go`). A 1.x server has no password, so
+    it is adopted only when the Jean in its PID file no longer runs.
   - Recovery marks such runs `Resumable`. `resume_session` calls
     `resumeTurnV2` (`v2_run.go`): it shows pending permissions and question
     forms again, streams the rest of the turn, and rebuilds the whole reply
     from `GET /api/session/{id}/message` (at most 200 items, the 2.x page
     limit). If the server that ran the turn is gone (no running execution,
     nothing queued, no end in history), the turn ends as interrupted.
+  - For a 1.x turn it calls `resumeTurnV1` (`v1_resume.go`). The turn is the
+    assistant messages of `GET /session/{id}/message` created from
+    `started_at_ms`. Jean shows them, follows SSE until the session is idle,
+    and rebuilds the reply from the history. A turn whose last message did
+    not complete (its server stopped) crashes with its partial reply, so the
+    next prompt gets the interrupted-turn note. Permission requests asked
+    while Jean was closed show again (`GET /permission`).
 - **Versions**: `internal/cli/opencode` lists and installs 1.x and tested 2.x
   minors only (`maxTested2Minor` in `install.go`). Update checks never move an
   OpenCode install to another major version, because 1.x and 2.x configs

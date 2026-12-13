@@ -36,12 +36,12 @@ const (
 	configContentEnv  = "OPENCODE_CONFIG_CONTENT"
 
 	pidFileName = "opencode-server.pid"
-	// serverLogFile receives the output of a managed 2.x server.
+	// serverLogFile receives the output of a managed server.
 	serverLogFile = "opencode-server.log"
 )
 
 // serverProcess is the server Jean manages: one it spawned (cmd set) or a
-// 2.x server an earlier Jean left running and this one adopted (cmd nil).
+// server an earlier Jean left running and this one adopted (cmd nil).
 type serverProcess struct {
 	cmd      *exec.Cmd
 	exited   chan struct{} // closed once cmd has been reaped; nil when adopted
@@ -172,13 +172,13 @@ func (m *manager) stopLocked() bool {
 	return true
 }
 
-// shutdown runs on app exit. A 2.x server with unfinished turns keeps running
-// on Unix; the next Jean adopts it from the PID file and re-attaches.
+// shutdown runs on app exit. A server with unfinished turns keeps running on
+// Unix; the next Jean adopts it from the PID file and re-attaches.
 func (m *manager) shutdown(rt *core.Runtime) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if runtime.GOOS != "windows" && m.proc != nil && m.proc.api == APIV2 && store.HasIncompleteOpencodeTurns(rt) {
-		log.Printf("Keeping the OpenCode 2.x server running for unfinished turns")
+	if runtime.GOOS != "windows" && m.proc != nil && store.HasIncompleteOpencodeTurns(rt) {
+		log.Printf("Keeping the OpenCode server running for unfinished turns")
 		m.proc = nil // forgetting the record does not stop the process
 		return false
 	}
@@ -317,19 +317,14 @@ func (m *manager) spawnLocked(rt *core.Runtime) (Server, error) {
 	startOwnProcessGroup(cmd)
 
 	generation := m.diag.begin()
-	logPath, pipes, err := wireOutput(cmd, rt, api)
+	logPath, logFile, err := wireOutput(cmd, rt)
 	if err != nil {
 		return Server{}, err
 	}
 	startErr := cmd.Start()
-	pipes.closeWriters()
+	_ = logFile.Close()
 	if startErr != nil {
-		pipes.closeReaders()
 		return Server{}, fmt.Errorf("Failed to start OpenCode server: %v", startErr)
-	}
-	if pipes.stdout != nil {
-		go m.diag.follow("stdout", pipes.stdout, generation)
-		go m.diag.follow("stderr", pipes.stderr, generation)
 	}
 	exited := make(chan struct{})
 	go func() {
@@ -347,13 +342,9 @@ func (m *manager) spawnLocked(rt *core.Runtime) (Server, error) {
 	case healthyFor(api):
 		return Server{URL: url, API: api, Password: password}, nil
 	case unreachable:
-		// Give the readers a moment to flush the last lines after exit.
-		time.Sleep(150 * time.Millisecond)
-		if logPath != "" {
-			if data, err := os.ReadFile(logPath); err == nil {
-				for _, line := range strings.Split(string(data), "\n") {
-					m.diag.push("log", line, generation)
-				}
+		if data, err := os.ReadFile(logPath); err == nil {
+			for _, line := range strings.Split(string(data), "\n") {
+				m.diag.push("log", line, generation)
 			}
 		}
 		return Server{}, fmt.Errorf("OpenCode server started but did not become healthy in time. Diagnostics: %s", m.diag.summary())
@@ -363,53 +354,18 @@ func (m *manager) spawnLocked(rt *core.Runtime) (Server, error) {
 	}
 }
 
-type outputPipes struct {
-	stdout, stderr                   *os.File // read ends; nil for a 2.x server
-	stdoutWriter, stderrWriter, logF *os.File
-}
-
-func (p outputPipes) closeWriters() {
-	for _, f := range []*os.File{p.stdoutWriter, p.stderrWriter, p.logF} {
-		if f != nil {
-			_ = f.Close()
-		}
-	}
-}
-
-func (p outputPipes) closeReaders() {
-	for _, f := range []*os.File{p.stdout, p.stderr} {
-		if f != nil {
-			_ = f.Close()
-		}
-	}
-}
-
-// wireOutput captures a 1.x server's output for diagnostics. A 2.x server
-// can outlive Jean for unfinished turns and a pipe would break when Jean
-// exits, so its output goes to a log file in the app data directory. Plain
-// *os.File outputs keep cmd.Wait from waiting on copy goroutines.
-func wireOutput(cmd *exec.Cmd, rt *core.Runtime, api API) (logPath string, pipes outputPipes, err error) {
-	if api == APIV2 {
-		logPath = filepath.Join(rt.DataDir, serverLogFile)
-		f, err := os.Create(logPath)
-		if err != nil {
-			return "", outputPipes{}, fmt.Errorf("Failed to create %s: %v", logPath, err)
-		}
-		cmd.Stdout, cmd.Stderr = f, f
-		return logPath, outputPipes{logF: f}, nil
-	}
-	stdoutR, stdoutW, err := os.Pipe()
+// wireOutput sends the server's output to a log file in the app data
+// directory. The server can outlive Jean for unfinished turns, and a pipe
+// would break when Jean exits. A plain *os.File keeps cmd.Wait from waiting
+// on copy goroutines. The caller closes the returned file after the start.
+func wireOutput(cmd *exec.Cmd, rt *core.Runtime) (logPath string, logFile *os.File, err error) {
+	logPath = filepath.Join(rt.DataDir, serverLogFile)
+	f, err := os.Create(logPath)
 	if err != nil {
-		return "", outputPipes{}, fmt.Errorf("Failed to start OpenCode server: %v", err)
+		return "", nil, fmt.Errorf("Failed to create %s: %v", logPath, err)
 	}
-	stderrR, stderrW, err := os.Pipe()
-	if err != nil {
-		_ = stdoutR.Close()
-		_ = stdoutW.Close()
-		return "", outputPipes{}, fmt.Errorf("Failed to start OpenCode server: %v", err)
-	}
-	cmd.Stdout, cmd.Stderr = stdoutW, stderrW
-	return "", outputPipes{stdout: stdoutR, stderr: stderrR, stdoutWriter: stdoutW, stderrWriter: stderrW}, nil
+	cmd.Stdout, cmd.Stderr = f, f
+	return logPath, f, nil
 }
 
 // cliMajorVersion reads `opencode --version` (1.19.5 on 1.x, opencode v2.3.0

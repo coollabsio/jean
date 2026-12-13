@@ -254,7 +254,7 @@ func TestStartupFailureReportsSanitizedDiagnostics(t *testing.T) {
 	msg := err.Error()
 	for _, want := range []string{
 		"OpenCode server started but did not become healthy in time. Diagnostics: ",
-		"[stderr] provider failed: [redacted]",
+		"[log] provider failed: [redacted]",
 	} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("error %q lacks %q", msg, want)
@@ -389,6 +389,15 @@ func TestShutdownKeepsAV2ServerWithUnfinishedTurnsForTheNextJean(t *testing.T) {
 
 	next := f.newManager(f.m.port, "")
 	next.cleanupOrphaned(f.rt) // keeps it: unfinished turns
+	// The user clears the turn before the first acquire: the recorded
+	// password must still give access to the kept server.
+	err = store.WithMetadataMut(f.rt, "session-1", "worktree-1", "Session 1", 0, func(m *model.SessionMetadata) error {
+		m.Runs = nil
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	adopted, err := next.acquire(f.rt)
 	if err != nil {
 		t.Fatal(err)
@@ -400,6 +409,54 @@ func TestShutdownKeepsAV2ServerWithUnfinishedTurnsForTheNextJean(t *testing.T) {
 		t.Fatal("stop did not stop the adopted server")
 	}
 	eventually(t, "adopted server stops", func() bool { return probeHealth(server.URL, server.Password) == unreachable })
+}
+
+// A 1.x server keeps running for an unfinished turn too, and the next Jean
+// (a new process) adopts it (#1021). Its output goes to a file: a pipe would
+// break when Jean exits.
+func TestShutdownKeepsAV1ServerWithUnfinishedTurnsForTheNextJean(t *testing.T) {
+	f := newFixture(t, "1.19.5")
+	server, err := f.m.acquire(f.rt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid := f.serves()[0].PID
+	err = store.WithMetadataMut(f.rt, "session-1", "worktree-1", "Session 1", 0, func(m *model.SessionMetadata) error {
+		m.Runs = append(m.Runs, model.RunEntry{
+			RunID:        "run-1",
+			Status:       model.RunRunning,
+			OpencodeTurn: &model.OpenCodeTurnRef{SessionID: "ses_1", API: "1", StartedAtMs: 1},
+		})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.m.shutdown(f.rt) || !platform.IsProcessAlive(pid) {
+		t.Fatal("shutdown stopped a 1.x server with unfinished turns")
+	}
+
+	// A Jean that still runs owns its 1.x server: no adoption.
+	if p := f.newManager(f.m.port, "").adopt(f.rt); p != nil {
+		t.Fatal("adopted the 1.x server of a running Jean")
+	}
+
+	// The next Jean runs as another process.
+	pidPath := filepath.Join(f.rt.DataDir, pidFileName)
+	writePIDFileAs(t, pidPath, pidRecord{JeanPID: exitedPID(t), ServerPID: pid, Port: f.m.port})
+	next := f.newManager(f.m.port, "")
+	next.cleanupOrphaned(f.rt) // keeps it: unfinished turns
+	adopted, err := next.acquire(f.rt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if adopted != server || len(f.serves()) != 1 {
+		t.Fatalf("adopted %v (serves %d), want %v without a new spawn", adopted, len(f.serves()), server)
+	}
+	if !next.stop() {
+		t.Fatal("stop did not stop the adopted server")
+	}
+	eventually(t, "adopted server stops", func() bool { return probeHealth(server.URL, "") == unreachable })
 }
 
 func TestShutdownStopsAV2ServerWithoutUnfinishedTurns(t *testing.T) {

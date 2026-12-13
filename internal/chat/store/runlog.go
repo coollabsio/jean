@@ -191,7 +191,7 @@ func (w *RunLogWriter) SetCodexIDs(threadID string, turnID *string) error {
 	})
 }
 
-// SetOpencodeTurn records the OpenCode 2.x turn of the run, so a restarted
+// SetOpencodeTurn records the OpenCode turn of the run, so a restarted
 // Jean can re-attach to it.
 func (w *RunLogWriter) SetOpencodeTurn(turn model.OpenCodeTurnRef) error {
 	return w.updateRun(func(_ *model.SessionMetadata, run *model.RunEntry) {

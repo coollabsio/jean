@@ -464,8 +464,8 @@ func repairSessionRuns(rt *core.Runtime, sessionID string, m *model.SessionMetad
 				}
 			}
 		case run.OpencodeTurn != nil && runtime.GOOS != "windows":
-			// The OpenCode 2.x server runs the turn and outlives Jean on
-			// Unix; resume_session re-attaches to it.
+			// The OpenCode server runs the turn and outlives Jean on Unix;
+			// resume_session re-attaches to it.
 			run.Status = model.RunResumable
 			report(run, true)
 			continue
@@ -493,7 +493,7 @@ func repairSessionRuns(rt *core.Runtime, sessionID string, m *model.SessionMetad
 	return recovered
 }
 
-// HasIncompleteOpencodeTurns reports an unfinished OpenCode 2.x turn in any
+// HasIncompleteOpencodeTurns reports an unfinished OpenCode turn in any
 // session; while one exists, Jean keeps the OpenCode server running across a
 // restart.
 func HasIncompleteOpencodeTurns(rt *core.Runtime) bool {
