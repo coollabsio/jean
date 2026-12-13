@@ -710,6 +710,7 @@ export const DEFAULT_PARALLEL_EXECUTION_PROMPT = `### Subagent Strategy to keep 
 - Offload research, exploration, and parallel analysis to subagents
 - For complex problems, throw more compute at it via subagents
 - One task per subagent for focused execution
+- Each time you execute work, run its independent parts in parallel with several subagents
 
 In plan mode, structure plans so subagents can work simultaneously. In build/execute mode, use subagents in parallel for faster implementation.
 
