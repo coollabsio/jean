@@ -276,9 +276,6 @@ export function ThreadDetailsButton({
       DEFAULT_KEYBINDINGS.open_quick_menu) as string
   )
 
-  // Mobile worktree list: MCP lives in settings, so only usage is left to show
-  if (!worktreeId && isMobile && usageEntries.length === 0) return null
-
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <Tooltip>
@@ -404,7 +401,9 @@ export function ThreadDetailsButton({
             <span className="truncate">{label}</span>
           </DropdownMenuItem>
         ))}
-        {/* Mobile: MCP lives in the settings menu */}
+        {/* Mobile session view: MCP lives in the settings menu. The mobile
+            worktree list keeps it, so the menu is never empty and the
+            button never comes and goes (a changing title bar repaints on iOS). */}
         {!isMobile && contexts.length > 0 && <DropdownMenuSeparator />}
         {!isMobile && worktreeId && worktreePath && (
           <>
@@ -425,7 +424,7 @@ export function ThreadDetailsButton({
             )}
           </>
         )}
-        {!isMobile && (
+        {(!isMobile || !worktreeId) && (
           <DropdownMenuItem
             onClick={() =>
               useUIStore.getState().openPreferencesPane('mcp-servers')

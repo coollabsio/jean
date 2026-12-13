@@ -288,17 +288,14 @@ describe('ThreadDetailsButton', () => {
     expect(await screen.findByText('MCP Servers')).toBeInTheDocument()
   })
 
-  it('hides the button on the mobile worktree list when it has nothing to show', async () => {
+  it('always shows the button on the mobile worktree list, with MCP Servers', async () => {
     environment.mobile = true
-    const { rerender } = render(<ThreadDetailsButton worktreeId={null} />)
-    expect(screen.queryByRole('button', { name: /^details/i })).toBeNull()
-
-    environment.claudeReady = true
-    rerender(<ThreadDetailsButton worktreeId={null} />)
     const user = userEvent.setup()
+    render(<ThreadDetailsButton worktreeId={null} />)
+
     await user.click(screen.getByRole('button', { name: /^details/i }))
     expect(
-      await screen.findByRole('menuitem', { name: /claude/i })
+      await screen.findByRole('menuitem', { name: /mcp servers/i })
     ).toBeInTheDocument()
   })
 

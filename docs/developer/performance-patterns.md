@@ -228,10 +228,13 @@ https://bugs.webkit.org/show_bug.cgi?id=281570.
 
 ### Mobile title bar: own compositing layer
 
-On mobile, the title bar has `will-change: transform`. Without it, iOS WebKit
-can stop painting the bar's SVG icons (the text still paints) while the user
-stays on the worktree list. The icons come back only when the bar re-renders.
-Do not remove the class to save one layer.
+On mobile, the title bar is in the layout flow with an opaque background, not
+an absolute overlay above the content, and it has `will-change: transform`.
+iOS WebKit can stop painting an overlay above the scrolling worktree list (or
+only its SVG icons), until the bar re-renders. Keep the bar's content stable
+too: the Details button always shows on the mobile worktree list (with MCP
+Servers in its menu), so it does not come and go when CLI status queries
+refetch.
 
 Canvas session-card derivation is cached by immutable session object and
 session-specific live-state entries. An update for one session therefore does
