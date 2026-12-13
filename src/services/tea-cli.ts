@@ -117,7 +117,8 @@ export function useTeaCliStatus(options?: {
         )
       } catch (error) {
         logger.error('Failed to check Gitea CLI status', { error })
-        return { installed: false, version: null, path: null }
+        // Keep the last known status: a failed request is not "signed out".
+        throw error
       }
     },
     enabled: options?.enabled ?? true,
@@ -157,10 +158,8 @@ export function useTeaCliAuth(options?: {
         )
       } catch (error) {
         logger.error('Failed to check Gitea CLI auth', { error })
-        return {
-          authenticated: false,
-          error: error instanceof Error ? error.message : String(error),
-        }
+        // Keep the last known status: a failed request is not "signed out".
+        throw error
       }
     },
     enabled: options?.enabled ?? true,

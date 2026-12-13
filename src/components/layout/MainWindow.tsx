@@ -622,7 +622,14 @@ export function MainWindow() {
               ? leftSidebarSize + 1 // sidebar + 1px resize handle
               : 0
         }
-        className="absolute top-[var(--safe-area-top)] left-0 right-0"
+        // Mobile: in the layout flow with an opaque background, not an
+        // overlay. iOS WebKit drops the paint of an overlay above the
+        // scrolling worktree list, so the bar flickered and vanished.
+        className={
+          isMobile
+            ? 'bg-background'
+            : 'absolute top-[var(--safe-area-top)] left-0 right-0'
+        }
       />
 
       {/* Dev Mode Banner */}
@@ -694,7 +701,12 @@ export function MainWindow() {
         )}
 
         {/* Main Content */}
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden pt-8">
+        <div
+          className={cn(
+            'flex min-w-0 flex-1 flex-col overflow-hidden',
+            !isMobile && 'pt-8'
+          )}
+        >
           <div className="relative min-w-0 flex-1 overflow-hidden">
             <MainWindowContent
               sidebarSwipeContainerRef={

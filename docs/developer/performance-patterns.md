@@ -226,6 +226,16 @@ comes back into view, for example after the worktree modal closes. The row then
 shows as an empty gap. See https://bugs.webkit.org/show_bug.cgi?id=264989 and
 https://bugs.webkit.org/show_bug.cgi?id=281570.
 
+### Mobile title bar: own compositing layer
+
+On mobile, the title bar is in the layout flow with an opaque background, not
+an absolute overlay above the content, and it has `will-change: transform`.
+iOS WebKit can stop painting an overlay above the scrolling worktree list (or
+only its SVG icons), until the bar re-renders. Keep the bar's content stable
+too: the Details button always shows on the mobile worktree list (with MCP
+Servers in its menu), so it does not come and go when CLI status queries
+refetch.
+
 Canvas session-card derivation is cached by immutable session object and
 session-specific live-state entries. An update for one session therefore does
 not rescan message history for every other worktree, and the weak cache keys do

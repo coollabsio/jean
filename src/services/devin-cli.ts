@@ -75,7 +75,8 @@ export function useDevinCliStatus(options?: {
         )
       } catch (error) {
         logger.error('Failed to check Devin CLI status', { error })
-        return { installed: false, version: null, path: null }
+        // Keep the last known status: a failed request is not "signed out".
+        throw error
       }
     },
     enabled: options?.enabled ?? true,
@@ -108,11 +109,8 @@ export function useDevinCliAuth(options?: {
         )
       } catch (error) {
         logger.error('Failed to check Devin CLI auth', { error })
-        return {
-          authenticated: false,
-          error: error instanceof Error ? error.message : String(error),
-          timedOut: false,
-        }
+        // Keep the last known status: a failed request is not "signed out".
+        throw error
       }
     },
     enabled: options?.enabled ?? true,

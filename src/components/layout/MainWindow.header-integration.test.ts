@@ -9,9 +9,7 @@ describe('MainWindow header integration', () => {
     expect(
       source.match(/className="h-full overflow-hidden bg-sidebar pt-8"/g)
     ).toHaveLength(2)
-    expect(source).toContain(
-      'className="flex min-w-0 flex-1 flex-col overflow-hidden pt-8"'
-    )
+    expect(source).toContain("!isMobile && 'pt-8'")
   })
 
   it('lets the underlying panel backgrounds and borders show through the title bar', () => {

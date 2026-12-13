@@ -101,7 +101,8 @@ export function useOpencodeCliStatus(options?: {
       } catch (error) {
         console.debug('[ONBOARDING:SVC] opencode: status check FAILED:', error)
         logger.error('Failed to check OpenCode CLI status', { error })
-        return { installed: false, version: null, path: null }
+        // Keep the last known status: a failed request is not "signed out".
+        throw error
       }
     },
     enabled: options?.enabled ?? true,
@@ -135,10 +136,8 @@ export function useOpencodeCliAuth(options?: {
       } catch (error) {
         console.debug('[ONBOARDING:SVC] opencode: auth check FAILED:', error)
         logger.error('Failed to check OpenCode CLI auth', { error })
-        return {
-          authenticated: false,
-          error: error instanceof Error ? error.message : String(error),
-        }
+        // Keep the last known status: a failed request is not "signed out".
+        throw error
       }
     },
     enabled: options?.enabled ?? true,

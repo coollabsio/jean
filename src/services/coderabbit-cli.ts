@@ -80,7 +80,8 @@ export function useCodeRabbitCliStatus(options?: {
         )
       } catch (error) {
         logger.error('Failed to check CodeRabbit CLI status', { error })
-        return { installed: false, version: null, path: null }
+        // Keep the last known status: a failed request is not "signed out".
+        throw error
       }
     },
     enabled: options?.enabled ?? true,
@@ -104,7 +105,8 @@ export function useCodeRabbitCliAuth(options?: { enabled?: boolean }) {
         )
       } catch (error) {
         logger.error('Failed to check CodeRabbit CLI auth', { error })
-        return { authenticated: false, error: String(error) }
+        // Keep the last known status: a failed request is not "signed out".
+        throw error
       }
     },
     enabled: options?.enabled ?? true,

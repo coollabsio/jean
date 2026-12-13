@@ -78,12 +78,16 @@ export function refetchAfterReconnect(queryClient: QueryClient): void {
     const key = query.queryKey[0]
     return key !== 'chat' && key !== 'ui-state'
   }
+  // External data that failed in the gap is refetched too: a CLI auth check
+  // that failed would otherwise stay failed until its view opens again.
+  const skipRefetch = (query: Query) =>
+    isExternalData(query) && query.state.status !== 'error'
   void queryClient.invalidateQueries(
-    { predicate: query => refetchable(query) && !isExternalData(query) },
+    { predicate: query => refetchable(query) && !skipRefetch(query) },
     { cancelRefetch: false }
   )
   void queryClient.invalidateQueries({
-    predicate: query => refetchable(query) && isExternalData(query),
+    predicate: query => refetchable(query) && skipRefetch(query),
     refetchType: 'none',
   })
 }
