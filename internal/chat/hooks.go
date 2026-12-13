@@ -26,6 +26,9 @@ func init() {
 	core.OnStart(func(rt *core.Runtime) {
 		startStartupScan(rt)
 		startAuthFailureListener(rt)
+		if err := ensureAgentTempRoot(agentTempRoot); err != nil {
+			log.Printf("[chat] agent temp folder not ready: %v", err)
+		}
 	})
 }
 
