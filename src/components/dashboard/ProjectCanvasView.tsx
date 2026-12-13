@@ -182,6 +182,7 @@ import { hasSentryAccess } from '@/services/sentry'
 import { hasPlaneAccess } from '@/services/plane'
 import { DEFAULT_KEYBINDINGS, formatShortcutDisplay } from '@/types/keybindings'
 import { ThreadDetailsButton } from '@/components/chat/toolbar/ThreadDetailsButton'
+import { SettingsTargetProvider } from '@/lib/settings-target'
 import { CloseWorktreeDialog } from '@/components/chat/CloseWorktreeDialog'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { hasBackendTransport } from '@/lib/environment'
@@ -3192,7 +3193,10 @@ export function ProjectCanvasView({
     <div className="relative flex h-full flex-col">
       {threadDetailsSlot &&
         createPortal(
-          <ThreadDetailsButton worktreeId={null} />,
+          // Usage comes from the project's server: the phone app has no local CLIs
+          <SettingsTargetProvider serverId={projectServerId(project)}>
+            <ThreadDetailsButton worktreeId={null} />
+          </SettingsTargetProvider>,
           threadDetailsSlot
         )}
       <div className="flex-1 flex flex-col overflow-auto">
