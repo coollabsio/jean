@@ -226,6 +226,13 @@ comes back into view, for example after the worktree modal closes. The row then
 shows as an empty gap. See https://bugs.webkit.org/show_bug.cgi?id=264989 and
 https://bugs.webkit.org/show_bug.cgi?id=281570.
 
+### Mobile title bar: own compositing layer
+
+On mobile, the title bar has `will-change: transform`. Without it, iOS WebKit
+can stop painting the bar's SVG icons (the text still paints) while the user
+stays on the worktree list. The icons come back only when the bar re-renders.
+Do not remove the class to save one layer.
+
 Canvas session-card derivation is cached by immutable session object and
 session-specific live-state entries. An update for one session therefore does
 not rescan message history for every other worktree, and the weak cache keys do

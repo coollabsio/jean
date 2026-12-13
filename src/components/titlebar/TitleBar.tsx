@@ -108,6 +108,10 @@ export function TitleBar({
         'relative flex h-8 w-full shrink-0 items-center justify-between',
         'bg-transparent md:px-2',
         native ? 'z-[60]' : 'z-50',
+        // iOS WebKit stops painting the title bar's SVG icons (text still
+        // paints) after a while on the worktree list, until the bar
+        // re-renders. Its own compositing layer keeps them painted.
+        isMobile && 'will-change-transform',
         className
       )}
     >
