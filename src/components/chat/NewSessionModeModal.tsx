@@ -54,6 +54,7 @@ import {
 import type { CliBackend } from '@/types/preferences'
 import { usePreferences } from '@/services/preferences'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { useDisabledBackends } from '@/hooks/useInstalledBackends'
 import { resolveDefaultModelForBackend } from '@/lib/session-defaults'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import { primeKeyboardForChatInput } from '@/lib/mobile-keyboard'
@@ -94,23 +95,29 @@ export function NewSessionModeModal() {
   const targetServerId = serverTarget
     ? (parseServerResourceKey(serverTarget.worktreeId)?.serverId ?? 'local')
     : 'local'
-  const statusOptions = { enabled: target !== null, serverId: targetServerId }
-  const claudeStatus = useClaudeCliStatus(statusOptions)
-  const codexStatus = useCodexCliStatus(statusOptions)
-  const opencodeStatus = useOpencodeCliStatus(statusOptions)
-  const cursorStatus = useCursorCliStatus(statusOptions)
-  const piStatus = usePiCliStatus(statusOptions)
-  const commandcodeStatus = useCommandCodeCliStatus({
-    enabled: target !== null,
+  const disabledBackends = useDisabledBackends(targetServerId)
+  // Backends turned off in Settings → Backends are not probed or offered.
+  const statusOptions = (backend: CliBackend) => ({
+    enabled: target !== null && !disabledBackends.has(backend),
     serverId: targetServerId,
   })
-  const grokStatus = useGrokCliStatus(statusOptions)
-  const kimiStatus = useKimiCliStatus(statusOptions)
-  const devinStatus = useDevinCliStatus(statusOptions)
-  const antigravityStatus = useAntigravityCliStatus(statusOptions)
-  const museStatus = useMuseCliStatus(statusOptions)
-  const kiroStatus = useKiroCliStatus(statusOptions)
-  const copilotStatus = useCopilotCliStatus(statusOptions)
+  const claudeStatus = useClaudeCliStatus(statusOptions('claude'))
+  const codexStatus = useCodexCliStatus(statusOptions('codex'))
+  const opencodeStatus = useOpencodeCliStatus(statusOptions('opencode'))
+  const cursorStatus = useCursorCliStatus(statusOptions('cursor'))
+  const piStatus = usePiCliStatus(statusOptions('pi'))
+  const commandcodeStatus = useCommandCodeCliStatus(
+    statusOptions('commandcode')
+  )
+  const grokStatus = useGrokCliStatus(statusOptions('grok'))
+  const kimiStatus = useKimiCliStatus(statusOptions('kimi'))
+  const devinStatus = useDevinCliStatus(statusOptions('devin'))
+  const antigravityStatus = useAntigravityCliStatus(
+    statusOptions('antigravity')
+  )
+  const museStatus = useMuseCliStatus(statusOptions('muse'))
+  const kiroStatus = useKiroCliStatus(statusOptions('kiro'))
+  const copilotStatus = useCopilotCliStatus(statusOptions('copilot'))
   const { data: preferences } = usePreferences(targetServerId)
   const [nativePickerKind, setNativePickerKind] =
     useState<NativeCliSessionKind | null>(null)
@@ -189,8 +196,11 @@ export function NewSessionModeModal() {
         installed: Boolean(status.installed),
         command: status.path ?? NATIVE_CLI_COMMANDS[backend],
       }
-    }).filter(choice => choice.installed)
+    }).filter(
+      choice => choice.installed && !disabledBackends.has(choice.backend)
+    )
   }, [
+    disabledBackends,
     claudeStatus.data?.installed,
     claudeStatus.data?.path,
     codexStatus.data?.installed,

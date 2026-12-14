@@ -21,6 +21,7 @@ let isMobile: boolean
 let defaultExecutionMode: 'plan' | 'build' | 'yolo'
 let defaultBackend: 'claude' | 'codex'
 let remoteDefaultBackend: 'claude' | 'codex'
+let disabledBackends: string[]
 const preferenceTargets: (string | undefined)[] = []
 const cliStatusTargets = new Map<string, string | undefined>()
 
@@ -37,6 +38,7 @@ vi.mock('@/services/preferences', () => ({
         selected_codex_model: 'gpt-5.6-sol',
         default_effort_level: 'max',
         default_codex_reasoning_effort: 'xhigh',
+        disabled_backends: disabledBackends,
       },
     }
   },
@@ -184,6 +186,7 @@ describe('NewSessionModeModal', () => {
     defaultExecutionMode = 'plan'
     defaultBackend = 'claude'
     remoteDefaultBackend = 'claude'
+    disabledBackends = []
     preferenceTargets.length = 0
     invoke.mockResolvedValue({
       commandArgs: ['--context-arg', 'context-value'],
@@ -218,6 +221,25 @@ describe('NewSessionModeModal', () => {
     expect(cliStatusTargets.get('claude')).toBe('remote-1')
     expect(cliStatusTargets.get('codex')).toBe('remote-1')
     expect(preferenceTargets).toContain('remote-1')
+  })
+
+  it('hides backends turned off in settings', () => {
+    disabledBackends = ['codex']
+    useUIStore.getState().openNewSessionModeModal({
+      worktreeId: 'worktree-1',
+      worktreePath: '/repo',
+      origin: 'canvas',
+      intent: 'picker',
+    })
+
+    render(<NewSessionModeModal />)
+
+    expect(
+      screen.getByText('Open native Claude in a terminal session')
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Open native Codex in a terminal session')
+    ).not.toBeInTheDocument()
   })
 
   it('keeps the owning server CLI status while the dialog closes', () => {
