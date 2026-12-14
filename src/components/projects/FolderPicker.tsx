@@ -102,7 +102,7 @@ export function FolderPicker({
   )
 
   return (
-    <div className={cn('flex min-h-0 flex-1 flex-col gap-2', className)}>
+    <div className={cn('flex min-h-64 flex-1 flex-col gap-2', className)}>
       <div className="flex items-center gap-2">
         <Button
           type="button"

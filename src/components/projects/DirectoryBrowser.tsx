@@ -32,7 +32,7 @@ interface DirectoryBrowserProps {
 }
 
 /** Size shared by every folder-picking dialog (New Project, this browser). */
-export const FOLDER_DIALOG_CONTENT_CLASS = `!w-screen !h-dvh !max-w-screen !max-h-none !rounded-none sm:!w-full sm:!max-w-xl sm:!h-[680px] sm:!max-h-[85vh] sm:!rounded-lg flex flex-col gap-3 overflow-hidden ${MOBILE_FULLSCREEN_SAFE_AREA_CLASS}`
+export const FOLDER_DIALOG_CONTENT_CLASS = `!w-screen !h-dvh !max-w-screen !max-h-none !rounded-none sm:!w-full sm:!max-w-xl sm:!h-[680px] sm:!max-h-[85vh] sm:!rounded-lg flex flex-col gap-3 overflow-y-auto ${MOBILE_FULLSCREEN_SAFE_AREA_CLASS}`
 
 export function DirectoryBrowser({
   open,

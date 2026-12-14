@@ -445,7 +445,7 @@ export function AddProjectDialog() {
           </div>
         )}
 
-        <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+        <div className="flex min-h-72 flex-1 flex-col gap-1.5">
           <span className="text-xs font-medium">
             {tab === 'add' ? 'Repository folder' : 'Location'}
           </span>
