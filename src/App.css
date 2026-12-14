@@ -606,6 +606,18 @@ html[data-keyboard-open] {
   min-width: 0;
 }
 
+/* The toast action shortcut runs only the front-most toast with an action
+   (triggerFrontToastAction). Sonner renders toasts newest first, so hide the
+   shortcut hint on every toast after that one. Toasts that animate out
+   (data-removed) no longer count. */
+[data-sonner-toaster]
+  [data-sonner-toast][data-removed='false']:has([data-button] kbd)
+  ~ [data-sonner-toast]
+  [data-button]
+  kbd {
+  display: none;
+}
+
 /* Ensures the title bar window controls (minimize, maximize, close) remain clickable
    above Radix modal overlays (e.g. onboarding dialog). The title bar uses
    data-drag-region and z-[60] to sit above the z-50 dialog overlay. */

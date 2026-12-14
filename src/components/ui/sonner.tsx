@@ -183,11 +183,14 @@ function isToastAction(action: ToastT['action']): action is Action {
   )
 }
 
-export function triggerLatestToastAction(toasts: ToastT[]): boolean {
-  for (let index = toasts.length - 1; index >= 0; index -= 1) {
-    const targetToast = toasts[index]
-    if (!targetToast) continue
-
+/**
+ * Run the action of the front-most toast that has one. `useSonner()` lists
+ * toasts newest first, in the same order Sonner stacks them on screen, so the
+ * first match is the toast the user sees on top. App.css shows the shortcut
+ * hint only on this toast.
+ */
+export function triggerFrontToastAction(toasts: ToastT[]): boolean {
+  for (const targetToast of toasts) {
     const action = targetToast.action
     if (!isToastAction(action)) continue
 
@@ -232,7 +235,7 @@ function ToastActionHotkey() {
         event.code === 'Enter' &&
         !isEditableTarget(event.target)
       ) {
-        if (triggerLatestToastAction(toastsRef.current)) {
+        if (triggerFrontToastAction(toastsRef.current)) {
           event.preventDefault()
           event.stopPropagation()
         }

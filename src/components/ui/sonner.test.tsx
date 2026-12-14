@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import {
   TOASTER_EXPAND_BY_DEFAULT,
   shouldEnableToastActionHotkey,
-  triggerLatestToastAction,
+  triggerFrontToastAction,
 } from '@/components/ui/sonner'
 
 vi.mock('@/lib/environment', async importOriginal => ({
@@ -20,19 +20,21 @@ describe('toast stack', () => {
   })
 })
 
-describe('triggerLatestToastAction', () => {
-  it('runs the newest toast action', () => {
+describe('triggerFrontToastAction', () => {
+  // useSonner() lists toasts newest first, as Sonner stacks them on screen.
+  it('runs the newest toast action, not an older one behind it', () => {
     const olderAction = vi.fn()
     const newestAction = vi.fn()
 
-    const handled = triggerLatestToastAction([
-      {
-        id: 'older',
-        action: { label: 'Open', onClick: olderAction },
-      },
+    const handled = triggerFrontToastAction([
+      { id: 'newest-plain' },
       {
         id: 'newest',
         action: { label: 'Resolve Conflicts', onClick: newestAction },
+      },
+      {
+        id: 'older',
+        action: { label: 'Close session', onClick: olderAction },
       },
     ])
 
@@ -45,7 +47,7 @@ describe('triggerLatestToastAction', () => {
     const dismissSpy = vi.spyOn(toast, 'dismiss').mockImplementation(() => '')
     const action = vi.fn()
 
-    const handled = triggerLatestToastAction([
+    const handled = triggerFrontToastAction([
       {
         id: 'action-toast',
         action: { label: 'Resolve Conflicts', onClick: action },
@@ -58,7 +60,7 @@ describe('triggerLatestToastAction', () => {
   })
 
   it('ignores toasts without object actions', () => {
-    const handled = triggerLatestToastAction([
+    const handled = triggerFrontToastAction([
       { id: 'plain' },
       { id: 'custom', action: <button type="button">Custom</button> },
     ])
