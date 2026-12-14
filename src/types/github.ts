@@ -247,6 +247,8 @@ export interface RepositoryAdvisory {
   publishedAt?: string
   htmlUrl: string
   vulnerabilities: AdvisoryVulnerability[]
+  /** Set only on single-advisory reads; collaborators only. */
+  comments?: GitHubComment[]
 }
 
 /**

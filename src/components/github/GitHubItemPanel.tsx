@@ -948,6 +948,10 @@ export function GitHubItemView({
             advisoryQuery.data && (
               <div className="space-y-4">
                 <AdvisoryContent advisory={advisoryQuery.data} />
+                <Activity
+                  entries={buildActivity(advisoryQuery.data.comments ?? [])}
+                  github={github}
+                />
               </div>
             )}
         </div>

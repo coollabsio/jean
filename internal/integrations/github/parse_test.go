@@ -309,6 +309,13 @@ func TestFormatAdvisoryAndSecurityMarkdown(t *testing.T) {
 	if adv != want {
 		t.Errorf("advisory\n%s", adv)
 	}
+	withComments := FormatAdvisoryContextMarkdown(AdvisoryContext{
+		GhsaID: "GHSA-x", Severity: "low", Summary: "Bad", Description: "Details",
+		Comments: []Comment{{Body: "Fixed in #1", Author: Author{Login: "dev"}, CreatedAt: "2026-01-02"}},
+	})
+	if !strings.Contains(withComments, "## Comments\n\n### @dev (2026-01-02)\n\nFixed in #1\n\n---\n\n*Fix this security advisory.*\n") {
+		t.Errorf("advisory with comments\n%s", withComments)
+	}
 	sec := FormatSecurityContextMarkdown(SecurityAlertContext{Number: 3, PackageName: "lodash", PackageEcosystem: "npm", Severity: "critical", Summary: "Proto", Description: "D", GhsaID: "GHSA-y", ManifestPath: "package.json"})
 	want = "# Dependabot Alert #3: Proto\n\n**Severity:** critical | **Package:** lodash (npm) | **Manifest:** package.json\n\n**GHSA:** GHSA-y\n\n---\n\n## Description\n\nD\n\n---\n\n*Fix this security vulnerability.*\n"
 	if sec != want {

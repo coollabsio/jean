@@ -236,6 +236,8 @@ type RepositoryAdvisory struct {
 	PublishedAt     *string                 `json:"publishedAt"`
 	HTMLURL         string                  `json:"htmlUrl"`
 	Vulnerabilities []AdvisoryVulnerability `json:"vulnerabilities"`
+	// Comments is set only by single reads (GetRepositoryAdvisory).
+	Comments []Comment `json:"comments,omitempty"`
 }
 
 // AdvisoryContext is an advisory passed into worktree creation.
@@ -247,6 +249,7 @@ type AdvisoryContext struct {
 	CveID           *string                 `json:"cveId"`
 	Vulnerabilities []AdvisoryVulnerability `json:"vulnerabilities"`
 	HTMLURL         *string                 `json:"htmlUrl"`
+	Comments        []Comment               `json:"comments,omitempty"`
 }
 
 // LoadedAdvisoryContext describes a saved advisory context.

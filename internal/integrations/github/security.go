@@ -173,7 +173,12 @@ func FormatAdvisoryContextMarkdown(ctx AdvisoryContext) string {
 	}
 	b.WriteString("---\n\n## Description\n\n")
 	b.WriteString(ctx.Description)
-	b.WriteString("\n\n---\n\n*Fix this security advisory.*\n")
+	b.WriteString("\n\n---\n\n")
+	if len(ctx.Comments) > 0 {
+		b.WriteString("## Comments\n\n")
+		writeComments(&b, ctx.Comments)
+	}
+	b.WriteString("*Fix this security advisory.*\n")
 	return b.String()
 }
 
@@ -468,7 +473,38 @@ func GetRepositoryAdvisory(rt *core.Runtime, projectPath, ghsaID string) (Reposi
 	if err := json.Unmarshal([]byte(out.stdout), &raw); err != nil {
 		return RepositoryAdvisory{}, fmt.Errorf("Failed to parse advisory response: %v", err)
 	}
-	return raw.frontend(), nil
+	adv := raw.frontend()
+	adv.Comments = advisoryComments(rt, projectPath, id, ghsaID)
+	return adv, nil
+}
+
+// advisoryComments returns the comments of an advisory, oldest first. GitHub
+// shows them only to collaborators, so a failed read gives no comments, not an
+// error: the advisory itself stays readable.
+func advisoryComments(rt *core.Runtime, projectPath string, id RepoIdentifier, ghsaID string) []Comment {
+	out, err := ghAPI(rt, projectPath, fmt.Sprintf("/repos/%s/%s/security-advisories/%s/comments?per_page=100", id.Owner, id.Repo, ghsaID))
+	if err != nil || !out.ok {
+		return nil
+	}
+	var raw []struct {
+		Body string `json:"body"`
+		User *struct {
+			Login string `json:"login"`
+		} `json:"user"`
+		CreatedAt string `json:"created_at"`
+	}
+	if json.Unmarshal([]byte(out.stdout), &raw) != nil {
+		return nil
+	}
+	comments := make([]Comment, 0, len(raw))
+	for _, c := range raw {
+		author := Author{Login: "ghost"}
+		if c.User != nil {
+			author.Login = c.User.Login
+		}
+		comments = append(comments, Comment{Body: c.Body, Author: author, CreatedAt: c.CreatedAt})
+	}
+	return comments
 }
 
 // LoadAdvisoryContext fetches an advisory and saves it as a context of sessionID.
@@ -480,21 +516,13 @@ func LoadAdvisoryContext(rt *core.Runtime, sessionID, ghsaID, projectPath string
 	if err != nil {
 		return LoadedAdvisoryContext{}, err
 	}
-	out, err := ghAPI(rt, projectPath, fmt.Sprintf("/repos/%s/%s/security-advisories/%s", id.Owner, id.Repo, ghsaID))
+	adv, err := GetRepositoryAdvisory(rt, projectPath, ghsaID)
 	if err != nil {
 		return LoadedAdvisoryContext{}, err
 	}
-	if !out.ok {
-		return LoadedAdvisoryContext{}, fmt.Errorf("Failed to fetch advisory: %s", out.stderr)
-	}
-	var raw repositoryAdvisoryRaw
-	if err := json.Unmarshal([]byte(out.stdout), &raw); err != nil {
-		return LoadedAdvisoryContext{}, fmt.Errorf("Failed to parse advisory: %v", err)
-	}
-	adv := raw.frontend()
 	ctx := AdvisoryContext{
 		GhsaID: adv.GhsaID, Severity: adv.Severity, Summary: adv.Summary, Description: adv.Description,
-		CveID: adv.CveID, Vulnerabilities: adv.Vulnerabilities, HTMLURL: &adv.HTMLURL,
+		CveID: adv.CveID, Vulnerabilities: adv.Vulnerabilities, HTMLURL: &adv.HTMLURL, Comments: adv.Comments,
 	}
 	repoKey := id.Key()
 	if err := writeContextFile(rt, advisoryFileName(repoKey, ctx.GhsaID), FormatAdvisoryContextMarkdown(ctx), "advisory"); err != nil {
