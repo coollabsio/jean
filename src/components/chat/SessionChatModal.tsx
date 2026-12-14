@@ -20,8 +20,6 @@ import {
 } from '@/components/titlebar/breadcrumb-slot'
 import {
   ChevronDown,
-  GitBranchPlus,
-  GitPullRequestArrow,
   Plus,
   X,
 } from '@/components/icons/reicon'
@@ -60,7 +58,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useHoverIntent } from '@/hooks/useHoverIntent'
 import { preloadWhenIdle } from '@/lib/lazy-preload'
 import { usePackageScripts, type PackageScript } from '@/services/projects'
-import { useGitHubPRs } from '@/services/github'
 import { usePrStatus } from '@/services/pr-status'
 import type { PrDisplayStatus } from '@/types/pr-status'
 import { openWorktreePr } from '@/store/github-item-panel-store'
@@ -130,10 +127,6 @@ import {
   MODAL_TERMINAL_PRIMARY_ROW_CLASS,
   MODAL_TERMINAL_SECONDARY_ROW_CLASS,
 } from './modal-terminal-layout'
-import {
-  getStackedBaseBranch,
-  resolveStackedOnPr,
-} from './worktree-branch-badge'
 import { isUnreadSession } from '@/components/unread/unread-utils'
 
 /** Touch devices preload all open sessions of a worktree up to this count. */
@@ -413,23 +406,6 @@ export const SessionChatModal = memo(function SessionChatModal({
     return () => cancelAnimationFrame(scrollId)
   }, [isOpen, currentSessionId, tabSessions.length, currentSessionStatus])
 
-  // The canvas already loaded the complete worktree and project records. Use
-  // that snapshot for the first modal paint instead of issuing another query,
-  // which briefly rendered an incomplete header on remote servers.
-  const stackedBaseBranch = getStackedBaseBranch(
-    worktree?.base_branch,
-    worktree?.branch,
-    project?.default_branch,
-    worktree?.base_remote
-  )
-  const { data: openPRs } = useGitHubPRs(project?.path ?? null, 'open', {
-    ownerId: project?.id,
-  })
-  const stackedOnPR = resolveStackedOnPr(
-    stackedBaseBranch,
-    openPRs,
-    project?.default_branch
-  )
   const isBase = worktree ? isBaseSession(worktree) : false
   const { data: gitStatus } = useGitStatus(worktreeId)
   const isGitSyncing = useIsGitSyncing(worktreeId)
@@ -1207,26 +1183,6 @@ export const SessionChatModal = memo(function SessionChatModal({
 
   const gitBadges = (
     <>
-      {!zenMode && stackedBaseBranch && (
-        <span
-          className={cn(
-            'inline-flex min-w-0 items-center gap-1 rounded border border-border/50 px-1.5 py-0.5 text-2xs font-normal text-muted-foreground',
-            isMobile ? 'shrink-0' : 'shrink'
-          )}
-        >
-          <GitBranchPlus className="h-2.5 w-2.5" />
-          <span className="max-w-16 sm:max-w-40 truncate">
-            {stackedBaseBranch}
-          </span>
-          {stackedOnPR && (
-            <>
-              <span className="text-border">·</span>
-              <GitPullRequestArrow className="h-2.5 w-2.5" />#
-              {stackedOnPR.number}
-            </>
-          )}
-        </span>
-      )}
       {!zenMode && worktree && <HeaderPrLink worktree={worktree} />}
       {!zenMode && !mobileGitSlot && (
         <GitStatusBadges
