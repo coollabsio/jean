@@ -1633,7 +1633,7 @@ export const SessionChatModal = memo(function SessionChatModal({
                       'shrink-0 p-0',
                       isMobile
                         ? 'h-7 w-7 text-muted-foreground hover:text-foreground'
-                        : 'h-6 w-6'
+                        : 'h-7 w-6'
                     )}
                     onClick={handleCreateSession}
                     aria-label="New session"
