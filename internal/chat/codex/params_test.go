@@ -175,6 +175,22 @@ func TestAutoCompactLimitOnlyWhenSet(t *testing.T) {
 	}
 }
 
+func TestMaxAgentThreadsOverridesDefaultOnlyWhenSet(t *testing.T) {
+	params := buildThreadStartParams("/tmp", "gpt-5.4", "build", false, "", "", nil)
+	applyMaxAgentThreads(params, 0)
+	if got := at(params, "config", "agents", "max_threads"); got != "3" {
+		t.Fatalf("unset threads = %s, want 3", got)
+	}
+	applyMaxAgentThreads(params, 8)
+	if got := at(params, "config", "agents", "max_threads"); got != "8" {
+		t.Fatalf("threads = %s, want 8", got)
+	}
+	applyMaxAgentThreads(params, 128)
+	if got := at(params, "config", "agents", "max_threads"); got != "128" {
+		t.Fatalf("threads = %s, want 128", got)
+	}
+}
+
 func TestNormalizeModelVerbosity(t *testing.T) {
 	for in, want := range map[string]string{"low": "low", "medium": "medium", "high": "high", "  HIGH  ": "medium", "nope": "medium", "": "medium"} {
 		if got := normalizeModelVerbosity(in); got != want {
@@ -236,6 +252,7 @@ func TestCodexReasoningEffort(t *testing.T) {
 		{model.EffortOff, "gpt-5.4", ""}, {model.EffortAdaptive, "gpt-5.4", ""},
 		{model.EffortMinimal, "gpt-5.4", "low"}, {"high", "gpt-5.4", "high"},
 		{model.EffortUltracode, "gpt-5.6-terra", "ultra"}, {model.EffortUltracode, "gpt-5.4", "xhigh"},
+		{"persistent", "gpt-6.3-astra", "persistent"},
 	} {
 		if got := codexReasoningEffort(c.effort, c.model); got != c.want {
 			t.Errorf("codexReasoningEffort(%s, %s) = %q, want %q", c.effort, c.model, got, c.want)

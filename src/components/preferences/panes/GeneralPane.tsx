@@ -330,6 +330,48 @@ const CODEX_AUTO_COMPACT_TOKEN_LIMIT_OPTIONS = [
   { value: '300000', label: '300K tokens' },
 ]
 
+/** Go stores codex_max_agent_threads as uint32; Codex has no upper limit. */
+const MAX_CODEX_AGENT_THREADS = 4_294_967_295
+
+/** Commits on blur or Enter; a value that is not a whole number >= 1 reverts. */
+function CodexMaxAgentThreadsInput({
+  value,
+  onCommit,
+}: {
+  value: number
+  onCommit: (value: number) => void
+}) {
+  const [draft, setDraft] = useState(String(value))
+  useEffect(() => setDraft(String(value)), [value])
+  const commit = () => {
+    const next = Number(draft)
+    if (
+      Number.isInteger(next) &&
+      next >= 1 &&
+      next <= MAX_CODEX_AGENT_THREADS
+    ) {
+      if (next !== value) onCommit(next)
+    } else {
+      setDraft(String(value))
+    }
+  }
+  return (
+    <Input
+      type="number"
+      min={1}
+      step={1}
+      aria-label="Codex max subagents"
+      className="w-full sm:w-28"
+      value={draft}
+      onChange={e => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={e => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+      }}
+    />
+  )
+}
+
 const autoCompactToggleOptions = (backend: string) => [
   { value: 'default', label: `${backend} settings (default)` },
   { value: 'on', label: 'On' },
@@ -2798,6 +2840,20 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                     codex_auto_compact_token_limit:
                       value === 'default' ? null : Number(value),
                   })
+                }
+              }}
+            />
+          </InlineField>
+          <InlineField
+            label="Max subagents"
+            description="Subagent threads Codex can run at once"
+            help="Sets agents.max_threads for Jean's Codex threads (default 3, no upper limit). Each subagent is a full model session, so high values use your plan limits fast. Applies from the next message."
+          >
+            <CodexMaxAgentThreadsInput
+              value={preferences?.codex_max_agent_threads ?? 3}
+              onCommit={value => {
+                if (preferences) {
+                  patchPreferences.mutate({ codex_max_agent_threads: value })
                 }
               }}
             />

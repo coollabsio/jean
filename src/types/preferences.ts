@@ -1495,6 +1495,7 @@ export interface AppPreferences {
   cli_extra_args: Partial<Record<CliBackend, string>> // Extra CLI flags per backend, split with shell-words rules (issue #335)
   claude_auto_compact_window: string | null // Claude `--autocompact` value ('auto', '200k'..'1M'); null = Claude's own setting
   codex_auto_compact_token_limit: number | null // Codex `model_auto_compact_token_limit`; null = Codex's own setting
+  codex_max_agent_threads: number // Codex `agents.max_threads`: max concurrent subagent threads (default: 3)
   opencode_auto_compact: boolean | null // OpenCode `compaction.auto`; null = OpenCode's own setting
   pi_auto_compact: boolean | null // PI `set_auto_compaction` (PI saves it); null = PI's own setting
   grok_auto_steer_enabled: boolean // Steer prompts into a running Grok turn instead of queueing (default: false)
@@ -2995,6 +2996,7 @@ export const defaultPreferences: AppPreferences = {
   cli_extra_args: {},
   claude_auto_compact_window: null, // Default: use Claude's own auto-compact setting
   codex_auto_compact_token_limit: null, // Default: use Codex's own auto-compact setting
+  codex_max_agent_threads: 3, // Default: up to 3 Codex subagents at once
   opencode_auto_compact: null, // Default: use OpenCode's own auto-compact setting
   pi_auto_compact: null, // Default: use PI's own auto-compact setting
   grok_auto_steer_enabled: false, // Default: queue while Grok is running

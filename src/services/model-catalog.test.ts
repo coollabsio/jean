@@ -280,6 +280,49 @@ describe('model catalog', () => {
     }
   })
 
+  it('offers Codex Persistent effort only for GPT 6.3 Astra, from any catalog source', () => {
+    const remote = {
+      version: 1,
+      backends: {
+        codex: {
+          models: [
+            {
+              id: 'gpt-6.3-astra',
+              label: 'GPT 6.3 Astra',
+              fast_id: 'gpt-6.3-astra-fast',
+              reasoning: {
+                type: 'effort' as const,
+                default: 'medium',
+                levels: [{ value: 'high', label: 'High', description: '' }],
+              },
+            },
+          ],
+        },
+      },
+    } as unknown as ModelCatalog
+    for (const [catalog, model] of [
+      [null, 'gpt-6.3-astra'],
+      [null, 'gpt-6.3-astra-fast'],
+      [remote, 'gpt-6.3-astra'],
+      [remote, 'gpt-6.3-astra-fast'],
+    ] as const) {
+      const values = getCatalogModelReasoning(
+        catalog,
+        'codex',
+        model
+      )?.levels.map(level => level.value)
+      expect(values?.at(-1)).toBe('persistent')
+      expect(values?.filter(value => value === 'persistent')).toHaveLength(1)
+    }
+    for (const model of ['gpt-6.2-astra', 'gpt-6-astra']) {
+      expect(
+        getCatalogModelReasoning(null, 'codex', model)?.levels.map(
+          level => level.value
+        )
+      ).not.toContain('persistent')
+    }
+  })
+
   it('uses the documented effort levels for bundled GPT 6 Astra', () => {
     const reasoning = getCatalogModelReasoning(null, 'codex', 'gpt-6-astra')
 
@@ -299,7 +342,6 @@ describe('model catalog', () => {
       'gpt-6-sol',
       'gpt-6.1-sol',
       'gpt-6.1-terra',
-      'gpt-6.3-astra',
       'gpt-6.2-sol',
       'gpt-6.2-astra',
     ]) {

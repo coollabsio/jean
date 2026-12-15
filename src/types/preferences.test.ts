@@ -249,7 +249,7 @@ describe('magic prompt preference resolvers', () => {
       'parallel_execution_prompt_enabled'
     )
     expect(defaultPreferences).not.toHaveProperty('codex_multi_agent_enabled')
-    expect(defaultPreferences).not.toHaveProperty('codex_max_agent_threads')
+    expect(defaultPreferences.codex_max_agent_threads).toBe(3)
     expect(defaultPreferences.magic_prompts.parallel_execution).toBeNull()
     expect(DEFAULT_PARALLEL_EXECUTION_PROMPT).toContain(
       '### Subagent Strategy to keep main context window clean'

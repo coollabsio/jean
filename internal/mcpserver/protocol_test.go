@@ -52,8 +52,8 @@ func TestEveryAdvertisedToolHasAHandler(t *testing.T) {
 	if !reflect.DeepEqual(advertised, handled) {
 		t.Fatalf("advertised tools %v\nhandled tools %v", advertised, handled)
 	}
-	if len(advertised) != 49 {
-		t.Fatalf("want 49 advertised tools, got %d", len(advertised))
+	if len(advertised) != 51 {
+		t.Fatalf("want 51 advertised tools, got %d", len(advertised))
 	}
 	for name := range rateLimitedTools {
 		if _, ok := tools[name]; !ok {
@@ -75,6 +75,7 @@ func TestToolRegistrySchemas(t *testing.T) {
 		"start_run_environment":                {"worktreeId"},
 		"set_session_model":                    {"sessionId", "model"},
 		"set_session_settings":                 {"sessionId"},
+		"set_codex_settings":                   {"maxAgentThreads"},
 		"get_session_capabilities":             {"backend"},
 		"create_commit":                        {"worktreeId"},
 		"create_pull_request":                  {"worktreeId"},
@@ -188,18 +189,18 @@ func TestRateLimitedTools(t *testing.T) {
 	for _, name := range []string{"add_project", "clone_project", "init_project", "remove_project", "delete_worktree", "import_worktree",
 		"create_worktree_from_existing_branch", "delete_session", "move_session", "start_run_environment", "set_session_model",
 		"set_session_settings", "create_commit", "create_pull_request", "link_worktree_pr", "merge_pull_request", "push_worktree",
-		"run_review", "unlink_worktree_pr", "send_chat_message"} {
+		"run_review", "unlink_worktree_pr", "send_chat_message", "set_codex_settings"} {
 		if !rateLimitedTools[name] {
 			t.Errorf("%s must be rate-limited", name)
 		}
 	}
-	for _, name := range []string{"get_run_environments", "get_usage", "get_session_capabilities", "list_projects", ClaudePermissionPromptTool} {
+	for _, name := range []string{"get_run_environments", "get_usage", "get_session_capabilities", "get_codex_settings", "list_projects", ClaudePermissionPromptTool} {
 		if rateLimitedTools[name] {
 			t.Errorf("%s is read-only and must not be rate-limited", name)
 		}
 	}
-	if len(rateLimitedTools) != 24 {
-		t.Fatalf("want 24 rate-limited tools, got %d", len(rateLimitedTools))
+	if len(rateLimitedTools) != 25 {
+		t.Fatalf("want 25 rate-limited tools, got %d", len(rateLimitedTools))
 	}
 }
 
@@ -292,7 +293,7 @@ func TestHandleProtocolMessage(t *testing.T) {
 		t.Errorf("initialize: %s", init)
 	}
 	list := protocol(t, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`, noProxy)
-	if strings.Count(list, `"inputSchema"`) != 49 {
+	if strings.Count(list, `"inputSchema"`) != 51 {
 		t.Errorf("tools/list: %d tools", strings.Count(list, `"inputSchema"`))
 	}
 	if got := protocol(t, `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{}}`, noProxy); got != `{"error":{"code":-32000,"message":"missing 'name'"},"id":3,"jsonrpc":"2.0"}` {

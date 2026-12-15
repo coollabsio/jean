@@ -62,6 +62,7 @@ var rateLimitedTools = map[string]bool{
 	"run_review":                           true,
 	"send_chat_message":                    true,
 	"set_session_model":                    true,
+	"set_codex_settings":                   true,
 	"set_session_settings":                 true,
 	"start_run_environment":                true,
 	"unlink_worktree_pr":                   true,

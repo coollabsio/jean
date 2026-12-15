@@ -204,8 +204,10 @@ func executeViaServer(rt *core.Runtime, p turnParams) (codexResponse, error) {
 	isPlanMode, isBuildMode, isYoloMode := mode == "plan", mode == "build", mode == "yolo"
 	verbosity := resolveModelVerbosity(rt)
 	var autoCompactLimit *uint64
+	var maxAgentThreads uint32
 	if prefs, err := preferences.Read(rt); err == nil {
 		autoCompactLimit = prefs.CodexAutoCompactTokenLimit
+		maxAgentThreads = prefs.CodexMaxAgentThreads
 	}
 	// Yolo turns and a mid-turn Approve (yolo) both auto-accept residual
 	// command and permission prompts (issue #328).
@@ -225,6 +227,7 @@ func executeViaServer(rt *core.Runtime, p turnParams) (codexResponse, error) {
 		params := buildThreadStartParams(p.workingDir, p.model, p.executionMode, p.searchEnabled, p.developerInstructions, verbosity, p.provider)
 		applyAgentBrowserSession(params, p.sessionID)
 		applyAutoCompactTokenLimit(params, autoCompactLimit)
+		applyMaxAgentThreads(params, maxAgentThreads)
 		return params
 	}
 	startNewThread := func() (string, error) {

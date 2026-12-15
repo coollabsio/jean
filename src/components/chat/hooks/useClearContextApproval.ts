@@ -60,6 +60,8 @@ function mapCodexReasoningToEffort(
       return 'max'
     case 'ultra':
       return 'ultra'
+    case 'persistent':
+      return 'persistent'
     default:
       return undefined
   }

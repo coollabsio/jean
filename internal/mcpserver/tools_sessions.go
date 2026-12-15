@@ -20,7 +20,7 @@ import (
 
 var (
 	thinkingLevels = []string{"off", "adaptive", "think", "megathink", "ultrathink"}
-	effortLevels   = []string{"off", "adaptive", "minimal", "low", "medium", "high", "xhigh", "max", "ultracode"}
+	effortLevels   = []string{"off", "adaptive", "minimal", "low", "medium", "high", "xhigh", "max", "persistent", "ultracode"}
 )
 
 func init() {

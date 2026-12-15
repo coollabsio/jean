@@ -45,6 +45,7 @@ const EFFORT_LEVEL_VALUES = new Set<EffortLevel>([
   'xhigh',
   'max',
   'ultra',
+  'persistent',
   'ultracode',
 ])
 

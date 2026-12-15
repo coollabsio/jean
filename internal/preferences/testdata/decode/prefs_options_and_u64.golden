@@ -214,6 +214,7 @@
   "cli_extra_args": {},
   "claude_auto_compact_window": null,
   "codex_auto_compact_token_limit": 18446744073709551615,
+  "codex_max_agent_threads": 3,
   "opencode_auto_compact": null,
   "pi_auto_compact": null,
   "pi_auto_steer_enabled": false,

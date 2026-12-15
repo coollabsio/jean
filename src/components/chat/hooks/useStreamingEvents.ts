@@ -2466,6 +2466,7 @@ export default function useStreamingEvents({
               | 'xhigh'
               | 'max'
               | 'ultra'
+              | 'persistent'
               | 'ultracode'
           )
           break

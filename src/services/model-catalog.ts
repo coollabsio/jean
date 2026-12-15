@@ -536,7 +536,51 @@ export function supportedReasoningLevel<T extends string>(
   return values.has(level) ? level : (reasoning.default as T)
 }
 
+/**
+ * Codex models whose `model/list` offers the `persistent` reasoning effort
+ * (Codex Persistent mode, Codex 0.177.3+). Codex adds the 24h deadline itself.
+ */
+const CODEX_PERSISTENT_MODELS = new Set(['gpt-6.3-astra', 'gpt-6.3-astra-fast'])
+
+const PERSISTENT_EFFORT_LEVEL: ModelReasoningLevel = {
+  value: 'persistent',
+  label: 'Persistent',
+  description: 'Keeps working on long tasks (up to 24h, high usage)',
+}
+
+/** Adds Persistent to Codex models that support it, whatever the catalog source. */
+function withCodexPersistentLevel(
+  backend: CatalogBackend,
+  model: string,
+  reasoning: ModelReasoningCapability | null | undefined
+): ModelReasoningCapability | null | undefined {
+  if (
+    backend !== 'codex' ||
+    !CODEX_PERSISTENT_MODELS.has(model) ||
+    reasoning?.type !== 'effort' ||
+    reasoning.levels.some(level => level.value === 'persistent')
+  ) {
+    return reasoning
+  }
+  return {
+    ...reasoning,
+    levels: [...reasoning.levels, PERSISTENT_EFFORT_LEVEL],
+  }
+}
+
 export function getCatalogModelReasoning(
+  catalog: ModelCatalog | null | undefined,
+  backend: CatalogBackend,
+  model: string
+): ModelReasoningCapability | null | undefined {
+  return withCodexPersistentLevel(
+    backend,
+    model,
+    getSourceModelReasoning(catalog, backend, model)
+  )
+}
+
+function getSourceModelReasoning(
   catalog: ModelCatalog | null | undefined,
   backend: CatalogBackend,
   model: string

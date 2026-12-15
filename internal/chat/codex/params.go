@@ -19,8 +19,9 @@ import (
 // interactive Codex better than low, which suppresses mid-turn text.
 const defaultModelVerbosity = "medium"
 
-// maxAgentThreads caps concurrent Codex subagent threads.
-const maxAgentThreads = 3
+// defaultMaxAgentThreads caps concurrent Codex subagent threads when the
+// codex_max_agent_threads preference is unset.
+const defaultMaxAgentThreads = 3
 
 // normalizeModelVerbosity maps a preference to a valid model_verbosity.
 func normalizeModelVerbosity(value string) string {
@@ -218,7 +219,7 @@ func buildThreadStartParams(workingDir, model, executionMode string, searchEnabl
 		"web_search":      webSearch,
 		// Multi-agent is always on so Codex can run subagents in parallel.
 		"features": map[string]any{"multi_agent": true},
-		"agents":   map[string]any{"max_threads": maxAgentThreads},
+		"agents":   map[string]any{"max_threads": defaultMaxAgentThreads},
 	}
 	if provider != nil {
 		applyProviderToConfig(config, provider)
@@ -355,6 +356,15 @@ func applyAgentBrowserSession(params map[string]any, sessionID string) {
 	if key, value, ok := jeanmcp.CodexSessionConfigOverride(sessionID); ok {
 		configObject(params)[key] = value
 	}
+}
+
+// applyMaxAgentThreads sets agents.max_threads (Codex has no upper limit);
+// 0 keeps the default.
+func applyMaxAgentThreads(params map[string]any, threads uint32) {
+	if threads == 0 {
+		return
+	}
+	configObject(params)["agents"] = map[string]any{"max_threads": threads}
 }
 
 // applyAutoCompactTokenLimit sets model_auto_compact_token_limit; nil or 0

@@ -573,6 +573,7 @@
       "high",
       "xhigh",
       "max",
+      "persistent",
       "ultracode"
      ]
     },
@@ -777,6 +778,7 @@
       "high",
       "xhigh",
       "max",
+      "persistent",
       "ultracode"
      ]
     },
@@ -854,6 +856,33 @@
      "description": "Which provider usage to fetch. Default all."
     }
    },
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "get_codex_settings",
+  "description": "Read Jean's global Codex settings (same as Settings → Codex). Returns maxAgentThreads: how many subagent threads Codex can run at once (agents.max_threads).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "set_codex_settings",
+  "description": "Change Jean's global Codex settings (same as Settings → Codex). Applies to all Codex sessions from their next message. Returns the saved settings.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "maxAgentThreads": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Subagent threads Codex can run at once (agents.max_threads). Default 3. No upper limit, but each subagent is a full model session, so high values use plan limits fast."
+    }
+   },
+   "required": [
+    "maxAgentThreads"
+   ],
    "additionalProperties": false
   }
  },

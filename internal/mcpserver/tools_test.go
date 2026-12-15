@@ -428,7 +428,7 @@ func TestSendChatMessageChecksTheSessionBeforeSending(t *testing.T) {
 	for a, want := range map[string]string{
 		`{"sessionId":"sess-ok","message":"hi","executionMode":"turbo"}`: "Invalid executionMode: turbo. Supported values: plan, build, yolo, supervised, auto",
 		`{"sessionId":"sess-ok","message":"hi","backend":"openai"}`:      "backend must be one of claude, codex, cursor, opencode, pi, commandcode, grok, kimi, antigravity, muse (got 'openai')",
-		`{"sessionId":"sess-ok","message":"hi","effortLevel":"huge"}`:    "Invalid effortLevel: huge. Supported values: off, adaptive, minimal, low, medium, high, xhigh, max, ultracode",
+		`{"sessionId":"sess-ok","message":"hi","effortLevel":"huge"}`:    "Invalid effortLevel: huge. Supported values: off, adaptive, minimal, low, medium, high, xhigh, max, persistent, ultracode",
 	} {
 		if terr := f.mustFail(t, "anon", "send_chat_message", a); terr.Message != want {
 			t.Errorf("%s: %s", a, terr.Message)
@@ -573,6 +573,24 @@ func TestUsageSnapshotsReportErrorsPerBackend(t *testing.T) {
 	}
 	if terr := f.mustFail(t, "anon", "get_usage", `{"backend":"cursor"}`); terr.Message != "backend must be one of claude, codex, grok, all (got 'cursor')" {
 		t.Error(terr.Message)
+	}
+}
+
+func TestCodexSettingsToolsReadAndSaveMaxAgentThreads(t *testing.T) {
+	f := newFixture(t)
+	if v := f.mustRun(t, "anon", "get_codex_settings", `{}`); path(v, "maxAgentThreads") != json.Number("3") {
+		t.Fatalf("default %v", v)
+	}
+	if v := f.mustRun(t, "anon", "set_codex_settings", `{"maxAgentThreads":128}`); path(v, "maxAgentThreads") != json.Number("128") {
+		t.Fatalf("set %v", v)
+	}
+	if prefs, err := preferences.Load(f.rt); err != nil || prefs.CodexMaxAgentThreads != 128 {
+		t.Fatalf("saved %d, %v", prefs.CodexMaxAgentThreads, err)
+	}
+	for _, bad := range []string{`{}`, `{"maxAgentThreads":0}`, `{"maxAgentThreads":4294967296}`, `{"maxAgentThreads":2.5}`, `{"maxAgentThreads":"4"}`} {
+		if terr := f.mustFail(t, "anon", "set_codex_settings", bad); terr.Message != "maxAgentThreads must be a whole number of at least 1" {
+			t.Errorf("%s: %s", bad, terr.Message)
+		}
 	}
 }
 

@@ -45,6 +45,7 @@ export type EffortLevel =
   | 'xhigh'
   | 'max'
   | 'ultra'
+  | 'persistent'
   | 'ultracode'
   | (string & {})
 
