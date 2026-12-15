@@ -212,7 +212,8 @@ func formatModelLabel(provider, model string) string {
 }
 
 // parseModels reads `pi --list-models` rows ("<provider> <model> ...") from
-// stdout and stderr. The first model is the default.
+// stdout and stderr. The first model is the default; listModels replaces it
+// with Pi's configured default when that model is listed.
 func parseModels(stdout, stderr []byte) []ModelInfo {
 	models := []ModelInfo{}
 	for _, line := range append(splitLines(stdout), splitLines(stderr)...) {
@@ -361,7 +362,38 @@ func listModels(rt *core.Runtime) []ModelInfo {
 			models = append(models, model)
 		}
 	}
+	markConfiguredDefault(models)
 	return models
+}
+
+// markConfiguredDefault makes the model that Pi starts with (defaultProvider
+// and defaultModel in ~/.pi/agent/settings.json) the default. Pi sorts
+// --list-models by provider and has no default marker, so without this the
+// first row wins (issue #1023). Models stay unchanged when the setting is
+// absent or names a model that is not listed.
+func markConfiguredDefault(models []ModelInfo) {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return
+	}
+	raw, err := os.ReadFile(filepath.Join(home, ".pi", "agent", "settings.json"))
+	if err != nil {
+		return
+	}
+	var settings struct {
+		DefaultProvider string `json:"defaultProvider"`
+		DefaultModel    string `json:"defaultModel"`
+	}
+	if json.Unmarshal(raw, &settings) != nil || settings.DefaultProvider == "" || settings.DefaultModel == "" {
+		return
+	}
+	id := settings.DefaultProvider + "/" + settings.DefaultModel
+	if !containsModel(models, id) {
+		return
+	}
+	for i := range models {
+		models[i].IsDefault = models[i].ID == id
+	}
 }
 
 func containsModel(models []ModelInfo, id string) bool {

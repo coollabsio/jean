@@ -280,3 +280,47 @@ func TestUninstallRemovesManagedDirectory(t *testing.T) {
 		t.Fatal("pi-cli dir still exists")
 	}
 }
+
+func TestListModelsMarksPiConfiguredDefault(t *testing.T) {
+	rt := newRuntime(t)
+	fakeManagedPI(t, rt, `case "$1" in
+--list-models) printf 'provider model\naaa alpha\ndemo beta\ndemo zulu\n' ;;
+esac
+`)
+	defaultID := func() string {
+		out, err := call(t, rt, "list_pi_models", `{}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var models []ModelInfo
+		if err := json.Unmarshal([]byte(out), &models); err != nil {
+			t.Fatal(err)
+		}
+		ids := []string{}
+		for _, m := range models {
+			if m.IsDefault {
+				ids = append(ids, m.ID)
+			}
+		}
+		return strings.Join(ids, ",")
+	}
+	settings := filepath.Join(os.Getenv("HOME"), ".pi", "agent", "settings.json")
+	_ = os.MkdirAll(filepath.Dir(settings), 0o755)
+
+	for _, tc := range []struct{ name, settings, want string }{
+		{"no settings", "", "aaa/alpha"},
+		{"configured default", `{"defaultProvider":"demo","defaultModel":"zulu"}`, "demo/zulu"},
+		{"unlisted default", `{"defaultProvider":"removed","defaultModel":"missing"}`, "aaa/alpha"},
+		{"provider only", `{"defaultProvider":"demo"}`, "aaa/alpha"},
+		{"invalid json", `{`, "aaa/alpha"},
+	} {
+		if tc.settings == "" {
+			_ = os.Remove(settings)
+		} else if err := os.WriteFile(settings, []byte(tc.settings), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := defaultID(); got != tc.want {
+			t.Errorf("%s: default = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
