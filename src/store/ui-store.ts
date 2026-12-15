@@ -85,13 +85,19 @@ export interface PendingCliUpdate {
   packageManager?: string | null
 }
 
-/** Sticky jean-server update offer for remote / Web Access clients. */
+/** Sticky host update offer for a remote Jean server. */
 export interface PendingServerUpdate {
   latestVersion: string
   currentVersion: string
   canUpdate: boolean
   reason?: string | null
+  /** 'desktop' when the remote host is the Jean desktop app. */
+  channel?: 'server' | 'desktop'
 }
+
+/** `pendingServerUpdates` key for the server a Web Access page talks to.
+ * Native shells (desktop and phone) key each remote server by its id. */
+export const ACTIVE_SERVER_UPDATE_KEY = ''
 
 export type CliLoginModalType =
   | 'claude'
@@ -270,10 +276,11 @@ interface UIState {
   /** True while downloadAndInstall is in progress */
   isUpdateInstalling: boolean
   /**
-   * Pending jean-server update (remote / Web Access) — sticky title-bar
-   * indicator so dismissing the toast does not lose the offer.
+   * Pending host updates of remote servers, by server id
+   * (`ACTIVE_SERVER_UPDATE_KEY` in Web Access). Sticky so dismissing the
+   * toast does not lose the offer.
    */
-  pendingServerUpdate: PendingServerUpdate | null
+  pendingServerUpdates: Record<string, PendingServerUpdate>
   /** CLI updates detected — shown as badge+popover in title bar */
   availableCliUpdates: PendingCliUpdate[]
   toggleLeftSidebar: () => void
@@ -417,7 +424,10 @@ interface UIState {
   ) => void
   setUpdateReadyVersion: (version: string | null) => void
   setIsUpdateInstalling: (installing: boolean) => void
-  setPendingServerUpdate: (update: PendingServerUpdate | null) => void
+  setPendingServerUpdate: (
+    serverKey: string,
+    update: PendingServerUpdate | null
+  ) => void
   setAvailableCliUpdates: (updates: PendingCliUpdate[]) => void
   dismissCliUpdateNotice: (type: PendingCliUpdate['type']) => void
   chatSearchOpen: boolean
@@ -547,7 +557,7 @@ export const useUIStore = create<UIState>()(
       updateModalManual: false,
       updateReadyVersion: null,
       isUpdateInstalling: false,
-      pendingServerUpdate: null,
+      pendingServerUpdates: {},
       availableCliUpdates: [],
       chatSearchOpen: false,
       zenMode: false,
@@ -1759,23 +1769,35 @@ export const useUIStore = create<UIState>()(
           'setIsUpdateInstalling'
         ),
 
-      setPendingServerUpdate: (update: PendingServerUpdate | null) =>
+      setPendingServerUpdate: (
+        serverKey: string,
+        update: PendingServerUpdate | null
+      ) =>
         set(
           state => {
-            const prev = state.pendingServerUpdate
-            if (prev === update) return state
+            const prev = state.pendingServerUpdates[serverKey]
+            if (!update) {
+              if (!prev) return state
+              const { [serverKey]: _removed, ...rest } =
+                state.pendingServerUpdates
+              return { pendingServerUpdates: rest }
+            }
             if (
               prev &&
-              update &&
               prev.latestVersion === update.latestVersion &&
               prev.currentVersion === update.currentVersion &&
               prev.canUpdate === update.canUpdate &&
-              prev.reason === update.reason
+              prev.reason === update.reason &&
+              prev.channel === update.channel
             ) {
               return state
             }
-            if (!prev && !update) return state
-            return { pendingServerUpdate: update }
+            return {
+              pendingServerUpdates: {
+                ...state.pendingServerUpdates,
+                [serverKey]: update,
+              },
+            }
           },
           undefined,
           'setPendingServerUpdate'

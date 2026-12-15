@@ -375,15 +375,15 @@ jean --headless --host 100.x.y.z --port 3456 --token "$JEAN_TOKEN"
 Nothing is installed in the background - apply only runs after you click
 **Update & restart**.
 
-| Piece           | Behavior                                                                                                       |
-| --------------- | -------------------------------------------------------------------------------------------------------------- |
-| Manifest        | `server-latest.json` on the latest GitHub release                                                              |
-| Check           | Web Access calls `check_server_update` after connect and shows a toast if newer                                |
-| Apply           | User clicks **Update & restart** → `apply_server_update`                                                       |
-| Verify          | SHA-256 from the release manifest                                                                              |
-| Restart         | `systemctl restart jean-server.service` when that unit is loaded (or `JEAN_SERVER_SERVICE`), otherwise re-exec |
-| Containers      | Not supported - update the Docker/GHCR image instead                                                           |
-| Active sessions | Apply is refused while chat sessions are running                                                               |
+| Piece           | Behavior                                                                                                         |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Manifest        | `server-latest.json` on the latest GitHub release                                                                |
+| Check           | Web Access, and the desktop and phone apps for each remote, call `check_server_update` and show a toast if newer |
+| Apply           | User clicks **Update & restart** → `apply_server_update`                                                         |
+| Verify          | SHA-256 from the release manifest                                                                                |
+| Restart         | `systemctl restart jean-server.service` when that unit is loaded (or `JEAN_SERVER_SERVICE`), otherwise re-exec   |
+| Containers      | Not supported - update the Docker/GHCR image instead                                                             |
+| Active sessions | Apply is refused while chat sessions are running                                                                 |
 
 ## Security recommendations
 

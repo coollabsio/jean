@@ -1,24 +1,30 @@
 /**
- * Host update check for remote / Web Access clients (user-triggered install).
+ * Host update check for remote Jean servers (user-triggered install).
+ *
+ * - **Web Access**: checks the one server the page talks to, after connecting.
+ * - **Native shells** (desktop and phone app): the active connection is always
+ *   the local core, so each remote server is checked when it comes online, and
+ *   again every few hours. Each one gets its own row in the updates indicator.
  *
  * Two channels from `check_server_update`:
- * - **desktop**: host is native Jean (incl. macOS/Windows). Present the same
- *   modal + sticky title-bar badge as the local desktop updater. Install asks
- *   the host desktop shell via `apply_server_update` → `host:install-desktop-update`.
- * - **server**: headless jean-server. Sticky title-bar control + toast; apply
+ * - **desktop**: host is native Jean. In Web Access, present the same modal +
+ *   sticky badge as the local desktop updater. Install asks the host desktop
+ *   shell via `apply_server_update` → `host:install-desktop-update`.
+ * - **server**: headless jean-server. Sticky updates indicator + toast; apply
  *   replaces the binary and restarts the server.
  *
- * Checks after connecting. Dismissing the toast/modal never loses the sticky
- * badge for the session.
+ * Dismissing the toast/modal never loses the sticky indicator for the session.
  */
 
-import { useCallback, useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { toast } from 'sonner'
-import { invoke } from '@/lib/transport'
-import { isLocalBackend, updateTargetLabel } from '@/lib/environment'
+import { invoke, invokeForServer } from '@/lib/transport'
+import { isNativeApp, updateTargetLabel } from '@/lib/environment'
 import { logger } from '@/lib/logger'
 import { normalizeReleaseNotes } from '@/lib/app-update'
-import { useUIStore } from '@/store/ui-store'
+import { serverConnectionManager } from '@/lib/server-connections'
+import { LOCAL_SERVER_ID } from '@/types/server-resource'
+import { ACTIVE_SERVER_UPDATE_KEY, useUIStore } from '@/store/ui-store'
 
 export type HostUpdateChannel = 'server' | 'desktop'
 
@@ -58,127 +64,193 @@ function normalizeStatus(raw: Record<string, unknown>): ServerUpdateStatus {
   }
 }
 
-/** Apply a pending host update (title bar, modal, or toast action). */
-export async function applyServerUpdate(version: string): Promise<void> {
-  const toastId = toast.loading(
-    `Installing update ${version} (${updateTargetLabel()})...`
-  )
+/** Target label of a `pendingServerUpdates` key. */
+export function serverUpdateTargetLabel(serverKey: string): string {
+  return updateTargetLabel(serverKey || undefined)
+}
+
+function hostName(channel: HostUpdateChannel | null | undefined): string {
+  return channel === 'desktop' ? 'Jean' : 'jean-server'
+}
+
+/** Apply a pending host update (updates indicator, modal, or toast action). */
+export async function applyServerUpdate(
+  version: string,
+  serverKey: string = ACTIVE_SERVER_UPDATE_KEY
+): Promise<void> {
+  const target = serverUpdateTargetLabel(serverKey)
+  const toastId = toast.loading(`Installing update ${version} (${target})...`)
   try {
-    const result = await invoke<ServerUpdateApplyResult>('apply_server_update')
+    const result = serverKey
+      ? await invokeForServer<ServerUpdateApplyResult>(
+          serverKey,
+          'apply_server_update'
+        )
+      : await invoke<ServerUpdateApplyResult>('apply_server_update')
     // Clear sticky indicators once install succeeded / already latest.
-    useUIStore.getState().setPendingServerUpdate(null)
-    useUIStore.getState().setPendingUpdateVersion(null)
-    useUIStore.getState().setUpdateModalVersion(null)
-    toast.dismiss('server-update-available')
+    const ui = useUIStore.getState()
+    ui.setPendingServerUpdate(serverKey, null)
+    if (!serverKey) {
+      ui.setPendingUpdateVersion(null)
+      ui.setUpdateModalVersion(null)
+    }
+    toast.dismiss(updateToastId(serverKey))
     toast.success(result.message || `Installed update ${result.version}`, {
       id: toastId,
       description: result.restartScheduled
-        ? 'The server is restarting. This page will reconnect automatically.'
+        ? serverKey
+          ? `${target} is restarting and reconnects automatically.`
+          : 'The server is restarting. This page will reconnect automatically.'
         : undefined,
       duration: 12_000,
     })
   } catch (error) {
-    logger.error('Failed to apply host update', { error })
-    // Keep sticky indicators so the title-bar control stays for retry.
-    toast.error(`Update failed: ${String(error)}`, {
+    logger.error('Failed to apply host update', { error, serverKey })
+    // Keep sticky indicators so the updates indicator stays for retry.
+    toast.error(`Update failed (${target}): ${String(error)}`, {
       id: toastId,
       duration: 10_000,
     })
   }
 }
 
-export function useServerUpdateCheck() {
-  const toastShownForVersionRef = useRef<string | null>(null)
+function updateToastId(serverKey: string): string {
+  return serverKey
+    ? `server-update-available:${serverKey}`
+    : 'server-update-available'
+}
 
-  const presentUpdate = useCallback((status: ServerUpdateStatus) => {
-    if (!status.updateAvailable || !status.latestVersion) {
-      useUIStore.getState().setPendingServerUpdate(null)
-      return
+/** Recheck interval for remote servers that stay online (native shells). */
+export const REMOTE_UPDATE_RECHECK_MS = 6 * 60 * 60 * 1000
+
+// One-shot toast per server and version (optional nudge).
+const toastShownFor = new Set<string>()
+
+function presentUpdate(serverKey: string, status: ServerUpdateStatus) {
+  const ui = useUIStore.getState()
+  if (!status.updateAvailable || !status.latestVersion) {
+    ui.setPendingServerUpdate(serverKey, null)
+    return
+  }
+
+  const version = status.latestVersion
+  const channel = status.channel ?? 'server'
+
+  // Web Access on a desktop host: reuse native update modal + badge.
+  if (channel === 'desktop' && !serverKey) {
+    ui.setPendingServerUpdate(serverKey, null)
+    // Modal on first offer; sticky badge when user dismisses (handleLater).
+    if (!ui.pendingUpdateVersion && ui.updateModalVersion !== version) {
+      // canUpdate is false when the host cannot update itself (deb/rpm).
+      ui.setUpdateModalVersion(version, status.notes, !status.canUpdate)
     }
+    return
+  }
 
-    const version = status.latestVersion
-    const channel = status.channel ?? 'server'
+  ui.setPendingServerUpdate(serverKey, {
+    latestVersion: version,
+    currentVersion: status.currentVersion,
+    canUpdate: status.canUpdate,
+    reason: status.reason,
+    channel,
+  })
 
-    // Desktop host: reuse native update modal + "Update available" badge.
-    if (channel === 'desktop') {
-      useUIStore.getState().setPendingServerUpdate(null)
-      // Modal on first offer; sticky badge when user dismisses (handleLater).
-      if (
-        !useUIStore.getState().pendingUpdateVersion &&
-        useUIStore.getState().updateModalVersion !== version
-      ) {
-        // canUpdate is false when the host cannot update itself (deb/rpm).
-        useUIStore
-          .getState()
-          .setUpdateModalVersion(version, status.notes, !status.canUpdate)
-      }
-      return
-    }
+  // Closing the toast does not clear the pending update: the indicator stays.
+  const shownKey = `${serverKey}@${version}`
+  if (toastShownFor.has(shownKey)) return
+  toastShownFor.add(shownKey)
+  const title = `${hostName(channel)} ${version} is available (${serverUpdateTargetLabel(serverKey)})`
 
-    // Headless jean-server: sticky title-bar state + toast.
-    useUIStore.getState().setPendingServerUpdate({
-      latestVersion: version,
-      currentVersion: status.currentVersion,
-      canUpdate: status.canUpdate,
-      reason: status.reason,
-    })
-
-    // One-shot toast per version (optional nudge). Closing it does not clear
-    // pendingServerUpdate — the header badge remains.
-    if (toastShownForVersionRef.current === version) return
-    toastShownForVersionRef.current = version
-    const title = `jean-server ${version} is available (${updateTargetLabel()})`
-
-    if (!status.canUpdate) {
-      toast.info(title, {
-        id: 'server-update-available',
-        description:
-          status.reason ||
-          'This host cannot self-update. Replace the binary or image manually.',
-        duration: 12_000,
-      })
-      return
-    }
-
+  if (!status.canUpdate) {
     toast.info(title, {
-      id: 'server-update-available',
-      description: `You are on ${status.currentVersion}. A permanent control stays in the title bar if you dismiss this.`,
+      id: updateToastId(serverKey),
+      description:
+        status.reason ||
+        'This host cannot self-update. Replace the binary or image manually.',
       duration: 12_000,
-      action: {
-        label: 'Update & restart',
-        onClick: () => {
-          void applyServerUpdate(version)
-        },
-      },
     })
-  }, [])
+    return
+  }
 
-  useEffect(() => {
-    if (isLocalBackend()) {
-      useUIStore.getState().setPendingServerUpdate(null)
-      return
+  toast.info(title, {
+    id: updateToastId(serverKey),
+    description: `You are on ${status.currentVersion}. The updates indicator keeps this offer if you dismiss it.`,
+    duration: 12_000,
+    action: {
+      label: 'Update & restart',
+      onClick: () => {
+        void applyServerUpdate(version, serverKey)
+      },
+    },
+  })
+}
+
+async function checkServer(serverKey: string): Promise<void> {
+  try {
+    const raw = serverKey
+      ? await invokeForServer<Record<string, unknown>>(
+          serverKey,
+          'check_server_update'
+        )
+      : await invoke<Record<string, unknown>>('check_server_update')
+    presentUpdate(serverKey, normalizeStatus(raw ?? {}))
+  } catch (error) {
+    // Silent: offline / unsupported hosts / older servers without the command
+    logger.debug('Server update check skipped', {
+      serverKey,
+      error: String(error),
+    })
+  }
+}
+
+/** Native shells: check each remote server when it comes online. */
+function watchRemoteServerUpdates(): () => void {
+  const checked = new Set<string>()
+
+  const sync = () => {
+    const snapshots = serverConnectionManager.getSnapshot()
+    const ui = useUIStore.getState()
+    // Forget servers that were removed or disabled.
+    for (const key of Object.keys(ui.pendingServerUpdates)) {
+      if (key && !snapshots.has(key)) ui.setPendingServerUpdate(key, null)
     }
+    for (const [id, snapshot] of snapshots) {
+      if (id === LOCAL_SERVER_ID) continue
+      if (snapshot.status !== 'online') {
+        // Check again when it reconnects (e.g. after it restarted to update).
+        checked.delete(id)
+        continue
+      }
+      if (checked.has(id)) continue
+      checked.add(id)
+      void checkServer(id)
+    }
+  }
+
+  const unsubscribe = serverConnectionManager.subscribe(sync)
+  const interval = setInterval(() => {
+    checked.clear()
+    sync()
+  }, REMOTE_UPDATE_RECHECK_MS)
+  sync()
+  return () => {
+    unsubscribe()
+    clearInterval(interval)
+  }
+}
+
+export function useServerUpdateCheck() {
+  useEffect(() => {
+    if (isNativeApp()) return watchRemoteServerUpdates()
 
     let cancelled = false
-
-    const check = async () => {
-      // Wait for WebSocket/backend to be ready.
-      await new Promise(resolve => setTimeout(resolve, 8_000))
-      if (cancelled) return
-      try {
-        const raw = await invoke<Record<string, unknown>>('check_server_update')
-        if (cancelled) return
-        presentUpdate(normalizeStatus(raw ?? {}))
-      } catch (error) {
-        // Silent: offline / unsupported hosts / older servers without the command
-        logger.debug('Server update check skipped', { error: String(error) })
-      }
-    }
-
-    void check()
-
+    // Wait for the WebSocket backend to be ready.
+    const timer = setTimeout(() => {
+      if (!cancelled) void checkServer(ACTIVE_SERVER_UPDATE_KEY)
+    }, 8_000)
     return () => {
       cancelled = true
+      clearTimeout(timer)
     }
-  }, [presentUpdate])
+  }, [])
 }

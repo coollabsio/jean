@@ -8,6 +8,7 @@ import type * as EnvironmentModule from '@/lib/environment'
 const mocks = vi.hoisted(() => ({ applyServerUpdate: vi.fn() }))
 vi.mock('@/hooks/useServerUpdateCheck', () => ({
   applyServerUpdate: mocks.applyServerUpdate,
+  serverUpdateTargetLabel: (key: string) => (key ? `Remote: ${key}` : 'Local'),
 }))
 vi.mock('@/lib/environment', async importOriginal => ({
   ...(await importOriginal<typeof EnvironmentModule>()),
@@ -23,7 +24,7 @@ describe('UpdatesIndicator', () => {
       pendingUpdateVersion: null,
       updateReadyVersion: null,
       isUpdateInstalling: false,
-      pendingServerUpdate: null,
+      pendingServerUpdates: {},
       minimizedCliUpdate: null,
       availableCliUpdates: [],
       cliUpdateModalOpen: false,
@@ -40,10 +41,12 @@ describe('UpdatesIndicator', () => {
   it('collapses app, server and CLI updates into one trigger', async () => {
     useUIStore.setState({
       updateReadyVersion: '2.0.0',
-      pendingServerUpdate: {
-        latestVersion: '1.5.0',
-        currentVersion: '1.4.0',
-        canUpdate: true,
+      pendingServerUpdates: {
+        '': {
+          latestVersion: '1.5.0',
+          currentVersion: '1.4.0',
+          canUpdate: true,
+        },
       },
       availableCliUpdates: [
         { type: 'codex', currentVersion: '0.1.0', latestVersion: '0.2.0' },
@@ -75,10 +78,12 @@ describe('UpdatesIndicator', () => {
 
   it('applies a self-updatable server update', async () => {
     useUIStore.setState({
-      pendingServerUpdate: {
-        latestVersion: '1.5.0',
-        currentVersion: '1.4.0',
-        canUpdate: true,
+      pendingServerUpdates: {
+        '': {
+          latestVersion: '1.5.0',
+          currentVersion: '1.4.0',
+          canUpdate: true,
+        },
       },
     })
     render(<UpdatesIndicator />)
@@ -86,7 +91,35 @@ describe('UpdatesIndicator', () => {
     await openMenu()
     await userEvent.click(screen.getByText('jean-server'))
 
-    expect(mocks.applyServerUpdate).toHaveBeenCalledWith('1.5.0')
+    expect(mocks.applyServerUpdate).toHaveBeenCalledWith('1.5.0', '')
+  })
+
+  it('lists one row per remote server and updates the chosen one', async () => {
+    useUIStore.setState({
+      pendingServerUpdates: {
+        devbox: {
+          latestVersion: '1.5.0',
+          currentVersion: '1.4.0',
+          canUpdate: true,
+        },
+        mac: {
+          latestVersion: '1.5.0',
+          currentVersion: '1.3.0',
+          canUpdate: true,
+          channel: 'desktop',
+        },
+      },
+    })
+    render(<UpdatesIndicator />)
+
+    expect(screen.getByTestId('updates-indicator')).toHaveTextContent(
+      '2 updates'
+    )
+    await openMenu()
+    expect(screen.getByText('Remote: devbox · v1.4.0 → v1.5.0')).toBeVisible()
+    await userEvent.click(screen.getByText('Remote: mac · v1.3.0 → v1.5.0'))
+
+    expect(mocks.applyServerUpdate).toHaveBeenCalledWith('1.5.0', 'mac')
   })
 
   it('opens the CLI update modal and clears the notice', async () => {

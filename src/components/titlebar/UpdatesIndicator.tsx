@@ -9,7 +9,10 @@ import {
 } from '@/components/ui/popover'
 import { CLI_DISPLAY_NAMES, resolveCliPathUpdateAction } from '@/lib/cli-update'
 import { updateTargetLabel } from '@/lib/environment'
-import { applyServerUpdate } from '@/hooks/useServerUpdateCheck'
+import {
+  applyServerUpdate,
+  serverUpdateTargetLabel,
+} from '@/hooks/useServerUpdateCheck'
 import {
   useUIStore,
   type MinimizedCliUpdate,
@@ -57,29 +60,30 @@ function appUpdate(
   }
 }
 
-function serverUpdate(pending: PendingServerUpdate): PendingUpdate {
+function serverUpdate(
+  serverKey: string,
+  pending: PendingServerUpdate
+): PendingUpdate {
+  const target = serverUpdateTargetLabel(serverKey)
+  const title = pending.channel === 'desktop' ? 'Jean' : 'jean-server'
   return {
-    id: 'server',
-    title: 'jean-server',
+    id: `server:${serverKey}`,
+    title,
     detail: pending.canUpdate
-      ? `${updateTargetLabel()} · v${pending.currentVersion} → v${pending.latestVersion}`
-      : `${updateTargetLabel()} · v${pending.latestVersion} (manual update)`,
+      ? `${target} · v${pending.currentVersion} → v${pending.latestVersion}`
+      : `${target} · v${pending.latestVersion} (manual update)`,
     busy: false,
     run: () => {
       if (pending.canUpdate) {
-        void applyServerUpdate(pending.latestVersion)
+        void applyServerUpdate(pending.latestVersion, serverKey)
         return
       }
-      toast.info(
-        `jean-server ${pending.latestVersion} is available (${updateTargetLabel()})`,
-        {
-          id: 'server-update-available',
-          description:
-            pending.reason ||
-            'This host cannot self-update. Replace the binary or image manually.',
-          duration: 12_000,
-        }
-      )
+      toast.info(`${title} ${pending.latestVersion} is available (${target})`, {
+        description:
+          pending.reason ||
+          'This host cannot self-update. Replace the binary or image manually.',
+        duration: 12_000,
+      })
     },
   }
 }
@@ -135,14 +139,16 @@ function usePendingUpdates(): PendingUpdate[] {
   const pendingVersion = useUIStore(state => state.pendingUpdateVersion)
   const readyVersion = useUIStore(state => state.updateReadyVersion)
   const isInstalling = useUIStore(state => state.isUpdateInstalling)
-  const server = useUIStore(state => state.pendingServerUpdate)
+  const servers = useUIStore(state => state.pendingServerUpdates)
   const minimized = useUIStore(state => state.minimizedCliUpdate)
   const clis = useUIStore(state => state.availableCliUpdates)
 
   const app = appUpdate(pendingVersion, readyVersion, isInstalling)
   return [
     ...(app ? [app] : []),
-    ...(server ? [serverUpdate(server)] : []),
+    ...Object.entries(servers).map(([key, pending]) =>
+      serverUpdate(key, pending)
+    ),
     ...(minimized ? [minimizedCliUpdate(minimized)] : []),
     ...clis.map(cliUpdate),
   ]
