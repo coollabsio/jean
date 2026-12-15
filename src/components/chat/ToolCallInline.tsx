@@ -134,7 +134,9 @@ function ToolErrorBadge({ compact }: { compact?: boolean }) {
     <span
       className={cn(
         'inline-flex shrink-0 items-center gap-0.5 text-destructive/80',
-        compact ? 'text-[length:calc(var(--chat-font-size)*0.625)]' : 'text-[length:calc(var(--chat-font-size)*0.6875)]'
+        compact
+          ? 'text-[length:calc(var(--chat-font-size)*0.625)]'
+          : 'text-[length:calc(var(--chat-font-size)*0.6875)]'
       )}
     >
       <XCircle className={compact ? 'h-2.5 w-2.5' : 'h-3 w-3'} />
@@ -571,6 +573,14 @@ export const TOOL_CALL_DETAIL_PILL_CLASS =
 export const TOOL_CALL_SUB_DETAIL_PILL_CLASS =
   'min-w-0 max-w-[55%] sm:max-w-full truncate rounded px-0.5 text-[length:calc(var(--chat-font-size)*0.625)] font-sans leading-none'
 
+// Expanded tool body: one size and color for top-level and stacked tool calls.
+// Output <pre> sets no size or font-mono: .font-mono forces --chat-font-size.
+const TOOL_CALL_BODY_CLASS =
+  'whitespace-pre-wrap text-[length:calc(var(--chat-font-size)*0.625)] text-muted-foreground/70'
+const TOOL_CALL_OUTPUT_LABEL_CLASS = 'text-muted-foreground mb-1'
+const TOOL_CALL_OUTPUT_PRE_CLASS =
+  'max-h-64 overflow-auto whitespace-pre-wrap text-foreground/80 bg-muted/50 rounded p-2'
+
 interface ToolCallInlineProps {
   toolCall: ToolCall
   className?: string
@@ -654,20 +664,18 @@ export const ToolCallInline = memo(function ToolCallInline({
         </CollapsibleTrigger>
         <CollapsibleContent>
           <div className="px-3 py-2">
-            <div className="whitespace-pre-wrap text-xs text-muted-foreground">
+            <div className={TOOL_CALL_BODY_CLASS}>
               {expandedContent}
+              {shouldRenderRawOutput(toolCall) && (
+                <>
+                  <div className="border-t border-border/30 my-2" />
+                  <div className={TOOL_CALL_OUTPUT_LABEL_CLASS}>Output:</div>
+                  <pre className={TOOL_CALL_OUTPUT_PRE_CLASS}>
+                    {toolCall.output}
+                  </pre>
+                </>
+              )}
             </div>
-            {shouldRenderRawOutput(toolCall) && (
-              <>
-                <div className="border-t border-border/30 my-2" />
-                <div className="text-xs text-muted-foreground mb-1">
-                  Output:
-                </div>
-                <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-xs font-mono text-foreground/80 bg-muted/50 rounded p-2">
-                  {toolCall.output}
-                </pre>
-              </>
-            )}
           </div>
         </CollapsibleContent>
       </div>
@@ -1078,20 +1086,18 @@ const SubToolItem = memo(function SubToolItem({
         </CollapsibleTrigger>
         <CollapsibleContent>
           <div className="border-t border-border/30 px-2 py-1.5">
-            <div className="whitespace-pre-wrap text-[length:calc(var(--chat-font-size)*0.625)] text-muted-foreground/70">
+            <div className={TOOL_CALL_BODY_CLASS}>
               {expandedContent}
+              {shouldRenderRawOutput(toolCall) && (
+                <>
+                  <div className="border-t border-border/30 my-2" />
+                  <div className={TOOL_CALL_OUTPUT_LABEL_CLASS}>Output:</div>
+                  <pre className={TOOL_CALL_OUTPUT_PRE_CLASS}>
+                    {toolCall.output}
+                  </pre>
+                </>
+              )}
             </div>
-            {shouldRenderRawOutput(toolCall) && (
-              <>
-                <div className="border-t border-border/20 my-1.5" />
-                <div className="text-[length:calc(var(--chat-font-size)*0.625)] text-muted-foreground mb-0.5">
-                  Output:
-                </div>
-                <pre className="max-h-40 overflow-auto whitespace-pre-wrap text-[length:calc(var(--chat-font-size)*0.625)] font-mono text-foreground/70 bg-muted/30 rounded p-1.5">
-                  {toolCall.output}
-                </pre>
-              </>
-            )}
           </div>
         </CollapsibleContent>
       </div>
@@ -1663,10 +1669,8 @@ function getToolDisplay(toolCall: ToolCall): ToolDisplay {
           <div className="space-y-2">
             <div className="whitespace-pre-wrap">{header}</div>
             <div>
-              <div className="text-xs text-muted-foreground mb-1">Output:</div>
-              <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-xs font-mono text-foreground/80 bg-muted/50 rounded p-2">
-                {output}
-              </pre>
+              <div className={TOOL_CALL_OUTPUT_LABEL_CLASS}>Output:</div>
+              <pre className={TOOL_CALL_OUTPUT_PRE_CLASS}>{output}</pre>
             </div>
           </div>
         ) : (
