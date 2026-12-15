@@ -366,9 +366,8 @@ func hostPlatform() (string, error) {
 	return "", fmt.Errorf("Unsupported platform")
 }
 
-func verifyChecksum(data []byte, expected string) error {
-	sum := sha256.Sum256(data)
-	computed := hex.EncodeToString(sum[:])
+func verifyChecksum(sum []byte, expected string) error {
+	computed := hex.EncodeToString(sum)
 	if computed != strings.ToLower(expected) {
 		return fmt.Errorf("Checksum mismatch: expected %s, got %s", expected, computed)
 	}
@@ -458,14 +457,20 @@ func Install(ctx context.Context, rt *core.Runtime, version *string) error {
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return fmt.Errorf("Failed to download Claude CLI: HTTP %s", statusText(resp.StatusCode))
 	}
-	content, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return fmt.Errorf("Failed to read binary content: %v", err)
-	}
 
-	emitProgress(rt, "verifying_checksum", "Verifying checksum...", 55)
-	if err := verifyChecksum(content, entry.Checksum); err != nil {
-		return err
+	// The binary is about 300 MB: stream it to disk and hash it on the way,
+	// so small servers are not OOM-killed.
+	hash := sha256.New()
+	body := io.TeeReader(resp.Body, hash)
+	verify := func(installing string) func() error {
+		return func() error {
+			emitProgress(rt, "verifying_checksum", "Verifying checksum...", 55)
+			if err := verifyChecksum(hash.Sum(nil), entry.Checksum); err != nil {
+				return err
+			}
+			emitProgress(rt, "installing", installing, 65)
+			return nil
+		}
 	}
 
 	if wsl.Enabled {
@@ -473,9 +478,8 @@ func Install(ctx context.Context, rt *core.Runtime, version *string) error {
 		if err != nil {
 			return err
 		}
-		emitProgress(rt, "installing", "Installing Claude CLI into WSL...", 65)
-		if err := platform.WSLWriteBytes(wsl.Distro, unixPath, content); err != nil {
-			return fmt.Errorf("Failed to write binary into WSL: %v", err)
+		if err := installIntoWSL(wsl.Distro, unixPath, body, verify("Installing Claude CLI into WSL...")); err != nil {
+			return err
 		}
 		if err := platform.WSLChmodExec(wsl.Distro, unixPath); err != nil {
 			return err
@@ -493,9 +497,8 @@ func Install(ctx context.Context, rt *core.Runtime, version *string) error {
 		return err
 	}
 	binaryPath := BinaryPath(rt)
-	emitProgress(rt, "installing", "Installing Claude CLI...", 65)
-	if err := platform.WriteBinaryFile(binaryPath, content); err != nil {
-		return fmt.Errorf("Failed to create binary file: %v", err)
+	if err := platform.WriteBinaryFrom(binaryPath, body, verify("Installing Claude CLI...")); err != nil {
+		return err
 	}
 	if runtime.GOOS != "windows" {
 		if _, err := os.Stat(binaryPath); err != nil {
@@ -511,6 +514,30 @@ func Install(ctx context.Context, rt *core.Runtime, version *string) error {
 	}
 	emitProgress(rt, "complete", "Installation complete!", 100)
 	ExposeManagedCLI(binaryPath)
+	return nil
+}
+
+// installIntoWSL downloads body to a host temp file, runs verify, then
+// streams the file into the distro at unixPath.
+func installIntoWSL(distro, unixPath string, body io.Reader, verify func() error) error {
+	tmp, err := os.CreateTemp("", "jean-claude-*.download")
+	if err != nil {
+		return fmt.Errorf("Failed to create temp file: %v", err)
+	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	if _, err := io.Copy(tmp, body); err != nil {
+		return fmt.Errorf("Failed to download Claude CLI: %v", err)
+	}
+	if err := verify(); err != nil {
+		return err
+	}
+	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	if err := platform.WSLWriteFrom(distro, unixPath, tmp); err != nil {
+		return fmt.Errorf("Failed to write binary into WSL: %v", err)
+	}
 	return nil
 }
 

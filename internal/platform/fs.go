@@ -1,10 +1,12 @@
 package platform
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -154,9 +156,31 @@ func copyFile(src, dst string) error {
 // file into place gives path a new inode. Windows cannot replace a file that
 // is in use, but it can rename it, so the old file moves to ".old" first.
 func WriteBinaryFile(path string, content []byte) error {
+	return WriteBinaryFrom(path, bytes.NewReader(content), nil)
+}
+
+// WriteBinaryFrom is WriteBinaryFile for a stream, so a large download is
+// never held in memory. check (optional) runs after the copy and before the
+// file replaces path; its error discards the temp file and is returned as is.
+func WriteBinaryFrom(path string, r io.Reader, check func() error) error {
 	tmp := withExtension(path, "tmp")
-	if err := os.WriteFile(tmp, content, 0o666); err != nil {
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o666)
+	if err != nil {
 		return fmt.Errorf("Failed to write temp file: %w", err)
+	}
+	_, err = io.Copy(f, r)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("Failed to write temp file: %w", err)
+	}
+	if check != nil {
+		if err := check(); err != nil {
+			_ = os.Remove(tmp)
+			return err
+		}
 	}
 	return installBinary(tmp, path)
 }

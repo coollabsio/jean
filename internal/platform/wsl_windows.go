@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -105,13 +106,18 @@ func WSLDetectArch(distro string) (string, bool) {
 // parent directories. The bytes stream through stdin into
 // `mkdir -p <dir> && cat > <path>`, so no Windows-side temp file is needed.
 func WSLWriteBytes(distro, unixPath string, data []byte) error {
+	return WSLWriteFrom(distro, unixPath, bytes.NewReader(data))
+}
+
+// WSLWriteFrom is WSLWriteBytes for a stream.
+func WSLWriteFrom(distro, unixPath string, r io.Reader) error {
 	dir := "/"
 	if i := strings.LastIndexByte(unixPath, '/'); i >= 0 {
 		dir = unixPath[:i]
 	}
 	script := fmt.Sprintf("mkdir -p %s && cat > %s", ShellEscape(dir), ShellEscape(unixPath))
 	cmd := SilentCommand("wsl.exe", "-d", distro, "--", "bash", "-c", script)
-	cmd.Stdin = bytes.NewReader(data)
+	cmd.Stdin = r
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("Failed to spawn wsl.exe: %w", err)
 	}

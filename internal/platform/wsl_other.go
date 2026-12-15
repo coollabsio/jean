@@ -4,6 +4,7 @@ package platform
 
 import (
 	"errors"
+	"io"
 	"os/exec"
 )
 
@@ -31,6 +32,9 @@ func WSLDetectArch(string) (string, bool) { return "", false }
 
 // WSLWriteBytes fails off Windows.
 func WSLWriteBytes(string, string, []byte) error { return errNoWSL }
+
+// WSLWriteFrom fails off Windows.
+func WSLWriteFrom(string, string, io.Reader) error { return errNoWSL }
 
 // WSLRemoveFile fails off Windows.
 func WSLRemoveFile(string, string) error { return errNoWSL }

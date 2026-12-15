@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -479,6 +480,28 @@ func TestInstallRejectsChecksumMismatch(t *testing.T) {
 	}
 	if platform.Exists(BinaryPath(rt)) {
 		t.Fatal("binary written despite checksum mismatch")
+	}
+}
+
+// The real binary is about 300 MB. Install must stream it, or a server with
+// 1 GB of memory is OOM-killed (io.ReadAll peaks at about twice the size).
+func TestInstallStreamsBinaryWithoutBufferingIt(t *testing.T) {
+	rt, _ := isolate(t)
+	binary := bytes.Repeat([]byte{0x7f}, 64<<20)
+	sum := sha256.Sum256(binary)
+	fakeBucket(t, binary, hex.EncodeToString(sum[:]))
+
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	if err := Install(context.Background(), rt, nil); err != nil {
+		t.Fatal(err)
+	}
+	runtime.ReadMemStats(&after)
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 16<<20 {
+		t.Fatalf("Install allocated %d MB for a 64 MB binary", allocated>>20)
+	}
+	if info, err := os.Stat(BinaryPath(rt)); err != nil || info.Size() != int64(len(binary)) {
+		t.Fatalf("binary: %v, %v", info, err)
 	}
 }
 
