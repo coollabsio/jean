@@ -277,7 +277,11 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 		ParallelPrompt: parallelPrompt, IncludeRecap: includeRecap,
 		DevinLocal: session.DevinLocation == model.DevinLocal,
 	})
-	turn.MCPConfig = deref(turnMCPConfig(ctx, rt, sid, effectiveBackend, session.DevinLocation, req.MCPConfig))
+	mcpConfig := req.MCPConfig
+	if mcpConfig == nil && req.DefaultMCPConfig {
+		mcpConfig = defaultMCPConfig(ctx, rt, session, wid, wpath, effectiveBackend, prefs)
+	}
+	turn.MCPConfig = deref(turnMCPConfig(ctx, rt, sid, effectiveBackend, session.DevinLocation, mcpConfig))
 	if effectiveBackend == model.BackendMuse {
 		// Muse takes MCP servers per session (session/start config.mcpServers).
 		turn.JeanMCPEntry = buildJeanMCPEntry(ctx, rt, sid)

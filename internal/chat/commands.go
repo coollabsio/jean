@@ -116,6 +116,7 @@ type sendArgs struct {
 	AllowedTools            []string           `json:"allowedTools"`
 	EffortLevel             *model.EffortLevel `json:"effortLevel"`
 	MCPConfig               *string            `json:"mcpConfig"`
+	DefaultMCPConfig        bool               `json:"defaultMcpConfig"`
 	ChromeEnabled           *bool              `json:"chromeEnabled"`
 	CustomProfileName       *string            `json:"customProfileName"`
 	Backend                 *string            `json:"backend"`
@@ -148,7 +149,7 @@ func (a sendArgs) request() backend.SendRequest {
 		Message: a.Message, Model: a.Model, ExecutionMode: a.ExecutionMode,
 		ThinkingLevel: thinking, EffortLevel: effort,
 		ParallelExecutionPrompt: a.ParallelExecutionPrompt, AILanguage: a.AILanguage,
-		AllowedTools: a.AllowedTools, MCPConfig: a.MCPConfig, ChromeEnabled: a.ChromeEnabled,
+		AllowedTools: a.AllowedTools, MCPConfig: a.MCPConfig, DefaultMCPConfig: a.DefaultMCPConfig, ChromeEnabled: a.ChromeEnabled,
 		CustomProfileName: a.CustomProfileName, Backend: a.Backend, IncludeRecap: a.IncludeRecap,
 	}
 }

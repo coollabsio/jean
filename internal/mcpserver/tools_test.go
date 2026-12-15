@@ -440,7 +440,8 @@ func TestSendChatMessageChecksTheSessionBeforeSending(t *testing.T) {
 	}
 	select {
 	case a := <-sent:
-		if a["message"] != "hi" || a["model"] != "opus" || a["thinkingLevel"] != "adaptive" || a["worktreeId"] != "wt-1" {
+		if a["message"] != "hi" || a["model"] != "opus" || a["thinkingLevel"] != "adaptive" || a["worktreeId"] != "wt-1" ||
+			a["defaultMcpConfig"] != true || a["mcpConfig"] != nil {
 			t.Errorf("send payload %v", a)
 		}
 	case <-time.After(5 * time.Second):

@@ -351,7 +351,8 @@ func lastReply(rt *core.Runtime, sessionID string) string {
 
 // updateMessage is a queued message without attachments. Model, mode and
 // backend stay unset so the lead's own selections apply; includeRecap false
-// keeps the recap table out of the update turn.
+// keeps the recap table out of the update turn. defaultMcpConfig gives the
+// turn the session's enabled MCP servers, as a UI send would.
 func updateMessage(text string) (model.Value, error) {
 	return model.NewValue(map[string]any{
 		"id":               core.NewUUID(),
@@ -361,6 +362,7 @@ func updateMessage(text string) (model.Value, error) {
 		"pendingSkills":    []any{},
 		"pendingTextFiles": []any{},
 		"includeRecap":     false,
+		"defaultMcpConfig": true,
 	})
 }
 

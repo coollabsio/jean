@@ -151,6 +151,7 @@ func sendPromptToNewWorktree(ctx context.Context, rt *core.Runtime, worktreeID, 
 		"thinkingLevel":    thinkingLevel,
 		"effortLevel":      target.EffortLevel,
 		"allowAllTools":    true,
+		"defaultMcpConfig": true,
 		"queuedAt":         uint64(time.Now().UnixMilli()),
 	})
 	if err != nil {

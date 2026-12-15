@@ -130,8 +130,16 @@ func TestSendRequestFromQueuedMessage(t *testing.T) {
 	if req.ParallelExecutionPrompt == nil || *req.ParallelExecutionPrompt != preferences.DefaultParallelExecutionPrompt() {
 		t.Fatalf("parallel prompt = %v", req.ParallelExecutionPrompt)
 	}
-	if req.Backend != nil || req.ExecutionMode != nil {
+	if req.Backend != nil || req.ExecutionMode != nil || req.DefaultMCPConfig {
 		t.Fatalf("unset fields leaked: %+v", req)
+	}
+	// Go-built messages (delegation updates) ask for the session's MCP servers.
+	update, err := updateMessage("done")
+	must(t, err)
+	req, err = sendRequest(e.rt, update, "")
+	must(t, err)
+	if !req.DefaultMCPConfig || req.MCPConfig != nil {
+		t.Fatalf("delegation update req = %+v", req)
 	}
 
 	req, err = sendRequest(e.rt, msg(t, `{"message": "x", "provider": "__anthropic__", "allowAllTools": true, "chromeEnabled": true, "parallelExecutionPrompt": "custom"}`), "")

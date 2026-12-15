@@ -282,7 +282,8 @@ func sendChatMessage(c *call) (any, error) {
 			worktreeName = w.Name
 		}
 	}
-	payload := map[string]any{"sessionId": sessionID, "worktreeId": worktreeID, "worktreePath": path, "message": message}
+	// No mcpConfig: the server enables the same MCP servers as a UI send.
+	payload := map[string]any{"sessionId": sessionID, "worktreeId": worktreeID, "worktreePath": path, "message": message, "defaultMcpConfig": true}
 	for _, key := range []string{"model", "backend", "customProfileName", "effortLevel", "thinkingLevel", "executionMode"} {
 		if v, ok := c.args[key]; ok {
 			payload[key] = v

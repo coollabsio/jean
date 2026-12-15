@@ -246,6 +246,7 @@ func sendRequest(rt *core.Runtime, queued model.Value, worktreeID string) (backe
 	if recap, ok := getBool(obj, "includeRecap"); ok {
 		req.IncludeRecap = &recap
 	}
+	req.DefaultMCPConfig, _ = getBool(obj, "defaultMcpConfig")
 	if req.CustomProfileName == nil {
 		if provider := jsonString(obj, "provider"); provider != nil && prefs != nil && isCustomProvider(*prefs, *provider) {
 			req.CustomProfileName = provider

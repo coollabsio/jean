@@ -52,10 +52,14 @@ type SendRequest struct {
 	AILanguage              *string
 	AllowedTools            []string // nil is None
 	MCPConfig               *string
-	ChromeEnabled           *bool
-	CustomProfileName       *string
-	Backend                 *string
-	IncludeRecap            *bool
+	// DefaultMCPConfig: with no MCPConfig, use the servers a UI send would
+	// enable (session, project, global). Jean MCP sets it; the UI sends its
+	// own config.
+	DefaultMCPConfig  bool
+	ChromeEnabled     *bool
+	CustomProfileName *string
+	Backend           *string
+	IncludeRecap      *bool
 	// FromQueueDrain runs the turn only. The queue drain reports the run end
 	// and starts the next drain itself. Every other caller leaves it false.
 	FromQueueDrain bool
