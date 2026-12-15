@@ -412,6 +412,35 @@ func TestStreamedPartsEmitOnlyUnseenText(t *testing.T) {
 	}
 }
 
+func TestUserMessagePartsAreNotReplyBlocks(t *testing.T) {
+	v1ResetForTest(t)
+	rt, log := newTestRuntime(t)
+	sub := v1TestSubscriberOn(t, rt, "ses_s", "/tmp/s", "jean-s")
+
+	// OpenCode 1.x sends the user message, then its prompt text part.
+	v1ProcessEvent(`{"payload":{"type":"message.updated","properties":{"info":{"id":"msg_u","role":"user","sessionID":"ses_s"}}}}`)
+	v1ProcessEvent(partEvent(`{"id":"pu","messageID":"msg_u","sessionID":"ses_s","type":"text","text":"my prompt"}`))
+	v1ProcessEvent(`{"payload":{"type":"message.part.delta","properties":{"sessionID":"ses_s","messageID":"msg_u","partID":"pu2","field":"text","delta":"more prompt"}}}`)
+	if sub.turnStarted.Load() {
+		t.Error("a user part does not start the turn")
+	}
+
+	v1ProcessEvent(`{"payload":{"type":"message.updated","properties":{"info":{"id":"msg_a","role":"assistant","sessionID":"ses_s"}}}}`)
+	v1ProcessEvent(partEvent(`{"id":"r1","messageID":"msg_a","sessionID":"ses_s","type":"reasoning","text":""}`))
+	v1ProcessEvent(deltaEvent("r1", "text", "think"))
+	v1ProcessEvent(partEvent(`{"id":"pa","messageID":"msg_a","sessionID":"ses_s","type":"text","text":""}`))
+	v1ProcessEvent(deltaEvent("pa", "text", "reply"))
+
+	blocks, _ := sub.takeAccumulated()
+	want := []model.ContentBlock{model.ThinkingBlock("think"), model.TextBlock("reply")}
+	if fmt.Sprint(blocks) != fmt.Sprint(want) {
+		t.Errorf("blocks %v, want %v", blocks, want)
+	}
+	if got := payloads(t, log, "chat:chunk"); len(got) != 1 {
+		t.Errorf("chunks %v", got)
+	}
+}
+
 func TestUnseenSuffixNeverSplitsACharacter(t *testing.T) {
 	if got := v1UnseenSuffix("héllo", 2); got != "" {
 		t.Errorf("mid-rune offset gives %q", got)
