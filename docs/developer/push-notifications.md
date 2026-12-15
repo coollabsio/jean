@@ -40,15 +40,22 @@ Per device:
 - `muted_kinds` lists the notification kinds the phone turned off: `finished`, `plan_ready`, `failed`, `needs_input` (`kinds` in `internal/push/service.go`). The server sends that device nothing of those kinds. It drops unknown kinds, so a newer phone does not break an older server's file. The names are stored: do not rename them.
 - Older phones send neither: the push has no `server_ref` (a tap only opens the app), and the push shows the session name.
 
+## Desktop activity
+
+Desktop and web clients call `report_desktop_activity` on every connected machine when the user types, clicks, moves the pointer or scrolls in a focused Jean window: at most once a minute (`src/lib/desktop-activity.ts`, started by `usePushRegistration` outside the phone app). Phone-sized browsers do not report. The machine keeps the last report time in memory.
+
+A device with `away_minutes` > 0 gets no push while the last report is newer than that many minutes: the user is at a computer and sees the desktop notification. The push is not sent later. The phone sends `awayMinutes` from Settings › Notifications › Send pushes (`push_away_minutes`: 0 = always, 1, 5 (default) or 15). Older phones send none, so they always get pushes. A restart forgets the activity, so pushes go out.
+
 ## Commands
 
-All three are registered with `core.CommandRequired`, so they work over the MyGo bridge and the WebSocket.
+All four are registered with `core.CommandRequired`, so they work over the MyGo bridge and the WebSocket.
 
-| Command                  | Arguments                                                                                                                                                                                      | Effect                                                                                                                                                            |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `register_push_device`   | `installationId` (1–128 chars), `device` (1–2048 chars), `label` (optional, ≤ 100 chars), `serverRef` (optional, ≤ 128 chars), `hideContent` (optional), `mutedKinds` (optional list of kinds) | Upsert by `installationId`. Writes the file only when a value changed.                                                                                            |
-| `unregister_push_device` | `installationId`                                                                                                                                                                               | Deletes the device.                                                                                                                                               |
-| `set_push_presence`      | `installationId`, `active`                                                                                                                                                                     | `active: true` means the app is in the foreground on this server. It expires 75 s after the last `active: true`. `active: false` ends it at once. In memory only. |
+| Command                   | Arguments                                                                                                                                                                                                                      | Effect                                                                                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `register_push_device`    | `installationId` (1–128 chars), `device` (1–2048 chars), `label` (optional, ≤ 100 chars), `serverRef` (optional, ≤ 128 chars), `hideContent` (optional), `mutedKinds` (optional list of kinds), `awayMinutes` (optional, 0–60) | Upsert by `installationId`. Writes the file only when a value changed.                                                                                            |
+| `unregister_push_device`  | `installationId`                                                                                                                                                                                                               | Deletes the device.                                                                                                                                               |
+| `set_push_presence`       | `installationId`, `active`                                                                                                                                                                                                     | `active: true` means the app is in the foreground on this server. It expires 75 s after the last `active: true`. `active: false` ends it at once. In memory only. |
+| `report_desktop_activity` | none                                                                                                                                                                                                                           | A desktop or web client had input. Holds back pushes to devices with `away_minutes`. In memory only.                                                              |
 
 ```typescript
 await invoke<void>('register_push_device', {
@@ -58,7 +65,9 @@ await invoke<void>('register_push_device', {
   serverRef,
   hideContent,
   mutedKinds,
+  awayMinutes,
 })
+await invoke<void>('report_desktop_activity', {})
 await invoke<void>('unregister_push_device', { installationId })
 await invoke<void>('set_push_presence', { installationId, active: true })
 ```
@@ -77,6 +86,7 @@ await invoke<void>('set_push_presence', { installationId, active: true })
       "server_ref": "…",
       "hide_content": true,
       "muted_kinds": ["failed", "finished"],
+      "away_minutes": 5,
       "updated_at": 1700000000000
     }
   ]

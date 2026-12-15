@@ -12,6 +12,10 @@ func init() {
 	core.CommandRequired("register_push_device", []string{"installation_id", "device"}, registerPushDevice)
 	core.CommandRequired("unregister_push_device", []string{"installation_id"}, unregisterPushDevice)
 	core.CommandRequired("set_push_presence", []string{"installation_id", "active"}, setPushPresence)
+	core.Command("report_desktop_activity", func(_ context.Context, rt *core.Runtime, _ struct{}) (*struct{}, error) {
+		serviceFor(rt).reportDesktopActivity()
+		return nil, nil
+	})
 	core.OnStart(start)
 	core.OnStop(stop)
 }
@@ -65,12 +69,14 @@ type registerArgs struct {
 	ServerRef      string   `json:"serverRef"`
 	HideContent    bool     `json:"hideContent"`
 	MutedKinds     []string `json:"mutedKinds"`
+	AwayMinutes    int      `json:"awayMinutes"`
 }
 
 func registerPushDevice(_ context.Context, rt *core.Runtime, a registerArgs) (*struct{}, error) {
 	return nil, serviceFor(rt).register(Device{
 		InstallationID: a.InstallationID, Device: a.Device, Label: a.Label,
 		ServerRef: a.ServerRef, HideContent: a.HideContent, MutedKinds: a.MutedKinds,
+		AwayMinutes: a.AwayMinutes,
 	})
 }
 

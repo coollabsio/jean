@@ -14,12 +14,14 @@ const c = 'server-c' as ServerId
 const registered = (
   device: string,
   hideContent = false,
-  mutedKinds: PushNotificationKind[] = []
+  mutedKinds: PushNotificationKind[] = [],
+  awayMinutes = 5
 ): PushState => ({
   kind: 'registered',
   device,
   hideContent,
   mutedKinds,
+  awayMinutes,
 })
 const unregistered: PushState = { kind: 'unregistered' }
 
@@ -64,6 +66,16 @@ describe('planPushSync', () => {
         applied,
         registered('d1', false, ['failed', 'finished'])
       ).apply
+    ).toEqual([a])
+  })
+
+  it('registers again when the away time changes', () => {
+    const applied = new Map<ServerId, PushState>([
+      [a, registered('d1', false, [], 5)],
+      [b, registered('d1', false, [], 15)],
+    ])
+    expect(
+      planPushSync([a, b], applied, registered('d1', false, [], 15)).apply
     ).toEqual([a])
   })
 

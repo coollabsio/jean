@@ -44,6 +44,18 @@ export type PushNotificationKind =
   | 'failed'
   | 'needs_input'
 
+export type PushAwayMinutes = 0 | 1 | 5 | 15
+
+export const pushAwayMinutesOptions: {
+  value: PushAwayMinutes
+  label: string
+}[] = [
+  { value: 0, label: 'Always' },
+  { value: 1, label: 'Away for 1 min' },
+  { value: 5, label: 'Away for 5 min' },
+  { value: 15, label: 'Away for 15 min' },
+]
+
 export const pushNotificationKindOptions: {
   value: PushNotificationKind
   label: string
@@ -1441,6 +1453,7 @@ export interface AppPreferences {
   desktop_notifications_enabled: boolean // Show native OS banner when a session needs input or finishes (only while backgrounded)
   push_hide_session_names: boolean // Phone app: push notifications show only the status, not the session name
   push_muted_kinds: PushNotificationKind[] // Phone app: push notification types the user turned off
+  push_away_minutes: PushAwayMinutes // Phone app: no pushes while a desktop/web client was used this many minutes ago (0 = always push)
   http_server_enabled: boolean // Whether HTTP server is enabled
   http_server_port: number // HTTP server port (default 3456)
   http_server_token: string | null // Auth token for HTTP/WS access
@@ -2956,6 +2969,7 @@ export const defaultPreferences: AppPreferences = {
   desktop_notifications_enabled: true,
   push_hide_session_names: false,
   push_muted_kinds: [],
+  push_away_minutes: 5,
   http_server_enabled: false,
   http_server_port: 3456,
   http_server_token: null,

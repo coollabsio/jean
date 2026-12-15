@@ -31,6 +31,7 @@ const (
 	sendTimeout        = 10 * time.Second
 	failureLogInterval = time.Minute
 	queueSize          = 64
+	maxAwayMinutes     = 60
 
 	// The status of a push: its body, or its title when the phone hides
 	// session names.
@@ -90,7 +91,10 @@ type Device struct {
 	HideContent bool `json:"hide_content,omitempty"`
 	// MutedKinds are the notification kinds this phone does not want.
 	MutedKinds []string `json:"muted_kinds,omitempty"`
-	UpdatedAt  int64    `json:"updated_at"`
+	// AwayMinutes holds back pushes while someone used a desktop or web
+	// client of this server in the last AwayMinutes minutes. 0 never does.
+	AwayMinutes int   `json:"away_minutes,omitempty"`
+	UpdatedAt   int64 `json:"updated_at"`
 }
 
 type devicesFile struct {
@@ -117,6 +121,9 @@ type service struct {
 	loaded      bool
 	activeUntil map[string]time.Time
 	lastFailLog map[string]time.Time
+	// lastDesktopActivity is when a desktop or web client last reported
+	// input (report_desktop_activity). In memory only.
+	lastDesktopActivity time.Time
 
 	eventMu sync.Mutex // guards recent; held only briefly inside the event sink
 	recent  map[string]time.Time
@@ -249,6 +256,9 @@ func (s *service) register(d Device) error {
 	if utf8.RuneCountInString(d.Label) > 100 {
 		return errors.New("label must be at most 100 characters")
 	}
+	if d.AwayMinutes < 0 || d.AwayMinutes > maxAwayMinutes {
+		return fmt.Errorf("awayMinutes must be 0 to %d", maxAwayMinutes)
+	}
 	if len(d.ServerRef) > 128 {
 		return errors.New("serverRef must be at most 128 characters")
 	}
@@ -262,7 +272,7 @@ func (s *service) register(d Device) error {
 		if old.InstallationID != d.InstallationID {
 			continue
 		}
-		if old.Device == d.Device && old.Label == d.Label && old.ServerRef == d.ServerRef && old.HideContent == d.HideContent && slices.Equal(old.MutedKinds, d.MutedKinds) {
+		if old.Device == d.Device && old.Label == d.Label && old.ServerRef == d.ServerRef && old.HideContent == d.HideContent && slices.Equal(old.MutedKinds, d.MutedKinds) && old.AwayMinutes == d.AwayMinutes {
 			return nil
 		}
 		*old = d
@@ -337,9 +347,20 @@ func (s *service) targets() []Device {
 		if s.activeUntil[d.InstallationID].After(now) {
 			continue
 		}
+		// The user is at a desktop or web client: it shows the notification.
+		if d.AwayMinutes > 0 && now.Sub(s.lastDesktopActivity) < time.Duration(d.AwayMinutes)*time.Minute {
+			continue
+		}
 		out = append(out, d)
 	}
 	return out
+}
+
+// reportDesktopActivity records that someone used a desktop or web client.
+func (s *service) reportDesktopActivity() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.lastDesktopActivity = s.now()
 }
 
 // --- Events ---

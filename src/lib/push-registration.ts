@@ -9,7 +9,8 @@
  * Each machine also gets its id on this phone (`serverRef`), which comes back
  * in the push so a tap opens the session there (push-open.ts), and whether to
  * leave out the session name (`hideContent`), and which notification types
- * the user turned off (`mutedKinds`).
+ * the user turned off (`mutedKinds`), and how long the user must be away from
+ * desktop and web clients before it pushes (`awayMinutes`, desktop-activity.ts).
  *
  * It runs outside React: it follows the connection manager and the client
  * preferences through their subscriptions, so nothing re-renders.
@@ -41,6 +42,7 @@ export type PushState =
       hideContent: boolean
       /** Sorted, so equal lists compare equal. */
       mutedKinds: readonly PushNotificationKind[]
+      awayMinutes: number
     }
   | { kind: 'unregistered' }
 
@@ -51,7 +53,8 @@ function sameState(a: PushState | undefined, b: PushState): boolean {
     (b.kind === 'registered' &&
       a.device === b.device &&
       a.hideContent === b.hideContent &&
-      a.mutedKinds.join() === b.mutedKinds.join())
+      a.mutedKinds.join() === b.mutedKinds.join() &&
+      a.awayMinutes === b.awayMinutes)
   )
 }
 
@@ -116,9 +119,17 @@ function mutedKinds(): PushNotificationKind[] {
   return Array.isArray(muted) ? [...new Set(muted)].sort() : []
 }
 
+/** Minutes of desktop inactivity before a machine pushes (0 = always). */
+function awayMinutes(): number {
+  const minutes = Number(readClientPreferences().push_away_minutes ?? 5)
+  return Number.isInteger(minutes) && minutes >= 0 && minutes <= 60
+    ? minutes
+    : 5
+}
+
 /** Changes when an option sent with register_push_device changes. */
 function pushOptionsKey(): string {
-  return `${hideSessionNames()}|${mutedKinds().join()}`
+  return `${hideSessionNames()}|${mutedKinds().join()}|${awayMinutes()}`
 }
 
 /** Starts the push registration; returns its stop function. */
@@ -175,6 +186,7 @@ export function startPushRegistration(): () => void {
         device,
         hideContent: hideSessionNames(),
         mutedKinds: mutedKinds(),
+        awayMinutes: awayMinutes(),
       }
     }
 
@@ -197,6 +209,7 @@ export function startPushRegistration(): () => void {
                   serverRef: serverId,
                   hideContent: desired.hideContent,
                   mutedKinds: desired.mutedKinds,
+                  awayMinutes: desired.awayMinutes,
                 }
               : { installationId }
           try {

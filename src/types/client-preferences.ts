@@ -25,6 +25,7 @@ export const CLIENT_PREFERENCE_KEYS = [
   'desktop_notifications_enabled',
   'push_hide_session_names',
   'push_muted_kinds',
+  'push_away_minutes',
   'debug_mode_enabled',
   'has_seen_feature_tour',
   'has_seen_external_display_zoom_tip',

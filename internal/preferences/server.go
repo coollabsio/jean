@@ -27,7 +27,7 @@ var clientOnlyPreferenceKeys = map[string]bool{
 	"font_weight": true, "keybindings": true, "applied_keybinding_migrations": true,
 	"syntax_theme_dark": true, "syntax_theme_light": true, "file_edit_mode": true,
 	"waiting_sound": true, "review_sound": true, "web_access_sounds_enabled": true,
-	"desktop_notifications_enabled": true, "push_hide_session_names": true, "push_muted_kinds": true, "debug_mode_enabled": true,
+	"desktop_notifications_enabled": true, "push_hide_session_names": true, "push_muted_kinds": true, "push_away_minutes": true, "debug_mode_enabled": true,
 	"has_seen_feature_tour": true, "has_seen_external_display_zoom_tip": true,
 	"zoom_level": true, "mobile_zoom_level": true, "sync_zoom_levels": true,
 	"window_vibrancy": true, "finished_session_animation_enabled": true,

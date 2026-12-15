@@ -215,6 +215,8 @@ import {
   type NotificationSound,
   type PushNotificationKind,
   pushNotificationKindOptions,
+  type PushAwayMinutes,
+  pushAwayMinutesOptions,
   openInDefaultOptions,
   type OpenInDefault,
   newSessionKindOptions,
@@ -1534,6 +1536,14 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
   const handlePushHideSessionNamesChange = (checked: boolean) => {
     if (preferences) {
       patchPreferences.mutate({ push_hide_session_names: checked })
+    }
+  }
+
+  const handlePushAwayMinutesChange = (value: string) => {
+    if (preferences) {
+      patchPreferences.mutate({
+        push_away_minutes: Number(value) as PushAwayMinutes,
+      })
     }
   }
 
@@ -3661,6 +3671,36 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                   }
                   onCheckedChange={handlePushHideSessionNamesChange}
                 />
+              </InlineField>
+            )}
+
+            {isJeanMobileShell() && (
+              <InlineField
+                label="Send pushes"
+                description="Hold them back while you use Jean on a computer"
+                help="Your machines see when you type or move the mouse in a Jean window on a computer, or in the browser. Choose how long you must be away before your phone gets pushes."
+              >
+                <Select
+                  value={String(preferences?.push_away_minutes ?? 5)}
+                  onValueChange={handlePushAwayMinutesChange}
+                  disabled={
+                    preferences?.desktop_notifications_enabled === false
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {pushAwayMinutesOptions.map(option => (
+                      <SelectItem
+                        key={option.value}
+                        value={String(option.value)}
+                      >
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </InlineField>
             )}
 

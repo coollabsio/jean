@@ -2481,6 +2481,7 @@
   },
   "register_push_device": {
     "args": [
+      "awayMinutes",
       "device",
       "hideContent",
       "installationId",
@@ -2682,6 +2683,9 @@
       "projectId",
       "worktreeIds"
     ]
+  },
+  "report_desktop_activity": {
+    "args": []
   },
   "request_auto_fix_scan": {
     "args": null

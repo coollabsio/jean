@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -331,5 +332,42 @@ func TestPushText(t *testing.T) {
 		if title != tc.title || body != tc.body {
 			t.Errorf("%s: got %q / %q, want %q / %q", tc.name, title, body, tc.title, tc.body)
 		}
+	}
+}
+
+func TestAwayMinutesHoldsBackPushWhileDesktopIsUsed(t *testing.T) {
+	s, clock := newTestService(t, t.TempDir(), "")
+	for _, d := range []Device{
+		{InstallationID: "away5", Device: "b5", AwayMinutes: 5},
+		{InstallationID: "always", Device: "b0"},
+	} {
+		if err := s.register(d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ids := func() []string {
+		var out []string
+		for _, d := range s.targets() {
+			out = append(out, d.InstallationID)
+		}
+		slices.Sort(out)
+		return out
+	}
+
+	// No desktop activity yet: everyone gets pushes.
+	if got := ids(); !slices.Equal(got, []string{"always", "away5"}) {
+		t.Fatalf("before activity: %v", got)
+	}
+	s.reportDesktopActivity()
+	clock.advance(4*time.Minute + 59*time.Second)
+	if got := ids(); !slices.Equal(got, []string{"always"}) {
+		t.Fatalf("4m59s after activity: %v, want only the device without away minutes", got)
+	}
+	clock.advance(time.Second)
+	if got := ids(); !slices.Equal(got, []string{"always", "away5"}) {
+		t.Fatalf("5m after activity: %v, want both", got)
+	}
+	if err := s.register(Device{InstallationID: "bad", Device: "b", AwayMinutes: 61}); err == nil {
+		t.Error("awayMinutes 61 accepted")
 	}
 }
