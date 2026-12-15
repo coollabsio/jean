@@ -2969,7 +2969,7 @@ export const defaultPreferences: AppPreferences = {
   desktop_notifications_enabled: true,
   push_hide_session_names: false,
   push_muted_kinds: [],
-  push_away_minutes: 5,
+  push_away_minutes: 1,
   http_server_enabled: false,
   http_server_port: 3456,
   http_server_token: null,

@@ -121,10 +121,10 @@ function mutedKinds(): PushNotificationKind[] {
 
 /** Minutes of desktop inactivity before a machine pushes (0 = always). */
 function awayMinutes(): number {
-  const minutes = Number(readClientPreferences().push_away_minutes ?? 5)
+  const minutes = Number(readClientPreferences().push_away_minutes ?? 1)
   return Number.isInteger(minutes) && minutes >= 0 && minutes <= 60
     ? minutes
-    : 5
+    : 1
 }
 
 /** Changes when an option sent with register_push_device changes. */

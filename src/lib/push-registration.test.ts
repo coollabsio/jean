@@ -15,7 +15,7 @@ const registered = (
   device: string,
   hideContent = false,
   mutedKinds: PushNotificationKind[] = [],
-  awayMinutes = 5
+  awayMinutes = 1
 ): PushState => ({
   kind: 'registered',
   device,

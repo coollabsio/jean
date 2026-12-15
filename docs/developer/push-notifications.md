@@ -44,7 +44,7 @@ Per device:
 
 Desktop and web clients call `report_desktop_activity` on every connected machine when the user types, clicks, moves the pointer or scrolls in a focused Jean window: at most once a minute (`src/lib/desktop-activity.ts`, started by `usePushRegistration` outside the phone app). Phone-sized browsers do not report. The machine keeps the last report time in memory.
 
-A device with `away_minutes` > 0 gets no push while the last report is newer than that many minutes: the user is at a computer and sees the desktop notification. The push is not sent later. The phone sends `awayMinutes` from Settings › Notifications › Send pushes (`push_away_minutes`: 0 = always, 1, 5 (default) or 15). Older phones send none, so they always get pushes. A restart forgets the activity, so pushes go out.
+A device with `away_minutes` > 0 gets no push while the last report is newer than that many minutes: the user is at a computer and sees the desktop notification. The push is not sent later. The phone sends `awayMinutes` from Settings › Notifications › Send pushes (`push_away_minutes`: 0 = always, 1 (default), 5 or 15). Older phones send none, so they always get pushes. A restart forgets the activity, so pushes go out.
 
 ## Commands
 

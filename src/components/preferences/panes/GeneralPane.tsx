@@ -3681,7 +3681,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                 help="Your machines see when you type or move the mouse in a Jean window on a computer, or in the browser. Choose how long you must be away before your phone gets pushes."
               >
                 <Select
-                  value={String(preferences?.push_away_minutes ?? 5)}
+                  value={String(preferences?.push_away_minutes ?? 1)}
                   onValueChange={handlePushAwayMinutesChange}
                   disabled={
                     preferences?.desktop_notifications_enabled === false
