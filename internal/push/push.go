@@ -59,17 +59,18 @@ func stop(*core.Runtime) {
 }
 
 type registerArgs struct {
-	InstallationID string `json:"installationId"`
-	Device         string `json:"device"`
-	Label          string `json:"label"`
-	ServerRef      string `json:"serverRef"`
-	HideContent    bool   `json:"hideContent"`
+	InstallationID string   `json:"installationId"`
+	Device         string   `json:"device"`
+	Label          string   `json:"label"`
+	ServerRef      string   `json:"serverRef"`
+	HideContent    bool     `json:"hideContent"`
+	MutedKinds     []string `json:"mutedKinds"`
 }
 
 func registerPushDevice(_ context.Context, rt *core.Runtime, a registerArgs) (*struct{}, error) {
 	return nil, serviceFor(rt).register(Device{
 		InstallationID: a.InstallationID, Device: a.Device, Label: a.Label,
-		ServerRef: a.ServerRef, HideContent: a.HideContent,
+		ServerRef: a.ServerRef, HideContent: a.HideContent, MutedKinds: a.MutedKinds,
 	})
 }
 

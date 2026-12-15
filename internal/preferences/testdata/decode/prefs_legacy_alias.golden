@@ -1,5 +1,6 @@
 {
   "push_hide_session_names": false,
+  "push_muted_kinds": [],
   "theme": "light",
   "selected_model": "claude-opus-5-5",
   "thinking_level": "ultrathink",

@@ -36,6 +36,23 @@ export interface MagicCommand {
 // Notification Sounds
 // =============================================================================
 export type NotificationSound = 'none' | 'workwork' | 'jobsdone'
+
+/** Push notification types a phone can turn off (server: internal/push kinds). */
+export type PushNotificationKind =
+  | 'finished'
+  | 'plan_ready'
+  | 'failed'
+  | 'needs_input'
+
+export const pushNotificationKindOptions: {
+  value: PushNotificationKind
+  label: string
+}[] = [
+  { value: 'needs_input', label: 'Needs your input' },
+  { value: 'plan_ready', label: 'Plan ready for review' },
+  { value: 'finished', label: 'Session finished' },
+  { value: 'failed', label: 'Session failed' },
+]
 export type TerminalRenderer = 'xterm' | 'ghostty-web'
 export type TerminalFont =
   | 'jetbrains-mono'
@@ -1423,6 +1440,7 @@ export interface AppPreferences {
   web_access_sounds_enabled: boolean // Play notification sounds in browser/web access views
   desktop_notifications_enabled: boolean // Show native OS banner when a session needs input or finishes (only while backgrounded)
   push_hide_session_names: boolean // Phone app: push notifications show only the status, not the session name
+  push_muted_kinds: PushNotificationKind[] // Phone app: push notification types the user turned off
   http_server_enabled: boolean // Whether HTTP server is enabled
   http_server_port: number // HTTP server port (default 3456)
   http_server_token: string | null // Auth token for HTTP/WS access
@@ -2937,6 +2955,7 @@ export const defaultPreferences: AppPreferences = {
   web_access_sounds_enabled: true,
   desktop_notifications_enabled: true,
   push_hide_session_names: false,
+  push_muted_kinds: [],
   http_server_enabled: false,
   http_server_port: 3456,
   http_server_token: null,

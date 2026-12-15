@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -36,6 +37,32 @@ const (
 	titleNeedsInput = "Needs your input"
 )
 
+// kinds are the notification types a phone can mute (register_push_device
+// mutedKinds). The names are stored in push-devices.json: do not rename.
+var kinds = map[string]string{
+	titleFinished:   "finished",
+	titlePlanReady:  "plan_ready",
+	titleFailed:     "failed",
+	titleNeedsInput: "needs_input",
+}
+
+// normalizeKinds keeps known kinds only, sorted and without duplicates, so
+// an unchanged list is not saved again and a newer phone's kinds are ignored.
+func normalizeKinds(in []string) []string {
+	known := map[string]bool{}
+	for _, k := range kinds {
+		known[k] = true
+	}
+	var out []string
+	for _, k := range in {
+		if known[k] && !slices.Contains(out, k) {
+			out = append(out, k)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // needsInputEvents are the events the frontend answers with a "Needs your
 // input" notification (useStreamingEvents.ts, useMainWindowEventListeners.ts).
 var needsInputEvents = map[string]bool{
@@ -57,8 +84,10 @@ type Device struct {
 	// so a tap opens the session on the right server.
 	ServerRef string `json:"server_ref,omitempty"`
 	// HideContent sends only the status title, without the session name.
-	HideContent bool  `json:"hide_content,omitempty"`
-	UpdatedAt   int64 `json:"updated_at"`
+	HideContent bool `json:"hide_content,omitempty"`
+	// MutedKinds are the notification kinds this phone does not want.
+	MutedKinds []string `json:"muted_kinds,omitempty"`
+	UpdatedAt  int64    `json:"updated_at"`
 }
 
 type devicesFile struct {
@@ -178,6 +207,7 @@ func (s *service) register(d Device) error {
 	if len(d.ServerRef) > 128 {
 		return errors.New("serverRef must be at most 128 characters")
 	}
+	d.MutedKinds = normalizeKinds(d.MutedKinds)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loadLocked()
@@ -187,7 +217,7 @@ func (s *service) register(d Device) error {
 		if old.InstallationID != d.InstallationID {
 			continue
 		}
-		if old.Device == d.Device && old.Label == d.Label && old.ServerRef == d.ServerRef && old.HideContent == d.HideContent {
+		if old.Device == d.Device && old.Label == d.Label && old.ServerRef == d.ServerRef && old.HideContent == d.HideContent && slices.Equal(old.MutedKinds, d.MutedKinds) {
 			return nil
 		}
 		*old = d
@@ -386,7 +416,11 @@ func (s *service) send(ctx context.Context, n notification) {
 	if n.WorktreeID == "" {
 		n.WorktreeID = worktreeID
 	}
+	kind := kinds[n.Title]
 	for _, d := range targets {
+		if slices.Contains(d.MutedKinds, kind) {
+			continue
+		}
 		body := name
 		if d.HideContent {
 			body = ""

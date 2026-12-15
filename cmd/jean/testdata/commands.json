@@ -2485,6 +2485,7 @@
       "hideContent",
       "installationId",
       "label",
+      "mutedKinds",
       "serverRef"
     ]
   },

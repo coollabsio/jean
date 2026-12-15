@@ -266,3 +266,49 @@ func TestHiddenContentAndServerRef(t *testing.T) {
 		t.Errorf("hidden device push = %+v, want title only, srv-b and the session id", r)
 	}
 }
+
+func TestMutedKinds(t *testing.T) {
+	var mu sync.Mutex
+	got := map[string][]string{} // device blob -> titles
+	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req pushRequest
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		mu.Lock()
+		got[req.Device] = append(got[req.Device], req.Title)
+		mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer relay.Close()
+
+	dir := t.TempDir()
+	s, _ := newTestService(t, dir, relay.URL)
+	if err := s.register(Device{InstallationID: "all", Device: "blob-all"}); err != nil {
+		t.Fatal(err)
+	}
+	// Unknown kinds (from a newer phone) and duplicates are dropped.
+	if err := s.register(Device{InstallationID: "input-only", Device: "blob-input", MutedKinds: []string{"plan_ready", "future_kind", "finished", "failed", "finished"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	reloaded, _ := newTestService(t, dir, relay.URL)
+	for _, title := range []string{titleFinished, titlePlanReady, titleFailed, titleNeedsInput} {
+		reloaded.send(context.Background(), notification{SessionID: "named-session", Title: title})
+	}
+	if n := len(got["blob-all"]); n != 4 {
+		t.Errorf("device without muted kinds got %d pushes, want 4", n)
+	}
+	if titles := got["blob-input"]; len(titles) != 1 || titles[0] != titleNeedsInput {
+		t.Errorf("device muting all but needs_input got %v", titles)
+	}
+
+	// Unmuting a kind is saved and takes effect.
+	if err := reloaded.register(Device{InstallationID: "input-only", Device: "blob-input", MutedKinds: []string{"plan_ready", "failed"}}); err != nil {
+		t.Fatal(err)
+	}
+	again, _ := newTestService(t, dir, relay.URL)
+	got["blob-input"] = nil
+	again.send(context.Background(), notification{SessionID: "named-session", Title: titleFinished})
+	if titles := got["blob-input"]; len(titles) != 1 {
+		t.Errorf("after unmuting finished: got %v, want one push", titles)
+	}
+}

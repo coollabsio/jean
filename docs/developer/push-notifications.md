@@ -34,17 +34,18 @@ Per device:
 
 - `server_ref` is the phone's id for this server (`serverRef`). The server sends it to the relay, and the phone uses it to open the session on the right server when the user taps the push. Phones gave all servers the same `installationId`, so the server cannot use that.
 - When `hide_content` is true, the body is empty: the relay and Apple see only the status title, not the session name.
+- `muted_kinds` lists the notification kinds the phone turned off: `finished`, `plan_ready`, `failed`, `needs_input` (`kinds` in `internal/push/service.go`). The server sends that device nothing of those kinds. It drops unknown kinds, so a newer phone does not break an older server's file. The names are stored: do not rename them.
 - Older phones send neither: the push has no `server_ref` (a tap only opens the app), and the body is the session name.
 
 ## Commands
 
 All three are registered with `core.CommandRequired`, so they work over the MyGo bridge and the WebSocket.
 
-| Command                  | Arguments                                                                                                                                               | Effect                                                                                                                                                            |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `register_push_device`   | `installationId` (1–128 chars), `device` (1–2048 chars), `label` (optional, ≤ 100 chars), `serverRef` (optional, ≤ 128 chars), `hideContent` (optional) | Upsert by `installationId`. Writes the file only when a value changed.                                                                                            |
-| `unregister_push_device` | `installationId`                                                                                                                                        | Deletes the device.                                                                                                                                               |
-| `set_push_presence`      | `installationId`, `active`                                                                                                                              | `active: true` means the app is in the foreground on this server. It expires 75 s after the last `active: true`. `active: false` ends it at once. In memory only. |
+| Command                  | Arguments                                                                                                                                                                                      | Effect                                                                                                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `register_push_device`   | `installationId` (1–128 chars), `device` (1–2048 chars), `label` (optional, ≤ 100 chars), `serverRef` (optional, ≤ 128 chars), `hideContent` (optional), `mutedKinds` (optional list of kinds) | Upsert by `installationId`. Writes the file only when a value changed.                                                                                            |
+| `unregister_push_device` | `installationId`                                                                                                                                                                               | Deletes the device.                                                                                                                                               |
+| `set_push_presence`      | `installationId`, `active`                                                                                                                                                                     | `active: true` means the app is in the foreground on this server. It expires 75 s after the last `active: true`. `active: false` ends it at once. In memory only. |
 
 ```typescript
 await invoke<void>('register_push_device', {
@@ -53,6 +54,7 @@ await invoke<void>('register_push_device', {
   label,
   serverRef,
   hideContent,
+  mutedKinds,
 })
 await invoke<void>('unregister_push_device', { installationId })
 await invoke<void>('set_push_presence', { installationId, active: true })
@@ -71,6 +73,7 @@ await invoke<void>('set_push_presence', { installationId, active: true })
       "label": "iPhone",
       "server_ref": "…",
       "hide_content": true,
+      "muted_kinds": ["failed", "finished"],
       "updated_at": 1700000000000
     }
   ]

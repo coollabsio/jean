@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ServerConnectionSnapshot } from '@/lib/server-connections'
+import type { PushNotificationKind } from '@/types/preferences'
 import { LOCAL_SERVER_ID, type ServerId } from '@/types/server-resource'
 import {
   onlineRemoteServers,
@@ -10,10 +11,15 @@ import {
 const a = 'server-a' as ServerId
 const b = 'server-b' as ServerId
 const c = 'server-c' as ServerId
-const registered = (device: string, hideContent = false): PushState => ({
+const registered = (
+  device: string,
+  hideContent = false,
+  mutedKinds: PushNotificationKind[] = []
+): PushState => ({
   kind: 'registered',
   device,
   hideContent,
+  mutedKinds,
 })
 const unregistered: PushState = { kind: 'unregistered' }
 
@@ -45,6 +51,20 @@ describe('planPushSync', () => {
     expect(planPushSync([a, b], applied, registered('d1', true)).apply).toEqual(
       [a]
     )
+  })
+
+  it('registers again when the muted notification types change', () => {
+    const applied = new Map<ServerId, PushState>([
+      [a, registered('d1', false, ['failed'])],
+      [b, registered('d1', false, ['failed', 'finished'])],
+    ])
+    expect(
+      planPushSync(
+        [a, b],
+        applied,
+        registered('d1', false, ['failed', 'finished'])
+      ).apply
+    ).toEqual([a])
   })
 
   it('unregisters registered machines when notifications are turned off', () => {

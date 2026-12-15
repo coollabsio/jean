@@ -213,6 +213,8 @@ import {
   type TerminalApp,
   type EditorApp,
   type NotificationSound,
+  type PushNotificationKind,
+  pushNotificationKindOptions,
   openInDefaultOptions,
   type OpenInDefault,
   newSessionKindOptions,
@@ -1533,6 +1535,17 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
     if (preferences) {
       patchPreferences.mutate({ push_hide_session_names: checked })
     }
+  }
+
+  const handlePushKindChange = (
+    kind: PushNotificationKind,
+    enabled: boolean
+  ) => {
+    if (!preferences) return
+    const muted = (preferences.push_muted_kinds ?? []).filter(k => k !== kind)
+    patchPreferences.mutate({
+      push_muted_kinds: enabled ? muted : [...muted, kind],
+    })
   }
 
   const handleClaudeLogin = useCallback(async () => {
@@ -3650,6 +3663,29 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                 />
               </InlineField>
             )}
+
+            {isJeanMobileShell() &&
+              pushNotificationKindOptions.map(option => (
+                <InlineField
+                  key={option.value}
+                  label={option.label}
+                  description="Push notification"
+                >
+                  <Switch
+                    checked={
+                      !(preferences?.push_muted_kinds ?? []).includes(
+                        option.value
+                      )
+                    }
+                    disabled={
+                      preferences?.desktop_notifications_enabled === false
+                    }
+                    onCheckedChange={checked =>
+                      handlePushKindChange(option.value, checked)
+                    }
+                  />
+                </InlineField>
+              ))}
 
             <InlineField
               label="Web access sounds"

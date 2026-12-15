@@ -8,7 +8,8 @@
  * the app is on screen (`set_push_presence`), so they do not push then.
  * Each machine also gets its id on this phone (`serverRef`), which comes back
  * in the push so a tap opens the session there (push-open.ts), and whether to
- * leave out the session name (`hideContent`).
+ * leave out the session name (`hideContent`), and which notification types
+ * the user turned off (`mutedKinds`).
  *
  * It runs outside React: it follows the connection manager and the client
  * preferences through their subscriptions, so nothing re-renders.
@@ -25,6 +26,7 @@ import {
   type ServerConnectionSnapshot,
 } from '@/lib/server-connections'
 import { invoke, listenLocal } from '@/lib/transport'
+import type { PushNotificationKind } from '@/types/preferences'
 import type { ServerId } from '@/types/server-resource'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
 
@@ -33,7 +35,13 @@ const PUSH_DEVICE_CHANGED_EVENT = 'mobile:push-device-changed'
 
 /** What a machine was last told: the device it has, or that it has none. */
 export type PushState =
-  | { kind: 'registered'; device: string; hideContent: boolean }
+  | {
+      kind: 'registered'
+      device: string
+      hideContent: boolean
+      /** Sorted, so equal lists compare equal. */
+      mutedKinds: readonly PushNotificationKind[]
+    }
   | { kind: 'unregistered' }
 
 function sameState(a: PushState | undefined, b: PushState): boolean {
@@ -42,7 +50,8 @@ function sameState(a: PushState | undefined, b: PushState): boolean {
     a.kind === 'unregistered' ||
     (b.kind === 'registered' &&
       a.device === b.device &&
-      a.hideContent === b.hideContent)
+      a.hideContent === b.hideContent &&
+      a.mutedKinds.join() === b.mutedKinds.join())
   )
 }
 
@@ -102,6 +111,16 @@ function hideSessionNames(): boolean {
   return readClientPreferences().push_hide_session_names === true
 }
 
+function mutedKinds(): PushNotificationKind[] {
+  const muted = readClientPreferences().push_muted_kinds
+  return Array.isArray(muted) ? [...new Set(muted)].sort() : []
+}
+
+/** Changes when an option sent with register_push_device changes. */
+function pushOptionsKey(): string {
+  return `${hideSessionNames()}|${mutedKinds().join()}`
+}
+
 /** Starts the push registration; returns its stop function. */
 export function startPushRegistration(): () => void {
   const applied = new Map<ServerId, PushState>()
@@ -114,7 +133,7 @@ export function startPushRegistration(): () => void {
   let rerun = false
   let stopped = false
   let lastEnabled = notificationsEnabled()
-  let lastHide = hideSessionNames()
+  let lastOptions = pushOptionsKey()
 
   const isVisible = () =>
     typeof document === 'undefined' || document.visibilityState === 'visible'
@@ -151,7 +170,12 @@ export function startPushRegistration(): () => void {
         }
       }
       if (!device) return
-      desired = { kind: 'registered', device, hideContent: hideSessionNames() }
+      desired = {
+        kind: 'registered',
+        device,
+        hideContent: hideSessionNames(),
+        mutedKinds: mutedKinds(),
+      }
     }
 
     const plan = planPushSync(online, applied, desired)
@@ -172,6 +196,7 @@ export function startPushRegistration(): () => void {
                   label: deviceLabel(),
                   serverRef: serverId,
                   hideContent: desired.hideContent,
+                  mutedKinds: desired.mutedKinds,
                 }
               : { installationId }
           try {
@@ -217,16 +242,15 @@ export function startPushRegistration(): () => void {
   })
   const unsubscribePreferences = subscribeToClientPreferences(() => {
     const enabled = notificationsEnabled()
-    const hide = hideSessionNames()
-    if (enabled === lastEnabled && hide === lastHide) return
+    const options = pushOptionsKey()
+    if (enabled === lastEnabled && options === lastOptions) return
+    lastOptions = options
     if (enabled === lastEnabled) {
-      // Only the name option changed: the plan registers again where needed.
-      lastHide = hide
+      // Only the push options changed: the plan registers again where needed.
       void sync()
       return
     }
     lastEnabled = enabled
-    lastHide = hide
     deviceFailed = false
     presenceSent.clear()
     void sync()

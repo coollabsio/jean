@@ -24,6 +24,7 @@ export const CLIENT_PREFERENCE_KEYS = [
   'web_access_sounds_enabled',
   'desktop_notifications_enabled',
   'push_hide_session_names',
+  'push_muted_kinds',
   'debug_mode_enabled',
   'has_seen_feature_tour',
   'has_seen_external_display_zoom_tip',
