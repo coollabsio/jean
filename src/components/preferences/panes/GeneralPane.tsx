@@ -795,7 +795,16 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
   const [yoloModelPopoverOpen, setYoloModelPopoverOpen] = useState(false)
 
   // Use global ui-store for CLI modals
-  const openCliUpdateModal = useUIStore(state => state.openCliUpdateModal)
+  // The modal renders outside Settings, so it gets the settings target server
+  // from the store instead of SettingsTargetProvider.
+  const openCliUpdateModalInStore = useUIStore(
+    state => state.openCliUpdateModal
+  )
+  const openCliUpdateModal = useCallback(
+    (type: Parameters<typeof openCliUpdateModalInStore>[0]) =>
+      openCliUpdateModalInStore(type, optionalServerId),
+    [openCliUpdateModalInStore, optionalServerId]
+  )
   const openCliLoginModal = useSettingsCliLoginModal()
 
   const handleModelChange = (value: ClaudeModel) => {
