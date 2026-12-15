@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -191,7 +192,7 @@ func newTestServer(t *testing.T, responses ...fakeResponse) (*Server, *Sealer, *
 	t.Helper()
 	c, fake := newTestAPNs(t, responses...)
 	sealer := newTestSealer(t)
-	return NewServer(sealer, c, false), sealer, fake
+	return NewServer(sealer, c, false, ""), sealer, fake
 }
 
 func TestPayloadWithoutBodyHasOnlyTitle(t *testing.T) {
@@ -368,6 +369,34 @@ func TestRegisterRateLimitPerIP(t *testing.T) {
 			t.Errorf("other client: status %d, want 200", rec.Code)
 		}
 	})
+	t.Run("client IP header wins over X-Forwarded-For", func(t *testing.T) {
+		srv, _, _ := newTestServer(t)
+		srv.trustProxy = true
+		srv.ipHeader = "CF-Connecting-IP"
+		h := srv.Handler()
+		// Behind Cloudflare the last X-Forwarded-For entry is an edge IP that changes per
+		// request; the limit must follow the client in the header.
+		for i := range 30 {
+			if rec := do(h, "/push/v1/devices", body, "CF-Connecting-IP", "2001:db8::1", "X-Forwarded-For", fmt.Sprintf("172.70.0.%d", i)); rec.Code != 200 {
+				t.Fatalf("register %d: status %d", i, rec.Code)
+			}
+		}
+		if rec := do(h, "/push/v1/devices", body, "CF-Connecting-IP", "2001:DB8:0::1", "X-Forwarded-For", "172.70.1.1"); rec.Code != 429 {
+			t.Errorf("same client: status %d, want 429", rec.Code)
+		}
+		if rec := do(h, "/push/v1/devices", body, "CF-Connecting-IP", "2001:db8::2", "X-Forwarded-For", "172.70.0.0"); rec.Code != 200 {
+			t.Errorf("other client on a used edge IP: status %d, want 200", rec.Code)
+		}
+		// No usable header: fall back to the trusted X-Forwarded-For entry.
+		for i := range 30 {
+			if rec := do(h, "/push/v1/devices", body, "CF-Connecting-IP", "not-an-ip", "X-Forwarded-For", "3.3.3.3"); rec.Code != 200 {
+				t.Fatalf("fallback register %d: status %d", i, rec.Code)
+			}
+		}
+		if rec := do(h, "/push/v1/devices", body, "X-Forwarded-For", "3.3.3.3"); rec.Code != 429 {
+			t.Errorf("fallback: status %d, want 429", rec.Code)
+		}
+	})
 }
 
 func TestRateLimiterRefills(t *testing.T) {
@@ -388,13 +417,14 @@ func TestLoadConfig(t *testing.T) {
 	der, _ := x509.MarshalPKCS8PrivateKey(key)
 	pemText := "-----BEGIN PRIVATE KEY-----\\n" + base64.StdEncoding.EncodeToString(der) + "\\n-----END PRIVATE KEY-----"
 	env := map[string]string{
-		"JEAN_APNS_KEY":            pemText,
-		"JEAN_APNS_KEY_ID":         "K",
-		"JEAN_APNS_TEAM_ID":        "T",
-		"JEAN_PUSH_RELAY_SEAL_KEY": base64.StdEncoding.EncodeToString(make([]byte, 32)),
+		"JEAN_APNS_KEY":                    pemText,
+		"JEAN_APNS_KEY_ID":                 "K",
+		"JEAN_APNS_TEAM_ID":                "T",
+		"JEAN_PUSH_RELAY_SEAL_KEY":         base64.StdEncoding.EncodeToString(make([]byte, 32)),
+		"JEAN_PUSH_RELAY_CLIENT_IP_HEADER": " CF-Connecting-IP ",
 	}
 	cfg, err := LoadConfig(func(k string) string { return env[k] })
-	if err != nil || cfg.Addr != ":8080" || cfg.Topic != "io.coollabs.jean" || cfg.APNsKey == nil {
+	if err != nil || cfg.Addr != ":8080" || cfg.Topic != "io.coollabs.jean" || cfg.APNsKey == nil || cfg.ClientIPHeader != "CF-Connecting-IP" {
 		t.Fatalf("LoadConfig = %+v, %v", cfg, err)
 	}
 

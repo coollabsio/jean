@@ -22,17 +22,21 @@ type Config struct {
 	Topic      string
 	SealKey    []byte
 	TrustProxy bool
+	// ClientIPHeader names a header that holds the client IP, set by a
+	// proxy in front of the relay (CF-Connecting-IP behind Cloudflare).
+	ClientIPHeader string
 }
 
 // LoadConfig reads the configuration with getenv (os.Getenv in production).
 // Errors name the variable but never contain key material.
 func LoadConfig(getenv func(string) string) (Config, error) {
 	cfg := Config{
-		Addr:       getenv("JEAN_PUSH_RELAY_ADDR"),
-		KeyID:      strings.TrimSpace(getenv("JEAN_APNS_KEY_ID")),
-		TeamID:     strings.TrimSpace(getenv("JEAN_APNS_TEAM_ID")),
-		Topic:      strings.TrimSpace(getenv("JEAN_APNS_TOPIC")),
-		TrustProxy: getenv("JEAN_PUSH_RELAY_TRUST_PROXY") == "1",
+		Addr:           getenv("JEAN_PUSH_RELAY_ADDR"),
+		KeyID:          strings.TrimSpace(getenv("JEAN_APNS_KEY_ID")),
+		TeamID:         strings.TrimSpace(getenv("JEAN_APNS_TEAM_ID")),
+		Topic:          strings.TrimSpace(getenv("JEAN_APNS_TOPIC")),
+		TrustProxy:     getenv("JEAN_PUSH_RELAY_TRUST_PROXY") == "1",
+		ClientIPHeader: strings.TrimSpace(getenv("JEAN_PUSH_RELAY_CLIENT_IP_HEADER")),
 	}
 	if cfg.Addr == "" {
 		cfg.Addr = ":8080"
