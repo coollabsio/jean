@@ -11,11 +11,12 @@ The GitHub Actions workflows `.github/workflows/release.yml` (desktop) and `.git
 
 These files carry the release version. `scripts/release-versions.mjs` lists them, and all version scripts read that list:
 
-| File                  | Field                                                                  |
-| --------------------- | ---------------------------------------------------------------------- |
-| `package.json`        | `"version"`                                                            |
-| `mygo.json`           | `"version"` (MyGo links it into the app; `app_get_version` returns it) |
-| `internal/app/app.go` | `var Version`                                                          |
+| File                  | Field                                                                       |
+| --------------------- | --------------------------------------------------------------------------- |
+| `package.json`        | `"version"`                                                                 |
+| `mygo.json`           | `"version"` (MyGo links it into the app; `app_get_version` returns it)      |
+| `mobile/mygo.json`    | `"version"` (the iPhone app version in TestFlight; `testflight.yml` builds) |
+| `internal/app/app.go` | `var Version`                                                               |
 
 Scripts:
 

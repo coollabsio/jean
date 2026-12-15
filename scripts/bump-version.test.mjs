@@ -28,6 +28,7 @@ function makeRepo() {
   const root = mkdtempSync(join(tmpdir(), 'jean-release-version-'))
   mkdirSync(join(root, 'scripts'))
   mkdirSync(join(root, 'internal/app'), { recursive: true })
+  mkdirSync(join(root, 'mobile'))
   for (const file of [
     'bump-version.js',
     'assert-release-version.js',
@@ -44,19 +45,21 @@ function makeRepo() {
     ) + '\n'
   )
   writeFileSync(join(root, 'mygo.json'), MYGO_JSON)
+  writeFileSync(join(root, 'mobile/mygo.json'), MYGO_JSON)
   writeFileSync(join(root, 'internal/app/app.go'), APP_GO)
   return root
 }
 
 const read = (root, path) => readFileSync(join(root, path), 'utf8')
 
-test('bump-version updates package.json, mygo.json and the Go app version', () => {
+test('bump-version updates package.json, both mygo.json files and the Go app version', () => {
   const root = makeRepo()
   try {
     execFileSync('node', ['scripts/bump-version.js', '1.2.4'], { cwd: root })
 
     assert.equal(JSON.parse(read(root, 'package.json')).version, '1.2.4')
     assert.equal(JSON.parse(read(root, 'mygo.json')).version, '1.2.4')
+    assert.equal(JSON.parse(read(root, 'mobile/mygo.json')).version, '1.2.4')
     // The hand-formatted inline object keeps its layout.
     assert.match(
       read(root, 'mygo.json'),

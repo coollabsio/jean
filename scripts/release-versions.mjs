@@ -10,6 +10,8 @@ import { resolve } from 'node:path'
 export const VERSION_FILES = [
   { path: 'package.json', pattern: /^( {2}"version": )"([^"]*)"/m },
   { path: 'mygo.json', pattern: /^( {2}"version": )"([^"]*)"/m },
+  // The iPhone app (TestFlight) carries the same version as the desktop app.
+  { path: 'mobile/mygo.json', pattern: /^( {2}"version": )"([^"]*)"/m },
   { path: 'internal/app/app.go', pattern: /^(var Version = )"([^"]*)"/m },
 ]
 
