@@ -3,6 +3,7 @@ package aiops
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -41,7 +42,13 @@ func (f fakeBackend) Run(context.Context, *core.Runtime, *backend.TurnRequest) (
 
 type fakeShotter struct{ fakeBackend }
 
+// OneShot acts like a CLI that is killed when ctx is cancelled. A cancelled
+// run never reaches reply, so a run that outlives its test cannot call the
+// next test's reply.
 func (f fakeShotter) OneShot(ctx context.Context, _ *core.Runtime, req backend.OneShotRequest) (string, error) {
+	if ctx.Err() != nil {
+		return "", errKilled
+	}
 	fakeMu.Lock()
 	fakeCalls = append(fakeCalls, fakeShot{f.b, req})
 	reply := fakeReply
@@ -49,8 +56,24 @@ func (f fakeShotter) OneShot(ctx context.Context, _ *core.Runtime, req backend.O
 	if reply == nil {
 		panic("no fake one-shot reply set")
 	}
-	return reply(f.b, req)
+	type result struct {
+		text string
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		text, err := reply(f.b, req)
+		done <- result{text, err}
+	}()
+	select {
+	case r := <-done:
+		return r.text, r.err
+	case <-ctx.Done():
+		return "", errKilled
+	}
 }
+
+var errKilled = errors.New("signal: killed")
 
 func init() {
 	for _, b := range model.Backends {

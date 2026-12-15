@@ -121,6 +121,25 @@ func sessionReviews(t *testing.T, h harness, sessionID string) (*model.SessionMe
 	return m, results.Reviews
 }
 
+// waitSessionReview polls the session until its single review entry has the
+// given status and is_reviewing is off. The worker writes the session entry
+// after the job state, so tests must wait for it before they read it or end
+// (an in-flight write races the TempDir cleanup).
+func waitSessionReview(t *testing.T, h harness, sessionID string, status ReviewJobStatus) (*model.SessionMetadata, []map[string]any) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		m, reviews := sessionReviews(t, h, sessionID)
+		if len(reviews) == 1 && reviews[0]["status"] == string(status) && !m.IsReviewing {
+			return m, reviews
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("session entry %v is_reviewing=%v", reviews, m.IsReviewing)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func TestStartReviewJobCompletes(t *testing.T) {
 	h := newHarness(t)
 	t.Cleanup(resetCrossSlice)
@@ -140,7 +159,7 @@ func TestStartReviewJobCompletes(t *testing.T) {
 	if done.Status != ReviewJobCompleted || *done.FindingCount != 1 || done.Error != nil {
 		t.Fatalf("done %+v", done)
 	}
-	m, reviews := sessionReviews(t, h, *job.SessionID)
+	m, reviews := waitSessionReview(t, h, *job.SessionID, ReviewJobCompleted)
 	if len(reviews) != 1 || reviews[0]["backend"] != "cursor" || reviews[0]["model"] != "m" || reviews[0]["status"] != "completed" || reviews[0]["result"] == nil {
 		t.Errorf("reviews %v", reviews)
 	}
@@ -197,17 +216,8 @@ func TestStartReviewJobDuplicateAndCancel(t *testing.T) {
 	if done.Status != ReviewJobCancelled || *done.Error != "Review cancelled" {
 		t.Errorf("job %+v", done)
 	}
-	// The worker writes the session entry after the job state; wait for it.
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		m, reviews := sessionReviews(t, h, *job.SessionID)
-		if reviews[0]["status"] == "cancelled" && reviews[0]["error"] == "Review cancelled" && !m.IsReviewing {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("session entry %v", reviews)
-		}
-		time.Sleep(10 * time.Millisecond)
+	if _, reviews := waitSessionReview(t, h, *job.SessionID, ReviewJobCancelled); reviews[0]["error"] != "Review cancelled" {
+		t.Errorf("session entry %v", reviews)
 	}
 	if got := h.mustCall("cancel_review_job", map[string]any{"jobId": "nope"}); got != "false" {
 		t.Errorf("cancel unknown %s", got)
@@ -251,6 +261,9 @@ func TestStartReviewJobTimesOut(t *testing.T) {
 	done := waitJob(t, h, job.ID)
 	if done.Status != ReviewJobFailed || *done.Error != "AI review timed out after 10 minutes" {
 		t.Errorf("job %+v", done)
+	}
+	if _, reviews := waitSessionReview(t, h, *job.SessionID, ReviewJobFailed); reviews[0]["error"] != "AI review timed out after 10 minutes" {
+		t.Errorf("session entry %v", reviews)
 	}
 	// The timeout cancelled the run.
 	if cancelReviewRun(job.ReviewRunID) {
