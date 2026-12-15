@@ -93,10 +93,14 @@ type v1Subscriber struct {
 	upstreamMu    sync.Mutex
 	upstreamError *string
 
-	mu        sync.Mutex
-	tracked   map[string]*v1TrackedPart
-	blocks    []v1AccumulatedBlock
-	toolCalls []model.ToolCall
+	mu      sync.Mutex
+	tracked map[string]*v1TrackedPart
+	// userMessages holds the ids of the session's user messages. OpenCode
+	// sends message.part.updated for their parts too (the prompt text);
+	// those parts are not reply output (issue #1024).
+	userMessages map[string]bool
+	blocks       []v1AccumulatedBlock
+	toolCalls    []model.ToolCall
 }
 
 func newV1Subscriber(ctx context.Context, rt *core.Runtime, jeanSessionID, worktreeID, runID, executionMode string) *v1Subscriber {
@@ -107,6 +111,7 @@ func newV1Subscriber(ctx context.Context, rt *core.Runtime, jeanSessionID, workt
 		ctx:           ctx,
 		forceAbort:    make(chan struct{}),
 		tracked:       map[string]*v1TrackedPart{},
+		userMessages:  map[string]bool{},
 	}
 }
 
@@ -549,7 +554,7 @@ func v1UnseenSuffix(fullText string, emittedLen int) string {
 // v1ProcessMessagePart handles a message.part.updated part for its own
 // session's subscriber.
 func v1ProcessMessagePart(part any, sub *v1Subscriber, workingDir string) bool {
-	if sub.cancelled() {
+	if sub.cancelled() || sub.userMessages[jsonStrOr(part, "messageID", "")] {
 		return false
 	}
 	sub.noteStreamingActivity()
@@ -727,7 +732,7 @@ func v1ToolStateOutput(state any) (string, bool) {
 
 // v1ProcessPartDelta handles message.part.delta.
 func v1ProcessPartDelta(properties any, sub *v1Subscriber) bool {
-	if sub.cancelled() {
+	if sub.cancelled() || sub.userMessages[jsonStrOr(properties, "messageID", "")] {
 		return false
 	}
 	sub.noteStreamingActivity()
@@ -860,16 +865,28 @@ func v1ProcessEvent(data string) bool {
 			info = properties
 		}
 		role := jsonStrOr(info, "role", "")
+		sessionID, ok := jsonStr(info, "sessionID")
+		if !ok {
+			sessionID = jsonStrOr(properties, "sessionID", "")
+		}
+		// OpenCode sends a user message before its parts, so its id is
+		// known when the prompt's text part arrives.
+		if role == "user" {
+			if id := jsonStrOr(info, "id", ""); id != "" {
+				if sub := v1LookupSubscriber(sessionID); sub != nil {
+					sub.mu.Lock()
+					sub.userMessages[id] = true
+					sub.mu.Unlock()
+				}
+			}
+			return false
+		}
 		errValue, found := jsonGet(info, "error")
 		if !found {
 			return false
 		}
 		if role != "assistant" && role != "" {
 			return false
-		}
-		sessionID, ok := jsonStr(info, "sessionID")
-		if !ok {
-			sessionID = jsonStrOr(properties, "sessionID", "")
 		}
 		if sessionID == "" {
 			return false
