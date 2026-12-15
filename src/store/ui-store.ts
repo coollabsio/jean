@@ -195,6 +195,8 @@ interface UIState {
   seenFailedWorkflowRunIds: number[]
   cliUpdateModalOpen: boolean
   cliUpdateModalType: CliUpdateModalType
+  /** Server the install/update modal acts on; null is the local machine. */
+  cliUpdateModalServerId: string | null
   cliLoginModalOpen: boolean
   cliLoginModalType: CliLoginModalType
   cliLoginModalCommand: string | null
@@ -339,7 +341,10 @@ interface UIState {
   ) => void
   markFailedWorkflowRunsSeen: (runIds: number[]) => void
   setSeenFailedWorkflowRunIds: (runIds: number[]) => void
-  openCliUpdateModal: (type: Exclude<CliUpdateModalType, null>) => void
+  openCliUpdateModal: (
+    type: Exclude<CliUpdateModalType, null>,
+    serverId?: string
+  ) => void
   closeCliUpdateModal: () => void
   openCliLoginModal: (
     type: Exclude<CliLoginModalType, null>,
@@ -503,6 +508,7 @@ export const useUIStore = create<UIState>()(
       seenFailedWorkflowRunIds: [],
       cliUpdateModalOpen: false,
       cliUpdateModalType: null,
+      cliUpdateModalServerId: null,
       cliLoginModalOpen: false,
       cliLoginModalType: null,
       cliLoginModalCommand: null,
@@ -1022,11 +1028,12 @@ export const useUIStore = create<UIState>()(
           'setSeenFailedWorkflowRunIds'
         ),
 
-      openCliUpdateModal: type =>
+      openCliUpdateModal: (type, serverId) =>
         set(
           {
             cliUpdateModalOpen: true,
             cliUpdateModalType: type,
+            cliUpdateModalServerId: serverId ?? null,
             minimizedCliUpdate: null,
           },
           undefined,
@@ -1038,6 +1045,7 @@ export const useUIStore = create<UIState>()(
           {
             cliUpdateModalOpen: false,
             cliUpdateModalType: null,
+            cliUpdateModalServerId: null,
             minimizedCliUpdate: null,
           },
           undefined,
