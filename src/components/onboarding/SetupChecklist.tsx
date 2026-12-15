@@ -2,6 +2,8 @@
  * One row per selected AI backend plus the optional GitHub, GitLab, and Gitea
  * CLIs.
  *
+ * - Forge CLIs are opt-in: a row stays idle until the user clicks "Set up",
+ *   unless the CLI is already installed and signed in.
  * - Missing managed CLIs install automatically, all in parallel.
  * - CLIs found on PATH switch to the PATH binary automatically.
  * - Sign-in (and Cursor's terminal installer) is interactive, so only one
@@ -80,11 +82,11 @@ export function SetupChecklist({
   loginSeed,
   cursorServerId,
 }: SetupChecklistProps) {
-  const [skippedForgeClis, setSkippedForgeClis] = useState<ForgeCli[]>([])
-  const rows: CliType[] = [
-    ...backends,
-    ...FORGE_CLI_IDS.filter(cli => !skippedForgeClis.includes(cli)),
-  ]
+  const [addedForgeClis, setAddedForgeClis] = useState<ForgeCli[]>([])
+  const isForgeActive = (cli: ForgeCli) =>
+    addedForgeClis.includes(cli) || flows[cli].ready
+  // Rows that install, adopt PATH, or sign in. Idle forge CLIs do nothing.
+  const rows: CliType[] = [...backends, ...FORGE_CLI_IDS.filter(isForgeActive)]
 
   // Auto actions already started during this checklist visit.
   const startedRef = useRef(new Set<string>())
@@ -299,8 +301,37 @@ export function SetupChecklist({
 
   return (
     <ul className="space-y-0.5">
-      {rows.map(cli => {
+      {[...backends, ...FORGE_CLI_IDS].map(cli => {
         const flow = flows[cli]
+        if (isForgeCli(cli) && !isForgeActive(cli)) {
+          const ForgeIcon = GIT_PROVIDER_ICONS[FORGE_CLIS[cli].provider]
+          return (
+            <li
+              key={cli}
+              aria-label={flow.label}
+              data-testid={`setup-row-${cli}`}
+              className="rounded-md px-2 py-1.5"
+            >
+              <div className="flex min-h-6 items-center gap-2 text-sm">
+                <ForgeIcon className="size-4 shrink-0" />
+                <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+                  {flow.label}
+                  {cli !== 'gh' && <BetaBadge />}
+                  <span className="text-xs text-muted-foreground">
+                    optional
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAddedForgeClis(prev => [...prev, cli])}
+                  className={cn(ROW_TEXT_BUTTON, 'ml-auto text-foreground')}
+                >
+                  Set up
+                </button>
+              </div>
+            </li>
+          )
+        }
         const state = states[cli]
         const isActive = active === cli
         const forgeCli = isForgeCli(cli)
@@ -378,7 +409,7 @@ export function SetupChecklist({
                   type="button"
                   onClick={() => {
                     if (isForgeCli(cli))
-                      setSkippedForgeClis(prev => [...prev, cli])
+                      setAddedForgeClis(prev => prev.filter(c => c !== cli))
                     else onSkip(cli)
                   }}
                   className={ROW_TEXT_BUTTON}

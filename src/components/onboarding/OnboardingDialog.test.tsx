@@ -545,9 +545,20 @@ describe('OnboardingDialog', () => {
       const finish = await screen.findByRole('button', { name: 'Finish' })
       expect(finish).toBeEnabled()
 
+      // Signed-out GitHub CLI stays idle: no sign-in until the user opts in.
       const ghRow = screen.getByTestId('setup-row-gh')
-      await user.click(within(ghRow).getByRole('button', { name: 'Skip' }))
-      expect(screen.queryByTestId('setup-row-gh')).not.toBeInTheDocument()
+      expect(within(ghRow).queryByText('Sign in')).toBeNull()
+      await user.click(within(ghRow).getByRole('button', { name: 'Set up' }))
+      await user.click(
+        within(screen.getByTestId('setup-row-gh')).getByRole('button', {
+          name: 'Skip',
+        })
+      )
+      expect(
+        within(screen.getByTestId('setup-row-gh')).getByRole('button', {
+          name: 'Set up',
+        })
+      ).toBeInTheDocument()
 
       await user.click(finish)
       expect(await screen.findByText("You're ready")).toBeInTheDocument()
@@ -571,8 +582,7 @@ describe('OnboardingDialog', () => {
       expect(
         within(screen.getByTestId('setup-row-gh')).queryByText('Beta')
       ).toBeNull()
-      await user.click(within(glabRow).getByRole('button', { name: 'Skip' }))
-      expect(screen.queryByTestId('setup-row-glab')).not.toBeInTheDocument()
+      expect(mocks.cli.glab.install).not.toHaveBeenCalled()
 
       await user.click(finish)
       expect(await screen.findByText("You're ready")).toBeInTheDocument()
@@ -591,9 +601,14 @@ describe('OnboardingDialog', () => {
       expect(within(teaRow).getByText('Gitea CLI')).toBeInTheDocument()
       expect(within(teaRow).getByText('optional')).toBeInTheDocument()
       expect(within(teaRow).getByText('Beta')).toHaveClass('bg-warning/10')
-      await user.click(within(teaRow).getByRole('button', { name: 'Skip' }))
-      expect(screen.queryByTestId('setup-row-tea')).not.toBeInTheDocument()
-      expect(screen.getByTestId('setup-row-glab')).toBeInTheDocument()
+      expect(mocks.cli.tea.install).not.toHaveBeenCalled()
+
+      // Opt-in starts the managed install.
+      await user.click(within(teaRow).getByRole('button', { name: 'Set up' }))
+      await waitFor(() =>
+        expect(mocks.cli.tea.install).toHaveBeenCalledTimes(1)
+      )
+      expect(mocks.cli.glab.install).not.toHaveBeenCalled()
 
       await user.click(finish)
       expect(await screen.findByText("You're ready")).toBeInTheDocument()
