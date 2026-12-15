@@ -30,17 +30,21 @@ type Server struct {
 	sealer        *Sealer
 	sender        Sender
 	trustProxy    bool
+	ipHeader      string       // header with the client IP, or ""
 	pushLimit     *rateLimiter // per device
 	registerLimit *rateLimiter // per client IP
 }
 
-// NewServer returns the relay API for sealer and sender. When trustProxy is set, the client IP
-// for registration limits is the last X-Forwarded-For entry (the one the proxy added).
-func NewServer(sealer *Sealer, sender Sender, trustProxy bool) *Server {
+// NewServer returns the relay API for sealer and sender. The client IP for registration
+// limits is the IP in ipHeader when it holds one (CF-Connecting-IP behind Cloudflare), else
+// the last X-Forwarded-For entry when trustProxy is set (the one the proxy added), else
+// RemoteAddr.
+func NewServer(sealer *Sealer, sender Sender, trustProxy bool, ipHeader string) *Server {
 	return &Server{
 		sealer:        sealer,
 		sender:        sender,
 		trustProxy:    trustProxy,
+		ipHeader:      ipHeader,
 		pushLimit:     newRateLimiter(120, time.Hour),
 		registerLimit: newRateLimiter(30, time.Minute),
 	}
@@ -133,6 +137,13 @@ func (s *Server) push(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) clientIP(r *http.Request) string {
+	if s.ipHeader != "" {
+		// A client that bypasses the proxy can set this header. It then only
+		// picks its own limit key, as a new source IP would.
+		if ip := net.ParseIP(strings.TrimSpace(r.Header.Get(s.ipHeader))); ip != nil {
+			return ip.String()
+		}
+	}
 	if s.trustProxy {
 		if xff := r.Header.Values("X-Forwarded-For"); len(xff) > 0 {
 			parts := strings.Split(xff[len(xff)-1], ",")

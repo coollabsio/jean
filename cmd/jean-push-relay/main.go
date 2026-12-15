@@ -37,7 +37,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           pushrelay.NewServer(sealer, apns, cfg.TrustProxy).Handler(),
+		Handler:           pushrelay.NewServer(sealer, apns, cfg.TrustProxy, cfg.ClientIPHeader).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,
