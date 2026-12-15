@@ -1,4 +1,5 @@
 {
+  "push_hide_session_names": false,
   "theme": "dark",
   "selected_model": "claude-opus-5-5",
   "thinking_level": "ultrathink",

@@ -68,6 +68,7 @@ import (
 	_ "github.com/coollabsio/jean/internal/projects"
 	_ "github.com/coollabsio/jean/internal/projects/aiops"
 	_ "github.com/coollabsio/jean/internal/projects/chatops"
+	_ "github.com/coollabsio/jean/internal/push"
 	_ "github.com/coollabsio/jean/internal/serverupdate"
 	_ "github.com/coollabsio/jean/internal/terminal"
 )

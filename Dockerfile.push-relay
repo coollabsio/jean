@@ -1,0 +1,20 @@
+# APNs push relay (https://api.jean.build/push). See docs/developer/push-relay.md.
+# Build: docker build -f Dockerfile.push-relay -t jean-push-relay .
+FROM golang:1.27-bookworm AS builder
+WORKDIR /src
+# The relay uses only the standard library, so no module download is needed.
+COPY go.mod go.sum ./
+COPY cmd/jean-push-relay ./cmd/jean-push-relay
+COPY internal/pushrelay ./internal/pushrelay
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/jean-push-relay ./cmd/jean-push-relay
+
+FROM alpine:3.22
+RUN apk add --no-cache ca-certificates \
+    && adduser -D -H -u 10001 relay
+COPY --from=builder /out/jean-push-relay /usr/local/bin/jean-push-relay
+USER relay
+ENV JEAN_PUSH_RELAY_ADDR=:8080
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+    CMD ["/usr/local/bin/jean-push-relay", "healthcheck"]
+ENTRYPOINT ["/usr/local/bin/jean-push-relay"]

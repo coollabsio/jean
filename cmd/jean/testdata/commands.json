@@ -2479,6 +2479,15 @@
       "worktreePath"
     ]
   },
+  "register_push_device": {
+    "args": [
+      "device",
+      "hideContent",
+      "installationId",
+      "label",
+      "serverRef"
+    ]
+  },
   "release_ssh_preview_forwards": {
     "local": true,
     "args": [
@@ -2998,6 +3007,7 @@
       "backend",
       "chromeEnabled",
       "customProfileName",
+      "defaultMcpConfig",
       "effortLevel",
       "executionMode",
       "includeRecap",
@@ -3077,6 +3087,12 @@
       "key",
       "projectId",
       "value"
+    ]
+  },
+  "set_push_presence": {
+    "args": [
+      "active",
+      "installationId"
     ]
   },
   "set_recent_session_pinned": {
@@ -3503,6 +3519,11 @@
   },
   "uninstall_tea_cli": {
     "args": []
+  },
+  "unregister_push_device": {
+    "args": [
+      "installationId"
+    ]
   },
   "update_antigravity_cli": {
     "args": null

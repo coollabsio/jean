@@ -1,0 +1,442 @@
+package push
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"github.com/coollabsio/jean/internal/chat/store"
+	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/platform"
+)
+
+const (
+	devicesFileName    = "push-devices.json"
+	defaultRelayURL    = "https://api.jean.build"
+	presenceTTL        = 75 * time.Second
+	dedupeWindow       = 5 * time.Second
+	sendTimeout        = 10 * time.Second
+	failureLogInterval = time.Minute
+	queueSize          = 64
+
+	titleFinished   = "Session finished"
+	titlePlanReady  = "Plan ready for review"
+	titleFailed     = "Session failed"
+	titleNeedsInput = "Needs your input"
+)
+
+// needsInputEvents are the events the frontend answers with a "Needs your
+// input" notification (useStreamingEvents.ts, useMainWindowEventListeners.ts).
+var needsInputEvents = map[string]bool{
+	"chat:codex_permission_request":        true,
+	"chat:codex_command_approval_request":  true, // Codex and Devin
+	"chat:codex_user_input_request":        true,
+	"chat:codex_dynamic_tool_call_request": true,
+	"chat:opencode_permission_request":     true,
+	"terminal:attention":                   true,
+}
+
+// Device is one paired phone, persisted in push-devices.json.
+type Device struct {
+	InstallationID string `json:"installation_id"`
+	// Device is the relay's sealed blob. Never log it.
+	Device string `json:"device"`
+	Label  string `json:"label"`
+	// ServerRef is the phone's id for this server. The push carries it back,
+	// so a tap opens the session on the right server.
+	ServerRef string `json:"server_ref,omitempty"`
+	// HideContent sends only the status title, without the session name.
+	HideContent bool  `json:"hide_content,omitempty"`
+	UpdatedAt   int64 `json:"updated_at"`
+}
+
+type devicesFile struct {
+	Devices []Device `json:"devices"`
+}
+
+// notification is one push to send to every inactive device.
+type notification struct {
+	SessionID  string
+	WorktreeID string
+	Title      string
+}
+
+type service struct {
+	path     string
+	relayURL string
+	client   *http.Client
+	now      func() time.Time
+	// lookup returns the session's name and worktree id ("" when unknown).
+	lookup func(sessionID string) (name, worktreeID string)
+	queue  chan notification
+
+	mu          sync.Mutex // guards devices, loaded, activeUntil, lastFailLog
+	devices     []Device
+	loaded      bool
+	activeUntil map[string]time.Time
+	lastFailLog map[string]time.Time
+
+	eventMu sync.Mutex // guards recent; held only briefly inside the event sink
+	recent  map[string]time.Time
+}
+
+func newService(dataDir, relayURL string, lookup func(string) (string, string)) *service {
+	return &service{
+		path:        filepath.Join(dataDir, devicesFileName),
+		relayURL:    strings.TrimRight(relayURL, "/"),
+		client:      &http.Client{Timeout: sendTimeout},
+		now:         time.Now,
+		lookup:      lookup,
+		queue:       make(chan notification, queueSize),
+		activeUntil: map[string]time.Time{},
+		lastFailLog: map[string]time.Time{},
+		recent:      map[string]time.Time{},
+	}
+}
+
+func relayURLFromEnv() string {
+	if u := strings.TrimSpace(os.Getenv("JEAN_PUSH_RELAY_URL")); u != "" {
+		return u
+	}
+	return defaultRelayURL
+}
+
+// sessionLookup reads the session's metadata for its name and worktree.
+func sessionLookup(rt *core.Runtime) func(string) (string, string) {
+	return func(sessionID string) (string, string) {
+		m, err := store.LoadMetadata(rt, sessionID)
+		if err != nil || m == nil {
+			return "", ""
+		}
+		return strings.TrimSpace(m.Name), m.WorktreeID
+	}
+}
+
+// --- Devices ---
+
+// loadLocked reads the device file once. A missing or unreadable file starts
+// an empty list; the next save replaces a corrupt file.
+func (s *service) loadLocked() {
+	if s.loaded {
+		return
+	}
+	s.loaded = true
+	data, err := os.ReadFile(s.path)
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			log.Printf("[push] Failed to read %s: %v", devicesFileName, err)
+		}
+		return
+	}
+	var f devicesFile
+	if err := json.Unmarshal(data, &f); err != nil {
+		log.Printf("[push] Ignoring invalid %s: %v", devicesFileName, err)
+		return
+	}
+	s.devices = f.Devices
+}
+
+func (s *service) saveLocked() error {
+	data, err := json.MarshalIndent(devicesFile{Devices: s.devices}, "", "  ")
+	if err != nil {
+		return err
+	}
+	// The device blobs are credentials for this phone: create the file 0600
+	// so the atomic write keeps that mode.
+	if f, err := os.OpenFile(s.path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600); err == nil {
+		f.Close()
+	}
+	if err := platform.WriteFileAtomically(s.path, data); err != nil {
+		return fmt.Errorf("Failed to save push devices: %w", err)
+	}
+	return nil
+}
+
+// register adds or updates the device with d.InstallationID. It writes the
+// file only when something changed.
+func (s *service) register(d Device) error {
+	if err := validateInstallationID(d.InstallationID); err != nil {
+		return err
+	}
+	if d.Device == "" || len(d.Device) > 2048 {
+		return errors.New("device must be 1 to 2048 characters")
+	}
+	if utf8.RuneCountInString(d.Label) > 100 {
+		return errors.New("label must be at most 100 characters")
+	}
+	if len(d.ServerRef) > 128 {
+		return errors.New("serverRef must be at most 128 characters")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadLocked()
+	d.UpdatedAt = s.now().UnixMilli()
+	for i := range s.devices {
+		old := &s.devices[i]
+		if old.InstallationID != d.InstallationID {
+			continue
+		}
+		if old.Device == d.Device && old.Label == d.Label && old.ServerRef == d.ServerRef && old.HideContent == d.HideContent {
+			return nil
+		}
+		*old = d
+		return s.saveLocked()
+	}
+	s.devices = append(s.devices, d)
+	return s.saveLocked()
+}
+
+func (s *service) unregister(installationID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadLocked()
+	delete(s.activeUntil, installationID)
+	return s.removeLocked(func(d Device) bool { return d.InstallationID == installationID })
+}
+
+// removeGone drops a device the relay reported as gone, unless the phone
+// re-registered a new blob in the meantime.
+func (s *service) removeGone(d Device) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadLocked()
+	err := s.removeLocked(func(x Device) bool {
+		return x.InstallationID == d.InstallationID && x.Device == d.Device
+	})
+	if err != nil {
+		log.Printf("[push] %v", err)
+	}
+}
+
+func (s *service) removeLocked(match func(Device) bool) error {
+	kept := s.devices[:0]
+	for _, d := range s.devices {
+		if !match(d) {
+			kept = append(kept, d)
+		}
+	}
+	if len(kept) == len(s.devices) {
+		return nil
+	}
+	s.devices = kept
+	return s.saveLocked()
+}
+
+// --- Presence ---
+
+func (s *service) setPresence(installationID string, active bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	for id, until := range s.activeUntil {
+		if !until.After(now) {
+			delete(s.activeUntil, id)
+		}
+	}
+	if active {
+		s.activeUntil[installationID] = now.Add(presenceTTL)
+	} else {
+		delete(s.activeUntil, installationID)
+	}
+}
+
+// targets returns the devices whose app is not in the foreground.
+func (s *service) targets() []Device {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadLocked()
+	now := s.now()
+	var out []Device
+	for _, d := range s.devices {
+		if s.activeUntil[d.InstallationID].After(now) {
+			continue
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+// --- Events ---
+
+// mapEvent turns an emitted event into a notification. ok is false for
+// events that do not notify.
+func mapEvent(event string, payload json.RawMessage) (n notification, ok bool) {
+	var p struct {
+		SessionID      string `json:"session_id"`
+		SessionIDCamel string `json:"sessionId"`
+		WorktreeID     string `json:"worktree_id"`
+		WaitingForPlan bool   `json:"waiting_for_plan"`
+		Cancelled      bool   `json:"cancelled"`
+	}
+	switch {
+	case event == "chat:done", event == "chat:error", needsInputEvents[event]:
+	default:
+		return n, false
+	}
+	if json.Unmarshal(payload, &p) != nil {
+		return n, false
+	}
+	n.SessionID, n.WorktreeID = p.SessionID, p.WorktreeID
+	if n.SessionID == "" {
+		n.SessionID = p.SessionIDCamel
+	}
+	if n.SessionID == "" {
+		return n, false
+	}
+	switch {
+	case event == "chat:done" && p.Cancelled:
+		return n, false
+	case event == "chat:done" && p.WaitingForPlan:
+		n.Title = titlePlanReady
+	case event == "chat:done":
+		n.Title = titleFinished
+	case event == "chat:error":
+		n.Title = titleFailed
+	default:
+		n.Title = titleNeedsInput
+	}
+	return n, true
+}
+
+// onEvent is the runtime sink. It runs inside Emit, so it never blocks: it
+// dedupes and queues, and drops the notification when the queue is full.
+func (s *service) onEvent(event string, payload json.RawMessage) {
+	if event == "chat:cancelled" {
+		// A stopped turn can still end with chat:done; the user stopped
+		// it, so do not report it as finished.
+		var p struct {
+			SessionID string `json:"session_id"`
+		}
+		if json.Unmarshal(payload, &p) == nil && p.SessionID != "" {
+			s.claim(notification{SessionID: p.SessionID, Title: titleFinished})
+		}
+		return
+	}
+	n, ok := mapEvent(event, payload)
+	if !ok || !s.claim(n) {
+		return
+	}
+	select {
+	case s.queue <- n:
+	default:
+	}
+}
+
+// claim reports whether n was not already sent for the same session and
+// title within the dedupe window, and records it.
+func (s *service) claim(n notification) bool {
+	s.eventMu.Lock()
+	defer s.eventMu.Unlock()
+	now := s.now()
+	for k, at := range s.recent {
+		if now.Sub(at) >= dedupeWindow {
+			delete(s.recent, k)
+		}
+	}
+	key := n.SessionID + "\x00" + n.Title
+	if _, seen := s.recent[key]; seen {
+		return false
+	}
+	s.recent[key] = now
+	return true
+}
+
+// --- Sending ---
+
+func (s *service) run(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case n := <-s.queue:
+			s.send(ctx, n)
+		}
+	}
+}
+
+type pushRequest struct {
+	Device     string `json:"device"`
+	Title      string `json:"title"`
+	Body       string `json:"body"`
+	SessionID  string `json:"session_id,omitempty"`
+	WorktreeID string `json:"worktree_id,omitempty"`
+	ServerRef  string `json:"server_ref,omitempty"`
+}
+
+func (s *service) send(ctx context.Context, n notification) {
+	targets := s.targets()
+	if len(targets) == 0 {
+		return
+	}
+	name, worktreeID := s.lookup(n.SessionID)
+	if name == "" {
+		name = "Session " + n.SessionID[:min(8, len(n.SessionID))]
+	}
+	if n.WorktreeID == "" {
+		n.WorktreeID = worktreeID
+	}
+	for _, d := range targets {
+		body := name
+		if d.HideContent {
+			body = ""
+		}
+		status, err := s.post(ctx, pushRequest{
+			Device: d.Device, Title: n.Title, Body: body,
+			SessionID: n.SessionID, WorktreeID: n.WorktreeID, ServerRef: d.ServerRef,
+		})
+		switch {
+		case err != nil:
+			s.logFailure(d.InstallationID, err.Error())
+		case status == http.StatusGone:
+			s.removeGone(d)
+		case status < 200 || status > 299:
+			s.logFailure(d.InstallationID, fmt.Sprintf("relay returned HTTP %d", status))
+		}
+	}
+}
+
+func (s *service) post(ctx context.Context, body pushRequest) (int, error) {
+	data, err := json.Marshal(body)
+	if err != nil {
+		return 0, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.relayURL+"/push/v1/push", bytes.NewReader(data))
+	if err != nil {
+		return 0, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	return resp.StatusCode, nil
+}
+
+// logFailure logs at most once per device per minute. The message never
+// holds the device blob, title, or body.
+func (s *service) logFailure(installationID, msg string) {
+	s.mu.Lock()
+	now := s.now()
+	if last, ok := s.lastFailLog[installationID]; ok && now.Sub(last) < failureLogInterval {
+		s.mu.Unlock()
+		return
+	}
+	s.lastFailLog[installationID] = now
+	s.mu.Unlock()
+	log.Printf("[push] Failed to send to device %s: %s", installationID, msg)
+}
