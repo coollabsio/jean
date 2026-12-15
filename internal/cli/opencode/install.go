@@ -1,10 +1,6 @@
 package opencode
 
 import (
-	"archive/tar"
-	"archive/zip"
-	"bytes"
-	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -364,10 +360,19 @@ func install(ctx context.Context, rt *core.Runtime, version string) error {
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return fmt.Errorf("Failed to download OpenCode CLI: HTTP %s", statusText(resp.StatusCode))
 	}
-	archive, err := io.ReadAll(resp.Body)
+	// Spool to the CLI dir on real disk, not tmpfs. A WSL target has no
+	// local install dir.
+	spoolDir := ""
+	if !wsl.Enabled {
+		if spoolDir, err = ensureCLIDir(rt); err != nil {
+			return err
+		}
+	}
+	archive, err := platform.SpoolToTemp(spoolDir, resp.Body)
 	if err != nil {
 		return fmt.Errorf("Failed to read download: %v", err)
 	}
+	defer archive.Close()
 
 	emitProgress(rt, "extracting", "Extracting OpenCode binary", 60)
 	// The binary name follows the download target's OS: a Windows host
@@ -376,21 +381,18 @@ func install(ctx context.Context, rt *core.Runtime, version string) error {
 	if wsl.Enabled {
 		binaryName = cliBinaryNameUnix
 	}
-	extract := extractFromTarGz
-	if asset.format == formatZip {
-		extract = extractFromZip
-	}
-	binary, err := extract(archive, binaryName)
+	binary, err := extractBinary(archive, asset.format == formatZip, spoolDir, binaryName)
 	if err != nil {
 		return err
 	}
+	defer binary.Close()
 
 	if wsl.Enabled {
 		unixPath, err := wslCLIBinaryPath(wsl.Distro)
 		if err != nil {
 			return err
 		}
-		if err := platform.WSLWriteBytes(wsl.Distro, unixPath, binary); err != nil {
+		if err := platform.WSLWriteFrom(wsl.Distro, unixPath, binary); err != nil {
 			return fmt.Errorf("Failed to write binary into WSL: %v", err)
 		}
 		if err := platform.WSLChmodExec(wsl.Distro, unixPath); err != nil {
@@ -405,12 +407,8 @@ func install(ctx context.Context, rt *core.Runtime, version string) error {
 		return nil
 	}
 
-	dir, err := ensureCLIDir(rt)
-	if err != nil {
-		return err
-	}
-	binaryPath := filepath.Join(dir, binaryName)
-	if err := platform.WriteBinaryFile(binaryPath, binary); err != nil {
+	binaryPath := filepath.Join(spoolDir, binaryName)
+	if err := platform.WriteBinaryFrom(binaryPath, binary, nil); err != nil {
 		return fmt.Errorf("Failed to write binary: %v", err)
 	}
 	if runtime.GOOS != "windows" {
@@ -462,50 +460,21 @@ func uninstall(rt *core.Runtime) error {
 	return nil
 }
 
-func extractFromTarGz(archive []byte, binaryName string) ([]byte, error) {
-	gz, err := gzip.NewReader(bytes.NewReader(archive))
+// extractBinary copies the entry named binaryName out of a zip (isZip) or
+// tar.gz archive into a temp file in dir.
+func extractBinary(archive *platform.TempFile, isZip bool, dir, binaryName string) (*platform.TempFile, error) {
+	binary, err := platform.ExtractEntry(archive, isZip, dir, func(name string) bool {
+		return path.Base(name) == binaryName
+	})
 	if err != nil {
-		return nil, fmt.Errorf("Failed to read tar entries: %v", err)
+		return nil, err
 	}
-	tr := tar.NewReader(gz)
-	for {
-		hdr, err := tr.Next()
-		if err == io.EOF {
-			break
+	if binary == nil {
+		format := "tar.gz"
+		if isZip {
+			format = "zip"
 		}
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read tar entry: %v", err)
-		}
-		if path.Base(hdr.Name) == binaryName {
-			data, err := io.ReadAll(tr)
-			if err != nil {
-				return nil, fmt.Errorf("Failed to read binary from archive: %v", err)
-			}
-			return data, nil
-		}
+		return nil, fmt.Errorf("Could not find '%s' binary in the %s archive", binaryName, format)
 	}
-	return nil, fmt.Errorf("Could not find '%s' binary in the tar.gz archive", binaryName)
-}
-
-func extractFromZip(archive []byte, binaryName string) ([]byte, error) {
-	zr, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
-	if err != nil {
-		return nil, fmt.Errorf("Failed to read zip archive: %v", err)
-	}
-	for _, f := range zr.File {
-		if path.Base(f.Name) != binaryName {
-			continue
-		}
-		rc, err := f.Open()
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read zip entry: %v", err)
-		}
-		data, err := io.ReadAll(rc)
-		rc.Close()
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read binary from zip: %v", err)
-		}
-		return data, nil
-	}
-	return nil, fmt.Errorf("Could not find '%s' binary in the zip archive", binaryName)
+	return binary, nil
 }

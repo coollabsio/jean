@@ -1,7 +1,6 @@
 package platform
 
 import (
-	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -149,19 +148,15 @@ func copyFile(src, dst string) error {
 	return os.WriteFile(dst, data, info.Mode().Perm())
 }
 
-// WriteBinaryFile writes an executable to path through a ".tmp" sibling.
+// WriteBinaryFrom writes an executable from r to path through a ".tmp"
+// sibling, so a large download is never held in memory.
 //
 // macOS taints the inode of a running binary that is overwritten in place
 // (code signing), and later runs from that path get SIGKILL. Renaming a new
 // file into place gives path a new inode. Windows cannot replace a file that
 // is in use, but it can rename it, so the old file moves to ".old" first.
-func WriteBinaryFile(path string, content []byte) error {
-	return WriteBinaryFrom(path, bytes.NewReader(content), nil)
-}
-
-// WriteBinaryFrom is WriteBinaryFile for a stream, so a large download is
-// never held in memory. check (optional) runs after the copy and before the
-// file replaces path; its error discards the temp file and is returned as is.
+// check (optional) runs after the copy and before the file replaces path; its
+// error discards the temp file and is returned as is.
 func WriteBinaryFrom(path string, r io.Reader, check func() error) error {
 	tmp := withExtension(path, "tmp")
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o666)

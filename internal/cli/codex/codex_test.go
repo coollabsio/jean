@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/chat/mcp"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/platform"
 )
 
 func makeZip(t *testing.T, entries ...[2]string) []byte {
@@ -98,13 +100,37 @@ func TestCodeModeHostIsRequiredFromCodex0147(t *testing.T) {
 	}
 }
 
-func TestExtractZipEntryFindsHost(t *testing.T) {
-	z := makeZip(t, [2]string{"codex-code-mode-host-x86_64-pc-windows-msvc.exe", "HOST_BYTES"}, [2]string{"README.txt", "ignore"})
-	got, err := extractZipEntry(z, "codex-code-mode-host-x86_64-pc-windows-msvc.exe")
-	if err != nil || string(got) != "HOST_BYTES" {
-		t.Fatal(string(got), err)
+// spool writes data to a TempFile, as download does with a response body.
+func spool(t *testing.T, data []byte) *platform.TempFile {
+	t.Helper()
+	f, err := platform.SpoolToTemp(t.TempDir(), bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := extractZipEntry(z, "missing"); err == nil || err.Error() != "File 'missing' not found in zip archive" {
+	t.Cleanup(func() { f.Close() })
+	return f
+}
+
+func content(t *testing.T, f *platform.TempFile) string {
+	t.Helper()
+	if f == nil {
+		return ""
+	}
+	defer f.Close()
+	data, err := io.ReadAll(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestExtractZipEntryFindsHost(t *testing.T) {
+	z := spool(t, makeZip(t, [2]string{"codex-code-mode-host-x86_64-pc-windows-msvc.exe", "HOST_BYTES"}, [2]string{"README.txt", "ignore"}))
+	got, err := extractEntry(z, true, t.TempDir(), "codex-code-mode-host-x86_64-pc-windows-msvc.exe")
+	if err != nil || content(t, got) != "HOST_BYTES" {
+		t.Fatal(err)
+	}
+	if _, err := extractEntry(z, true, t.TempDir(), "missing"); err == nil || err.Error() != "File 'missing' not found in zip archive" {
 		t.Fatal(err)
 	}
 }
@@ -120,12 +146,12 @@ func TestBubblewrapInstallHintMentionsPackageManager(t *testing.T) {
 }
 
 func TestExtractTarGzEntryFindsBwrap(t *testing.T) {
-	archive := makeTarGz(t, [2]string{"dist/bwrap-aarch64-unknown-linux-musl", "BWRAP_BYTES"})
-	got, err := extractTarGzEntry(archive, "bwrap-aarch64-unknown-linux-musl")
-	if err != nil || string(got) != "BWRAP_BYTES" {
-		t.Fatal(string(got), err)
+	archive := spool(t, makeTarGz(t, [2]string{"dist/bwrap-aarch64-unknown-linux-musl", "BWRAP_BYTES"}))
+	got, err := extractEntry(archive, false, t.TempDir(), "bwrap-aarch64-unknown-linux-musl")
+	if err != nil || content(t, got) != "BWRAP_BYTES" {
+		t.Fatal(err)
 	}
-	if _, err := extractTarGzEntry(archive, "codex-x"); err == nil || err.Error() != "File 'codex-x' not found in tar.gz archive" {
+	if _, err := extractEntry(archive, false, t.TempDir(), "codex-x"); err == nil || err.Error() != "File 'codex-x' not found in tar.gz archive" {
 		t.Fatal(err)
 	}
 }
@@ -137,13 +163,13 @@ func TestExtractWindowsZipIncludesSandboxHelpers(t *testing.T) {
 		[2]string{"codex-command-runner.exe", "RUNNER"},
 		[2]string{"../codex-command-runner.exe", "ESCAPE"},
 		[2]string{"README.txt", "ignore me"})
-	main, helpers, err := extractWindowsZip(z, "x86_64-pc-windows-msvc")
-	if err != nil || string(main) != "MAIN" {
-		t.Fatal(string(main), err)
+	main, helpers, err := extractWindowsZip(spool(t, z), "x86_64-pc-windows-msvc", t.TempDir())
+	if err != nil || content(t, main) != "MAIN" {
+		t.Fatal(err)
 	}
 	got := map[string]string{}
 	for _, h := range helpers {
-		got[h.FileName] = string(h.Bytes)
+		got[h.FileName] = content(t, h.TempFile)
 	}
 	want := map[string]string{"codex-windows-sandbox-setup.exe": "SETUP", "codex-command-runner.exe": "RUNNER"}
 	if !reflect.DeepEqual(got, want) {
@@ -153,16 +179,17 @@ func TestExtractWindowsZipIncludesSandboxHelpers(t *testing.T) {
 
 func TestExtractWindowsZipRequiresMainBinary(t *testing.T) {
 	z := makeZip(t, [2]string{"codex-windows-sandbox-setup.exe", "SETUP"})
-	_, _, err := extractWindowsZip(z, "x86_64-pc-windows-msvc")
+	_, _, err := extractWindowsZip(spool(t, z), "x86_64-pc-windows-msvc", t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "codex-x86_64-pc-windows-msvc.exe") {
 		t.Fatal(err)
 	}
 }
 
 func TestExtractWindowsZipToleratesMissingHelpers(t *testing.T) {
-	main, helpers, err := extractWindowsZip(makeZip(t, [2]string{"codex-x86_64-pc-windows-msvc.exe", "MAIN"}), "x86_64-pc-windows-msvc")
-	if err != nil || string(main) != "MAIN" || len(helpers) != 0 {
-		t.Fatal(string(main), helpers, err)
+	z := spool(t, makeZip(t, [2]string{"codex-x86_64-pc-windows-msvc.exe", "MAIN"}))
+	main, helpers, err := extractWindowsZip(z, "x86_64-pc-windows-msvc", t.TempDir())
+	if err != nil || content(t, main) != "MAIN" || len(helpers) != 0 {
+		t.Fatal(helpers, err)
 	}
 }
 

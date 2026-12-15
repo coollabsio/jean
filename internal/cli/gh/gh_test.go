@@ -7,6 +7,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/platform"
 )
 
 // isolate gives the test its own data dir, HOME, and a PATH that holds only
@@ -363,6 +365,9 @@ func TestInstallAndUninstall(t *testing.T) {
 	if got := strings.Join(stages, ","); got != "starting,downloading,extracting,installing,verifying,complete" {
 		t.Fatalf("stages: %s", got)
 	}
+	if left, _ := filepath.Glob(filepath.Join(CLIDir(rt), ".jean-download-*")); len(left) != 0 {
+		t.Fatalf("download temp files left behind: %v", left)
+	}
 	status := CheckInstalled(rt)
 	if !status.Installed || *status.Version != "9.9.9" || *status.Path != filepath.Join(rt.DataDir, "gh-cli", "gh") {
 		t.Fatalf("status after install: %+v", status)
@@ -382,19 +387,36 @@ func TestInstallAndUninstall(t *testing.T) {
 	}
 }
 
-func TestExtractFromArchives(t *testing.T) {
+func TestExtractBinaryFromArchives(t *testing.T) {
+	extract := func(archive []byte, ext, plat string) (string, error) {
+		dir := t.TempDir()
+		f, err := platform.SpoolToTemp(dir, bytes.NewReader(archive))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		binary, err := extractBinary(f, ext, plat, dir)
+		if err != nil {
+			return "", err
+		}
+		defer binary.Close()
+		data, err := io.ReadAll(binary)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data), nil
+	}
 	zipped := ghArchive(t, "zip", "gh.exe", "exe")
-	if data, err := extractFromZip(zipped, "windows_amd64"); err != nil || string(data) != "exe" {
+	if data, err := extract(zipped, "zip", "windows_amd64"); err != nil || data != "exe" {
 		t.Fatalf("zip: %q %v", data, err)
 	}
-	if _, err := extractFromZip(zipped, "macOS_arm64"); err == nil || err.Error() != "Binary 'gh' not found inside gh zip archive" {
+	if _, err := extract(zipped, "zip", "macOS_arm64"); err == nil || err.Error() != "Binary 'gh' not found inside gh zip archive" {
 		t.Fatalf("zip missing: %v", err)
 	}
-	tarred := ghArchive(t, "tar.gz", "gh", "bin")
-	if data, err := extractFromTarGz(tarred); err != nil || string(data) != "bin" {
+	if data, err := extract(ghArchive(t, "tar.gz", "gh", "bin"), "tar.gz", "linux_amd64"); err != nil || data != "bin" {
 		t.Fatalf("tar: %q %v", data, err)
 	}
-	if _, err := extractFromTarGz(ghArchive(t, "tar.gz", "other", "x")); err == nil ||
+	if _, err := extract(ghArchive(t, "tar.gz", "other", "x"), "tar.gz", "linux_amd64"); err == nil ||
 		err.Error() != "Binary 'gh' not found inside gh tar.gz archive" {
 		t.Fatalf("tar missing: %v", err)
 	}

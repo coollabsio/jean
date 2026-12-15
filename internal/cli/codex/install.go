@@ -1,10 +1,7 @@
 package codex
 
 import (
-	"archive/tar"
-	"archive/zip"
 	"bytes"
-	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
@@ -29,9 +26,10 @@ import (
 // setup refresh" (issue #265).
 var windowsHelperNames = []string{"codex-windows-sandbox-setup.exe", "codex-command-runner.exe"}
 
-type namedBinary struct {
+// namedFile is an extracted helper and the file name to install it under.
+type namedFile struct {
 	FileName string
-	Bytes    []byte
+	*platform.TempFile
 }
 
 // wslInstall is the distro and Unix path of the managed Codex inside WSL.
@@ -68,9 +66,9 @@ func exitStatusText(cmd *exec.Cmd) string {
 	return cmd.ProcessState.String()
 }
 
-// download fetches url. what names the download in errors; readErr prefixes
-// a body read failure.
-func download(ctx context.Context, rawURL, what, readErr string) ([]byte, error) {
+// download spools url into a temp file in dir (see platform.SpoolToTemp).
+// what names the download in errors; readErr prefixes a body read failure.
+func download(ctx context.Context, rawURL, what, readErr, dir string) (*platform.TempFile, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("Failed to download %s: %v", what, err)
@@ -84,66 +82,30 @@ func download(ctx context.Context, rawURL, what, readErr string) ([]byte, error)
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return nil, fmt.Errorf("Failed to download %s: HTTP %s", what, statusText(resp.StatusCode))
 	}
-	data, err := io.ReadAll(resp.Body)
+	f, err := platform.SpoolToTemp(dir, resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %v", readErr, err)
 	}
-	return data, nil
+	return f, nil
 }
 
-// extractTarGzEntry returns the file whose base name is name.
-func extractTarGzEntry(archive []byte, name string) ([]byte, error) {
-	gz, err := gzip.NewReader(bytes.NewReader(archive))
+// extractEntry spools the file whose base name is name from a zip (isZip) or
+// tar.gz archive into a temp file in dir.
+func extractEntry(archive *platform.TempFile, isZip bool, dir, name string) (*platform.TempFile, error) {
+	f, err := platform.ExtractEntry(archive, isZip, dir, func(n string) bool {
+		return path.Base(strings.TrimSuffix(n, "/")) == name
+	})
 	if err != nil {
-		return nil, fmt.Errorf("Failed to read tar entries: %v", err)
+		return nil, fmt.Errorf("Failed to read '%s' from archive: %v", name, err)
 	}
-	tr := tar.NewReader(gz)
-	for {
-		hdr, err := tr.Next()
-		if err == io.EOF {
-			break
+	if f == nil {
+		kind := "tar.gz"
+		if isZip {
+			kind = "zip"
 		}
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read tar entry: %v", err)
-		}
-		if path.Base(strings.TrimSuffix(hdr.Name, "/")) != name {
-			continue
-		}
-		data, err := io.ReadAll(tr)
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read '%s' from archive: %v", name, err)
-		}
-		return data, nil
+		return nil, fmt.Errorf("File '%s' not found in %s archive", name, kind)
 	}
-	return nil, fmt.Errorf("File '%s' not found in tar.gz archive", name)
-}
-
-// extractZipEntry returns the file whose base name is name.
-func extractZipEntry(archive []byte, name string) ([]byte, error) {
-	zr, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
-	if err != nil {
-		return nil, fmt.Errorf("Failed to open zip archive: %v", err)
-	}
-	for _, f := range zr.File {
-		if path.Base(f.Name) != name {
-			continue
-		}
-		data, err := readZipFile(f)
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read zip entry '%s': %v", name, err)
-		}
-		return data, nil
-	}
-	return nil, fmt.Errorf("File '%s' not found in zip archive", name)
-}
-
-func readZipFile(f *zip.File) ([]byte, error) {
-	rc, err := f.Open()
-	if err != nil {
-		return nil, err
-	}
-	defer rc.Close()
-	return io.ReadAll(rc)
+	return f, nil
 }
 
 // enclosedBaseName returns the base name of a zip entry, or false for names
@@ -171,41 +133,37 @@ func enclosedBaseName(name string) (string, bool) {
 	return base, true
 }
 
-// extractWindowsZip returns codex-<target>.exe and the sandbox helpers from
-// a Windows release zip. Helper names are normalized to the exact spelling
-// Codex looks up.
-func extractWindowsZip(archive []byte, target string) (main []byte, helpers []namedBinary, err error) {
-	zr, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
-	if err != nil {
-		return nil, nil, fmt.Errorf("Failed to open zip archive: %v", err)
-	}
+// extractWindowsZip spools codex-<target>.exe and the sandbox helpers from
+// a Windows release zip into temp files in dir. Helper names are normalized
+// to the exact spelling Codex looks up. The caller closes every file.
+func extractWindowsZip(archive *platform.TempFile, target, dir string) (*platform.TempFile, []namedFile, error) {
 	expected := "codex-" + target + ".exe"
-	for _, f := range zr.File {
-		name, ok := enclosedBaseName(f.Name)
-		if !ok {
-			continue
-		}
-		helper := ""
-		for _, h := range windowsHelperNames {
-			if strings.EqualFold(name, h) {
-				helper = h
-			}
-		}
-		if name != expected && helper == "" {
-			continue
-		}
-		data, err := readZipFile(f)
-		if err != nil {
-			return nil, nil, fmt.Errorf("Failed to read '%s' from archive: %v", name, err)
-		}
-		if name == expected {
-			main = data
-		} else {
-			helpers = append(helpers, namedBinary{FileName: helper, Bytes: data})
-		}
+	main, err := platform.ExtractEntry(archive, true, dir, func(n string) bool {
+		base, ok := enclosedBaseName(n)
+		return ok && base == expected
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("Failed to read '%s' from archive: %v", expected, err)
 	}
 	if main == nil {
 		return nil, nil, fmt.Errorf("Codex binary '%s' not found in zip archive", expected)
+	}
+	var helpers []namedFile
+	for _, h := range windowsHelperNames {
+		f, err := platform.ExtractEntry(archive, true, dir, func(n string) bool {
+			base, ok := enclosedBaseName(n)
+			return ok && strings.EqualFold(base, h)
+		})
+		if err != nil {
+			main.Close()
+			for _, done := range helpers {
+				done.Close()
+			}
+			return nil, nil, fmt.Errorf("Failed to read '%s' from archive: %v", h, err)
+		}
+		if f != nil {
+			helpers = append(helpers, namedFile{FileName: h, TempFile: f})
+		}
 	}
 	if len(helpers) == 0 {
 		log.Printf("Codex Windows zip did not include sandbox helpers (%s); sandboxed tools may fail until helpers are present",
@@ -214,10 +172,10 @@ func extractWindowsZip(archive []byte, target string) (main []byte, helpers []na
 	return main, helpers, nil
 }
 
-// writeExecutable writes an executable through platform.WriteBinaryFile and
-// sets mode 0755 on Unix. what names the file in errors.
-func writeExecutable(path string, data []byte, writeErr, chmodErr string) error {
-	if err := platform.WriteBinaryFile(path, data); err != nil {
+// writeExecutable streams r to path through platform.WriteBinaryFrom and
+// sets mode 0755 on Unix.
+func writeExecutable(path string, r io.Reader, writeErr, chmodErr string) error {
+	if err := platform.WriteBinaryFrom(path, r, nil); err != nil {
 		return fmt.Errorf("%s: %v", writeErr, err)
 	}
 	if runtime.GOOS != "windows" {
@@ -260,22 +218,35 @@ func Install(ctx context.Context, rt *core.Runtime, version *string) error {
 		return err
 	}
 
-	emitProgress(rt, "downloading", "Downloading Codex CLI...", 20)
-	archive, err := download(ctx, downloadURL, "Codex CLI", "Failed to read archive content")
-	if err != nil {
-		return err
+	// Spool on the CLI dir's disk: the OS temp dir is often tmpfs (RAM).
+	cliDir := ""
+	if !wsl.Enabled {
+		if cliDir, err = ensureCLIDir(rt); err != nil {
+			return err
+		}
 	}
 
+	emitProgress(rt, "downloading", "Downloading Codex CLI...", 20)
+	archive, err := download(ctx, downloadURL, "Codex CLI", "Failed to read archive content", cliDir)
+	if err != nil {
+		return err
+	}
+	defer archive.Close()
+
 	emitProgress(rt, "extracting", "Extracting archive...", 45)
-	var binary []byte
-	var helpers []namedBinary
+	var binary *platform.TempFile
+	var helpers []namedFile
 	if candidate.Format == formatZip {
-		binary, helpers, err = extractWindowsZip(archive, candidate.BinaryTarget)
+		binary, helpers, err = extractWindowsZip(archive, candidate.BinaryTarget, cliDir)
 	} else {
-		binary, err = extractTarGzEntry(archive, "codex-"+candidate.BinaryTarget)
+		binary, err = extractEntry(archive, false, cliDir, "codex-"+candidate.BinaryTarget)
 	}
 	if err != nil {
 		return err
+	}
+	defer binary.Close()
+	for _, h := range helpers {
+		defer h.Close()
 	}
 
 	if wsl.Enabled {
@@ -284,7 +255,7 @@ func Install(ctx context.Context, rt *core.Runtime, version *string) error {
 			return err
 		}
 		emitProgress(rt, "installing", "Installing Codex CLI into WSL...", 65)
-		if err := platform.WSLWriteBytes(wsl.Distro, unixPath, binary); err != nil {
+		if err := platform.WSLWriteFrom(wsl.Distro, unixPath, binary); err != nil {
 			return fmt.Errorf("Failed to write binary into WSL: %v", err)
 		}
 		if err := platform.WSLChmodExec(wsl.Distro, unixPath); err != nil {
@@ -306,10 +277,6 @@ func Install(ctx context.Context, rt *core.Runtime, version *string) error {
 		return nil
 	}
 
-	cliDir, err := ensureCLIDir(rt)
-	if err != nil {
-		return err
-	}
 	binaryPath := BinaryPath(rt)
 	oldPath := binaryPath + ".old"
 	if runtime.GOOS == "windows" && platform.Exists(binaryPath) {
@@ -322,15 +289,15 @@ func Install(ctx context.Context, rt *core.Runtime, version *string) error {
 			}
 		}
 	}
-	if err := platform.WriteBinaryFile(binaryPath, binary); err != nil {
+	if err := platform.WriteBinaryFrom(binaryPath, binary, nil); err != nil {
 		return fmt.Errorf("Failed to write Codex CLI binary: %v", err)
 	}
 	if runtime.GOOS == "windows" {
 		for _, h := range helpers {
-			if err := platform.WriteBinaryFile(filepath.Join(cliDir, h.FileName), h.Bytes); err != nil {
+			if err := platform.WriteBinaryFrom(filepath.Join(cliDir, h.FileName), h, nil); err != nil {
 				return fmt.Errorf("Failed to write Codex helper '%s': %v", h.FileName, err)
 			}
-			log.Printf("Installed Codex Windows helper %s (%d bytes)", h.FileName, len(h.Bytes))
+			log.Printf("Installed Codex Windows helper %s (%d bytes)", h.FileName, h.Size)
 		}
 	}
 
@@ -393,14 +360,16 @@ func installBwrapHelper(ctx context.Context, rt *core.Runtime, version, target, 
 		return err
 	}
 	log.Printf("Downloading Codex bubblewrap helper from %s", downloadURL)
-	archive, err := download(ctx, downloadURL, "bubblewrap helper", "Failed to read bubblewrap archive")
+	archive, err := download(ctx, downloadURL, "bubblewrap helper", "Failed to read bubblewrap archive", hostCLIDir)
 	if err != nil {
 		return err
 	}
-	bwrap, err := extractTarGzEntry(archive, "bwrap-"+candidate.BinaryTarget)
+	defer archive.Close()
+	bwrap, err := extractEntry(archive, false, hostCLIDir, "bwrap-"+candidate.BinaryTarget)
 	if err != nil {
 		return err
 	}
+	defer bwrap.Close()
 
 	if in != nil {
 		resources := path.Dir(in.UnixPath) + "/codex-resources"
@@ -412,7 +381,7 @@ func installBwrapHelper(ctx context.Context, rt *core.Runtime, version, target, 
 		if !ok {
 			return fmt.Errorf("Failed to create WSL codex-resources dir: %s", stderr)
 		}
-		if err := platform.WSLWriteBytes(in.Distro, bwrapPath, bwrap); err != nil {
+		if err := platform.WSLWriteFrom(in.Distro, bwrapPath, bwrap); err != nil {
 			return fmt.Errorf("Failed to write bwrap into WSL: %v", err)
 		}
 		if err := platform.WSLChmodExec(in.Distro, bwrapPath); err != nil {
@@ -453,23 +422,25 @@ func installCodeModeHost(ctx context.Context, rt *core.Runtime, version, target,
 		return err
 	}
 	log.Printf("Downloading Codex code-mode host from %s", downloadURL)
-	archive, err := download(ctx, downloadURL, "code-mode host", "Failed to read code-mode host archive")
+	archive, err := download(ctx, downloadURL, "code-mode host", "Failed to read code-mode host archive", hostCLIDir)
 	if err != nil {
 		return err
 	}
-	var host []byte
-	if candidate.Format == formatZip {
-		host, err = extractZipEntry(archive, "codex-code-mode-host-"+candidate.BinaryTarget+".exe")
-	} else {
-		host, err = extractTarGzEntry(archive, "codex-code-mode-host-"+candidate.BinaryTarget)
+	defer archive.Close()
+	name := "codex-code-mode-host-" + candidate.BinaryTarget
+	isZip := candidate.Format == formatZip
+	if isZip {
+		name += ".exe"
 	}
+	host, err := extractEntry(archive, isZip, hostCLIDir, name)
 	if err != nil {
 		return err
 	}
+	defer host.Close()
 
 	if in != nil {
 		hostPath := path.Dir(in.UnixPath) + "/codex-code-mode-host"
-		if err := platform.WSLWriteBytes(in.Distro, hostPath, host); err != nil {
+		if err := platform.WSLWriteFrom(in.Distro, hostPath, host); err != nil {
 			return fmt.Errorf("Failed to write code-mode host into WSL: %v", err)
 		}
 		if err := platform.WSLChmodExec(in.Distro, hostPath); err != nil {

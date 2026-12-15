@@ -1,13 +1,7 @@
 package opinionated
 
 import (
-	"archive/tar"
-	"archive/zip"
-	"bytes"
-	"compress/gzip"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -139,27 +133,25 @@ func installRTKDirect(ctx context.Context, rt *core.Runtime) (string, error) {
 		return "", err
 	}
 	binaryPath := rtkBinaryPath(rt)
-	archive, checksums, err := downloadRTKRelease(ctx, asset)
-	if err != nil {
-		return "", err
-	}
-	if err := verifyRTKChecksum(archive, checksums, asset.name); err != nil {
-		return "", err
-	}
-	var binary []byte
-	if asset.zip {
-		binary, err = extractRTKZipBinary(archive, asset.binaryName)
-	} else {
-		binary, err = extractRTKTarGzBinary(archive, asset.binaryName)
-	}
-	if err != nil {
-		return "", err
-	}
+	// Downloads spool into the install dir, which is on real disk.
 	dir := filepath.Dir(binaryPath)
 	if err := os.MkdirAll(dir, 0o777); err != nil {
 		return "", fmt.Errorf("Failed to create RTK install directory: %v", err)
 	}
-	if err := platform.WriteBinaryFile(binaryPath, binary); err != nil {
+	archive, checksums, err := downloadRTKRelease(ctx, asset, dir)
+	if err != nil {
+		return "", err
+	}
+	defer archive.Close()
+	if err := verifyRTKChecksum(archive.SHA256, checksums, asset.name); err != nil {
+		return "", err
+	}
+	binary, err := extractRTKBinary(archive, asset, dir)
+	if err != nil {
+		return "", err
+	}
+	defer binary.Close()
+	if err := platform.WriteBinaryFrom(binaryPath, binary, nil); err != nil {
 		return "", fmt.Errorf("Failed to install RTK binary: %v", err)
 	}
 	if err := addDirToProcessPath(dir); err != nil {
@@ -279,7 +271,9 @@ func rtkInstallUnsupportedReason(os, arch string, major, minor int, known bool) 
 	return &reason
 }
 
-func downloadRTKRelease(ctx context.Context, asset rtkAsset) ([]byte, string, error) {
+// downloadRTKRelease streams the release archive into a temp file in dir and
+// returns it with the checksums.txt text.
+func downloadRTKRelease(ctx context.Context, asset rtkAsset, dir string) (*platform.TempFile, string, error) {
 	var release struct {
 		Assets []struct {
 			Name               string `json:"name"`
@@ -309,19 +303,35 @@ func downloadRTKRelease(ctx context.Context, asset rtkAsset) ([]byte, string, er
 	if err != nil {
 		return nil, "", err
 	}
-	archive, err := httpGet(ctx, archiveURL, "")
-	if err != nil {
-		return nil, "", fmt.Errorf("Failed to download RTK archive: %v", err)
-	}
 	checksums, err := httpGet(ctx, checksumsURL, "")
 	if err != nil {
 		return nil, "", fmt.Errorf("Failed to download RTK checksums: %v", err)
 	}
+	resp, err := httpOpen(ctx, archiveURL, "")
+	if err != nil {
+		return nil, "", fmt.Errorf("Failed to download RTK archive: %v", err)
+	}
+	defer resp.Close()
+	archive, err := platform.SpoolToTemp(dir, resp)
+	if err != nil {
+		return nil, "", fmt.Errorf("Failed to download RTK archive: %v", err)
+	}
 	return archive, string(checksums), nil
 }
 
-// httpGet GETs url with Jean's user agent and returns a 2xx body.
+// httpGet GETs a small document (JSON, checksums) of at most 1 MB.
 func httpGet(ctx context.Context, url, accept string) ([]byte, error) {
+	body, err := httpOpen(ctx, url, accept)
+	if err != nil {
+		return nil, err
+	}
+	defer body.Close()
+	return io.ReadAll(io.LimitReader(body, 1<<20))
+}
+
+// httpOpen GETs url with Jean's user agent and returns a 2xx body. The
+// caller closes it.
+func httpOpen(ctx context.Context, url, accept string) (io.ReadCloser, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
@@ -334,11 +344,11 @@ func httpGet(ctx context.Context, url, accept string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		resp.Body.Close()
 		return nil, fmt.Errorf("HTTP status client error (%s) for url (%s)", resp.Status, url)
 	}
-	return io.ReadAll(resp.Body)
+	return resp.Body, nil
 }
 
 func rtkExpectedChecksum(checksums, assetName string) (string, bool) {
@@ -351,66 +361,37 @@ func rtkExpectedChecksum(checksums, assetName string) (string, bool) {
 	return "", false
 }
 
-func verifyRTKChecksum(archive []byte, checksums, assetName string) error {
+// verifyRTKChecksum compares actual, a hex SHA-256, with the asset's line in
+// checksums.txt.
+func verifyRTKChecksum(actual, checksums, assetName string) error {
 	expected, ok := rtkExpectedChecksum(checksums, assetName)
 	if !ok {
 		return fmt.Errorf("Checksum for %s not found", assetName)
 	}
-	sum := sha256.Sum256(archive)
-	if actual := hex.EncodeToString(sum[:]); expected != actual {
+	if expected != actual {
 		return fmt.Errorf("RTK checksum mismatch for %s: expected %s, got %s", assetName, expected, actual)
 	}
 	return nil
 }
 
-func extractRTKZipBinary(archive []byte, binaryName string) ([]byte, error) {
-	reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+// extractRTKBinary extracts the RTK binary from the release archive into a
+// temp file in dir.
+func extractRTKBinary(archive *platform.TempFile, asset rtkAsset, dir string) (*platform.TempFile, error) {
+	kind, match := "tar.gz", func(name string) bool { return filepath.Base(name) == asset.binaryName }
+	if asset.zip {
+		kind, match = "zip", func(name string) bool {
+			parts, ok := enclosedParts(name)
+			return ok && len(parts) > 0 && parts[len(parts)-1] == asset.binaryName && !strings.HasSuffix(name, "/")
+		}
+	}
+	binary, err := platform.ExtractEntry(archive, asset.zip, dir, match)
 	if err != nil {
-		return nil, fmt.Errorf("Failed to open RTK zip: %v", err)
+		return nil, fmt.Errorf("Failed to read RTK binary from %s: %v", kind, err)
 	}
-	for _, file := range reader.File {
-		parts, ok := enclosedParts(file.Name)
-		if !ok || len(parts) == 0 || parts[len(parts)-1] != binaryName || strings.HasSuffix(file.Name, "/") {
-			continue
-		}
-		in, err := file.Open()
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read RTK zip entry: %v", err)
-		}
-		binary, err := io.ReadAll(in)
-		in.Close()
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read RTK binary from zip: %v", err)
-		}
-		return binary, nil
+	if binary == nil {
+		return nil, fmt.Errorf("RTK binary %s not found in %s", asset.binaryName, kind)
 	}
-	return nil, fmt.Errorf("RTK binary %s not found in zip", binaryName)
-}
-
-func extractRTKTarGzBinary(archive []byte, binaryName string) ([]byte, error) {
-	gz, err := gzip.NewReader(bytes.NewReader(archive))
-	if err != nil {
-		return nil, fmt.Errorf("Failed to read RTK tar entries: %v", err)
-	}
-	tr := tar.NewReader(gz)
-	for {
-		header, err := tr.Next()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read RTK tar entry: %v", err)
-		}
-		if filepath.Base(header.Name) != binaryName {
-			continue
-		}
-		binary, err := io.ReadAll(tr)
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read RTK binary from tar: %v", err)
-		}
-		return binary, nil
-	}
-	return nil, fmt.Errorf("RTK binary %s not found in tar.gz", binaryName)
+	return binary, nil
 }
 
 func addDirToProcessPath(dir string) error {

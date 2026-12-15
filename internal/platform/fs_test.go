@@ -37,7 +37,7 @@ func TestWriteBinaryFileReplacesTheFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "claude")
 	for _, content := range []string{"v1", "v2"} {
-		if err := WriteBinaryFile(path, []byte(content)); err != nil {
+		if err := WriteBinaryFrom(path, strings.NewReader(content), nil); err != nil {
 			t.Fatal(err)
 		}
 	}

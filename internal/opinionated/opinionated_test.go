@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -839,26 +840,45 @@ func TestParsesHostGlibcVersion(t *testing.T) {
 }
 
 func TestVerifiesRTKChecksum(t *testing.T) {
-	archive := []byte("archive")
-	sum := sha256.Sum256(archive)
-	checksums := "abc123  rtk-aarch64-apple-darwin.tar.gz\n" + hex.EncodeToString(sum[:]) + "  rtk-x86_64-pc-windows-msvc.zip\n"
+	sum := sha256.Sum256([]byte("archive"))
+	actual := hex.EncodeToString(sum[:])
+	checksums := "abc123  rtk-aarch64-apple-darwin.tar.gz\n" + actual + "  rtk-x86_64-pc-windows-msvc.zip\n"
 	if got, ok := rtkExpectedChecksum(checksums, "rtk-aarch64-apple-darwin.tar.gz"); !ok || got != "abc123" {
 		t.Fatalf("checksum = %q", got)
 	}
-	if err := verifyRTKChecksum(archive, checksums, "rtk-x86_64-pc-windows-msvc.zip"); err != nil {
+	if err := verifyRTKChecksum(actual, checksums, "rtk-x86_64-pc-windows-msvc.zip"); err != nil {
 		t.Fatal(err)
 	}
-	if err := verifyRTKChecksum(archive, checksums, "rtk-aarch64-apple-darwin.tar.gz"); err == nil || !strings.HasPrefix(err.Error(), "RTK checksum mismatch for rtk-aarch64-apple-darwin.tar.gz: expected abc123, got ") {
+	if err := verifyRTKChecksum(actual, checksums, "rtk-aarch64-apple-darwin.tar.gz"); err == nil || !strings.HasPrefix(err.Error(), "RTK checksum mismatch for rtk-aarch64-apple-darwin.tar.gz: expected abc123, got ") {
 		t.Fatalf("mismatch = %v", err)
 	}
-	if err := verifyRTKChecksum(archive, checksums, "other"); err == nil || err.Error() != "Checksum for other not found" {
+	if err := verifyRTKChecksum(actual, checksums, "other"); err == nil || err.Error() != "Checksum for other not found" {
 		t.Fatalf("missing = %v", err)
 	}
 }
 
 func TestExtractsRTKBinaryFromArchives(t *testing.T) {
-	binary, err := extractRTKZipBinary(zipArchive(t, map[string]string{"dir/rtk.exe": "binary"}), "rtk.exe")
-	if err != nil || string(binary) != "binary" {
+	dir := t.TempDir()
+	extract := func(archive []byte, asset rtkAsset) (string, error) {
+		spooled, err := platform.SpoolToTemp(dir, bytes.NewReader(archive))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer spooled.Close()
+		binary, err := extractRTKBinary(spooled, asset, dir)
+		if err != nil {
+			return "", err
+		}
+		defer binary.Close()
+		data, err := io.ReadAll(binary)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data), nil
+	}
+	windows := rtkAsset{"rtk.zip", "rtk.exe", true}
+	binary, err := extract(zipArchive(t, map[string]string{"../rtk.exe": "escape", "dir/rtk.exe": "binary"}), windows)
+	if err != nil || binary != "binary" {
 		t.Fatalf("zip = %q, %v", binary, err)
 	}
 
@@ -871,12 +891,18 @@ func TestExtractsRTKBinaryFromArchives(t *testing.T) {
 	}
 	_ = tw.Close()
 	_ = gz.Close()
-	binary, err = extractRTKTarGzBinary(buf.Bytes(), "rtk")
-	if err != nil || string(binary) != "elf" {
+	binary, err = extract(buf.Bytes(), rtkAsset{"rtk.tar.gz", "rtk", false})
+	if err != nil || binary != "elf" {
 		t.Fatalf("tar.gz = %q, %v", binary, err)
 	}
-	if _, err := extractRTKTarGzBinary(buf.Bytes(), "missing"); err == nil || err.Error() != "RTK binary missing not found in tar.gz" {
+	if _, err := extract(buf.Bytes(), rtkAsset{"rtk.tar.gz", "missing", false}); err == nil || err.Error() != "RTK binary missing not found in tar.gz" {
 		t.Fatalf("missing = %v", err)
+	}
+	if _, err := extract(zipArchive(t, map[string]string{"../rtk.exe": "escape"}), windows); err == nil || err.Error() != "RTK binary rtk.exe not found in zip" {
+		t.Fatalf("zip escape = %v", err)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 0 {
+		t.Fatalf("temp files left: %v", left)
 	}
 }
 

@@ -1,15 +1,11 @@
 package gh
 
 import (
-	"archive/tar"
-	"archive/zip"
 	"bytes"
-	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"os"
@@ -407,22 +403,27 @@ func Install(ctx context.Context, rt *core.Runtime, requested *string) error {
 	archiveName := fmt.Sprintf("gh_%s_%s.%s", version, plat, ext)
 	url := fmt.Sprintf("%s/v%s/%s", downloadBase, version, archiveName)
 
-	emitProgress(rt, "downloading", "Downloading GitHub CLI...", 20)
-	archive, err := download(ctx, url)
-	if err != nil {
-		return err
+	// Spool to the install dir: the OS temp dir is RAM-backed on many servers.
+	spoolDir := ""
+	if !wsl.Enabled {
+		if spoolDir, err = ensureCLIDir(rt); err != nil {
+			return err
+		}
 	}
 
-	emitProgress(rt, "extracting", "Extracting archive...", 40)
-	var binary []byte
-	if ext == "zip" {
-		binary, err = extractFromZip(archive, plat)
-	} else {
-		binary, err = extractFromTarGz(archive)
-	}
+	emitProgress(rt, "downloading", "Downloading GitHub CLI...", 20)
+	archive, err := download(ctx, url, spoolDir)
 	if err != nil {
 		return err
 	}
+	defer archive.Close()
+
+	emitProgress(rt, "extracting", "Extracting archive...", 40)
+	binary, err := extractBinary(archive, ext, plat, spoolDir)
+	if err != nil {
+		return err
+	}
+	defer binary.Close()
 
 	emitProgress(rt, "installing", "Installing GitHub CLI...", 60)
 	if wsl.Enabled {
@@ -430,7 +431,7 @@ func Install(ctx context.Context, rt *core.Runtime, requested *string) error {
 		if err != nil {
 			return err
 		}
-		if err := platform.WSLWriteBytes(wsl.Distro, unixPath, binary); err != nil {
+		if err := platform.WSLWriteFrom(wsl.Distro, unixPath, binary); err != nil {
 			return fmt.Errorf("Failed to write binary into WSL: %v", err)
 		}
 		if err := platform.WSLChmodExec(wsl.Distro, unixPath); err != nil {
@@ -445,11 +446,8 @@ func Install(ctx context.Context, rt *core.Runtime, requested *string) error {
 		return nil
 	}
 
-	if _, err := ensureCLIDir(rt); err != nil {
-		return err
-	}
 	binaryPath := ManagedBinaryPath(rt)
-	if err := platform.WriteBinaryFile(binaryPath, binary); err != nil {
+	if err := platform.WriteBinaryFrom(binaryPath, binary, nil); err != nil {
 		return fmt.Errorf("Failed to copy binary: %v", err)
 	}
 	emitProgress(rt, "verifying", "Verifying installation...", 80)
@@ -468,7 +466,8 @@ func Install(ctx context.Context, rt *core.Runtime, requested *string) error {
 	return nil
 }
 
-func download(ctx context.Context, url string) ([]byte, error) {
+// download spools url into a temp file in dir.
+func download(ctx context.Context, url, dir string) (*platform.TempFile, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("Failed to download GitHub CLI: %v", err)
@@ -482,11 +481,11 @@ func download(ctx context.Context, url string) ([]byte, error) {
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return nil, fmt.Errorf("Failed to download GitHub CLI: HTTP %s", statusText(resp.StatusCode))
 	}
-	data, err := io.ReadAll(resp.Body)
+	archive, err := platform.SpoolToTemp(dir, resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("Failed to read archive content: %v", err)
 	}
-	return data, nil
+	return archive, nil
 }
 
 func verifyBinary(binaryPath string) error {
@@ -549,18 +548,18 @@ func latestVersion(ctx context.Context, rt *core.Runtime) string {
 	return fallbackVersion
 }
 
-// enclosedName returns the zip entry name, or false when it is absolute or
-// escapes the archive root.
-func enclosedName(name string) (string, bool) {
+// enclosedName is false when the archive entry is absolute or escapes the
+// archive root.
+func enclosedName(name string) bool {
 	if strings.Contains(name, "\x00") || strings.HasPrefix(name, "/") || filepath.IsAbs(name) {
-		return "", false
+		return false
 	}
 	for _, part := range strings.Split(strings.ReplaceAll(name, `\`, "/"), "/") {
 		if part == ".." {
-			return "", false
+			return false
 		}
 	}
-	return name, true
+	return true
 }
 
 // isBinBinary reports whether name is <anything>/bin/<binary>.
@@ -568,62 +567,23 @@ func isBinBinary(name, binary string) bool {
 	return path.Base(name) == binary && path.Base(path.Dir(name)) == "bin"
 }
 
-// extractFromZip returns the gh binary from a macOS/Windows release zip:
-// gh_<version>_<platform>/bin/gh[.exe] or bin/gh.exe.
-func extractFromZip(archive []byte, plat string) ([]byte, error) {
+// extractBinary copies the gh binary out of a release archive (ext "zip" or
+// "tar.gz") into a temp file in dir: gh_<version>_<platform>/bin/gh[.exe].
+func extractBinary(archive *platform.TempFile, ext, plat, dir string) (*platform.TempFile, error) {
 	expected := "gh"
 	if strings.HasPrefix(plat, "windows_") {
 		expected = "gh.exe"
 	}
-	reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+	binary, err := platform.ExtractEntry(archive, ext == "zip", dir, func(name string) bool {
+		return enclosedName(name) && isBinBinary(name, expected)
+	})
 	if err != nil {
-		return nil, fmt.Errorf("Failed to open zip archive: %v", err)
+		return nil, err
 	}
-	for _, file := range reader.File {
-		name, ok := enclosedName(file.Name)
-		if !ok || !isBinBinary(name, expected) {
-			continue
-		}
-		rc, err := file.Open()
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read zip entry: %v", err)
-		}
-		data, err := io.ReadAll(rc)
-		rc.Close()
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read binary from zip: %v", err)
-		}
-		return data, nil
+	if binary == nil {
+		return nil, fmt.Errorf("Binary '%s' not found inside gh %s archive", expected, ext)
 	}
-	return nil, fmt.Errorf("Binary '%s' not found inside gh zip archive", expected)
-}
-
-// extractFromTarGz returns the gh binary from a Linux release tarball
-// (gh_<version>_<platform>/bin/gh).
-func extractFromTarGz(archive []byte) ([]byte, error) {
-	gz, err := gzip.NewReader(bytes.NewReader(archive))
-	if err != nil {
-		return nil, fmt.Errorf("Failed to read tar entries: %v", err)
-	}
-	tr := tar.NewReader(gz)
-	for {
-		header, err := tr.Next()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read tar entry: %v", err)
-		}
-		if !isBinBinary(header.Name, "gh") {
-			continue
-		}
-		data, err := io.ReadAll(tr)
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read binary from tar.gz: %v", err)
-		}
-		return data, nil
-	}
-	return nil, errors.New("Binary 'gh' not found inside gh tar.gz archive")
+	return binary, nil
 }
 
 // CheckAuth reports whether gh is logged in (`gh auth status --active`).

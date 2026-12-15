@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -233,37 +234,60 @@ func TestReleasesSortNewestFirstAndDedupe(t *testing.T) {
 	}
 }
 
+func spool(t *testing.T, data []byte) *platform.TempFile {
+	t.Helper()
+	f, err := platform.SpoolToTemp(t.TempDir(), bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { f.Close() })
+	return f
+}
+
+func extracted(t *testing.T, archive []byte, url, binaryName string) (string, error) {
+	t.Helper()
+	f, err := extractDevinBinary(spool(t, archive), url, t.TempDir(), binaryName)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(f)
+	return string(data), err
+}
+
 func TestRejectsChecksumMismatch(t *testing.T) {
-	if err := verifySHA256([]byte("devin"), "deadbeef"); err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
+	actual := spool(t, []byte("devin")).SHA256
+	if err := verifySHA256(actual, "deadbeef"); err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
 		t.Fatalf("got %v", err)
 	}
 	sum := sha256.Sum256([]byte("devin"))
-	actual := hex.EncodeToString(sum[:])
-	if err := verifySHA256([]byte("devin"), actual); err != nil {
+	expected := hex.EncodeToString(sum[:])
+	if err := verifySHA256(actual, expected); err != nil {
 		t.Fatal(err)
 	}
-	if err := verifySHA256([]byte("devin"), strings.ToUpper(actual)); err != nil {
+	if err := verifySHA256(actual, " "+strings.ToUpper(expected)+"\n"); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestExtractsBinDevinFromTarGzAndZip(t *testing.T) {
-	tarGz := sampleTarGz(t, map[string]string{"bin/devin": "unix-devin"})
-	if got, err := extractFromTarGz(tarGz, "devin"); err != nil || string(got) != "unix-devin" {
+	const tarURL, zipURL = "https://static.devin.ai/devin.tar.gz", "https://static.devin.ai/devin.zip"
+	tarGz := sampleTarGz(t, map[string]string{"devin": "loose", "bin/devin": "unix-devin"})
+	if got, err := extracted(t, tarGz, tarURL, "devin"); err != nil || got != "unix-devin" {
 		t.Fatalf("got %q, %v", got, err)
 	}
 	zipped := sampleZip(t, [][2]string{{"share/devin/docs/readme", "docs"}, {"devin.exe", "loose"}, {"bin/devin.exe", "win-devin"}})
-	if got, err := extractFromZip(zipped, "devin.exe"); err != nil || string(got) != "win-devin" {
+	if got, err := extracted(t, zipped, zipURL, "devin.exe"); err != nil || got != "win-devin" {
 		t.Fatalf("got %q, %v", got, err)
 	}
-	if _, err := extractDevinBinary(tarGz, "https://static.devin.ai/devin.tar.gz", "devin"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := extractDevinBinary([]byte("nope"), "https://example.com/devin.bin", "devin"); err == nil {
+	if _, err := extracted(t, []byte("nope"), "https://example.com/devin.bin", "devin"); err == nil {
 		t.Fatal("unknown archive format accepted")
 	}
-	if _, err := extractFromTarGz(tarGz, "other"); err == nil || err.Error() != "Could not find bin/other in the Devin tar.gz archive" {
+	if _, err := extracted(t, tarGz, tarURL, "other"); err == nil || err.Error() != "Could not find bin/other in the Devin tar.gz archive" {
 		t.Fatalf("got %v", err)
+	}
+	if _, err := extracted(t, []byte("junk"), tarURL, "devin"); err == nil {
+		t.Fatal("junk archive must fail")
 	}
 }
 

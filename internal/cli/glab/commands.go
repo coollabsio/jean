@@ -1,13 +1,8 @@
 package glab
 
 import (
-	"archive/tar"
-	"archive/zip"
 	"bytes"
-	"compress/gzip"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -202,14 +197,13 @@ func expectedChecksum(checksums, name string) (string, bool) {
 	return "", false
 }
 
-// verifyArchiveChecksum compares the archive bytes to its checksums.txt entry.
-func verifyArchiveChecksum(archive []byte, checksums, name string) error {
+// verifyArchiveChecksum compares the archive's SHA-256 hex digest to its
+// checksums.txt entry.
+func verifyArchiveChecksum(actual, checksums, name string) error {
 	expected, ok := expectedChecksum(checksums, name)
 	if !ok {
 		return fmt.Errorf("GitLab CLI checksums.txt has no entry for %s", name)
 	}
-	sum := sha256.Sum256(archive)
-	actual := hex.EncodeToString(sum[:])
 	if !strings.EqualFold(actual, strings.TrimSpace(expected)) {
 		return fmt.Errorf("GitLab CLI checksum mismatch for %s: expected %s, got %s", name, expected, actual)
 	}
@@ -422,22 +416,46 @@ func runningSessionsError() error {
 	return fmt.Errorf("Cannot install GitLab CLI while %d %s running. Please stop all active sessions first.", count, verb)
 }
 
-// download GETs url; what names it in request errors, readWhat in body
-// read errors.
-func download(ctx context.Context, url, what, readWhat string) ([]byte, error) {
+// openURL GETs url and returns the body of a 2xx response; what names it in
+// errors.
+func openURL(ctx context.Context, url, what string) (io.ReadCloser, error) {
 	resp, err := get(ctx, url)
 	if err != nil {
 		return nil, fmt.Errorf("Failed to download %s: %v", what, err)
 	}
-	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		resp.Body.Close()
 		return nil, fmt.Errorf("Failed to download %s: HTTP %s", what, statusText(resp.StatusCode))
 	}
-	data, err := io.ReadAll(resp.Body)
+	return resp.Body, nil
+}
+
+// downloadArchive spools the release archive into a temp file in dir.
+func downloadArchive(ctx context.Context, url, dir string) (*platform.TempFile, error) {
+	body, err := openURL(ctx, url, "GitLab CLI")
 	if err != nil {
-		return nil, fmt.Errorf("Failed to read %s: %v", readWhat, err)
+		return nil, err
 	}
-	return data, nil
+	defer body.Close()
+	archive, err := platform.SpoolToTemp(dir, body)
+	if err != nil {
+		return nil, fmt.Errorf("Failed to read archive content: %v", err)
+	}
+	return archive, nil
+}
+
+// downloadChecksums returns checksums.txt, read up to 1 MB.
+func downloadChecksums(ctx context.Context, url string) (string, error) {
+	body, err := openURL(ctx, url, "GitLab CLI checksums")
+	if err != nil {
+		return "", err
+	}
+	defer body.Close()
+	data, err := io.ReadAll(io.LimitReader(body, 1<<20))
+	if err != nil {
+		return "", fmt.Errorf("Failed to read GitLab CLI checksums: %v", err)
+	}
+	return string(data), nil
 }
 
 // Install downloads glab from GitLab releases, verifies it against
@@ -465,29 +483,34 @@ func Install(ctx context.Context, rt *core.Runtime, requested *string) error {
 	}
 	name := archiveName(version, plat, ext)
 
+	// Spool to the install dir: the OS temp dir is RAM-backed on many servers.
+	spoolDir := ""
+	if !wsl.Enabled {
+		if spoolDir, err = ensureCLIDir(rt); err != nil {
+			return err
+		}
+	}
+
 	emitProgress(rt, "downloading", "Downloading GitLab CLI...", 20)
-	archive, err := download(ctx, releaseAssetURL(version, plat, ext), "GitLab CLI", "archive content")
+	archive, err := downloadArchive(ctx, releaseAssetURL(version, plat, ext), spoolDir)
 	if err != nil {
 		return err
 	}
-	checksums, err := download(ctx, checksumsURL(version), "GitLab CLI checksums", "GitLab CLI checksums")
+	defer archive.Close()
+	checksums, err := downloadChecksums(ctx, checksumsURL(version))
 	if err != nil {
 		return err
 	}
-	if err := verifyArchiveChecksum(archive, string(checksums), name); err != nil {
+	if err := verifyArchiveChecksum(archive.SHA256, checksums, name); err != nil {
 		return err
 	}
 
 	emitProgress(rt, "extracting", "Extracting archive...", 40)
-	var binary []byte
-	if ext == "zip" {
-		binary, err = extractFromZip(archive, plat)
-	} else {
-		binary, err = extractFromTarGz(archive)
-	}
+	binary, err := extractBinary(archive, ext, plat, spoolDir)
 	if err != nil {
 		return err
 	}
+	defer binary.Close()
 
 	emitProgress(rt, "installing", "Installing GitLab CLI...", 60)
 	if wsl.Enabled {
@@ -495,7 +518,7 @@ func Install(ctx context.Context, rt *core.Runtime, requested *string) error {
 		if err != nil {
 			return err
 		}
-		if err := platform.WSLWriteBytes(wsl.Distro, unixPath, binary); err != nil {
+		if err := platform.WSLWriteFrom(wsl.Distro, unixPath, binary); err != nil {
 			return fmt.Errorf("Failed to write binary into WSL: %v", err)
 		}
 		if err := platform.WSLChmodExec(wsl.Distro, unixPath); err != nil {
@@ -514,11 +537,8 @@ func Install(ctx context.Context, rt *core.Runtime, requested *string) error {
 		return nil
 	}
 
-	if _, err := ensureCLIDir(rt); err != nil {
-		return err
-	}
 	binaryPath := ManagedBinaryPath(rt)
-	if err := platform.WriteBinaryFile(binaryPath, binary); err != nil {
+	if err := platform.WriteBinaryFrom(binaryPath, binary, nil); err != nil {
 		return fmt.Errorf("Failed to copy binary: %v", err)
 	}
 	emitProgress(rt, "verifying", "Verifying installation...", 80)
@@ -595,7 +615,7 @@ func latestVersion(ctx context.Context, rt *core.Runtime) string {
 	return fallbackVersion
 }
 
-// enclosedName is false when the zip entry is absolute or escapes the
+// enclosedName is false when the archive entry is absolute or escapes the
 // archive root.
 func enclosedName(name string) bool {
 	if strings.Contains(name, "\x00") || strings.HasPrefix(name, "/") || filepath.IsAbs(name) {
@@ -609,61 +629,23 @@ func enclosedName(name string) bool {
 	return true
 }
 
-// extractFromZip returns glab[.exe] from a Windows release zip, matched by
-// file name anywhere in the archive.
-func extractFromZip(archive []byte, plat string) ([]byte, error) {
+// extractBinary copies glab[.exe] out of a release archive (ext "zip" or
+// "tar.gz"), matched by file name anywhere in it, into a temp file in dir.
+func extractBinary(archive *platform.TempFile, ext, plat, dir string) (*platform.TempFile, error) {
 	expected := "glab"
 	if strings.HasPrefix(plat, "windows_") {
 		expected = "glab.exe"
 	}
-	reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+	binary, err := platform.ExtractEntry(archive, ext == "zip", dir, func(name string) bool {
+		return enclosedName(name) && path.Base(name) == expected
+	})
 	if err != nil {
-		return nil, fmt.Errorf("Failed to open zip archive: %v", err)
+		return nil, err
 	}
-	for _, file := range reader.File {
-		if file.FileInfo().IsDir() || !enclosedName(file.Name) || path.Base(file.Name) != expected {
-			continue
-		}
-		rc, err := file.Open()
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read zip entry: %v", err)
-		}
-		data, err := io.ReadAll(rc)
-		rc.Close()
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read binary from zip: %v", err)
-		}
-		return data, nil
+	if binary == nil {
+		return nil, fmt.Errorf("Binary '%s' not found inside glab %s archive", expected, ext)
 	}
-	return nil, fmt.Errorf("Binary '%s' not found inside glab zip archive", expected)
-}
-
-// extractFromTarGz returns glab from a macOS/Linux release tarball, matched
-// by file name, skipping non-file entries.
-func extractFromTarGz(archive []byte) ([]byte, error) {
-	gz, err := gzip.NewReader(bytes.NewReader(archive))
-	if err != nil {
-		return nil, fmt.Errorf("Failed to read tar entries: %v", err)
-	}
-	tr := tar.NewReader(gz)
-	for {
-		header, err := tr.Next()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read tar entry: %v", err)
-		}
-		if header.Typeflag != tar.TypeReg || path.Base(header.Name) != "glab" {
-			continue
-		}
-		data, err := io.ReadAll(tr)
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read binary from tar.gz: %v", err)
-		}
-		return data, nil
-	}
-	return nil, errors.New("Binary 'glab' not found inside glab tar.gz archive")
+	return binary, nil
 }
 
 // authStatusArgs is `auth status`, plus `--hostname <host>` for a known host.

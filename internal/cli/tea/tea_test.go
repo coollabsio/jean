@@ -143,13 +143,13 @@ func TestVerifyChecksum(t *testing.T) {
 	sum := sha256.Sum256(binary)
 	digest := hex.EncodeToString(sum[:])
 	checksums := "aaaa  tea-0.16.0-linux-amd64.xz\n" + strings.ToUpper(digest) + "  tea-0.16.0-linux-amd64\n"
-	if err := verifyChecksum(binary, checksums, "tea-0.16.0-linux-amd64"); err != nil {
+	if err := verifyChecksum(digest, checksums, "tea-0.16.0-linux-amd64"); err != nil {
 		t.Fatal(err)
 	}
-	if err := verifyChecksum([]byte("tampered"), checksums, "tea-0.16.0-linux-amd64"); err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
+	if err := verifyChecksum("0000", checksums, "tea-0.16.0-linux-amd64"); err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
 		t.Fatalf("tampered: %v", err)
 	}
-	if err := verifyChecksum(binary, checksums, "tea-0.16.0-darwin-arm64"); err == nil || !strings.Contains(err.Error(), "no entry") {
+	if err := verifyChecksum(digest, checksums, "tea-0.16.0-darwin-arm64"); err == nil || !strings.Contains(err.Error(), "no entry") {
 		t.Fatalf("missing entry: %v", err)
 	}
 }
@@ -296,6 +296,9 @@ func TestInstallVerifiesChecksumAndUninstalls(t *testing.T) {
 	if got := strings.Join(stages, ","); got != "starting,downloading,installing,verifying,complete" {
 		t.Fatalf("stages: %s", got)
 	}
+	if left, _ := filepath.Glob(filepath.Join(CLIDir(rt), ".jean-download-*")); len(left) != 0 {
+		t.Fatalf("download temp files left behind: %v", left)
+	}
 	if s := CheckInstalled(rt); !s.Installed || *s.Version != "0.16.0" {
 		t.Fatalf("status: %+v", s)
 	}
@@ -304,6 +307,9 @@ func TestInstallVerifiesChecksumAndUninstalls(t *testing.T) {
 	err = Install(context.Background(), rt, ptr(" v0.16.0 "))
 	if err == nil || !strings.HasPrefix(err.Error(), "Gitea CLI checksum mismatch for "+name+": expected 0000, got ") {
 		t.Fatalf("tampered binary: %v", err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(CLIDir(rt), ".jean-download-*")); len(left) != 0 {
+		t.Fatalf("download temp files left behind: %v", left)
 	}
 
 	for range 2 {

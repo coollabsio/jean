@@ -1,13 +1,7 @@
 package devin
 
 import (
-	"archive/tar"
-	"archive/zip"
-	"bytes"
-	"compress/gzip"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -408,26 +402,36 @@ func install(ctx context.Context, rt *core.Runtime, version string) error {
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return fmt.Errorf("Failed to download Devin CLI: HTTP %s", resp.Status)
 	}
-	archive, err := io.ReadAll(resp.Body)
+	// Spool to the CLI dir on real disk, not tmpfs. A WSL target has no
+	// local install dir.
+	spoolDir := ""
+	if target.wslDistro == "" {
+		if spoolDir, err = ensureCLIDir(rt); err != nil {
+			return err
+		}
+	}
+	archive, err := platform.SpoolToTemp(spoolDir, resp.Body)
 	if err != nil {
 		return fmt.Errorf("Failed to read Devin CLI download: %v", err)
 	}
-	if err := verifySHA256(archive, expectedSHA); err != nil {
+	defer archive.Close()
+	if err := verifySHA256(archive.SHA256, expectedSHA); err != nil {
 		return err
 	}
 
 	emitProgress(rt, "extracting", "Extracting Devin CLI", 70)
-	binary, err := extractDevinBinary(archive, release.url, target.binaryName)
+	binary, err := extractDevinBinary(archive, release.url, spoolDir, target.binaryName)
 	if err != nil {
 		return err
 	}
+	defer binary.Close()
 
 	if target.wslDistro != "" {
 		unixPath, err := wslBinaryPath(target.wslDistro)
 		if err != nil {
 			return err
 		}
-		if err := platform.WSLWriteBytes(target.wslDistro, unixPath, binary); err != nil {
+		if err := platform.WSLWriteFrom(target.wslDistro, unixPath, binary); err != nil {
 			return fmt.Errorf("Failed to write Devin CLI into WSL: %v", err)
 		}
 		if err := platform.WSLChmodExec(target.wslDistro, unixPath); err != nil {
@@ -443,12 +447,8 @@ func install(ctx context.Context, rt *core.Runtime, version string) error {
 		return nil
 	}
 
-	dir, err := ensureCLIDir(rt)
-	if err != nil {
-		return err
-	}
-	binaryPath := filepath.Join(dir, target.binaryName)
-	if err := platform.WriteBinaryFile(binaryPath, binary); err != nil {
+	binaryPath := filepath.Join(spoolDir, target.binaryName)
+	if err := platform.WriteBinaryFrom(binaryPath, binary, nil); err != nil {
 		return fmt.Errorf("Failed to write Devin CLI: %v", err)
 	}
 	if runtime.GOOS != "windows" {
@@ -491,9 +491,7 @@ func uninstall(rt *core.Runtime) error {
 	return nil
 }
 
-func verifySHA256(data []byte, expected string) error {
-	sum := sha256.Sum256(data)
-	actual := hex.EncodeToString(sum[:])
+func verifySHA256(actual, expected string) error {
 	if !strings.EqualFold(actual, strings.TrimSpace(expected)) {
 		return fmt.Errorf("Devin CLI checksum mismatch. Expected %s, got %s.", expected, actual)
 	}
@@ -512,82 +510,34 @@ func binaryRank(path, binaryName string) int {
 	return 0
 }
 
-func extractDevinBinary(archive []byte, url, binaryName string) ([]byte, error) {
+// extractDevinBinary copies the best-ranked binaryName entry (see binaryRank)
+// out of the archive into a temp file in dir.
+func extractDevinBinary(archive *platform.TempFile, url, dir, binaryName string) (*platform.TempFile, error) {
 	lowered := strings.ToLower(url)
+	var isZip bool
+	var format string
 	switch {
 	case strings.Contains(lowered, ".zip"):
-		return extractFromZip(archive, binaryName)
+		isZip, format = true, "zip"
 	case strings.Contains(lowered, ".tar.gz") || strings.HasSuffix(lowered, ".tgz"):
-		return extractFromTarGz(archive, binaryName)
+		format = "tar.gz"
+	default:
+		return nil, fmt.Errorf("Unsupported Devin CLI archive format at %s. Expected tar.gz or zip.", url)
 	}
-	return nil, fmt.Errorf("Unsupported Devin CLI archive format at %s. Expected tar.gz or zip.", url)
-}
-
-func extractFromTarGz(archive []byte, binaryName string) ([]byte, error) {
-	gz, err := gzip.NewReader(bytes.NewReader(archive))
+	names, err := platform.ArchiveNames(archive, isZip)
 	if err != nil {
-		return nil, fmt.Errorf("Failed to read Devin archive: %v", err)
+		return nil, err
 	}
-	reader := tar.NewReader(gz)
-	bestRank := 0
-	var best []byte
-	for {
-		header, err := reader.Next()
-		if err == io.EOF {
-			break
+	bestRank, best := 0, ""
+	for _, name := range names {
+		if rank := binaryRank(name, binaryName); rank > bestRank {
+			bestRank, best = rank, name
 		}
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read Devin archive entry: %v", err)
-		}
-		if header.Typeflag != tar.TypeReg && header.Typeflag != tar.TypeCont {
-			continue
-		}
-		rank := binaryRank(header.Name, binaryName)
-		if rank <= bestRank {
-			continue
-		}
-		data, err := io.ReadAll(reader)
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read Devin binary from archive: %v", err)
-		}
-		bestRank, best = rank, data
 	}
 	if bestRank == 0 {
-		return nil, fmt.Errorf("Could not find bin/%s in the Devin tar.gz archive", binaryName)
+		return nil, fmt.Errorf("Could not find bin/%s in the Devin %s archive", binaryName, format)
 	}
-	return best, nil
-}
-
-func extractFromZip(archive []byte, binaryName string) ([]byte, error) {
-	reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
-	if err != nil {
-		return nil, fmt.Errorf("Failed to read Devin zip archive: %v", err)
-	}
-	bestRank := 0
-	var best []byte
-	for _, file := range reader.File {
-		if file.FileInfo().IsDir() {
-			continue
-		}
-		rank := binaryRank(file.Name, binaryName)
-		if rank <= bestRank {
-			continue
-		}
-		rc, err := file.Open()
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read Devin zip entry: %v", err)
-		}
-		data, err := io.ReadAll(rc)
-		rc.Close()
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read Devin binary from zip: %v", err)
-		}
-		bestRank, best = rank, data
-	}
-	if bestRank == 0 {
-		return nil, fmt.Errorf("Could not find bin/%s in the Devin zip archive", binaryName)
-	}
-	return best, nil
+	return platform.ExtractEntry(archive, isZip, dir, func(name string) bool { return name == best })
 }
 
 func verifyInstalledBinary(path string) error {

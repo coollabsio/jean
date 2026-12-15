@@ -301,11 +301,12 @@ func installIntoWSL(rt *core.Runtime, staged string) error {
 	if err != nil {
 		return err
 	}
-	binary, err := os.ReadFile(staged)
+	binary, err := os.Open(staged)
 	if err != nil {
 		return err
 	}
-	if err := platform.WSLWriteBytes(config.Distro, unixPath, binary); err != nil {
+	defer binary.Close()
+	if err := platform.WSLWriteFrom(config.Distro, unixPath, binary); err != nil {
 		return fmt.Errorf("Failed to write binary into WSL: %v", err)
 	}
 	if err := platform.WSLChmodExec(config.Distro, unixPath); err != nil {

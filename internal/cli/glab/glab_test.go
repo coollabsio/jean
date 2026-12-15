@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/platform"
 )
 
 // isolate gives the test its own data dir, HOME, and a PATH that holds only
@@ -206,19 +208,17 @@ func TestChecksums(t *testing.T) {
 		t.Fatal("no entry")
 	}
 
-	data := []byte("not-a-real-archive")
-	sum := sha256.Sum256(data)
-	actual := hex.EncodeToString(sum[:])
+	actual := "eb42f56eb1a789cf4f22aa5960ff0ef60cf1e7fc1295327501f9f59030d5ae2c"
 	name := "glab_1.2.3_linux_amd64.tar.gz"
-	err := verifyArchiveChecksum(data, "deadbeef  "+name+"\n", name)
+	err := verifyArchiveChecksum(actual, "deadbeef  "+name+"\n", name)
 	if err == nil || err.Error() != "GitLab CLI checksum mismatch for "+name+": expected deadbeef, got "+actual {
 		t.Fatalf("mismatch: %v", err)
 	}
-	err = verifyArchiveChecksum(data, "abc  other.tar.gz\n", name)
+	err = verifyArchiveChecksum(actual, "abc  other.tar.gz\n", name)
 	if err == nil || err.Error() != "GitLab CLI checksums.txt has no entry for "+name {
 		t.Fatalf("missing: %v", err)
 	}
-	if err := verifyArchiveChecksum(data, strings.ToUpper(actual)+"  "+name+"\n", name); err != nil {
+	if err := verifyArchiveChecksum(actual, strings.ToUpper(actual)+"  "+name+"\n", name); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -351,6 +351,9 @@ func TestInstallVerifiesChecksumAndUninstalls(t *testing.T) {
 	if got := strings.Join(stages, ","); got != "starting,downloading,extracting,installing,verifying,complete" {
 		t.Fatalf("stages: %s", got)
 	}
+	if left, _ := filepath.Glob(filepath.Join(CLIDir(rt), ".jean-download-*")); len(left) != 0 {
+		t.Fatalf("download temp files left behind: %v", left)
+	}
 	if s := CheckInstalled(rt); !s.Installed || *s.Version != "1.200.0" {
 		t.Fatalf("status: %+v", s)
 	}
@@ -359,6 +362,9 @@ func TestInstallVerifiesChecksumAndUninstalls(t *testing.T) {
 	err = Install(context.Background(), rt, ptr(" v1.200.0 "))
 	if err == nil || !strings.HasPrefix(err.Error(), "GitLab CLI checksum mismatch for "+name+": expected 0000, got ") {
 		t.Fatalf("tampered archive: %v", err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(CLIDir(rt), ".jean-download-*")); len(left) != 0 {
+		t.Fatalf("download temp files left behind: %v", left)
 	}
 
 	for range 2 {
@@ -403,13 +409,31 @@ func TestVersionExists(t *testing.T) {
 }
 
 func TestExtractSkipsDirectories(t *testing.T) {
-	if data, err := extractFromZip(glabArchive(t, "zip", "glab.exe", "exe"), "windows_amd64"); err != nil || string(data) != "exe" {
+	extract := func(archive []byte, ext, plat string) (string, error) {
+		dir := t.TempDir()
+		f, err := platform.SpoolToTemp(dir, bytes.NewReader(archive))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		binary, err := extractBinary(f, ext, plat, dir)
+		if err != nil {
+			return "", err
+		}
+		defer binary.Close()
+		data, err := io.ReadAll(binary)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data), nil
+	}
+	if data, err := extract(glabArchive(t, "zip", "glab.exe", "exe"), "zip", "windows_amd64"); err != nil || data != "exe" {
 		t.Fatalf("zip: %q %v", data, err)
 	}
-	if data, err := extractFromTarGz(glabArchive(t, "tar.gz", "glab", "bin")); err != nil || string(data) != "bin" {
+	if data, err := extract(glabArchive(t, "tar.gz", "glab", "bin"), "tar.gz", "linux_amd64"); err != nil || data != "bin" {
 		t.Fatalf("tar: %q %v", data, err)
 	}
-	if _, err := extractFromTarGz(glabArchive(t, "tar.gz", "other", "x")); err == nil ||
+	if _, err := extract(glabArchive(t, "tar.gz", "other", "x"), "tar.gz", "linux_amd64"); err == nil ||
 		err.Error() != "Binary 'glab' not found inside glab tar.gz archive" {
 		t.Fatalf("tar missing: %v", err)
 	}

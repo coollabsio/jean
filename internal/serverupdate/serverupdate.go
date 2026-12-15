@@ -1,12 +1,8 @@
 package serverupdate
 
 import (
-	"archive/tar"
 	"bytes"
-	"compress/gzip"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,6 +20,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/jeanmcp"
+	"github.com/coollabsio/jean/internal/platform"
 )
 
 const userAgent = "jean-server-updater"
@@ -260,32 +257,40 @@ func ApplyServerUpdate(ctx context.Context, rt *core.Runtime) (ServerUpdateApply
 	if !isNewerVersion(latest, current) {
 		return ServerUpdateApplyResult{Success: true, Version: current, Message: "Already running the latest version"}, nil
 	}
-	platform, err := currentPlatformKey()
+	key, err := currentPlatformKey()
 	if err != nil {
 		return ServerUpdateApplyResult{}, err
 	}
-	asset, ok := manifest.Platforms[platform]
+	asset, ok := manifest.Platforms[key]
 	if !ok {
-		return ServerUpdateApplyResult{}, fmt.Errorf("No update asset for platform '%s' in server-latest.json", platform)
+		return ServerUpdateApplyResult{}, fmt.Errorf("No update asset for platform '%s' in server-latest.json", key)
 	}
+	target, err := executablePath()
+	if err != nil {
+		return ServerUpdateApplyResult{}, err
+	}
+	// Spool next to the binary: on real disk, and renameable over it.
+	dir := filepath.Dir(target)
 
 	progress := func(stage string) {
 		_ = rt.Emit("server:update-progress", map[string]string{"stage": stage, "version": latest})
 	}
 	progress("downloading")
-	archive, err := downloadBytes(ctx, asset.URL)
+	archive, err := downloadUpdate(ctx, asset.URL, dir)
 	if err != nil {
 		return ServerUpdateApplyResult{}, err
 	}
-	if err := verifySHA256(archive, asset.SHA256); err != nil {
+	defer archive.Close()
+	if err := verifySHA256(archive.SHA256, asset.SHA256); err != nil {
 		return ServerUpdateApplyResult{}, err
 	}
 	progress("installing")
-	binary, err := extractServerBinary(archive)
+	binary, err := extractServerBinary(archive, dir)
 	if err != nil {
 		return ServerUpdateApplyResult{}, err
 	}
-	if err := installBinaryAtomically(binary); err != nil {
+	defer binary.Close()
+	if err := installBinary(binary, target); err != nil {
 		return ServerUpdateApplyResult{}, err
 	}
 	progress("restarting")
@@ -381,9 +386,14 @@ func fetchManifest(ctx context.Context) (ServerUpdateManifest, error) {
 // fetchJSON GETs url and decodes the body into out. what names the document
 // in errors ("server update manifest").
 func fetchJSON(ctx context.Context, url, what string, out any) error {
-	body, err := get(ctx, url, 30*time.Second, "Failed to fetch "+what)
+	r, err := get(ctx, url, 30*time.Second, "Failed to fetch "+what)
 	if err != nil {
 		return err
+	}
+	defer r.Close()
+	body, err := io.ReadAll(io.LimitReader(r, 1<<20))
+	if err != nil {
+		return fmt.Errorf("Failed to fetch %s: %v", what, err)
 	}
 	if err := json.Unmarshal(body, out); err != nil {
 		return fmt.Errorf("Invalid %s: %v", what, err)
@@ -391,11 +401,22 @@ func fetchJSON(ctx context.Context, url, what string, out any) error {
 	return nil
 }
 
-func downloadBytes(ctx context.Context, url string) ([]byte, error) {
-	return get(ctx, url, 300*time.Second, "Failed to download server update")
+// downloadUpdate streams the update archive into a temp file in dir.
+func downloadUpdate(ctx context.Context, url, dir string) (*platform.TempFile, error) {
+	body, err := get(ctx, url, 300*time.Second, "Failed to download server update")
+	if err != nil {
+		return nil, err
+	}
+	defer body.Close()
+	archive, err := platform.SpoolToTemp(dir, body)
+	if err != nil {
+		return nil, fmt.Errorf("Failed to read server update bytes: %v", err)
+	}
+	return archive, nil
 }
 
-func get(ctx context.Context, url string, timeout time.Duration, failure string) ([]byte, error) {
+// get GETs url and returns the 2xx body. The caller closes it.
+func get(ctx context.Context, url string, timeout time.Duration, failure string) (io.ReadCloser, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %v", failure, err)
@@ -405,15 +426,11 @@ func get(ctx context.Context, url string, timeout time.Duration, failure string)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %v", failure, err)
 	}
-	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		resp.Body.Close()
 		return nil, fmt.Errorf("%s: HTTP %s", failure, statusDisplay(resp.StatusCode))
 	}
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("Failed to read server update bytes: %v", err)
-	}
-	return body, nil
+	return resp.Body, nil
 }
 
 // statusDisplay formats a status as "404 Not Found".
@@ -425,74 +442,47 @@ func statusDisplay(code int) string {
 	return fmt.Sprintf("%d %s", code, text)
 }
 
-// verifySHA256 accepts a bare hex digest or a `shasum -a 256` line
-// ("<hash>  <file>").
-func verifySHA256(data []byte, expected string) error {
+// verifySHA256 compares the actual hex digest with a bare hex digest or a
+// `shasum -a 256` line ("<hash>  <file>").
+func verifySHA256(actual, expected string) error {
 	expected = strings.ToLower(strings.TrimSpace(expected))
 	if fields := strings.Fields(expected); len(fields) > 0 {
 		expected = fields[0]
 	}
-	sum := sha256.Sum256(data)
-	actual := hex.EncodeToString(sum[:])
 	if actual != expected {
 		return fmt.Errorf("Server update checksum mismatch (expected %s, got %s)", expected, actual)
 	}
 	return nil
 }
 
-// extractServerBinary returns the first jean-server file in a .tar.gz.
-// Release assets are named jean-server-linux-<arch>; local builds jean-server.
-func extractServerBinary(archive []byte) ([]byte, error) {
-	gz, err := gzip.NewReader(bytes.NewReader(archive))
+// extractServerBinary extracts the first jean-server file in the .tar.gz
+// into a temp file in dir. Release assets are named
+// jean-server-linux-<arch>; local builds jean-server.
+func extractServerBinary(archive *platform.TempFile, dir string) (*platform.TempFile, error) {
+	binary, err := platform.ExtractEntry(archive, false, dir, func(name string) bool {
+		name = filepath.Base(filepath.FromSlash(name))
+		return name == "jean-server" || strings.HasPrefix(name, "jean-server-linux-")
+	})
 	if err != nil {
-		return nil, fmt.Errorf("Failed to read server update tar entries: %v", err)
+		return nil, fmt.Errorf("Failed to read jean-server from archive: %v", err)
 	}
-	tr := tar.NewReader(gz)
-	for {
-		hdr, err := tr.Next()
-		if err == io.EOF {
-			return nil, errors.New("jean-server binary not found inside update archive")
-		}
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read server update tar entry: %v", err)
-		}
-		if hdr.Typeflag == tar.TypeDir {
-			continue
-		}
-		name := filepath.Base(filepath.FromSlash(hdr.Name))
-		if name != "jean-server" && !strings.HasPrefix(name, "jean-server-linux-") {
-			continue
-		}
-		data, err := io.ReadAll(tr)
-		if err != nil {
-			return nil, fmt.Errorf("Failed to read jean-server from archive: %v", err)
-		}
-		if len(data) == 0 {
-			return nil, errors.New("Extracted jean-server binary is empty")
-		}
-		return data, nil
+	if binary == nil {
+		return nil, errors.New("jean-server binary not found inside update archive")
 	}
+	if binary.Size == 0 {
+		binary.Close()
+		return nil, errors.New("Extracted jean-server binary is empty")
+	}
+	return binary, nil
 }
 
-// installBinaryAtomically writes binary next to the running executable and
-// renames it over the executable.
-func installBinaryAtomically(binary []byte) error {
-	target, err := executablePath()
-	if err != nil {
-		return err
-	}
-	temp := filepath.Join(filepath.Dir(target), fmt.Sprintf("%s.new-%d", filepath.Base(target), os.Getpid()))
-	if err := os.WriteFile(temp, binary, 0o755); err != nil {
-		_ = os.Remove(temp)
-		return fmt.Errorf("Failed to write update binary: %v", err)
-	}
-	// WriteFile's mode is masked by umask and ignored for an existing file.
-	if err := os.Chmod(temp, 0o755); err != nil {
-		_ = os.Remove(temp)
+// installBinary makes binary (a temp file next to target) executable and
+// renames it over target.
+func installBinary(binary *platform.TempFile, target string) error {
+	if err := binary.Chmod(0o755); err != nil {
 		return fmt.Errorf("Failed to set update binary permissions: %v", err)
 	}
-	if err := os.Rename(temp, target); err != nil {
-		_ = os.Remove(temp)
+	if err := os.Rename(binary.Name(), target); err != nil {
 		return fmt.Errorf("Failed to replace jean-server binary at %s: %v", target, err)
 	}
 	return nil

@@ -3,8 +3,6 @@ package tea
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -238,14 +236,13 @@ func expectedChecksum(checksums, name string) (string, bool) {
 	return "", false
 }
 
-// verifyChecksum compares the binary to its checksums.txt entry.
-func verifyChecksum(binary []byte, checksums, name string) error {
+// verifyChecksum compares the binary's SHA-256 hex digest to its
+// checksums.txt entry.
+func verifyChecksum(actual, checksums, name string) error {
 	expected, ok := expectedChecksum(checksums, name)
 	if !ok {
 		return fmt.Errorf("Gitea CLI checksums.txt has no entry for %s", name)
 	}
-	sum := sha256.Sum256(binary)
-	actual := hex.EncodeToString(sum[:])
 	if !strings.EqualFold(actual, expected) {
 		return fmt.Errorf("Gitea CLI checksum mismatch for %s: expected %s, got %s", name, expected, actual)
 	}
@@ -452,20 +449,46 @@ func runningSessionsError() error {
 	return fmt.Errorf("Cannot install Gitea CLI while %d %s running. Please stop all active sessions first.", count, verb)
 }
 
-func download(ctx context.Context, url, what string) ([]byte, error) {
+// openURL GETs url and returns the body of a 2xx response; what names it in
+// errors.
+func openURL(ctx context.Context, url, what string) (io.ReadCloser, error) {
 	resp, err := get(ctx, url)
 	if err != nil {
 		return nil, fmt.Errorf("Failed to download %s: %v", what, err)
 	}
-	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		resp.Body.Close()
 		return nil, fmt.Errorf("Failed to download %s: HTTP %s", what, statusText(resp.StatusCode))
 	}
-	data, err := io.ReadAll(resp.Body)
+	return resp.Body, nil
+}
+
+// downloadBinary spools the release binary into a temp file in dir.
+func downloadBinary(ctx context.Context, url, dir string) (*platform.TempFile, error) {
+	body, err := openURL(ctx, url, "Gitea CLI")
 	if err != nil {
-		return nil, fmt.Errorf("Failed to read %s: %v", what, err)
+		return nil, err
 	}
-	return data, nil
+	defer body.Close()
+	binary, err := platform.SpoolToTemp(dir, body)
+	if err != nil {
+		return nil, fmt.Errorf("Failed to read Gitea CLI: %v", err)
+	}
+	return binary, nil
+}
+
+// downloadChecksums returns checksums.txt, read up to 1 MB.
+func downloadChecksums(ctx context.Context, url string) (string, error) {
+	body, err := openURL(ctx, url, "Gitea CLI checksums")
+	if err != nil {
+		return "", err
+	}
+	defer body.Close()
+	data, err := io.ReadAll(io.LimitReader(body, 1<<20))
+	if err != nil {
+		return "", fmt.Errorf("Failed to read Gitea CLI checksums: %v", err)
+	}
+	return string(data), nil
 }
 
 // latestVersion returns the first stable supported release from the API,
@@ -521,16 +544,25 @@ func Install(ctx context.Context, rt *core.Runtime, requested *string) error {
 		return err
 	}
 
+	// Spool to the install dir: the OS temp dir is RAM-backed on many servers.
+	spoolDir := ""
+	if !wsl.Enabled {
+		if spoolDir, err = ensureCLIDir(rt); err != nil {
+			return err
+		}
+	}
+
 	emitProgress(rt, "downloading", "Downloading Gitea CLI...", 20)
-	binary, err := download(ctx, assetURL(version, plat), "Gitea CLI")
+	binary, err := downloadBinary(ctx, assetURL(version, plat), spoolDir)
 	if err != nil {
 		return err
 	}
-	checksums, err := download(ctx, checksumsURL(version), "Gitea CLI checksums")
+	defer binary.Close()
+	checksums, err := downloadChecksums(ctx, checksumsURL(version))
 	if err != nil {
 		return err
 	}
-	if err := verifyChecksum(binary, string(checksums), assetName(version, plat)); err != nil {
+	if err := verifyChecksum(binary.SHA256, checksums, assetName(version, plat)); err != nil {
 		return err
 	}
 
@@ -540,7 +572,7 @@ func Install(ctx context.Context, rt *core.Runtime, requested *string) error {
 		if err != nil {
 			return err
 		}
-		if err := platform.WSLWriteBytes(wsl.Distro, unixPath, binary); err != nil {
+		if err := platform.WSLWriteFrom(wsl.Distro, unixPath, binary); err != nil {
 			return fmt.Errorf("Failed to write binary into WSL: %v", err)
 		}
 		if err := platform.WSLChmodExec(wsl.Distro, unixPath); err != nil {
@@ -559,11 +591,8 @@ func Install(ctx context.Context, rt *core.Runtime, requested *string) error {
 		return nil
 	}
 
-	if _, err := ensureCLIDir(rt); err != nil {
-		return err
-	}
 	binaryPath := ManagedBinaryPath(rt)
-	if err := platform.WriteBinaryFile(binaryPath, binary); err != nil {
+	if err := platform.WriteBinaryFrom(binaryPath, binary, nil); err != nil {
 		return fmt.Errorf("Failed to copy binary: %v", err)
 	}
 	emitProgress(rt, "verifying", "Verifying installation...", 80)

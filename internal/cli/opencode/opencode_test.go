@@ -7,6 +7,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -342,18 +343,39 @@ func zipArchive(t *testing.T, files map[string]string) []byte {
 	return buf.Bytes()
 }
 
+func spool(t *testing.T, data []byte) *platform.TempFile {
+	t.Helper()
+	f, err := platform.SpoolToTemp(t.TempDir(), bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { f.Close() })
+	return f
+}
+
+func extracted(t *testing.T, archive []byte, isZip bool, binaryName string) (string, error) {
+	t.Helper()
+	f, err := extractBinary(spool(t, archive), isZip, t.TempDir(), binaryName)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(f)
+	return string(data), err
+}
+
 func TestExtractsTheNamedBinaryFromBothArchiveFormats(t *testing.T) {
 	files := map[string]string{"README.md": "x", "dist/opencode": "BIN"}
-	if got, err := extractFromTarGz(tarGz(t, files), "opencode"); err != nil || string(got) != "BIN" {
+	if got, err := extracted(t, tarGz(t, files), false, "opencode"); err != nil || got != "BIN" {
 		t.Fatalf("tar.gz: %q, %v", got, err)
 	}
-	if got, err := extractFromZip(zipArchive(t, files), "opencode"); err != nil || string(got) != "BIN" {
+	if got, err := extracted(t, zipArchive(t, files), true, "opencode"); err != nil || got != "BIN" {
 		t.Fatalf("zip: %q, %v", got, err)
 	}
-	if _, err := extractFromZip(zipArchive(t, files), "opencode.exe"); err == nil || err.Error() != "Could not find 'opencode.exe' binary in the zip archive" {
+	if _, err := extracted(t, zipArchive(t, files), true, "opencode.exe"); err == nil || err.Error() != "Could not find 'opencode.exe' binary in the zip archive" {
 		t.Fatalf("got %v", err)
 	}
-	if _, err := extractFromTarGz([]byte("junk"), "opencode"); err == nil {
+	if _, err := extracted(t, []byte("junk"), false, "opencode"); err == nil {
 		t.Fatal("junk archive must fail")
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -21,6 +22,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/jeanmcp"
+	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
@@ -53,13 +55,13 @@ func TestVerifySHA256AcceptsShasumLines(t *testing.T) {
 	data := []byte("hello")
 	sum := sha256.Sum256(data)
 	hash := hex.EncodeToString(sum[:])
-	if err := verifySHA256(data, hash); err != nil {
+	if err := verifySHA256(hash, hash); err != nil {
 		t.Fatal(err)
 	}
-	if err := verifySHA256(data, strings.ToUpper(hash)+"  jean-server.tar.gz\n"); err != nil {
+	if err := verifySHA256(hash, strings.ToUpper(hash)+"  jean-server.tar.gz\n"); err != nil {
 		t.Fatal(err)
 	}
-	if err := verifySHA256(data, "deadbeef"); err == nil || err.Error() != "Server update checksum mismatch (expected deadbeef, got "+hash+")" {
+	if err := verifySHA256(hash, "deadbeef"); err == nil || err.Error() != "Server update checksum mismatch (expected deadbeef, got "+hash+")" {
 		t.Fatalf("mismatch: %v", err)
 	}
 }
@@ -97,16 +99,34 @@ func tarGz(t *testing.T, entries ...tarEntry) []byte {
 }
 
 func TestExtractServerBinary(t *testing.T) {
+	dir := t.TempDir()
+	extractServerBinary := func(archive []byte) (string, error) {
+		spooled, err := platform.SpoolToTemp(dir, bytes.NewReader(archive))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer spooled.Close()
+		binary, err := extractServerBinary(spooled, dir)
+		if err != nil {
+			return "", err
+		}
+		defer binary.Close()
+		data, err := io.ReadAll(binary)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data), nil
+	}
 	payload := "#!/bin/sh\necho jean-server\n"
 	got, err := extractServerBinary(tarGz(t,
 		tarEntry{name: "dist/", dir: true},
 		tarEntry{name: "dist/README", body: "readme"},
 		tarEntry{name: "dist/jean-server-linux-amd64", body: payload},
 	))
-	if err != nil || string(got) != payload {
+	if err != nil || got != payload {
 		t.Fatalf("got %q, %v", got, err)
 	}
-	if got, err := extractServerBinary(tarGz(t, tarEntry{name: "jean-server", body: "x"})); err != nil || string(got) != "x" {
+	if got, err := extractServerBinary(tarGz(t, tarEntry{name: "jean-server", body: "x"})); err != nil || got != "x" {
 		t.Fatalf("plain name: %q, %v", got, err)
 	}
 	if _, err := extractServerBinary(tarGz(t, tarEntry{name: "other", body: "x"})); err == nil || err.Error() != "jean-server binary not found inside update archive" {
@@ -114,6 +134,9 @@ func TestExtractServerBinary(t *testing.T) {
 	}
 	if _, err := extractServerBinary(tarGz(t, tarEntry{name: "jean-server", body: ""})); err == nil || err.Error() != "Extracted jean-server binary is empty" {
 		t.Fatalf("empty: %v", err)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 0 {
+		t.Fatalf("temp files left: %v", left)
 	}
 }
 
@@ -340,8 +363,8 @@ func TestHeadlessApplyInstallsVerifiedBinary(t *testing.T) {
 	if ev := events(); strings.Join(ev, "\n") != strings.Join(wantEvents, "\n") {
 		t.Fatalf("events = %v", ev)
 	}
-	if leftovers, _ := filepath.Glob(exe + ".new-*"); len(leftovers) != 0 {
-		t.Fatalf("temp files left: %v", leftovers)
+	if entries, _ := os.ReadDir(filepath.Dir(exe)); len(entries) != 1 {
+		t.Fatalf("temp files left: %v", entries)
 	}
 
 	setAppVersion(t, "0.2.0")
