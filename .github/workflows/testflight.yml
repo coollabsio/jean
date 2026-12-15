@@ -45,16 +45,16 @@ permissions:
 
 jobs:
   ios:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v5
-      # App Store uploads need the iOS 26 SDK or later.
+      # App Store uploads need the iOS 27 SDK or later from April 2027 (ITMS-90725).
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: '27'
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
