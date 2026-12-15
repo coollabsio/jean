@@ -49,6 +49,14 @@ func serverPlatformName() string {
 // the check_system_prerequisites command.
 func CheckSystemPrerequisites() SystemPrerequisites {
 	git, node, npm := toolVersion("git"), toolVersion("node"), toolVersion("npm")
+	if git == nil || node == nil || npm == nil {
+		// An install since Jean started (onboarding runs nvm) is only on the
+		// login-shell PATH. npm needs node on PATH (`#!/usr/bin/env node`),
+		// so reload PATH and check again instead of asking for a restart.
+		platform.FixMacOSPath()
+		platform.FixLinuxPath()
+		git, node, npm = toolVersion("git"), toolVersion("node"), toolVersion("npm")
+	}
 	var install *string
 	if runtime.GOOS == "linux" {
 		install = core.OptionalString(linuxAutomaticInstallCommand)
