@@ -21,7 +21,7 @@ import (
 )
 
 func TestRunStreamsReplyWithClaudeArgsAndEnv(t *testing.T) {
-	f := newFixture(t, "reply", nil)
+	f := newFixture(t, "reply", map[string]any{"claude_max_concurrent_subagents": 40})
 	input, output := f.newRun(t, "s-reply", "run-1", "hi there")
 	var gotPID int
 	req := &backend.TurnRequest{
@@ -90,6 +90,7 @@ func TestRunStreamsReplyWithClaudeArgsAndEnv(t *testing.T) {
 		"JEAN_SESSION_ID": "s-reply", "JEAN_WORKTREE_ID": "w1", "JEAN_MODEL": "opus-fast",
 		"JEAN_EXECUTION_MODE": "plan", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
 		"AGENT_BROWSER_SESSION": "jean-s-reply", "JEAN_MCP_DEPTH": "1",
+		"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "40",
 	} {
 		if env[key] != want {
 			t.Errorf("env %s = %q, want %q", key, env[key], want)

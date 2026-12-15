@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -611,9 +612,12 @@ func buildArgs(rt *core.Runtime, in argsInput) ([]string, []string) {
 	if cliSupportsFlag(in.CLIPath, systemPromptSnapshotFlag) {
 		args = append(args, systemPromptSnapshotFlag, "off")
 	}
-	if prefs, err := preferences.Load(rt); err == nil && prefs.ClaudeAutoCompactWindow != nil &&
-		isValidAutoCompactWindow(*prefs.ClaudeAutoCompactWindow) && cliSupportsFlag(in.CLIPath, autocompactFlag) {
-		args = append(args, autocompactFlag, *prefs.ClaudeAutoCompactWindow)
+	if prefs, err := preferences.Load(rt); err == nil {
+		if prefs.ClaudeAutoCompactWindow != nil && isValidAutoCompactWindow(*prefs.ClaudeAutoCompactWindow) &&
+			cliSupportsFlag(in.CLIPath, autocompactFlag) {
+			args = append(args, autocompactFlag, *prefs.ClaudeAutoCompactWindow)
+		}
+		env = append(env, maxConcurrentSubagentsEnv(prefs.ClaudeMaxConcurrentSubagents)...)
 	}
 
 	// Background tasks die with --print; force Task subagents to the
@@ -650,4 +654,13 @@ func useHost(rt *core.Runtime, cliPath string) bool {
 
 func sortedKeys(m map[string]any) []string {
 	return slices.Sorted(maps.Keys(m))
+}
+
+// maxConcurrentSubagentsEnv sets CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS; nil or
+// 0 keeps Claude's own limit (20, or higher from its server config).
+func maxConcurrentSubagentsEnv(limit *uint32) []string {
+	if limit == nil || *limit == 0 {
+		return nil
+	}
+	return []string{"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=" + strconv.FormatUint(uint64(*limit), 10)}
 }

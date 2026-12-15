@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -156,6 +157,9 @@ func runProcess(rt *core.Runtime, req *backend.TurnRequest, cliPath string, flag
 		"JEAN_SESSION_ID="+req.SessionID,
 		"JEAN_WORKTREE_ID="+req.WorktreeID,
 		depthKey+"="+depthValue)
+	if prefs, err := preferences.Load(rt); err == nil {
+		cmd.Env = append(cmd.Env, maxConcurrentSubagentsEnv(prefs.CopilotMaxConcurrentSubagents)...)
+	}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return fmt.Errorf("Cannot open Copilot stdin: %v", err)
@@ -363,4 +367,17 @@ func (t *turn) configureSession(sessionID string, config any) (any, error) {
 		}
 	}
 	return config, nil
+}
+
+// maxSubagentsLimit is the highest COPILOT_SUBAGENT_MAX_CONCURRENT Copilot
+// accepts.
+const maxSubagentsLimit = 256
+
+// maxConcurrentSubagentsEnv sets COPILOT_SUBAGENT_MAX_CONCURRENT, capped at
+// 256; nil or 0 keeps Copilot's own limit (set by the user's plan).
+func maxConcurrentSubagentsEnv(limit *uint32) []string {
+	if limit == nil || *limit == 0 {
+		return nil
+	}
+	return []string{"COPILOT_SUBAGENT_MAX_CONCURRENT=" + strconv.FormatUint(uint64(min(*limit, maxSubagentsLimit)), 10)}
 }

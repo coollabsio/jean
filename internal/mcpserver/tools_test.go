@@ -576,20 +576,35 @@ func TestUsageSnapshotsReportErrorsPerBackend(t *testing.T) {
 	}
 }
 
-func TestCodexSettingsToolsReadAndSaveMaxAgentThreads(t *testing.T) {
+func TestSubagentLimitToolsReadAndSavePerBackend(t *testing.T) {
 	f := newFixture(t)
-	if v := f.mustRun(t, "anon", "get_codex_settings", `{}`); path(v, "maxAgentThreads") != json.Number("3") {
-		t.Fatalf("default %v", v)
+	v := f.mustRun(t, "anon", "get_subagent_limits", `{}`)
+	if path(v, "codex") != json.Number("3") || path(v, "claude") != nil || path(v, "copilot") != nil {
+		t.Fatalf("defaults %v", v)
 	}
-	if v := f.mustRun(t, "anon", "set_codex_settings", `{"maxAgentThreads":128}`); path(v, "maxAgentThreads") != json.Number("128") {
+	f.mustRun(t, "anon", "set_subagent_limit", `{"backend":"codex","maxSubagents":128}`)
+	f.mustRun(t, "anon", "set_subagent_limit", `{"backend":" Claude ","maxSubagents":40}`)
+	v = f.mustRun(t, "anon", "set_subagent_limit", `{"backend":"copilot","maxSubagents":256}`)
+	if path(v, "codex") != json.Number("128") || path(v, "claude") != json.Number("40") || path(v, "copilot") != json.Number("256") {
 		t.Fatalf("set %v", v)
 	}
-	if prefs, err := preferences.Load(f.rt); err != nil || prefs.CodexMaxAgentThreads != 128 {
-		t.Fatalf("saved %d, %v", prefs.CodexMaxAgentThreads, err)
+	v = f.mustRun(t, "anon", "set_subagent_limit", `{"backend":"claude","maxSubagents":null}`)
+	if path(v, "claude") != nil {
+		t.Fatalf("reset %v", v)
 	}
-	for _, bad := range []string{`{}`, `{"maxAgentThreads":0}`, `{"maxAgentThreads":4294967296}`, `{"maxAgentThreads":2.5}`, `{"maxAgentThreads":"4"}`} {
-		if terr := f.mustFail(t, "anon", "set_codex_settings", bad); terr.Message != "maxAgentThreads must be a whole number of at least 1" {
-			t.Errorf("%s: %s", bad, terr.Message)
+	if prefs, err := preferences.Load(f.rt); err != nil || prefs.CodexMaxAgentThreads != 128 || prefs.ClaudeMaxConcurrentSubagents != nil || *prefs.CopilotMaxConcurrentSubagents != 256 {
+		t.Fatalf("saved %+v, %v", prefs, err)
+	}
+	for args, want := range map[string]string{
+		`{"backend":"codex","maxSubagents":null}`:  "maxSubagents for codex cannot be null",
+		`{"backend":"codex"}`:                      "maxSubagents for codex must be a whole number from 1 to 4294967295",
+		`{"backend":"claude","maxSubagents":0}`:    "maxSubagents for claude must be a whole number from 1 to 4294967295",
+		`{"backend":"claude","maxSubagents":2.5}`:  "maxSubagents for claude must be a whole number from 1 to 4294967295",
+		`{"backend":"copilot","maxSubagents":257}`: "maxSubagents for copilot must be a whole number from 1 to 256",
+		`{"backend":"opencode","maxSubagents":4}`:  "backend must be one of claude, codex, copilot (got 'opencode')",
+	} {
+		if terr := f.mustFail(t, "anon", "set_subagent_limit", args); terr.Message != want {
+			t.Errorf("%s: %s", args, terr.Message)
 		}
 	}
 }

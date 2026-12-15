@@ -59,7 +59,8 @@ func runFakeClaude(scenario string, args []string) int {
 	if path := os.Getenv(fakeRecordEnv); path != "" {
 		env := map[string]string{}
 		for _, key := range []string{"JEAN_SESSION_ID", "JEAN_WORKTREE_ID", "JEAN_MODEL", "JEAN_EXECUTION_MODE",
-			"JEAN_CLAUDE_SESSION_ID", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "AGENT_BROWSER_SESSION", "JEAN_MCP_DEPTH"} {
+			"JEAN_CLAUDE_SESSION_ID", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "AGENT_BROWSER_SESSION", "JEAN_MCP_DEPTH",
+			"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS"} {
 			if v, ok := os.LookupEnv(key); ok {
 				env[key] = v
 			}

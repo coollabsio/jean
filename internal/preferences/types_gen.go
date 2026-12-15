@@ -111,6 +111,8 @@ type AppPreferences struct {
 	ClaudeAutoCompactWindow         *string                     `json:"claude_auto_compact_window"`
 	CodexAutoCompactTokenLimit      *uint64                     `json:"codex_auto_compact_token_limit"`
 	CodexMaxAgentThreads            uint32                      `json:"codex_max_agent_threads"`
+	ClaudeMaxConcurrentSubagents    *uint32                     `json:"claude_max_concurrent_subagents"`
+	CopilotMaxConcurrentSubagents   *uint32                     `json:"copilot_max_concurrent_subagents"`
 	OpencodeAutoCompact             *bool                       `json:"opencode_auto_compact"`
 	PiAutoCompact                   *bool                       `json:"pi_auto_compact"`
 	PiAutoSteerEnabled              bool                        `json:"pi_auto_steer_enabled"`
@@ -271,6 +273,8 @@ func defaultAppPreferences() AppPreferences {
 		ClaudeAutoCompactWindow:         nil,
 		CodexAutoCompactTokenLimit:      nil,
 		CodexMaxAgentThreads:            3,
+		ClaudeMaxConcurrentSubagents:    nil,
+		CopilotMaxConcurrentSubagents:   nil,
 		OpencodeAutoCompact:             nil,
 		PiAutoCompact:                   nil,
 		PiAutoSteerEnabled:              false,
@@ -438,6 +442,8 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		ClaudeAutoCompactWindow:         nil,
 		CodexAutoCompactTokenLimit:      nil,
 		CodexMaxAgentThreads:            3,
+		ClaudeMaxConcurrentSubagents:    nil,
+		CopilotMaxConcurrentSubagents:   nil,
 		OpencodeAutoCompact:             nil,
 		PiAutoCompact:                   nil,
 		PiAutoSteerEnabled:              false,
@@ -596,6 +602,8 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "claude_auto_compact_window", alias: "", required: false, nullable: true}, &x.ClaudeAutoCompactWindow),
 		decodeField(obj, fieldSpec{key: "codex_auto_compact_token_limit", alias: "", required: false, nullable: true}, &x.CodexAutoCompactTokenLimit),
 		decodeField(obj, fieldSpec{key: "codex_max_agent_threads", alias: "", required: false, nullable: false}, &x.CodexMaxAgentThreads),
+		decodeField(obj, fieldSpec{key: "claude_max_concurrent_subagents", alias: "", required: false, nullable: true}, &x.ClaudeMaxConcurrentSubagents),
+		decodeField(obj, fieldSpec{key: "copilot_max_concurrent_subagents", alias: "", required: false, nullable: true}, &x.CopilotMaxConcurrentSubagents),
 		decodeField(obj, fieldSpec{key: "opencode_auto_compact", alias: "", required: false, nullable: true}, &x.OpencodeAutoCompact),
 		decodeField(obj, fieldSpec{key: "pi_auto_compact", alias: "", required: false, nullable: true}, &x.PiAutoCompact),
 		decodeField(obj, fieldSpec{key: "pi_auto_steer_enabled", alias: "", required: false, nullable: false}, &x.PiAutoSteerEnabled),

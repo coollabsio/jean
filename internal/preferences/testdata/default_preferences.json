@@ -215,6 +215,8 @@
   "claude_auto_compact_window": null,
   "codex_auto_compact_token_limit": null,
   "codex_max_agent_threads": 3,
+  "claude_max_concurrent_subagents": null,
+  "copilot_max_concurrent_subagents": null,
   "opencode_auto_compact": null,
   "pi_auto_compact": null,
   "pi_auto_steer_enabled": false,

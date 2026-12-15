@@ -45,6 +45,7 @@ func runFakeCopilot() {
 	header, _ := json.Marshal(map[string]any{
 		"args": os.Args[1:], "cwd": cwd, "session": os.Getenv("JEAN_SESSION_ID"),
 		"worktree": os.Getenv("JEAN_WORKTREE_ID"), "depth": os.Getenv("JEAN_MCP_DEPTH"),
+		"maxSubagents": os.Getenv("COPILOT_SUBAGENT_MAX_CONCURRENT"),
 	})
 	fmt.Fprintf(record, "%s\n", header)
 	scenario := os.Getenv("JEAN_FAKE_COPILOT_SCENARIO")
@@ -181,6 +182,7 @@ func newHarness(t *testing.T, scenario string) *harness {
 	t.Setenv("JEAN_MCP_DEPTH", "")
 	t.Setenv("JEAN_SESSION_ID", "")
 	t.Setenv("JEAN_WORKTREE_ID", "")
+	t.Setenv("COPILOT_SUBAGENT_MAX_CONCURRENT", "")
 
 	copilot := model.BackendCopilot
 	writer, err := store.StartRun(rt, store.StartRunArgs{
@@ -285,6 +287,10 @@ func TestTurnStreamsPersistsAndConfiguresSession(t *testing.T) {
 	h.req.MCPConfig = `{"mcpServers":{"jean":{"command":"/bin/jean-mcp","args":["--stdio"]}}}`
 	var pids []int
 	h.req.OnPID = func(pid int) { pids = append(pids, pid) }
+	// Above Copilot's maximum: Jean sends 256.
+	if err := os.WriteFile(filepath.Join(h.rt.DataDir, "preferences.json"), []byte(`{"copilot_max_concurrent_subagents":300}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	result := h.run(t)
 
@@ -305,7 +311,7 @@ func TestTurnStreamsPersistsAndConfiguresSession(t *testing.T) {
 	if got := fmt.Sprint(header["args"]); got != "[--acp --stdio]" {
 		t.Fatalf("args %s", got)
 	}
-	if header["session"] != "s1" || header["worktree"] != "w1" || header["depth"] != "1" {
+	if header["session"] != "s1" || header["worktree"] != "w1" || header["depth"] != "1" || header["maxSubagents"] != "256" {
 		t.Fatalf("env %v", header)
 	}
 	if cwd, _ := filepath.EvalSymlinks(h.req.WorkingDir); header["cwd"] != cwd {
@@ -376,7 +382,10 @@ func TestExecutionModesSetModeAndAllowAll(t *testing.T) {
 			if result := h.run(t); result.Content != "Hello world" {
 				t.Fatalf("result %+v", result)
 			}
-			_, messages := h.received(t)
+			header, messages := h.received(t)
+			if header["maxSubagents"] != "" {
+				t.Fatalf("unset limit sent %v", header["maxSubagents"])
+			}
 			if got := settings(messages); got != c.settings+" model=auto" {
 				t.Fatalf("settings %s", got)
 			}

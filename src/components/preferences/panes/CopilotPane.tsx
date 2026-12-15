@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { SettingsSection } from '../SettingsSection'
+import { InlineField } from '../InlineField'
+import { MaxSubagentsInput } from './MaxSubagentsInput'
 import { BackendCliSourceSelect } from '../BackendCliSourceSelect'
 import {
   COPILOT_FALLBACK_MODELS,
@@ -220,6 +222,27 @@ export function CopilotPane() {
             </option>
           ))}
         </select>
+      </SettingsSection>
+
+      <SettingsSection title="Subagents">
+        <InlineField
+          label="Max subagents"
+          description="Subagents Copilot can run at once (1-256)"
+          help="Sets COPILOT_SUBAGENT_MAX_CONCURRENT for Jean's Copilot runs. Empty uses Copilot's default, which depends on your plan. Your plan's limit may still apply."
+        >
+          <MaxSubagentsInput
+            ariaLabel="Copilot max subagents"
+            placeholder="Plan default"
+            max={256}
+            value={preferences?.copilot_max_concurrent_subagents ?? null}
+            onCommit={value =>
+              patch.mutate({ copilot_max_concurrent_subagents: value })
+            }
+            onReset={() =>
+              patch.mutate({ copilot_max_concurrent_subagents: null })
+            }
+          />
+        </InlineField>
       </SettingsSection>
     </div>
   )

@@ -860,8 +860,8 @@
   }
  },
  {
-  "name": "get_codex_settings",
-  "description": "Read Jean's global Codex settings (same as Settings → Codex). Returns maxAgentThreads: how many subagent threads Codex can run at once (agents.max_threads).",
+  "name": "get_subagent_limits",
+  "description": "Read Jean's global subagent limits per backend (same as Settings → Codex/Claude/Copilot → Max subagents): how many subagents each CLI can run at once. codex: agents.max_threads (Jean default 3). claude: CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS, null = Claude default (20). copilot: COPILOT_SUBAGENT_MAX_CONCURRENT, null = Copilot default (set by the plan).",
   "inputSchema": {
    "type": "object",
    "properties": {},
@@ -869,19 +869,31 @@
   }
  },
  {
-  "name": "set_codex_settings",
-  "description": "Change Jean's global Codex settings (same as Settings → Codex). Applies to all Codex sessions from their next message. Returns the saved settings.",
+  "name": "set_subagent_limit",
+  "description": "Change how many subagents one backend can run at once (Jean global setting). Applies to all sessions of that backend from their next message. Each subagent is a full model session, so high values use plan limits fast. Returns all limits.",
   "inputSchema": {
    "type": "object",
    "properties": {
-    "maxAgentThreads": {
-     "type": "integer",
+    "backend": {
+     "type": "string",
+     "enum": [
+      "codex",
+      "claude",
+      "copilot"
+     ]
+    },
+    "maxSubagents": {
+     "type": [
+      "integer",
+      "null"
+     ],
      "minimum": 1,
-     "description": "Subagent threads Codex can run at once (agents.max_threads). Default 3. No upper limit, but each subagent is a full model session, so high values use plan limits fast."
+     "description": "Whole number of at least 1 (copilot: at most 256). null resets claude/copilot to the CLI's own default; codex does not accept null."
     }
    },
    "required": [
-    "maxAgentThreads"
+    "backend",
+    "maxSubagents"
    ],
    "additionalProperties": false
   }
