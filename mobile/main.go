@@ -66,6 +66,8 @@ func main() {
 	pair.mu.Unlock()
 	// Before Run, to also get the link that starts the app.
 	mygo.App.OnOpenURL(func(u string) { pair.offer(u) })
+	watchPushToken(rt)
+	watchPushOpened(rt)
 	rt.Subscribe(func(event string, payload json.RawMessage) {
 		if err := jeanEvent.Broadcast(envelope{Event: event, Payload: payload}); err != nil {
 			log.Printf("jean-mobile: broadcast %s: %v", event, err)

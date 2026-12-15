@@ -48,6 +48,7 @@ type AppPreferences struct {
 	ReviewSound                     string                      `json:"review_sound"`
 	WebAccessSoundsEnabled          bool                        `json:"web_access_sounds_enabled"`
 	DesktopNotificationsEnabled     bool                        `json:"desktop_notifications_enabled"`
+	PushHideSessionNames            bool                        `json:"push_hide_session_names"`
 	HTTPServerEnabled               bool                        `json:"http_server_enabled"`
 	HTTPServerAutoStart             bool                        `json:"http_server_auto_start"`
 	HTTPServerPort                  uint16                      `json:"http_server_port"`
@@ -211,6 +212,7 @@ func defaultAppPreferences() AppPreferences {
 		ReviewSound:                     "none",
 		WebAccessSoundsEnabled:          true,
 		DesktopNotificationsEnabled:     true,
+		PushHideSessionNames:            false,
 		HTTPServerEnabled:               false,
 		HTTPServerAutoStart:             false,
 		HTTPServerPort:                  3456,
@@ -380,6 +382,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		ReviewSound:                     "none",
 		WebAccessSoundsEnabled:          true,
 		DesktopNotificationsEnabled:     true,
+		PushHideSessionNames:            false,
 		HTTPServerEnabled:               false,
 		HTTPServerAutoStart:             false,
 		HTTPServerPort:                  3456,
@@ -539,6 +542,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "review_sound", alias: "", required: false, nullable: false}, &x.ReviewSound),
 		decodeField(obj, fieldSpec{key: "web_access_sounds_enabled", alias: "", required: false, nullable: false}, &x.WebAccessSoundsEnabled),
 		decodeField(obj, fieldSpec{key: "desktop_notifications_enabled", alias: "", required: false, nullable: false}, &x.DesktopNotificationsEnabled),
+		decodeField(obj, fieldSpec{key: "push_hide_session_names", alias: "", required: false, nullable: false}, &x.PushHideSessionNames),
 		decodeField(obj, fieldSpec{key: "http_server_enabled", alias: "", required: false, nullable: false}, &x.HTTPServerEnabled),
 		decodeField(obj, fieldSpec{key: "http_server_auto_start", alias: "", required: false, nullable: false}, &x.HTTPServerAutoStart),
 		decodeField(obj, fieldSpec{key: "http_server_port", alias: "", required: false, nullable: false}, &x.HTTPServerPort),

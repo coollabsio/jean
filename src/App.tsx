@@ -115,6 +115,7 @@ import {
   collectWorktreePaths,
 } from './lib/initial-data-cache'
 import { useExternalLinkInterceptor } from './hooks/useExternalLinkInterceptor'
+import { usePushRegistration } from './hooks/usePushRegistration'
 import { WebAccessAuthScreen } from './components/web/WebAccessAuthScreen'
 import { peekWebReloadState, saveWebReloadState } from './lib/web-reload-state'
 import {
@@ -921,6 +922,9 @@ function App() {
 
   // Auto-continue armed sessions once their usage limit resets.
   useAutoResume()
+
+  // Phone app: register for push notifications with every online machine.
+  usePushRegistration()
 
   // Browser mode: WebSocket starts in parallel with HTTP preload (see above).
   // Bootstrap replay events are ingested into the transport buffer before live

@@ -1,0 +1,98 @@
+# Push Notifications (Jean server side)
+
+Every Jean instance (desktop app, `jean --headless`, `jean-server`) can send iOS push notifications to paired phones. The code is in `internal/push`.
+
+The App Store build accepts only pushes signed with the coollabs APNs key. Jean servers are self-hosted, so they never hold that key or the APNs token. A hosted relay holds both:
+
+```
+phone ──(1) APNs token──▶ relay /push/v1/devices ──▶ sealed "device" blob
+phone ──(2) blob──▶ each paired Jean server (register_push_device)
+server ──(3) event + blob──▶ relay /push/v1/push ──▶ APNs ──▶ phone
+```
+
+- The relay itself: [push-relay.md](push-relay.md)
+- The phone side (token, registration, presence heartbeat): [mobile-app.md](mobile-app.md)
+- Desktop banners for the same events: [notifications.md](notifications.md)
+
+## Relay
+
+The default relay is `https://api.jean.build`. Set `JEAN_PUSH_RELAY_URL` to use another one (for example `http://localhost:8080` for a local `jean-push-relay` while you develop). The server calls `POST <relay>/push/v1/push` with:
+
+```json
+{
+  "device": "<sealed blob>",
+  "title": "Session finished",
+  "body": "<session name>",
+  "session_id": "…",
+  "worktree_id": "…"
+}
+```
+
+The timeout is 10 s. A `410` means the device is gone: the server deletes it and saves the file. The server logs other failures at most once per device per minute. Logs never contain the device blob, the title, or the body.
+
+Per device:
+
+- `server_ref` is the phone's id for this server (`serverRef`). The server sends it to the relay, and the phone uses it to open the session on the right server when the user taps the push. Phones gave all servers the same `installationId`, so the server cannot use that.
+- When `hide_content` is true, the body is empty: the relay and Apple see only the status title, not the session name.
+- Older phones send neither: the push has no `server_ref` (a tap only opens the app), and the body is the session name.
+
+## Commands
+
+All three are registered with `core.CommandRequired`, so they work over the MyGo bridge and the WebSocket.
+
+| Command                  | Arguments                                                                                                                                               | Effect                                                                                                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `register_push_device`   | `installationId` (1–128 chars), `device` (1–2048 chars), `label` (optional, ≤ 100 chars), `serverRef` (optional, ≤ 128 chars), `hideContent` (optional) | Upsert by `installationId`. Writes the file only when a value changed.                                                                                            |
+| `unregister_push_device` | `installationId`                                                                                                                                        | Deletes the device.                                                                                                                                               |
+| `set_push_presence`      | `installationId`, `active`                                                                                                                              | `active: true` means the app is in the foreground on this server. It expires 75 s after the last `active: true`. `active: false` ends it at once. In memory only. |
+
+```typescript
+await invoke<void>('register_push_device', {
+  installationId,
+  device,
+  label,
+  serverRef,
+  hideContent,
+})
+await invoke<void>('unregister_push_device', { installationId })
+await invoke<void>('set_push_presence', { installationId, active: true })
+```
+
+## Storage
+
+`<DataDir>/push-devices.json`, mode 0600, written with `platform.WriteFileAtomically`:
+
+```json
+{
+  "devices": [
+    {
+      "installation_id": "…",
+      "device": "…",
+      "label": "iPhone",
+      "server_ref": "…",
+      "hide_content": true,
+      "updated_at": 1700000000000
+    }
+  ]
+}
+```
+
+The keys are snake_case and stable. A missing or invalid file starts an empty list.
+
+## Events
+
+`core.OnStart` subscribes a sink with `rt.Subscribe` and starts one sender goroutine. The sink runs inside `Emit`, so it only maps, dedupes, and queues (64 entries; a full queue drops the notification). The sender reads the session name with `store.LoadMetadata` (fallback `Session <first 8 chars of id>`) and posts to every device whose presence is not active.
+
+| Event                                                                                                                                                                                                                       | Title                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `chat:done`                                                                                                                                                                                                                 | `Session finished`      |
+| `chat:done` with `waiting_for_plan: true`                                                                                                                                                                                   | `Plan ready for review` |
+| `chat:error`                                                                                                                                                                                                                | `Session failed`        |
+| `chat:codex_permission_request`, `chat:codex_command_approval_request` (Codex and Devin), `chat:codex_user_input_request`, `chat:codex_dynamic_tool_call_request`, `chat:opencode_permission_request`, `terminal:attention` | `Needs your input`      |
+
+- The session id is `session_id`, or `sessionId` for `terminal:*` events. Events without one are ignored.
+- Dedupe: the same session and title within 5 s are sent once. A turn can emit `chat:done` more than once (backend and `send_chat_message`), so this matters.
+- `chat:cancelled` marks the session's `Session finished` as already sent, so a stopped turn's later `chat:done` sends nothing.
+- A Claude turn that ends on a question tool arrives as a plain `chat:done` and is sent as `Session finished`. The desktop shows `Needs your input` for it because it inspects the tool calls.
+
+When you add an event that the frontend answers with "Needs your input", add it to `needsInputEvents` in `internal/push/service.go`.

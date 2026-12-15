@@ -3,7 +3,7 @@ import {
   useOptionalSettingsTargetServerId,
   useSettingsTargetServerId,
 } from '@/lib/settings-target'
-import { hasLocalMachine } from '@/lib/mobile-shell'
+import { hasLocalMachine, isJeanMobileShell } from '@/lib/mobile-shell'
 import React, {
   useState,
   useCallback,
@@ -1517,6 +1517,12 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
       patchPreferences.mutate({
         desktop_notifications_enabled: checked,
       })
+    }
+  }
+
+  const handlePushHideSessionNamesChange = (checked: boolean) => {
+    if (preferences) {
+      patchPreferences.mutate({ push_hide_session_names: checked })
     }
   }
 
@@ -3597,13 +3603,41 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
           >
             {isNativeApp() && (
               <InlineField
-                label="Desktop notifications"
-                description="Banner when a session needs you or finishes"
-                help="Shown only while Jean is in the background."
+                label={
+                  isJeanMobileShell()
+                    ? 'Notifications'
+                    : 'Desktop notifications'
+                }
+                description={
+                  isJeanMobileShell()
+                    ? 'Banner when a session needs you or finishes, also when Jean is closed'
+                    : 'Banner when a session needs you or finishes'
+                }
+                help={
+                  isJeanMobileShell()
+                    ? undefined
+                    : 'Shown only while Jean is in the background.'
+                }
               >
                 <Switch
                   checked={preferences?.desktop_notifications_enabled ?? true}
                   onCheckedChange={handleDesktopNotificationsEnabledChange}
+                />
+              </InlineField>
+            )}
+
+            {isJeanMobileShell() && (
+              <InlineField
+                label="Hide session names"
+                description="Push notifications show only the status"
+                help="Session names go through the Jean push service and Apple. Turn this on to keep them on your machines."
+              >
+                <Switch
+                  checked={preferences?.push_hide_session_names ?? false}
+                  disabled={
+                    preferences?.desktop_notifications_enabled === false
+                  }
+                  onCheckedChange={handlePushHideSessionNamesChange}
                 />
               </InlineField>
             )}

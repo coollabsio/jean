@@ -152,6 +152,7 @@
   "review_sound": "none",
   "web_access_sounds_enabled": true,
   "desktop_notifications_enabled": true,
+  "push_hide_session_names": false,
   "http_server_enabled": false,
   "http_server_auto_start": false,
   "http_server_port": 3456,

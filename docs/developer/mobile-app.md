@@ -5,7 +5,7 @@
 ## How it works
 
 1. The app bundles Jean's frontend (`frontendDist: "../dist"` in `mobile/mygo.json`). The page is the app's own page, so `window.mygo` is real and `isNativeApp()` is true. The page uses the desktop app's multi-server code: one WebSocket per saved machine (`src/lib/server-connections.ts`).
-2. The page's local commands go to a phone core (`mobile/main.go`): Jean's command registry with only the preferences module (preferences, UI state, client id), the pairing commands (`mobile/pairing.go`), notifications (`mobile/notify.go`), and the shell commands in `mobile/shell.go`: `opener_open_url`, `write_clipboard_text`, `read_clipboard_text`, `clipboard_write_image`, `read_clipboard_image`, `app_get_version` (URL and PNG checks shared with the desktop in `internal/platform/external.go`). Other local commands answer "Unknown command", and the app logs them.
+2. The page's local commands go to a phone core (`mobile/main.go`): Jean's command registry with only the preferences module (preferences, UI state, client id), the pairing commands (`mobile/pairing.go`), notifications (`mobile/notify.go`), push registration (`mobile/push.go`), and the shell commands in `mobile/shell.go`: `opener_open_url`, `write_clipboard_text`, `read_clipboard_text`, `clipboard_write_image`, `read_clipboard_image`, `app_get_version` (URL and PNG checks shared with the desktop in `internal/platform/external.go`). Other local commands answer "Unknown command", and the app logs them.
 3. The machines are the frontend's remote connections (Machines dialog, `RemoteConnectionsDialog.tsx`). They are kept in the page's `localStorage`, as on the desktop.
 4. The app adds `JeanMobile/<version>` to the user agent. `hasLocalMachine()` (`src/lib/mobile-shell.ts`) is false when it sees it.
 
@@ -37,7 +37,7 @@ bun run mobile:ios:dev        # needs a Mac with Xcode and a booted iOS 26+ simu
 bun run mobile:ios:build      # a signed .ipa; set ios.team in mobile/mygo.json
 bun run mobile:android:dev    # the emulator or device that adb reaches
 bun run mobile:android:build  # mobile/build/android/*.apk and *.aab
-go test ./mobile/             # pairing link handoff
+go test ./mobile/             # pairing link handoff, push device cache
 ```
 
 Both build the frontend first (`dev` runs `bun run build`: `mobile/mygo.json` has no `devUrl`, so `mygo dev` embeds `dist/` as it is; restart it after frontend changes. `build` runs `buildCommand`). The bundled frontend has the app's version (`package.json`, not `mobile/mygo.json`). Each time the app connects to a server with a different version, it shows a "Jean version mismatch: <server>" toast, one for each server (`negotiate` in `src/lib/server-connections.ts`). The desktop app shows it only when you add a server.
@@ -97,6 +97,20 @@ gh secret set ANDROID_KEY_PASSWORD        # prompts; the store password, unless 
 
 For Google Play later, upload this key in Play App Signing, so the APK and Play's builds have the same signature. `go tool mygo publish -platform android mobile` uploads the `.aab` with `MYGO_PLAY_SERVICE_ACCOUNT`, after the first upload in Play Console.
 
+## Push notifications
+
+The app gets "Session finished", "Needs your input" and "Session failed" also while iOS suspends it or it is closed. Only pushes signed with the coollabs APNs key reach the store app, and every Jean server is self-hosted, so a relay that coollabs hosts (`https://api.jean.build`) holds the key. The servers never see the APNs token.
+
+1. The page calls the phone core's `get_push_device` (`mobile/push.go`). It asks for permission and gets the APNs token (MyGo `plugins/push`, enabled by importing it), and posts `{token, environment}` to the relay's `/push/v1/devices` (`sandbox` when `mygo.IsDev()`, else `production`). The relay answers with a sealed `device` blob. The core keeps `{token, environment, device}` in `<DataDir>/push-device.json` (0600) and asks the relay again only when the token or environment changes.
+2. The page (`src/lib/push-registration.ts`, started by `usePushRegistration` in `App.tsx`, phone app only) sends the blob to every online machine with `register_push_device {installationId, device, label, serverRef, hideContent}`. `installationId` is the app's client id (`getClientId()`). `serverRef` is the page's `ServerId` for that machine. `hideContent` is Settings › Notifications › Hide session names (`push_hide_session_names`, a client preference, off by default); a change registers again. When Settings › Notifications is off (`desktop_notifications_enabled`, a client preference), it sends `unregister_push_device` instead. It runs again when a machine comes online, when the preference changes, and when the core emits `mobile:push-device-changed` (iOS gave a new token: `watchPushToken` in `mobile/push.go`, wired in `mobile/main.go`, deletes the cache).
+3. While the page is visible, it sends `set_push_presence {installationId, active: true}` to each online machine now and every 30 s, and `active: false` when it is hidden. A machine does not push to a device that is active: the page notifies by itself then (`send_native_notification`).
+4. The machine sends a push through the relay (`/push/v1/push`).
+5. A tap on the push: the phone core (`watchPushOpened` in `mobile/push.go`) keeps `{serverRef, sessionId, worktreeId}` and emits `mobile:push-opened`. The page (`src/lib/push-open.ts`) takes it with `take_push_open`, also once at start for the tap that launched the app. It waits up to 20 s for that machine to be online, gets the worktree (`get_worktree`), and opens the session with `openSessionInWorktree`. If the session is gone, it opens only the worktree. A push without `serverRef` (older machine) only opens the app.
+
+Machines older than the push commands answer "Unknown command"; the page only logs it. Relay: [push-relay.md](push-relay.md). Server side: [push-notifications.md](push-notifications.md).
+
+**iOS capability.** The push plugin adds `aps-environment: development` to the entitlements, but a device build is signed with the entitlements of its provisioning profile. The App ID `io.coollabs.jean` needs the Push Notifications capability turned on in the Apple Developer account, and the App Store (and development) provisioning profiles must be made again after that. This needs a person with access to the Apple account. Without it, `get_push_device` fails and the app has only the local notifications.
+
 ## End-to-end test on Linux
 
 The same Go code runs on desktops, so the flows can be tested without a Mac. `mobile/automation_e2e.go` adds MyGo's automation plugin with the `e2e` tag:
@@ -118,5 +132,5 @@ A `jean://` argument tests the deep link at start. The page is a web page for th
 - SSH remotes are not supported: their tunnel runs in the local core. The add form shows only the URL mode.
 - Tokens are in the page's `localStorage`, as on the desktop. `mygo.Secrets` (Keychain) would be safer.
 - The phone core shows local notifications (`send_native_notification`, `mobile/notify.go`) when a session finishes or waits for input while the app is open. iOS asks for permission the first time. `opener_open_url` opens links in Safari or the app for the link, and the clipboard commands read and write text and PNG images (`mobile/shell.go`).
-- `isLocalBackend()` is true in the phone app (the active connection is the phone core), so it does not mean "this device can open apps". `canOpenNativeApps()` and `canOpenInFinder()` also check `hasLocalMachine()`. Gate local-only features (native file pickers, the Browser tab, SSH install, terminal file links, the desktop updater) with `hasLocalMachine()` too. No push notifications: when iOS suspends the app, nothing arrives (MyGo `plugins/push` and a server-side sender are needed).
+- `isLocalBackend()` is true in the phone app (the active connection is the phone core), so it does not mean "this device can open apps". `canOpenNativeApps()` and `canOpenInFinder()` also check `hasLocalMachine()`. Gate local-only features (native file pickers, the Browser tab, SSH install, terminal file links, the desktop updater) with `hasLocalMachine()` too.
 - Not built or run on iOS yet: that needs a Mac with Xcode. Android is built and run on an emulator only, not on a phone or in Google Play yet.

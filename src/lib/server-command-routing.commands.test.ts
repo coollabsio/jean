@@ -33,6 +33,12 @@ const ACTIVE_SERVER_COMMANDS: Record<string, string> = {
     'GitInitModal runs its whole add-project flow on the active server',
   resolve_claude_command: 'resolves a CLI binary path on the active server',
   open_file_in_default_app: 'desktop-only: opens a file on this machine',
+  register_push_device:
+    'installationId names this phone; sent to each server with invokeOnServer',
+  unregister_push_device:
+    'installationId names this phone; sent to each server with invokeOnServer',
+  set_push_presence:
+    'installationId names this phone; sent to each server with invokeOnServer',
 }
 
 /**
