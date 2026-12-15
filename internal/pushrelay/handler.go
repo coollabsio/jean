@@ -117,6 +117,8 @@ func (s *Server) push(w http.ResponseWriter, r *http.Request) {
 		SessionID:  req.SessionID,
 		WorktreeID: req.WorktreeID,
 		ServerRef:  req.ServerRef,
+		// One notification per session: a newer push replaces the older one.
+		CollapseID: req.SessionID,
 	})
 	if err == nil {
 		w.WriteHeader(http.StatusNoContent)

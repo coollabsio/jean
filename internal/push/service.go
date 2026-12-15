@@ -20,6 +20,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/platform"
+	"github.com/coollabsio/jean/internal/projects"
 )
 
 const (
@@ -31,19 +32,21 @@ const (
 	failureLogInterval = time.Minute
 	queueSize          = 64
 
-	titleFinished   = "Session finished"
-	titlePlanReady  = "Plan ready for review"
-	titleFailed     = "Session failed"
-	titleNeedsInput = "Needs your input"
+	// The status of a push: its body, or its title when the phone hides
+	// session names.
+	statusFinished   = "Finished"
+	statusPlanReady  = "Plan ready for review"
+	statusFailed     = "Failed"
+	statusNeedsInput = "Needs your input"
 )
 
 // kinds are the notification types a phone can mute (register_push_device
 // mutedKinds). The names are stored in push-devices.json: do not rename.
 var kinds = map[string]string{
-	titleFinished:   "finished",
-	titlePlanReady:  "plan_ready",
-	titleFailed:     "failed",
-	titleNeedsInput: "needs_input",
+	statusFinished:   "finished",
+	statusPlanReady:  "plan_ready",
+	statusFailed:     "failed",
+	statusNeedsInput: "needs_input",
 }
 
 // normalizeKinds keeps known kinds only, sorted and without duplicates, so
@@ -98,7 +101,7 @@ type devicesFile struct {
 type notification struct {
 	SessionID  string
 	WorktreeID string
-	Title      string
+	Status     string // one of the status constants
 }
 
 type service struct {
@@ -106,9 +109,8 @@ type service struct {
 	relayURL string
 	client   *http.Client
 	now      func() time.Time
-	// lookup returns the session's name and worktree id ("" when unknown).
-	lookup func(sessionID string) (name, worktreeID string)
-	queue  chan notification
+	lookup   func(sessionID string) sessionInfo
+	queue    chan notification
 
 	mu          sync.Mutex // guards devices, loaded, activeUntil, lastFailLog
 	devices     []Device
@@ -120,7 +122,16 @@ type service struct {
 	recent  map[string]time.Time
 }
 
-func newService(dataDir, relayURL string, lookup func(string) (string, string)) *service {
+// sessionInfo is what a push says about its session. Fields are "" when
+// unknown.
+type sessionInfo struct {
+	Name       string
+	WorktreeID string
+	Project    string
+	Worktree   string
+}
+
+func newService(dataDir, relayURL string, lookup func(string) sessionInfo) *service {
 	return &service{
 		path:        filepath.Join(dataDir, devicesFileName),
 		relayURL:    strings.TrimRight(relayURL, "/"),
@@ -141,15 +152,49 @@ func relayURLFromEnv() string {
 	return defaultRelayURL
 }
 
-// sessionLookup reads the session's metadata for its name and worktree.
-func sessionLookup(rt *core.Runtime) func(string) (string, string) {
-	return func(sessionID string) (string, string) {
+// sessionLookup reads the session's metadata for its name and worktree, and
+// projects.json for the names of its project and worktree.
+func sessionLookup(rt *core.Runtime) func(string) sessionInfo {
+	return func(sessionID string) sessionInfo {
 		m, err := store.LoadMetadata(rt, sessionID)
 		if err != nil || m == nil {
-			return "", ""
+			return sessionInfo{}
 		}
-		return strings.TrimSpace(m.Name), m.WorktreeID
+		info := sessionInfo{Name: strings.TrimSpace(m.Name), WorktreeID: m.WorktreeID}
+		if data, err := projects.LoadProjectsData(rt); err == nil {
+			if w := data.FindWorktree(m.WorktreeID); w != nil {
+				info.Worktree = w.Name
+			}
+			if p := data.ProjectForWorktree(m.WorktreeID); p != nil {
+				info.Project = p.Name
+			}
+		}
+		return info
 	}
+}
+
+// pushText returns the title and body of a push: the session name, and the
+// status with where the session runs. A phone that hides session names gets
+// only the status.
+func pushText(status string, info sessionInfo, sessionID string, hide bool) (title, body string) {
+	if hide {
+		return status, ""
+	}
+	title = info.Name
+	if title == "" {
+		title = "Session " + sessionID[:min(8, len(sessionID))]
+	}
+	var place []string
+	for _, v := range []string{info.Project, info.Worktree} {
+		if v = strings.TrimSpace(v); v != "" && !slices.Contains(place, v) {
+			place = append(place, v)
+		}
+	}
+	body = status
+	if len(place) > 0 {
+		body += " · " + strings.Join(place, " / ")
+	}
+	return title, body
 }
 
 // --- Devices ---
@@ -328,13 +373,13 @@ func mapEvent(event string, payload json.RawMessage) (n notification, ok bool) {
 	case event == "chat:done" && p.Cancelled:
 		return n, false
 	case event == "chat:done" && p.WaitingForPlan:
-		n.Title = titlePlanReady
+		n.Status = statusPlanReady
 	case event == "chat:done":
-		n.Title = titleFinished
+		n.Status = statusFinished
 	case event == "chat:error":
-		n.Title = titleFailed
+		n.Status = statusFailed
 	default:
-		n.Title = titleNeedsInput
+		n.Status = statusNeedsInput
 	}
 	return n, true
 }
@@ -349,7 +394,7 @@ func (s *service) onEvent(event string, payload json.RawMessage) {
 			SessionID string `json:"session_id"`
 		}
 		if json.Unmarshal(payload, &p) == nil && p.SessionID != "" {
-			s.claim(notification{SessionID: p.SessionID, Title: titleFinished})
+			s.claim(notification{SessionID: p.SessionID, Status: statusFinished})
 		}
 		return
 	}
@@ -374,7 +419,7 @@ func (s *service) claim(n notification) bool {
 			delete(s.recent, k)
 		}
 	}
-	key := n.SessionID + "\x00" + n.Title
+	key := n.SessionID + "\x00" + n.Status
 	if _, seen := s.recent[key]; seen {
 		return false
 	}
@@ -409,24 +454,18 @@ func (s *service) send(ctx context.Context, n notification) {
 	if len(targets) == 0 {
 		return
 	}
-	name, worktreeID := s.lookup(n.SessionID)
-	if name == "" {
-		name = "Session " + n.SessionID[:min(8, len(n.SessionID))]
-	}
+	info := s.lookup(n.SessionID)
 	if n.WorktreeID == "" {
-		n.WorktreeID = worktreeID
+		n.WorktreeID = info.WorktreeID
 	}
-	kind := kinds[n.Title]
+	kind := kinds[n.Status]
 	for _, d := range targets {
 		if slices.Contains(d.MutedKinds, kind) {
 			continue
 		}
-		body := name
-		if d.HideContent {
-			body = ""
-		}
+		title, body := pushText(n.Status, info, n.SessionID, d.HideContent)
 		status, err := s.post(ctx, pushRequest{
-			Device: d.Device, Title: n.Title, Body: body,
+			Device: d.Device, Title: title, Body: body,
 			SessionID: n.SessionID, WorktreeID: n.WorktreeID, ServerRef: d.ServerRef,
 		})
 		switch {

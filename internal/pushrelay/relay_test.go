@@ -195,6 +195,17 @@ func newTestServer(t *testing.T, responses ...fakeResponse) (*Server, *Sealer, *
 	return NewServer(sealer, c, false, ""), sealer, fake
 }
 
+func TestPushReplacesEarlierPushOfSession(t *testing.T) {
+	srv, sealer, fake := newTestServer(t)
+	blob, _ := sealer.Seal(Device{Token: testToken, Environment: Production})
+	if rec := do(srv.Handler(), "/push/v1/push", `{"device":"`+blob+`","title":"Fix login","body":"Finished","session_id":"s1"}`); rec.Code != 204 {
+		t.Fatalf("status %d", rec.Code)
+	}
+	if got := fake.requests[0].Header.Get("apns-collapse-id"); got != "s1" {
+		t.Errorf("apns-collapse-id = %q, want the session id", got)
+	}
+}
+
 func TestPayloadWithoutBodyHasOnlyTitle(t *testing.T) {
 	got := string(buildPayload(Notification{Title: "Session finished", SessionID: "s1"}))
 	want := `{"aps":{"alert":{"title":"Session finished"},"sound":"default","thread-id":"s1"},"session_id":"s1"}`

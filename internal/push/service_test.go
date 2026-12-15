@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -20,11 +21,11 @@ func (c *fakeClock) advance(d time.Duration) { c.t = c.t.Add(d) }
 func newTestService(t *testing.T, dir, relayURL string) (*service, *fakeClock) {
 	t.Helper()
 	clock := &fakeClock{t: time.Unix(1_700_000_000, 0)}
-	s := newService(dir, relayURL, func(id string) (string, string) {
+	s := newService(dir, relayURL, func(id string) sessionInfo {
 		if id == "named-session" {
-			return "Fix login", "wt-1"
+			return sessionInfo{Name: "Fix login", WorktreeID: "wt-1", Project: "coolify", Worktree: "fix-login"}
 		}
-		return "", ""
+		return sessionInfo{}
 	})
 	s.now = clock.now
 	return s, clock
@@ -111,17 +112,17 @@ func TestMapEvent(t *testing.T) {
 	cases := []struct {
 		event, payload, title string
 	}{
-		{"chat:done", `{"session_id":"s","worktree_id":"w","waiting_for_plan":false}`, titleFinished},
-		{"chat:done", `{"session_id":"s","waiting_for_plan":true}`, titlePlanReady},
+		{"chat:done", `{"session_id":"s","worktree_id":"w","waiting_for_plan":false}`, statusFinished},
+		{"chat:done", `{"session_id":"s","waiting_for_plan":true}`, statusPlanReady},
 		{"chat:done", `{"session_id":"s","cancelled":true}`, ""},
 		{"chat:done", `{"worktree_id":"w"}`, ""},
-		{"chat:error", `{"session_id":"s","error":"boom"}`, titleFailed},
-		{"chat:codex_permission_request", `{"session_id":"s"}`, titleNeedsInput},
-		{"chat:codex_command_approval_request", `{"session_id":"s"}`, titleNeedsInput},
-		{"chat:codex_user_input_request", `{"session_id":"s"}`, titleNeedsInput},
-		{"chat:codex_dynamic_tool_call_request", `{"session_id":"s"}`, titleNeedsInput},
-		{"chat:opencode_permission_request", `{"session_id":"s"}`, titleNeedsInput},
-		{"terminal:attention", `{"sessionId":"s"}`, titleNeedsInput},
+		{"chat:error", `{"session_id":"s","error":"boom"}`, statusFailed},
+		{"chat:codex_permission_request", `{"session_id":"s"}`, statusNeedsInput},
+		{"chat:codex_command_approval_request", `{"session_id":"s"}`, statusNeedsInput},
+		{"chat:codex_user_input_request", `{"session_id":"s"}`, statusNeedsInput},
+		{"chat:codex_dynamic_tool_call_request", `{"session_id":"s"}`, statusNeedsInput},
+		{"chat:opencode_permission_request", `{"session_id":"s"}`, statusNeedsInput},
+		{"terminal:attention", `{"sessionId":"s"}`, statusNeedsInput},
 		{"terminal:idle", `{"sessionId":"s"}`, ""},
 		{"chat:chunk", `{"session_id":"s"}`, ""},
 	}
@@ -129,11 +130,11 @@ func TestMapEvent(t *testing.T) {
 		n, ok := mapEvent(tc.event, json.RawMessage(tc.payload))
 		if tc.title == "" {
 			if ok {
-				t.Errorf("%s %s: got %q, want no notification", tc.event, tc.payload, n.Title)
+				t.Errorf("%s %s: got %q, want no notification", tc.event, tc.payload, n.Status)
 			}
 			continue
 		}
-		if !ok || n.Title != tc.title || n.SessionID != "s" {
+		if !ok || n.Status != tc.title || n.SessionID != "s" {
 			t.Errorf("%s %s: got %+v ok=%v, want title %q for session s", tc.event, tc.payload, n, ok, tc.title)
 		}
 	}
@@ -158,7 +159,7 @@ func TestOnEventDedupes(t *testing.T) {
 	s.onEvent("chat:done", done)
 	s.onEvent("chat:done", done) // a turn can emit chat:done more than once
 	s.onEvent("chat:error", done)
-	if got := queued(s); len(got) != 2 || got[0].Title != titleFinished || got[1].Title != titleFailed {
+	if got := queued(s); len(got) != 2 || got[0].Status != statusFinished || got[1].Status != statusFailed {
 		t.Fatalf("queued %+v, want one finished and one failed", got)
 	}
 
@@ -205,8 +206,8 @@ func TestSendSkipsActiveDevicesAndRemovesGone(t *testing.T) {
 	}
 	s.setPresence("active", true)
 
-	s.send(context.Background(), notification{SessionID: "named-session", Title: titleFinished})
-	s.send(context.Background(), notification{SessionID: "abcdef0123456789", WorktreeID: "w", Title: titleFailed})
+	s.send(context.Background(), notification{SessionID: "named-session", Status: statusFinished})
+	s.send(context.Background(), notification{SessionID: "abcdef0123456789", WorktreeID: "w", Status: statusFailed})
 
 	sent := map[string]int{}
 	for _, r := range got {
@@ -216,12 +217,12 @@ func TestSendSkipsActiveDevicesAndRemovesGone(t *testing.T) {
 		t.Fatalf("relay calls per device = %v, want ok twice, gone once, active never", sent)
 	}
 	first := got[0]
-	if first.Title != titleFinished || first.Body != "Fix login" || first.SessionID != "named-session" || first.WorktreeID != "wt-1" {
-		t.Fatalf("first push = %+v, want session name and worktree from lookup", first)
+	if first.Title != "Fix login" || first.Body != "Finished · coolify / fix-login" || first.SessionID != "named-session" || first.WorktreeID != "wt-1" {
+		t.Fatalf("first push = %+v, want session name, status with place, and worktree from lookup", first)
 	}
 	last := got[len(got)-1]
-	if last.Body != "Session abcdef01" || last.WorktreeID != "w" {
-		t.Fatalf("unnamed session push = %+v, want fallback body and event worktree", last)
+	if last.Title != "Session abcdef01" || last.Body != statusFailed || last.WorktreeID != "w" {
+		t.Fatalf("unnamed session push = %+v, want fallback title, bare status and event worktree", last)
 	}
 
 	reloaded, _ := newTestService(t, dir, "")
@@ -257,24 +258,24 @@ func TestHiddenContentAndServerRef(t *testing.T) {
 	}
 
 	reloaded, _ := newTestService(t, dir, relay.URL)
-	reloaded.send(context.Background(), notification{SessionID: "named-session", Title: titleFinished})
+	reloaded.send(context.Background(), notification{SessionID: "named-session", Status: statusFinished})
 
-	if r := got["blob-shown"]; r.Body != "Fix login" || r.ServerRef != "srv-a" {
+	if r := got["blob-shown"]; r.Title != "Fix login" || r.ServerRef != "srv-a" {
 		t.Errorf("shown device push = %+v, want session name and srv-a", r)
 	}
-	if r := got["blob-hidden"]; r.Body != "" || r.Title != titleFinished || r.ServerRef != "srv-b" || r.SessionID != "named-session" {
+	if r := got["blob-hidden"]; r.Body != "" || r.Title != statusFinished || r.ServerRef != "srv-b" || r.SessionID != "named-session" {
 		t.Errorf("hidden device push = %+v, want title only, srv-b and the session id", r)
 	}
 }
 
 func TestMutedKinds(t *testing.T) {
 	var mu sync.Mutex
-	got := map[string][]string{} // device blob -> titles
+	got := map[string][]string{} // device blob -> bodies
 	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req pushRequest
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		mu.Lock()
-		got[req.Device] = append(got[req.Device], req.Title)
+		got[req.Device] = append(got[req.Device], req.Body)
 		mu.Unlock()
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -291,14 +292,14 @@ func TestMutedKinds(t *testing.T) {
 	}
 
 	reloaded, _ := newTestService(t, dir, relay.URL)
-	for _, title := range []string{titleFinished, titlePlanReady, titleFailed, titleNeedsInput} {
-		reloaded.send(context.Background(), notification{SessionID: "named-session", Title: title})
+	for _, title := range []string{statusFinished, statusPlanReady, statusFailed, statusNeedsInput} {
+		reloaded.send(context.Background(), notification{SessionID: "named-session", Status: title})
 	}
 	if n := len(got["blob-all"]); n != 4 {
 		t.Errorf("device without muted kinds got %d pushes, want 4", n)
 	}
-	if titles := got["blob-input"]; len(titles) != 1 || titles[0] != titleNeedsInput {
-		t.Errorf("device muting all but needs_input got %v", titles)
+	if bodies := got["blob-input"]; len(bodies) != 1 || !strings.HasPrefix(bodies[0], statusNeedsInput) {
+		t.Errorf("device muting all but needs_input got %v", bodies)
 	}
 
 	// Unmuting a kind is saved and takes effect.
@@ -307,8 +308,28 @@ func TestMutedKinds(t *testing.T) {
 	}
 	again, _ := newTestService(t, dir, relay.URL)
 	got["blob-input"] = nil
-	again.send(context.Background(), notification{SessionID: "named-session", Title: titleFinished})
+	again.send(context.Background(), notification{SessionID: "named-session", Status: statusFinished})
 	if titles := got["blob-input"]; len(titles) != 1 {
 		t.Errorf("after unmuting finished: got %v, want one push", titles)
+	}
+}
+
+func TestPushText(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		info        sessionInfo
+		hide        bool
+		title, body string
+	}{
+		{"named", sessionInfo{Name: "Fix login", Project: "coolify", Worktree: "fix-login"}, false, "Fix login", "Finished · coolify / fix-login"},
+		{"base session repeats the project", sessionInfo{Name: "Fix login", Project: "jean", Worktree: "jean"}, false, "Fix login", "Finished · jean"},
+		{"no place", sessionInfo{Name: "Fix login"}, false, "Fix login", "Finished"},
+		{"unnamed", sessionInfo{}, false, "Session abcdef01", "Finished"},
+		{"hidden", sessionInfo{Name: "Fix login", Project: "coolify", Worktree: "fix-login"}, true, "Finished", ""},
+	} {
+		title, body := pushText(statusFinished, tc.info, "abcdef0123", tc.hide)
+		if title != tc.title || body != tc.body {
+			t.Errorf("%s: got %q / %q, want %q / %q", tc.name, title, body, tc.title, tc.body)
+		}
 	}
 }

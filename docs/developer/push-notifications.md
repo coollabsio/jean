@@ -21,21 +21,24 @@ The default relay is `https://api.jean.build`. Set `JEAN_PUSH_RELAY_URL` to use 
 ```json
 {
   "device": "<sealed blob>",
-  "title": "Session finished",
-  "body": "<session name>",
+  "title": "<session name>",
+  "body": "Finished · <project> / <worktree>",
   "session_id": "…",
-  "worktree_id": "…"
+  "worktree_id": "…",
+  "server_ref": "…"
 }
 ```
+
+`pushText` in `internal/push/service.go` makes the text. The title is the session name (`Session <first 8 chars of id>` when it has none). The body is the status, then `·` and the project and worktree names from `projects.json`. A worktree name equal to the project name is left out. When the phone hides session names, the title is the status and there is no body.
 
 The timeout is 10 s. A `410` means the device is gone: the server deletes it and saves the file. The server logs other failures at most once per device per minute. Logs never contain the device blob, the title, or the body.
 
 Per device:
 
 - `server_ref` is the phone's id for this server (`serverRef`). The server sends it to the relay, and the phone uses it to open the session on the right server when the user taps the push. Phones gave all servers the same `installationId`, so the server cannot use that.
-- When `hide_content` is true, the body is empty: the relay and Apple see only the status title, not the session name.
+- When `hide_content` is true, the title is the status and the body is empty: the relay and Apple see no session, project or worktree name.
 - `muted_kinds` lists the notification kinds the phone turned off: `finished`, `plan_ready`, `failed`, `needs_input` (`kinds` in `internal/push/service.go`). The server sends that device nothing of those kinds. It drops unknown kinds, so a newer phone does not break an older server's file. The names are stored: do not rename them.
-- Older phones send neither: the push has no `server_ref` (a tap only opens the app), and the body is the session name.
+- Older phones send neither: the push has no `server_ref` (a tap only opens the app), and the push shows the session name.
 
 ## Commands
 
@@ -86,16 +89,16 @@ The keys are snake_case and stable. A missing or invalid file starts an empty li
 
 `core.OnStart` subscribes a sink with `rt.Subscribe` and starts one sender goroutine. The sink runs inside `Emit`, so it only maps, dedupes, and queues (64 entries; a full queue drops the notification). The sender reads the session name with `store.LoadMetadata` (fallback `Session <first 8 chars of id>`) and posts to every device whose presence is not active.
 
-| Event                                                                                                                                                                                                                       | Title                   |
+| Event                                                                                                                                                                                                                       | Status                  |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `chat:done`                                                                                                                                                                                                                 | `Session finished`      |
+| `chat:done`                                                                                                                                                                                                                 | `Finished`              |
 | `chat:done` with `waiting_for_plan: true`                                                                                                                                                                                   | `Plan ready for review` |
-| `chat:error`                                                                                                                                                                                                                | `Session failed`        |
+| `chat:error`                                                                                                                                                                                                                | `Failed`                |
 | `chat:codex_permission_request`, `chat:codex_command_approval_request` (Codex and Devin), `chat:codex_user_input_request`, `chat:codex_dynamic_tool_call_request`, `chat:opencode_permission_request`, `terminal:attention` | `Needs your input`      |
 
 - The session id is `session_id`, or `sessionId` for `terminal:*` events. Events without one are ignored.
-- Dedupe: the same session and title within 5 s are sent once. A turn can emit `chat:done` more than once (backend and `send_chat_message`), so this matters.
-- `chat:cancelled` marks the session's `Session finished` as already sent, so a stopped turn's later `chat:done` sends nothing.
-- A Claude turn that ends on a question tool arrives as a plain `chat:done` and is sent as `Session finished`. The desktop shows `Needs your input` for it because it inspects the tool calls.
+- Dedupe: the same session and status within 5 s are sent once. A turn can emit `chat:done` more than once (backend and `send_chat_message`), so this matters.
+- `chat:cancelled` marks the session's `Finished` as already sent, so a stopped turn's later `chat:done` sends nothing.
+- A Claude turn that ends on a question tool arrives as a plain `chat:done` and is sent as `Finished`. The desktop shows `Needs your input` for it because it inspects the tool calls.
 
 When you add an event that the frontend answers with "Needs your input", add it to `needsInputEvents` in `internal/push/service.go`.

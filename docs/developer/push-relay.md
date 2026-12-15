@@ -66,8 +66,8 @@ The relay stops gracefully on `SIGTERM` and finishes requests that are in flight
 
 ## Payload
 
-The APNs payload is `{"aps":{"alert":{"title","body"?},"sound":"default","thread-id"?},"session_id"?,"worktree_id"?,"server_ref"?}`. An empty body is left out, so the banner shows only the title. `server_ref` is the phone's id for the Jean server that sent the push. The phone uses it, with `session_id` and `worktree_id`, to open the session when the user taps the notification ([mobile-app.md](mobile-app.md)).
+The APNs payload is `{"aps":{"alert":{"title","body"?},"sound":"default","thread-id"?},"session_id"?,"worktree_id"?,"server_ref"?}`. An empty body is left out, so the banner shows only the title. The `apns-collapse-id` header is the `session_id`, so a newer push of a session replaces the older one on the phone. `server_ref` is the phone's id for the Jean server that sent the push. The phone uses it, with `session_id` and `worktree_id`, to open the session when the user taps the notification ([mobile-app.md](mobile-app.md)).
 
 ## Privacy
 
-Titles and bodies pass through the relay to Apple. The title is a fixed status ("Session finished", "Needs your input", …). The body is the session name, or empty when the user turns on **Hide session names** in the phone app. The relay does not store or log them. It never logs device tokens. For a failed push, it logs only the APNs status and reason. The ids (`session_id`, `worktree_id`, `server_ref`) are random ids, not content.
+Titles and bodies pass through the relay to Apple. The title is the session name, and the body is the status with the project and worktree names. When the user turns on **Hide session names** in the phone app, the title is only the status ("Finished", "Needs your input", …) and there is no body. The relay does not store or log them. It never logs device tokens. For a failed push, it logs only the APNs status and reason. The ids (`session_id`, `worktree_id`, `server_ref`) are random ids, not content.
