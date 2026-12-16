@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useState, useRef } from 'react'
 import { ThemeProviderContext, type Theme } from '@/lib/theme-context'
 import { applyThemeColours } from '@/lib/custom-themes'
 import { applyContrastFixes } from '@/lib/theme-contrast'
+import { syncMobileTheme } from '@/lib/mobile-theme'
 import { useClientPreferences } from '@/hooks/useClientPreferences'
 import { usePreferences } from '@/services/preferences'
 
@@ -53,6 +54,7 @@ export function ThemeProvider({
       applyThemeColours(root.style, colours)
       // Imported themes often pair text and surface colours that fail WCAG.
       if (colours) applyContrastFixes(root)
+      syncMobileTheme(root, resolvedTheme === 'dark')
     }
 
     if (theme === 'system') {

@@ -27,6 +27,11 @@ type writeImageArgs struct {
 	PNGBase64 string `json:"pngBase64"`
 }
 
+type themeArgs struct {
+	Background string `json:"background"`
+	Dark       bool   `json:"dark"`
+}
+
 func init() {
 	core.CommandLocal("opener_open_url", func(_ context.Context, _ *core.Runtime, a urlArgs) (any, error) {
 		u, err := platform.ExternalURL(a.URL)
@@ -59,6 +64,23 @@ func init() {
 			return nil, err
 		}
 		return platform.EncodeClipboardPNG(data)
+	})
+
+	// The page's theme colours the native web view (which shows in the status
+	// bar strip on iOS 26) and sets the status bar icons for it.
+	core.CommandLocal("set_mobile_theme", func(_ context.Context, _ *core.Runtime, a themeArgs) (any, error) {
+		style := mygo.BarStyleDark
+		if a.Dark {
+			style = mygo.BarStyleLight
+		}
+		mygo.SystemBars.SetStyle(style)
+		pair.mu.Lock()
+		win := pair.win
+		pair.mu.Unlock()
+		if win == nil {
+			return nil, nil
+		}
+		return nil, win.SetBackgroundColor(a.Background)
 	})
 
 	core.CommandLocal("app_get_version", func(context.Context, *core.Runtime, struct{}) (string, error) {

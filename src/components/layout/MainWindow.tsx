@@ -589,14 +589,6 @@ export function MainWindow() {
     >
       <UIStatePersistence onInitializedChange={setIsInitialized} />
 
-      {/* iOS 26 paints the status bar strip with the colour of a fixed
-          element at the top edge, else with the web view's native background
-          (the launch screen colour). This strip gives it the theme colour. */}
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-x-0 top-0 h-[var(--safe-area-top)] bg-background"
-      />
-
       {/* Touch swipe-down pull indicator */}
       {isTouch && swipeDown.isSwiping && (
         <div
