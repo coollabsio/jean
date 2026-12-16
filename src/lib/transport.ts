@@ -840,6 +840,12 @@ export class WsTransport {
   /** Events received while the app resyncs after a reconnect. */
   private heldEvents: WsMessage[] | null = null
   private openedAt = 0
+  /** Sign in over HTTP before the socket opens. A remote adapter that
+   *  reconnects after a socket that was open skips it, which saves a round
+   *  trip: the socket upgrade checks the token too. Web Access keeps it to
+   *  learn of a new web build. A socket that fails to open turns it back on, so
+   *  the next attempt can tell a refused token from a dead server. */
+  private probeAuthFirst = true
   private authAbort: AbortController | null = null
   private serverBuildId: string | null = null
   private serverBootId: string | null = null
@@ -1019,6 +1025,11 @@ export class WsTransport {
         localStorage.getItem(LEGACY_WEB_TOKEN_KEY) ||
         ''
 
+    if (this.config && this._hasConnectedOnce && !this.probeAuthFirst) {
+      this.connectWs(token, WsTransport.UNPROBED_CONNECT_TIMEOUT)
+      return
+    }
+
     this._connecting = true
 
     this.validateAndConnect(token).finally(() => {
@@ -1122,7 +1133,10 @@ export class WsTransport {
     this.connectWs(token)
   }
 
-  private connectWs(token: string): void {
+  private connectWs(
+    token: string,
+    connectTimeout = WsTransport.CONNECT_TIMEOUT
+  ): void {
     const base = new URL(this.backendUrl('ws'))
     base.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:'
     base.searchParams.set('token', token)
@@ -1138,11 +1152,12 @@ export class WsTransport {
         )
         this.dropSocket()
       }
-    }, WsTransport.CONNECT_TIMEOUT)
+    }, connectTimeout)
 
     socket.onopen = () => {
       const reconnected = this._hasConnectedOnce
       this.openedAt = Date.now()
+      this.probeAuthFirst = false
       this.clearConnectWatchdog()
       this._lastInbound = Date.now()
       this.inboundTimeout = FIRST_HEARTBEAT_TIMEOUT
@@ -1151,7 +1166,9 @@ export class WsTransport {
       // Hold events before any subscriber learns the socket is open, so none
       // reaches the app ahead of its resync.
       const held: WsMessage[] | null =
-        reconnected && this.isWebAccess && this._recoveryHandlers.size > 0
+        reconnected &&
+        this.reconnectsInMemory &&
+        this._recoveryHandlers.size > 0
           ? []
           : null
       this.heldEvents = held
@@ -1227,6 +1244,7 @@ export class WsTransport {
 
   private handleSocketClosed(): void {
     const wasConnected = this._connected
+    if (!wasConnected) this.probeAuthFirst = true
 
     if (wasConnected) this.notifyDisconnected()
 
@@ -1299,6 +1317,10 @@ export class WsTransport {
   private static readonly LONG_TIMEOUT = 30 * 60_000
   private static readonly DEFAULT_TIMEOUT = 60_000
   private static readonly CONNECT_TIMEOUT = 12_000
+  /** A socket opened without the sign-in probe gets the probe's short
+   *  timeout: on a dead network path it fails fast and the next attempt,
+   *  which probes, gets the full CONNECT_TIMEOUT. */
+  private static readonly UNPROBED_CONNECT_TIMEOUT = 5_000
   private static readonly MAX_QUEUE_SIZE = 500
   /** No inbound traffic for this many heartbeat intervals means the
    *  connection is dead; protocol ping/pong is not visible to browser JS. */
@@ -1600,7 +1622,9 @@ export class WsTransport {
         this.dropSocket()
         return
       }
-      if (!this.config && !isNativeApp()) this.checkConnectionAfterWake()
+      // An iOS app socket can die in a short suspend too: ask the server now
+      // instead of waiting out the liveness timeout.
+      if (this.reconnectsInMemory) this.checkConnectionAfterWake()
       return
     }
 

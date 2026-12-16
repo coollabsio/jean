@@ -22,6 +22,19 @@ export function useUnreachableServer(
     : snapshot
 }
 
+/** The server that owns `resourceKey` while it is online again but still
+ *  loading what changed during its drop, else null. */
+export function useSyncingServer(
+  resourceKey: string | null | undefined
+): ServerConnectionSnapshot | null {
+  const snapshots = useServerConnectionSnapshots()
+  const serverId = resourceKey
+    ? parseServerResourceKey(resourceKey)?.serverId
+    : undefined
+  const snapshot = serverId ? snapshots.get(serverId) : undefined
+  return snapshot?.status === 'online' && snapshot.syncing ? snapshot : null
+}
+
 export function ServerOfflineView({
   server,
 }: {

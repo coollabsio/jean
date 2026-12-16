@@ -39,7 +39,6 @@ import {
   refreshRunStatesOnFocus,
 } from '@/services/run-states'
 import {
-  refetchAfterReconnect,
   refreshQueuedMessages,
   resyncAfterReconnect,
 } from '@/services/reconnect-resync'
@@ -1047,14 +1046,11 @@ function App() {
   // Same resync for every enabled remote server in native multi-server mode.
   useEffect(
     () =>
-      serverConnectionManager.onRemoteReconnect(serverId => {
-        // Chat state first, as on web access; then everything else, so
-        // projects and worktrees that failed to load in the gap come back.
-        void refreshRunStates(queryClient, { serverId }).finally(() =>
-          refetchAfterReconnect(queryClient)
-        )
-        void refreshQueuedMessages(serverId)
-      }),
+      // The adapter holds this server's live events until the resync settles,
+      // and the server shows as `syncing` meanwhile.
+      serverConnectionManager.onRemoteReconnect(serverId =>
+        resyncAfterReconnect(queryClient, serverId)
+      ),
     [queryClient]
   )
 

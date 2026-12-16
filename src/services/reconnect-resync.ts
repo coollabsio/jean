@@ -7,12 +7,14 @@ import { chatQueryKeys } from '@/services/chat'
 import { refreshRunStates } from '@/services/run-states'
 import { useChatStore } from '@/store/chat-store'
 import type { ChatMessage, QueuedMessage, Session } from '@/types/chat'
-import { LOCAL_SERVER_ID } from '@/types/server-resource'
+import { LOCAL_SERVER_ID, type ServerId } from '@/types/server-resource'
 
 /**
- * Bring a Web Access page back in line with its server after the socket
- * reconnected. Every event sent during the gap was lost, so this loads what a
- * page reload would get from `/api/init`.
+ * Bring the page back in line with a server after its socket reconnected:
+ * the Web Access page's own server, or one remote server of the native app
+ * (`serverId`; the phone app drops its sockets in the background). Every
+ * event sent during the gap was lost, so this loads what a page reload would
+ * get from `/api/init`.
  *
  * The transport holds stream events until this settles. Each running turn is
  * replaced by the server's snapshot first; the held events then pass through
@@ -21,27 +23,40 @@ import { LOCAL_SERVER_ID } from '@/types/server-resource'
  *
  * The chat catch-up runs before any other refetch: on a slow link the bulk
  * refetch (file lists, issues, skills) would otherwise delay the reply. The
- * turns that were running at the drop are fetched alongside the run states.
+ * turns that were running at the drop, and the open session, are fetched
+ * alongside the run states.
  */
 export async function resyncAfterReconnect(
-  queryClient: QueryClient
+  queryClient: QueryClient,
+  serverId?: ServerId
 ): Promise<void> {
+  const owned = (sessionId: string) =>
+    !serverId || parseServerResourceKey(sessionId)?.serverId === serverId
   // A session tail carries the running turn and the queue. Queues are
   // refreshed too: the drain's `queue:updated` events were lost in the gap,
   // so a prompt that ran meanwhile would otherwise stay listed as queued.
   const tails = new Map<string, Promise<Session | null>>()
   const fetchTails = () => {
-    const { sendingSessionIds, messageQueues } = useChatStore.getState()
+    const {
+      sendingSessionIds,
+      messageQueues,
+      activeWorktreeId,
+      activeSessionIds,
+    } = useChatStore.getState()
+    const openSessionId = activeWorktreeId
+      ? activeSessionIds[activeWorktreeId]
+      : undefined
     for (const sessionId of [
+      ...(openSessionId ? [openSessionId] : []),
       ...Object.keys(sendingSessionIds),
       ...Object.keys(messageQueues),
     ]) {
-      if (!tails.has(sessionId))
+      if (!tails.has(sessionId) && owned(sessionId))
         tails.set(sessionId, fetchSessionTail(sessionId))
     }
   }
   fetchTails()
-  await refreshRunStates(queryClient)
+  await refreshRunStates(queryClient, serverId ? { serverId } : {})
   // Turns found running by the run states are fetched too.
   fetchTails()
   await Promise.all(

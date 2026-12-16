@@ -16,6 +16,7 @@ function fakeConnections(status: ServerConnectionSnapshot['status']) {
             name: 'srv',
             status: current,
             lastConnectedAt: null,
+            syncing: false,
             error: null,
             appVersion: null,
             capabilities: {},

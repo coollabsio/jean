@@ -1,19 +1,23 @@
 import { useEffect, useState } from 'react'
 import { Loader2 } from '@/components/icons/reicon'
 
-/** Most reconnects after a resume end before this, and then nothing shows. */
-export const RECONNECTING_PILL_DELAY_MS = 1500
+/** A reconnect that ends before this shows nothing, so a quick resume does
+ *  not flash the sign. */
+export const RECONNECTING_PILL_DELAY_MS = 400
 
 /**
  * A small "Reconnecting" sign at the top of a phone screen. The page keeps
- * the last data under it, instead of a full-screen loading screen.
+ * the last data under it, instead of a full-screen loading screen. With
+ * `syncing`, the socket is back and the page loads what changed in the gap.
  */
 export function ReconnectingPill({
   name,
   onRetry,
+  syncing = false,
 }: {
   name?: string
   onRetry?: () => void
+  syncing?: boolean
 }) {
   const [visible, setVisible] = useState(false)
   useEffect(() => {
@@ -22,7 +26,13 @@ export function ReconnectingPill({
   }, [])
   if (!visible) return null
 
-  const label = name ? `Reconnecting to ${name}…` : 'Reconnecting…'
+  const label = syncing
+    ? name
+      ? `Syncing with ${name}…`
+      : 'Syncing…'
+    : name
+      ? `Reconnecting to ${name}…`
+      : 'Reconnecting…'
   return (
     // z-[120] sits above dialogs and the session modal, as the loader did.
     <div

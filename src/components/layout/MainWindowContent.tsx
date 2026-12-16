@@ -28,7 +28,11 @@ import { useRemoteConnections } from '@/lib/remote-connections'
 import { RemoteConnectionsDialog } from '@/components/remote/RemoteConnectionsDialog'
 import { JeanLoadingScreen } from '@/components/shared/JeanLoadingScreen'
 import { ReconnectingPill } from './ReconnectingPill'
-import { ServerOfflineView, useUnreachableServer } from './ServerOfflineView'
+import {
+  ServerOfflineView,
+  useSyncingServer,
+  useUnreachableServer,
+} from './ServerOfflineView'
 
 const ChatWindow = lazyWithPreload(() =>
   import('@/components/chat/ChatWindow').then(mod => ({
@@ -87,9 +91,11 @@ export const MainWindowContent = memo(function MainWindowContent({
   )
   // A remote server that is not reachable owns the open chat or project:
   // hide its cached data and show the server status instead.
-  const unreachable = useUnreachableServer(
-    activeWorktreePath ? activeWorktreeId : selectedProjectId
-  )
+  const shownResourceKey = activeWorktreePath
+    ? activeWorktreeId
+    : selectedProjectId
+  const unreachable = useUnreachableServer(shownResourceKey)
+  const syncing = useSyncingServer(shownResourceKey)
   // A phone keeps the last data, with a small sign, while a server that it
   // reached before reconnects (it drops on every resume). A first connect,
   // auth error or incompatible server still takes the whole view.
@@ -100,6 +106,8 @@ export const MainWindowContent = memo(function MainWindowContent({
       ? unreachable
       : null
   const unreachableServer = reconnectingServer ? null : unreachable
+  // Online again, but the open chat may still show data from before the drop.
+  const syncingServer = isMobile || isJeanMobileShell() ? syncing : null
   const [backendCheckReady, setBackendCheckReady] = useState(false)
   const connections = useRemoteConnections()
   const [machinesOpen, setMachinesOpen] = useState(false)
@@ -325,13 +333,19 @@ export const MainWindowContent = memo(function MainWindowContent({
           {nonChatContent}
         </div>
       )}
-      {reconnectingServer && (
+      {reconnectingServer ? (
         <ReconnectingPill
           key={reconnectingServer.serverId}
           name={reconnectingServer.name}
           onRetry={() => reconnectRemoteServer(reconnectingServer.serverId)}
         />
-      )}
+      ) : syncingServer ? (
+        <ReconnectingPill
+          key={syncingServer.serverId}
+          name={syncingServer.name}
+          syncing
+        />
+      ) : null}
     </div>
   )
 })

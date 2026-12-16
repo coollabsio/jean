@@ -6,7 +6,7 @@ import {
   warnRemoteVersionMismatch,
 } from './remote-version'
 import { adoptMachineName, type RemoteConnection } from './remote-connections'
-import { WsTransport } from './transport'
+import { WsTransport, type WsRecoveryHandlers } from './transport'
 import { decorateServerEvent } from './server-command-routing'
 import type { ServerId } from '@/types/server-resource'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
@@ -27,6 +27,8 @@ export interface ServerConnectionSnapshot {
   name: string
   status: ServerConnectionStatus
   lastConnectedAt: number | null
+  /** Online again after a drop, and still loading what changed in the gap. */
+  syncing: boolean
   error: string | null
   appVersion: string | null
   capabilities: Readonly<Record<string, number>>
@@ -59,6 +61,8 @@ export interface ServerAdapter {
   invoke(command: string, args?: Record<string, unknown>): Promise<unknown>
   listen<T>(event: string, handler: (event: { payload: T }) => void): () => void
   subscribe(callback: () => void): () => void
+  /** Present on adapters that reopen a dropped socket themselves. */
+  onRecovery?(handlers: WsRecoveryHandlers): () => void
   dispose(): void
 }
 
@@ -82,6 +86,11 @@ interface ManagedRemote {
   unsubscribe: () => void
   lastConnectedAt: number | null
   wasConnected: boolean
+  /** The socket was open at some point since this adapter was added. */
+  connectedThisRun: boolean
+  syncing: boolean
+  /** Counts resyncs, so one that ends late does not clear a newer one. */
+  resyncs: number
   externallyManaged: boolean
   compatibility: 'unchecked' | 'legacy' | 'compatible' | 'incompatible'
   capabilities: ServerCapabilitiesEnvelope | null
@@ -122,7 +131,9 @@ export class ServerConnectionManager {
   private readonly subscribers = new Set<() => void>()
   private snapshot: ReadonlyMap<ServerId, ServerConnectionSnapshot> = new Map()
   private readonly listenerRefreshers = new Set<() => void>()
-  private readonly reconnectListeners = new Set<(serverId: ServerId) => void>()
+  private readonly reconnectListeners = new Set<
+    (serverId: ServerId) => Promise<void> | void
+  >()
 
   constructor(private readonly dependencies = defaultDependencies) {}
 
@@ -169,27 +180,46 @@ export class ServerConnectionManager {
           ? Date.now()
           : this.loadLastConnected(connection.id),
         wasConnected: adapter.connected,
+        connectedThisRun: adapter.connected,
+        syncing: false,
+        resyncs: 0,
         externallyManaged,
         compatibility: 'unchecked',
         capabilities: null,
         probing: false,
       }
-      managed.unsubscribe = adapter.subscribe(() => {
+      // An adapter that reopens its own socket holds live events while the
+      // listeners resync, so they are not applied to state from before the gap.
+      const unrecover = externallyManaged
+        ? undefined
+        : adapter.onRecovery?.({
+            disconnected: () => undefined,
+            reconnected: () => this.notifyReconnect(connection.id),
+          })
+      const recovers = !!unrecover
+      const unsubscribe = adapter.subscribe(() => {
         // Events sent while the socket was down (chat:done, cache:invalidate)
         // are lost. Tell listeners so they can resync from the server.
         const reconnected =
           adapter.connected &&
           !managed.wasConnected &&
           managed.lastConnectedAt !== null
+        const resyncedByAdapter = recovers && managed.connectedThisRun
         managed.wasConnected = adapter.connected
         if (adapter.connected) {
+          managed.connectedThisRun = true
           managed.lastConnectedAt = Date.now()
           this.saveLastConnected(connection.id, managed.lastConnectedAt)
         }
-        if (reconnected) this.notifyReconnect(connection.id)
+        if (reconnected && !resyncedByAdapter)
+          void this.notifyReconnect(connection.id)
         this.rebuildSnapshot()
         if (adapter.connected) void this.negotiate(connection.id, managed)
       })
+      managed.unsubscribe = () => {
+        unrecover?.()
+        unsubscribe()
+      }
       this.remotes.set(connection.id, managed)
       if (!externallyManaged) adapter.enableConnect()
       if (adapter.connected) void this.negotiate(connection.id, managed)
@@ -269,20 +299,42 @@ export class ServerConnectionManager {
   }
 
   /** Run after a remote socket reconnects. Events from the gap are lost. */
-  onRemoteReconnect(callback: (serverId: ServerId) => void): () => void {
+  onRemoteReconnect(
+    callback: (serverId: ServerId) => Promise<void> | void
+  ): () => void {
     this.reconnectListeners.add(callback)
     return () => this.reconnectListeners.delete(callback)
   }
 
-  private notifyReconnect(serverId: ServerId): void {
-    for (const callback of this.reconnectListeners) {
-      try {
-        callback(serverId)
-      } catch (error) {
-        console.error(
-          '[ServerConnectionManager] Reconnect listener failed:',
-          error
-        )
+  /** Runs the listeners and marks the server `syncing` until they settle. */
+  private async notifyReconnect(serverId: ServerId): Promise<void> {
+    const managed = this.remotes.get(serverId)
+    const resync = managed ? ++managed.resyncs : 0
+    if (managed) {
+      managed.syncing = true
+      this.rebuildSnapshot()
+    }
+    try {
+      await Promise.all(
+        [...this.reconnectListeners].map(async callback => {
+          try {
+            await callback(serverId)
+          } catch (error) {
+            console.error(
+              '[ServerConnectionManager] Reconnect listener failed:',
+              error
+            )
+          }
+        })
+      )
+    } finally {
+      if (
+        managed &&
+        managed.resyncs === resync &&
+        this.remotes.get(serverId) === managed
+      ) {
+        managed.syncing = false
+        this.rebuildSnapshot()
       }
     }
   }
@@ -343,6 +395,7 @@ export class ServerConnectionManager {
         name: 'Local',
         status: 'local',
         lastConnectedAt: null,
+        syncing: false,
         error: null,
         appVersion: null,
         capabilities: {},
@@ -362,6 +415,7 @@ export class ServerConnectionManager {
                 ? 'auth-error'
                 : 'connecting',
         lastConnectedAt: managed.lastConnectedAt,
+        syncing: managed.syncing,
         error,
         appVersion: managed.capabilities?.appVersion ?? null,
         capabilities: managed.capabilities?.capabilities ?? {},

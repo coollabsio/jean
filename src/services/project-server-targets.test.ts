@@ -304,6 +304,7 @@ describe('targetServersFromSnapshots', () => {
     name: serverId,
     status,
     lastConnectedAt: null,
+    syncing: false,
     error: null,
     appVersion: null,
     capabilities,

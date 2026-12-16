@@ -1,7 +1,8 @@
 /** @vitest-environment jsdom */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { MainWindowContent } from './MainWindowContent'
+import { RECONNECTING_PILL_DELAY_MS } from './ReconnectingPill'
 import { useChatStore } from '@/store/chat-store'
 import { useProjectsStore } from '@/store/projects-store'
 import type { ServerConnectionSnapshot } from '@/lib/server-connections'
@@ -11,13 +12,15 @@ const snapshots = new Map<string, ServerConnectionSnapshot>()
 
 function setRemoteStatus(
   status: ServerConnectionSnapshot['status'],
-  lastConnectedAt: number | null = 1
+  lastConnectedAt: number | null = 1,
+  syncing = false
 ) {
   snapshots.set('dev', {
     serverId: 'dev',
     name: 'DEV Server',
     status,
     lastConnectedAt,
+    syncing,
     error: null,
     appVersion: null,
     capabilities: {},
@@ -28,7 +31,8 @@ vi.mock('@/lib/server-connections', () => ({
   useServerConnectionSnapshots: () => snapshots,
   reconnectRemoteServer: vi.fn(),
 }))
-vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
+const mobile = vi.hoisted(() => ({ value: false }))
+vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => mobile.value }))
 vi.mock('@/services/ui-state', () => ({
   useUIState: () => ({ isError: false }),
 }))
@@ -58,6 +62,7 @@ vi.mock('@/components/dashboard/ProjectCanvasView', () => ({
 describe('MainWindowContent with an unreachable server', () => {
   beforeEach(() => {
     snapshots.clear()
+    mobile.value = false
     useProjectsStore.setState({ selectedProjectId: REMOTE_PROJECT_ID })
     useChatStore.setState({ activeWorktreeId: null, activeWorktreePath: null })
   })
@@ -92,6 +97,26 @@ describe('MainWindowContent with an unreachable server', () => {
     render(<MainWindowContent />)
     expect(screen.queryByTestId('project-canvas')).toBeNull()
     expect(screen.getByText('Connecting to DEV Server…')).toBeTruthy()
+  })
+
+  it('shows a syncing sign over the chat on a phone after a reconnect', async () => {
+    vi.useFakeTimers()
+    try {
+      mobile.value = true
+      setRemoteStatus('online', 1, true)
+      useChatStore.setState({
+        activeWorktreeId: 'dev:worktree-1',
+        activeWorktreePath: '/srv/coolify-wt',
+      })
+      render(<MainWindowContent />)
+      await act(async () => {
+        vi.advanceTimersByTime(RECONNECTING_PILL_DELAY_MS)
+      })
+      expect(screen.getByText('Syncing with DEV Server…')).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(await screen.findByTestId('chat-window')).toBeTruthy()
   })
 
   it('keeps local chats visible', async () => {

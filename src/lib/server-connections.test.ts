@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { RemoteConnection } from './remote-connections'
 import { ServerConnectionManager, showsServerData } from './server-connections'
+import type { WsRecoveryHandlers } from './transport'
 
 const warnRemoteVersionMismatch = vi.hoisted(() => vi.fn())
 vi.mock('./remote-version', () => ({
@@ -222,6 +223,49 @@ describe('ServerConnectionManager', () => {
     notifyAdapter()
     expect(onReconnect).toHaveBeenCalledOnce()
     expect(onReconnect).toHaveBeenCalledWith('r1')
+  })
+
+  it('resyncs an adapter-held reconnect once and shows it as syncing', async () => {
+    let notifyAdapter: () => void = () => undefined
+    let recovery: WsRecoveryHandlers | undefined
+    const remoteAdapter = {
+      ...adapter(),
+      connected: true,
+      subscribe: (callback: () => void) => {
+        notifyAdapter = callback
+        return () => undefined
+      },
+      onRecovery: (handlers: WsRecoveryHandlers) => {
+        recovery = handlers
+        return () => undefined
+      },
+    }
+    const manager = new ServerConnectionManager({
+      isNative: () => true,
+      invokeLocal: vi.fn(),
+      createRemote: () => remoteAdapter,
+    })
+    let finishResync: () => void = () => undefined
+    const onReconnect = vi.fn(
+      () => new Promise<void>(resolve => (finishResync = resolve))
+    )
+    manager.onRemoteReconnect(onReconnect)
+    manager.sync([remote('r1')])
+
+    remoteAdapter.connected = false
+    notifyAdapter()
+    remoteAdapter.connected = true
+    notifyAdapter()
+    // The adapter reports the reconnect through its recovery handler.
+    expect(onReconnect).not.toHaveBeenCalled()
+
+    const held = recovery?.reconnected?.()
+    expect(onReconnect).toHaveBeenCalledWith('r1')
+    expect(manager.getSnapshot().get('r1')?.syncing).toBe(true)
+
+    finishResync()
+    await held
+    expect(manager.getSnapshot().get('r1')?.syncing).toBe(false)
   })
 
   it('does not create remote adapters in Web Access', () => {

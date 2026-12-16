@@ -12,6 +12,8 @@ class MockWebSocket {
   static CLOSING = 2
   static CLOSED = 3
   static instances: MockWebSocket[] = []
+  /** False: new sockets stay CONNECTING, as on a dead network path. */
+  static autoOpen = true
 
   readyState = MockWebSocket.CONNECTING
   onopen: ((event: Event) => void) | null = null
@@ -26,6 +28,7 @@ class MockWebSocket {
 
   constructor(public url: string) {
     MockWebSocket.instances.push(this)
+    if (!MockWebSocket.autoOpen) return
     queueMicrotask(() => {
       this.readyState = MockWebSocket.OPEN
       this.onopen?.(new Event('open'))
@@ -121,6 +124,7 @@ describe('transport bootstrap', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     MockWebSocket.instances = []
+    MockWebSocket.autoOpen = true
     localStorage.clear()
     vi.stubGlobal('WebSocket', MockWebSocket)
     // Auth responses include the local package version so native remote
@@ -1420,6 +1424,80 @@ describe('transport bootstrap', () => {
     adapter.dispose()
   })
 
+  it('replaces a parallel remote adapter socket that stays silent after wake', async () => {
+    vi.useFakeTimers()
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      value: false,
+    })
+    const transport = await loadTransportModule()
+    const adapter = createRemoteAdapter(transport)
+    adapter.enableConnect()
+    await flushAsync()
+    const ws = getWs(0)
+
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(1_500)
+
+    expect(ws.close).toHaveBeenCalledTimes(1)
+    adapter.dispose()
+  })
+
+  it("holds a parallel remote adapter's events until its resync settles", async () => {
+    vi.useFakeTimers()
+    const transport = await loadTransportModule()
+    const adapter = createRemoteAdapter(transport)
+    const received: string[] = []
+    adapter.listen<{ content: string }>('chat:chunk', event => {
+      received.push(event.payload.content)
+    })
+    let finishResync: () => void = () => undefined
+    adapter.onRecovery({
+      disconnected: () => undefined,
+      reconnected: () =>
+        new Promise<void>(resolve => {
+          finishResync = resolve
+        }),
+    })
+    adapter.enableConnect()
+    await flushAsync()
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    getWs(0).close()
+    await vi.advanceTimersByTimeAsync(0)
+    getWs(1).receive({
+      type: 'event',
+      event: 'chat:chunk',
+      payload: { session_id: 's1', content: 'live' },
+      seq: 3,
+    })
+    expect(received).toEqual([])
+
+    finishResync()
+    await flushAsync()
+    expect(received).toEqual(['live'])
+    adapter.dispose()
+  })
+
+  it('reconnects a parallel remote adapter without a sign-in probe', async () => {
+    vi.useFakeTimers()
+    const transport = await loadTransportModule()
+    const adapter = createRemoteAdapter(transport)
+    adapter.enableConnect()
+    await flushAsync()
+    const fetchMock = vi.mocked(fetch)
+    fetchMock.mockClear()
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    getWs(0).close()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(MockWebSocket.instances).toHaveLength(2)
+    expect(adapter.connected).toBe(true)
+    adapter.dispose()
+  })
+
   it('aborts a parallel remote adapter sign-in probe that hangs after resume', async () => {
     vi.useFakeTimers()
     const transport = await loadTransportModule()
@@ -1429,6 +1507,15 @@ describe('transport bootstrap', () => {
 
     const fetchMock = vi.mocked(fetch)
     fetchMock.mockClear()
+    // The reconnect socket never opens on the old network path: it times
+    // out, and the next attempt signs in first.
+    MockWebSocket.autoOpen = false
+    await vi.advanceTimersByTimeAsync(5_000)
+    getWs(0).close()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(MockWebSocket.instances).toHaveLength(2)
+    expect(fetchMock).not.toHaveBeenCalled()
+    MockWebSocket.autoOpen = true
     // The first probe after the suspend never answers.
     fetchMock.mockImplementationOnce(
       (_url, init) =>
@@ -1438,9 +1525,7 @@ describe('transport bootstrap', () => {
           )
         )
     )
-    await vi.advanceTimersByTimeAsync(5_000)
-    getWs(0).close()
-    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(5_000 + 500)
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
     // The wake aborts it, and the next probe connects.
