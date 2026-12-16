@@ -1,11 +1,6 @@
 import { useEffect, useState } from 'react'
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden'
-import {
-  ChevronLeft,
-  ChevronRight,
-  Columns2,
-  XIcon,
-} from '@/components/icons/reicon'
+import { ChevronLeft, ChevronRight, XIcon } from '@/components/icons/reicon'
 import {
   DialogContent,
   DialogDescription,
@@ -238,7 +233,7 @@ export function ScreenshotGallery({
   const backCards = rest.slice(0, BACK_CARD_CLASSES.length)
 
   return (
-    <div className="my-4 flex flex-col items-start gap-3">
+    <div className="my-4 flex flex-col items-start">
       <button
         type="button"
         onClick={() => openImageGallery(paths, serverId)}
@@ -275,10 +270,6 @@ export function ScreenshotGallery({
           />
         </div>
       </button>
-      <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-        <Columns2 className="size-4" />
-        {paths.length} {paths.length === 1 ? 'image' : 'images'}
-      </span>
     </div>
   )
 }
