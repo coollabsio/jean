@@ -36,6 +36,7 @@ The timeout is 10 s. A `410` means the device is gone: the server deletes it and
 Per device:
 
 - `server_ref` is the phone's id for this server (`serverRef`). The server sends it to the relay, and the phone uses it to open the session on the right server when the user taps the push. Phones gave all servers the same `installationId`, so the server cannot use that.
+  A push can outlive its session. If the session is archived, a tap shows a toast with Restore. If the session or worktree is deleted, a tap shows a toast. It never opens another session of the worktree (`openFromPush` in `src/lib/push-open.ts`).
 - When `hide_content` is true, the title is the status and the body is empty: the relay and Apple see no session, project or worktree name.
 - `muted_kinds` lists the notification kinds the phone turned off: `finished`, `plan_ready`, `failed`, `needs_input` (`kinds` in `internal/push/service.go`). The server sends that device nothing of those kinds. It drops unknown kinds, so a newer phone does not break an older server's file. The names are stored: do not rename them.
 - Older phones send neither: the push has no `server_ref` (a tap only opens the app), and the push shows the session name.

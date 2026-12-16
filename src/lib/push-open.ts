@@ -6,19 +6,19 @@
  * takes it (`take_push_open`, mobile/push.go): the tap that starts the app
  * comes before the page listens.
  */
+import { toast } from 'sonner'
 import { openSessionInWorktree } from '@/components/chat/open-session'
 import { logger } from '@/lib/logger'
+import { queryClient } from '@/lib/query-client'
 import {
   serverConnectionManager,
   type ServerConnectionSnapshot,
 } from '@/lib/server-connections'
-import {
-  parseServerResourceKey,
-  serverResourceKey,
-} from '@/lib/server-resource'
+import { serverResourceKey } from '@/lib/server-resource'
 import { invoke, listenLocal } from '@/lib/transport'
+import { chatQueryKeys } from '@/services/chat'
 import { useProjectsStore } from '@/store/projects-store'
-import type { Session, WorktreeSessions } from '@/types/chat'
+import type { Session } from '@/types/chat'
 import type { Worktree } from '@/types/projects'
 import type { ServerId } from '@/types/server-resource'
 
@@ -58,10 +58,15 @@ export function waitForServerOnline(
   })
 }
 
-const rawId = (id: string) => parseServerResourceKey(id)?.resourceId ?? id
+/** How long the "session closed" toast stays, so its Restore button can be tapped. */
+const PUSH_GONE_TOAST_DURATION_MS = 10_000
 
-/** Opens the push's session, or only its worktree when the session is gone. */
-async function openFromPush(open: PushOpen): Promise<void> {
+/**
+ * Opens the push's session. A push can outlive its session or worktree: then
+ * it opens nothing else (another session of the worktree would look like the
+ * wrong one) and says why, with Restore for an archived session.
+ */
+export async function openFromPush(open: PushOpen): Promise<void> {
   if (!open.worktreeId) return
   if (!(await waitForServerOnline(open.serverRef))) {
     logger.warn('Push machine is not online', { serverId: open.serverRef })
@@ -69,25 +74,65 @@ async function openFromPush(open: PushOpen): Promise<void> {
   }
   const scoped = (resourceId: string) =>
     serverResourceKey({ serverId: open.serverRef, resourceId })
-  const worktree = await invoke<Worktree>('get_worktree', {
-    worktreeId: scoped(open.worktreeId),
-  })
-
-  let session: Session | undefined
-  if (open.sessionId) {
-    const { sessions } = await invoke<WorktreeSessions>('get_sessions', {
-      worktreeId: worktree.id,
-      worktreePath: worktree.path,
+  let worktree: Worktree
+  try {
+    worktree = await invoke<Worktree>('get_worktree', {
+      worktreeId: scoped(open.worktreeId),
     })
-    session = sessions.find(s => rawId(s.id) === open.sessionId)
-  }
-  if (session) {
-    openSessionInWorktree(worktree, session.id)
+  } catch (error) {
+    logger.warn('Worktree of a push is gone', { error })
+    toast.info('The worktree of this notification was deleted')
     return
   }
-  const { selectProject, selectWorktree } = useProjectsStore.getState()
-  selectProject(worktree.project_id)
-  selectWorktree(worktree.id)
+  if (!open.sessionId) {
+    const { selectProject, selectWorktree } = useProjectsStore.getState()
+    selectProject(worktree.project_id)
+    selectWorktree(worktree.id)
+    return
+  }
+
+  const target = {
+    worktreeId: worktree.id,
+    worktreePath: worktree.path,
+    sessionId: scoped(open.sessionId),
+  }
+  let session: Session
+  try {
+    // get_session also finds archived sessions; get_sessions skips them.
+    session = await invoke<Session>('get_session', { ...target, limit: 1 })
+  } catch (error) {
+    logger.warn('Session of a push is gone', { error })
+    toast.info('The session of this notification was deleted')
+    return
+  }
+  if (session.archived_at == null) {
+    openSessionInWorktree(worktree, target.sessionId)
+    return
+  }
+  toast.info(`Session "${session.name}" was closed`, {
+    duration: PUSH_GONE_TOAST_DURATION_MS,
+    action: {
+      label: 'Restore',
+      onClick: () => void restoreAndOpen(worktree, target),
+    },
+  })
+}
+
+async function restoreAndOpen(
+  worktree: Worktree,
+  target: { worktreeId: string; worktreePath: string; sessionId: string }
+): Promise<void> {
+  try {
+    await invoke('restore_session', target)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    toast.error('Failed to restore session', { description: message })
+    return
+  }
+  await queryClient.invalidateQueries({
+    queryKey: chatQueryKeys.sessions(worktree.id),
+  })
+  openSessionInWorktree(worktree, target.sessionId)
 }
 
 /** Starts handling tapped pushes; returns its stop function. */
