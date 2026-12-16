@@ -7,7 +7,9 @@ function getAnchorFromEventTarget(
   target: EventTarget | null
 ): HTMLAnchorElement | null {
   if (!(target instanceof Element)) return null
-  return target.closest('a[href]')
+  // A button inside a link (image preview, "Load image") owns its click.
+  const element = target.closest('a[href], button')
+  return element instanceof HTMLAnchorElement ? element : null
 }
 
 function shouldOpenExternally(anchor: HTMLAnchorElement): boolean {
