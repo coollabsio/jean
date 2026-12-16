@@ -181,6 +181,10 @@ if (distribution.externalGroup === null) {
   })
   console.log(`Added the build to "${distribution.externalGroup}"`)
 
+  // Already submitted or approved, another build of this version in review,
+  // or incomplete Test Information comes back as 409/422. Warn and continue:
+  // the build is already in the tester groups. Later builds of an approved
+  // marketing version are auto-approved.
   const review = await request('POST', '/betaAppReviewSubmissions', {
     data: {
       type: 'betaAppReviewSubmissions',
@@ -190,8 +194,10 @@ if (distribution.externalGroup === null) {
   if (review.ok) {
     console.log('Submitted the build for Beta App Review')
   } else {
+    const detail =
+      review.json.errors?.[0]?.detail ?? JSON.stringify(review.json)
     console.log(
-      `::warning::Beta App Review submission failed (${review.status}): ${review.json.errors?.[0]?.detail ?? JSON.stringify(review.json)}`
+      `::warning::Beta App Review submission failed (${review.status}): ${detail}`
     )
   }
 }
