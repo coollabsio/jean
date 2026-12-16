@@ -304,6 +304,139 @@ describe('Markdown', () => {
     expect(links[0]?.getAttribute('href')).toBe('https://b.example/y')
   })
 
+  it('puts a decorative link icon inside the link without changing its text', () => {
+    const { container } = render(
+      <Markdown>
+        {
+          'See [the report](out/report.pdf) and [docs](https://docs.example/x).\n\n```\n[x](y.ts)\n```'
+        }
+      </Markdown>
+    )
+    const report = screen.getByRole('link', { name: 'the report' })
+    expect(report.textContent?.trim()).toBe('the report')
+    expect(report.querySelector('[data-link-icon="pdf"]')).not.toBeNull()
+
+    // Web links get a globe; no favicon request is made.
+    const docs = screen.getByRole('link', { name: 'docs' })
+    expect(docs.querySelector('[data-link-icon="web"]')).not.toBeNull()
+    expect(container.querySelector('img')).toBeNull()
+
+    // Fenced code stays plain text.
+    expect(container.querySelector('pre svg')).toBeNull()
+  })
+
+  describe('remote images', () => {
+    it('load only after a click on the placeholder', () => {
+      const { container } = render(
+        <Markdown>{'![Chart](https://cdn.click-a.example/chart.png)'}</Markdown>
+      )
+      expect(container.querySelector('img')).toBeNull()
+      const placeholder = screen.getByRole('button', {
+        name: 'Load image: Chart from cdn.click-a.example',
+      })
+
+      fireEvent.click(placeholder)
+
+      expect(container.querySelector('img')?.getAttribute('src')).toBe(
+        'https://cdn.click-a.example/chart.png'
+      )
+    })
+
+    it('stay loaded when the message renders again', () => {
+      const md = '![Chart](https://cdn.click-b.example/chart.png)'
+      const { unmount } = render(<Markdown>{md}</Markdown>)
+      fireEvent.click(screen.getByRole('button', { name: /Chart/ }))
+      unmount()
+
+      const { container } = render(<Markdown>{md}</Markdown>)
+      expect(container.querySelector('img')).not.toBeNull()
+    })
+
+    it('load a badge inside a link without following the link', () => {
+      const { container } = render(
+        <Markdown>
+          {'[![CI](https://img.click-c.example/b.svg)](https://ci.example/run)'}
+        </Markdown>
+      )
+      const link = container.querySelector('a[href="https://ci.example/run"]')
+      // A link around an image gets no link icon.
+      expect(link?.querySelector('[data-link-icon]')).toBeNull()
+
+      const placeholder = screen.getByRole('button', { name: /CI/ })
+      const clicked = fireEvent.click(placeholder)
+
+      expect(clicked).toBe(false) // default action (navigation) prevented
+      expect(link?.querySelector('img')).not.toBeNull()
+    })
+
+    it('do not block data URLs or same-origin images', () => {
+      const { container } = render(
+        <Markdown>{`![b](${window.location.origin}/api/x.png)`}</Markdown>
+      )
+      expect(container.querySelector('img')).not.toBeNull()
+      expect(container.querySelector('[data-remote-placeholder]')).toBeNull()
+    })
+  })
+
+  describe('raw HTML sanitizing', () => {
+    it('removes script vectors from raw HTML', () => {
+      const { container } = render(
+        <Markdown>
+          {
+            'hi\n\n<iframe srcdoc="<script>parent.x=1</script>"></iframe>\n\n<script>window.x=1</script>\n\n<img src="/api/a.png" onerror="alert(1)">\n\n<a href="javascript:alert(1)">bad</a>\n\n<div style="background:url(https://t.example/p.png)">styled</div>\n\n<object data="x"></object><embed src="x">'
+          }
+        </Markdown>
+      )
+      expect(
+        container.querySelector('iframe, script, object, embed, [style]')
+      ).toBeNull()
+      expect(container.querySelector('img')?.getAttribute('onerror')).toBeNull()
+      expect(container.querySelector('a[href^="javascript"]')).toBeNull()
+      // Text content is kept.
+      expect(container.textContent).toContain('styled')
+    })
+
+    it('drops <source srcset> so pictures cannot load remote images', () => {
+      const { container } = render(
+        <Markdown>
+          {
+            '<picture><source srcset="https://t.example/dark.png"><img src="https://t.example/light.png" alt="Logo"></picture>'
+          }
+        </Markdown>
+      )
+      expect(container.querySelector('source')).toBeNull()
+      expect(container.querySelector('img')).toBeNull()
+      expect(screen.getByRole('button', { name: /Logo/ })).toBeTruthy()
+    })
+
+    it('keeps the HTML that replies use (details, summary, sized icons)', () => {
+      const { container } = render(
+        <Markdown>
+          {
+            '<details open><summary>More</summary>\n\nBody <kbd>K</kbd> <sub>s</sub>\n\n</details>'
+          }
+        </Markdown>
+      )
+      expect(
+        container.querySelector('details[open] summary')?.textContent
+      ).toBe('More')
+      expect(container.querySelector('kbd')?.textContent).toBe('K')
+    })
+
+    it('jumps to footnotes inside the message', () => {
+      const scrollIntoView = vi.fn()
+      Element.prototype.scrollIntoView = scrollIntoView
+      render(<Markdown>{'Claim[^1].\n\n[^1]: Source.'}</Markdown>)
+
+      const ref = screen.getByRole('link', { name: '1' })
+      const clicked = fireEvent.click(ref)
+
+      expect(clicked).toBe(false)
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      expect(ref.getAttribute('target')).toBeNull()
+    })
+  })
+
   it('opens relative file links in the active worktree viewer', () => {
     useChatStore.setState({ activeWorktreePath: '/repo/worktree' })
     useUIStore.getState().setViewingFilePath(null)
@@ -615,7 +748,7 @@ describe('Markdown', () => {
       <>
         <Markdown>
           {
-            'Icon <img src="https://x.dev/icon.svg" width="16" height="16" alt="icon">\n\n<img src="https://x.dev/shot.png" width="1330" height="708" alt="Shot">'
+            'Icon <img src="/api/icon.svg" width="16" height="16" alt="icon">\n\n<img src="/api/shot.png" width="1330" height="708" alt="Shot">'
           }
         </Markdown>
         <PreviewDialogHost />
@@ -627,7 +760,7 @@ describe('Markdown', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Open image: Shot' }))
     const preview = await screen.findByAltText('shot.png')
-    expect(preview.getAttribute('src')).toBe('https://x.dev/shot.png')
+    expect(preview.getAttribute('src')).toBe('/api/shot.png')
   })
 
   it('does not display the previous server image after switching sessions', async () => {
@@ -665,6 +798,7 @@ describe('Markdown', () => {
     const { container } = render(
       <Markdown sessionId="remote-1:session-1">{`![Shot](${url})`}</Markdown>
     )
+    fireEvent.click(screen.getByRole('button', { name: /Load image: Shot/ }))
     expect(container.querySelector('img')?.getAttribute('src')).toBe(url)
     expect(mockReadImage).not.toHaveBeenCalled()
   })

@@ -4,6 +4,8 @@ import { render, screen } from '@/test/test-utils'
 import { useExternalLinkInterceptor } from './useExternalLinkInterceptor'
 import * as platform from '@/lib/platform'
 
+const buttonClicks: string[] = []
+
 function Harness() {
   useExternalLinkInterceptor()
   return (
@@ -17,6 +19,11 @@ function Harness() {
         Internal route
       </a>
       <a href="mailto:test@example.com">Email</a>
+      <a href="https://ci.example/run">
+        <button type="button" onClick={() => buttonClicks.push('badge')}>
+          Load badge
+        </button>
+      </a>
     </div>
   )
 }
@@ -50,6 +57,19 @@ describe('useExternalLinkInterceptor', () => {
     expect(openSpy).toHaveBeenCalledWith(
       'https://github.com/owner/repo/pull/456'
     )
+  })
+
+  it('lets a button inside a link handle its own click', async () => {
+    const user = userEvent.setup()
+    const openSpy = vi.spyOn(platform, 'openExternal').mockResolvedValue()
+    buttonClicks.length = 0
+
+    render(<Harness />)
+
+    await user.click(screen.getByRole('button', { name: 'Load badge' }))
+
+    expect(buttonClicks).toEqual(['badge'])
+    expect(openSpy).not.toHaveBeenCalled()
   })
 
   it('does not intercept local hash or internal relative links', async () => {

@@ -16,6 +16,8 @@ import {
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
+import type { Options as ReactMarkdownOptions } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remend from 'remend'
 import { remarkFixInterruptedLists } from '@/lib/remark-fix-interrupted-lists'
@@ -47,6 +49,13 @@ import { parseServerResourceKey } from '@/lib/server-resource'
 import { lazyWithPreload } from '@/lib/lazy-preload'
 import { tableToMarkdown, setTableRowInPrompt } from '@/lib/table-rows-prompt'
 import { useImageSrc } from './use-image-src'
+import { LinkIcon } from './link-icon'
+import {
+  isRemoteImageLoaded,
+  isRemoteUrl,
+  markRemoteImageLoaded,
+} from '@/lib/remote-image'
+import { Download, ImageIcon } from '@/components/icons/reicon'
 import {
   ScreenshotGallery,
   openImageGallery,
@@ -231,7 +240,9 @@ function extractTableData(table: HTMLTableElement): string[][] {
     Array.from(row.querySelectorAll('th, td')).flatMap(cell =>
       (cell as HTMLElement).dataset.checklistCell
         ? []
-        : [(cell.textContent ?? '').trim()]
+        : // Collapse whitespace: inline SVG icons (link icons) add
+          // formatting whitespace to textContent.
+          [(cell.textContent ?? '').replace(/\s+/g, ' ').trim()]
     )
   )
 }
@@ -255,7 +266,21 @@ function MarkdownImage({
   const serverId = sessionId
     ? parseServerResourceKey(sessionId)?.serverId
     : undefined
-  const imageSrc = useImageSrc(src, serverId)
+  const [loaded, setLoaded] = useState(() => isRemoteImageLoaded(src))
+  const blocked = !loaded && isRemoteUrl(src)
+  const imageSrc = useImageSrc(blocked ? undefined : src, serverId)
+  if (blocked && src) {
+    return (
+      <RemoteImagePlaceholder
+        src={src}
+        alt={alt}
+        onLoad={() => {
+          markRemoteImageLoaded(src)
+          setLoaded(true)
+        }}
+      />
+    )
+  }
 
   // Raw HTML images with an explicit size stay on the text line. Small ones
   // are icons (for example the CodeRabbit severity and <summary> icons).
@@ -290,6 +315,108 @@ function MarkdownImage({
     >
       {image}
     </button>
+  )
+}
+
+/**
+ * Remote images load only on click, so a reply cannot make Jean contact a
+ * site by itself (tracking pixels, data in URLs). A button, not a link: it
+ * can sit inside a markdown link (badges), like the image preview button.
+ */
+function RemoteImagePlaceholder({
+  src,
+  alt,
+  onLoad,
+}: {
+  src: string
+  alt?: string
+  onLoad: () => void
+}) {
+  let host = ''
+  try {
+    host = new URL(src, window.location.href).host
+  } catch {
+    // Unparsable URL: show the label only
+  }
+  return (
+    <button
+      type="button"
+      title={`Load image from ${src}`}
+      aria-label={`Load image: ${alt || 'Image'}${host ? ` from ${host}` : ''}`}
+      data-remote-placeholder=""
+      onClick={event => {
+        event.preventDefault()
+        event.stopPropagation()
+        onLoad()
+      }}
+      className="group/remote inline-flex max-w-full cursor-pointer items-stretch overflow-hidden rounded-md border border-border/60 bg-muted/40 align-middle text-xs text-muted-foreground transition-colors hover:border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className="flex min-w-0 items-center gap-1.5 px-2 py-0.5">
+        <ImageIcon aria-hidden="true" className="size-3.5 shrink-0" />
+        <span className="truncate">
+          {alt || 'Image'}
+          {host && <span className="opacity-70"> · {host}</span>}
+        </span>
+      </span>
+      {/* The action is its own segment, so it does not read as part of the label. */}
+      <span className="flex shrink-0 items-center gap-1 border-l border-border/60 bg-background px-2 py-0.5 font-medium text-foreground transition-colors group-hover/remote:bg-accent">
+        <Download aria-hidden="true" className="size-3.5" />
+        Load
+      </span>
+    </button>
+  )
+}
+
+/** Open an in-page anchor (footnotes) without leaving the chat. */
+function scrollToAnchor(event: React.MouseEvent<HTMLAnchorElement>) {
+  const id = decodeURIComponent(event.currentTarget.hash.slice(1))
+  const root = event.currentTarget.closest('.markdown')
+  if (!id || !root) return
+  event.preventDefault()
+  // The sanitizer prefixes ids with `user-content-` (DOM clobbering).
+  const target =
+    root.querySelector(`#${CSS.escape(`user-content-${id}`)}`) ??
+    root.querySelector(`#${CSS.escape(id)}`)
+  target?.scrollIntoView({ block: 'center' })
+}
+
+function MarkdownLink({
+  href,
+  children,
+}: {
+  href?: string
+  children?: ReactNode
+}) {
+  // A link around an image (badge, screenshot) already shows the image.
+  const imageOnly = Children.toArray(children).every(child =>
+    typeof child === 'string'
+      ? !child.trim()
+      : isValidElement(child) && child.type === MarkdownImage
+  )
+  if (href?.startsWith('#')) {
+    return (
+      <a
+        href={href}
+        onClick={scrollToAnchor}
+        className="underline underline-offset-2 hover:text-foreground"
+      >
+        {children}
+      </a>
+    )
+  }
+  return (
+    <a
+      href={href}
+      onClick={event => {
+        if (openLocalFileLink(href)) event.preventDefault()
+      }}
+      className="group/link underline underline-offset-2 hover:text-foreground"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {!imageOnly && <LinkIcon href={href} />}
+      {children}
+    </a>
   )
 }
 
@@ -941,19 +1068,7 @@ const components: Components = {
   img: MarkdownImage,
 
   // Links
-  a: ({ href, children }) => (
-    <a
-      href={href}
-      onClick={event => {
-        if (openLocalFileLink(href)) event.preventDefault()
-      }}
-      className="underline underline-offset-2 hover:text-foreground"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      {children}
-    </a>
-  ),
+  a: MarkdownLink,
 
   // Lists - generous spacing and indentation
   ul: ({ children, className, ...props }) => (
@@ -1122,7 +1237,17 @@ const remarkPlugins = [
 // rehype-raw re-parses the full accumulated text as HTML on every render —
 // the dominant per-frame cost while streaming — so streaming mode skips it
 // and only completed (non-streaming) renders apply it.
-const rehypePlugins = [rehypeRaw]
+// Raw HTML in replies is untrusted (prompt injection): sanitize it after
+// parsing. GitHub's schema, minus `<source>`: its `srcset` would load a
+// remote image without the click that `MarkdownImage` asks for.
+const sanitizeSchema = {
+  ...defaultSchema,
+  tagNames: (defaultSchema.tagNames ?? []).filter(tag => tag !== 'source'),
+}
+const rehypePlugins: ReactMarkdownOptions['rehypePlugins'] = [
+  rehypeRaw,
+  [rehypeSanitize, sanitizeSchema],
+]
 
 /**
  * Memoized markdown renderer to prevent expensive re-parsing
