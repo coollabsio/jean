@@ -9,15 +9,16 @@ name: TestFlight
 #   ASC_APP_ID               App Store Connect → App Information → Apple ID
 # Fill in TestFlight → Test Information first. If Apple rejects the review submission, the job logs a warning and continues.
 # The certificate and the profile expire after one year: renew them and update the secrets.
-# Every run adds the build to "coolLabs Team" and, by default, to the external group "Public" and Beta App Review.
-# A push has no workflow inputs, so that external step stays on. A manual run can set external to false to skip it.
+# Every build is added to "coolLabs Team".
+# A published GitHub release (the same event as release.yml) also adds the build to "Public" and submits Beta App Review.
+# A push to main stays internal. A manual run can set external to true to send one build to Public.
 on:
   workflow_dispatch:
     inputs:
       external:
-        description: Add this build to the external group Public and submit it for Beta App Review. Turn off to keep the build in coolLabs Team only.
+        description: Add this build to the external group Public and submit it for Beta App Review. Leave off to keep the build in coolLabs Team only.
         type: boolean
-        default: true
+        default: false
   push:
     branches: [main]
     paths:
@@ -37,6 +38,11 @@ on:
       - go.sum
       - .github/workflows/testflight.yml
       - .github/scripts/testflight-distribute.ts
+  # Publishing a release is how a Jean version is cut (docs/developer/releases.md).
+  # release.yml and server-release.yml use this same event. A tag push is not enough:
+  # the release workflows start only after the release is published.
+  release:
+    types: [published]
 
 concurrency:
   group: ${{ github.workflow }}
@@ -117,9 +123,10 @@ jobs:
           ASC_APP_ID: ${{ secrets.ASC_APP_ID }}
           TESTFLIGHT_INTERNAL_GROUP: coolLabs Team
           TESTFLIGHT_EXTERNAL_GROUP: Public
-          # `inputs.external` is unset on push. External stays on unless a manual run sets it to false.
-          DISTRIBUTE_EXTERNAL: ${{ github.event_name != 'workflow_dispatch' || inputs.external }}
-          WHAT_TO_TEST: ${{ github.event.head_commit.message }}
+          # Public distribution follows a published release, or a manual run with external on.
+          # inputs.external is unset on push and release. A push to main stays internal.
+          DISTRIBUTE_EXTERNAL: ${{ (github.event_name == 'release' && github.event.action == 'published') || (github.event_name == 'workflow_dispatch' && inputs.external) }}
+          WHAT_TO_TEST: ${{ github.event.head_commit.message || github.event.release.name }}
         run: |
           export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
           bun .github/scripts/testflight-distribute.ts

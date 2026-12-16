@@ -77,27 +77,58 @@ function assertExited(status: number | null, output: string) {
   if (status !== 0) throw new Error(`exit ${status}\n${output}`)
 }
 
-/** Truth table of `github.event_name != 'workflow_dispatch' || inputs.external`. */
-function workflowDistributesExternally(
-  eventName: string,
-  externalInput: boolean | undefined
-): boolean {
-  if (eventName !== 'workflow_dispatch') return true
-  return externalInput === true
+/**
+ * Truth table of
+ * `(github.event_name == 'release' && github.event.action == 'published') || (github.event_name == 'workflow_dispatch' && inputs.external)`.
+ * GitHub's `&&` / `||` return the last evaluated operand. A boolean result becomes "true" or "false" in an env var, and the script accepts only "true".
+ */
+function workflowDistributesExternally(event: {
+  name: string
+  action?: string
+  external?: boolean
+}): boolean {
+  const releasePublished =
+    event.name === 'release' && event.action === 'published'
+  const manualExternal =
+    event.name === 'workflow_dispatch' && event.external === true
+  return releasePublished || manualExternal
 }
 
-test('workflow enables external distribution unless a manual run turns it off', () => {
+test('only a published release or a manual opt-in distributes externally', () => {
   const workflow = readFileSync(WORKFLOW, 'utf8')
-  expect(workflow).toContain('default: true')
+  expect(workflow).toContain('default: false')
+  expect(workflow).not.toContain('default: true')
+  expect(workflow).toContain('release:')
+  expect(workflow).toContain('types: [published]')
   expect(workflow).toContain(
-    "DISTRIBUTE_EXTERNAL: ${{ github.event_name != 'workflow_dispatch' || inputs.external }}"
+    "DISTRIBUTE_EXTERNAL: ${{ (github.event_name == 'release' && github.event.action == 'published') || (github.event_name == 'workflow_dispatch' && inputs.external) }}"
   )
   expect(workflow).not.toContain(
-    "DISTRIBUTE_EXTERNAL: ${{ github.event_name == 'workflow_dispatch' && inputs.external }}"
+    "DISTRIBUTE_EXTERNAL: ${{ github.event_name != 'workflow_dispatch' || inputs.external }}"
   )
-  expect(workflowDistributesExternally('push', undefined)).toBe(true)
-  expect(workflowDistributesExternally('workflow_dispatch', true)).toBe(true)
-  expect(workflowDistributesExternally('workflow_dispatch', false)).toBe(false)
+
+  expect(workflowDistributesExternally({ name: 'push' })).toBe(false)
+  expect(
+    workflowDistributesExternally({ name: 'release', action: 'published' })
+  ).toBe(true)
+  expect(
+    workflowDistributesExternally({ name: 'release', action: 'created' })
+  ).toBe(false)
+  expect(
+    workflowDistributesExternally({
+      name: 'workflow_dispatch',
+      external: true,
+    })
+  ).toBe(true)
+  expect(
+    workflowDistributesExternally({
+      name: 'workflow_dispatch',
+      external: false,
+    })
+  ).toBe(false)
+  expect(workflowDistributesExternally({ name: 'workflow_dispatch' })).toBe(
+    false
+  )
 })
 
 test('the script looks groups up by name', () => {

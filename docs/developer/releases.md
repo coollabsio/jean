@@ -40,7 +40,7 @@ Scripts:
    - Asks if it must commit and push.
 
 2. On GitHub, create the release with the tag `v1.0.0`, write the release notes, and publish it.
-3. The release workflows build the artifacts and upload them to the release.
+3. The release workflows build the artifacts and upload them to the release. Publishing the release also starts `.github/workflows/testflight.yml` for that tag. That iOS build is the one added to the external TestFlight group "Public" and submitted for Beta App Review. Pushes to `main`, including the version-bump commit, stay in the internal group "coolLabs Team".
 4. Before you announce the release, make sure the release commit passed CI.
 
 ## Desktop build (MyGo)
