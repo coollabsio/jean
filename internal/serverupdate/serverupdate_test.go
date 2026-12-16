@@ -234,7 +234,7 @@ func TestDesktopHostCheckAndApply(t *testing.T) {
 	}
 
 	got, err = dispatchJSON(t, rt, "apply_server_update")
-	want = `{"success":true,"version":"0.1.70","message":"Update 0.1.70 requested on the host desktop app; it will download and install there","restartScheduled":false}`
+	want = `{"success":true,"version":"0.1.70","message":"Update 0.1.70 requested on the host desktop app; it downloads, installs, and restarts there","restartScheduled":true}`
 	if err != nil || got != want {
 		t.Fatalf("apply = %s, %v", got, err)
 	}

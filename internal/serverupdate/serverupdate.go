@@ -319,14 +319,15 @@ func applyDesktopHostUpdate(ctx context.Context, rt *core.Runtime) (ServerUpdate
 		return ServerUpdateApplyResult{}, errors.New(*status.Reason)
 	}
 	latest := *status.LatestVersion
-	// The native shell listens and runs its updater.
+	// The native shell listens, runs its updater, and restarts.
 	if err := rt.Emit("host:install-desktop-update", map[string]string{"version": latest}); err != nil {
 		return ServerUpdateApplyResult{}, err
 	}
 	return ServerUpdateApplyResult{
-		Success: true,
-		Version: latest,
-		Message: fmt.Sprintf("Update %s requested on the host desktop app; it will download and install there", latest),
+		Success:          true,
+		Version:          latest,
+		Message:          fmt.Sprintf("Update %s requested on the host desktop app; it downloads, installs, and restarts there", latest),
+		RestartScheduled: true,
 	}, nil
 }
 

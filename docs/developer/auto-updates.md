@@ -62,7 +62,7 @@ MyGo turns updates off when the app cannot write where it is installed: deb and 
 - **Native shells** (the desktop app and the phone app) always use their local core as the active connection, so they check each remote server when its connection comes online (`serverConnectionManager`), and again every 6 hours. Each server gets its own row in the updates indicator (`pendingServerUpdates` in `ui-store`, keyed by server id), and **Update & restart** runs on that server only. A remote desktop host gets a row too, not the local update modal.
 
 - **Headless server** (`jean --headless`, `jean-server`): reads `server-latest.json` from the latest GitHub release, downloads the archive for its platform, checks the SHA-256, replaces the binary, and restarts through systemd or re-exec. It does not update in a container.
-- **Desktop host:** asks the MyGo updater (`serverupdate.CheckDesktopUpdate`, set by `internal/desktop`), so web clients see the same update as the native shell. `apply_server_update` emits `host:install-desktop-update`, and the native shell runs its own updater (`runNativeDesktopUpdateInstall` in `src/App.tsx`).
+- **Desktop host:** asks the MyGo updater (`serverupdate.CheckDesktopUpdate`, set by `internal/desktop`), so web clients see the same update as the native shell. `apply_server_update` emits `host:install-desktop-update`, and the native shell runs its own updater, then restarts by itself (`runNativeDesktopUpdateInstall` in `src/App.tsx`): nobody may be at the host to click Restart. Only the host's own core triggers it (`listenLocal`), never a remote server's event.
 
 ## Background CLI upgrades
 

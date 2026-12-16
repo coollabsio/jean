@@ -12,6 +12,7 @@ import {
   setAppDataDir,
   hasPreloadedData,
   listen,
+  listenLocal,
   isTransportConnected,
   onWsRecovery,
   usesWebSocketBackend,
@@ -304,7 +305,7 @@ function App() {
   }, [])
 
   const installAppUpdate = useCallback(
-    async (update: AppUpdate) => {
+    async (update: AppUpdate, { relaunch = false } = {}) => {
       const ui = useUIStore.getState()
 
       if (update.manual) {
@@ -375,6 +376,16 @@ function App() {
         store.setUpdateModalVersion(null)
         store.setPendingUpdateVersion(null)
 
+        // Requested from another device: nobody may be at this desktop to
+        // click Restart, so finish the update now.
+        if (relaunch) {
+          toast.success(`Update ${update.version} installed. Restarting...`, {
+            id: toastId,
+          })
+          await relaunchApp()
+          return
+        }
+
         toast.success(`Update ${update.version} installed (Local)!`, {
           id: toastId,
           duration: Infinity,
@@ -408,12 +419,15 @@ function App() {
     [relaunchApp]
   )
 
-  /** Native shell: run the desktop updater when a web client requests desktop install. */
+  /**
+   * Native shell: run the desktop updater, then restart, when another client
+   * (Web Access or the phone app) requests the install.
+   */
   const runNativeDesktopUpdateInstall = useCallback(async () => {
     if (!isNativeApp()) return
     try {
       if (pendingUpdateRef.current) {
-        await installAppUpdate(pendingUpdateRef.current)
+        await installAppUpdate(pendingUpdateRef.current, { relaunch: true })
         return
       }
       const update = await nativeInvoke<AppUpdate | null>('updater_check')
@@ -424,7 +438,7 @@ function App() {
         return
       }
       pendingUpdateRef.current = update
-      await installAppUpdate(update)
+      await installAppUpdate(update, { relaunch: true })
     } catch (error) {
       logger.error('Host-requested desktop update failed', { error })
       toast.error(`Update failed: ${String(error)}`, { duration: 8000 })
@@ -1670,12 +1684,13 @@ function App() {
   }, [webBackend, queryClient])
 
   // Web clients request desktop install via apply_server_update → this event.
-  // Only the *host* native shell should run the desktop updater (not a remote client
-  // that happens to receive the same event over the WebSocket).
+  // Only the *host* native shell should run the desktop updater. listenLocal:
+  // `listen` also receives this event from remote servers, and a desktop that
+  // has another Jean desktop as a remote would then update itself.
   useEffect(() => {
     if (!isNativeApp()) return
     let unlisten: (() => void) | undefined
-    listen<{ version?: string }>('host:install-desktop-update', () => {
+    listenLocal<{ version?: string }>('host:install-desktop-update', () => {
       if (!isLocalBackend() || !hasLocalMachine()) return
       void runNativeDesktopUpdateInstall()
     }).then(fn => {
