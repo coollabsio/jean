@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 
@@ -207,7 +208,12 @@ func init() {
 		if jeanmcp.CurrentMode() != jeanmcp.ModeProd {
 			return nil, nil
 		}
-		return native.CheckUpdate(ctx)
+		info, err := native.CheckUpdate(ctx)
+		if err != nil {
+			// The page shows only a short toast: keep the cause in Jean.log.
+			log.Printf("Update check failed: %v", err)
+		}
+		return info, err
 	})
 
 	// Web Access clients see the same update as the native shell.

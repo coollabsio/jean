@@ -1365,7 +1365,7 @@ export function useMainWindowEventListeners() {
           } catch (error) {
             logger.error('Update check failed:', { error: String(error) })
             commandContextRef.current.showToast(
-              'Failed to check for updates',
+              `Failed to check for updates: ${String(error)}`,
               'error'
             )
           }
