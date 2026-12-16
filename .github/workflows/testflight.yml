@@ -7,15 +7,17 @@ name: TestFlight
 #   IOS_PROVISIONING_PROFILE base64 of the App Store provisioning profile for io.coollabs.jean
 #   ASC_API_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID  App Store Connect API key (App Manager)
 #   ASC_APP_ID               App Store Connect → App Information → Apple ID
-# Fill in TestFlight → Test Information first, or the review submission fails.
+# Fill in TestFlight → Test Information first. If Apple rejects the review submission, the job logs a warning and continues.
 # The certificate and the profile expire after one year: renew them and update the secrets.
+# Every run adds the build to "coolLabs Team" and, by default, to the external group "Public" and Beta App Review.
+# A push has no workflow inputs, so that external step stays on. A manual run can set external to false to skip it.
 on:
   workflow_dispatch:
     inputs:
       external:
-        description: Also add this build to the external group Public and submit it for Beta App Review
+        description: Add this build to the external group Public and submit it for Beta App Review. Turn off to keep the build in coolLabs Team only.
         type: boolean
-        default: false
+        default: true
   push:
     branches: [main]
     paths:
@@ -115,7 +117,8 @@ jobs:
           ASC_APP_ID: ${{ secrets.ASC_APP_ID }}
           TESTFLIGHT_INTERNAL_GROUP: coolLabs Team
           TESTFLIGHT_EXTERNAL_GROUP: Public
-          DISTRIBUTE_EXTERNAL: ${{ github.event_name == 'workflow_dispatch' && inputs.external }}
+          # `inputs.external` is unset on push. External stays on unless a manual run sets it to false.
+          DISTRIBUTE_EXTERNAL: ${{ github.event_name != 'workflow_dispatch' || inputs.external }}
           WHAT_TO_TEST: ${{ github.event.head_commit.message }}
         run: |
           export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
