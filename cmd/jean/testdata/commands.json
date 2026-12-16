@@ -1198,20 +1198,6 @@
   "get_http_server_status": {
     "args": []
   },
-  "get_issue_context_content": {
-    "args": [
-      "alertNumber",
-      "discussionNumber",
-      "ghsaId",
-      "issueNumber",
-      "kind",
-      "number",
-      "prNumber",
-      "projectPath",
-      "sessionId",
-      "worktreeId"
-    ]
-  },
   "get_jean_config": {
     "args": [
       "projectPath"
@@ -1292,20 +1278,6 @@
   "get_ports": {
     "args": [
       "worktreePath"
-    ]
-  },
-  "get_pr_context_content": {
-    "args": [
-      "alertNumber",
-      "discussionNumber",
-      "ghsaId",
-      "issueNumber",
-      "kind",
-      "number",
-      "prNumber",
-      "projectPath",
-      "sessionId",
-      "worktreeId"
     ]
   },
   "get_pr_prompt": {
