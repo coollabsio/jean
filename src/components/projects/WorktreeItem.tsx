@@ -12,7 +12,7 @@ import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { cn } from '@/lib/utils'
 import { isBaseSession, type Worktree } from '@/types/projects'
 import { useProjectsStore } from '@/store/projects-store'
-import { useChatStore } from '@/store/chat-store'
+import { isGeneratingSessionName, useChatStore } from '@/store/chat-store'
 import { useUIStore } from '@/store/ui-store'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { pushNeedsRemotePicker, useRemotePicker } from '@/hooks/useRemotePicker'
@@ -248,8 +248,10 @@ const WorktreeSessionList = memo(function WorktreeSessionList({
               if (row.hidden) return null
               const card = row.item
               const config = statusConfig[card.status]
-              const isGeneratingName =
-                namingSessionIds[card.session.id] ?? false
+              const isGeneratingName = isGeneratingSessionName(
+                namingSessionIds,
+                card.session
+              )
               const rowClassName = cn(
                 'flex w-full items-center gap-1.5 py-1 cursor-pointer text-[13px] truncate text-left',
                 row.depth > 0 ? 'pl-3' : 'pl-5',

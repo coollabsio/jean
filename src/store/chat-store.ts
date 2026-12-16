@@ -332,8 +332,9 @@ interface ChatUIState {
   // snapshots carrying a lower version are stale and ignored.
   runStateVersions: Record<string, number>
 
-  // Session IDs whose AI-generated names are pending
-  namingSessionIds: Record<string, boolean>
+  // Sessions whose AI-generated names are pending: the session name when
+  // naming started, or null when the server did not send it
+  namingSessionIds: Record<string, string | null>
 
   // Timestamp of last addSendingSession call per session — used to protect new sends
   // from stale completion events arriving from a previous cancelled run
@@ -643,7 +644,11 @@ interface ChatUIState {
   ) => void
   removeSendingSession: (sessionId: string) => void
   isSending: (sessionId: string) => boolean
-  setSessionNaming: (sessionId: string, isNaming: boolean) => void
+  setSessionNaming: (
+    sessionId: string,
+    isNaming: boolean,
+    nameAtStart?: string
+  ) => void
 
   // Actions - User-initiated sessions (auto-mark as opened on completion)
   addUserInitiatedSession: (sessionId: string) => void
@@ -1189,6 +1194,21 @@ function clearSessionScopedState(
   }
 
   return updates
+}
+
+/**
+ * True while a session's AI name is pending. A client that missed the
+ * session-renamed event (e.g. a phone app in the background) stops showing
+ * "Generating…" once it loads a session name that differs from the name
+ * when naming started.
+ */
+export function isGeneratingSessionName(
+  namingSessionIds: Record<string, string | null>,
+  session: { id: string; name: string }
+): boolean {
+  const nameAtStart = namingSessionIds[session.id]
+  if (nameAtStart === undefined) return false
+  return nameAtStart === null || nameAtStart === session.name
 }
 
 export const useChatStore = create<ChatUIState>()(
@@ -1934,19 +1954,20 @@ export const useChatStore = create<ChatUIState>()(
 
       isSending: sessionId => get().sendingSessionIds[sessionId] ?? false,
 
-      setSessionNaming: (sessionId, isNaming) =>
+      setSessionNaming: (sessionId, isNaming, nameAtStart) =>
         set(
           state => {
-            if ((state.namingSessionIds[sessionId] ?? false) === isNaming)
-              return state
             if (isNaming) {
+              const value = nameAtStart ?? null
+              if (state.namingSessionIds[sessionId] === value) return state
               return {
                 namingSessionIds: {
                   ...state.namingSessionIds,
-                  [sessionId]: true,
+                  [sessionId]: value,
                 },
               }
             }
+            if (!(sessionId in state.namingSessionIds)) return state
             const { [sessionId]: _, ...rest } = state.namingSessionIds
             return { namingSessionIds: rest }
           },

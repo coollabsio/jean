@@ -72,30 +72,39 @@ type namingOutput struct {
 // session-naming-failed, branch-renamed, branch-naming-failed and
 // naming-failed events.
 func SpawnNaming(rt *core.Runtime, req backend.NamingRequest) {
-	if req.GenerateSessionName {
-		_ = rt.Emit("session-naming-started", map[string]string{
-			"session_id":  req.SessionID,
-			"worktree_id": req.WorktreeID,
-		})
-	}
-	go executeNaming(context.Background(), rt, req)
-}
-
-// executeNaming generates the names and applies each one.
-func executeNaming(ctx context.Context, rt *core.Runtime, req backend.NamingRequest) {
-	if !req.GenerateSessionName && !req.GenerateBranchName {
-		return
-	}
-
-	// A manual rename during generation wins over the generated name.
 	var nameAtStart *string
 	if req.GenerateSessionName {
-		if sessions, err := store.LoadSessions(rt, req.WorktreeID); err == nil {
-			if s := sessions.FindSession(req.SessionID); s != nil {
-				name := s.Name
-				nameAtStart = &name
-			}
+		nameAtStart = currentSessionName(rt, req)
+		started := map[string]any{"session_id": req.SessionID, "worktree_id": req.WorktreeID}
+		// Clients show "Generating…" only while the session keeps this name,
+		// so a client that misses the result event still shows the new name.
+		if nameAtStart != nil {
+			started["name"] = *nameAtStart
 		}
+		_ = rt.Emit("session-naming-started", started)
+	}
+	go executeNaming(context.Background(), rt, req, nameAtStart)
+}
+
+// currentSessionName is the stored session name, or nil if it is not found.
+func currentSessionName(rt *core.Runtime, req backend.NamingRequest) *string {
+	sessions, err := store.LoadSessions(rt, req.WorktreeID)
+	if err != nil {
+		return nil
+	}
+	s := sessions.FindSession(req.SessionID)
+	if s == nil {
+		return nil
+	}
+	name := s.Name
+	return &name
+}
+
+// executeNaming generates the names and applies each one. A manual rename
+// after nameAtStart was read wins over the generated name.
+func executeNaming(ctx context.Context, rt *core.Runtime, req backend.NamingRequest, nameAtStart *string) {
+	if !req.GenerateSessionName && !req.GenerateBranchName {
+		return
 	}
 
 	out, err := generateNames(ctx, rt, req)

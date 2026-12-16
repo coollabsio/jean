@@ -10,7 +10,7 @@ vi.mock('@/lib/transport', () => ({
   invokeForServer: mockInvokeForServer,
 }))
 
-import { useChatStore } from './chat-store'
+import { isGeneratingSessionName, useChatStore } from './chat-store'
 import type {
   ContentBlock,
   ToolCall,
@@ -86,15 +86,36 @@ describe('ChatStore', () => {
 
   it('tracks session name generation without no-op state changes', () => {
     const { setSessionNaming } = useChatStore.getState()
-    setSessionNaming('session-1', true)
+    setSessionNaming('session-1', true, 'Session 1')
     const activeState = useChatStore.getState().namingSessionIds
 
-    expect(activeState).toEqual({ 'session-1': true })
-    setSessionNaming('session-1', true)
+    expect(activeState).toEqual({ 'session-1': 'Session 1' })
+    setSessionNaming('session-1', true, 'Session 1')
     expect(useChatStore.getState().namingSessionIds).toBe(activeState)
 
     setSessionNaming('session-1', false)
     expect(useChatStore.getState().namingSessionIds).toEqual({})
+    const clearedState = useChatStore.getState().namingSessionIds
+    setSessionNaming('session-1', false)
+    expect(useChatStore.getState().namingSessionIds).toBe(clearedState)
+  })
+
+  it('stops showing a pending name once the session has a new name', () => {
+    // The client missed session-renamed, but loaded the new name.
+    const naming = { 'session-1': 'Session 1', 'session-2': null }
+    expect(
+      isGeneratingSessionName(naming, { id: 'session-1', name: 'Session 1' })
+    ).toBe(true)
+    expect(
+      isGeneratingSessionName(naming, { id: 'session-1', name: 'Fix login' })
+    ).toBe(false)
+    // Older servers send no name: the flag alone decides.
+    expect(
+      isGeneratingSessionName(naming, { id: 'session-2', name: 'Fix login' })
+    ).toBe(true)
+    expect(
+      isGeneratingSessionName(naming, { id: 'session-3', name: 'Session 3' })
+    ).toBe(false)
   })
 
   it('persists setup-script dismissal per worktree in store state', () => {
@@ -2187,9 +2208,9 @@ describe('ChatStore', () => {
         waitingForInput: false,
       }
       // The open-session refresh lands before the send invoke reaches the backend.
-      expect(store.applyRunStateSnapshot([idle], { requestedAt: 1_500 })).toEqual(
-        []
-      )
+      expect(
+        store.applyRunStateSnapshot([idle], { requestedAt: 1_500 })
+      ).toEqual([])
       expect(useChatStore.getState().sendingSessionIds.opening).toBe(true)
       // Absent from a full snapshot is the same case.
       store.applyRunStateSnapshot([], {
@@ -2275,7 +2296,9 @@ describe('ChatStore', () => {
         ],
         { ownsSession: () => true, requestedAt: Date.now() }
       )
-      expect(useChatStore.getState().sendingSessionIds.restarted).toBeUndefined()
+      expect(
+        useChatStore.getState().sendingSessionIds.restarted
+      ).toBeUndefined()
       expect(useChatStore.getState().runStateVersions.restarted).toBe(2)
     })
 

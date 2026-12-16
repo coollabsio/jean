@@ -19,7 +19,6 @@ describe('session name generation UI', () => {
       'utf8'
     )
     expect(source).toContain("'session-naming-started'")
-    expect(source).toContain('setSessionNaming(event.payload.session_id, true)')
     expect(source).toContain(
       'setSessionNaming(event.payload.session_id, false)'
     )

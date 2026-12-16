@@ -1465,11 +1465,18 @@ export function useMainWindowEventListeners() {
         ),
 
         // Session naming events (automatic session renaming based on first message)
-        listen<{ session_id: string }>('session-naming-started', event => {
-          useChatStore
-            .getState()
-            .setSessionNaming(event.payload.session_id, true)
-        }),
+        listen<{ session_id: string; name?: string }>(
+          'session-naming-started',
+          event => {
+            useChatStore
+              .getState()
+              .setSessionNaming(
+                event.payload.session_id,
+                true,
+                event.payload.name
+              )
+          }
+        ),
 
         listen<{
           session_id: string

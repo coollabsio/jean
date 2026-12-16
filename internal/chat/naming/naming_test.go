@@ -196,7 +196,7 @@ func TestSessionNamingRenamesSessionAndEmitsEvents(t *testing.T) {
 
 	SpawnNaming(rt, sessionOnly("s1", "wt", "fix the login bug"))
 
-	if ev := waitFor(t, events, "session-naming-started"); ev.payload != `{"session_id":"s1","worktree_id":"wt"}` {
+	if ev := waitFor(t, events, "session-naming-started"); ev.payload != `{"name":"Session 1","session_id":"s1","worktree_id":"wt"}` {
 		t.Fatalf("started = %s", ev.payload)
 	}
 	ev := waitFor(t, events, "session-renamed")

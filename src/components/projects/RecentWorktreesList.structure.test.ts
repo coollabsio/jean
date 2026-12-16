@@ -35,7 +35,9 @@ describe('RecentWorktreesList structure', () => {
 
   it('shows session, project, worktree, and activity without Git diff information', () => {
     expect(source).toContain(': row.session.name')
-    expect(source).toContain('namingSessionIds[row.session.id]')
+    expect(source).toContain(
+      'isGeneratingSessionName(namingSessionIds, row.session)'
+    )
     expect(source).toContain("'Generating…'")
     expect(source).toContain('`${row.projectName} · ${row.worktree.name}`')
     expect(source).toContain('formatRecentActivity(row.lastActivityAt)')

@@ -40,7 +40,7 @@ import {
   mergeSessionIntoWorktreeSessions,
   nestUnderLeads,
 } from '@/components/chat/session-lifecycle'
-import { useChatStore } from '@/store/chat-store'
+import { isGeneratingSessionName, useChatStore } from '@/store/chat-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useUIStore } from '@/store/ui-store'
 import {
@@ -557,7 +557,7 @@ export function RecentWorktreesList({
     const isPinned = pinned.has(row.session.id)
     const project = projectsById.get(row.projectId)
     const isServer = !!project?.server
-    const title = namingSessionIds[row.session.id]
+    const title = isGeneratingSessionName(namingSessionIds, row.session)
       ? 'Generating…'
       : row.session.name
     const activityHint =

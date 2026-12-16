@@ -18,11 +18,7 @@ import {
   TITLEBAR_PROJECT_MENU_SLOT_ID,
   useTitleBarSlot,
 } from '@/components/titlebar/breadcrumb-slot'
-import {
-  ChevronDown,
-  Plus,
-  X,
-} from '@/components/icons/reicon'
+import { ChevronDown, Plus, X } from '@/components/icons/reicon'
 import { ModalCloseButton } from '@/components/ui/modal-close-button'
 import { cn } from '@/lib/utils'
 import { Button, raisedToolbar } from '@/components/ui/button'
@@ -39,7 +35,7 @@ import {
   CloseWorktreeDialog,
   type CloseConfirmMode,
 } from './CloseWorktreeDialog'
-import { useChatStore } from '@/store/chat-store'
+import { isGeneratingSessionName, useChatStore } from '@/store/chat-store'
 import { useTerminalStore } from '@/store/terminal-store'
 import { useBrowserStore } from '@/store/browser-store'
 import { useUIStore } from '@/store/ui-store'
@@ -1478,8 +1474,10 @@ export const SessionChatModal = memo(function SessionChatModal({
                     const isActive = session.id === currentSessionId
                     const status = card.status
                     const config = statusConfig[status]
-                    const isGeneratingName =
-                      namingSessionIds[session.id] ?? false
+                    const isGeneratingName = isGeneratingSessionName(
+                      namingSessionIds,
+                      session
+                    )
                     return (
                       <ContextMenu key={session.id}>
                         <ContextMenuTrigger asChild>
