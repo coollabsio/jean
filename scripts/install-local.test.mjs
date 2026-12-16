@@ -85,23 +85,21 @@ test('server steps build without cgo, install atomically and restart the unit', 
   )
 })
 
-test('macOS plan replaces /Applications/Jean.app', () => {
+test('macOS plan builds universal by default and replaces /Applications/Jean.app', () => {
+  // Releases publish only update-darwin-universal.json: an arch build
+  // by default could never update itself.
+  const plan = macos.buildInstallPlan({ version: '1.2.3' })
+
+  assert.equal(plan.platform, 'darwin/universal')
+  assert.match(plan.builtAppPath, /\/build\/darwin-universal\/Jean\.app$/)
+  assert.equal(plan.installAppPath, '/Applications/Jean.app')
+})
+
+test('macOS plan builds one arch on request and maps Node arch names', () => {
   const plan = macos.buildInstallPlan({ version: '1.2.3', arch: 'arm64' })
 
   assert.equal(plan.platform, 'darwin/arm64')
   assert.match(plan.builtAppPath, /\/build\/darwin-arm64\/Jean\.app$/)
-  assert.equal(plan.installAppPath, '/Applications/Jean.app')
-})
-
-test('macOS plan builds universal on request and maps Node arch names', () => {
-  const plan = macos.buildInstallPlan({
-    version: '1.2.3',
-    universal: true,
-    arch: 'arm64',
-  })
-
-  assert.equal(plan.platform, 'darwin/universal')
-  assert.match(plan.builtAppPath, /\/build\/darwin-universal\/Jean\.app$/)
   assert.equal(macos.macosArch('x64'), 'amd64')
   assert.equal(macos.macosArch('arm64'), 'arm64')
   assert.throws(() => macos.macosArch('ia32'))

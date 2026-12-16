@@ -84,7 +84,7 @@ Jean keeps its data in the `com.jean.desktop` app-data directory. Set `JEAN_DATA
 
 ### Install a local build
 
-- **macOS**: `bun run install:local` builds the app and installs it as `/Applications/Jean.app`. It replaces the installed Jean and uses its data.
+- **macOS**: `bun run install:local` builds the universal app and installs it as `/Applications/Jean.app`. It replaces the installed Jean and uses its data. `bun run install:local -- --arch` builds only for your Mac's CPU, which is faster, but that app cannot update itself: releases publish only the universal update.
 - **Linux server**: `bun run install:local:server` builds the server, replaces `/usr/local/bin/jean-server`, and restarts the `jean-server.service` systemd unit. `bun run install:local:dev` does the same for `/usr/local/bin/jean-server-dev` and `jean-dev.service`.
 
 ## Code Style

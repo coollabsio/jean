@@ -25,8 +25,9 @@ export function macosArch(nodeArch) {
   throw new Error(`Unsupported macOS architecture: ${nodeArch}`)
 }
 
-export function buildInstallPlan({ version, universal = false, arch }) {
-  const goarch = universal ? 'universal' : arch
+// Universal by default, as releases: the build looks for updates in
+// update-darwin-<goarch>.json, and releases publish only the universal one.
+export function buildInstallPlan({ version, arch: goarch = 'universal' }) {
   return {
     version,
     platform: `darwin/${goarch}`,
@@ -66,7 +67,7 @@ export function installSteps(plan) {
 }
 
 function usage() {
-  console.log(`Usage: bun run install:local [-- --foreground] [-- --universal] [-- --dry-run]
+  console.log(`Usage: bun run install:local [-- --foreground] [-- --arch] [-- --dry-run]
 
 Builds the desktop app with mygo and installs it as /Applications/Jean.app
 (data in ~/Library/Application Support/com.jean.desktop), quitting and
@@ -74,7 +75,8 @@ reopening a running Jean. Running chats keep running.
 
 Options:
   --foreground  Run in this terminal instead of detaching
-  --universal   Build a universal Apple Silicon + Intel app
+  --arch        Build only for this Mac's CPU (faster). That app cannot
+                update itself: releases publish only the universal app
   --dry-run     Print the steps without building or installing
 `)
 }
@@ -95,8 +97,11 @@ async function main(args) {
 
   const plan = buildInstallPlan({
     version: packageVersion(),
-    universal: args.includes('--universal'),
-    arch: process.platform === 'darwin' ? macosArch(process.arch) : 'arm64',
+    arch: args.includes('--arch')
+      ? process.platform === 'darwin'
+        ? macosArch(process.arch)
+        : 'arm64'
+      : 'universal',
   })
   runSteps(installSteps(plan), options)
   if (!options.dryRun) console.log('Jean has been installed and reopened.')
