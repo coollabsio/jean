@@ -303,36 +303,6 @@ func readLoadedContext(rt *core.Runtime, keys []string, expectedKey, name, notLo
 	return string(content), nil
 }
 
-// IssueContextContent returns a loaded issue context file.
-func IssueContextContent(rt *core.Runtime, sessionID string, worktreeID *string, number uint32, projectPath string) (string, error) {
-	id, err := RepoIdentifierFor(projectPath)
-	if err != nil {
-		return "", err
-	}
-	keys, err := effectiveRefs(rt, RefIssues, sessionID, worktreeID)
-	if err != nil {
-		return "", err
-	}
-	return readLoadedContext(rt, keys, NumberedKey(id.Key(), number), issueFileName(id.Key(), number),
-		fmt.Sprintf("Session does not have issue #%d loaded", number),
-		fmt.Sprintf("Issue context file not found for issue #%d", number), "issue")
-}
-
-// PRContextContent returns a loaded PR context file.
-func PRContextContent(rt *core.Runtime, sessionID string, worktreeID *string, number uint32, projectPath string) (string, error) {
-	id, err := RepoIdentifierFor(projectPath)
-	if err != nil {
-		return "", err
-	}
-	keys, err := effectiveRefs(rt, RefPRs, sessionID, worktreeID)
-	if err != nil {
-		return "", err
-	}
-	return readLoadedContext(rt, keys, NumberedKey(id.Key(), number), prFileName(id.Key(), number),
-		fmt.Sprintf("Session does not have PR #%d loaded", number),
-		fmt.Sprintf("PR context file not found for PR #%d", number), "PR")
-}
-
 // SessionContextNumbers returns the issue, PR and security alert numbers a
 // session sees.
 func SessionContextNumbers(rt *core.Runtime, sessionID, worktreeID string) (issues, prs, security []uint32, err error) {

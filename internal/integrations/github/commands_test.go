@@ -132,12 +132,6 @@ func TestIssueContextLifecycle(t *testing.T) {
 	if got := h.mustCall("list_loaded_issue_contexts", map[string]any{"sessionId": "s1"}); got != `[{"number":7,"title":"Login fails","commentCount":1,"repoOwner":"acme","repoName":"app"}]` {
 		t.Errorf("list: %s", got)
 	}
-	if got := h.mustCall("get_issue_context_content", map[string]any{"sessionId": "s1", "issueNumber": 7, "projectPath": repo}); got != mustJSON(t, want) {
-		t.Errorf("content: %s", got)
-	}
-	if _, err := h.call("get_issue_context_content", map[string]any{"sessionId": "other", "issueNumber": 7, "projectPath": repo}); err == nil || err.Error() != "Session does not have issue #7 loaded" {
-		t.Errorf("other session: %v", err)
-	}
 
 	// The worktree also references the issue; removing the session's
 	// attachment keeps the worktree's fallback and the file.

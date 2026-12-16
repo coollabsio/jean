@@ -1,39 +1,54 @@
 import { act, renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getIssueContextContent, getPRContextContent } from '@/services/github'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { useGitHubItemPanelStore } from '@/store/github-item-panel-store'
+import { useUIStore } from '@/store/ui-store'
 import { useContextViewer } from './useContextViewer'
-
-vi.mock('@/services/github', () => ({
-  getIssueContextContent: vi.fn(),
-  getPRContextContent: vi.fn(),
-}))
 
 describe('useContextViewer', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
-    vi.mocked(getIssueContextContent).mockResolvedValue('Issue context')
-    vi.mocked(getPRContextContent).mockResolvedValue('PR context')
+    useGitHubItemPanelStore.setState({ items: {} })
   })
 
-  it('passes the worktree fallback when it opens issue and PR context', async () => {
-    const { result } = renderHook(() =>
+  function render() {
+    return renderHook(() =>
       useContextViewer({
         activeSessionId: 'session-1',
         worktreeId: 'worktree-1',
         activeWorktreePath: '/repo/worktree',
         projectId: 'project-1',
       })
-    )
+    ).result
+  }
 
-    await act(async () => {
-      await result.current.handleViewIssue({
+  it('opens an issue context in the right panel GitHub tab', () => {
+    const result = render()
+
+    act(() => {
+      result.current.handleViewIssue({
         number: 42,
         title: 'Issue',
         commentCount: 0,
         repoOwner: 'owner',
         repoName: 'repo',
       })
-      await result.current.handleViewPR({
+    })
+
+    expect(useGitHubItemPanelStore.getState().items['worktree-1']).toEqual({
+      projectPath: '/repo/worktree',
+      projectId: 'project-1',
+      type: 'issue',
+      number: 42,
+      repo: 'owner/repo',
+    })
+    expect(useUIStore.getState().rightPanelTab).toBe('github')
+    expect(result.current.viewingContext).toBeNull()
+  })
+
+  it('opens a PR context in the right panel GitHub tab', () => {
+    const result = render()
+
+    act(() => {
+      result.current.handleViewPR({
         number: 77,
         title: 'PR',
         commentCount: 0,
@@ -43,17 +58,8 @@ describe('useContextViewer', () => {
       })
     })
 
-    expect(getIssueContextContent).toHaveBeenCalledWith(
-      'session-1',
-      42,
-      '/repo/worktree',
-      'worktree-1'
-    )
-    expect(getPRContextContent).toHaveBeenCalledWith(
-      'session-1',
-      77,
-      '/repo/worktree',
-      'worktree-1'
-    )
+    expect(
+      useGitHubItemPanelStore.getState().items['worktree-1']
+    ).toMatchObject({ type: 'pr', number: 77, repo: 'owner/repo' })
   })
 })

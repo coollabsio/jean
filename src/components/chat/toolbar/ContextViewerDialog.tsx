@@ -1,13 +1,5 @@
 import { useEffect } from 'react'
-import {
-  CircleDot,
-  FolderOpen,
-  GitPullRequest,
-  MessagesSquare,
-  Shield,
-  ShieldAlert,
-  Sentry,
-} from '@/components/icons/reicon'
+import { FolderOpen, MessagesSquare, Sentry } from '@/components/icons/reicon'
 import {
   Dialog,
   DialogContent,
@@ -46,7 +38,6 @@ export function ContextViewerDialog({
   const titlePrefix = (
     <>
       {viewingContext.number ? `#${viewingContext.number}: ` : ''}
-      {viewingContext.ghsaId ? `${viewingContext.ghsaId}: ` : ''}
       {viewingContext.identifier &&
       !viewingContext.title.startsWith(viewingContext.identifier)
         ? `${viewingContext.identifier}: `
@@ -69,23 +60,11 @@ export function ContextViewerDialog({
         ) : (
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              {viewingContext.type === 'issue' && (
-                <CircleDot className="h-4 w-4 text-success" />
-              )}
-              {viewingContext.type === 'pr' && (
-                <GitPullRequest className="h-4 w-4 text-success" />
-              )}
               {viewingContext.type === 'discussion' && (
                 <MessagesSquare className="h-4 w-4 text-success" />
               )}
               {viewingContext.type === 'saved' && (
                 <FolderOpen className="h-4 w-4 text-info" />
-              )}
-              {viewingContext.type === 'security' && (
-                <Shield className="h-4 w-4 text-warning" />
-              )}
-              {viewingContext.type === 'advisory' && (
-                <ShieldAlert className="h-4 w-4 text-warning" />
               )}
               {viewingContext.type === 'linear' && (
                 <LinearIcon className="h-4 w-4 text-merged" />

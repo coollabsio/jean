@@ -63,9 +63,6 @@ func init() {
 	contextRemoval("remove_issue_context", []string{"session_id", "issue_number", "project_path"}, func(rt *core.Runtime, a sessionArgs) error {
 		return RemoveIssueContext(rt, a.SessionID, a.WorktreeID, a.IssueNumber, a.ProjectPath)
 	})
-	command("get_issue_context_content", []string{"session_id", "issue_number", "project_path"}, func(rt *core.Runtime, a sessionArgs) (string, error) {
-		return IssueContextContent(rt, a.SessionID, a.WorktreeID, a.IssueNumber, a.ProjectPath)
-	})
 
 	command("load_pr_context", []string{"session_id", "pr_number", "project_path"}, func(rt *core.Runtime, a sessionArgs) (LoadedPullRequestContext, error) {
 		return LoadPRContext(rt, a.SessionID, a.PRNumber, a.ProjectPath)
@@ -75,9 +72,6 @@ func init() {
 	})
 	contextRemoval("remove_pr_context", []string{"session_id", "pr_number", "project_path"}, func(rt *core.Runtime, a sessionArgs) error {
 		return RemovePRContext(rt, a.SessionID, a.PRNumber, a.ProjectPath)
-	})
-	command("get_pr_context_content", []string{"session_id", "pr_number", "project_path"}, func(rt *core.Runtime, a sessionArgs) (string, error) {
-		return PRContextContent(rt, a.SessionID, a.WorktreeID, a.PRNumber, a.ProjectPath)
 	})
 
 	command("list_dependabot_alerts", []string{"project_path"}, func(rt *core.Runtime, a projectArgs) ([]DependabotAlert, error) {

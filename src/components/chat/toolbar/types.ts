@@ -27,19 +27,9 @@ import type { LoadedLinearIssueContext } from '@/types/linear'
 import type { SentryIssueContext } from '@/types/sentry'
 
 export interface ViewingContext {
-  type:
-    | 'issue'
-    | 'pr'
-    | 'discussion'
-    | 'saved'
-    | 'security'
-    | 'advisory'
-    | 'linear'
-    | 'plane'
-    | 'sentry'
+  type: 'discussion' | 'saved' | 'linear' | 'plane' | 'sentry'
   number?: number
   slug?: string
-  ghsaId?: string
   identifier?: string
   title: string
   content: string

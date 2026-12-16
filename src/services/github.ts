@@ -837,40 +837,6 @@ export async function removePRContext(
 }
 
 /**
- * Get the content of a loaded issue context file
- */
-export async function getIssueContextContent(
-  sessionId: string,
-  issueNumber: number,
-  projectPath: string,
-  worktreeId?: string | null
-): Promise<string> {
-  return invoke<string>('get_issue_context_content', {
-    sessionId,
-    issueNumber,
-    projectPath,
-    worktreeId,
-  })
-}
-
-/**
- * Get the content of a loaded PR context file
- */
-export async function getPRContextContent(
-  sessionId: string,
-  prNumber: number,
-  projectPath: string,
-  worktreeId?: string | null
-): Promise<string> {
-  return invoke<string>('get_pr_context_content', {
-    sessionId,
-    prNumber,
-    projectPath,
-    worktreeId,
-  })
-}
-
-/**
  * Filter PRs by search query (number, title, or body)
  *
  * Used for local filtering in the modal component

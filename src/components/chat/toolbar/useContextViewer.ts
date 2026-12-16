@@ -13,13 +13,13 @@ import type { LoadedLinearIssueContext } from '@/types/linear'
 import type { LoadedPlaneWorkItemContext } from '@/types/plane'
 import type { SentryIssueContext } from '@/types/sentry'
 import {
-  getIssueContextContent,
-  getPRContextContent,
   getSavedContextContent,
-  getSecurityContextContent,
-  getAdvisoryContextContent,
   getDiscussionContextContent,
 } from '@/services/github'
+import {
+  useGitHubItemPanelStore,
+  type GitHubItemRef,
+} from '@/store/github-item-panel-store'
 import type { ViewingContext } from '@/components/chat/toolbar/types'
 
 interface LinearIssueContextContent {
@@ -45,50 +45,37 @@ export function useContextViewer({
     null
   )
 
-  const handleViewIssue = useCallback(
-    async (ctx: LoadedIssueContext) => {
-      if (!activeSessionId || !activeWorktreePath) return
-      try {
-        const content = await getIssueContextContent(
-          activeSessionId,
-          ctx.number,
-          activeWorktreePath,
-          worktreeId
-        )
-        setViewingContext({
-          type: 'issue',
-          number: ctx.number,
-          title: ctx.title,
-          content,
-        })
-      } catch (error) {
-        toast.error(`Failed to load context: ${error}`)
-      }
+  // GitHub items open in the right panel's GitHub tab, like the Open In menu
+  const openPanelItem = useCallback(
+    (item: Pick<GitHubItemRef, 'type' | 'number' | 'ghsaId' | 'repo'>) => {
+      if (!worktreeId || !activeWorktreePath) return
+      useGitHubItemPanelStore.getState().openItem(worktreeId, {
+        projectPath: activeWorktreePath,
+        projectId,
+        ...item,
+      })
     },
-    [activeSessionId, activeWorktreePath, worktreeId]
+    [worktreeId, activeWorktreePath, projectId]
+  )
+
+  const handleViewIssue = useCallback(
+    (ctx: LoadedIssueContext) =>
+      openPanelItem({
+        type: 'issue',
+        number: ctx.number,
+        repo: `${ctx.repoOwner}/${ctx.repoName}`,
+      }),
+    [openPanelItem]
   )
 
   const handleViewPR = useCallback(
-    async (ctx: LoadedPullRequestContext) => {
-      if (!activeSessionId || !activeWorktreePath) return
-      try {
-        const content = await getPRContextContent(
-          activeSessionId,
-          ctx.number,
-          activeWorktreePath,
-          worktreeId
-        )
-        setViewingContext({
-          type: 'pr',
-          number: ctx.number,
-          title: ctx.title,
-          content,
-        })
-      } catch (error) {
-        toast.error(`Failed to load context: ${error}`)
-      }
-    },
-    [activeSessionId, activeWorktreePath, worktreeId]
+    (ctx: LoadedPullRequestContext) =>
+      openPanelItem({
+        type: 'pr',
+        number: ctx.number,
+        repo: `${ctx.repoOwner}/${ctx.repoName}`,
+      }),
+    [openPanelItem]
   )
 
   const handleViewDiscussion = useCallback(
@@ -132,48 +119,15 @@ export function useContextViewer({
   )
 
   const handleViewSecurityAlert = useCallback(
-    async (ctx: LoadedSecurityAlertContext) => {
-      if (!activeSessionId || !activeWorktreePath) return
-      try {
-        const content = await getSecurityContextContent(
-          activeSessionId,
-          ctx.number,
-          activeWorktreePath
-        )
-        setViewingContext({
-          type: 'security',
-          number: ctx.number,
-          title: `${ctx.packageName} — ${ctx.summary}`,
-          content,
-        })
-      } catch (error) {
-        toast.error(`Failed to load context: ${error}`)
-      }
-    },
-    [activeSessionId, activeWorktreePath]
+    (ctx: LoadedSecurityAlertContext) =>
+      openPanelItem({ type: 'security', number: ctx.number }),
+    [openPanelItem]
   )
 
   const handleViewAdvisory = useCallback(
-    async (ctx: LoadedAdvisoryContext) => {
-      if (!activeSessionId || !activeWorktreePath) return
-      try {
-        const content = await getAdvisoryContextContent(
-          activeSessionId,
-          ctx.ghsaId,
-          activeWorktreePath,
-          worktreeId
-        )
-        setViewingContext({
-          type: 'advisory',
-          ghsaId: ctx.ghsaId,
-          title: `${ctx.ghsaId} — ${ctx.summary}`,
-          content,
-        })
-      } catch (error) {
-        toast.error(`Failed to load context: ${error}`)
-      }
-    },
-    [activeSessionId, activeWorktreePath, worktreeId]
+    (ctx: LoadedAdvisoryContext) =>
+      openPanelItem({ type: 'advisory', number: 0, ghsaId: ctx.ghsaId }),
+    [openPanelItem]
   )
 
   const handleViewLinear = useCallback(
