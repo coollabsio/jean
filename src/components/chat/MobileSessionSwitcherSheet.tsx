@@ -1,4 +1,3 @@
-import { Plus } from '@/components/icons/reicon'
 import {
   BottomSheet,
   BOTTOM_SHEET_ROW_CLASS,
@@ -47,7 +46,6 @@ export function MobileSessionSwitcherSheet({
   cards,
   currentSessionId,
   onSelect,
-  onCreate,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -55,30 +53,13 @@ export function MobileSessionSwitcherSheet({
   cards: SessionCardData[]
   currentSessionId: string | null
   onSelect: (sessionId: string) => void
-  onCreate: () => void
 }) {
   const groups = groupSwitcherCards(cards)
   return (
     <BottomSheet
       open={open}
       onOpenChange={onOpenChange}
-      title={
-        <span className="flex items-center gap-2">
-          <span className="min-w-0 truncate">Sessions · {title}</span>
-          <button
-            type="button"
-            className="ml-auto flex shrink-0 items-center gap-1 rounded-md bg-muted px-2.5 py-1.5 text-xs font-medium"
-            onClick={() => {
-              onOpenChange(false)
-              onCreate()
-            }}
-            data-testid="mobile-session-switcher-new"
-          >
-            <Plus className="size-3.5" />
-            New session
-          </button>
-        </span>
-      }
+      title={<span className="block truncate">Sessions · {title}</span>}
       description="Switch to another session in this worktree"
     >
       {groups.map(({ group, cards: groupCards }) => (
