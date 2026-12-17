@@ -1688,6 +1688,7 @@ export const SessionChatModal = memo(function SessionChatModal({
           cards={sortedCards}
           currentSessionId={currentSessionId ?? null}
           onSelect={handleTabClick}
+          onCloseSession={card => removeSessionTab(card.session)}
         />
       )}
       <LabelModal

@@ -3,6 +3,7 @@ import {
   BOTTOM_SHEET_ROW_CLASS,
 } from '@/components/ui/bottom-sheet'
 import { StatusIndicator } from '@/components/ui/status-indicator'
+import { SwipeActionRow } from '@/components/ui/swipe-action-row'
 import { isUnreadSession } from '@/components/unread/unread-utils'
 import { formatRelative } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
@@ -46,6 +47,7 @@ export function MobileSessionSwitcherSheet({
   cards,
   currentSessionId,
   onSelect,
+  onCloseSession,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -53,6 +55,7 @@ export function MobileSessionSwitcherSheet({
   cards: SessionCardData[]
   currentSessionId: string | null
   onSelect: (sessionId: string) => void
+  onCloseSession: (card: SessionCardData) => void
 }) {
   const groups = groupSwitcherCards(cards)
   return (
@@ -73,43 +76,51 @@ export function MobileSessionSwitcherSheet({
             const isCurrent = session.id === currentSessionId
             const unread = !isCurrent && isUnreadSession(session)
             return (
-              <button
+              <SwipeActionRow
                 key={session.id}
-                type="button"
-                className={cn(BOTTOM_SHEET_ROW_CLASS, isCurrent && 'bg-muted')}
-                aria-current={isCurrent ? 'true' : undefined}
-                onClick={() => {
-                  onSelect(session.id)
-                  onOpenChange(false)
-                }}
-                data-testid="mobile-session-switcher-row"
+                actionLabel="Close"
+                onAction={() => onCloseSession(card)}
               >
-                <StatusIndicator
-                  status={config.indicatorStatus}
-                  shape={config.indicatorShape}
-                  label={config.label}
-                  className="h-2 w-2 shrink-0"
-                />
-                <span className="flex min-w-0 flex-1 flex-col py-2">
-                  <span
-                    className={cn(
-                      'truncate text-sm',
-                      unread ? 'font-semibold' : 'font-medium'
-                    )}
-                  >
-                    {session.name}
-                  </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {config.label}
-                    {unread && ' · New'}
-                  </span>
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                  {formatRelative(
-                    session.last_message_at ?? session.updated_at
+                <button
+                  type="button"
+                  className={cn(
+                    BOTTOM_SHEET_ROW_CLASS,
+                    isCurrent && 'bg-muted'
                   )}
-                </span>
-              </button>
+                  aria-current={isCurrent ? 'true' : undefined}
+                  onClick={() => {
+                    onSelect(session.id)
+                    onOpenChange(false)
+                  }}
+                  data-testid="mobile-session-switcher-row"
+                >
+                  <StatusIndicator
+                    status={config.indicatorStatus}
+                    shape={config.indicatorShape}
+                    label={config.label}
+                    className="h-2 w-2 shrink-0"
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col py-2">
+                    <span
+                      className={cn(
+                        'truncate text-sm',
+                        unread ? 'font-semibold' : 'font-medium'
+                      )}
+                    >
+                      {session.name}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {config.label}
+                      {unread && ' · New'}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {formatRelative(
+                      session.last_message_at ?? session.updated_at
+                    )}
+                  </span>
+                </button>
+              </SwipeActionRow>
             )
           })}
         </div>
