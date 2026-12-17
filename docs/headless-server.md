@@ -394,8 +394,8 @@ Nothing is installed in the background - apply only runs after you click
 
 ## Connect from the native Jean app
 
-In the desktop app, click the server icon in the title bar and choose **Add
-remote**. You can either:
+In the desktop app, open the server menu at the top of the project sidebar →
+**Connections**, then click **Add remote**. You can either:
 
 1. **Install via SSH** (native app only) — enter an SSH user and host/IP
    (optional name, SSH port, Jean port, identity file). Jean shows the server
@@ -412,10 +412,10 @@ remote**. You can either:
    enter the server URL and token separately. Direct URL profiles are
    unchanged, including their tokens in local storage.
 
-Selecting the remote switches the entire Jean backend while keeping the desktop
-app's bundled React UI and local native shell capabilities. Commands and events
-for the selected instance travel over HTTP/WebSocket. Select **Local** from the
-same dialog to return to the desktop app's local backend.
+Projects from the remote show in the sidebar next to your local projects,
+grouped by server. Commands and events for a remote project travel over
+HTTP/WebSocket to the server that owns it. See
+[Web Access and remote servers](web-access.md#local-and-remote-servers-in-the-desktop-app).
 
 **SSH install requirements:**
 
