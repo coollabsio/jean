@@ -111,6 +111,24 @@ async function findGroup(
   return group
 }
 
+// App Store Connect can report a build as VALID before its beta groups can see it,
+// and then answers 404 for the build. Retry for up to 10 minutes.
+async function addToGroup(group: Resource, name: string): Promise<void> {
+  const path = `/betaGroups/${group.id}/relationships/builds`
+  const deadline = Date.now() + 10 * 60_000
+  for (;;) {
+    const res = await request('POST', path, { data: [buildRef] })
+    if (res.ok) break
+    if (res.status !== 404 || Date.now() > deadline)
+      throw new Error(
+        `POST ${path} failed (${res.status}): ${JSON.stringify(res.json)}`
+      )
+    console.log(`"${name}" cannot see the build yet (404), retrying`)
+    await Bun.sleep(30_000)
+  }
+  console.log(`Added the build to "${name}"`)
+}
+
 const buildQuery = new URLSearchParams({
   'filter[app]': appId,
   'filter[version]': buildNumber,
@@ -164,10 +182,7 @@ if (internalGroup.attributes?.hasAccessToAllBuilds) {
     `"${distribution.internalGroup}" gets every build (automatic distribution)`
   )
 } else {
-  await call('POST', `/betaGroups/${internalGroup.id}/relationships/builds`, {
-    data: [buildRef],
-  })
-  console.log(`Added the build to "${distribution.internalGroup}"`)
+  await addToGroup(internalGroup, distribution.internalGroup)
 }
 
 if (distribution.externalGroup === null) {
@@ -176,10 +191,7 @@ if (distribution.externalGroup === null) {
   )
 } else {
   const externalGroup = await findGroup(distribution.externalGroup, 'external')
-  await call('POST', `/betaGroups/${externalGroup.id}/relationships/builds`, {
-    data: [buildRef],
-  })
-  console.log(`Added the build to "${distribution.externalGroup}"`)
+  await addToGroup(externalGroup, distribution.externalGroup)
 
   // Already submitted or approved, another build of this version in review,
   // or incomplete Test Information comes back as 409/422. Warn and continue:
