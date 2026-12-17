@@ -32,6 +32,7 @@ export async function resyncAfterReconnect(
 ): Promise<void> {
   const owned = (sessionId: string) =>
     !serverId || parseServerResourceKey(sessionId)?.serverId === serverId
+  clearSessionNaming(owned)
   // A session tail carries the running turn and the queue. Queues are
   // refreshed too: the drain's `queue:updated` events were lost in the gap,
   // so a prompt that ran meanwhile would otherwise stay listed as queued.
@@ -222,6 +223,21 @@ function showFinishedRun(
       }
     }
   )
+}
+
+/**
+ * The result of a session naming (session-renamed or session-naming-failed)
+ * can be lost in the gap. A failed naming keeps the old name, and a server
+ * before 1.1.5 does not send the name at start, so "Generating…" would stay.
+ * A naming that still runs shows the old name until its result arrives.
+ */
+function clearSessionNaming(owned: (sessionId: string) => boolean): void {
+  const { namingSessionIds } = useChatStore.getState()
+  const kept = Object.fromEntries(
+    Object.entries(namingSessionIds).filter(([sessionId]) => !owned(sessionId))
+  )
+  if (Object.keys(kept).length === Object.keys(namingSessionIds).length) return
+  useChatStore.setState({ namingSessionIds: kept })
 }
 
 function restoreQueue(sessionId: string, queue: QueuedMessage[]): void {

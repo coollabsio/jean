@@ -241,6 +241,17 @@ describe('web access reconnect resync', () => {
     })
   })
 
+  it('stops showing a pending session name whose result was lost in the gap', async () => {
+    // An older server sends no name at start; a failed naming keeps it.
+    useChatStore.getState().setSessionNaming('s1', true)
+    useChatStore.getState().setSessionNaming('s2', true, 'Session 2')
+
+    latestSocket().close()
+    await waitFor(() => expect(overlay).toBe(false), { timeout: 3_000 })
+
+    expect(useChatStore.getState().namingSessionIds).toEqual({})
+  })
+
   it('shows a reply that finished while the socket was down before the full reload', async () => {
     latestSocket().chunk(1, 'Partial')
     await waitFor(() => expect(streamedText('s1')).toBe('Partial'))
