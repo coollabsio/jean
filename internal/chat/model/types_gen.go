@@ -1653,6 +1653,9 @@ type RunEntry struct {
 	CopilotSessionID *string `json:"copilot_session_id,omitempty"`
 	// AI change checkpoint id captured before this run (working-tree snapshot).
 	CheckpointID *string `json:"checkpoint_id,omitempty"`
+	// Hex SHA-256 of the secret of this run's Jean MCP run token. The token
+	// works only while the run is running (jeanmcp.ParseRunToken).
+	JeanMCPTokenHash string `json:"jean_mcp_token_hash,omitempty"`
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -1694,6 +1697,7 @@ func (x *RunEntry) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "kiro_session_id", alias: "", required: false, option: true, nullOK: false}, &x.KiroSessionID),
 		decodeField(obj, fieldSpec{key: "copilot_session_id", alias: "", required: false, option: true, nullOK: false}, &x.CopilotSessionID),
 		decodeField(obj, fieldSpec{key: "checkpoint_id", alias: "", required: false, option: true, nullOK: false}, &x.CheckpointID),
+		decodeField(obj, fieldSpec{key: "jean_mcp_token_hash", alias: "", required: false, option: false, nullOK: false}, &x.JeanMCPTokenHash),
 	)
 }
 

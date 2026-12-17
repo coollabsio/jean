@@ -17,12 +17,13 @@ const (
 	MCPProtocolVersion = "2024-11-05"
 	// StdioArg launches Jean as the stdio MCP helper that coding agents run.
 	StdioArg = "--jean-mcp-stdio"
-	// SocketEnv, TokenEnv, SessionEnv and DepthEnv tell the helper which Jean
-	// socket to call, its token, the calling session and the delegation depth.
+	// SocketEnv, SessionEnv and DepthEnv tell the helper which Jean socket to
+	// call, the calling session and the delegation depth.
 	SocketEnv  = "JEAN_MCP_SOCKET"
-	TokenEnv   = "JEAN_MCP_TOKEN"
 	SessionEnv = "JEAN_MCP_SESSION"
 	DepthEnv   = "JEAN_MCP_DEPTH"
+	// RunTokenEnv is the run token of the chat run that started the helper.
+	RunTokenEnv = "JEAN_MCP_RUN_TOKEN"
 	// SessionIDEnv is the Jean session id that Jean sets on the processes of
 	// a session (chat CLIs and native terminal sessions).
 	SessionIDEnv = "JEAN_SESSION_ID"

@@ -163,6 +163,8 @@
   "http_server_bind_host": null,
   "http_server_localhost_only": false,
   "http_server_token_required": true,
+  "http_server_token_exposure_checked": false,
+  "http_server_token_exposed": false,
   "auto_pull_base_branch": true,
   "auto_delete_worktree_on_pr_merged": true,
   "debug_mode_enabled": false,

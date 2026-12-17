@@ -51,7 +51,7 @@ func TestOutputMatchesGoldenByteForByte(t *testing.T) {
 					t.Fatal("property not found")
 				}
 			case "toml-install":
-				entry := Entry{Mode: ModeProd, ServerName: "jean", Command: c.Command, Socket: "/tmp/jean.sock", Token: "tok"}
+				entry := Entry{Mode: ModeProd, ServerName: "jean", Command: c.Command, Socket: "/tmp/jean.sock"}
 				block, value := entry.codexTable()
 				got, err = setTOMLTable(c.Input, "mcp_servers", "jean", block, value, c.Clear)
 			case "toml-remote":

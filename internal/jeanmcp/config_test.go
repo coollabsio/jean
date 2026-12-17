@@ -19,7 +19,6 @@ func testEntry(mode Mode) Entry {
 		ServerName: mode.ServerName(),
 		Command:    "/tmp/Jean Dev.app/Contents/MacOS/jean",
 		Socket:     "/tmp/jean.sock",
-		Token:      "tok",
 	}
 }
 
@@ -79,7 +78,7 @@ func jsonRoundTrip(t *testing.T, v any) any {
 
 func TestInstallsJeanServerInMuseSettingsWithSchemaVersion(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "muse", "settings.json")
-	entry := Entry{Mode: ModeProd, ServerName: "jean", Command: "/opt/jean", Socket: "/tmp/jean.sock", Token: "secret"}
+	entry := Entry{Mode: ModeProd, ServerName: "jean", Command: "/opt/jean", Socket: "/tmp/jean.sock"}
 
 	if _, _, err := installMuseAt(path, entry); err != nil {
 		t.Fatal(err)
@@ -95,8 +94,8 @@ func TestInstallsJeanServerInMuseSettingsWithSchemaVersion(t *testing.T) {
 	if !reflect.DeepEqual(get(server, "args"), []any{JEAN_MCP_STDIO_ARG}) {
 		t.Errorf("args = %v", get(server, "args"))
 	}
-	if get(server, "env", JEAN_MCP_TOKEN_ENV) != "secret" {
-		t.Errorf("env = %v", get(server, "env"))
+	if env := get(server, "env").(map[string]any); env[JEAN_MCP_SOCKET_ENV] != "/tmp/jean.sock" || env["JEAN_MCP_TOKEN"] != nil {
+		t.Errorf("env = %v", env)
 	}
 
 	writeFile(t, path, `{"schema_version":1,"provider":"meta","mcp_servers":{"other":{"transport":"stdio","command":"x"}}}`)
@@ -131,7 +130,7 @@ func TestEnsureMuseSettingsFileKeepsExistingContent(t *testing.T) {
 
 func TestInstallsJeanServerInAntigravityGlobalConfig(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "mcp_config.json")
-	entry := Entry{Mode: ModeDev, ServerName: "jean-dev", Command: "/Applications/Jean.app/jean", Socket: "/tmp/jean.sock", Token: "secret"}
+	entry := Entry{Mode: ModeDev, ServerName: "jean-dev", Command: "/Applications/Jean.app/jean", Socket: "/tmp/jean.sock"}
 	if _, _, err := installAntigravityAt(path, entry); err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +151,7 @@ func TestTOMLInstallKeepsSymlinkedConfig(t *testing.T) {
 	if err := os.Symlink("dotfiles-config.toml", link); err != nil {
 		t.Skip("symlinks unavailable:", err)
 	}
-	entry := Entry{Mode: ModeDev, ServerName: "jean-dev", Command: "/usr/bin/jean", Socket: "/tmp/jean.sock", Token: "secret"}
+	entry := Entry{Mode: ModeDev, ServerName: "jean-dev", Command: "/usr/bin/jean", Socket: "/tmp/jean.sock"}
 
 	path, backup, err := installTOMLMCPServer(link, entry, "Codex", false)
 	if err != nil {
@@ -615,20 +614,20 @@ func TestSnippetWithoutRunningSocketHasNoEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"enabled":true,"serverRunning":false,"mode":"prod","serverName":"jean","url":null,"token":null,"claude":null,"cursor":null,"codexToml":null,"grokToml":null,"kimi":null,"muse":null,"opencodeJson":null}`
+	want := `{"enabled":true,"serverRunning":false,"mode":"prod","serverName":"jean","url":null,"claude":null,"cursor":null,"codexToml":null,"grokToml":null,"kimi":null,"muse":null,"opencodeJson":null}`
 	if string(data) != want {
 		t.Errorf("got  %s\nwant %s", data, want)
 	}
 }
 
 func TestSnippetWithRunningSocket(t *testing.T) {
-	sock, tok := "/tmp/jean.sock", "tok"
-	installSocketStatus(t, SocketStatus{Running: true, SocketPath: &sock, Token: &tok})
+	sock := "/tmp/jean.sock"
+	installSocketStatus(t, SocketStatus{Running: true, SocketPath: &sock})
 	s := getSnippet(context.Background(), nil, false)
 	if !s.ServerRunning || s.Claude == nil || s.CodexToml == nil || s.OpencodeJSON == nil || *s.URL != sock {
 		t.Fatalf("snippet = %+v", s)
 	}
-	if !strings.Contains(*s.Muse, `"mcp_servers"`) || !strings.Contains(*s.CodexToml, "JEAN_MCP_TOKEN = \"tok\"") {
+	if !strings.Contains(*s.Muse, `"mcp_servers"`) || strings.Contains(*s.CodexToml, "JEAN_MCP_TOKEN") || strings.Contains(*s.Claude, "JEAN_MCP_TOKEN") {
 		t.Errorf("snippets: %s %s", *s.Muse, *s.CodexToml)
 	}
 }
@@ -653,19 +652,14 @@ func TestInstallCommandNeedsRunningSocket(t *testing.T) {
 	if err == nil || err.Error() != "Jean MCP socket is not running" {
 		t.Errorf("err = %v", err)
 	}
-	sock := "/tmp/jean.sock"
-	installSocketStatus(t, SocketStatus{Running: true, SocketPath: &sock})
-	if _, err := dispatch(t, newRuntime(t), "install_jean_mcp_config", `{}`); err == nil || err.Error() != "Jean MCP token is unavailable" {
-		t.Errorf("err = %v", err)
-	}
 }
 
 func TestInstallCommandWritesEveryRequestedBackend(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
-	sock, tok := "/tmp/jean.sock", "tok"
-	installSocketStatus(t, SocketStatus{Running: true, SocketPath: &sock, Token: &tok})
+	sock := "/tmp/jean.sock"
+	installSocketStatus(t, SocketStatus{Running: true, SocketPath: &sock})
 	rt := newRuntime(t)
 	var invalidated []string
 	unsubscribe := rt.Subscribe(func(event string, payload json.RawMessage) {
@@ -723,5 +717,58 @@ func TestCommandsReportMissingFields(t *testing.T) {
 	}
 	if _, err := dispatch(t, rt, "remove_mcp_server", `{"backend":"claude"}`); err == nil || err.Error() != "Missing field: name" {
 		t.Errorf("err = %v", err)
+	}
+}
+
+// Issue #1028: an install writes the Jean entry without a token and blanks
+// old tokens in the backups. Other entries of the live config keep theirs:
+// the other mode, or an older Jean, may still read it.
+func TestInstallRemovesLegacyTokensFromBackupsOnly(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "opencode.jsonc")
+	legacy := `{
+  // keep me
+  "mcp": {
+    "jean": {"type": "local", "command": ["/old"], "environment": {"JEAN_MCP_TOKEN": "old-secret"}},
+    "jean-dev": {"type": "local", "command": ["/dev"], "environment": {"JEAN_MCP_TOKEN" : "dev-\"secret"}},
+    "other": {"type": "local", "command": ["x"], "environment": {"API_KEY": "keep"}}
+  }
+}
+`
+	writeFile(t, path, legacy)
+	oldBackup := path + ".bak.1"
+	writeFile(t, oldBackup, legacy)
+	tomlPath := filepath.Join(dir, "config.toml")
+	writeFile(t, tomlPath, "[mcp_servers.jean-dev]\ncommand = \"/dev\"\nenv = { JEAN_MCP_TOKEN = \"toml-secret\", X = \"1\" }\n")
+
+	if _, _, err := installOpencodeAt(path, testEntry(ModeProd), false); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := installTOMLMCPServer(tomlPath, testEntry(ModeProd), "Codex", false); err != nil {
+		t.Fatal(err)
+	}
+
+	backups, _ := filepath.Glob(filepath.Join(dir, "*.bak.*"))
+	if len(backups) != 3 {
+		t.Fatalf("backups = %v", backups)
+	}
+	for _, p := range backups {
+		if content := readFile(t, p); strings.Contains(content, "secret") {
+			t.Errorf("%s still holds a token:\n%s", p, content)
+		}
+	}
+	content := readFile(t, path)
+	parsed := mustParseJSONC(t, content)
+	if !strings.Contains(content, "// keep me") || get(parsed, "mcp", "other", "environment", "API_KEY") != "keep" {
+		t.Errorf("unrelated config lost:\n%s", content)
+	}
+	if env := get(parsed, "mcp", "jean", "environment").(map[string]any); env["JEAN_MCP_TOKEN"] != nil || env[JEAN_MCP_SOCKET_ENV] != "/tmp/jean.sock" {
+		t.Errorf("jean env = %v", env)
+	}
+	if get(parsed, "mcp", "jean-dev", "environment", "JEAN_MCP_TOKEN") != `dev-"secret` {
+		t.Errorf("jean-dev token changed:\n%s", content)
+	}
+	if !strings.Contains(readFile(t, tomlPath), `JEAN_MCP_TOKEN = "toml-secret"`) {
+		t.Errorf("toml:\n%s", readFile(t, tomlPath))
 	}
 }
