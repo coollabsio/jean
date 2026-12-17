@@ -124,3 +124,32 @@ export function setTableRowInPrompt(
   })
   return next
 }
+
+/** The row that a click just added, while the chat input has the focus
+ *  that the click moved there. Escape in the input takes it back out. */
+let lastAddedRow: (() => void) | null = null
+
+/** Remember how to take out the row a click just added. */
+export function rememberAddedRow(
+  sessionId: string,
+  tableKey: string,
+  rowIndex: number,
+  data: string[][]
+): void {
+  lastAddedRow = () =>
+    void setTableRowInPrompt(sessionId, tableKey, rowIndex, data, null)
+}
+
+/** Forget the row, once the user moved on (the chat input lost focus). */
+export function forgetAddedRow(): void {
+  lastAddedRow = null
+}
+
+/** Take out the row a click just added. Returns false when there is none.
+ *  The text in the chat input is not touched. */
+export function cancelAddedRow(): boolean {
+  const cancel = lastAddedRow
+  lastAddedRow = null
+  cancel?.()
+  return !!cancel
+}
