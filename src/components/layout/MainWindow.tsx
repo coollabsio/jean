@@ -589,6 +589,17 @@ export function MainWindow() {
     >
       <UIStatePersistence onInitializedChange={setIsInitialized} />
 
+      {/* iOS 26 (app and Safari) draws a scroll edge line under the status
+          bar unless a fixed element touches the top edge; then it fills the
+          strip with that element's colour. 1px over the title bar's own
+          background, so it is invisible. Below dialogs (z-70). */}
+      {isMobile && (
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-x-0 top-0 z-[55] h-[calc(var(--safe-area-top)+1px)] bg-background"
+        />
+      )}
+
       {/* Touch swipe-down pull indicator */}
       {isTouch && swipeDown.isSwiping && (
         <div
