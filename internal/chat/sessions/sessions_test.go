@@ -730,3 +730,35 @@ func TestRegistersEveryOwnedCommand(t *testing.T) {
 		t.Fatalf("owned = %d", len(owned))
 	}
 }
+
+// A client that missed a live request must not write it away; it still owns
+// the after-turn Claude denials.
+func TestUpdateSessionStateKeepsLiveRequests(t *testing.T) {
+	h := newHarness(t)
+	var created model.Session
+	h.mustCall("create_session", wt(nil), &created)
+	rpc := uint64(9)
+	if err := store.WithExistingMetadataMut(h.rt, created.ID, func(m *model.SessionMetadata) {
+		m.Runs = append(m.Runs, model.RunEntry{RunID: "r", Status: model.RunRunning})
+		m.PendingPermissionDenials = []model.PermissionDenial{{ToolName: "Edit", ToolUseID: "live", RPCID: &rpc}}
+		m.PendingCodexCommandApprovalRequests = []model.CodexCommandApprovalRequest{{RPCID: 1}}
+		m.PendingOpencodePermissionRequests = []model.OpenCodePermissionRequest{{RequestID: "per_1"}}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.mustCall("update_session_state", wt(map[string]any{
+		"sessionId":                           created.ID,
+		"pendingPermissionDenials":            []map[string]any{{"tool_name": "Bash", "tool_use_id": "after-turn", "tool_input": map[string]any{}}},
+		"pendingCodexCommandApprovalRequests": []any{},
+		"pendingOpencodePermissionRequests":   []any{},
+	}), nil)
+	var got model.Session
+	h.mustCall("get_session", wt(map[string]any{"sessionId": created.ID}), &got)
+	ids := []string{}
+	for _, d := range got.PendingPermissionDenials {
+		ids = append(ids, d.ToolUseID)
+	}
+	if !slices.Equal(ids, []string{"after-turn", "live"}) || len(got.PendingCodexCommandApprovalRequests) != 1 || len(got.PendingOpencodePermissionRequests) != 1 {
+		t.Fatalf("denials %v, codex %v, opencode %v", ids, got.PendingCodexCommandApprovalRequests, got.PendingOpencodePermissionRequests)
+	}
+}

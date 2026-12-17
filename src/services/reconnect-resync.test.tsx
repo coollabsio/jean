@@ -326,6 +326,38 @@ describe('web access reconnect resync', () => {
     expect(useChatStore.getState().messageQueues.s1).toEqual([])
   })
 
+  it('shows a Claude approval request that was sent while the socket was down', async () => {
+    // A request answered in the gap is gone from the server.
+    useChatStore
+      .getState()
+      .setPendingDenials('s1', [
+        {
+          tool_name: 'Edit',
+          tool_use_id: 'toolu_old',
+          tool_input: {},
+          rpc_id: 1,
+        },
+      ])
+    const waiting = {
+      tool_name: 'Edit',
+      tool_use_id: 'toolu_1',
+      tool_input: { file_path: 'a.txt' },
+      rpc_id: 2,
+    }
+    FakeServerSocket.replies.get_session = () => ({
+      id: 's1',
+      messages: [],
+      pending_permission_denials: [waiting],
+    })
+
+    latestSocket().close()
+    await waitFor(() => expect(overlay).toBe(false), { timeout: 3_000 })
+
+    expect(useChatStore.getState().pendingPermissionDenials.s1).toEqual([
+      waiting,
+    ])
+  })
+
   it('loads the chat state before refetching anything else', async () => {
     FakeServerSocket.replies.list_github_issues = () => []
     renderHook(

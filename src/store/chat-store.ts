@@ -2870,22 +2870,40 @@ export const useChatStore = create<ChatUIState>()(
               newState.deniedMessageContext = restContext
             }
             if (mode === 'yolo' && hasCodexApprovals) {
+              // Accept the waiting approvals, as yolo would have: a card that
+              // is only hidden leaves the run waiting. Questions and tool
+              // calls need an answer, so their cards stay.
+              const commands =
+                state.pendingCodexCommandApprovalRequests[sessionId] ?? []
+              const permissions =
+                state.pendingCodexPermissionRequests[sessionId] ?? []
               const { [sessionId]: _cmd, ...restCommandApprovals } =
                 state.pendingCodexCommandApprovalRequests
               const { [sessionId]: _, ...restPermissionRequests } =
                 state.pendingCodexPermissionRequests
-              const { [sessionId]: __, ...restUserInputs } =
-                state.pendingCodexUserInputRequests
-              const { [sessionId]: ___, ...restMcp } =
-                state.pendingCodexMcpElicitationRequests
-              const { [sessionId]: ____, ...restDynamic } =
-                state.pendingCodexDynamicToolCallRequests
               newState.pendingCodexCommandApprovalRequests =
                 restCommandApprovals
               newState.pendingCodexPermissionRequests = restPermissionRequests
-              newState.pendingCodexUserInputRequests = restUserInputs
-              newState.pendingCodexMcpElicitationRequests = restMcp
-              newState.pendingCodexDynamicToolCallRequests = restDynamic
+              const logFailure = (err: unknown) =>
+                console.error(
+                  '[chat-store] Failed to accept Codex request on yolo switch:',
+                  err
+                )
+              for (const req of commands) {
+                void invoke('respond_codex_command_approval', {
+                  sessionId,
+                  rpcId: req.rpc_id,
+                  response: { decision: 'accept', promoteToYolo: true },
+                }).catch(logFailure)
+              }
+              for (const req of permissions) {
+                void invoke('respond_codex_permissions_request', {
+                  sessionId,
+                  rpcId: req.rpc_id,
+                  permissions: req.permissions ?? {},
+                  scope: 'session',
+                }).catch(logFailure)
+              }
             }
             if (mode === 'yolo' && hasOpencodePermissions) {
               const pending =

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 
@@ -145,13 +146,21 @@ func (e emitter) backendRetry(attempt, delayMs uint64, reason string) {
 	})
 }
 
+// permissionRequest saves the request in the session before it emits it,
+// so a client that missed the event still shows the card.
 func (e emitter) permissionRequest(request model.OpenCodePermissionRequest) {
+	store.UpdatePendingRequests(e.rt, e.sessionID, func(m *model.SessionMetadata) {
+		m.PendingOpencodePermissionRequests = model.Upsert(m.PendingOpencodePermissionRequests, request, func(r model.OpenCodePermissionRequest) string { return r.RequestID })
+	})
 	e.emit(eventPermissionRequest, model.OpenCodePermissionRequestEvent{
 		SessionID: e.sessionID, WorktreeID: e.worktreeID, Request: request,
 	})
 }
 
 func (e emitter) permissionReplied(requestID, reply string) {
+	store.UpdatePendingRequests(e.rt, e.sessionID, func(m *model.SessionMetadata) {
+		m.PendingOpencodePermissionRequests = slices.DeleteFunc(m.PendingOpencodePermissionRequests, func(r model.OpenCodePermissionRequest) bool { return r.RequestID == requestID })
+	})
 	e.emit(eventPermissionReplied, permissionRepliedEvent{
 		SessionID: e.sessionID, WorktreeID: e.worktreeID, RequestID: requestID, Reply: reply,
 	})

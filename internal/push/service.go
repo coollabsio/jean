@@ -75,6 +75,7 @@ var needsInputEvents = map[string]bool{
 	"chat:codex_user_input_request":        true,
 	"chat:codex_dynamic_tool_call_request": true,
 	"chat:opencode_permission_request":     true,
+	"chat:permission_denied":               true, // Claude
 	"terminal:attention":                   true,
 }
 

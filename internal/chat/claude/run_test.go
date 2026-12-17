@@ -464,6 +464,17 @@ func TestAskPermissionWaitsForAnswer(t *testing.T) {
 	if denial["tool_name"] != "Bash" || denial["tool_use_id"] != "toolu_1" || denial["rpc_id"] == nil {
 		t.Fatalf("%v", card)
 	}
+	// A client that missed the event loads the request from the session.
+	saved := func() []model.PermissionDenial {
+		m, err := store.LoadMetadata(f.rt, sid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.PendingPermissionDenials
+	}
+	if got := saved(); len(got) != 1 || got[0].RPCID == nil || got[0].ToolUseID != "toolu_1" {
+		t.Fatalf("saved request: %+v", got)
+	}
 	if _, err := core.Dispatch(context.Background(), f.rt, "respond_claude_permission", json.RawMessage(`{"sessionId":"s-perm"}`)); err == nil || err.Error() != "Missing field: rpc_id" {
 		t.Fatal(err)
 	}
@@ -473,6 +484,9 @@ func TestAskPermissionWaitsForAnswer(t *testing.T) {
 	}
 	if !<-approved {
 		t.Fatal("approval lost")
+	}
+	if got := saved(); len(got) != 0 {
+		t.Fatalf("answered request still saved: %+v", got)
 	}
 	if takeDeniedLive("toolu_1") {
 		t.Fatal("approved tool marked denied")

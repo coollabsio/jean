@@ -172,6 +172,7 @@ func loadMetadataLocked(rt *core.Runtime, sessionID string) (*model.SessionMetad
 // forget the bump and a stale copy can never lower it. Caller holds the
 // metadata lock.
 func saveMetadataLocked(rt *core.Runtime, metadata *model.SessionMetadata, prior *model.RunStateStamp) error {
+	metadata.DropOrphanedRequests()
 	pastedFilesMu.Lock()
 	defer pastedFilesMu.Unlock()
 	version := metadata.NextStatusVersion(prior)
@@ -344,6 +345,15 @@ func SaveMetadata(rt *core.Runtime, metadata *model.SessionMetadata) error {
 		return err
 	}
 	return UpdateSessionIndexUnreadSummary(rt, metadata)
+}
+
+// UpdatePendingRequests changes the saved live requests of a session
+// (model.DropOrphanedRequests). A failure is only logged: live clients still
+// get the request event.
+func UpdatePendingRequests(rt *core.Runtime, sessionID string, f func(*model.SessionMetadata)) {
+	if err := WithExistingMetadataMut(rt, sessionID, f); err != nil {
+		log.Printf("Failed to save pending requests of session %s: %v", sessionID, err)
+	}
 }
 
 // WithExistingMetadataMut loads, changes, and saves an existing session's

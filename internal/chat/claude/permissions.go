@@ -21,7 +21,9 @@ import (
 // --permission-prompt-tool answers it. Supervised runs route that tool to
 // Jean MCP, which holds the MCP call open until the user answers the
 // approval card. Requests reuse chat:permission_denied with rpc_id set; the
-// frontend answers through respond_claude_permission.
+// frontend answers through respond_claude_permission. While a request waits,
+// it is also in the session's pending_permission_denials, so a client that
+// missed the event (reload, socket drop) still shows the card.
 
 type pendingPermission struct {
 	sessionID string
@@ -35,7 +37,13 @@ var (
 	// lists them in the final permission_denials; they are skipped there so
 	// the card does not show twice.
 	deniedLive = map[string]bool{}
-	nextRPCID  atomic.Uint64
+	// nextRPCID starts at the start time, so a request saved by an earlier
+	// Jean process never has the id of a new one.
+	nextRPCID = func() *atomic.Uint64 {
+		var id atomic.Uint64
+		id.Store(uint64(time.Now().UnixMilli()))
+		return &id
+	}()
 )
 
 // runCheckInterval is how often a waiting request checks that its run is
@@ -80,9 +88,12 @@ func (claudeBackend) AskPermission(ctx context.Context, rt *core.Runtime, sessio
 		toolInput = model.Value("{}")
 	}
 	id := rpcID
+	denial := model.PermissionDenial{ToolName: toolName, ToolUseID: toolUseID, ToolInput: toolInput, RPCID: &id}
+	savePendingDenial(rt, sessionID, &denial)
+	defer savePendingDenial(rt, sessionID, nil)
 	event := model.PermissionDeniedEvent{
 		SessionID: sessionID, WorktreeID: worktreeID,
-		Denials: []model.PermissionDenial{{ToolName: toolName, ToolUseID: toolUseID, ToolInput: toolInput, RPCID: &id}},
+		Denials: []model.PermissionDenial{denial},
 	}
 	if err := rt.Emit(backend.EventPermissionDenied, event); err != nil {
 		log.Printf("Failed to emit Claude permission request: %v", err)
@@ -114,6 +125,31 @@ wait:
 		permMu.Unlock()
 	}
 	return approved
+}
+
+// savePendingDenial adds the live request to the session's
+// pending_permission_denials, or with nil removes every live request whose
+// rpc_id is no longer pending in this process.
+func savePendingDenial(rt *core.Runtime, sessionID string, add *model.PermissionDenial) {
+	store.UpdatePendingRequests(rt, sessionID, func(m *model.SessionMetadata) {
+		kept := m.PendingPermissionDenials[:0:0]
+		for _, d := range m.PendingPermissionDenials {
+			if d.RPCID == nil || isPending(*d.RPCID) {
+				kept = append(kept, d)
+			}
+		}
+		if add != nil {
+			kept = append(kept, *add)
+		}
+		m.PendingPermissionDenials = kept
+	})
+}
+
+func isPending(rpcID uint64) bool {
+	permMu.Lock()
+	defer permMu.Unlock()
+	_, ok := pending[rpcID]
+	return ok
 }
 
 // respondPermission answers a pending live permission request of a session.

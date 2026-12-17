@@ -150,9 +150,32 @@ func TestUserApprovalPromotesTheSessionToYolo(t *testing.T) {
 		t.Fatalf("request %s", request[0])
 	}
 	rpcID, _ := jv.U64(payload, "rpc_id")
+	// The request is saved for clients that missed the event.
+	savedRequests := func(sessionID string) []model.CodexCommandApprovalRequest {
+		m, err := store.LoadMetadata(rt, sessionID)
+		if err != nil || m == nil {
+			t.Fatal(sessionID, err)
+		}
+		return m.PendingCodexCommandApprovalRequests
+	}
+	if got := savedRequests("s-ask"); len(got) != 1 || got[0].RPCID != rpcID {
+		t.Fatalf("saved %+v", got)
+	}
+	// Another session cannot answer it: the app-server is shared.
+	seedSession(t, rt, "s-other", model.BackendCodex, nil)
+	other, _ := json.Marshal(map[string]any{"session_id": "s-other", "rpcId": rpcID, "response": map[string]any{"decision": "accept"}})
+	if _, err := core.Dispatch(t.Context(), rt, "respond_codex_command_approval", other); err == nil || !strings.Contains(err.Error(), "no longer waiting") {
+		t.Fatalf("answer from another session: %v", err)
+	}
 	args, _ := json.Marshal(map[string]any{"session_id": "s-ask", "rpcId": rpcID, "response": map[string]any{"decision": "accept", "promoteToYolo": true}})
 	if _, err := core.Dispatch(t.Context(), rt, "respond_codex_command_approval", args); err != nil {
 		t.Fatal(err)
+	}
+	if got := savedRequests("s-ask"); len(got) != 0 {
+		t.Fatalf("answered request still saved: %+v", got)
+	}
+	if _, err := core.Dispatch(t.Context(), rt, "respond_codex_command_approval", args); err == nil {
+		t.Fatal("a second answer to the same request was sent")
 	}
 	result := <-done
 	if result == nil || result.Content != "decision=accept" {

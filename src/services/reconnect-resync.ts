@@ -7,6 +7,7 @@ import { chatQueryKeys } from '@/services/chat'
 import { mergeSessionTail } from '@/services/session-tail'
 import { refreshRunStates } from '@/services/run-states'
 import { useChatStore } from '@/store/chat-store'
+import { applyLiveRequests } from '@/services/live-requests'
 import type { ChatMessage, QueuedMessage, Session } from '@/types/chat'
 import { LOCAL_SERVER_ID, type ServerId } from '@/types/server-resource'
 
@@ -68,6 +69,7 @@ export async function resyncAfterReconnect(
       const session = await tail
       if (!session) return
       restoreQueue(sessionId, session.queued_messages ?? [])
+      applyLiveRequests(sessionId, session)
       const running = runningTurn(session)
       if (running) restoreRunningTurn(sessionId, running)
       else if (showFinishedRun(queryClient, sessionId, session))

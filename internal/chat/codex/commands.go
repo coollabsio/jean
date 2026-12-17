@@ -47,17 +47,37 @@ func rawJSON(raw json.RawMessage) any {
 	return v
 }
 
+// answer sends the response to a saved live request of the session and
+// removes it. A request that is not saved (answered elsewhere, or from an
+// ended run or an earlier app-server) is not sent: its id can belong to
+// another session's request now.
+func answer(rt *core.Runtime, a rpcArgs, result any) error {
+	var found bool
+	err := store.WithExistingMetadataMut(rt, a.SessionID, func(m *model.SessionMetadata) {
+		if found = m.HasCodexRequest(a.RPCID); found {
+			m.RemoveCodexRequest(a.RPCID)
+		}
+	})
+	if err != nil {
+		return err
+	}
+	if !found {
+		return fmt.Errorf("Codex request %d is no longer waiting", a.RPCID)
+	}
+	return server.SendResponse(a.RPCID, result)
+}
+
 type decisionArgs struct {
 	rpcArgs
 	Decision string `json:"decision"`
 }
 
 // approveCodexCommand is the legacy wrapper of respond_codex_command_approval.
-func approveCodexCommand(_ context.Context, _ *core.Runtime, a decisionArgs) (any, error) {
+func approveCodexCommand(_ context.Context, rt *core.Runtime, a decisionArgs) (any, error) {
 	if a.Decision == "acceptForSession" {
 		registry.SetCodexYoloAutoApprove(a.SessionID, true)
 	}
-	return nil, server.SendResponse(a.RPCID, map[string]any{"decision": a.Decision})
+	return nil, answer(rt, a.rpcArgs, map[string]any{"decision": a.Decision})
 }
 
 type commandApprovalArgs struct {
@@ -78,7 +98,7 @@ func respondCodexCommandApproval(_ context.Context, rt *core.Runtime, a commandA
 	if promote {
 		registry.SetCodexYoloAutoApprove(a.SessionID, true)
 	}
-	return nil, server.SendResponse(a.RPCID, rawJSON(response))
+	return nil, answer(rt, a.rpcArgs, rawJSON(response))
 }
 
 func respondCodexFileChangeApproval(_ context.Context, _ *core.Runtime, a decisionArgs) (any, error) {
@@ -91,12 +111,12 @@ type permissionsArgs struct {
 	Scope       *string         `json:"scope"`
 }
 
-func respondCodexPermissionsRequest(_ context.Context, _ *core.Runtime, a permissionsArgs) (any, error) {
+func respondCodexPermissionsRequest(_ context.Context, rt *core.Runtime, a permissionsArgs) (any, error) {
 	payload := map[string]any{"permissions": rawJSON(a.Permissions)}
 	if a.Scope != nil {
 		payload["scope"] = *a.Scope
 	}
-	return nil, server.SendResponse(a.RPCID, payload)
+	return nil, answer(rt, a.rpcArgs, payload)
 }
 
 type userInputArgs struct {
@@ -104,12 +124,12 @@ type userInputArgs struct {
 	Answers map[string]json.RawMessage `json:"answers"`
 }
 
-func respondCodexUserInputRequest(_ context.Context, _ *core.Runtime, a userInputArgs) (any, error) {
+func respondCodexUserInputRequest(_ context.Context, rt *core.Runtime, a userInputArgs) (any, error) {
 	answers := make(map[string]any, len(a.Answers))
 	for key, value := range a.Answers {
 		answers[key] = rawJSON(value)
 	}
-	return nil, server.SendResponse(a.RPCID, map[string]any{"answers": answers})
+	return nil, answer(rt, a.rpcArgs, map[string]any{"answers": answers})
 }
 
 type elicitationArgs struct {
@@ -137,12 +157,12 @@ type dynamicToolCallArgs struct {
 	ContentItems []json.RawMessage `json:"contentItems"`
 }
 
-func respondCodexDynamicToolCall(_ context.Context, _ *core.Runtime, a dynamicToolCallArgs) (any, error) {
+func respondCodexDynamicToolCall(_ context.Context, rt *core.Runtime, a dynamicToolCallArgs) (any, error) {
 	items := make([]any, len(a.ContentItems))
 	for i, item := range a.ContentItems {
 		items[i] = rawJSON(item)
 	}
-	return nil, server.SendResponse(a.RPCID, map[string]any{"success": a.Success, "contentItems": items})
+	return nil, answer(rt, a.rpcArgs, map[string]any{"success": a.Success, "contentItems": items})
 }
 
 // --- Goals ------------------------------------------------------------------

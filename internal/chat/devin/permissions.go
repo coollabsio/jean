@@ -11,7 +11,9 @@ import (
 
 	"github.com/coollabsio/jean/internal/chat/acpwire"
 	"github.com/coollabsio/jean/internal/chat/backend"
+	"github.com/coollabsio/jean/internal/chat/model"
 	"github.com/coollabsio/jean/internal/chat/registry"
+	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/core"
 )
 
@@ -176,18 +178,21 @@ func requestPermission(rt *core.Runtime, sessionID, worktreeID string, request a
 		command = "Devin tool"
 	}
 	threadID, _ := acpwire.AsString(acpwire.Pointer(request, "params", "sessionId"))
+	card := map[string]any{
+		"rpc_id":                 rpcID,
+		"item_id":                itemID,
+		"thread_id":              threadID,
+		"turn_id":                "",
+		"command":                command,
+		"additional_permissions": acpwire.Get(tool, "rawInput"),
+		"available_decisions":    decisions,
+	}
+	saveRequest(rt, sessionID, card)
+	defer store.UpdatePendingRequests(rt, sessionID, func(m *model.SessionMetadata) { m.RemoveCodexRequest(rpcID) })
 	err := rt.Emit("chat:codex_command_approval_request", map[string]any{
 		"session_id":  sessionID,
 		"worktree_id": worktreeID,
-		"request": map[string]any{
-			"rpc_id":                 rpcID,
-			"item_id":                itemID,
-			"thread_id":              threadID,
-			"turn_id":                "",
-			"command":                command,
-			"additional_permissions": acpwire.Get(tool, "rawInput"),
-			"available_decisions":    decisions,
-		},
+		"request":     card,
 	})
 	decision := cancelDecision
 	if err == nil {
@@ -204,4 +209,21 @@ func requestPermission(rt *core.Runtime, sessionID, worktreeID string, request a
 		log.Printf("Failed to emit chat:devin_permission_resolved event: %v", err)
 	}
 	return decisionOutcome(request, decision, cancelled, autoApprove), nil
+}
+
+// saveRequest saves the card in the session, so a client that missed the
+// event still shows it.
+func saveRequest(rt *core.Runtime, sessionID string, card map[string]any) {
+	data, err := json.Marshal(card)
+	var request model.CodexCommandApprovalRequest
+	if err == nil {
+		err = json.Unmarshal(data, &request)
+	}
+	if err != nil {
+		log.Printf("Failed to save Devin permission request: %v", err)
+		return
+	}
+	store.UpdatePendingRequests(rt, sessionID, func(m *model.SessionMetadata) {
+		m.PendingCodexCommandApprovalRequests = model.Upsert(m.PendingCodexCommandApprovalRequests, request, func(r model.CodexCommandApprovalRequest) uint64 { return r.RPCID })
+	})
 }
