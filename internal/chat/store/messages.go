@@ -237,6 +237,36 @@ func LoadSessionMessagesWindow(rt *core.Runtime, sessionID string, limit, before
 	}, nil
 }
 
+// FindToolCallOutput returns the output of a tool call, searching the runs of
+// the session newest first. Parsed runs come from the parsed-run cache.
+func FindToolCallOutput(rt *core.Runtime, sessionID, toolCallID string) (string, bool, error) {
+	// A run that streams now: some backends write the result to the run log
+	// only when the run ends.
+	if call, ok := LiveToolCall(sessionID, toolCallID); ok && call.Output != nil {
+		return *call.Output, true, nil
+	}
+	metadata, err := LoadMetadata(rt, sessionID)
+	if err != nil || metadata == nil {
+		return "", false, err
+	}
+	for i := len(metadata.Runs) - 1; i >= 0; i-- {
+		run := &metadata.Runs[i]
+		if !run.RendersAssistantMessage() {
+			continue
+		}
+		msg := assistantMessageForRun(rt, sessionID, metadata.Backend, run)
+		for _, call := range msg.ToolCalls {
+			if call.ID == toolCallID {
+				if call.Output == nil {
+					return "", true, nil
+				}
+				return *call.Output, true, nil
+			}
+		}
+	}
+	return "", false, nil
+}
+
 func unfinished(run *model.RunEntry) bool {
 	return run.Status == model.RunRunning || run.Status == model.RunResumable
 }

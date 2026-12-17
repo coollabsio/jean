@@ -59,3 +59,37 @@ func TestCapToolOutputsKeepsSmallAndMissingOutputs(t *testing.T) {
 		t.Fatal("big output not capped, or capped in place")
 	}
 }
+
+func TestPreviewToolOutputs(t *testing.T) {
+	long := "HEAD" + strings.Repeat("x", 50<<10) + "TAIL"
+	short := "ok"
+	calls := []ToolCall{
+		{ID: "bash", Name: "Bash", Output: &long},
+		{ID: "agent", Name: "Agent", Output: &long},
+		{ID: "mcp", Name: "mcp__srv__tool", Output: &long},
+		{ID: "small", Name: "Bash", Output: &short},
+	}
+	got := PreviewToolOutputs(calls)
+
+	if *calls[0].Output != long || calls[0].FullOutputLength != nil {
+		t.Fatal("the input slice changed; it can be a cached parsed run")
+	}
+	for _, i := range []int{0, 2} {
+		out := *got[i].Output
+		if len(out) > 3<<10 || !strings.HasPrefix(out, "HEAD") || !strings.HasSuffix(out, "TAIL") {
+			t.Fatalf("%s preview = %d bytes", got[i].ID, len(out))
+		}
+		if got[i].FullOutputLength == nil || *got[i].FullOutputLength != len(long) {
+			t.Fatalf("%s full length = %v", got[i].ID, got[i].FullOutputLength)
+		}
+	}
+	if *got[1].Output != long || got[1].FullOutputLength != nil {
+		t.Fatal("an agent report was cut; the client parses it")
+	}
+	if *got[3].Output != short || got[3].FullOutputLength != nil {
+		t.Fatal("a short output changed")
+	}
+	if untouched := []ToolCall{{Name: "Bash", Output: &short}}; &PreviewToolOutputs(untouched)[0] != &untouched[0] {
+		t.Fatal("a slice with nothing to cut was copied")
+	}
+}

@@ -50,21 +50,37 @@ func init() {
 	})
 	core.CommandRequired("get_session", []string{"worktree_id", "worktree_path", "session_id"}, func(_ context.Context, rt *core.Runtime, a struct {
 		sessionArgs
-		Limit *uint32 `json:"limit"`
+		Limit              *uint32 `json:"limit"`
+		PreviewToolOutputs bool    `json:"previewToolOutputs"`
 	}) (json.RawMessage, error) {
 		var limit *int
 		if a.Limit != nil {
 			n := int(*a.Limit)
 			limit = &n
 		}
-		return compact(GetSession(rt, a.WorktreeID, a.WorktreePath, a.SessionID, limit))
+		session, err := GetSession(rt, a.WorktreeID, a.WorktreePath, a.SessionID, limit)
+		if err == nil && a.PreviewToolOutputs {
+			previewToolOutputs(session.Messages)
+		}
+		return compact(session, err)
 	})
 	core.CommandRequired("load_older_session_messages", []string{"session_id", "before_run_index", "limit"}, func(_ context.Context, rt *core.Runtime, a struct {
-		SessionID      string `json:"sessionId"`
-		BeforeRunIndex uint32 `json:"beforeRunIndex"`
-		Limit          uint32 `json:"limit"`
+		SessionID          string `json:"sessionId"`
+		BeforeRunIndex     uint32 `json:"beforeRunIndex"`
+		Limit              uint32 `json:"limit"`
+		PreviewToolOutputs bool   `json:"previewToolOutputs"`
 	}) (json.RawMessage, error) {
-		return compact(LoadOlderSessionMessages(rt, a.SessionID, int(a.BeforeRunIndex), int(a.Limit)))
+		loaded, err := LoadOlderSessionMessages(rt, a.SessionID, int(a.BeforeRunIndex), int(a.Limit))
+		if err == nil && a.PreviewToolOutputs {
+			previewToolOutputs(loaded.Messages)
+		}
+		return compact(loaded, err)
+	})
+	core.CommandRequired("get_tool_call_output", []string{"session_id", "tool_call_id"}, func(_ context.Context, rt *core.Runtime, a struct {
+		SessionID  string `json:"sessionId"`
+		ToolCallID string `json:"toolCallId"`
+	}) (string, error) {
+		return GetToolCallOutput(rt, a.SessionID, a.ToolCallID)
 	})
 	core.CommandRequired("create_session", []string{"worktree_id", "worktree_path"}, func(ctx context.Context, rt *core.Runtime, a CreateSessionArgs) (json.RawMessage, error) {
 		return compact(CreateSession(ctx, rt, a))
@@ -229,6 +245,15 @@ func compact[T any](v T, err error) (json.RawMessage, error) {
 		return nil, fmt.Errorf("Serialization error: %w", err)
 	}
 	return data, nil
+}
+
+// previewToolOutputs cuts long text tool outputs in place, for clients that
+// load the full output on demand. Long sessions hold many MB of shell
+// output that a transcript never shows unless the user opens the call.
+func previewToolOutputs(messages []model.ChatMessage) {
+	for i := range messages {
+		messages[i].ToolCalls = model.PreviewToolOutputs(messages[i].ToolCalls)
+	}
 }
 
 // validSessionID reports whether a session id stays inside sessions/data

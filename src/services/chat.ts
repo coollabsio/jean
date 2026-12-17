@@ -60,6 +60,7 @@ import type {
 } from '@/types/projects'
 import { preserveQueryCacheOnError } from '@/lib/query-error'
 import { renameTableKeyMessage } from '@/lib/pinned-table-reveal'
+import { mergeSessionTail } from '@/services/session-tail'
 import {
   useConsolidatedAllSessions,
   useConsolidatedUnreadSessions,
@@ -802,40 +803,118 @@ interface LoadedMessages {
   loaded_run_start_index: number
 }
 
-/** Prepend every run before `beforeRunIndex` to the cached session. */
-async function loadOlderSessionHistory(
+/** Runs that one scroll to the top of a session loads. */
+const OLDER_RUN_PAGE = 10
+
+const olderRunLoads = new Map<string, Promise<void>>()
+
+/**
+ * Prepend the page of runs before the oldest cached run, when the user
+ * scrolls to the top. A session opens with its latest run only; a long
+ * session holds many MB of history that most opens never show. One load runs
+ * at a time per session.
+ */
+export function loadOlderSessionRuns(
+  queryClient: QueryClient,
+  sessionId: string
+): Promise<void> {
+  const inFlight = olderRunLoads.get(sessionId)
+  if (inFlight) return inFlight
+  const beforeRunIndex =
+    queryClient.getQueryData<Session>(chatQueryKeys.session(sessionId))
+      ?.loaded_run_start_index ?? 0
+  if (beforeRunIndex <= 0) return Promise.resolve()
+  const load = loadOlderPage(queryClient, sessionId, beforeRunIndex).finally(
+    () => olderRunLoads.delete(sessionId)
+  )
+  olderRunLoads.set(sessionId, load)
+  return load
+}
+
+async function loadOlderPage(
   queryClient: QueryClient,
   sessionId: string,
   beforeRunIndex: number
 ): Promise<void> {
-  const queryKey = chatQueryKeys.session(sessionId)
   try {
     const older = await invoke<LoadedMessages>('load_older_session_messages', {
       sessionId,
       beforeRunIndex,
-      limit: beforeRunIndex,
+      limit: OLDER_RUN_PAGE,
+      previewToolOutputs: true,
     })
-    queryClient.setQueryData<Session | null>(queryKey, prev => {
-      // A full refetch already replaced the window; nothing to merge.
-      if (!prev || prev.loaded_run_start_index !== beforeRunIndex) return prev
-      const loadedIds = new Set(prev.messages.map(message => message.id))
-      return {
-        ...prev,
-        messages: [
-          ...older.messages.filter(message => !loadedIds.has(message.id)),
-          ...prev.messages,
-        ],
-        loaded_run_start_index: older.loaded_run_start_index,
+    queryClient.setQueryData<Session | null>(
+      chatQueryKeys.session(sessionId),
+      prev => {
+        // A full refetch already replaced the window; nothing to merge.
+        if (!prev || prev.loaded_run_start_index !== beforeRunIndex) return prev
+        const loadedIds = new Set(prev.messages.map(message => message.id))
+        return {
+          ...prev,
+          messages: [
+            ...older.messages.filter(message => !loadedIds.has(message.id)),
+            ...prev.messages,
+          ],
+          loaded_run_start_index: older.loaded_run_start_index,
+        }
       }
-    })
+    )
   } catch (error) {
+    // The next scroll to the top tries again.
     logger.warn('[useSession] FAILED to load older history', {
       error,
       sessionId,
     })
-    // Warm cache now, so the refetch loads the full history in one call.
-    void queryClient.invalidateQueries({ queryKey, exact: true })
   }
+}
+
+/** Tail sizes for a warm refetch: the newest run covers the usual change
+ *  (one run since the cache); a longer tail covers a gap with more runs. */
+const WARM_REFETCH_RUN_LIMITS = [1, 10]
+
+/**
+ * Load a session from its server. Cold load: only the latest run, so the
+ * chat renders fast; older runs load page by page as the user scrolls up. Warm load: the
+ * newest runs, merged into the cached transcript, so a refetch of a long
+ * session does not send its whole history again. The full history is loaded
+ * only when the cache misses more runs than the longest tail.
+ *
+ * Long text tool outputs come as previews (`full_output_length`); the
+ * tool call row loads the rest when the user asks for it.
+ */
+export async function loadSession(
+  queryClient: QueryClient,
+  sessionId: string,
+  worktreeId: string,
+  worktreePath: string
+): Promise<Session> {
+  const load = (limit?: number) =>
+    invoke<Session>('get_session', {
+      worktreeId,
+      worktreePath,
+      sessionId,
+      previewToolOutputs: true,
+      ...(limit ? { limit } : {}),
+    })
+  const cached = queryClient.getQueryData<Session>(
+    chatQueryKeys.session(sessionId)
+  )
+  if (!cached || cached.messages.length === 0) {
+    logger.debug('[useSession] cold load', { sessionId })
+    // Older runs load when the user scrolls up (loadOlderSessionRuns).
+    return load(INITIAL_SESSION_RUN_LIMIT)
+  }
+  for (const limit of WARM_REFETCH_RUN_LIMITS) {
+    const tail = await load(limit)
+    // The cache may have changed while the tail loaded.
+    const latest =
+      queryClient.getQueryData<Session>(chatQueryKeys.session(sessionId)) ??
+      cached
+    const merged = mergeSessionTail(latest, tail)
+    if (merged) return merged
+    if ((tail.loaded_run_start_index ?? 0) === 0) return tail
+  }
+  return load()
 }
 
 async function fetchSession(
@@ -849,24 +928,12 @@ async function fetchSession(
   }
 
   try {
-    // Cold load: fetch only the latest run (user + assistant message) so the
-    // chat renders fast, then fill in older history in the background.
-    // Warm refetches load everything at once so the transcript never shrinks.
-    const coldCache = queryClient.getQueryData<Session>(
-      chatQueryKeys.session(sessionId)
-    )
-    const isColdLoad = !coldCache || coldCache.messages.length === 0
-    logger.debug('[useSession] fetching from disk', { sessionId, isColdLoad })
-    const session = await invoke<Session>('get_session', {
-      worktreeId,
-      worktreePath,
+    const session = await loadSession(
+      queryClient,
       sessionId,
-      ...(isColdLoad ? { limit: INITIAL_SESSION_RUN_LIMIT } : {}),
-    })
-    const olderStart = session.loaded_run_start_index ?? 0
-    if (isColdLoad && olderStart > 0) {
-      void loadOlderSessionHistory(queryClient, sessionId, olderStart)
-    }
+      worktreeId,
+      worktreePath
+    )
     logger.info('[useSession] loaded', {
       sessionId,
       messageCount: session.messages.length,

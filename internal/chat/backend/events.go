@@ -75,6 +75,9 @@ type ToolResultEvent struct {
 	ToolUseID  string `json:"tool_use_id"`
 	Output     string `json:"output"`
 	IsError    *bool  `json:"is_error,omitempty"`
+	// FullOutputLength is set when Output is a preview; the client loads
+	// the rest with get_tool_call_output.
+	FullOutputLength *int `json:"full_output_length,omitempty"`
 }
 
 // ErrorEvent is chat:error.
@@ -179,13 +182,23 @@ func (e Events) ToolBlock(toolCallID string) {
 }
 
 // ToolResult emits chat:tool_result. isError nil omits the field. A long
-// output is capped (model.CapToolOutput), as on history load.
+// output is capped (model.CapToolOutput), as on history load. The event
+// carries only a preview of a long text output (model.PreviewToolOutput):
+// the client loads the rest when the user opens the call, so a run with
+// many shell commands streams little data. The live reply keeps the capped
+// output for that load.
 func (e Events) ToolResult(toolUseID, output string, isError *bool) {
 	output = model.CapToolOutput(output)
 	store.RecordLiveToolResult(e.sessionID, toolUseID, output, isError)
+	var name string
+	if call, ok := store.LiveToolCall(e.sessionID, toolUseID); ok {
+		name = call.Name
+	}
+	preview, full := model.PreviewToolOutput(name, output)
 	e.emit(EventToolResult, ToolResultEvent{
 		SessionID: e.sessionID, WorktreeID: e.worktreeID,
-		ToolUseID: toolUseID, Output: output, IsError: isError,
+		ToolUseID: toolUseID, Output: preview, IsError: isError,
+		FullOutputLength: full,
 	})
 }
 

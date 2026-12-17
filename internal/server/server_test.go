@@ -67,6 +67,30 @@ func readUntil(t *testing.T, ctx context.Context, c *websocket.Conn, typ string)
 	}
 }
 
+// A client that offers permessage-deflate (every browser does) gets
+// compressed frames; the other tests dial without it and still work.
+func TestWebSocketNegotiatesCompression(t *testing.T) {
+	srv := startTestServer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	c, resp, err := websocket.Dial(ctx, wsURL(srv, "secret"), &websocket.DialOptions{
+		CompressionMode: websocket.CompressionContextTakeover,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.CloseNow()
+	if ext := resp.Header.Get("Sec-WebSocket-Extensions"); !strings.Contains(ext, "permessage-deflate") {
+		t.Fatalf("extensions = %q", ext)
+	}
+
+	value := strings.Repeat("compressible ", 200)
+	c.Write(ctx, websocket.MessageText, []byte(`{"type":"invoke","id":"1","command":"test_server_echo","args":{"value":"`+value+`"}}`))
+	if data := readUntil(t, ctx, c, "response")["data"].(map[string]any); data["value"] != value {
+		t.Fatalf("echo through compressed frames = %v", data["value"])
+	}
+}
+
 func TestWebSocketInvokeEventAndError(t *testing.T) {
 	srv := startTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

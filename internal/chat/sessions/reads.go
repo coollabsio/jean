@@ -357,6 +357,22 @@ func GetSession(rt *core.Runtime, worktreeID, worktreePath, sessionID string, li
 	return session, nil
 }
 
+// GetToolCallOutput returns the output of one tool call of a session, as a
+// history load without previews sends it. It searches the runs newest first.
+func GetToolCallOutput(rt *core.Runtime, sessionID, toolCallID string) (string, error) {
+	if !validSessionID(sessionID) {
+		return "", fmt.Errorf("Session not found: %s", sessionID)
+	}
+	output, found, err := store.FindToolCallOutput(rt, sessionID, toolCallID)
+	if err != nil {
+		return "", err
+	}
+	if !found {
+		return "", fmt.Errorf("Tool call not found: %s", toolCallID)
+	}
+	return output, nil
+}
+
 // LoadOlderSessionMessages loads up to limit runs strictly before
 // beforeRunIndex, for scroll-up paging. Pass the returned
 // LoadedRunStartIndex to page further.

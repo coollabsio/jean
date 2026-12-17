@@ -4,6 +4,7 @@ import { hydrateRunningSnapshot } from '@/lib/hydrate-running-snapshot'
 import { logger } from '@/lib/logger'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import { chatQueryKeys } from '@/services/chat'
+import { mergeSessionTail } from '@/services/session-tail'
 import { refreshRunStates } from '@/services/run-states'
 import { useChatStore } from '@/store/chat-store'
 import type { ChatMessage, QueuedMessage, Session } from '@/types/chat'
@@ -60,6 +61,8 @@ export async function resyncAfterReconnect(
   await refreshRunStates(queryClient, serverId ? { serverId } : {})
   // Turns found running by the run states are fetched too.
   fetchTails()
+  // Sessions whose cached transcript now holds the tail need no refetch.
+  const current = new Set<string>()
   await Promise.all(
     [...tails].map(async ([sessionId, tail]) => {
       const session = await tail
@@ -67,10 +70,11 @@ export async function resyncAfterReconnect(
       restoreQueue(sessionId, session.queued_messages ?? [])
       const running = runningTurn(session)
       if (running) restoreRunningTurn(sessionId, running)
-      else showFinishedRun(queryClient, sessionId, session)
+      else if (showFinishedRun(queryClient, sessionId, session))
+        current.add(sessionId)
     })
   )
-  refetchAfterReconnect(queryClient)
+  refetchAfterReconnect(queryClient, current)
 }
 
 /**
@@ -80,12 +84,21 @@ export async function resyncAfterReconnect(
  * its remote servers reconnects (the phone app drops its sockets in the
  * background).
  */
-export function refetchAfterReconnect(queryClient: QueryClient): void {
+export function refetchAfterReconnect(
+  queryClient: QueryClient,
+  currentSessionIds: ReadonlySet<string> = new Set()
+): void {
   // `cancelRefetch: false`: a session reload started when the run states
   // ended its run is not cancelled and sent again, and other queries are not
-  // sent twice.
+  // sent twice. A session whose tail is already merged is skipped.
+  const currentKeys = new Set(
+    [...currentSessionIds].map(id => JSON.stringify(chatQueryKeys.session(id)))
+  )
   void queryClient.invalidateQueries(
-    { queryKey: chatQueryKeys.all },
+    {
+      queryKey: chatQueryKeys.all,
+      predicate: query => !currentKeys.has(JSON.stringify(query.queryKey)),
+    },
     { cancelRefetch: false }
   )
   // 'chat' was refetched above. 'ui-state' is owned by this client: a
@@ -169,6 +182,7 @@ async function fetchSessionTail(sessionId: string): Promise<Session | null> {
       worktreePath,
       sessionId,
       limit: 1,
+      previewToolOutputs: true,
     })
   } catch (error) {
     // The turn keeps streaming without its gap; `chat:done` loads the reply.
@@ -190,39 +204,22 @@ function runningTurn(session: Session): ChatMessage | null {
 
 /**
  * A run that ended in the gap is in the tail already. Put it in the cached
- * transcript at once, in place of the cached copy of that run, so the reply
- * shows before the full session reload settles. When the cache does not
- * hold the run's prompt (more than one run ended in the gap), that reload
- * fills it in.
+ * transcript at once, in place of the cached copy of that run. Returns false
+ * when the cache does not hold the run's prompt (more than one run ended in
+ * the gap); the session reload then fills it in.
  */
 function showFinishedRun(
   queryClient: QueryClient,
   sessionId: string,
   tail: Session
-): void {
-  const prompt = tail.messages[0]
-  if (prompt?.role !== 'user') return
-  queryClient.setQueryData<Session | null>(
-    chatQueryKeys.session(sessionId),
-    cached => {
-      if (!cached) return cached
-      let start = cached.messages.length - 1
-      for (; start >= 0; start--) {
-        const message = cached.messages[start]
-        if (
-          message?.role === 'user' &&
-          (message.id === prompt.id || message.content === prompt.content)
-        )
-          break
-      }
-      if (start < 0) return cached
-      return {
-        ...tail,
-        messages: [...cached.messages.slice(0, start), ...tail.messages],
-        loaded_run_start_index: cached.loaded_run_start_index,
-      }
-    }
-  )
+): boolean {
+  if (tail.messages[0]?.role !== 'user') return false
+  const key = chatQueryKeys.session(sessionId)
+  const cached = queryClient.getQueryData<Session | null>(key)
+  const merged = cached ? mergeSessionTail(cached, tail) : null
+  if (!merged) return false
+  queryClient.setQueryData(key, merged)
+  return true
 }
 
 /**

@@ -25,6 +25,7 @@ import {
   prefetchWorktreeDefaultSession,
   reconnectNativeCliSession,
   touchRecentSessionCaches,
+  loadOlderSessionRuns,
 } from './chat'
 import { preserveQueryCacheOnError } from '@/lib/query-error'
 import { useChatStore } from '@/store/chat-store'
@@ -469,38 +470,36 @@ describe('prefetchWorktreeDefaultSession', () => {
       worktreeId: 'wt-1',
       worktreePath: '/tmp/wt-1',
       sessionId: 's-1',
+      previewToolOutputs: true,
       limit: 1,
     })
   })
 
-  it('shows the latest run first, then prepends older history', async () => {
+  it('shows the latest run first and loads older runs in pages on demand', async () => {
     const { invoke } = await import('@/lib/transport')
     const invokeMock = invoke as ReturnType<typeof vi.fn>
-    let releaseOlder: () => void = () => undefined
-    const olderGate = new Promise<void>(resolve => {
-      releaseOlder = resolve
-    })
     invokeMock.mockImplementation(async (command: string, args: unknown) => {
       if (command === 'get_session') {
         return {
           ...sessionStub('s-1'),
-          messages: [{ id: 'u-3' }, { id: 'a-3' }],
-          total_runs: 3,
-          loaded_run_start_index: 2,
+          messages: [{ id: 'u-12' }, { id: 'a-12' }],
+          total_runs: 13,
+          loaded_run_start_index: 12,
         }
       }
       if (command === 'load_older_session_messages') {
-        expect(args).toEqual({ sessionId: 's-1', beforeRunIndex: 2, limit: 2 })
-        await olderGate
+        const { beforeRunIndex } = args as { beforeRunIndex: number }
+        expect(args).toEqual({
+          sessionId: 's-1',
+          beforeRunIndex,
+          limit: 10,
+          previewToolOutputs: true,
+        })
+        const start = Math.max(0, beforeRunIndex - 10)
         return {
-          messages: [
-            { id: 'u-1' },
-            { id: 'a-1' },
-            { id: 'u-2' },
-            { id: 'a-2' },
-          ],
-          total_runs: 3,
-          loaded_run_start_index: 0,
+          messages: [{ id: `u-${start}` }],
+          total_runs: 13,
+          loaded_run_start_index: start,
         }
       }
       throw new Error(`unexpected ${command}`)
@@ -511,31 +510,52 @@ describe('prefetchWorktreeDefaultSession', () => {
       sessions: [sessionStub('s-1')],
       active_session_id: 's-1',
     })
-    const ids = () =>
-      queryClient
-        .getQueryData<Session>(['chat', 'session', 's-1'])
-        ?.messages.map(message => message.id)
+    const cached = () =>
+      queryClient.getQueryData<Session>(['chat', 'session', 's-1'])
 
     await prefetchWorktreeDefaultSession(queryClient, 'wt-1', '/tmp/wt-1')
-    expect(ids()).toEqual(['u-3', 'a-3'])
-
-    releaseOlder()
-    await vi.waitFor(() =>
-      expect(ids()).toEqual(['u-1', 'a-1', 'u-2', 'a-2', 'u-3', 'a-3'])
+    expect(cached()?.messages.map(message => message.id)).toEqual([
+      'u-12',
+      'a-12',
+    ])
+    // Nothing older loads until the user scrolls up.
+    expect(invokeMock).not.toHaveBeenCalledWith(
+      'load_older_session_messages',
+      expect.anything()
     )
+
+    // A second call while the first runs shares it.
+    await Promise.all([
+      loadOlderSessionRuns(queryClient, 's-1'),
+      loadOlderSessionRuns(queryClient, 's-1'),
+    ])
+    expect(cached()?.loaded_run_start_index).toBe(2)
+    await loadOlderSessionRuns(queryClient, 's-1')
+    await loadOlderSessionRuns(queryClient, 's-1') // nothing older is left
+    expect(cached()?.messages.map(message => message.id)).toEqual([
+      'u-0',
+      'u-2',
+      'u-12',
+      'a-12',
+    ])
     expect(
-      queryClient.getQueryData<Session>(['chat', 'session', 's-1'])
-        ?.loaded_run_start_index
-    ).toBe(0)
+      invokeMock.mock.calls.filter(
+        ([command]) => command === 'load_older_session_messages'
+      )
+    ).toHaveLength(2)
   })
 
-  it('loads the full history in one call when the session is cached', async () => {
+  it('merges the newest run into a cached session', async () => {
     const { invoke } = await import('@/lib/transport')
     const invokeMock = invoke as ReturnType<typeof vi.fn>
     invokeMock.mockImplementation(async () => ({
       ...sessionStub('s-1'),
-      messages: [{ id: 'u-1' }, { id: 'a-1' }],
-      loaded_run_start_index: 0,
+      messages: [
+        { id: 'u-2', role: 'user', content: 'two' },
+        { id: 'a-2', role: 'assistant', content: 'done' },
+      ],
+      total_runs: 2,
+      loaded_run_start_index: 1,
     }))
     const queryClient = new QueryClient()
     queryClient.setQueryData(['chat', 'sessions', 'wt-1'], {
@@ -545,7 +565,12 @@ describe('prefetchWorktreeDefaultSession', () => {
     })
     queryClient.setQueryData(['chat', 'session', 's-1'], {
       ...sessionStub('s-1'),
-      messages: [{ id: 'u-1' }],
+      messages: [
+        { id: 'u-1', role: 'user', content: 'one' },
+        { id: 'a-1', role: 'assistant', content: 'old' },
+        { id: 'u-2', role: 'user', content: 'two' },
+      ],
+      loaded_run_start_index: 0,
     })
     // Stale so prefetch refetches.
     await queryClient.invalidateQueries({
@@ -554,15 +579,67 @@ describe('prefetchWorktreeDefaultSession', () => {
 
     await prefetchWorktreeDefaultSession(queryClient, 'wt-1', '/tmp/wt-1')
 
+    expect(invokeMock).toHaveBeenCalledTimes(1)
     expect(invokeMock).toHaveBeenCalledWith('get_session', {
       worktreeId: 'wt-1',
       worktreePath: '/tmp/wt-1',
       sessionId: 's-1',
+      previewToolOutputs: true,
+      limit: 1,
     })
-    expect(invokeMock).not.toHaveBeenCalledWith(
-      'load_older_session_messages',
-      expect.anything()
-    )
+    const cached = queryClient.getQueryData<Session>(['chat', 'session', 's-1'])
+    expect(cached?.messages.map(message => message.id)).toEqual([
+      'u-1',
+      'a-1',
+      'u-2',
+      'a-2',
+    ])
+    expect(cached?.loaded_run_start_index).toBe(0)
+  })
+
+  it('loads the full history when the cache misses more runs than a tail holds', async () => {
+    const { invoke } = await import('@/lib/transport')
+    const invokeMock = invoke as ReturnType<typeof vi.fn>
+    invokeMock.mockImplementation(async (_command: string, args: unknown) => {
+      const { limit } = args as { limit?: number }
+      return limit
+        ? {
+            ...sessionStub('s-1'),
+            messages: [{ id: 'u-30', role: 'user', content: 'thirty' }],
+            loaded_run_start_index: 40 - limit,
+          }
+        : {
+            ...sessionStub('s-1'),
+            messages: [{ id: 'u-1', role: 'user', content: 'all' }],
+            loaded_run_start_index: 0,
+          }
+    })
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(['chat', 'sessions', 'wt-1'], {
+      worktree_id: 'wt-1',
+      sessions: [sessionStub('s-1')],
+      active_session_id: 's-1',
+    })
+    queryClient.setQueryData(['chat', 'session', 's-1'], {
+      ...sessionStub('s-1'),
+      messages: [{ id: 'u-0', role: 'user', content: 'zero' }],
+    })
+    await queryClient.invalidateQueries({
+      queryKey: ['chat', 'session', 's-1'],
+    })
+
+    await prefetchWorktreeDefaultSession(queryClient, 'wt-1', '/tmp/wt-1')
+
+    expect(
+      invokeMock.mock.calls.map(
+        ([, args]) => (args as { limit?: number }).limit
+      )
+    ).toEqual([1, 10, undefined])
+    expect(
+      queryClient
+        .getQueryData<Session>(['chat', 'session', 's-1'])
+        ?.messages.map(message => message.id)
+    ).toEqual(['u-1'])
   })
 
   it('does nothing when the session list fails to load', async () => {

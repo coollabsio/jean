@@ -46,6 +46,7 @@ import { TextFileLightbox } from './TextFileLightbox'
 import { FileMentionBadge } from './FileMentionBadge'
 import { SkillBadge } from './SkillBadge'
 import { ToolCallsDisplay } from './ToolCallsDisplay'
+import { ToolOutputSessionContext } from './ToolOutputText'
 import { ExitPlanModeButton } from './ExitPlanModeButton'
 import {
   CheckpointTurnRestoreButton,
@@ -1133,14 +1134,16 @@ export const MessageItem = memo(function MessageItem({
   }
 
   return (
-    <MessageThreadContextMenu
-      messageText={assistantResponse}
-      copyMessageLabel="Copy response"
-      onCopyMessage={
-        assistantResponse ? handleCopyAssistantResponse : undefined
-      }
-    >
-      {messageRow}
-    </MessageThreadContextMenu>
+    <ToolOutputSessionContext.Provider value={sessionId}>
+      <MessageThreadContextMenu
+        messageText={assistantResponse}
+        copyMessageLabel="Copy response"
+        onCopyMessage={
+          assistantResponse ? handleCopyAssistantResponse : undefined
+        }
+      >
+        {messageRow}
+      </MessageThreadContextMenu>
+    </ToolOutputSessionContext.Provider>
   )
 })

@@ -1,4 +1,5 @@
 import { memo, useCallback, useMemo } from 'react'
+import { ToolOutputSessionContext } from './ToolOutputText'
 import { Activity } from '@/components/icons/reicon'
 import { WorkingWaveform } from '@/components/ui/status-indicator'
 import { toast } from 'sonner'
@@ -212,289 +213,295 @@ export const StreamingMessage = memo(function StreamingMessage({
   }, [displayBlocks, streamingContent])
 
   return (
-    // messageText is omitted: when there is response text, onCopyMessage
-    // handles copying (and enables the menu item); otherwise it'd be empty.
-    <MessageThreadContextMenu
-      copyMessageLabel="Copy response"
-      onCopyMessage={
-        hasStreamingResponseText ? handleCopyStreamingResponse : undefined
-      }
-    >
-      <div className="text-foreground/90">
-        {/* Render streaming content blocks inline if available */}
-        {timelineData ? (
-          (() => {
-            if (timelineData.error) {
-              return (
-                <div className="text-sm text-muted-foreground italic">
-                  [Streaming content could not be rendered]
-                </div>
+    <ToolOutputSessionContext.Provider value={sessionId}>
+      {/* messageText is omitted: when there is response text, onCopyMessage
+          handles copying (and enables the menu item); otherwise it'd be empty. */}
+      <MessageThreadContextMenu
+        copyMessageLabel="Copy response"
+        onCopyMessage={
+          hasStreamingResponseText ? handleCopyStreamingResponse : undefined
+        }
+      >
+        <div className="text-foreground/90">
+          {/* Render streaming content blocks inline if available */}
+          {timelineData ? (
+            (() => {
+              if (timelineData.error) {
+                return (
+                  <div className="text-sm text-muted-foreground italic">
+                    [Streaming content could not be rendered]
+                  </div>
+                )
+              }
+              const { timeline, textBlockIndexByText, incompleteIndices } =
+                timelineData
+              const hasRenderedTextItem = timeline.some(
+                item => item.type === 'text'
               )
-            }
-            const { timeline, textBlockIndexByText, incompleteIndices } =
-              timelineData
-            const hasRenderedTextItem = timeline.some(
-              item => item.type === 'text'
-            )
-            const fallbackStreamingIntro = !hasRenderedTextItem
-              ? (fallbackPrePlanText ??
-                (!isDuplicatePlanTextBlock(
+              const fallbackStreamingIntro = !hasRenderedTextItem
+                ? (fallbackPrePlanText ??
+                  (!isDuplicatePlanTextBlock(
+                    streamingContent,
+                    resolvedPlan.content
+                  )
+                    ? streamingContent
+                    : null))
+                : null
+
+              return (
+                <>
+                  {fallbackStreamingIntro && (
+                    <Markdown streaming>{fallbackStreamingIntro}</Markdown>
+                  )}
+                  {/* Build timeline preserving order of text and tools */}
+                  <div className="space-y-4">
+                    {(() => {
+                      const hasRenderedPlanItem = timeline.some(
+                        item => item.type === 'exitPlanMode'
+                      )
+
+                      return (
+                        <>
+                          {timeline.map((item, index) => {
+                            const isIncomplete = incompleteIndices.has(index)
+                            return (
+                              <ErrorBoundary
+                                key={item.key}
+                                fallback={
+                                  <div className="text-xs text-muted-foreground italic border rounded px-2 py-1">
+                                    [Failed to render content]
+                                  </div>
+                                }
+                              >
+                                {(() => {
+                                  switch (item.type) {
+                                    case 'thinking':
+                                      return (
+                                        <ThinkingBlock
+                                          thinking={item.thinking}
+                                          isStreaming={true}
+                                        />
+                                      )
+                                    case 'text': {
+                                      const textBlockIndex =
+                                        textBlockIndexByText.get(item.text) ??
+                                        -1
+                                      if (
+                                        textBlockIndex >= 0 &&
+                                        hiddenPlanTextBlockIndices.has(
+                                          textBlockIndex
+                                        )
+                                      ) {
+                                        return null
+                                      }
+                                      if (
+                                        isDuplicatePlanTextBlock(
+                                          item.text,
+                                          resolvedPlan.content
+                                        )
+                                      ) {
+                                        return null
+                                      }
+                                      return (
+                                        <Markdown streaming>
+                                          {item.text}
+                                        </Markdown>
+                                      )
+                                    }
+                                    case 'userInput':
+                                      return (
+                                        <SteeredPromptGroup
+                                          texts={item.texts}
+                                          settings={turnPrompt}
+                                          worktreePath={worktreePath}
+                                          serverId={serverId}
+                                        />
+                                      )
+                                    case 'task':
+                                      return (
+                                        <TaskCallInline
+                                          taskToolCall={item.taskTool}
+                                          subToolCalls={item.subTools}
+                                          allToolCalls={toolCalls}
+                                          nestedSubTools={item.nestedSubTools}
+                                          onFileClick={onFileClick}
+                                          isStreaming={true}
+                                          isIncomplete={isIncomplete}
+                                        />
+                                      )
+                                    case 'standalone':
+                                      return (
+                                        <ToolCallInline
+                                          toolCall={item.tool}
+                                          onFileClick={onFileClick}
+                                          isStreaming={true}
+                                          isIncomplete={isIncomplete}
+                                        />
+                                      )
+                                    case 'stackedGroup':
+                                      return (
+                                        <StackedGroup
+                                          items={item.items}
+                                          onFileClick={onFileClick}
+                                          isStreaming={true}
+                                          isIncomplete={isIncomplete}
+                                        />
+                                      )
+                                    case 'askUserQuestion': {
+                                      const isAnswered = isQuestionAnswered(
+                                        sessionId,
+                                        item.tool.id
+                                      )
+                                      // Normalize OpenCode's "multiple" → "multiSelect"
+                                      const normalizedQuestions =
+                                        normalizeQuestionMultipleField(
+                                          (getAskUserQuestions(
+                                            item.tool.input
+                                          ) ?? []) as (Question & {
+                                            multiple?: boolean
+                                          })[]
+                                        )
+                                      return (
+                                        <AskUserQuestion
+                                          toolCallId={item.tool.id}
+                                          questions={normalizedQuestions}
+                                          introText={item.introText}
+                                          hasFollowUpMessage={Boolean(
+                                            item.tool.output
+                                          )}
+                                          onSubmit={(toolCallId, answers) =>
+                                            onQuestionAnswer(
+                                              toolCallId,
+                                              answers,
+                                              normalizedQuestions
+                                            )
+                                          }
+                                          onSkip={onQuestionSkip}
+                                          readOnly={isAnswered}
+                                          submittedAnswers={
+                                            isAnswered
+                                              ? getSubmittedAnswers(
+                                                  sessionId,
+                                                  item.tool.id
+                                                )
+                                              : undefined
+                                          }
+                                          toolOutput={item.tool.output}
+                                          // Claude: the run is being stopped;
+                                          // answering before chat:done races the
+                                          // completion (#779). OpenCode/Codex
+                                          // answer in-flight, so keep them live.
+                                          submitDisabled={
+                                            item.tool.name ===
+                                              'AskUserQuestion' &&
+                                            !codexQuestionIds.has(item.tool.id)
+                                          }
+                                        />
+                                      )
+                                    }
+                                    case 'enterPlanMode':
+                                      return (
+                                        <ToolCallInline
+                                          toolCall={item.tool}
+                                          onFileClick={onFileClick}
+                                          isStreaming={true}
+                                          isIncomplete={false}
+                                        />
+                                      )
+                                    case 'exitPlanMode': {
+                                      const inlinePlan = resolvePlanContent({
+                                        toolCalls: [item.tool],
+                                        messageContent: streamingContent,
+                                        contentBlocks,
+                                      }).content
+                                      const planFilePath = !inlinePlan
+                                        ? findPlanFilePath(toolCalls)
+                                        : null
+                                      return (
+                                        <div data-plan-display>
+                                          {inlinePlan ? (
+                                            <PlanDisplay
+                                              content={inlinePlan}
+                                              defaultCollapsed={false}
+                                            />
+                                          ) : planFilePath ? (
+                                            <PlanDisplay
+                                              filePath={planFilePath}
+                                              sessionId={sessionId}
+                                              defaultCollapsed={false}
+                                            />
+                                          ) : null}
+                                        </div>
+                                      )
+                                    }
+                                    case 'unknown':
+                                      return (
+                                        <div className="text-xs text-muted-foreground border rounded px-2 py-1">
+                                          Unsupported content type: &quot;
+                                          {item.rawType}
+                                          &quot; — if you see this, please
+                                          report it as a bug
+                                        </div>
+                                      )
+                                    default:
+                                      return null
+                                  }
+                                })()}
+                              </ErrorBoundary>
+                            )
+                          })}
+                          {timeline.at(-1)?.type === 'userInput' && (
+                            <WorkingVisualRow />
+                          )}
+                          {resolvedPlan.content && !hasRenderedPlanItem && (
+                            <div data-plan-display>
+                              <PlanDisplay
+                                content={resolvedPlan.content}
+                                defaultCollapsed={false}
+                              />
+                            </div>
+                          )}
+                        </>
+                      )
+                    })()}
+                  </div>
+                </>
+              )
+            })()
+          ) : (
+            <>
+              {fallbackPrePlanText && (
+                <Markdown streaming>{fallbackPrePlanText}</Markdown>
+              )}
+              {/* Fallback: Collapsible tool calls during streaming (old behavior) */}
+              <ToolCallsDisplay
+                toolCalls={toolCalls}
+                sessionId={sessionId}
+                isStreaming={true}
+                onQuestionAnswer={onQuestionAnswer}
+                onQuestionSkip={onQuestionSkip}
+                isQuestionAnswered={isQuestionAnswered}
+                getSubmittedAnswers={getSubmittedAnswers}
+                areQuestionsSkipped={areQuestionsSkipped}
+              />
+              {resolvedPlan.content && (
+                <div data-plan-display>
+                  <PlanDisplay
+                    content={resolvedPlan.content}
+                    defaultCollapsed={false}
+                  />
+                </div>
+              )}
+              {/* Streaming content */}
+              {streamingContent &&
+                !isDuplicatePlanTextBlock(
                   streamingContent,
                   resolvedPlan.content
-                )
-                  ? streamingContent
-                  : null))
-              : null
-
-            return (
-              <>
-                {fallbackStreamingIntro && (
-                  <Markdown streaming>{fallbackStreamingIntro}</Markdown>
-                )}
-                {/* Build timeline preserving order of text and tools */}
-                <div className="space-y-4">
-                  {(() => {
-                    const hasRenderedPlanItem = timeline.some(
-                      item => item.type === 'exitPlanMode'
-                    )
-
-                    return (
-                      <>
-                        {timeline.map((item, index) => {
-                          const isIncomplete = incompleteIndices.has(index)
-                          return (
-                            <ErrorBoundary
-                              key={item.key}
-                              fallback={
-                                <div className="text-xs text-muted-foreground italic border rounded px-2 py-1">
-                                  [Failed to render content]
-                                </div>
-                              }
-                            >
-                              {(() => {
-                                switch (item.type) {
-                                  case 'thinking':
-                                    return (
-                                      <ThinkingBlock
-                                        thinking={item.thinking}
-                                        isStreaming={true}
-                                      />
-                                    )
-                                  case 'text': {
-                                    const textBlockIndex =
-                                      textBlockIndexByText.get(item.text) ?? -1
-                                    if (
-                                      textBlockIndex >= 0 &&
-                                      hiddenPlanTextBlockIndices.has(
-                                        textBlockIndex
-                                      )
-                                    ) {
-                                      return null
-                                    }
-                                    if (
-                                      isDuplicatePlanTextBlock(
-                                        item.text,
-                                        resolvedPlan.content
-                                      )
-                                    ) {
-                                      return null
-                                    }
-                                    return (
-                                      <Markdown streaming>{item.text}</Markdown>
-                                    )
-                                  }
-                                  case 'userInput':
-                                    return (
-                                      <SteeredPromptGroup
-                                        texts={item.texts}
-                                        settings={turnPrompt}
-                                        worktreePath={worktreePath}
-                                        serverId={serverId}
-                                      />
-                                    )
-                                  case 'task':
-                                    return (
-                                      <TaskCallInline
-                                        taskToolCall={item.taskTool}
-                                        subToolCalls={item.subTools}
-                                        allToolCalls={toolCalls}
-                                        nestedSubTools={item.nestedSubTools}
-                                        onFileClick={onFileClick}
-                                        isStreaming={true}
-                                        isIncomplete={isIncomplete}
-                                      />
-                                    )
-                                  case 'standalone':
-                                    return (
-                                      <ToolCallInline
-                                        toolCall={item.tool}
-                                        onFileClick={onFileClick}
-                                        isStreaming={true}
-                                        isIncomplete={isIncomplete}
-                                      />
-                                    )
-                                  case 'stackedGroup':
-                                    return (
-                                      <StackedGroup
-                                        items={item.items}
-                                        onFileClick={onFileClick}
-                                        isStreaming={true}
-                                        isIncomplete={isIncomplete}
-                                      />
-                                    )
-                                  case 'askUserQuestion': {
-                                    const isAnswered = isQuestionAnswered(
-                                      sessionId,
-                                      item.tool.id
-                                    )
-                                    // Normalize OpenCode's "multiple" → "multiSelect"
-                                    const normalizedQuestions =
-                                      normalizeQuestionMultipleField(
-                                        (getAskUserQuestions(item.tool.input) ??
-                                          []) as (Question & {
-                                          multiple?: boolean
-                                        })[]
-                                      )
-                                    return (
-                                      <AskUserQuestion
-                                        toolCallId={item.tool.id}
-                                        questions={normalizedQuestions}
-                                        introText={item.introText}
-                                        hasFollowUpMessage={Boolean(
-                                          item.tool.output
-                                        )}
-                                        onSubmit={(toolCallId, answers) =>
-                                          onQuestionAnswer(
-                                            toolCallId,
-                                            answers,
-                                            normalizedQuestions
-                                          )
-                                        }
-                                        onSkip={onQuestionSkip}
-                                        readOnly={isAnswered}
-                                        submittedAnswers={
-                                          isAnswered
-                                            ? getSubmittedAnswers(
-                                                sessionId,
-                                                item.tool.id
-                                              )
-                                            : undefined
-                                        }
-                                        toolOutput={item.tool.output}
-                                        // Claude: the run is being stopped;
-                                        // answering before chat:done races the
-                                        // completion (#779). OpenCode/Codex
-                                        // answer in-flight, so keep them live.
-                                        submitDisabled={
-                                          item.tool.name ===
-                                            'AskUserQuestion' &&
-                                          !codexQuestionIds.has(item.tool.id)
-                                        }
-                                      />
-                                    )
-                                  }
-                                  case 'enterPlanMode':
-                                    return (
-                                      <ToolCallInline
-                                        toolCall={item.tool}
-                                        onFileClick={onFileClick}
-                                        isStreaming={true}
-                                        isIncomplete={false}
-                                      />
-                                    )
-                                  case 'exitPlanMode': {
-                                    const inlinePlan = resolvePlanContent({
-                                      toolCalls: [item.tool],
-                                      messageContent: streamingContent,
-                                      contentBlocks,
-                                    }).content
-                                    const planFilePath = !inlinePlan
-                                      ? findPlanFilePath(toolCalls)
-                                      : null
-                                    return (
-                                      <div data-plan-display>
-                                        {inlinePlan ? (
-                                          <PlanDisplay
-                                            content={inlinePlan}
-                                            defaultCollapsed={false}
-                                          />
-                                        ) : planFilePath ? (
-                                          <PlanDisplay
-                                            filePath={planFilePath}
-                                            sessionId={sessionId}
-                                            defaultCollapsed={false}
-                                          />
-                                        ) : null}
-                                      </div>
-                                    )
-                                  }
-                                  case 'unknown':
-                                    return (
-                                      <div className="text-xs text-muted-foreground border rounded px-2 py-1">
-                                        Unsupported content type: &quot;
-                                        {item.rawType}
-                                        &quot; — if you see this, please report
-                                        it as a bug
-                                      </div>
-                                    )
-                                  default:
-                                    return null
-                                }
-                              })()}
-                            </ErrorBoundary>
-                          )
-                        })}
-                        {timeline.at(-1)?.type === 'userInput' && (
-                          <WorkingVisualRow />
-                        )}
-                        {resolvedPlan.content && !hasRenderedPlanItem && (
-                          <div data-plan-display>
-                            <PlanDisplay
-                              content={resolvedPlan.content}
-                              defaultCollapsed={false}
-                            />
-                          </div>
-                        )}
-                      </>
-                    )
-                  })()}
-                </div>
-              </>
-            )
-          })()
-        ) : (
-          <>
-            {fallbackPrePlanText && (
-              <Markdown streaming>{fallbackPrePlanText}</Markdown>
-            )}
-            {/* Fallback: Collapsible tool calls during streaming (old behavior) */}
-            <ToolCallsDisplay
-              toolCalls={toolCalls}
-              sessionId={sessionId}
-              isStreaming={true}
-              onQuestionAnswer={onQuestionAnswer}
-              onQuestionSkip={onQuestionSkip}
-              isQuestionAnswered={isQuestionAnswered}
-              getSubmittedAnswers={getSubmittedAnswers}
-              areQuestionsSkipped={areQuestionsSkipped}
-            />
-            {resolvedPlan.content && (
-              <div data-plan-display>
-                <PlanDisplay
-                  content={resolvedPlan.content}
-                  defaultCollapsed={false}
-                />
-              </div>
-            )}
-            {/* Streaming content */}
-            {streamingContent &&
-              !isDuplicatePlanTextBlock(
-                streamingContent,
-                resolvedPlan.content
-              ) && <Markdown streaming>{streamingContent}</Markdown>}
-          </>
-        )}
-      </div>
-    </MessageThreadContextMenu>
+                ) && <Markdown streaming>{streamingContent}</Markdown>}
+            </>
+          )}
+        </div>
+      </MessageThreadContextMenu>
+    </ToolOutputSessionContext.Provider>
   )
 })

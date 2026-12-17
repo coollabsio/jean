@@ -683,7 +683,9 @@ interface ChatUIState {
     toolUseId: string,
     output: string,
     /** From `chat:tool-result`. Omit to keep the existing error flag. */
-    isError?: boolean
+    isError?: boolean,
+    /** Set when `output` is a preview: the full length on the server. */
+    fullOutputLength?: number
   ) => void
   /** Append a live event (Monitor notification, status change) to a tool call. */
   appendToolEvent: (
@@ -2217,26 +2219,41 @@ export const useChatStore = create<ChatUIState>()(
           'addToolCall'
         ),
 
-      updateToolCallOutput: (sessionId, toolUseId, output, isError) =>
+      updateToolCallOutput: (
+        sessionId,
+        toolUseId,
+        output,
+        isError,
+        fullOutputLength
+      ) =>
         set(
           state => {
             const toolCalls = state.activeToolCalls[sessionId] ?? []
             const existing = toolCalls.find(tc => tc.id === toolUseId)
             // Store `is_error` only when true (matches Rust's skip-if-false).
             const nextIsError = (isError ?? existing?.is_error) === true
+            const full =
+              fullOutputLength != null
+                ? { full_output_length: fullOutputLength }
+                : {}
             if (existing) {
               if (
                 existing.output === output &&
+                existing.full_output_length === fullOutputLength &&
                 (existing.is_error === true) === nextIsError
               ) {
                 return state
               }
               const updatedToolCalls = toolCalls.map(tc => {
                 if (tc.id !== toolUseId) return tc
-                const { is_error: _prevIsError, ...rest } = tc
+                const {
+                  is_error: _prevIsError,
+                  full_output_length: _prevFull,
+                  ...rest
+                } = tc
                 return nextIsError
-                  ? { ...rest, output, is_error: true }
-                  : { ...rest, output }
+                  ? { ...rest, output, ...full, is_error: true }
+                  : { ...rest, output, ...full }
               })
               return {
                 activeToolCalls: {
@@ -2258,6 +2275,7 @@ export const useChatStore = create<ChatUIState>()(
                     name: 'Tool',
                     input: {},
                     output,
+                    ...full,
                     ...(nextIsError ? { is_error: true } : {}),
                   },
                 ],

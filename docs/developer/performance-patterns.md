@@ -165,6 +165,34 @@ full history again. Three rules keep this cheap:
 `BenchmarkRealSessionLoad` (`internal/chat/store/real_data_bench_test.go`)
 measures these paths on copies of real sessions.
 
+The client also keeps the bytes small, because a phone gets them over one
+WebSocket. A long autonomous run can hold thousands of tool calls, and one
+session measured 39 MB:
+
+- A session opens with its latest run only. Older runs load 10 at a time
+  when the view comes within 800 px of the top, or when the loaded runs do
+  not fill the view (`useLoadOlderRuns`, `loadOlderSessionRuns`). A "Load
+  earlier messages" button at the top does the same. Chat search finds only
+  the loaded runs.
+- A cached session never loads its full history again. `loadSession`
+  (`src/services/chat.ts`) loads the newest run (`limit: 1`, then 10) and
+  `mergeSessionTail` (`src/services/session-tail.ts`) puts it in place of the
+  cached copy of that run, matched by the run's prompt id. The full history
+  loads only when the cache misses more runs than the longest tail. The
+  reconnect resync uses the same merge and does not refetch a session that
+  it merged.
+- The app sends `previewToolOutputs: true`. Long outputs of tools that only
+  show text (Bash, Read, Grep, Glob, WebFetch, `mcp__*`) then come as a short
+  head and tail with `full_output_length`. `ToolOutputText` loads the rest
+  with `get_tool_call_output` when the user asks for it. Tools whose output
+  the client parses (agent reports, questions, file changes) always come in
+  full. MCP clients (`read_session_messages`) get full outputs.
+- A running turn sends the same previews: `Events.ToolResult` cuts the
+  `chat:tool_result` output and sets `full_output_length`. It finds the tool
+  name in the live reply (`store.LiveToolCall`), which also keeps the full
+  output for `get_tool_call_output` until the run log has it. A run with no
+  live reply (a run recovered after a restart) sends full outputs.
+
 ### Git-status polling and cache writes
 
 `get_branch_status` runs several Git subprocesses and must not be launched more

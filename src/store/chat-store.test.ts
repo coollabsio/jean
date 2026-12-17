@@ -581,6 +581,20 @@ describe('ChatStore', () => {
       expect(toolCalls?.[0]?.output).toBe('file contents')
     })
 
+    it('keeps the full length of a previewed live output', () => {
+      const { addToolCall, updateToolCallOutput } = useChatStore.getState()
+
+      addToolCall('session-1', mockToolCall)
+      updateToolCallOutput('session-1', 'tool-1', 'head … tail', false, 40_000)
+      let toolCall = useChatStore.getState().activeToolCalls['session-1']?.[0]
+      expect(toolCall?.full_output_length).toBe(40_000)
+
+      // A complete output clears it.
+      updateToolCallOutput('session-1', 'tool-1', 'all of it')
+      toolCall = useChatStore.getState().activeToolCalls['session-1']?.[0]
+      expect(toolCall?.full_output_length).toBeUndefined()
+    })
+
     it('stores is_error from tool results only when true', () => {
       const { addToolCall, updateToolCallOutput } = useChatStore.getState()
 

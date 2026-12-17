@@ -1,4 +1,5 @@
 import { memo, useState, useCallback } from 'react'
+import { ToolOutputText } from './ToolOutputText'
 import type { ToolCall, Question, QuestionAnswer } from '@/types/chat'
 import {
   getAskUserQuestions,
@@ -162,9 +163,11 @@ export const ToolCallsDisplay = memo(function ToolCallsDisplay({
                         <div className="text-[length:calc(var(--chat-font-size)*0.625)] text-muted-foreground mb-0.5">
                           Output:
                         </div>
-                        <pre className="max-h-40 max-w-full overflow-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-1.5 text-[length:calc(var(--chat-font-size)*0.625)] font-mono leading-tight text-foreground/80">
-                          {tool.output}
-                        </pre>
+                        <ToolOutputText
+                          toolCall={tool}
+                          output={tool.output}
+                          className="max-h-40 max-w-full overflow-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-1.5 text-[length:calc(var(--chat-font-size)*0.625)] font-mono leading-tight text-foreground/80"
+                        />
                       </div>
                     )}
                 </div>

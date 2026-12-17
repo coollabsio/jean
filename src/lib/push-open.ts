@@ -99,7 +99,11 @@ export async function openFromPush(open: PushOpen): Promise<void> {
   let session: Session
   try {
     // get_session also finds archived sessions; get_sessions skips them.
-    session = await invoke<Session>('get_session', { ...target, limit: 1 })
+    session = await invoke<Session>('get_session', {
+      ...target,
+      limit: 1,
+      previewToolOutputs: true,
+    })
   } catch (error) {
     logger.warn('Session of a push is gone', { error })
     toast.info('The session of this notification was deleted')

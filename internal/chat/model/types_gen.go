@@ -118,6 +118,9 @@ type ToolCall struct {
 	Input Value `json:"input"`
 	// Output/result from tool execution (from tool_result messages)
 	Output *string `json:"output,omitempty"`
+	// Length of the output before a history preview cut it; nil when Output
+	// is complete. The client loads it with get_tool_call_output.
+	FullOutputLength *int `json:"full_output_length,omitempty"`
 	// Parent tool use ID for sub-agent tool calls (for parallel task attribution)
 	ParentToolUseID *string `json:"parent_tool_use_id,omitempty"`
 	// true when the tool result was flagged `is_error` (failed tool)

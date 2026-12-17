@@ -123,7 +123,14 @@ func heartbeatJSON() []byte {
 
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	// requireAuth already checked the token, or the cookie and its Origin.
-	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
+	// permessage-deflate: browsers and the iOS web view ask for it on their
+	// own. Session JSON compresses about 4.5x, which counts on a phone link.
+	// Context takeover keeps a 32 KB window across messages, so the many
+	// small, repetitive events compress too, for about 1.2 MB per connection.
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
+		InsecureSkipVerify: true,
+		CompressionMode:    websocket.CompressionContextTakeover,
+	})
 	if err != nil {
 		return
 	}

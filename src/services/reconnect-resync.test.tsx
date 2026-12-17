@@ -286,7 +286,10 @@ describe('web access reconnect resync', () => {
       'a0',
       'u1',
       'a1',
-    ])
+    ]) // The merged transcript is current: no full reload is sent.
+    expect(
+      queryClient.getQueryState(['chat', 'session', 's1'])?.isInvalidated
+    ).toBe(false)
   })
 
   it('drops a queued prompt that the server ran while the socket was down', async () => {

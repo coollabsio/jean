@@ -317,3 +317,32 @@ func TestRegisteredParserAndPlaceholders(t *testing.T) {
 		t.Fatalf("running run: %q", got)
 	}
 }
+
+func TestFindToolCallOutput(t *testing.T) {
+	rt := newRuntime(t)
+	t.Cleanup(func() {
+		backendLogsMu.Lock()
+		delete(backendLogs, model.BackendKimi)
+		backendLogsMu.Unlock()
+	})
+	RegisterBackendLog(model.BackendKimi, BackendLog{Parse: func(lines []string, run *model.RunEntry) (model.ChatMessage, error) {
+		out := "output of " + run.RunID
+		return model.ChatMessage{ID: *run.AssistantMessageID, Role: model.RoleAssistant, ToolCalls: []model.ToolCall{{ID: "t-" + run.RunID, Name: "Bash", Output: &out}}, ContentBlocks: []model.ContentBlock{}}, nil
+	}})
+	r1 := model.RunEntry{RunID: "r1", UserMessageID: "u1", StartedAt: 1, EndedAt: core.Ptr(uint64(2)), Status: model.RunCompleted, AssistantMessageID: core.Ptr("a1"), Backend: core.Ptr(model.BackendKimi)}
+	r2 := r1
+	r2.RunID, r2.UserMessageID, r2.AssistantMessageID = "r2", "u2", core.Ptr("a2")
+	saveRuns(t, rt, "s1", model.BackendKimi, r1, r2)
+	writeRunLog(t, rt, "s1", "r1", `{}`)
+	writeRunLog(t, rt, "s1", "r2", `{}`)
+
+	if out, found, err := FindToolCallOutput(rt, "s1", "t-r1"); err != nil || !found || out != "output of r1" {
+		t.Fatalf("older run: %q %v %v", out, found, err)
+	}
+	if _, found, err := FindToolCallOutput(rt, "s1", "missing"); err != nil || found {
+		t.Fatalf("missing call: %v %v", found, err)
+	}
+	if _, found, err := FindToolCallOutput(rt, "nope", "t-r1"); err != nil || found {
+		t.Fatalf("missing session: %v %v", found, err)
+	}
+}

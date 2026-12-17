@@ -167,6 +167,9 @@ export interface ToolCall {
   input: unknown
   /** Output/result from tool execution (from tool_result messages) */
   output?: string
+  /** Set when `output` is a preview: the length of the full output, which
+   *  `get_tool_call_output` loads. */
+  full_output_length?: number
   /** True when the tool result was an error (failed/denied). Only set on error. */
   is_error?: boolean
   /** Parent tool use ID for sub-agent tool calls (for parallel task attribution) */
@@ -781,6 +784,8 @@ export interface ToolResultEvent {
   output: string
   /** True when the tool result was an error (omitted otherwise) */
   is_error?: boolean
+  /** Set when `output` is a preview; `get_tool_call_output` loads the rest. */
+  full_output_length?: number
 }
 
 /**

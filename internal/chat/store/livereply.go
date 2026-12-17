@@ -112,6 +112,20 @@ func RecordLiveToolResult(sessionID, toolUseID, output string, isError *bool) {
 	})
 }
 
+// LiveToolCall returns a tool call of the reply that a session streams now.
+func LiveToolCall(sessionID, toolUseID string) (model.ToolCall, bool) {
+	liveMu.Lock()
+	defer liveMu.Unlock()
+	if r := liveReplies[sessionID]; r != nil {
+		for _, call := range r.toolCalls {
+			if call.ID == toolUseID {
+				return call, true
+			}
+		}
+	}
+	return model.ToolCall{}, false
+}
+
 // fillFromLiveReply gives the running message of runID the reply streamed so
 // far, when its run log has none yet.
 func fillFromLiveReply(sessionID, runID string, msg *model.ChatMessage) {

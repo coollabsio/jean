@@ -177,6 +177,7 @@ import type { ApprovalModelOverride } from './ApprovalModelSubmenu'
 import { resolveApprovalLabel } from './approval-label-utils'
 import { CompactStreamingTicker } from './CompactStreamingTicker'
 import { CompactMessageList } from './CompactMessageList'
+import { useLoadOlderRuns } from './hooks/useLoadOlderRuns'
 import {
   getCurrentPromptStartIndex,
   remapIndexForWindow,
@@ -605,8 +606,7 @@ const ChatWindowContent = memo(function ChatWindowContent({
   // does not flash it. A stopped session's cache is kept current by
   // cache:invalidate, so its refetch runs silently.
   const isCachedSessionRunning =
-    isSendingForSession ||
-    !!session?.messages.at(-1)?.id.startsWith('running-')
+    isSendingForSession || !!session?.messages.at(-1)?.id.startsWith('running-')
   const isSessionSyncing = useSessionOpenSync(
     deferredSessionId,
     !!session && isSessionFetching && isCachedSessionRunning,
@@ -1584,6 +1584,16 @@ const ChatWindowContent = memo(function ChatWindowContent({
       !isLoading && !isSessionsLoading && !isSessionSwitching && !!session,
     isSending,
   })
+
+  // A session opens with its latest run; older runs load on scroll to top.
+  const hasOlderRuns = (session?.loaded_run_start_index ?? 0) > 0
+  const { loading: isLoadingOlderRuns, loadOlder: loadOlderRuns } =
+    useLoadOlderRuns(
+      deferredSessionId,
+      hasOlderRuns && !isSessionSwitching,
+      scrollViewportRef,
+      session?.messages.length ?? 0
+    )
 
   // The composer floats over the messages so text stays visible beside it.
   // Publish its height as a CSS var: messages pad by it so the last line can
@@ -2926,6 +2936,21 @@ const ChatWindowContent = memo(function ChatWindowContent({
                                 </div>
                               ) : (
                                 <>
+                                  {hasOlderRuns && (
+                                    <button
+                                      type="button"
+                                      className="mx-auto flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground disabled:opacity-70"
+                                      disabled={isLoadingOlderRuns}
+                                      onClick={loadOlderRuns}
+                                    >
+                                      {isLoadingOlderRuns && (
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                      )}
+                                      {isLoadingOlderRuns
+                                        ? 'Loading earlier messages…'
+                                        : 'Load earlier messages'}
+                                    </button>
+                                  )}
                                   {session?.delegated_by && (
                                     <DelegatedByRow
                                       delegator={session.delegated_by}

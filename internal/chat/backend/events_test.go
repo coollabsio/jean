@@ -256,3 +256,42 @@ func TestToolResultEventCapsLongOutput(t *testing.T) {
 		t.Fatalf("output length = %d, want the capped output", len(ev.Output))
 	}
 }
+
+// A live shell result carries only a preview; the full output stays in the
+// live reply, where get_tool_call_output finds it while the run streams.
+func TestToolResultEventSendsAPreviewOfLongShellOutput(t *testing.T) {
+	rt, events := recordEvents(t)
+	store.BeginLiveReply("sess-1", "r1")
+	t.Cleanup(func() { store.EndLiveReply("sess-1", "r1") })
+	e := NewEvents(rt, "sess-1", "wt-1")
+	long := "HEAD" + strings.Repeat("x", 40<<10) + "TAIL"
+	e.ToolUse("toolu_1", "Bash", model.Value(`{}`), "")
+	e.ToolResult("toolu_1", long, nil)
+	e.ToolUse("toolu_2", "Agent", model.Value(`{}`), "")
+	e.ToolResult("toolu_2", long, nil)
+
+	var shell, agent ToolResultEvent
+	for _, ev := range events() {
+		if ev.event != EventToolResult {
+			continue
+		}
+		var got ToolResultEvent
+		if err := json.Unmarshal(ev.payload, &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.ToolUseID == "toolu_1" {
+			shell = got
+		} else {
+			agent = got
+		}
+	}
+	if len(shell.Output) > 3<<10 || !strings.HasSuffix(shell.Output, "TAIL") || shell.FullOutputLength == nil || *shell.FullOutputLength != len(long) {
+		t.Fatalf("shell event: %d bytes, full %v", len(shell.Output), shell.FullOutputLength)
+	}
+	if agent.Output != long || agent.FullOutputLength != nil {
+		t.Fatal("an agent report was cut; the client parses it")
+	}
+	if out, found, err := store.FindToolCallOutput(rt, "sess-1", "toolu_1"); err != nil || !found || out != long {
+		t.Fatalf("full output while running: %d bytes, %v %v", len(out), found, err)
+	}
+}

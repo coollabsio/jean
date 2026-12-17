@@ -9,7 +9,11 @@ import { toast } from 'sonner'
 import type { QueryClient } from '@tanstack/react-query'
 import { useChatStore } from '@/store/chat-store'
 import { useUIStore } from '@/store/ui-store'
-import { chatQueryKeys, hasLocalSendInFlight } from '@/services/chat'
+import {
+  chatQueryKeys,
+  hasLocalSendInFlight,
+  loadSession,
+} from '@/services/chat'
 import { isTauri, saveWorktreePr, projectsQueryKeys } from '@/services/projects'
 import type { Project, Worktree } from '@/types/projects'
 import { preferencesQueryKeys } from '@/services/preferences'
@@ -195,11 +199,12 @@ async function hydrateCompletedSessionFromBackend(
   }
 
   try {
-    const session = await invoke<Session>('get_session', {
+    const session = await loadSession(
+      queryClient,
       sessionId,
       worktreeId,
-      worktreePath,
-    })
+      worktreePath
+    )
     if (accept && !accept(session)) return null
     queryClient.setQueryData(chatQueryKeys.session(sessionId), session)
     invalidateSession()
@@ -776,7 +781,13 @@ export default function useStreamingEvents({
     const unlistenToolResult = listen<ToolResultEvent>(
       'chat:tool_result',
       event => {
-        const { session_id, tool_use_id, output, is_error } = event.payload
+        const {
+          session_id,
+          tool_use_id,
+          output,
+          is_error,
+          full_output_length,
+        } = event.payload
 
         // Check if this tool was in pending denials - if so, it ran anyway
         // (e.g., yolo mode, or tool was pre-approved via allowedTools)
@@ -811,7 +822,8 @@ export default function useStreamingEvents({
           session_id,
           tool_use_id,
           toolCall?.name === 'Read' ? '' : output,
-          is_error
+          is_error,
+          toolCall?.name === 'Read' ? undefined : full_output_length
         )
       }
     )

@@ -1,4 +1,5 @@
 import { memo, useCallback, useMemo, useState } from 'react'
+import { ToolOutputText } from './ToolOutputText'
 import { useChatStore } from '@/store/chat-store'
 import { useVisibilityAwareTicker } from '@/hooks/useVisibilityAwareTicker'
 import {
@@ -670,9 +671,11 @@ export const ToolCallInline = memo(function ToolCallInline({
                 <>
                   <div className="border-t border-border/30 my-2" />
                   <div className={TOOL_CALL_OUTPUT_LABEL_CLASS}>Output:</div>
-                  <pre className={TOOL_CALL_OUTPUT_PRE_CLASS}>
-                    {toolCall.output}
-                  </pre>
+                  <ToolOutputText
+                    toolCall={toolCall}
+                    output={toolCall.output ?? ''}
+                    className={TOOL_CALL_OUTPUT_PRE_CLASS}
+                  />
                 </>
               )}
             </div>
@@ -1092,9 +1095,11 @@ const SubToolItem = memo(function SubToolItem({
                 <>
                   <div className="border-t border-border/30 my-2" />
                   <div className={TOOL_CALL_OUTPUT_LABEL_CLASS}>Output:</div>
-                  <pre className={TOOL_CALL_OUTPUT_PRE_CLASS}>
-                    {toolCall.output}
-                  </pre>
+                  <ToolOutputText
+                    toolCall={toolCall}
+                    output={toolCall.output ?? ''}
+                    className={TOOL_CALL_OUTPUT_PRE_CLASS}
+                  />
                 </>
               )}
             </div>
@@ -1670,7 +1675,11 @@ function getToolDisplay(toolCall: ToolCall): ToolDisplay {
             <div className="whitespace-pre-wrap">{header}</div>
             <div>
               <div className={TOOL_CALL_OUTPUT_LABEL_CLASS}>Output:</div>
-              <pre className={TOOL_CALL_OUTPUT_PRE_CLASS}>{output}</pre>
+              <ToolOutputText
+                toolCall={toolCall}
+                output={output ?? ''}
+                className={TOOL_CALL_OUTPUT_PRE_CLASS}
+              />
             </div>
           </div>
         ) : (
