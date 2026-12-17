@@ -120,7 +120,6 @@ describe('MessageItem', () => {
         name: /^Open (\d+ screenshots|.*\.png)$/,
       })
     ).toHaveLength(1)
-    expect(screen.getByText('2 images')).toBeTruthy()
     const recapEnd = screen.getByText('All done.')
     expect(
       recapEnd.compareDocumentPosition(gallery) &

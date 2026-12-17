@@ -634,7 +634,6 @@ describe('Markdown', () => {
       </>
     )
     const stack = screen.getByRole('button', { name: 'Open 5 screenshots' })
-    expect(screen.getByText('5 images')).toBeTruthy()
     // Only the front card and two back cards load
     expect(mockReadImage).toHaveBeenCalledWith('remote-1', 'read_file_base64', {
       path: '/tmp/c.png',

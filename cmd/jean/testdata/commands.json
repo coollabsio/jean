@@ -1426,6 +1426,7 @@
   "get_session": {
     "args": [
       "limit",
+      "previewToolOutputs",
       "sessionId",
       "worktreeId",
       "worktreePath"
@@ -1451,6 +1452,12 @@
   },
   "get_terminal_listening_ports": {
     "args": []
+  },
+  "get_tool_call_output": {
+    "args": [
+      "sessionId",
+      "toolCallId"
+    ]
   },
   "get_unread_session_count": {
     "args": []
@@ -2170,6 +2177,7 @@
     "args": [
       "beforeRunIndex",
       "limit",
+      "previewToolOutputs",
       "sessionId"
     ]
   },
