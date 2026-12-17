@@ -55,6 +55,8 @@ See [What is Jean](https://jean.build/docs/about/what-is-jean).
 
 ### Desktop app (macOS, Windows, Linux)
 
+Tested on macOS, Windows, and Linux.
+
 1. Download the latest version from [GitHub Releases](https://github.com/coollabsio/jean/releases), or on macOS run:
 
    ```bash
@@ -85,7 +87,9 @@ Do not expose Jean to the public internet. We recommend [Tailscale](https://tail
 
 ### iOS app
 
-Jean for iPhone and iPad shows projects, sessions, and the Inbox from all your machines. A phone cannot run agents, so it connects to a `jean-server` or to a desktop app with Web Access on. Join the beta on [TestFlight](https://testflight.apple.com/join/7jj7Jh9r). See [iOS app](https://jean.build/docs/getting-started/installation#ios-app).
+Jean for iPhone and iPad shows projects, sessions, and the Inbox from all your machines. A phone cannot run agents, so it connects to a `jean-server` or to a desktop app with Web Access on. Join the beta on [TestFlight](https://testflight.apple.com/join/7jj7Jh9r).
+
+To pair your phone, open **Settings → Web Access → Pair a phone** on the computer and click **Show QR code**. In the iOS app, tap **Scan QR code** and point the camera at the code. See [iOS app](https://jean.build/docs/getting-started/installation#ios-app).
 
 ## Documentation
 
