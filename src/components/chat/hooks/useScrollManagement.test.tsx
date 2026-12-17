@@ -670,6 +670,12 @@ describe('useScrollManagement session scroll retention (issue #594)', () => {
     viewport.scrollTop = 1500
     fireEvent.scroll(viewport)
 
+    const frames: FrameRequestCallback[] = []
+    vi.mocked(window.requestAnimationFrame).mockImplementation(callback => {
+      frames.push(callback)
+      return 1
+    })
+
     // Background load prepends older runs: content grows by 3000px above.
     setScrollHeight(5000)
     act(() => {
@@ -677,6 +683,10 @@ describe('useScrollManagement session scroll retention (issue #594)', () => {
     })
 
     expect(viewport.scrollTop).toBe(4500)
+    // iOS momentum must stop for one frame, or WebKit drops the write.
+    expect(viewport.style.overflowY).toBe('hidden')
+    for (const frame of frames) frame(performance.now())
+    expect(viewport.style.overflowY).toBe('')
   })
 
   it('follows the tail when a prompt is appended outside the composer', () => {

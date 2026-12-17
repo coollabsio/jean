@@ -63,6 +63,22 @@ interface UseScrollManagementReturn {
 }
 
 const SCROLL_EPSILON_PX = 2
+/**
+ * iOS WebKit ignores a scrollTop write during momentum scrolling (WebKit bug
+ * 187449), so the view would stay near the top and load page after page.
+ * Hiding overflow for one frame stops the momentum and lets the write apply.
+ */
+function setScrollTopStoppingMomentum(viewport: HTMLElement, top: number) {
+  if (viewport.style.overflowY !== 'hidden') {
+    const previous = viewport.style.overflowY
+    viewport.style.overflowY = 'hidden'
+    requestAnimationFrame(() => {
+      viewport.style.overflowY = previous
+    })
+  }
+  viewport.scrollTop = top
+}
+
 /** Cap deferred non-tail restores so an unreachable scrollTop cannot latch forever. */
 const MAX_PENDING_RESTORE_ATTEMPTS = 20
 /** Re-check a still-pending restore when ResizeObserver goes quiet (history trim, etc.). */
@@ -821,7 +837,7 @@ export function useScrollManagement({
     const { scrollTop, scrollHeight } = lastLayoutRef.current
     const grownBy = viewport.scrollHeight - scrollHeight
     if (grownBy <= 0) return
-    viewport.scrollTop = scrollTop + grownBy
+    setScrollTopStoppingMomentum(viewport, scrollTop + grownBy)
     recordLayout(viewport)
     lastScrollTopRef.current = viewport.scrollTop
     lastScrollHeightRef.current = viewport.scrollHeight
