@@ -38,6 +38,7 @@ vi.mock('@/lib/transport', async importOriginal => ({
     command === 'get_run_states' ? [] : null
   ),
   listen: vi.fn(async () => () => undefined),
+  listenLocal: vi.fn(async () => () => undefined),
   preloadInitialData: vi.fn(async () => null),
   useWsConnectionStatus: () => ws.connected,
   hasPreloadedData: () => true,
