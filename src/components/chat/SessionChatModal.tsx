@@ -1114,10 +1114,10 @@ export const SessionChatModal = memo(function SessionChatModal({
         !isMobile && !headerInTitleBar && 'flex-1'
       )}
     >
-      {/* In narrow windows the project name shrinks first, so the session
-          title stays visible */}
+      {/* The project name has priority: it shrinks much slower than the
+          worktree title and never collapses */}
       {project && !isMobile && !isServer && (
-        <span className="flex min-w-0 shrink-[1000] items-center overflow-hidden font-normal text-muted-foreground">
+        <span className="flex min-w-12 max-w-48 shrink-[0.2] items-center overflow-hidden font-normal text-muted-foreground">
           <button
             type="button"
             className="min-w-0 cursor-pointer truncate transition-colors hover:text-foreground"
@@ -1145,7 +1145,7 @@ export const SessionChatModal = memo(function SessionChatModal({
           <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
         </button>
       ) : (
-        <span className="min-w-0 truncate">{titleText}</span>
+        <span className="min-w-16 truncate">{titleText}</span>
       )}
     </h2>
   )
