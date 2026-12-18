@@ -102,4 +102,27 @@ describe('openFromPush', () => {
       'The worktree of this notification was deleted'
     )
   })
+
+  it('retries a dropped connection instead of saying the session was deleted', async () => {
+    let failures = 1
+    vi.mocked(invoke).mockImplementation(async (cmd: string) => {
+      if (cmd === 'get_worktree') return worktree
+      if (failures-- > 0) throw new Error('WebSocket disconnected')
+      return { id: 'srv::s1', name: 'Fix', archived_at: null }
+    })
+    await openFromPush(push)
+    expect(openSessionInWorktree).toHaveBeenCalled()
+    expect(toast.info).not.toHaveBeenCalled()
+  })
+
+  it('shows the error, not "deleted", when the connection keeps failing', async () => {
+    backend(new Error('WebSocket disconnected'))
+    await openFromPush(push)
+    expect(openSessionInWorktree).not.toHaveBeenCalled()
+    expect(toast.info).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith(
+      'Could not open the session of this notification',
+      { description: 'WebSocket disconnected' }
+    )
+  })
 })

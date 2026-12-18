@@ -58,6 +58,51 @@ export function waitForServerOnline(
   })
 }
 
+/** Tries per call of a tapped push: a resume reconnect can reject one. */
+const PUSH_OPEN_ATTEMPTS = 3
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/** The backend says "Worktree not found" / "Session not found" for a deleted one. */
+function isNotFound(error: unknown): boolean {
+  return /not found/i.test(errorMessage(error))
+}
+
+/**
+ * Invokes a command of the push's machine. A tap often resumes the app on a
+ * socket that died while suspended: the reconnect rejects the call with
+ * "WebSocket disconnected". Such a failure is not a deleted session, so wait
+ * until the machine is online again and retry.
+ */
+async function invokeOnServer<T>(
+  serverId: ServerId,
+  command: string,
+  args: Record<string, unknown>
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await invoke<T>(command, args)
+    } catch (error) {
+      if (isNotFound(error) || attempt >= PUSH_OPEN_ATTEMPTS) throw error
+      logger.warn('Push open call failed, retrying', { command, error })
+      if (!(await waitForServerOnline(serverId))) throw error
+    }
+  }
+}
+
+/** Says why a push opened nothing. Only "not found" means deleted. */
+function reportOpenFailure(error: unknown, deletedMessage: string): void {
+  if (isNotFound(error)) {
+    toast.info(deletedMessage)
+    return
+  }
+  toast.error('Could not open the session of this notification', {
+    description: errorMessage(error),
+  })
+}
+
 /** How long the "session closed" toast stays, so its Restore button can be tapped. */
 const PUSH_GONE_TOAST_DURATION_MS = 10_000
 
@@ -76,12 +121,12 @@ export async function openFromPush(open: PushOpen): Promise<void> {
     serverResourceKey({ serverId: open.serverRef, resourceId })
   let worktree: Worktree
   try {
-    worktree = await invoke<Worktree>('get_worktree', {
+    worktree = await invokeOnServer<Worktree>(open.serverRef, 'get_worktree', {
       worktreeId: scoped(open.worktreeId),
     })
   } catch (error) {
-    logger.warn('Worktree of a push is gone', { error })
-    toast.info('The worktree of this notification was deleted')
+    logger.warn('Could not load the worktree of a push', { error })
+    reportOpenFailure(error, 'The worktree of this notification was deleted')
     return
   }
   if (!open.sessionId) {
@@ -99,14 +144,14 @@ export async function openFromPush(open: PushOpen): Promise<void> {
   let session: Session
   try {
     // get_session also finds archived sessions; get_sessions skips them.
-    session = await invoke<Session>('get_session', {
+    session = await invokeOnServer<Session>(open.serverRef, 'get_session', {
       ...target,
       limit: 1,
       previewToolOutputs: true,
     })
   } catch (error) {
-    logger.warn('Session of a push is gone', { error })
-    toast.info('The session of this notification was deleted')
+    logger.warn('Could not load the session of a push', { error })
+    reportOpenFailure(error, 'The session of this notification was deleted')
     return
   }
   if (session.archived_at == null) {
