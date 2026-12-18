@@ -603,6 +603,32 @@ Additional systems (no dedicated docs yet):
   parent env to MCP servers, so a native Codex terminal also gets
   `-c mcp_servers.<name>.env.JEAN_MCP_SESSION=…` (`start_terminal`). Then
   `get_current_context` and `create_worktree` work as in chat sessions (#981).
+  CLI config entries hold no secret (#1028). The socket token is Jean MCP's
+  own (never the HTTP server token), new on each socket start, and stored in
+  the owner-only file `<app_data>/jean-mcp.token` (`TokenPath`). The stdio
+  helper reads it there. Installs blank old `JEAN_MCP_TOKEN` values in the
+  config's `*.bak.*` backups (`internal/jeanmcp/redact.go`), not in the live
+  config: another entry there (the other mode, an older Jean) may still use one.
+  Chat runs do not use that file. `send_chat_message` makes a run token
+  (`jr1.<session>.<run>.<secret>`, `internal/jeanmcp/runtoken.go`) and puts it
+  in the run's own Jean MCP entry as `JEAN_MCP_RUN_TOKEN` (Claude, Grok, Kiro,
+  Copilot, local Devin, Muse). The run record keeps only the SHA-256 of the
+  secret (`RunEntry.jean_mcp_token_hash`). The socket accepts the token only
+  while that run is `running` or `resumable`, and the run's session is then
+  always the caller. The token stops working when the run ends, also after a
+  Jean restart. Backends that use the installed config (Codex, OpenCode, Pi,
+  Kimi, Cursor) still use the socket token: their MCP helper can outlive one
+  run (Codex app-server thread, shared OpenCode server).
+  Jean before #1028 used the web access token (`http_server_token`) as the
+  MCP token and wrote it into those configs. A one-time start hook
+  (`checkTokenExposure`, `internal/server/tokenrotation.go`) rotates it when
+  no client can hold it (no headless server, no Web Access auto-start, no
+  live browser session, no paired phone). Otherwise it sets
+  `http_server_token_exposed`, and the desktop app asks to regenerate the
+  token when Web Access can be reached from the network. A `--token` or
+  `JEAN_TOKEN` value was never written to configs. `regenerate_http_token`
+  works at once: browser sessions move to the new token, and WebSocket
+  clients that signed in with the old token are closed.
   Agent Browser (`internal/agentbrowser`) is on by default through
   `agent_browser_enabled` (default `true`; a saved `false` stays off), Settings
   → MCP Servers → Agent Browser. When it is on, startup installs Agent Browser

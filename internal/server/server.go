@@ -39,6 +39,8 @@ type Config struct {
 // Server is a running HTTP server.
 type Server struct {
 	cfg        Config
+	tokenMu    sync.RWMutex
+	token      string // cfg.Token until rotateToken replaces it
 	rt         *core.Runtime
 	http       *http.Server
 	listener   net.Listener
@@ -72,10 +74,11 @@ func Start(rt *core.Runtime, cfg Config) (*Server, error) {
 	}
 	s := &Server{
 		cfg:      cfg,
+		token:    cfg.Token,
 		rt:       rt,
 		listener: ln,
 		bindIP:   bindIP,
-		sessions: loadWebSessions(filepath.Join(rt.DataDir, "web-sessions.json")),
+		sessions: loadWebSessions(webSessionsPath(rt)),
 		hub:      newHub(),
 	}
 	s.url = formatHTTPURL(displayHostForBindIP(bindIP), s.Port())
@@ -248,6 +251,33 @@ func originAllowsCookieAuth(r *http.Request) bool {
 	return firstHeaderValue(r.Host) == host || firstHeaderValue(r.Header.Get("X-Forwarded-Host")) == host
 }
 
+// authMethodKey holds the authMethod of a request that requireAuth let in.
+type authMethodKey struct{}
+
+// currentToken is the access token the server accepts now.
+func (s *Server) currentToken() string {
+	s.tokenMu.RLock()
+	defer s.tokenMu.RUnlock()
+	return s.token
+}
+
+// rotateToken makes newToken the access token at once, if the server still
+// uses oldToken (a --token server never takes the saved token). Browser
+// sessions move to the new token; WebSocket clients that signed in with the
+// old token are closed and must sign in again.
+func (s *Server) rotateToken(oldToken, newToken string) bool {
+	s.tokenMu.Lock()
+	if s.token != oldToken {
+		s.tokenMu.Unlock()
+		return false
+	}
+	s.token = newToken
+	s.tokenMu.Unlock()
+	s.sessions.retarget(oldToken, newToken)
+	s.hub.closeTokenClients()
+	return true
+}
+
 func (s *Server) authorize(r *http.Request) (authMethod, *httpError) {
 	ip := clientIP(r)
 	if token := requestToken(r); token != "" {
@@ -255,14 +285,14 @@ func (s *Server) authorize(r *http.Request) (authMethod, *httpError) {
 		if s.sessions.isRateLimited(ip, now) {
 			return 0, &httpError{http.StatusTooManyRequests, "Too many failed attempts"}
 		}
-		if validateToken(token, s.cfg.Token) {
+		if validateToken(token, s.currentToken()) {
 			return authToken, nil
 		}
 		s.sessions.recordFailure(ip, now)
 		return 0, &httpError{http.StatusUnauthorized, "Invalid token"}
 	}
 	id := cookieValue(r, s.cookieName)
-	if id == "" || !s.sessions.validate(id, s.cfg.Token, core.NowSecs()) {
+	if id == "" || !s.sessions.validate(id, s.currentToken(), core.NowSecs()) {
 		return 0, &httpError{http.StatusUnauthorized, "Invalid token"}
 	}
 	if !originAllowsCookieAuth(r) {
@@ -274,10 +304,12 @@ func (s *Server) authorize(r *http.Request) (authMethod, *httpError) {
 func (s *Server) requireAuth(next http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.cfg.TokenRequired {
-			if _, herr := s.authorize(r); herr != nil {
+			method, herr := s.authorize(r)
+			if herr != nil {
 				writeText(w, herr.status, herr.msg)
 				return
 			}
+			r = r.WithContext(context.WithValue(r.Context(), authMethodKey{}, method))
 		} else if !originAllowsCookieAuth(r) {
 			// Without a token, still refuse cross-site pages (WebSocket hijacking).
 			writeText(w, http.StatusForbidden, "Origin not allowed")
@@ -338,7 +370,7 @@ func (s *Server) handleAuth(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, herr.status, map[string]any{"ok": false, "error": msg})
 		return
 	case method == authToken && originAllowsCookieAuth(r):
-		setCookie(w, sessionCookie(s.cookieName, s.sessions.create(s.cfg.Token, core.NowSecs())))
+		setCookie(w, sessionCookie(s.cookieName, s.sessions.create(s.currentToken(), core.NowSecs())))
 	case method == authCookie:
 		setCookie(w, sessionCookie(s.cookieName, cookieValue(r, s.cookieName)))
 	}
@@ -533,6 +565,18 @@ func (h *hub) closeAll() {
 	defer h.mu.Unlock()
 	for c := range h.clients {
 		c.cancel()
+	}
+}
+
+// closeTokenClients closes the clients that signed in with the token, not a
+// session cookie.
+func (h *hub) closeTokenClients() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.clients {
+		if c.byToken {
+			c.cancel()
+		}
 	}
 }
 

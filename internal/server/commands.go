@@ -29,17 +29,7 @@ func init() {
 		return ValidateBindHost(a.Host)
 	})
 	core.CommandRequired("regenerate_http_token", nil, func(ctx context.Context, rt *core.Runtime, _ struct{}) (string, error) {
-		// A running server keeps its token until it restarts.
-		token := generateToken()
-		prefs, err := preferences.Load(rt)
-		if err != nil {
-			return "", err
-		}
-		prefs.HTTPServerToken = &token
-		if err := preferences.Save(ctx, rt, prefs); err != nil {
-			return "", err
-		}
-		return token, nil
+		return regenerateToken(ctx, rt)
 	})
 }
 
@@ -94,7 +84,7 @@ func CurrentStatus() Status {
 
 // Status reports this server like HttpServerHandle.
 func (s *Server) Status() Status {
-	url, token, bindHost := s.url, s.cfg.Token, s.cfg.Host
+	url, token, bindHost := s.url, s.currentToken(), s.cfg.Host
 	port := uint16(s.Port())
 	localhostOnly := s.bindIP.IsLoopback()
 	return Status{Running: true, URL: &url, Token: &token, Port: &port, BindHost: &bindHost, LocalhostOnly: &localhostOnly, Name: preferences.MachineName()}

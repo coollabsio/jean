@@ -33,7 +33,6 @@ import (
 const (
 	JEAN_MCP_STDIO_ARG   = "--jean-mcp-stdio"
 	JEAN_MCP_SOCKET_ENV  = "JEAN_MCP_SOCKET"
-	JEAN_MCP_TOKEN_ENV   = "JEAN_MCP_TOKEN"
 	JEAN_MCP_SESSION_ENV = "JEAN_MCP_SESSION"
 	JEAN_MCP_DEPTH_ENV   = "JEAN_MCP_DEPTH"
 	JEAN_MCP_MODE_ENV    = "JEAN_MCP_MODE"
@@ -103,14 +102,13 @@ type Entry struct {
 	ServerName string
 	Command    string
 	Socket     string
-	Token      string
 }
 
-// Env is the environment the stdio proxy reads.
+// Env is the environment the stdio proxy reads. It holds no secret: the
+// proxy reads the socket token from a file next to the socket.
 func (e Entry) Env() map[string]any {
 	return map[string]any{
 		JEAN_MCP_SOCKET_ENV:  e.Socket,
-		JEAN_MCP_TOKEN_ENV:   e.Token,
 		JEAN_MCP_SESSION_ENV: e.Mode.sessionLabel(),
 		JEAN_MCP_DEPTH_ENV:   "0",
 		JEAN_MCP_MODE_ENV:    e.Mode.String(),
@@ -178,12 +176,11 @@ func (e Entry) MuseSnippet() string {
 
 func (e Entry) CodexSnippet() string {
 	return fmt.Sprintf(
-		"[mcp_servers.%s]\ncommand = \"%s\"\nargs = [\"%s\"]\nenv = { %s = \"%s\", %s = \"%s\", %s = \"%s\", %s = \"0\", %s = \"%s\" }\nenabled = true\n",
+		"[mcp_servers.%s]\ncommand = \"%s\"\nargs = [\"%s\"]\nenv = { %s = \"%s\", %s = \"%s\", %s = \"0\", %s = \"%s\" }\nenabled = true\n",
 		e.ServerName,
 		escapeTOMLString(e.Command),
 		JEAN_MCP_STDIO_ARG,
 		JEAN_MCP_SOCKET_ENV, escapeTOMLString(e.Socket),
-		JEAN_MCP_TOKEN_ENV, escapeTOMLString(e.Token),
 		JEAN_MCP_SESSION_ENV, e.Mode.sessionLabel(),
 		JEAN_MCP_DEPTH_ENV,
 		JEAN_MCP_MODE_ENV, e.Mode.String(),
@@ -202,7 +199,6 @@ func (e Entry) codexTable() (block string, value map[string]any) {
 		"args = [" + tomlQuote(JEAN_MCP_STDIO_ARG) + "]\n" +
 		"env = { " +
 		JEAN_MCP_SOCKET_ENV + " = " + tomlQuote(e.Socket) + ", " +
-		JEAN_MCP_TOKEN_ENV + " = " + tomlQuote(e.Token) + ", " +
 		JEAN_MCP_SESSION_ENV + " = " + tomlQuote(e.Mode.sessionLabel()) + ", " +
 		JEAN_MCP_DEPTH_ENV + " = \"0\", " +
 		JEAN_MCP_MODE_ENV + " = " + tomlQuote(e.Mode.String()) + " }\n" +
@@ -231,7 +227,6 @@ type InstallResult struct {
 type SocketStatus struct {
 	Running    bool
 	SocketPath *string
-	Token      *string
 }
 
 var (
@@ -329,15 +324,11 @@ func buildCurrentEntry(ctx context.Context, rt *core.Runtime, mode Mode) (Entry,
 	if status.SocketPath == nil {
 		return Entry{}, errors.New("Jean MCP socket path is unavailable")
 	}
-	if status.Token == nil {
-		return Entry{}, errors.New("Jean MCP token is unavailable")
-	}
 	return Entry{
 		Mode:       mode,
 		ServerName: mode.ServerName(),
 		Command:    GetStableLauncherCommand(),
 		Socket:     *status.SocketPath,
-		Token:      *status.Token,
 	}, nil
 }
 
@@ -504,6 +495,9 @@ func installJSONCServer(path, containerKey string, entry Entry, serverJSON func(
 			return err
 		}
 		backup, err = platform.WriteFileAtomicallyWithBackup(target, []byte(updated))
+		if err == nil {
+			redactLegacyTokenBackups(target)
+		}
 		return err
 	})
 	if err != nil {
@@ -539,6 +533,9 @@ func installTOMLMCPServer(path string, entry Entry, label string, clearDisabledL
 			return err
 		}
 		backup, err = platform.WriteFileAtomicallyWithBackup(target, []byte(updated))
+		if err == nil {
+			redactLegacyTokenBackups(target)
+		}
 		return err
 	})
 	if err != nil {
@@ -622,7 +619,6 @@ type Snippet struct {
 	Mode          Mode    `json:"mode"`
 	ServerName    string  `json:"serverName"`
 	URL           *string `json:"url"`
-	Token         *string `json:"token"`
 	Claude        *string `json:"claude"`
 	Cursor        *string `json:"cursor"`
 	CodexToml     *string `json:"codexToml"`
@@ -642,12 +638,11 @@ func getSnippet(ctx context.Context, rt *core.Runtime, enabled bool) Snippet {
 		Mode:          mode,
 		ServerName:    mode.ServerName(),
 		URL:           status.SocketPath,
-		Token:         status.Token,
 	}
-	if !status.Running || status.SocketPath == nil || status.Token == nil {
+	if !status.Running || status.SocketPath == nil {
 		return s
 	}
-	e := Entry{Mode: mode, ServerName: mode.ServerName(), Command: GetStableLauncherCommand(), Socket: *status.SocketPath, Token: *status.Token}
+	e := Entry{Mode: mode, ServerName: mode.ServerName(), Command: GetStableLauncherCommand(), Socket: *status.SocketPath}
 	ptr := func(v string) *string { return &v }
 	s.Claude = ptr(e.ClaudeSnippet())
 	s.Cursor = ptr(e.CursorSnippet())

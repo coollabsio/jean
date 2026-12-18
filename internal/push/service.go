@@ -229,6 +229,14 @@ func (s *service) loadLocked() {
 	s.devices = f.Devices
 }
 
+// HasPairedDevices reports whether push-devices.json in dataDir lists a
+// phone.
+func HasPairedDevices(dataDir string) bool {
+	s := newService(dataDir, "", nil)
+	s.loadLocked()
+	return len(s.devices) > 0
+}
+
 func (s *service) saveLocked() error {
 	data, err := json.MarshalIndent(devicesFile{Devices: s.devices}, "", "  ")
 	if err != nil {

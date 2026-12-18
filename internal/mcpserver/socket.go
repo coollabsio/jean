@@ -18,6 +18,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/coollabsio/jean/internal/chat/model"
+	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/jeanmcp"
 	"github.com/coollabsio/jean/internal/preferences"
@@ -25,7 +27,16 @@ import (
 
 // The parent side of the Jean MCP bridge: a local socket that the stdio
 // helpers (StdioArg) send one tools/call per connection to. Each request
-// carries the token; the socket answers anything else with "unauthorized".
+// carries a token; the socket answers anything else with "unauthorized".
+//
+// Two kinds of token work (issue #1028); neither is the HTTP server token:
+//   - The socket token: a new random value each time the socket starts,
+//     written to an owner-only file next to the socket (TokenPath). Helpers
+//     started from the installed CLI configs read it there, so the configs
+//     hold only the socket path, never a secret.
+//   - A run token (jeanmcp.ParseRunToken): one per chat run, given only to
+//     that run's helper. It works only while its run is running, and the
+//     caller is always the run's session.
 //
 // Every platform uses an AF_UNIX socket file in the app data dir, Windows
 // included (Windows 10 1803+ has AF_UNIX): Go has no named pipes in the
@@ -56,20 +67,24 @@ func SocketPath(rt *core.Runtime) string {
 	return filepath.Join(rt.DataDir, "jean-mcp.sock")
 }
 
-// SocketStatus reports whether the socket runs, and its path and token.
+// TokenPath is the file that holds the token of the socket at socketPath.
+func TokenPath(socketPath string) string {
+	return filepath.Join(filepath.Dir(socketPath), "jean-mcp.token")
+}
+
+// SocketStatus reports whether the socket runs, and its path.
 func SocketStatus(context.Context, *core.Runtime) jeanmcp.SocketStatus {
 	socketMu.Lock()
 	defer socketMu.Unlock()
 	if current == nil {
 		return jeanmcp.SocketStatus{}
 	}
-	path, token := current.path, current.token
-	return jeanmcp.SocketStatus{Running: true, SocketPath: &path, Token: &token}
+	path := current.path
+	return jeanmcp.SocketStatus{Running: true, SocketPath: &path}
 }
 
-// SyncSocket starts, restarts or stops the socket to match prefs: off when
-// Jean MCP is disabled, otherwise listening at SocketPath with the HTTP
-// server token.
+// SyncSocket starts or stops the socket to match prefs: off when Jean MCP is
+// disabled, otherwise listening at SocketPath.
 func SyncSocket(rt *core.Runtime, prefs preferences.AppPreferences) error {
 	running, changed, err := syncSocketLocked(rt, prefs)
 	// Emit outside the lock: a listener may read SocketStatus.
@@ -94,21 +109,9 @@ func syncSocketLocked(rt *core.Runtime, prefs preferences.AppPreferences) (runni
 		return false, true, nil
 	}
 
-	token := ""
-	if prefs.HTTPServerToken != nil {
-		token = *prefs.HTTPServerToken
-	}
-	if token == "" && current != nil {
-		// Keep the current token. A fresh token on every sync would restart
-		// the socket (and break installed configs) on each preferences save.
-		token = current.token
-	}
-	if token == "" {
-		token = generateToken()
-	}
 	path := SocketPath(rt)
 	if current != nil {
-		if current.path == path && current.token == token {
+		if current.path == path {
 			return true, false, nil
 		}
 		current.close()
@@ -116,7 +119,7 @@ func syncSocketLocked(rt *core.Runtime, prefs preferences.AppPreferences) (runni
 		log.Printf("Jean MCP proxy socket restarting due to preference changes")
 	}
 
-	srv, err := startSocketServer(rt, path, token)
+	srv, err := startSocketServer(rt, path, generateToken())
 	if err != nil {
 		return false, false, err
 	}
@@ -154,6 +157,11 @@ func startSocketServer(rt *core.Runtime, path, token string) (*socketServer, err
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("Failed to create Jean MCP socket dir: %w", err)
 	}
+	// Write the token before the socket accepts calls, so no helper can
+	// read the token of an earlier run.
+	if err := writeTokenFile(TokenPath(path), token); err != nil {
+		return nil, err
+	}
 	_ = os.Remove(path)
 	ln, err := net.Listen("unix", path)
 	if err != nil {
@@ -169,6 +177,26 @@ func startSocketServer(rt *core.Runtime, path, token string) (*socketServer, err
 	log.Printf("Jean MCP proxy socket listening at %s", path)
 	go s.acceptLoop()
 	return s, nil
+}
+
+// writeTokenFile replaces path with an owner-only file that holds token.
+// O_EXCL after the remove refuses a symlink planted at path.
+func writeTokenFile(path, token string) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("Failed to replace Jean MCP token file: %w", err)
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return fmt.Errorf("Failed to write Jean MCP token file: %w", err)
+	}
+	_, err = f.WriteString(token)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return fmt.Errorf("Failed to write Jean MCP token file: %w", err)
+	}
+	return nil
 }
 
 func (s *socketServer) acceptLoop() {
@@ -236,7 +264,8 @@ func (s *socketServer) close() {
 }
 
 // handleSocketRequest checks the token and runs the tool call in line:
-// {"token","source","depth","name","arguments"}.
+// {"token","source","depth","name","arguments"}. With a run token, the
+// run's session is the caller, whatever "source" says.
 func handleSocketRequest(ctx context.Context, rt *core.Runtime, expectedToken string, line []byte) any {
 	body, err := decodeObject(line)
 	if err != nil {
@@ -244,7 +273,8 @@ func handleSocketRequest(ctx context.Context, rt *core.Runtime, expectedToken st
 	}
 	var provided string
 	_ = json.Unmarshal(body["token"], &provided)
-	if !validateToken(provided, expectedToken) {
+	runSession, isRunToken := runTokenSession(rt, provided)
+	if !isRunToken && !validateToken(provided, expectedToken) {
 		return map[string]any{"error": "unauthorized"}
 	}
 
@@ -254,6 +284,9 @@ func handleSocketRequest(ctx context.Context, rt *core.Runtime, expectedToken st
 		if str, ok := s.(string); ok {
 			source = str
 		}
+	}
+	if isRunToken {
+		source = runSession
 	}
 	call, terr := extractToolCall(body)
 	if terr != nil {
@@ -267,6 +300,27 @@ func handleSocketRequest(ctx context.Context, rt *core.Runtime, expectedToken st
 		return jsonrpcError(nil, terr.Code, terr.Message)
 	}
 	return jsonrpcOK(nil, result)
+}
+
+// runTokenSession returns the session of a run token whose run is still
+// running. ok is false for every other token.
+func runTokenSession(rt *core.Runtime, token string) (sessionID string, ok bool) {
+	sessionID, runID, secret, ok := jeanmcp.ParseRunToken(token)
+	if !ok {
+		return "", false
+	}
+	metadata, err := store.LoadMetadata(rt, sessionID)
+	if err != nil || metadata == nil {
+		return "", false
+	}
+	for _, run := range metadata.Runs {
+		if run.RunID != runID {
+			continue
+		}
+		active := run.Status == model.RunRunning || run.Status == model.RunResumable
+		return sessionID, active && validateToken(jeanmcp.RunSecretHash(secret), run.JeanMCPTokenHash)
+	}
+	return "", false
 }
 
 // validateToken compares in constant time. An empty expected token never

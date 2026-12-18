@@ -41,10 +41,13 @@ var orderedCommands = map[string]bool{
 }
 
 type wsClient struct {
-	id     core.ClientID
-	events chan []byte
-	lagged atomic.Bool
-	cancel context.CancelFunc
+	id core.ClientID
+	// byToken: the client signed in with the access token, not a cookie.
+	// A token rotation closes it.
+	byToken bool
+	events  chan []byte
+	lagged  atomic.Bool
+	cancel  context.CancelFunc
 }
 
 // clientMessage is an invoke ({"type":"invoke"} or the legacy untyped form)
@@ -142,6 +145,8 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		events: make(chan []byte, clientEventBuffer),
 		cancel: cancel,
 	}
+	method, _ := r.Context().Value(authMethodKey{}).(authMethod)
+	c.byToken = method == authToken
 	s.hub.add(c)
 	orderedDone := make(chan struct{})
 	defer func() {

@@ -93,15 +93,22 @@ func handleStdioMessage(line []byte, proxy func(toolCallRequest) (any, error)) a
 }
 
 // parentConnection is the socket, token and calling session of the Jean app
-// this process talks to.
+// this process talks to. A chat run gives its helper a run token
+// (RunTokenEnv). Other helpers, started from installed CLI configs, read the
+// socket token from the file next to the socket, so those configs hold no
+// secret.
 func parentConnection() (socket, token, source string, err error) {
 	socket, ok := os.LookupEnv(SocketEnv)
 	if !ok {
 		return "", "", "", fmt.Errorf("Missing %s", SocketEnv)
 	}
-	token, ok = os.LookupEnv(TokenEnv)
-	if !ok {
-		return "", "", "", fmt.Errorf("Missing %s", TokenEnv)
+	token = strings.TrimSpace(os.Getenv(RunTokenEnv))
+	if token == "" {
+		data, err := os.ReadFile(TokenPath(socket))
+		if err != nil {
+			return "", "", "", fmt.Errorf("Failed to read Jean MCP token (is Jean running?): %v", err)
+		}
+		token = strings.TrimSpace(string(data))
 	}
 	configured, hasConfigured := os.LookupEnv(SessionEnv)
 	inherited, hasInherited := os.LookupEnv(SessionIDEnv)

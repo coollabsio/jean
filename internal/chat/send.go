@@ -13,6 +13,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/sessions"
 	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/jeanmcp"
 	"github.com/coollabsio/jean/internal/preferences"
 	"github.com/coollabsio/jean/internal/projects"
 )
@@ -199,6 +200,8 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 	}
 	messageForBackend = withInterruptedTurnNote(plan.previousMetadata, messageForBackend)
 
+	// The run's Jean MCP token: it works only while this run runs.
+	runSecret, runSecretHash := jeanmcp.NewRunSecret()
 	writer, err := store.StartRun(rt, store.StartRunArgs{
 		SessionID: sid, WorktreeID: wid, SessionName: sessionName, Order: sessionOrder,
 		UserMessageID: userMessageID, UserMessage: req.Message,
@@ -207,12 +210,14 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 		EffortLevel:       runEffortLevel(effectiveBackend, effortLevel),
 		Backend:           core.Ptr(effectiveBackend),
 		CustomProfileName: customProfileName,
+		JeanMCPTokenHash:  runSecretHash,
 	})
 	if err != nil {
 		return model.ChatMessage{}, notAccepted(err.Error())
 	}
 	defer writer.Close()
 	runID := writer.RunID()
+	runToken := jeanmcp.RunToken(sid, runID, runSecret)
 	if needsSyntheticReply(effectiveBackend) {
 		// The reply reaches the run log only when the turn ends: keep it in
 		// memory meanwhile, for clients that reconnect mid-turn (#1021).
@@ -281,10 +286,10 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 	if mcpConfig == nil && req.DefaultMCPConfig {
 		mcpConfig = defaultMCPConfig(ctx, rt, session, wid, wpath, effectiveBackend, prefs)
 	}
-	turn.MCPConfig = deref(turnMCPConfig(ctx, rt, sid, effectiveBackend, session.DevinLocation, mcpConfig))
+	turn.MCPConfig = deref(turnMCPConfig(ctx, rt, sid, runToken, effectiveBackend, session.DevinLocation, mcpConfig))
 	if effectiveBackend == model.BackendMuse {
 		// Muse takes MCP servers per session (session/start config.mcpServers).
-		turn.JeanMCPEntry = buildJeanMCPEntry(ctx, rt, sid)
+		turn.JeanMCPEntry = buildJeanMCPEntry(ctx, rt, sid, runToken)
 	}
 
 	// The turn outlives the request: a client that disconnects does not
@@ -712,11 +717,11 @@ func buildHandoffMessage(rt *core.Runtime, sid, wid, message string, plan resume
 // turnMCPConfig always injects Jean MCP for the backends that honor a
 // runtime MCP config, so sends without a frontend config (magic, MCP) keep
 // Jean MCP enabled. Cloud Devin gets none.
-func turnMCPConfig(ctx context.Context, rt *core.Runtime, sid string, b model.Backend, location model.DevinLocation, frontend *string) *string {
+func turnMCPConfig(ctx context.Context, rt *core.Runtime, sid, runToken string, b model.Backend, location model.DevinLocation, frontend *string) *string {
 	switch {
 	case b == model.BackendClaude || b == model.BackendGrok || b == model.BackendCursor || b == model.BackendKiro || b == model.BackendCopilot ||
 		(b == model.BackendDevin && location == model.DevinLocal):
-		if merged := mergeIntoMCPConfig(ctx, rt, sid, frontend); merged != nil {
+		if merged := mergeIntoMCPConfig(ctx, rt, sid, runToken, frontend); merged != nil {
 			return merged
 		}
 		return frontend
