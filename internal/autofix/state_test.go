@@ -193,3 +193,30 @@ func TestScanGateSkipsOnlyUnchangedDisabledProjects(t *testing.T) {
 		t.Fatal("changed projects.json skipped")
 	}
 }
+
+func TestChangedSettingsMakeScanDue(t *testing.T) {
+	s := newState()
+	settings := testSettings(true)
+	settings.IntervalMinutes = 30
+	if !s.beginScanIfDue("p", &settings) {
+		t.Fatal("first scan not due")
+	}
+	s.endScan("p")
+	if s.beginScanIfDue("p", &settings) {
+		t.Fatal("scanned again with unchanged settings")
+	}
+	settings.IntervalMinutes = 2
+	if !s.beginScanIfDue("p", &settings) {
+		t.Fatal("changed settings did not make the scan due")
+	}
+	s.endScan("p")
+
+	until := core.NowSecs() + 600
+	s.mu.Lock()
+	s.project("p").rateLimitedUntil = &until
+	s.mu.Unlock()
+	settings.IntervalMinutes = 5
+	if s.beginScanIfDue("p", &settings) {
+		t.Fatal("changed settings bypassed the rate limit")
+	}
+}
