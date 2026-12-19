@@ -2,6 +2,7 @@ package autofix
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
 	"slices"
 	"sync"
@@ -24,6 +25,7 @@ const (
 type projectRuntime struct {
 	lastScanAt       *uint64
 	nextScanAt       uint64
+	scheduledWith    string // settings JSON that nextScanAt was computed from
 	rateLimitedUntil *uint64
 	lastError        *statusError
 	failedIssues     map[uint32]*failedIssue
@@ -116,9 +118,16 @@ func (s *state) beginScanIfDue(projectID string, settings *projects.ProjectAutoF
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p := s.project(projectID)
-	if p.scanning || now < p.nextScanAt {
+	// Changed settings make the project due, so a new interval or filter
+	// applies on the next tick instead of after the old schedule. The rate
+	// limit still holds.
+	current, _ := json.Marshal(settings)
+	changed := p.scheduledWith != "" && p.scheduledWith != string(current)
+	limited := p.rateLimitedUntil != nil && *p.rateLimitedUntil > now
+	if p.scanning || (now < p.nextScanAt && (!changed || limited)) {
 		return false
 	}
+	p.scheduledWith = string(current)
 	p.scanning = true
 	p.lastScanAt = &now
 	p.nextScanAt = now + interval
