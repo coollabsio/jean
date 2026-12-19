@@ -131,9 +131,45 @@ func (e emitter) thinking(content string) {
 func (e emitter) toolUse(id, name string, input model.Value) {
 	e.events.ToolUse(id, name, input, "")
 	e.events.ToolBlock(id)
+	if name == questionToolName {
+		e.setQuestionWaiting(true)
+	}
 }
 
-func (e emitter) toolResult(id, output string) { e.events.ToolResult(id, output, nil) }
+func (e emitter) toolResult(id, output string) {
+	call, live := store.LiveToolCall(e.sessionID, id)
+	e.events.ToolResult(id, output, nil)
+	if live && call.Name == questionToolName {
+		e.setQuestionWaiting(false)
+	}
+}
+
+const questionToolName = "question"
+
+// setQuestionWaiting saves that the session waits on an open question tool
+// call. The question blocks the turn, so the turn-end write comes too late
+// for clients that did not see the stream. Clearing only removes a question
+// wait, never a plan wait.
+func (e emitter) setQuestionWaiting(waiting bool) {
+	changed := false
+	store.UpdatePendingRequests(e.rt, e.sessionID, func(m *model.SessionMetadata) {
+		isQuestionWait := m.WaitingForInput && m.WaitingForInputType != nil && *m.WaitingForInputType == questionToolName
+		if waiting == isQuestionWait {
+			return
+		}
+		changed = true
+		m.WaitingForInput = waiting
+		m.WaitingForInputType = nil
+		if waiting {
+			kind := questionToolName
+			m.WaitingForInputType = &kind
+			m.IsReviewing = false
+		}
+	})
+	if changed {
+		e.rt.EmitCacheInvalidation("sessions")
+	}
+}
 
 func (e emitter) done(waitingForPlan bool) { e.events.Done(waitingForPlan) }
 

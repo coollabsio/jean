@@ -835,3 +835,19 @@ func TestInterruptedOpenCodeTurnKeepsItsReplyAndIsNamedInTheNextPrompt(t *testin
 		t.Errorf("the visible user message is the plain prompt: %q", run.UserMessage)
 	}
 }
+
+// A cancel clears the question wait the backend saved while the turn was
+// blocked, but leaves a plan wait as it was.
+func TestApplyCompletionStateCancelClearsQuestionWait(t *testing.T) {
+	question, plan := "question", "plan"
+	s := &model.Session{WaitingForInput: true, WaitingForInputType: &question}
+	applyCompletionState(s, completionState{cancelled: true})
+	if s.WaitingForInput || s.WaitingForInputType != nil {
+		t.Fatalf("question wait kept after cancel: %+v", s)
+	}
+	s = &model.Session{WaitingForInput: true, WaitingForInputType: &plan}
+	applyCompletionState(s, completionState{cancelled: true})
+	if !s.WaitingForInput {
+		t.Fatal("plan wait cleared by cancel")
+	}
+}

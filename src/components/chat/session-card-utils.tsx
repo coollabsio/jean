@@ -569,8 +569,14 @@ export function computeSessionCardData(
       hasPendingExitPlan)
   // When sessionSending is true, persisted waiting_for_input from TanStack Query
   // may be stale (not yet refetched after approval). Only use it as fallback when idle.
+  // OpenCode saves an open question while its turn is blocked, so a client
+  // that did not see the stream still shows the wait.
+  const hasPersistedOpencodeQuestion =
+    persistedWaitingForInput &&
+    session.backend === 'opencode' &&
+    session.waiting_for_input_type === 'question'
   const isWaiting = sessionSending
-    ? isWaitingFromMessages
+    ? isWaitingFromMessages || hasPersistedOpencodeQuestion
     : isWaitingFromMessages || isExplicitlyWaiting || persistedWaitingForInput
 
   // hasExitPlanMode should also consider persisted state
@@ -588,7 +594,7 @@ export function computeSessionCardData(
       hasPendingExitPlan ||
       (persistedWaitingForInput && inferredWaitingType === 'plan')
   const hasQuestion = sessionSending
-    ? hasStreamingQuestion || hasPendingQuestion
+    ? hasStreamingQuestion || hasPendingQuestion || hasPersistedOpencodeQuestion
     : hasStreamingQuestion ||
       hasPendingQuestion ||
       (persistedWaitingForInput && inferredWaitingType === 'question')

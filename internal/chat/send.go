@@ -587,7 +587,11 @@ type completionState struct {
 func applyCompletionState(s *model.Session, c completionState) {
 	switch {
 	case c.cancelled:
-		// A cancel leaves the waiting and reviewing state as it was.
+		// A cancel leaves the waiting and reviewing state as it was, except
+		// for a question the backend marked open while the turn was blocked.
+		if s.WaitingForInputType != nil && *s.WaitingForInputType == "question" {
+			applyNonWaitingCompletionState(s)
+		}
 	case queuedPromptSkipsPlanWait(len(s.QueuedMessages) > 0, c.hasQuestionTool, c.hasBlockingTool || c.waitingForPlan):
 		// A queued prompt is an explicit "continue now": the drain that runs
 		// right after this write must be able to dequeue it.

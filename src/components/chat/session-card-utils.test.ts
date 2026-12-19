@@ -902,6 +902,25 @@ describe('computeSessionCardData', () => {
     expect(card.status).toBe('input_required')
   })
 
+  it('shows a persisted OpenCode question while its turn is still sending', () => {
+    const session: Session = {
+      ...createBaseSession(),
+      backend: 'opencode',
+      waiting_for_input: true,
+      waiting_for_input_type: 'question',
+      last_run_status: 'running',
+      last_run_execution_mode: 'plan',
+    }
+    const storeState = createBaseStoreState({
+      sendingSessionIds: { 'session-1': true },
+    })
+
+    const card = computeSessionCardData(session, storeState)
+
+    expect(card.isWaiting).toBe(true)
+    expect(card.status).toBe('input_required')
+  })
+
   it('ignores stale persisted waiting state after a Claude turn starts sending', () => {
     const session: Session = {
       ...createBaseSession(),

@@ -36,3 +36,44 @@ func TestPermissionRequestIsSavedUntilReplied(t *testing.T) {
 		t.Fatalf("replied request still saved: %+v", got)
 	}
 }
+
+// An open question blocks the turn, so the session is saved as waiting for
+// input while the question is open, and not waiting once it is answered.
+func TestQuestionToolCallMarksSessionWaiting(t *testing.T) {
+	rt, events := newTestRuntime(t)
+	if err := store.WithMetadataMut(rt, "s1", "w1", "S", 0, func(m *model.SessionMetadata) error {
+		m.Runs = append(m.Runs, model.RunEntry{RunID: "r", Status: model.RunRunning})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	waiting := func() (bool, string) {
+		m, err := store.LoadMetadata(rt, "s1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		kind := ""
+		if m.WaitingForInputType != nil {
+			kind = *m.WaitingForInputType
+		}
+		return m.WaitingForInput, kind
+	}
+	store.BeginLiveReply("s1", "r")
+	t.Cleanup(func() { store.EndLiveReply("s1", "r") })
+	em := newEmitter(rt, "s1", "w1")
+	em.toolUse("call_other", "bash", model.Value(`{}`))
+	if on, _ := waiting(); on {
+		t.Fatal("a bash call must not mark the session waiting")
+	}
+	em.toolUse("call_q", "question", model.Value(`{"questions":[]}`))
+	if on, kind := waiting(); !on || kind != "question" {
+		t.Fatalf("open question: waiting=%v type=%q", on, kind)
+	}
+	if len(events.named("cache:invalidate")) == 0 {
+		t.Fatal("clients were not told to refetch")
+	}
+	em.toolResult("call_q", "answered")
+	if on, kind := waiting(); on || kind != "" {
+		t.Fatalf("answered question: waiting=%v type=%q", on, kind)
+	}
+}
