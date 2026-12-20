@@ -22,7 +22,13 @@ import remarkGfm from 'remark-gfm'
 import remend from 'remend'
 import { remarkFixInterruptedLists } from '@/lib/remark-fix-interrupted-lists'
 import { remarkLinkInlineCodeUrls } from '@/lib/remark-link-inline-code-urls'
-import { Copy, Check, ListChecks, Thumbtack } from '@/components/icons/reicon'
+import {
+  Copy,
+  Check,
+  ListChecks,
+  Thumbtack,
+  Trash2,
+} from '@/components/icons/reicon'
 import { MarkdownIcon } from '@/components/icons/MarkdownIcon'
 import { toast } from 'sonner'
 import { copyToClipboard } from '@/lib/clipboard'
@@ -33,16 +39,15 @@ import {
   TooltipContent,
 } from '@/components/ui/tooltip'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { useChatStore } from '@/store/chat-store'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import { lazyWithPreload } from '@/lib/lazy-preload'
-import {
-  rememberAddedRow,
-  setTableRowInPrompt,
-  tableToMarkdown,
-} from '@/lib/table-rows-prompt'
+import { tableToMarkdown, setTableRowInPrompt } from '@/lib/table-rows-prompt'
 import { useImageSrc } from './use-image-src'
 import { LinkIcon } from './link-icon'
 import {
@@ -106,14 +111,8 @@ interface TableRowsContextValue {
   promptRows: Set<number> | null
   /** Notes for rows in the prompt chip, by row index */
   promptNotes: Record<number, string>
-  /** Add or update a row in the prompt; `note === null` removes it. With
-   *  `focusChat`, an added row moves focus to the chat input, where Escape
-   *  takes it back out. */
-  onSetPromptRow: (
-    rowIndex: number,
-    note: string | null,
-    focusChat?: boolean
-  ) => void
+  /** Add or update a row in the prompt; `note === null` removes it */
+  onSetPromptRow: (rowIndex: number, note: string | null) => void
 }
 
 const TableRowsContext = createContext<TableRowsContextValue>({
@@ -456,7 +455,7 @@ interface PromptRowProps {
   rowIndex: number
   inPrompt: boolean
   note: string
-  onSave: (rowIndex: number, note: string | null, focusChat?: boolean) => void
+  onSave: (rowIndex: number, note: string | null) => void
 }
 
 /** Move focus to the previous or next prompt row in the same table body. */
@@ -467,63 +466,194 @@ function focusSiblingRow(row: HTMLElement, step: 1 | -1) {
 }
 
 /**
- * Table row that toggles itself in the prompt chip on click. Adding a row
- * moves focus to the chat input, where the user writes what to do with it
- * (not on mobile, where focus would open the on-screen keyboard on every
- * row). Escape there cancels the row and keeps the typed text. Notes from
- * earlier drafts stay on their rows.
+ * Table row that adds itself to the prompt chip on click and opens a small
+ * form under the row, with focus in the note field. The form also edits the
+ * note of a row that is already in the prompt, or removes the row.
  *
- * Keyboard: Up/Down move between rows, Enter/Space toggle the row, and
- * Delete/Backspace remove it. Keyboard toggles keep focus on the row, so
- * several rows can be picked in a row.
+ * Keyboard: Up/Down move between rows, Enter opens the note form (a second
+ * Enter adds the row to the prompt), Delete/Backspace remove the row.
+ *
+ * Closing the form: Enter/Save keep the note, Escape discards it. After a
+ * click-opened form, Enter/Save move focus to the chat input; otherwise focus
+ * returns to the row. A click outside keeps a changed note, and leaves focus
+ * where the click put it.
  */
 function PromptRow({ row, rowIndex, inPrompt, note, onSave }: PromptRowProps) {
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState(note)
+  const rowRef = useRef<HTMLElement>(null)
+  const noteRef = useRef<HTMLTextAreaElement>(null)
+  // Where focus goes when the form closes from inside (Enter, Save, Remove,
+  // Escape). Null after a click outside: focus stays where the click put it.
+  const closeFocusRef = useRef<'row' | 'chat' | null>(null)
+  // A click opened the form, and the click added the row to the prompt.
+  const fromClickRef = useRef(false)
   const isMobile = useIsMobile()
-  const toggle = (focusChat: boolean) => {
-    if (inPrompt) {
-      onSave(rowIndex, null)
-      return
-    }
-    onSave(rowIndex, note, focusChat)
+  const rowNumber = rowIndex + 1
+
+  const openForm = (fromClick: boolean) => {
+    closeFocusRef.current = null
+    fromClickRef.current = fromClick
+    setDraft(note)
+    setOpen(true)
+  }
+  const closeForm = (focus: 'row' | 'chat' | null) => {
+    closeFocusRef.current = focus
+    setOpen(false)
+  }
+  const saveNote = () => {
+    if (!inPrompt || draft.trim() !== note) onSave(rowIndex, draft)
+    // Skip the chat input on mobile to avoid the on-screen keyboard popup.
+    closeForm(fromClickRef.current && !isMobile ? 'chat' : 'row')
   }
 
-  return cloneElement(row, {
-    className: cn(
-      row.props.className,
-      'cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50',
-      inPrompt
-        ? 'bg-primary/10 shadow-[inset_3px_0_0_var(--primary)] hover:bg-primary/15'
-        : 'hover:bg-muted/50 focus-visible:bg-muted/50'
-    ),
-    tabIndex: 0,
-    'aria-selected': inPrompt,
-    'aria-label': inPrompt
-      ? `Row ${rowIndex + 1} is in the prompt`
-      : `Add row ${rowIndex + 1} to the prompt`,
-    title: note || undefined,
-    onClick: (event: React.MouseEvent<HTMLElement>) => {
-      const target = event.target as HTMLElement
-      if (target.closest(ROW_CLICK_IGNORE)) return
-      if (window.getSelection()?.toString()) return
-      toggle(!isMobile)
-    },
-    onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
-      if (event.target !== event.currentTarget) return
-      if (event.metaKey || event.ctrlKey || event.altKey) return
-      const row = event.currentTarget
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        focusSiblingRow(row, event.key === 'ArrowDown' ? 1 : -1)
-      } else if (event.key === 'Enter' || event.key === ' ') {
-        toggle(false)
-      } else if (event.key === 'Delete' || event.key === 'Backspace') {
-        if (inPrompt) onSave(rowIndex, null)
-      } else {
-        return
-      }
-      event.preventDefault()
-      event.stopPropagation()
-    },
-  } as Record<string, unknown>)
+  return (
+    <Popover
+      open={open}
+      onOpenChange={next => {
+        if (next) return
+        // Only a click or focus outside the form gets here (Escape is
+        // handled below). Keep a changed note instead of losing it.
+        const added = inPrompt || fromClickRef.current
+        if (added && draft.trim() !== note) onSave(rowIndex, draft)
+        closeForm(null)
+      }}
+    >
+      <PopoverAnchor asChild>
+        {cloneElement(row, {
+          ref: rowRef,
+          className: cn(
+            row.props.className,
+            'cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50',
+            inPrompt
+              ? 'bg-primary/10 shadow-[inset_3px_0_0_var(--primary)] hover:bg-primary/15'
+              : 'hover:bg-muted/50 focus-visible:bg-muted/50'
+          ),
+          tabIndex: 0,
+          'aria-selected': inPrompt,
+          title: note || undefined,
+          onClick: (event: React.MouseEvent<HTMLElement>) => {
+            const target = event.target as HTMLElement
+            if (target.closest(ROW_CLICK_IGNORE)) return
+            if (window.getSelection()?.toString()) return
+            if (open) {
+              // A click on the row of the open form keeps the form open.
+              noteRef.current?.focus()
+              return
+            }
+            if (!inPrompt) onSave(rowIndex, '')
+            openForm(true)
+          },
+          onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+            if (event.target !== event.currentTarget) return
+            if (event.metaKey || event.ctrlKey || event.altKey) return
+            const row = event.currentTarget
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              focusSiblingRow(row, event.key === 'ArrowDown' ? 1 : -1)
+            } else if (event.key === 'Enter' || event.key === ' ') {
+              openForm(false)
+            } else if (event.key === 'Delete' || event.key === 'Backspace') {
+              if (inPrompt) onSave(rowIndex, null)
+            } else {
+              return
+            }
+            event.preventDefault()
+            event.stopPropagation()
+          },
+        } as Record<string, unknown>)}
+      </PopoverAnchor>
+      <PopoverContent
+        align="start"
+        className="w-72 p-1.5"
+        // React bubbles portal events through the component tree: a long
+        // press in the note field would open the message context menu, which
+        // takes focus and closes this form (text selection on mobile).
+        onPointerDown={event => event.stopPropagation()}
+        onContextMenu={event => event.stopPropagation()}
+        onInteractOutside={event => {
+          // The row is the anchor: a click on it must not close the form.
+          if (rowRef.current?.contains(event.target as Node)) {
+            event.preventDefault()
+          }
+        }}
+        onEscapeKeyDown={event => {
+          event.preventDefault()
+          closeForm('row')
+        }}
+        onCloseAutoFocus={event => {
+          // Radix runs this after the close animation. After a click outside,
+          // focus is already on the clicked element (another row's form, the
+          // chat input): never pull it back.
+          event.preventDefault()
+          if (closeFocusRef.current === 'chat') {
+            window.dispatchEvent(new CustomEvent('focus-chat-input'))
+          } else if (closeFocusRef.current === 'row') {
+            rowRef.current?.focus({ preventScroll: true })
+          }
+        }}
+      >
+        <form
+          className="relative"
+          onSubmit={event => {
+            event.preventDefault()
+            saveNote()
+          }}
+        >
+          <Textarea
+            ref={noteRef}
+            aria-label={
+              inPrompt
+                ? `Row ${rowNumber} is in the prompt. Note (optional)`
+                : `Add row ${rowNumber} to the prompt. Note (optional)`
+            }
+            value={draft}
+            onChange={event => setDraft(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault()
+                saveNote()
+              }
+            }}
+            placeholder="Note (optional)"
+            rows={2}
+            className="min-h-0 resize-none border-0 bg-transparent py-1.5 pr-16 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
+            autoFocus
+            onFocus={event => {
+              const end = event.currentTarget.value.length
+              event.currentTarget.setSelectionRange(end, end)
+            }}
+          />
+          <div className="absolute right-1 bottom-1 flex gap-1">
+            {inPrompt && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-7 text-muted-foreground hover:text-destructive"
+                aria-label="Remove"
+                title="Remove from prompt"
+                onClick={() => {
+                  onSave(rowIndex, null)
+                  closeForm('row')
+                }}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            )}
+            <Button
+              type="submit"
+              size="icon"
+              className="size-7"
+              aria-label={inPrompt ? 'Save' : 'Add'}
+              title={inPrompt ? 'Save note' : 'Add to prompt'}
+            >
+              <Check className="size-3.5" />
+            </Button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
+  )
 }
 
 function ChecklistAwareThead({ children }: { children?: ReactNode }) {
@@ -700,19 +830,20 @@ function TableBlock({
   }, [sessionId, tableKey, source, tableOffset, tableEndOffset])
 
   const handleSetPromptRow = useCallback(
-    (rowIndex: number, note: string | null, focusChat = false) => {
+    (rowIndex: number, note: string | null) => {
       if (!sessionId || !tableKey || !tableRef.current) return
       // Adding a row to the prompt also checks it in the table checklist,
       // even when checklist mode is off (the check shows once it is on).
       if (note !== null) {
         useChatStore.getState().checkTableRow(sessionId, tableKey, rowIndex)
       }
-      const data = extractTableData(tableRef.current)
-      void setTableRowInPrompt(sessionId, tableKey, rowIndex, data, note)
-      if (note !== null && focusChat) {
-        rememberAddedRow(sessionId, tableKey, rowIndex, data)
-        window.dispatchEvent(new CustomEvent('focus-chat-input'))
-      }
+      void setTableRowInPrompt(
+        sessionId,
+        tableKey,
+        rowIndex,
+        extractTableData(tableRef.current),
+        note
+      )
     },
     [sessionId, tableKey]
   )
