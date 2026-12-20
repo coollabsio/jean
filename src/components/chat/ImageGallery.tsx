@@ -1,0 +1,481 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { VisuallyHidden } from '@radix-ui/react-visually-hidden'
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  XIcon,
+} from '@/components/icons/reicon'
+import {
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Kbd, KbdGroup } from '@/components/ui/kbd'
+import { useImageSrc } from '@/components/ui/use-image-src'
+import { ZoomableImage } from '@/components/ui/zoomable-image'
+import { useIsMobile } from '@/hooks/use-mobile'
+import {
+  findImageNoteChip,
+  imageNoteText,
+  setImageNoteInPrompt,
+} from '@/lib/image-note-prompt'
+import { queryClient } from '@/lib/query-client'
+import { parseServerResourceKey } from '@/lib/server-resource'
+import { cn } from '@/lib/utils'
+import { chatQueryKeys } from '@/services/chat'
+import { useChatStore } from '@/store/chat-store'
+import { usePreviewStore } from '@/store/preview-store'
+import type { PendingTextFile, Session } from '@/types/chat'
+import { COMPOSER_SURFACE_CLASS } from './composer-surface'
+import {
+  collectSessionImages,
+  sessionImageCaption,
+  sessionImageNoteLabel,
+} from './session-images'
+
+/** One slide. Only images with a `noteLabel` take a note. */
+interface GalleryItem {
+  path: string
+  caption?: string
+  noteLabel?: string
+}
+
+export function fileName(path: string): string {
+  return path.split(/[/\\]/).pop() || path
+}
+
+/** An image by path, loaded from the server that owns it. */
+export function PathImage({
+  path,
+  serverId,
+  className,
+  alt = fileName(path),
+}: {
+  path: string
+  serverId?: string
+  className?: string
+  alt?: string
+}) {
+  const src = useImageSrc(path, serverId)
+  return src ? (
+    <img
+      src={src}
+      alt={alt}
+      className={className}
+      loading="lazy"
+      decoding="async"
+    />
+  ) : (
+    <div className={cn('animate-pulse', className)} />
+  )
+}
+
+/** Thumbnail that starts loading only once it scrolls into the strip. */
+function LazyThumb({ path, serverId }: { path: string; serverId?: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [visible, setVisible] = useState(
+    () => typeof IntersectionObserver === 'undefined'
+  )
+  useEffect(() => {
+    const element = ref.current
+    if (visible || !element) return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setVisible(true)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [visible])
+  return (
+    <span ref={ref} className="block size-full">
+      {visible && (
+        <PathImage
+          path={path}
+          serverId={serverId}
+          alt=""
+          className="size-full object-cover"
+        />
+      )}
+    </span>
+  )
+}
+
+function NoteBox({
+  savedNote,
+  autoFocus,
+  blurOnSubmit,
+  onSubmit,
+}: {
+  savedNote: string
+  autoFocus: boolean
+  blurOnSubmit: boolean
+  onSubmit: (note: string) => void
+}) {
+  const [value, setValue] = useState(savedNote)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const note = value.trim()
+  const action =
+    note && note === savedNote ? 'saved' : !note && savedNote ? 'remove' : 'add'
+
+  return (
+    <form
+      className={cn(
+        COMPOSER_SURFACE_CLASS,
+        'mx-3 flex h-11 items-center gap-2 rounded-lg border px-3 text-foreground sm:mx-auto sm:w-full sm:max-w-2xl'
+      )}
+      onSubmit={event => {
+        event.preventDefault()
+        if (!note && !savedNote) return
+        onSubmit(note)
+        if (blurOnSubmit) inputRef.current?.blur()
+      }}
+    >
+      <input
+        ref={inputRef}
+        value={value}
+        onChange={event => setValue(event.target.value)}
+        autoFocus={autoFocus}
+        placeholder="Note about this image…"
+        aria-label="Note about this image"
+        enterKeyHint="done"
+        className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
+      />
+      <button
+        type="submit"
+        disabled={action === 'saved' || (!note && !savedNote)}
+        className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground transition-colors enabled:hover:text-foreground"
+      >
+        {action === 'saved' ? (
+          <>
+            <Check className="size-3.5" />
+            In message
+          </>
+        ) : (
+          <>
+            {action === 'remove' ? 'Remove from message' : 'Add to message'}
+            <Kbd>↵</Kbd>
+          </>
+        )}
+      </button>
+    </form>
+  )
+}
+
+const NAV_BUTTON_CLASS =
+  'absolute top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20'
+
+function isEditingText(target: EventTarget | null): boolean {
+  return (
+    (target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement) &&
+    target.value !== ''
+  )
+}
+
+/**
+ * Full-screen gallery: top bar, the image, its caption, a thumbnail strip,
+ * and a note box for images that belong to the session.
+ */
+function ImageGalleryContent({
+  items,
+  serverId,
+  sessionId,
+  initialIndex,
+  focusNote,
+}: {
+  items: GalleryItem[]
+  serverId?: string
+  sessionId?: string
+  initialIndex: number
+  focusNote: boolean
+}) {
+  const [{ index, direction }, setSlide] = useState({
+    index: initialIndex,
+    direction: 0,
+  })
+  const [chromeVisible, setChromeVisible] = useState(true)
+  const isMobile = useIsMobile()
+  const hasMany = items.length > 1
+  const item = items[index] ?? items[0]
+  // This component stays mounted after close (for the close animation and
+  // until the next preview), so the arrow listener must follow `open`.
+  const open = usePreviewStore(state => state.open)
+  const textFiles = useChatStore(state =>
+    sessionId ? state.pendingTextFiles[sessionId] : undefined
+  )
+  const notes = useMemo(() => {
+    const byPath = new Map<string, string>()
+    for (const tf of textFiles ?? []) {
+      if (tf.imageNote) {
+        byPath.set(tf.imageNote.imagePath, imageNoteText(tf.content))
+      }
+    }
+    return byPath
+  }, [textFiles])
+  const activeThumbRef = useRef<HTMLButtonElement>(null)
+
+  const step = (delta: 1 | -1) =>
+    setSlide(({ index: current }) => ({
+      index: (current + delta + items.length) % items.length,
+      direction: delta,
+    }))
+  const show = (next: number) =>
+    setSlide(({ index: current }) => ({
+      index: next,
+      direction: next === current ? 0 : next > current ? 1 : -1,
+    }))
+
+  // Window capture phase: arrows work whatever has focus, and do not reach
+  // the app keyboard navigation behind the dialog. Typed note text keeps
+  // its arrows for the caret.
+  useEffect(() => {
+    if (!open || !hasMany) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      if (isEditingText(event.target)) return
+      event.preventDefault()
+      event.stopPropagation()
+      const delta = event.key === 'ArrowLeft' ? -1 : 1
+      setSlide(({ index: current }) => ({
+        index: (current + delta + items.length) % items.length,
+        direction: delta,
+      }))
+    }
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => window.removeEventListener('keydown', handleKeyDown, true)
+  }, [open, hasMany, items.length])
+
+  useEffect(() => {
+    activeThumbRef.current?.scrollIntoView?.({
+      block: 'nearest',
+      inline: 'center',
+      behavior: 'smooth',
+    })
+  }, [index])
+
+  if (!item) return null
+  const close = () => usePreviewStore.getState().closePreview()
+  const canNote = Boolean(sessionId && item.noteLabel !== undefined)
+  const chromeClass = cn(!chromeVisible && 'hidden')
+
+  return (
+    <DialogContent
+      showCloseButton={false}
+      // z-[90]: above the mobile right panel sheet (z-[80]), like the file viewer.
+      // dark: the gallery is always black, so the note box uses dark colors.
+      overlayClassName="z-[90] bg-black"
+      className="dark z-[90] !h-dvh !w-screen !max-w-none !max-h-none gap-0 overflow-hidden !rounded-none border-0 bg-transparent p-0 text-white shadow-none"
+    >
+      <VisuallyHidden>
+        <DialogTitle>Images</DialogTitle>
+        <DialogDescription>Image gallery</DialogDescription>
+      </VisuallyHidden>
+
+      <div
+        className={cn(
+          'relative flex h-12 shrink-0 items-center px-2 pt-[env(safe-area-inset-top)] box-content',
+          chromeClass
+        )}
+      >
+        <button
+          type="button"
+          onClick={close}
+          aria-label="Close"
+          className="flex h-10 items-center gap-2 rounded-full px-2.5 text-white transition-colors hover:bg-white/10"
+        >
+          <XIcon className="size-5" />
+          {!isMobile && <Kbd>Esc</Kbd>}
+        </button>
+        {hasMany && (
+          <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-sm text-white/80 tabular-nums">
+            {index + 1} / {items.length}
+          </span>
+        )}
+        {hasMany && !isMobile && (
+          <KbdGroup className="ml-auto pr-2">
+            <Kbd>←</Kbd>
+            <Kbd>→</Kbd>
+          </KbdGroup>
+        )}
+      </div>
+
+      <div
+        className={cn(
+          'relative flex min-h-0 flex-1',
+          !isMobile && 'px-16 py-2'
+        )}
+      >
+        <ZoomableImage
+          key={`${index}-${item.path}`}
+          onSwipe={hasMany ? step : undefined}
+          onTap={isMobile ? () => setChromeVisible(v => !v) : undefined}
+          className={cn(
+            'size-full',
+            direction !== 0 && 'animate-in fade-in-0 duration-200 ease-out',
+            direction === 1 && 'slide-in-from-right',
+            direction === -1 && 'slide-in-from-left'
+          )}
+        >
+          <PathImage
+            path={item.path}
+            serverId={serverId}
+            className={
+              isMobile
+                ? 'size-full object-contain'
+                : 'max-h-full max-w-full rounded-md object-contain'
+            }
+          />
+        </ZoomableImage>
+        {hasMany && !isMobile && (
+          <>
+            <button
+              type="button"
+              onClick={() => step(-1)}
+              aria-label="Previous image"
+              className={cn(NAV_BUTTON_CLASS, 'left-3')}
+            >
+              <ChevronLeft className="size-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => step(1)}
+              aria-label="Next image"
+              className={cn(NAV_BUTTON_CLASS, 'right-3')}
+            >
+              <ChevronRight className="size-5" />
+            </button>
+          </>
+        )}
+      </div>
+
+      <div
+        className={cn(
+          'flex shrink-0 flex-col gap-1 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]',
+          chromeClass
+        )}
+      >
+        {item.caption && (
+          <p className="truncate px-4 text-center text-xs text-white/70">
+            {item.caption}
+          </p>
+        )}
+        {hasMany && (
+          <div className="overflow-x-auto [scrollbar-width:none]">
+            <div className="mx-auto flex w-fit gap-1.5 px-4 py-1.5">
+              {items.map((thumb, thumbIndex) => (
+                <button
+                  key={thumb.path}
+                  ref={thumbIndex === index ? activeThumbRef : undefined}
+                  type="button"
+                  onClick={() => show(thumbIndex)}
+                  aria-label={`Show image ${thumbIndex + 1}`}
+                  aria-current={thumbIndex === index}
+                  className={cn(
+                    'relative size-12 shrink-0 overflow-hidden rounded-md bg-white/5 transition-opacity',
+                    thumbIndex === index
+                      ? 'opacity-100 ring-2 ring-white'
+                      : 'opacity-50 hover:opacity-80'
+                  )}
+                >
+                  <LazyThumb path={thumb.path} serverId={serverId} />
+                  {notes.has(thumb.path) && (
+                    <span
+                      aria-label="Has a note"
+                      className="absolute top-1 right-1 size-2 rounded-full bg-primary ring-1 ring-black"
+                    />
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {canNote && sessionId && (
+          <NoteBox
+            key={item.path}
+            savedNote={notes.get(item.path) ?? ''}
+            autoFocus={focusNote && index === initialIndex}
+            blurOnSubmit={isMobile}
+            onSubmit={note =>
+              void setImageNoteInPrompt(
+                sessionId,
+                item.path,
+                item.noteLabel ?? '',
+                note
+              )
+            }
+          />
+        )}
+      </div>
+    </DialogContent>
+  )
+}
+
+export interface OpenImageGalleryOptions {
+  /** With a session, the gallery holds every image of its loaded messages. */
+  sessionId?: string
+  /** Server that owns the files; derived from `sessionId` when absent. */
+  serverId?: string
+  /** Images to show when the session does not hold `initialPath`. */
+  paths?: string[]
+  /** The image to open at. */
+  initialPath: string
+  /** Put the cursor in the note box (opened from a note chip). */
+  focusNote?: boolean
+}
+
+function galleryItems(
+  { sessionId, paths, initialPath }: OpenImageGalleryOptions,
+  textFiles: PendingTextFile[] | undefined
+): GalleryItem[] {
+  const messages = sessionId
+    ? (queryClient.getQueryData<Session | null>(
+        chatQueryKeys.session(sessionId)
+      )?.messages ?? [])
+    : []
+  const items: GalleryItem[] = collectSessionImages(messages).map(image => ({
+    path: image.path,
+    caption: sessionImageCaption(image),
+    noteLabel: sessionImageNoteLabel(image),
+  }))
+  if (items.some(item => item.path === initialPath)) return items
+
+  // Not in the loaded messages (still streaming, or a pending image): add the
+  // caller's own images. A note chip still names its image.
+  const known = new Set(items.map(item => item.path))
+  for (const path of [...(paths ?? []), initialPath]) {
+    if (known.has(path)) continue
+    known.add(path)
+    items.push({
+      path,
+      noteLabel: findImageNoteChip(textFiles, path)?.imageNote?.label,
+    })
+  }
+  return items
+}
+
+/** Show images full screen, starting at `initialPath`. */
+export function openImageGallery(options: OpenImageGalleryOptions) {
+  const { sessionId, initialPath, focusNote = false } = options
+  const serverId =
+    options.serverId ??
+    (sessionId ? parseServerResourceKey(sessionId)?.serverId : undefined)
+  const textFiles = sessionId
+    ? useChatStore.getState().pendingTextFiles[sessionId]
+    : undefined
+  const items = galleryItems(options, textFiles)
+  const initialIndex = Math.max(
+    0,
+    items.findIndex(item => item.path === initialPath)
+  )
+  usePreviewStore
+    .getState()
+    .openPreview(
+      <ImageGalleryContent
+        items={items}
+        serverId={serverId}
+        sessionId={sessionId}
+        initialIndex={initialIndex}
+        focusNote={focusNote}
+      />
+    )
+}

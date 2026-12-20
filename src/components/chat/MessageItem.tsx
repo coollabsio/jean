@@ -37,10 +37,8 @@ import {
 } from './tool-call-utils'
 import { PlanDisplay } from './PlanFileDisplay'
 import { ImageLightbox } from './ImageLightbox'
-import {
-  ScreenshotGallery,
-  extractScreenshotBlocks,
-} from '@/components/ui/screenshot-gallery'
+import { ScreenshotGallery } from '@/components/ui/screenshot-gallery'
+import { extractScreenshotBlocks } from '@/lib/screenshot-blocks'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import { TextFileLightbox } from './TextFileLightbox'
 import { FileMentionBadge } from './FileMentionBadge'
@@ -544,6 +542,8 @@ export const MessageItem = memo(function MessageItem({
             <ImageLightbox
               key={`${message.id}-img-${idx}`}
               src={path}
+              galleryPaths={imagePaths}
+              sessionId={sessionId}
               serverId={
                 messageServerId === 'local' ? undefined : messageServerId
               }
@@ -738,6 +738,7 @@ export const MessageItem = memo(function MessageItem({
                             return (
                               <SteeredPromptGroup
                                 texts={item.texts}
+                                sessionId={sessionId}
                                 settings={turnPrompt}
                                 worktreePath={worktreePath}
                                 serverId={
@@ -887,6 +888,7 @@ export const MessageItem = memo(function MessageItem({
                     <div>
                       <ScreenshotGallery
                         paths={screenshotPaths}
+                        sessionId={sessionId}
                         serverId={
                           messageServerId === 'local'
                             ? undefined

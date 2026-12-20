@@ -1596,6 +1596,15 @@ export interface PendingTextFile {
     rows: number[]
     notes?: Record<number, string>
   }
+  /**
+   * Set when this chip holds the user's note about one image already in the
+   * chat (`src/lib/image-note-prompt.ts`). `label` names the image in the
+   * chip, e.g. "17:29" or "17:31 · agent".
+   */
+  imageNote?: {
+    imagePath: string
+    label: string
+  }
 }
 
 /**

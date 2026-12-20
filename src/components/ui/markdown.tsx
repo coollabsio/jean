@@ -51,11 +51,9 @@ import {
   markRemoteImageLoaded,
 } from '@/lib/remote-image'
 import { Download, ImageIcon } from '@/components/icons/reicon'
-import {
-  ScreenshotGallery,
-  openImageGallery,
-  parseScreenshotPaths,
-} from './screenshot-gallery'
+import { ScreenshotGallery } from './screenshot-gallery'
+import { openImageGallery } from '@/components/chat/ImageGallery'
+import { parseScreenshotPaths } from '@/lib/screenshot-blocks'
 
 export const MermaidBlock = lazyWithPreload(() =>
   import('./mermaid-block').then(module => ({ default: module.MermaidBlock }))
@@ -188,6 +186,7 @@ function CodeBlock({ children }: { children: ReactNode }) {
       return (
         <ScreenshotGallery
           paths={paths}
+          sessionId={sessionId ?? undefined}
           serverId={
             sessionId ? parseServerResourceKey(sessionId)?.serverId : undefined
           }
@@ -310,7 +309,7 @@ function MarkdownImage({
         // Images inside links open the preview, not the link
         e.preventDefault()
         e.stopPropagation()
-        openImageGallery([src], serverId)
+        openImageGallery({ serverId, paths: [src], initialPath: src })
       }}
       className="max-w-full cursor-zoom-in rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >

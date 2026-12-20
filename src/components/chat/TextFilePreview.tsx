@@ -25,6 +25,9 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Markdown } from '@/components/ui/markdown'
 import { MessageThreadContextMenu } from './message-thread-context-menu'
 import { useChatStore } from '@/store/chat-store'
+import { imageNoteText } from '@/lib/image-note-prompt'
+import { parseServerResourceKey } from '@/lib/server-resource'
+import { openImageGallery, PathImage } from './ImageGallery'
 
 function isMarkdownFile(filename: string | undefined): boolean {
   if (!filename) return false
@@ -47,6 +50,48 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/** Chip of a note about an image in the chat; a click opens the gallery. */
+function ImageNoteChip({
+  textFile,
+  imageNote,
+  sessionId,
+}: {
+  textFile: PendingTextFile
+  imageNote: NonNullable<PendingTextFile['imageNote']>
+  sessionId: string
+}) {
+  const serverId = parseServerResourceKey(sessionId)?.serverId
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        openImageGallery({
+          sessionId,
+          serverId,
+          initialPath: imageNote.imagePath,
+          focusNote: true,
+        })
+      }
+      className="flex h-16 max-w-60 items-center gap-2 rounded-md border border-border/50 bg-muted pr-3 pl-1.5 cursor-pointer transition-colors hover:border-foreground/20 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+    >
+      <PathImage
+        path={imageNote.imagePath}
+        serverId={serverId}
+        alt=""
+        className="size-12 shrink-0 rounded object-cover"
+      />
+      <div className="flex min-w-0 flex-col items-start text-left">
+        <span className="text-xs text-muted-foreground">
+          Image · {imageNote.label}
+        </span>
+        <span className="w-full truncate text-xs font-medium">
+          {imageNoteText(textFile.content)}
+        </span>
+      </div>
+    </button>
+  )
 }
 
 /**
@@ -153,21 +198,29 @@ export function TextFilePreview({
       <div className="flex flex-wrap gap-2 px-4 py-2 md:px-6">
         {textFiles.map(textFile => (
           <div key={textFile.id} className="relative group">
-            <button
-              type="button"
-              onClick={() => setOpenFileId(textFile.id)}
-              className="flex items-center gap-2 h-16 px-3 rounded-md border border-border/50 bg-muted cursor-pointer hover:border-foreground/20 transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-            >
-              <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
-              <div className="flex flex-col items-start text-left min-w-0">
-                <span className="text-xs font-medium truncate max-w-[120px]">
-                  {textFile.filename}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {formatBytes(textFile.size)}
-                </span>
-              </div>
-            </button>
+            {textFile.imageNote ? (
+              <ImageNoteChip
+                textFile={textFile}
+                imageNote={textFile.imageNote}
+                sessionId={sessionId}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setOpenFileId(textFile.id)}
+                className="flex items-center gap-2 h-16 px-3 rounded-md border border-border/50 bg-muted cursor-pointer hover:border-foreground/20 transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+              >
+                <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
+                <div className="flex flex-col items-start text-left min-w-0">
+                  <span className="text-xs font-medium truncate max-w-[120px]">
+                    {textFile.filename}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {formatBytes(textFile.size)}
+                  </span>
+                </div>
+              </button>
+            )}
             {!disabled && (
               <Tooltip>
                 <TooltipTrigger asChild>

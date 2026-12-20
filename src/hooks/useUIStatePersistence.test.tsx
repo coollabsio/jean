@@ -384,6 +384,9 @@ describe('useUIStatePersistence — terminal restore on web refresh', () => {
         if (path === '/tmp/pasted-texts/paste-1.txt') {
           return { content: 'hydrated paste body', size: 19 }
         }
+        if (path === '/tmp/pasted-texts/note-1.txt') {
+          return { content: 'note body', size: 9 }
+        }
         throw new Error(`unexpected path: ${path}`)
       }
       return undefined
@@ -411,6 +414,13 @@ describe('useUIStatePersistence — terminal restore on web refresh', () => {
                 rows: [0, 2],
                 notes: { 2: 'check this' },
               },
+            },
+            {
+              id: 'txt-2',
+              path: '/tmp/pasted-texts/note-1.txt',
+              filename: 'note-1.txt',
+              size: 9,
+              image_note: { image_path: '/tmp/shot.png', label: '17:29' },
             },
           ],
         },
@@ -454,6 +464,14 @@ describe('useUIStatePersistence — terminal restore on web refresh', () => {
               rows: [0, 2],
               notes: { 2: 'check this' },
             },
+          },
+          {
+            id: 'txt-2',
+            path: '/tmp/pasted-texts/note-1.txt',
+            filename: 'note-1.txt',
+            size: 9,
+            content: 'note body',
+            imageNote: { imagePath: '/tmp/shot.png', label: '17:29' },
           },
         ],
       })
@@ -588,6 +606,14 @@ describe('useUIStatePersistence — terminal restore on web refresh', () => {
       content: 'pasted body',
       tableRows: { tableKey: 'msg-1:0', rows: [1], notes: {} },
     })
+    useChatStore.getState().addPendingTextFile('session-1', {
+      id: 'txt-2',
+      path: '/tmp/pasted-texts/note-1.txt',
+      filename: 'note-1.txt',
+      size: 9,
+      content: 'note body',
+      imageNote: { imagePath: '/tmp/shot.png', label: '17:29' },
+    })
     // Loading placeholders must not be persisted.
     useChatStore.getState().addPendingImage('session-1', {
       id: 'img-loading',
@@ -618,6 +644,13 @@ describe('useUIStatePersistence — terminal restore on web refresh', () => {
                 filename: 'paste-1.txt',
                 size: 12,
                 table_rows: { table_key: 'msg-1:0', rows: [1] },
+              },
+              {
+                id: 'txt-2',
+                path: '/tmp/pasted-texts/note-1.txt',
+                filename: 'note-1.txt',
+                size: 9,
+                image_note: { image_path: '/tmp/shot.png', label: '17:29' },
               },
             ],
           },

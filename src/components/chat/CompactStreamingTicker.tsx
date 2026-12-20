@@ -355,6 +355,7 @@ export const CompactStreamingTicker = memo(function CompactStreamingTicker(
               <SteeredPromptGroup
                 key={key}
                 texts={segment.texts}
+                sessionId={sessionId}
                 settings={props.turnPrompt}
                 worktreePath={worktreePath}
                 serverId={serverId}
@@ -392,6 +393,7 @@ export const CompactStreamingTicker = memo(function CompactStreamingTicker(
       <div className="space-y-3">
         <SteeredPromptGroup
           texts={steeredTexts}
+          sessionId={sessionId}
           settings={props.turnPrompt}
           worktreePath={worktreePath}
           serverId={serverId}
@@ -417,6 +419,7 @@ export const CompactStreamingTicker = memo(function CompactStreamingTicker(
     <div className="space-y-3">
       <SteeredPromptGroup
         texts={steeredTexts}
+        sessionId={sessionId}
         settings={props.turnPrompt}
         worktreePath={worktreePath}
         serverId={serverId}

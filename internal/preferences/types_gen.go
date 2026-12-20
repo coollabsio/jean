@@ -1621,6 +1621,7 @@ type PendingTextFileDraft struct {
 	Size      uint64                 `json:"size"`
 	Content   *string                `json:"content,omitempty"`
 	TableRows *PendingTableRowsDraft `json:"table_rows,omitempty"`
+	ImageNote *PendingImageNoteDraft `json:"image_note,omitempty"`
 }
 
 // UnmarshalJSON fills missing keys with the field default, rejects missing
@@ -1633,6 +1634,7 @@ func (x *PendingTextFileDraft) UnmarshalJSON(data []byte) error {
 	*x = PendingTextFileDraft{
 		Content:   nil,
 		TableRows: nil,
+		ImageNote: nil,
 	}
 	return firstError(
 		decodeField(obj, fieldSpec{key: "id", alias: "", required: true, nullable: false}, &x.ID),
@@ -1641,6 +1643,26 @@ func (x *PendingTextFileDraft) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "size", alias: "", required: true, nullable: false}, &x.Size),
 		decodeField(obj, fieldSpec{key: "content", alias: "", required: false, nullable: true}, &x.Content),
 		decodeField(obj, fieldSpec{key: "table_rows", alias: "", required: false, nullable: true}, &x.TableRows),
+		decodeField(obj, fieldSpec{key: "image_note", alias: "", required: false, nullable: true}, &x.ImageNote),
+	)
+}
+
+type PendingImageNoteDraft struct {
+	ImagePath string `json:"image_path"`
+	Label     string `json:"label"`
+}
+
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
+func (x *PendingImageNoteDraft) UnmarshalJSON(data []byte) error {
+	obj, err := decodeObject(data, "PendingImageNoteDraft")
+	if err != nil {
+		return err
+	}
+	*x = PendingImageNoteDraft{}
+	return firstError(
+		decodeField(obj, fieldSpec{key: "image_path", alias: "", required: true, nullable: false}, &x.ImagePath),
+		decodeField(obj, fieldSpec{key: "label", alias: "", required: false, nullable: false}, &x.Label),
 	)
 }
 

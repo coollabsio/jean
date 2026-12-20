@@ -312,6 +312,7 @@ export const StreamingMessage = memo(function StreamingMessage({
                                       return (
                                         <SteeredPromptGroup
                                           texts={item.texts}
+                                          sessionId={sessionId}
                                           settings={turnPrompt}
                                           worktreePath={worktreePath}
                                           serverId={serverId}

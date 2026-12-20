@@ -16,6 +16,7 @@ vi.mock('@/lib/transport', async importOriginal => ({
 }))
 vi.mock('@/lib/remote-connections', () => ({
   getActiveRemoteConnection: () => null,
+  setSshProfileLifecycle: vi.fn(),
   getRemoteConnections: () => [
     { id: 'remote-1', url: 'https://jean.example', token: 'image-token' },
   ],
@@ -646,10 +647,10 @@ describe('Markdown', () => {
 
     fireEvent.click(stack)
     expect(await screen.findByText('1 / 5')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Next screenshot' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next image' }))
     expect(screen.getByText('2 / 5')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Previous screenshot' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Previous screenshot' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Previous image' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Previous image' }))
     expect(screen.getByText('5 / 5')).toBeTruthy()
     const last = await screen.findByAltText('e.png')
     expect(last.getAttribute('src')).toBe('https://x.dev/e.png')

@@ -1,4 +1,10 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
 import { cn } from '@/lib/utils'
 
 const MAX_SCALE = 5
@@ -18,6 +24,11 @@ interface View {
   y: number
 }
 
+interface Size {
+  width: number
+  height: number
+}
+
 const IDENTITY: View = { scale: 1, x: 0, y: 0 }
 
 function distance(a: Point, b: Point): number {
@@ -29,19 +40,61 @@ function midpoint(a: Point, b: Point): Point {
 }
 
 /**
+ * Shown size of the content at scale 1. An image with `object-contain` can be
+ * smaller than its box, so it is fitted from its natural size. `null` when
+ * there is nothing laid out to measure.
+ */
+function contentSize(content: HTMLElement | null): Size | null {
+  const target =
+    content?.querySelector('img') ??
+    (content?.firstElementChild as HTMLElement | null)
+  if (!target || !(target instanceof HTMLElement)) return null
+  const { offsetWidth: width, offsetHeight: height } = target
+  if (width <= 0 || height <= 0) return null
+  if (target instanceof HTMLImageElement && target.naturalWidth > 0) {
+    const fit = Math.min(
+      width / target.naturalWidth,
+      height / target.naturalHeight
+    )
+    return {
+      width: target.naturalWidth * fit,
+      height: target.naturalHeight * fit,
+    }
+  }
+  return { width, height }
+}
+
+/** Keep zoomed content covering the stage: it cannot be dragged out of it. */
+export function clampView(view: View, stage: Size, content: Size): View {
+  const limit = (stageSide: number, contentSide: number) =>
+    Math.max(0, (contentSide * view.scale - stageSide) / 2)
+  const maxX = limit(stage.width, content.width)
+  const maxY = limit(stage.height, content.height)
+  return {
+    scale: view.scale,
+    x: Math.min(maxX, Math.max(-maxX, view.x)),
+    y: Math.min(maxY, Math.max(-maxY, view.y)),
+  }
+}
+
+/**
  * Pinch-zoom, drag-pan, and double-tap/double-click zoom for its children.
  * The page viewport disables browser zoom, so images need their own.
  * With `onSwipe`, a horizontal drag at scale 1 moves the content with the
  * finger and calls `onSwipe(1)` (next) or `onSwipe(-1)` (previous) on release.
+ * With `onTap`, a single tap (no second tap follows) calls it.
+ * Zoomed content is clipped by this container and cannot be panned out of it.
  */
 export function ZoomableImage({
   children,
   className,
   onSwipe,
+  onTap,
 }: {
   children: ReactNode
   className?: string
   onSwipe?: (direction: 1 | -1) => void
+  onTap?: () => void
 }) {
   const [view, setView] = useState<View>(IDENTITY)
   const [dragging, setDragging] = useState(false)
@@ -53,10 +106,30 @@ export function ZoomableImage({
     spread: number
   } | null>(null)
   const tap = useRef({ downAt: 0, moved: false, lastTapAt: -Infinity })
+  const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
 
-  const apply = (next: View) => {
-    viewRef.current = next
-    setView(next)
+  useEffect(
+    () => () => {
+      if (tapTimer.current) clearTimeout(tapTimer.current)
+    },
+    []
+  )
+
+  const cancelTap = () => {
+    if (tapTimer.current) clearTimeout(tapTimer.current)
+    tapTimer.current = null
+  }
+
+  const apply = (next: View, stage?: HTMLElement) => {
+    const content = stage ? contentSize(contentRef.current) : null
+    const rect = stage?.getBoundingClientRect()
+    const clamped =
+      content && rect && next.scale > 1
+        ? clampView(next, { width: rect.width, height: rect.height }, content)
+        : next
+    viewRef.current = clamped
+    setView(clamped)
   }
 
   /** Pointer position relative to the container center. */
@@ -89,6 +162,7 @@ export function ZoomableImage({
       event.currentTarget.setPointerCapture?.(event.pointerId)
     }
     pointers.current.set(event.pointerId, local(event))
+    cancelTap()
     if (pointers.current.size === 1) {
       tap.current.downAt = event.timeStamp
       tap.current.moved = false
@@ -114,11 +188,14 @@ export function ZoomableImage({
       )
       const ratio = scale / start.scale
       // Keep the content point under the fingers fixed while zooming.
-      apply({
-        scale,
-        x: center.x - (origin.x - start.x) * ratio,
-        y: center.y - (origin.y - start.y) * ratio,
-      })
+      apply(
+        {
+          scale,
+          x: center.x - (origin.x - start.x) * ratio,
+          y: center.y - (origin.y - start.y) * ratio,
+        },
+        event.currentTarget
+      )
       return
     }
 
@@ -126,7 +203,7 @@ export function ZoomableImage({
     const dy = a.y - origin.y
     if (Math.hypot(dx, dy) > 8) tap.current.moved = true
     if (start.scale > 1) {
-      apply({ ...start, x: start.x + dx, y: start.y + dy })
+      apply({ ...start, x: start.x + dx, y: start.y + dy }, event.currentTarget)
     } else if (onSwipe) {
       apply({ scale: 1, x: dx, y: 0 })
     }
@@ -146,14 +223,24 @@ export function ZoomableImage({
           apply(IDENTITY)
         } else {
           const point = local(event)
-          apply({
-            scale: DOUBLE_TAP_SCALE,
-            x: point.x - point.x * DOUBLE_TAP_SCALE,
-            y: point.y - point.y * DOUBLE_TAP_SCALE,
-          })
+          apply(
+            {
+              scale: DOUBLE_TAP_SCALE,
+              x: point.x - point.x * DOUBLE_TAP_SCALE,
+              y: point.y - point.y * DOUBLE_TAP_SCALE,
+            },
+            event.currentTarget
+          )
         }
       } else {
         tap.current.lastTapAt = isTap ? event.timeStamp : -Infinity
+        if (isTap && onTap) {
+          // Wait: a second tap within the window is a double tap instead.
+          tapTimer.current = setTimeout(() => {
+            tapTimer.current = null
+            onTap()
+          }, DOUBLE_TAP_MS)
+        }
         if (scale <= 1 && onSwipe && Math.abs(x) >= SWIPE_THRESHOLD) {
           onSwipe(x < 0 ? 1 : -1)
         } else if (scale <= 1 && (x !== 0 || y !== 0)) {
@@ -179,8 +266,9 @@ export function ZoomableImage({
       onDragStart={event => event.preventDefault()}
     >
       <div
+        ref={contentRef}
         className={cn(
-          'flex max-h-full max-w-full items-center justify-center',
+          'flex size-full items-center justify-center',
           !dragging && 'transition-transform duration-200 ease-out'
         )}
         style={{

@@ -71,7 +71,7 @@ function serializePendingTextFiles(
   for (const [sessionId, textFiles] of Object.entries(pendingTextFiles)) {
     if (textFiles.length === 0) continue
     out[sessionId] = textFiles.map(
-      ({ id, path, filename, size, tableRows }) => ({
+      ({ id, path, filename, size, tableRows, imageNote }) => ({
         id,
         path,
         filename,
@@ -84,6 +84,12 @@ function serializePendingTextFiles(
               Object.keys(tableRows.notes).length > 0 && {
                 notes: tableRows.notes,
               }),
+          },
+        }),
+        ...(imageNote && {
+          image_note: {
+            image_path: imageNote.imagePath,
+            label: imageNote.label,
           },
         }),
       })
@@ -599,6 +605,12 @@ export function useUIStatePersistence() {
                 tableKey: tf.table_rows.table_key,
                 rows: tf.table_rows.rows,
                 notes: tf.table_rows.notes ?? {},
+              },
+            }),
+            ...(tf.image_note && {
+              imageNote: {
+                imagePath: tf.image_note.image_path,
+                label: tf.image_note.label,
               },
             }),
           })
