@@ -729,7 +729,6 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
   // Claude custom provider (e.g. OpenRouter) for "Apply to all prompts".
   // null = Anthropic / global default provider.
   const [bulkProvider, setBulkProvider] = useState<string | null>(null)
-  const [bulkFast, setBulkFast] = useState(false)
   const [bulkMode, setBulkMode] = useState<MagicPromptExecutionMode>('plan')
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const highlightTimeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -1634,11 +1633,20 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     model: string,
     provider: string | null
   ) => {
+    const { baseModel, isFast } = getCatalogModelFastInfo(
+      modelCatalog,
+      backend,
+      model
+    )
     const label =
       getBulkModelOptions(backend, provider).find(
-        option => option.value === model
-      )?.label ?? model
-    setBulkSelection({ backend, model: model as MagicPromptModel, label })
+        option => option.value === baseModel
+      )?.label ?? baseModel
+    setBulkSelection({
+      backend,
+      model: model as MagicPromptModel,
+      label: isFast ? `${label} Fast` : label,
+    })
   }
 
   const handleBulkModelChange = (backend: CliBackend, model: string) => {
@@ -1659,20 +1667,10 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     )
   }
 
-  const bulkFastModel = bulkSelection
-    ? getCatalogModelFastInfo(
-        modelCatalog,
-        bulkSelection.backend,
-        bulkSelection.model
-      ).fastModel
-    : undefined
-
   const handleApplyToAll = useCallback(() => {
     if (!preferences || !bulkSelection) return
-    const { backend } = bulkSelection
+    const { backend, model } = bulkSelection
     if (backend === 'devin' || !magicPromptBackends.includes(backend)) return
-    const model = ((bulkFast && bulkFastModel) ||
-      bulkSelection.model) as MagicPromptModel
     const models = { ...currentModels }
     const backends = { ...currentBackends }
     const modes = { ...currentModes, code_review_fix_mode: bulkMode }
@@ -1705,8 +1703,6 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     preferences,
     bulkSelection,
     bulkProvider,
-    bulkFast,
-    bulkFastModel,
     bulkMode,
     magicPromptBackends,
     currentModels,
@@ -1825,20 +1821,6 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
               />
             </PopoverContent>
           </Popover>
-          <label
-            className={cn(
-              'flex items-center gap-1.5 text-xs',
-              !bulkFastModel && 'opacity-50'
-            )}
-          >
-            <Switch
-              aria-label="Fast mode for all prompts"
-              checked={bulkFast && Boolean(bulkFastModel)}
-              disabled={!bulkFastModel}
-              onCheckedChange={setBulkFast}
-            />
-            Fast
-          </label>
           <Select
             value={bulkMode}
             onValueChange={value =>

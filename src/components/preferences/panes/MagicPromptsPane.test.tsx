@@ -772,19 +772,17 @@ describe('MagicPromptsPane', () => {
   it('applies the fast variant and yolo mode to every magic prompt', async () => {
     const user = userEvent.setup()
     render(<MagicPromptsPane />)
-    const fastSwitch = screen.getByRole('switch', {
-      name: 'Fast mode for all prompts',
-    })
-    expect(fastSwitch).toBeDisabled()
-
     await user.click(
       screen.getByRole('combobox', { name: 'Model for all prompts' })
     )
-    expect(screen.queryByRole('option', { name: /Fast/ })).toBeNull()
     await user.click(screen.getByRole('tab', { name: 'Codex' }))
-    await user.click(screen.getByRole('option', { name: /GPT 6 Astra/ }))
-    expect(fastSwitch).toBeEnabled()
-    await user.click(fastSwitch)
+    await user.click(
+      screen.getByRole('switch', { name: 'Enable fast mode for GPT 6 Astra' })
+    )
+    await user.keyboard('{Escape}')
+    expect(
+      screen.queryByRole('switch', { name: 'Fast mode for all prompts' })
+    ).toBeNull()
     await user.click(
       screen.getByRole('combobox', { name: 'Mode for all prompts' })
     )
@@ -793,7 +791,7 @@ describe('MagicPromptsPane', () => {
       screen.getByRole('button', { name: 'Apply to all prompts' })
     )
 
-    const patch = mutateMock.mock.calls[0]?.[0]
+    const patch = mutateMock.mock.lastCall?.[0]
     expect(new Set(Object.values(patch.magic_prompt_models))).toEqual(
       new Set(['gpt-6-astra-fast'])
     )
