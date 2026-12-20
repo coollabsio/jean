@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@/test/test-utils'
+import { fireEvent, render, screen, waitFor } from '@/test/test-utils'
 import type * as EnvironmentModule from '@/lib/environment'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -82,6 +82,24 @@ describe('FileContentModal', () => {
     expect(
       await screen.findByRole('button', { name: 'Open in Editor' })
     ).toBeInTheDocument()
+  })
+
+  it('zooms a file preview on double click and resets on the next one', async () => {
+    render(
+      <FileContentModal
+        filePath="/tmp/shot.png"
+        serverId={undefined}
+        onClose={vi.fn()}
+      />
+    )
+
+    const image = await screen.findByAltText('shot.png')
+    fireEvent.load(image)
+    const initial = image.parentElement?.style.transform
+    await userEvent.dblClick(image)
+    expect(image.parentElement?.style.transform).not.toBe(initial)
+    await userEvent.dblClick(image)
+    expect(image.parentElement?.style.transform).toBe(initial)
   })
 
   it('closes an image on the first Escape instead of a focused tooltip', async () => {

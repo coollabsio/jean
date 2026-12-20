@@ -23,6 +23,7 @@ import {
   PREVIEW_DIALOG_FOOTER_PRIMARY_BUTTON_CLASS,
 } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { ZoomableImage } from '@/components/ui/zoomable-image'
 import { copyToClipboard } from '@/lib/clipboard'
 import { Markdown } from '@/components/ui/markdown'
 import { MessageThreadContextMenu } from './message-thread-context-menu'
@@ -416,7 +417,12 @@ export function FileContentModal({
         ) : !isLoading && !error ? (
           <ScrollArea className={bodyClass}>
             {isMedia ? (
-              <div className="flex flex-col items-center justify-center gap-3 p-4 min-h-[12rem]">
+              <div
+                className={cn(
+                  'flex flex-col items-center justify-center gap-3',
+                  isVideo ? 'min-h-[12rem] p-4' : 'h-full'
+                )}
+              >
                 {!imageLoaded && !imageError && imageSrc && (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Loader2 className="h-5 w-5 animate-spin" />
@@ -449,19 +455,21 @@ export function FileContentModal({
                     }}
                   />
                 ) : imageSrc ? (
-                  <img
-                    src={imageSrc}
-                    alt={filename ?? 'Image'}
-                    className={cn(
-                      'max-w-full max-h-[calc(85vh-8rem)] object-contain rounded-md',
-                      !imageLoaded && 'hidden'
-                    )}
-                    onLoad={() => setImageLoaded(true)}
-                    onError={() => {
-                      setImageError(true)
-                      setImageLoaded(false)
-                    }}
-                  />
+                  <ZoomableImage
+                    key={filePath}
+                    className={cn('size-full', !imageLoaded && 'hidden')}
+                  >
+                    <img
+                      src={imageSrc}
+                      alt={filename ?? 'Image'}
+                      className="max-h-full max-w-full rounded-md object-contain"
+                      onLoad={() => setImageLoaded(true)}
+                      onError={() => {
+                        setImageError(true)
+                        setImageLoaded(false)
+                      }}
+                    />
+                  </ZoomableImage>
                 ) : null}
               </div>
             ) : content !== null ? (
