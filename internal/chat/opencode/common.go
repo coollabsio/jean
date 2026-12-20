@@ -131,9 +131,43 @@ func (e emitter) thinking(content string) {
 func (e emitter) toolUse(id, name string, input model.Value) {
 	e.events.ToolUse(id, name, input, "")
 	e.events.ToolBlock(id)
+	if name == "question" {
+		e.syncQuestionWait()
+	}
 }
 
-func (e emitter) toolResult(id, output string) { e.events.ToolResult(id, output, nil) }
+func (e emitter) toolResult(id, output string) {
+	e.events.ToolResult(id, output, nil)
+	if call, ok := store.LiveToolCall(e.sessionID, id); ok && call.Name == "question" {
+		e.syncQuestionWait()
+	}
+}
+
+// A question blocks the turn. Clients that missed the stream need the
+// saved wait before the turn ends, including after a reconnect.
+func (e emitter) syncQuestionWait() {
+	changed := false
+	store.UpdatePendingRequests(e.rt, e.sessionID, func(m *model.SessionMetadata) {
+		waiting := store.HasOpenLiveTool(e.sessionID, "question")
+		wasWaiting := m.WaitingForInput && m.WaitingForInputType != nil && *m.WaitingForInputType == "question"
+		if waiting == wasWaiting {
+			return
+		}
+		changed = true
+		m.WaitingForInput = waiting
+		m.WaitingForInputType = nil
+		if waiting {
+			m.WaitingForInputType = core.Ptr("question")
+			m.IsReviewing = false
+			if m.StatusOverride != nil && *m.StatusOverride == "review" {
+				m.StatusOverride = nil
+			}
+		}
+	})
+	if changed {
+		e.rt.EmitCacheInvalidation("sessions")
+	}
+}
 
 func (e emitter) done(waitingForPlan bool) { e.events.Done(waitingForPlan) }
 

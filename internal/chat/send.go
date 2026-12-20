@@ -497,6 +497,11 @@ func finishTurn(rt *core.Runtime, writer *store.RunLogWriter, req *backend.SendR
 	hasBlockingTool, hasQuestionTool, hasPlanTool := false, false, false
 	for i := range result.ToolCalls {
 		call := &result.ToolCalls[i]
+		// OpenCode handles questions during the turn. They cannot block
+		// completion or take precedence over a plan awaiting approval.
+		if t.backend == model.BackendOpencode && call.Name == "question" {
+			continue
+		}
 		hasBlockingTool = hasBlockingTool || isPendingBlockingToolCallForMode(call, t.executionMode)
 		hasQuestionTool = hasQuestionTool || isPendingQuestionToolCall(call)
 		hasPlanTool = hasPlanTool || isPendingPlanToolCall(call)

@@ -835,3 +835,20 @@ func TestInterruptedOpenCodeTurnKeepsItsReplyAndIsNamedInTheNextPrompt(t *testin
 		t.Errorf("the visible user message is the plain prompt: %q", run.UserMessage)
 	}
 }
+
+func TestOpenCodeAnsweredQuestionDoesNotHidePlan(t *testing.T) {
+	h := newSendHarness(t)
+	session := h.createSession("opencode")
+	setFakeRun(t, model.BackendOpencode, func(context.Context, *core.Runtime, *backend.TurnRequest) (*backend.TurnResult, error) {
+		return &backend.TurnResult{
+			Content:   "Proposed plan",
+			ToolCalls: []model.ToolCall{{ID: "q", Name: "question", Input: model.Value(`{}`), Output: core.Ptr("yes")}},
+		}, nil
+	})
+	if _, err := h.send(session.ID, "plan it", map[string]any{"executionMode": "plan"}); err != nil {
+		t.Fatal(err)
+	}
+	if s := h.session(session.ID); !s.WaitingForInput || deref(s.WaitingForInputType) != "plan" || s.PendingPlanMessageID == nil {
+		t.Fatal("expected plan approval after answering the question")
+	}
+}

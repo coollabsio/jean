@@ -22,6 +22,12 @@ func (m *SessionMetadata) DropOrphanedRequests() {
 	m.PendingCodexMCPElicitationRequests = nil
 	m.PendingCodexDynamicToolCallRequests = nil
 	m.PendingOpencodePermissionRequests = nil
+	// OpenCode questions block a live turn. Cancellation or a lost stream
+	// can end the run without a tool result.
+	if m.Backend == BackendOpencode && m.WaitingForInputType != nil && *m.WaitingForInputType == "question" {
+		m.WaitingForInput = false
+		m.WaitingForInputType = nil
+	}
 }
 
 // HasCodexRequest reports a saved live Codex request (or Codex permission
