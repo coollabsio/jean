@@ -11,7 +11,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
+
+	"github.com/coollabsio/jean/internal/chat/registry"
 )
 
 type fakeClock struct{ t time.Time }
@@ -23,6 +26,9 @@ func newTestService(t *testing.T, dir, relayURL string) (*service, *fakeClock) {
 	t.Helper()
 	clock := &fakeClock{t: time.Unix(1_700_000_000, 0)}
 	s := newService(dir, relayURL, func(id string) sessionInfo {
+		if id == "still-queued" {
+			return sessionInfo{QueueWillContinue: true}
+		}
 		if id == "named-session" {
 			return sessionInfo{Name: "Fix login", WorktreeID: "wt-1", Project: "coolify", Worktree: "fix-login"}
 		}
@@ -154,27 +160,67 @@ func queued(s *service) []notification {
 }
 
 func TestOnEventDedupes(t *testing.T) {
-	s, clock := newTestService(t, t.TempDir(), "")
-	done := json.RawMessage(`{"session_id":"s"}`)
+	synctest.Test(t, func(t *testing.T) {
+		s, clock := newTestService(t, t.TempDir(), "")
+		done := json.RawMessage(`{"session_id":"s"}`)
+		s.onEvent("chat:done", done)
+		s.onEvent("chat:done", done)
+		s.onEvent("chat:error", json.RawMessage(`{"session_id":"other"}`))
+		if got := queued(s); len(got) != 1 || got[0].Status != statusFailed {
+			t.Fatalf("want immediate failure only, got %+v", got)
+		}
+		time.Sleep(finishDelay)
+		synctest.Wait()
+		if got := queued(s); len(got) != 1 || got[0].Status != statusFinished {
+			t.Fatalf("want one finish, got %+v", got)
+		}
+		clock.advance(dedupeWindow)
+		s.onEvent("chat:done", done)
+		stopped := json.RawMessage(`{"session_id":"stopped"}`)
+		s.onEvent("chat:done", stopped)
+		s.onEvent("chat:cancelled", stopped)
+		s.onEvent("chat:done", stopped)
+		time.Sleep(finishDelay)
+		synctest.Wait()
+		if got := queued(s); len(got) != 1 || got[0].SessionID != "s" {
+			t.Fatalf("want only s after dedupe window, got %+v", got)
+		}
+	})
+}
 
-	s.onEvent("chat:done", done)
-	s.onEvent("chat:done", done) // a turn can emit chat:done more than once
-	s.onEvent("chat:error", done)
-	if got := queued(s); len(got) != 2 || got[0].Status != statusFinished || got[1].Status != statusFailed {
-		t.Fatalf("queued %+v, want one finished and one failed", got)
-	}
-
-	clock.advance(dedupeWindow)
-	s.onEvent("chat:done", done)
-	if got := queued(s); len(got) != 1 {
-		t.Fatalf("queued %d after the dedupe window, want 1", len(got))
-	}
-
-	s.onEvent("chat:cancelled", json.RawMessage(`{"session_id":"stopped"}`))
-	s.onEvent("chat:done", json.RawMessage(`{"session_id":"stopped"}`))
-	if got := queued(s); len(got) != 0 {
-		t.Fatalf("queued %+v for a cancelled turn, want none", got)
-	}
+func TestFinishedOnlyAfterLastQueuedTurn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, _ := newTestService(t, t.TempDir(), "")
+		turn := json.RawMessage(`{"session_id":"queued"}`)
+		s.onEvent("chat:done", turn)
+		s.onEvent("chat:done", json.RawMessage(`{"session_id":"independent"}`))
+		claim, ok := registry.TryAcquireSendClaim("queued")
+		if !ok {
+			t.Fatal("could not start queued turn")
+		}
+		defer claim.Release()
+		time.Sleep(finishDelay)
+		synctest.Wait()
+		if got := queued(s); len(got) != 1 || got[0].SessionID != "independent" {
+			t.Fatalf("want only independent session, got %+v", got)
+		}
+		s.onEvent("chat:sending", turn)
+		claim.Release()
+		s.onEvent("chat:done", turn)
+		time.Sleep(finishDelay / 2)
+		s.onEvent("chat:sending", turn)
+		s.onEvent("chat:done", turn)
+		time.Sleep(finishDelay / 2)
+		synctest.Wait()
+		if got := queued(s); len(got) != 0 {
+			t.Fatalf("early finish %+v", got)
+		}
+		time.Sleep(finishDelay / 2)
+		synctest.Wait()
+		if got := queued(s); len(got) != 1 || got[0].SessionID != "queued" {
+			t.Fatalf("want one final finish, got %+v", got)
+		}
+	})
 }
 
 func TestSendSkipsActiveDevicesAndRemovesGone(t *testing.T) {
@@ -207,6 +253,7 @@ func TestSendSkipsActiveDevicesAndRemovesGone(t *testing.T) {
 	}
 	s.setPresence("active", true)
 
+	s.send(context.Background(), notification{SessionID: "still-queued", Status: statusFinished})
 	s.send(context.Background(), notification{SessionID: "named-session", Status: statusFinished})
 	s.send(context.Background(), notification{SessionID: "abcdef0123456789", WorktreeID: "w", Status: statusFailed})
 

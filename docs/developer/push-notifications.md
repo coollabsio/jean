@@ -108,6 +108,7 @@ The keys are snake_case and stable. A missing or invalid file starts an empty li
 | `chat:codex_permission_request`, `chat:codex_command_approval_request` (Codex and Devin), `chat:codex_user_input_request`, `chat:codex_dynamic_tool_call_request`, `chat:opencode_permission_request`, `terminal:attention` | `Needs your input`      |
 
 - The session id is `session_id`, or `sessionId` for `terminal:*` events. Events without one are ignored.
+- The server waits one second before it sends `Finished`. It waits again if a send still holds the session claim. A new `chat:sending` cancels the pending push and resets the finish dedupe window for that session. The sender also skips `Finished` if prompts remain queued, unless the queue is waiting for user input. Other statuses go out immediately.
 - Dedupe: the same session and status within 5 s are sent once. A turn can emit `chat:done` more than once (backend and `send_chat_message`), so this matters.
 - `chat:cancelled` marks the session's `Finished` as already sent, so a stopped turn's later `chat:done` sends nothing.
 - A Claude turn that ends on a question tool arrives as a plain `chat:done` and is sent as `Finished`. The desktop shows `Needs your input` for it because it inspects the tool calls.
