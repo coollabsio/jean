@@ -1253,7 +1253,7 @@ to the 1.x files.
 
 ## Antigravity CLI backend
 
-Jean integrates Google's native `agy` executable through its documented headless interface (`internal/chat/antigravity/`). Interactive turns use `agy -p --output-format stream-json`; structured one-shot operations use `--output-format json --json-schema`. Jean maps Plan to `--mode plan`, Build to `--mode accept-edits`, and Yolo to `--mode accept-edits --dangerously-skip-permissions`.
+Jean integrates Google's native `agy` executable through its documented headless interface (`internal/chat/antigravity/`). Chat turns use `--output-format stream-json`. Structured one-shot operations use `--output-format json --json-schema`. Attached Windows turns and all one-shot operations send the prompt through stdin with `--input-format text` to avoid command-line length limits. Detached Unix turns use `-p`. Jean omits `--effort` for model IDs with an effort suffix and for Orchestrator models. Jean maps Plan to `--mode plan`, Build to `--mode accept-edits`, and Yolo to `--mode accept-edits --dangerously-skip-permissions`.
 
 Antigravity conversation IDs are stored in `antigravity_session_id`. Follow-up turns resume with `--conversation`. Jean stores the NDJSON output in its run log, maps text, thinking, tool, result, and usage events to the common chat model, and cancels by stopping the registered process tree.
 

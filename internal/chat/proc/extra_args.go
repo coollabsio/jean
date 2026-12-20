@@ -66,7 +66,7 @@ var reservedFlags = map[model.Backend][]string{
 	},
 	// From `agy --help` (agy 1.5.22).
 	model.BackendAntigravity: {
-		"-p", "--print", "--prompt", "--output-format", "--mode", "--sandbox",
+		"-p", "--print", "--prompt", "--input-format", "--output-format", "--mode", "--sandbox",
 		"--dangerously-skip-permissions", "-r", "--resume", "--conversation", "--json-schema",
 	},
 	// From `kiro-cli acp --help` (kiro-cli 3.9.0). The trust flags bypass

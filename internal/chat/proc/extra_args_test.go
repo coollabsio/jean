@@ -122,7 +122,7 @@ func TestBuildWithoutPreferenceIsEmpty(t *testing.T) {
 }
 
 func TestAntigravityDropsResumeAliasesAndPrint(t *testing.T) {
-	user := []string{"-r", "abc", "--resume=x", "--print", "--add-dir", "/p"}
+	user := []string{"-r", "abc", "--resume=x", "--print", "--input-format", "stream-json", "--add-dir", "/p"}
 	eqArgs(t, FilterExtraArgs(user, nil, model.BackendAntigravity), "--add-dir", "/p")
 }
 
