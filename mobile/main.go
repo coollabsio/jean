@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"log"
 	"os"
+	"runtime"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -91,6 +92,15 @@ func main() {
 		pair.mu.Lock()
 		pair.win = win
 		pair.mu.Unlock()
+		// iOS can stop the web content process to free memory in the background.
+		// Android needs a new WebView after process loss.
+		if runtime.GOOS == "ios" {
+			page := win.Page()
+			page.OnRenderProcessGone(func(reason string) {
+				log.Printf("jean-mobile: web content process gone (%s), reloading", reason)
+				page.Reload()
+			})
+		}
 		// Android only: other systems lack the module (ErrUnsupported).
 		if policy, err := androidweb.NewWebPolicy(); err == nil {
 			if err := policy.AllowHTTP(win); err != nil {
