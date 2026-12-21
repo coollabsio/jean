@@ -8,6 +8,7 @@ import {
   within,
 } from '@/test/test-utils'
 import { Markdown, headingBefore } from './markdown'
+import { MessageThreadContextMenu } from '@/components/chat/message-thread-context-menu'
 import { PreviewDialogHost } from './preview-dialog-host'
 import { useChatStore } from '@/store/chat-store'
 import { useUIStore } from '@/store/ui-store'
@@ -105,6 +106,38 @@ describe('Markdown', () => {
     )
     await waitFor(() => expect(focusChat).toHaveBeenCalledTimes(1))
     window.removeEventListener('focus-chat-input', focusChat)
+  })
+
+  it('keeps table media gestures out of the row prompt and response menu', () => {
+    mockSetRow.mockReset()
+    const table =
+      '| Clip | Icon |\n| --- | --- |\n| [Watch](sandbox:/mnt/data/demo.mp4) | <img src="/api/icon.svg" width="16" alt="icon"> |'
+    render(
+      <MessageThreadContextMenu messageText={table}>
+        <div>
+          <Markdown sessionId="media" tableKey="media-table">
+            {table}
+          </Markdown>
+        </div>
+      </MessageThreadContextMenu>
+    )
+    const video = screen.getByLabelText('demo.mp4')
+    const icon = screen.getByAltText('icon')
+    vi.useFakeTimers()
+    try {
+      for (const media of [video, icon]) {
+        fireEvent.pointerDown(media, { pointerType: 'touch' })
+        act(() => {
+          vi.advanceTimersByTime(800)
+        })
+        fireEvent.pointerUp(media, { pointerType: 'touch' })
+        fireEvent.click(media)
+        expect(screen.queryByRole('menu')).toBeNull()
+        expect(screen.queryByLabelText(/row 1/i)).toBeNull()
+      }
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('checks the checklist row when the row is added to the prompt', () => {

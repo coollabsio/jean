@@ -45,6 +45,7 @@ export function ChatMediaLink({
   return (
     <span
       ref={card}
+      data-chat-media=""
       className="my-2 flex w-full max-w-[22rem] flex-col overflow-hidden rounded-xl border border-border bg-background text-foreground"
     >
       <span className="flex min-w-0 items-center gap-2 py-1 pl-3 pr-1.5">

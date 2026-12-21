@@ -305,6 +305,7 @@ function MarkdownImage({
   return (
     <button
       type="button"
+      data-chat-media=""
       aria-label={alt ? `Open image: ${alt}` : 'Open image'}
       onClick={e => {
         // Images inside links open the preview, not the link
@@ -344,6 +345,7 @@ function RemoteImagePlaceholder({
       type="button"
       title={`Load image from ${src}`}
       aria-label={`Load image: ${alt || 'Image'}${host ? ` from ${host}` : ''}`}
+      data-chat-media=""
       data-remote-placeholder=""
       onClick={event => {
         event.preventDefault()
@@ -461,9 +463,10 @@ const CHECKLIST_THEAD_LEADING = (
   />
 )
 
+const TABLE_MEDIA = 'img, video, audio, [data-chat-media]'
+
 /** Clicks on these elements keep their own action and do not pick the row. */
-const ROW_CLICK_IGNORE =
-  'a, button, input, textarea, label, [role="checkbox"], [data-file-path]'
+const ROW_CLICK_IGNORE = `a, button, input, textarea, label, [role="checkbox"], [data-file-path], ${TABLE_MEDIA}`
 
 interface PromptRowProps {
   row: ReactElement<{ className?: string }>
@@ -991,7 +994,22 @@ function TableBlock({
       </div>
       <div className="overflow-x-auto">
         <TableRowsContext.Provider value={rowsCtxValue}>
-          <table ref={tableRef} className="min-w-full border-collapse text-sm">
+          <table
+            ref={tableRef}
+            className="min-w-full border-collapse text-sm"
+            onPointerDown={event => {
+              // Keep the response menu's long-press timer off media controls.
+              if ((event.target as Element).closest(TABLE_MEDIA)) {
+                event.stopPropagation()
+              }
+            }}
+            onContextMenu={event => {
+              // Leave native player menus intact and keep Copy image available.
+              if ((event.target as Element).closest('video, audio')) {
+                event.stopPropagation()
+              }
+            }}
+          >
             {children}
           </table>
         </TableRowsContext.Provider>
