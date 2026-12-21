@@ -288,6 +288,9 @@ function ImageGalleryContent({
   const media = parseMediaLink(item.path)
   const video = media?.kind === 'video'
   const source = media?.web ? media.href : item.path
+  const web = /^(?:https?:\/\/|\/\/|\/api\/|blob:|data:image\/|asset:)/i.test(
+    source
+  )
   const canNote = !video && Boolean(sessionId && item.noteLabel !== undefined)
   const chromeClass = cn(!video && !chromeVisible && 'hidden')
 
@@ -324,21 +327,15 @@ function ImageGalleryContent({
             {index + 1} / {items.length}
           </span>
         )}
-        {video && (
-          <div className="ml-auto">
-            <MediaDownload
-              source={source}
-              serverId={serverId}
-              web={media.web}
-            />
-          </div>
-        )}
-        {hasMany && !isMobile && !video && (
-          <KbdGroup className="ml-auto pr-2">
-            <Kbd>←</Kbd>
-            <Kbd>→</Kbd>
-          </KbdGroup>
-        )}
+        <div className="ml-auto flex items-center gap-2">
+          {hasMany && !isMobile && !video && (
+            <KbdGroup>
+              <Kbd>←</Kbd>
+              <Kbd>→</Kbd>
+            </KbdGroup>
+          )}
+          <MediaDownload source={source} serverId={serverId} web={web} />
+        </div>
       </div>
 
       <div

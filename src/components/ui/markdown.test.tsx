@@ -744,12 +744,27 @@ describe('Markdown', () => {
     expect(screen.getByText('2 / 5')).toBeTruthy()
     expect(screen.getByRole('img', { name: 'b.png' })).toBe(next)
     expect(first.isConnected).toBe(true)
+    const downloads: string[] = []
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloads.push(this.getAttribute('href') ?? '')
+      })
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Download b.png' }))
+      expect(downloads).toEqual(['/remote-1//tmp/b.png?download=true'])
+    } finally {
+      click.mockRestore()
+    }
     fireEvent.click(screen.getByRole('button', { name: 'Previous image' }))
     fireEvent.click(screen.getByRole('button', { name: 'Previous image' }))
     expect(screen.getByText('5 / 5')).toBeTruthy()
     const last = await screen.findByRole('img', { name: 'e.png' })
     const wrapped = await gallery.findByAltText('a.png')
     expect(last.getAttribute('src')).toBe('https://x.dev/e.png')
+    expect(
+      screen.getByRole('link', { name: 'Download e.png' })
+    ).toHaveAttribute('href', 'https://x.dev/e.png')
 
     // Arrow keys step while open, and reach the app again after close
     const right = () => fireEvent.keyDown(document.body, { key: 'ArrowRight' })
@@ -779,6 +794,9 @@ describe('Markdown', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open image: Shot' }))
     const preview = await screen.findByAltText('shot.png')
     expect(preview.getAttribute('src')).toBe('/api/shot.png')
+    expect(
+      screen.getByRole('link', { name: 'Download shot.png' })
+    ).toHaveAttribute('href', '/api/shot.png')
   })
 
   it('does not display the previous server image after switching sessions', async () => {
