@@ -49,7 +49,8 @@ import { parseServerResourceKey } from '@/lib/server-resource'
 import { lazyWithPreload } from '@/lib/lazy-preload'
 import { tableToMarkdown, setTableRowInPrompt } from '@/lib/table-rows-prompt'
 import { useImageSrc } from './use-image-src'
-import { ChatMediaLink, parseMediaLink } from './chat-media-link'
+import { parseMediaLink } from '@/lib/media-link'
+import { ChatMediaLink } from './chat-media-link'
 import { LinkIcon } from './link-icon'
 import {
   isRemoteImageLoaded,

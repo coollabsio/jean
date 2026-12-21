@@ -901,6 +901,44 @@ describe('headingBefore', () => {
 })
 
 describe('inline media links', () => {
+  it('opens a sandbox video in the gallery with the owner’s range preview and download', async () => {
+    mockReadImage.mockResolvedValue('clip')
+    const { container } = render(
+      <>
+        <Markdown sessionId="remote-1:s">
+          {'**[Watch](sandbox:/mnt/data/a%20clip.mp4)**'}
+        </Markdown>
+        <PreviewDialogHost />
+      </>
+    )
+    const inline = container.querySelector('video')
+    expect(inline?.getAttribute('src')).toBe('/remote-1//mnt/data/a clip.mp4')
+    fireEvent.click(screen.getByText('Watch'))
+    const dialog = await screen.findByRole('dialog')
+    const player = within(dialog).getByLabelText('a clip.mp4')
+    fireEvent.error(player)
+    await waitFor(() =>
+      expect(player.getAttribute('src')).toBe('/remote-1/media-preview/clip')
+    )
+    const downloads: string[] = []
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloads.push(this.getAttribute('href') ?? '')
+      })
+    try {
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Download a clip.mp4' })
+      )
+      expect(downloads).toEqual([
+        '/remote-1//mnt/data/a clip.mp4?download=true',
+      ])
+    } finally {
+      click.mockRestore()
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    }
+  })
+
   it('only loads the requested web resource after a click and resets when its URL changes', () => {
     const url = 'https://example.com/film.MP4?sig=one#t=4'
     const { container, rerender } = render(
@@ -948,7 +986,7 @@ describe('inline media links', () => {
       )
     } finally {
       click.mockRestore()
-      useChatStore.setState(initial)
+      act(() => useChatStore.setState(initial))
     }
   })
 

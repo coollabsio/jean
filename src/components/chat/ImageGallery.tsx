@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden'
 import {
+  Video,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -12,6 +13,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Kbd, KbdGroup } from '@/components/ui/kbd'
+import { parseMediaLink } from '@/lib/media-link'
+import { getCurrentWorktree } from '@/lib/local-file'
+import { MediaPlayer } from '@/components/ui/media-player'
+import { MediaDownload } from '@/components/ui/media-download'
 import { useImageSrc } from '@/components/ui/use-image-src'
 import { ZoomableImage } from '@/components/ui/zoomable-image'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -59,7 +64,36 @@ export function PathImage({
   alt?: string
   loading?: 'lazy' | 'eager'
 }) {
-  const src = useImageSrc(path, serverId)
+  const media = parseMediaLink(path)
+  // Remote videos load only after Play. Local thumbnails use the first frame.
+  const src = useImageSrc(
+    media?.kind === 'video' && media.web ? undefined : path,
+    serverId
+  )
+  if (media?.kind === 'video')
+    return (
+      <span
+        className={cn(
+          className,
+          'relative flex items-center justify-center bg-black text-white'
+        )}
+      >
+        {src && (
+          <video
+            aria-hidden="true"
+            muted
+            playsInline
+            preload="metadata"
+            src={src + '#t=0.1'}
+            className="pointer-events-none absolute inset-0 size-full object-cover"
+          />
+        )}
+        <Video
+          aria-label={alt}
+          className="relative size-6 rounded bg-black/60 p-1"
+        />
+      </span>
+    )
   return src ? (
     <img
       src={src}
@@ -227,7 +261,11 @@ function ImageGalleryContent({
     if (!open || !hasMany) return
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-      if (isEditingText(event.target)) return
+      if (
+        event.target instanceof HTMLVideoElement ||
+        isEditingText(event.target)
+      )
+        return
       event.preventDefault()
       event.stopPropagation()
       const delta = event.key === 'ArrowLeft' ? -1 : 1
@@ -247,8 +285,11 @@ function ImageGalleryContent({
 
   if (!item) return null
   const close = () => usePreviewStore.getState().closePreview()
-  const canNote = Boolean(sessionId && item.noteLabel !== undefined)
-  const chromeClass = cn(!chromeVisible && 'hidden')
+  const media = parseMediaLink(item.path)
+  const video = media?.kind === 'video'
+  const source = media?.web ? media.href : item.path
+  const canNote = !video && Boolean(sessionId && item.noteLabel !== undefined)
+  const chromeClass = cn(!video && !chromeVisible && 'hidden')
 
   return (
     <DialogContent
@@ -259,8 +300,8 @@ function ImageGalleryContent({
       className="dark z-[90] !h-dvh !w-screen !max-w-none !max-h-none gap-0 overflow-hidden !rounded-none border-0 bg-transparent p-0 text-white shadow-none"
     >
       <VisuallyHidden>
-        <DialogTitle>Images</DialogTitle>
-        <DialogDescription>Image gallery</DialogDescription>
+        <DialogTitle>Images and videos</DialogTitle>
+        <DialogDescription>Media gallery</DialogDescription>
       </VisuallyHidden>
 
       <div
@@ -283,7 +324,16 @@ function ImageGalleryContent({
             {index + 1} / {items.length}
           </span>
         )}
-        {hasMany && !isMobile && (
+        {video && (
+          <div className="ml-auto">
+            <MediaDownload
+              source={source}
+              serverId={serverId}
+              web={media.web}
+            />
+          </div>
+        )}
+        {hasMany && !isMobile && !video && (
           <KbdGroup className="ml-auto pr-2">
             <Kbd>←</Kbd>
             <Kbd>→</Kbd>
@@ -297,37 +347,51 @@ function ImageGalleryContent({
           !isMobile && 'px-16 py-2'
         )}
       >
-        <ZoomableImage
-          slideKey={position}
-          onSwipe={hasMany ? step : undefined}
-          onTap={isMobile ? () => setChromeVisible(v => !v) : undefined}
-          className="size-full"
-        >
-          {(hasMany ? [-1, 0, 1] : [0]).map(offset => {
-            const slide = position + offset
-            const image = items[wrap(slide)]
-            if (!image) return null
-            return (
-              <div
-                key={slide}
-                aria-hidden={offset !== 0}
-                className="absolute inset-0 flex items-center justify-center bg-black transition-transform duration-200 ease-out aria-[hidden=false]:z-10"
-                style={{ transform: `translateX(${offset * 100}%)` }}
-              >
-                <PathImage
-                  path={image.path}
-                  serverId={serverId}
-                  loading="eager"
-                  className={
-                    isMobile
-                      ? 'size-full object-contain'
-                      : 'max-h-full max-w-full rounded-md object-contain'
-                  }
-                />
-              </div>
-            )
-          })}
-        </ZoomableImage>
+        {video ? (
+          <div className="flex min-w-0 flex-1 items-center justify-center">
+            {open && (
+              <MediaPlayer
+                key={source}
+                source={source}
+                serverId={serverId}
+                kind="video"
+                web={media.web}
+              />
+            )}
+          </div>
+        ) : (
+          <ZoomableImage
+            slideKey={position}
+            onSwipe={hasMany ? step : undefined}
+            onTap={isMobile ? () => setChromeVisible(v => !v) : undefined}
+            className="size-full"
+          >
+            {(hasMany ? [-1, 0, 1] : [0]).map(offset => {
+              const slide = position + offset
+              const image = items[wrap(slide)]
+              if (!image) return null
+              return (
+                <div
+                  key={slide}
+                  aria-hidden={offset !== 0}
+                  className="absolute inset-0 flex items-center justify-center bg-black transition-transform duration-200 ease-out aria-[hidden=false]:z-10"
+                  style={{ transform: `translateX(${offset * 100}%)` }}
+                >
+                  <PathImage
+                    path={image.path}
+                    serverId={serverId}
+                    loading="eager"
+                    className={
+                      isMobile
+                        ? 'size-full object-contain'
+                        : 'max-h-full max-w-full rounded-md object-contain'
+                    }
+                  />
+                </div>
+              )
+            })}
+          </ZoomableImage>
+        )}
         {hasMany && !isMobile && (
           <>
             <button
@@ -356,6 +420,11 @@ function ImageGalleryContent({
           chromeClass
         )}
       >
+        {video && (
+          <p className="truncate px-4 text-center text-sm">
+            {fileName(media.path)}
+          </p>
+        )}
         {item.caption && (
           <p className="truncate px-4 text-center text-xs text-white/70">
             {item.caption}
@@ -370,7 +439,7 @@ function ImageGalleryContent({
                   ref={thumbIndex === index ? activeThumbRef : undefined}
                   type="button"
                   onClick={() => setPosition(position + thumbIndex - index)}
-                  aria-label={`Show image ${thumbIndex + 1}`}
+                  aria-label={`Show ${parseMediaLink(thumb.path)?.kind === 'video' ? 'video' : 'image'} ${thumbIndex + 1}`}
                   aria-current={thumbIndex === index}
                   className={cn(
                     'relative size-12 shrink-0 overflow-hidden rounded-md bg-white/5 transition-opacity',
@@ -434,11 +503,20 @@ function galleryItems(
         chatQueryKeys.session(sessionId)
       )?.messages ?? [])
     : []
-  const items: GalleryItem[] = collectSessionImages(messages).map(image => ({
-    path: image.path,
-    caption: sessionImageCaption(image),
-    noteLabel: sessionImageNoteLabel(image),
-  }))
+  const state = useChatStore.getState()
+  const worktree = sessionId && state.sessionWorktreeMap[sessionId]
+  const active = getCurrentWorktree()
+  const root = worktree
+    ? (state.worktreePaths[worktree] ??
+      (worktree === active.id ? active.path : null))
+    : active.path
+  const items: GalleryItem[] = collectSessionImages(messages, root).map(
+    image => ({
+      path: image.path,
+      caption: sessionImageCaption(image),
+      noteLabel: sessionImageNoteLabel(image),
+    })
+  )
   if (items.some(item => item.path === initialPath)) return items
 
   // Not in the loaded messages (still streaming, or a pending image): add the

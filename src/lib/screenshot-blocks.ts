@@ -12,6 +12,7 @@ export function parseScreenshotPaths(source: string): string[] {
         .replace(/^!\[[^\]]*\]\((.*)\)$/, '$1')
         .replace(/^`(.*)`$/, '$1')
         .trim()
+        .replace(/^sandbox:(?=\/[^/\\])/i, '')
     )
     .filter(Boolean)
 }

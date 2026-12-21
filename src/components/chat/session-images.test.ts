@@ -28,6 +28,29 @@ function message(
 }
 
 describe('collectSessionImages', () => {
+  it('collects videos in the session and skips duplicate links, audio and code examples', () => {
+    const messages = [
+      message(
+        'user',
+        '[File: /a.mov - Use the Read tool to view this file]',
+        1
+      ),
+      message(
+        'assistant',
+        '[Watch](sandbox:/mnt/data/a%20clip.mp4) [Again](/mnt/data/a%20clip.mp4)',
+        2
+      ),
+      message(
+        'assistant',
+        '`./movie.webm` [Listen](/a.mp3)\n```sh\n[Example](/ignored.mp4)\n```',
+        3
+      ),
+    ]
+    expect(
+      collectSessionImages(messages, '/repo').map(item => item.path)
+    ).toEqual(['/a.mov', '/mnt/data/a clip.mp4', '/repo/movie.webm'])
+  })
+
   const messages = [
     message(
       'user',

@@ -1,6 +1,12 @@
+import { parseMediaLink } from '@/lib/media-link'
+import { resolveWorktreeFilePath } from '@/lib/local-file'
 import { extractScreenshotBlocks } from '@/lib/screenshot-blocks'
 import type { ChatMessage } from '@/types/chat'
-import { extractImagePaths, stripAllMarkers } from './message-content-utils'
+import {
+  extractFileMentionPaths,
+  extractImagePaths,
+  stripAllMarkers,
+} from './message-content-utils'
 import { formatLocalTime } from './time-utils'
 
 /** One image shown in a chat session, in the order it appeared. */
@@ -22,12 +28,39 @@ function excerptOf(text: string): string {
     : plain
 }
 
-/**
- * Every image of the loaded messages, oldest first: images the user attached
- * (also to steered prompts) and the agent's ```screenshots paths. A path that
- * shows up again keeps its first place.
- */
-export function collectSessionImages(messages: ChatMessage[]): SessionImage[] {
+// The gallery opens on demand. Ignore examples inside fenced code.
+function galleryPaths(content: string, root: string | null, user = false) {
+  const { text, paths } = extractScreenshotBlocks(content)
+  const result = user ? extractImagePaths(content) : []
+  const addVideo = (url: string) => {
+    const media = parseMediaLink(url)
+    if (media?.kind !== 'video') return false
+    const path = media.web
+      ? media.href
+      : resolveWorktreeFilePath(media.path, root)
+    if (path) result.push(path)
+    return true
+  }
+  if (user) extractFileMentionPaths(text).forEach(addVideo)
+  const prose = text.replace(
+    /^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1[ \t]*$/gm,
+    ''
+  )
+  for (const match of prose.matchAll(
+    /\]\(([^)\n]+)\)|`([^`\n]+)`|(https?:\/\/[^\s<>]+)/gi
+  )) {
+    const url = match[1] ?? match[2] ?? match[3]
+    if (url && !/\s/.test(url)) addVideo(url)
+  }
+  for (const path of paths) if (!addVideo(path)) result.push(path)
+  return result
+}
+
+/** Session images and videos in message order, keeping the first occurrence. */
+export function collectSessionImages(
+  messages: ChatMessage[],
+  root: string | null = null
+): SessionImage[] {
   const images: SessionImage[] = []
   const seen = new Set<string>()
   const add = (
@@ -46,7 +79,7 @@ export function collectSessionImages(messages: ChatMessage[]): SessionImage[] {
   for (const message of messages) {
     if (message.role === 'user') {
       add(
-        extractImagePaths(message.content),
+        galleryPaths(message.content, root, true),
         'user',
         message.timestamp,
         excerptOf(message.content)
@@ -56,29 +89,19 @@ export function collectSessionImages(messages: ChatMessage[]): SessionImage[] {
     if (message.role !== 'assistant') continue
     const blocks = message.content_blocks ?? []
     if (blocks.length === 0) {
-      add(
-        extractScreenshotBlocks(message.content).paths,
-        'agent',
-        message.timestamp,
-        ''
-      )
+      add(galleryPaths(message.content, root), 'agent', message.timestamp, '')
       continue
     }
     for (const block of blocks) {
       if (block.type === 'user_input') {
         add(
-          extractImagePaths(block.text),
+          galleryPaths(block.text, root, true),
           'user',
           message.timestamp,
           excerptOf(block.text)
         )
       } else if (block.type === 'text') {
-        add(
-          extractScreenshotBlocks(block.text).paths,
-          'agent',
-          message.timestamp,
-          ''
-        )
+        add(galleryPaths(block.text, root), 'agent', message.timestamp, '')
       }
     }
   }
