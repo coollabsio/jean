@@ -89,6 +89,28 @@ func installTemp(tmp *os.File, path string, data []byte) error {
 		tmp.Close()
 		return err
 	}
+	return finishTemp(tmp, path)
+}
+
+// CopyFileAtomically streams a known-size file into a resolved destination.
+// A short read or write failure leaves the existing destination untouched.
+func CopyFileAtomically(path string, src io.Reader, size int64) error {
+	tmp, err := createTempSibling(path)
+	if err != nil {
+		return err
+	}
+	if _, err = io.CopyN(tmp, src, size); err != nil {
+		_ = tmp.Close()
+	} else {
+		err = finishTemp(tmp, path)
+	}
+	if err != nil {
+		_ = os.Remove(tmp.Name())
+	}
+	return err
+}
+
+func finishTemp(tmp *os.File, path string) error {
 	// A rename installs the temp file's mode at the destination. Keep
 	// restrictive modes on existing preference and configuration files.
 	if info, err := os.Stat(path); err == nil {

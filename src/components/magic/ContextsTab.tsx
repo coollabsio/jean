@@ -43,7 +43,6 @@ interface ContextsTabProps {
   onRenameKeyDown: (e: React.KeyboardEvent, filename: string) => void
   onDeleteContext: (e: React.MouseEvent, context: SavedContext) => void
   onSessionClick: (sessionWithContext: SessionWithContext) => void
-  onGenerateSessionContext?: (sessionWithContext: SessionWithContext) => void
 }
 
 export function ContextsTab({
@@ -79,7 +78,6 @@ export function ContextsTab({
   onRenameKeyDown,
   onDeleteContext,
   onSessionClick,
-  onGenerateSessionContext,
 }: ContextsTabProps) {
   const isEmpty =
     !hasContexts && !hasSessions && !hasAttachedContexts && !isLoading && !error
@@ -145,17 +143,16 @@ export function ContextsTab({
             No saved contexts or sessions available.
             <br />
             <span className="text-sm">
-              Sessions with messages appear here to inject as an MCP pointer or
-              summarize into a saved context.
+              Select a previous session to let the agent read its messages.
             </span>
           </div>
         ) : (
           <div className="py-1">
-            {/* Available Contexts - narrow list style like PRs */}
+            {/* Saved Contexts - narrow list style like PRs */}
             {hasContexts && (
               <>
                 <div className="px-3 py-2 text-xs font-medium text-muted-foreground bg-muted/30">
-                  Available Contexts
+                  Saved Contexts
                 </div>
                 {filteredContexts.map((context, index) => (
                   <ContextItem
@@ -189,8 +186,7 @@ export function ContextsTab({
                   Sessions
                 </div>
                 <div className="px-3 pb-1 text-2xs text-muted-foreground">
-                  Click to inject an MCP pointer (agent fetches messages on
-                  demand). File icon generates a full AI summary instead.
+                  Select a session to let the agent read its messages on demand.
                 </div>
                 {filteredEntries.map(entry => {
                   const entryElement = (
@@ -199,7 +195,6 @@ export function ContextsTab({
                       entry={entry}
                       generatingSessionId={generatingSessionId}
                       onSessionClick={onSessionClick}
-                      onGenerateSessionContext={onGenerateSessionContext}
                       selectedIndex={selectedIndex}
                       sessionStartIndex={sessionStartIndex}
                       setSelectedIndex={setSelectedIndex}

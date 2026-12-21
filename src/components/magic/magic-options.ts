@@ -164,7 +164,7 @@ export function buildMagicColumns(
       options: [
         {
           id: 'inject-session',
-          label: 'Inject Context',
+          label: 'Reference Session',
           icon: MessageSquare,
           key: 'J',
         },

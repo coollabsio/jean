@@ -200,7 +200,7 @@ describe('attachment-processing', () => {
 
     expect(savePastedFile).not.toHaveBeenCalled()
     expect(toast.error).toHaveBeenCalledWith('File too large', {
-      description: 'Maximum size is 50MB',
+      description: 'Maximum size is 1 GiB',
     })
   })
 

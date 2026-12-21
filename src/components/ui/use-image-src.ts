@@ -1,5 +1,6 @@
+import { mediaPreviewSrc } from '@/lib/media-preview'
 import { useEffect, useState } from 'react'
-import { convertServerFileSrc, invokeForOptionalServer } from '@/lib/transport'
+import { convertServerFileSrc } from '@/lib/transport'
 
 /**
  * Display URL for an image referenced in assistant markdown. URLs pass through,
@@ -23,19 +24,9 @@ export function useImageSrc(
   useEffect(() => {
     if (!src || isUrl || isAppData) return
     let cancelled = false
-    void invokeForOptionalServer<{ mimeType: string; data: string }>(
-      serverId,
-      'read_file_base64',
-      { path: src }
-    )
-      .then(result => {
-        if (!cancelled) {
-          setLoadedImage({
-            path: src,
-            serverId,
-            url: `data:${result.mimeType};base64,${result.data}`,
-          })
-        }
+    void mediaPreviewSrc(serverId, src)
+      .then(url => {
+        if (!cancelled) setLoadedImage({ path: src, serverId, url })
       })
       .catch(error => {
         if (!cancelled) console.error('Failed to load markdown image:', error)

@@ -1,5 +1,5 @@
 /** Read a browser File as a base64 string (no data: URL prefix). */
-export async function fileToBase64(file: File): Promise<string> {
+export async function fileToBase64(file: Blob): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer())
   // Concatenate in chunks: `binary += fromCharCode(byte)` per byte is O(n²) and
   // janks on multi-MB images; apply() over ~32KB slices keeps it linear.

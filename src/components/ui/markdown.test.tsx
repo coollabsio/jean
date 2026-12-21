@@ -20,6 +20,8 @@ const { mockSetRow, mockReadImage } = vi.hoisted(() => ({
 vi.mock('@/lib/transport', async importOriginal => ({
   ...(await importOriginal<object>()),
   invokeForOptionalServer: mockReadImage,
+  convertProjectFileSrc: (server: string | undefined, path: string) =>
+    `/${server ?? 'local'}/${path}`,
 }))
 vi.mock('@/lib/remote-connections', () => ({
   getActiveRemoteConnection: () => null,
@@ -676,10 +678,7 @@ describe('Markdown', () => {
     'loads screenshots outside app data from their owner (%s)',
     async sessionId => {
       mockReadImage.mockReset()
-      mockReadImage.mockResolvedValue({
-        mimeType: 'image/png',
-        data: 'c2hvdA==',
-      })
+      mockReadImage.mockResolvedValue('shot')
       const { container } = render(
         <Markdown sessionId={sessionId}>
           {'![Shot](/tmp/browser-shot.png)'}
@@ -687,12 +686,12 @@ describe('Markdown', () => {
       )
       await waitFor(() => {
         expect(container.querySelector('img')?.getAttribute('src')).toBe(
-          'data:image/png;base64,c2hvdA=='
+          `/${sessionId?.split(':')[0] ?? 'local'}/media-preview/shot`
         )
       })
       expect(mockReadImage).toHaveBeenCalledWith(
         sessionId?.split(':')[0],
-        'read_file_base64',
+        'open_media_preview',
         { path: '/tmp/browser-shot.png' }
       )
     }
@@ -701,10 +700,8 @@ describe('Markdown', () => {
   it('renders a screenshots block as a card stack that opens a gallery', async () => {
     mockReadImage.mockReset()
     mockReadImage.mockImplementation(
-      async (_server: unknown, _cmd: string, { path }: { path: string }) => ({
-        mimeType: 'image/png',
-        data: btoa(path),
-      })
+      async (_server: unknown, _cmd: string, { path }: { path: string }) =>
+        btoa(path)
     )
     const paths = ['/tmp/a.png', '/tmp/b.png', '/tmp/c.png', '/tmp/d.png']
     const content = `Done.\n\n\`\`\`screenshots\n${paths.join('\n')}\n- https://x.dev/e.png\n\`\`\``
@@ -724,12 +721,16 @@ describe('Markdown', () => {
     )
     const stack = screen.getByRole('button', { name: 'Open 5 screenshots' })
     // Only the front card and two back cards load
-    expect(mockReadImage).toHaveBeenCalledWith('remote-1', 'read_file_base64', {
-      path: '/tmp/c.png',
-    })
+    expect(mockReadImage).toHaveBeenCalledWith(
+      'remote-1',
+      'open_media_preview',
+      {
+        path: '/tmp/c.png',
+      }
+    )
     expect(mockReadImage).not.toHaveBeenCalledWith(
       'remote-1',
-      'read_file_base64',
+      'open_media_preview',
       { path: '/tmp/d.png' }
     )
 
@@ -782,7 +783,7 @@ describe('Markdown', () => {
 
   it('does not display the previous server image after switching sessions', async () => {
     mockReadImage.mockReset()
-    let completeFirst!: (result: { mimeType: string; data: string }) => void
+    let completeFirst!: (result: string) => void
     mockReadImage
       .mockImplementationOnce(
         () =>
@@ -790,7 +791,7 @@ describe('Markdown', () => {
             completeFirst = resolve
           })
       )
-      .mockResolvedValueOnce({ mimeType: 'image/png', data: 'bmV3' })
+      .mockResolvedValueOnce('new')
     const content = '![Shot](/tmp/browser-shot.png)'
     const { container, rerender } = render(
       <Markdown sessionId="remote-1:session-1">{content}</Markdown>
@@ -798,13 +799,13 @@ describe('Markdown', () => {
     rerender(<Markdown sessionId="remote-2:session-2">{content}</Markdown>)
     await waitFor(() => {
       expect(container.querySelector('img')?.getAttribute('src')).toBe(
-        'data:image/png;base64,bmV3'
+        '/remote-2/media-preview/new'
       )
     })
-    completeFirst({ mimeType: 'image/png', data: 'b2xk' })
+    completeFirst('old')
     await waitFor(() => {
       expect(container.querySelector('img')?.getAttribute('src')).toBe(
-        'data:image/png;base64,bmV3'
+        '/remote-2/media-preview/new'
       )
     })
   })
@@ -896,5 +897,71 @@ describe('headingBefore', () => {
   it('returns null when there is no heading', () => {
     const source = 'Plain **bold** text.\n\n| a |\n| - |'
     expect(headingBefore(source, source.indexOf('| a |'))).toBeNull()
+  })
+})
+
+describe('inline media links', () => {
+  it('only loads the requested web resource after a click and resets when its URL changes', () => {
+    const url = 'https://example.com/film.MP4?sig=one#t=4'
+    const { container, rerender } = render(
+      <Markdown>{`[Play reel](${url})`}</Markdown>
+    )
+    expect(container.querySelector('video')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Play video' }))
+    expect(container.querySelector('video')?.getAttribute('src')).toBe(url)
+    rerender(<Markdown>{'https://example.com/film.MP4?sig=two'}</Markdown>)
+    expect(container.querySelector('video')).toBeNull()
+    expect(
+      screen.getByRole('link', { name: 'Download film.MP4' })
+    ).toHaveAttribute('href', 'https://example.com/film.MP4?sig=two')
+  })
+
+  it('plays and downloads a relative path from the message owner, even when another worktree is active', async () => {
+    const initial = useChatStore.getState()
+    const downloads: string[] = []
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloads.push(this.getAttribute('href') ?? '')
+      })
+    try {
+      useChatStore.setState({
+        activeWorktreePath: '/other',
+        sessionWorktreeMap: { 'remote-1:s': 'remote-1:wt' },
+        worktreePaths: { 'remote-1:wt': '/repo' },
+      })
+      const { container } = render(
+        <Markdown sessionId="remote-1:s">
+          {'[Listen](assets/my%20track.mp3)'}
+        </Markdown>
+      )
+      expect(container.querySelector('audio')?.getAttribute('src')).toBe(
+        '/remote-1//repo/assets/my track.mp3'
+      )
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Download my track.mp3' })
+      )
+      await waitFor(() =>
+        expect(downloads).toEqual([
+          '/remote-1//repo/assets/my track.mp3?download=true',
+        ])
+      )
+    } finally {
+      click.mockRestore()
+      useChatStore.setState(initial)
+    }
+  })
+
+  it('renders an inline file after streaming without turning fenced code into a player', () => {
+    const content = 'Play `/tmp/voice.ogg`\n\n```\n/tmp/voice.ogg\n```'
+    const { container, rerender } = render(
+      <Markdown streaming>{content}</Markdown>
+    )
+    expect(container.querySelector('audio')).toBeNull()
+    rerender(<Markdown>{content}</Markdown>)
+    expect(container.querySelectorAll('audio')).toHaveLength(1)
+    expect(container.querySelector('audio')?.getAttribute('src')).toBe(
+      '/local//tmp/voice.ogg'
+    )
   })
 })

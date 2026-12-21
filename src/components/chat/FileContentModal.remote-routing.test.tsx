@@ -5,12 +5,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FileContentModal } from './FileContentModal'
 
 const { invokeForOptionalServer } = vi.hoisted(() => ({
-  invokeForOptionalServer: vi.fn((serverId: string | undefined) =>
-    Promise.resolve(serverId ? 'remote contents' : 'local contents')
+  invokeForOptionalServer: vi.fn(
+    (serverId: string | undefined): Promise<unknown> =>
+      Promise.resolve(serverId ? 'remote contents' : 'local contents')
   ),
 }))
 
-vi.mock('@/lib/transport', () => ({ invokeForOptionalServer }))
+vi.mock('@/lib/transport', () => ({
+  invokeForOptionalServer,
+  convertProjectFileSrc: (server: string, path: string) =>
+    `/${server}/${path.replace(/^\//, '')}`,
+}))
 vi.mock('@/hooks/use-theme', () => ({ useTheme: () => ({ theme: 'light' }) }))
 vi.mock('@/services/preferences', () => ({
   usePreferences: () => ({ data: undefined }),
@@ -29,6 +34,60 @@ vi.mock('@/components/ui/code-editor', () => ({
 describe('FileContentModal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  it('streams media from its owner and resets the fallback when the owner changes', async () => {
+    const filePath = '/project/track.MP3'
+    const { rerender } = render(
+      <FileContentModal filePath={filePath} serverId="one" onClose={vi.fn()} />
+    )
+    const audio = screen.getByLabelText('track.MP3', { selector: 'audio' })
+    expect(audio).toHaveAttribute('src', '/one/project/track.MP3')
+    expect(invokeForOptionalServer).not.toHaveBeenCalled()
+    invokeForOptionalServer.mockResolvedValueOnce('preview-id')
+    fireEvent.error(audio)
+    await waitFor(() =>
+      expect(audio).toHaveAttribute('src', '/one/media-preview/preview-id')
+    )
+    fireEvent.error(audio)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Cannot play this audio'
+    )
+    rerender(
+      <FileContentModal filePath={filePath} serverId="two" onClose={vi.fn()} />
+    )
+    expect(
+      screen.getByLabelText('track.MP3', { selector: 'audio' })
+    ).toHaveAttribute('src', '/two/project/track.MP3')
+    rerender(
+      <FileContentModal
+        filePath="/project/clip.webm"
+        serverId="two"
+        onClose={vi.fn()}
+      />
+    )
+    expect(audio.isConnected).toBe(false)
+    expect(
+      screen.getByLabelText('clip.webm', { selector: 'video' })
+    ).toHaveAttribute('src', '/two/project/clip.webm')
+  })
+
+  it('keeps bounded playback on older servers', async () => {
+    invokeForOptionalServer
+      .mockRejectedValueOnce('Unknown command: open_media_preview')
+      .mockResolvedValueOnce({ mimeType: 'audio/mpeg', data: 'YWJj' })
+    render(
+      <FileContentModal
+        filePath="/outside/song.mp3"
+        serverId="old"
+        onClose={vi.fn()}
+      />
+    )
+    const audio = screen.getByLabelText('song.mp3', { selector: 'audio' })
+    fireEvent.error(audio)
+    await waitFor(() =>
+      expect(audio).toHaveAttribute('src', 'data:audio/mpeg;base64,YWJj')
+    )
   })
 
   it('opens a loaded text file in view mode', async () => {

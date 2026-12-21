@@ -1586,6 +1586,15 @@ describe('transport bootstrap', () => {
     )
   })
 
+  it('keeps local media on the desktop when a remote server is active', async () => {
+    const transport = await loadRemoteNativeTransportModule()
+    const { setServerPlatform } = await import('./platform')
+    setServerPlatform('linux')
+    expect(transport.convertProjectFileSrc('local', '/tmp/demo.mp4')).toBe(
+      'asset://localhost/%2Ftmp%2Fdemo.mp4'
+    )
+  })
+
   it('builds asset-scheme URLs for local files in the desktop window', async () => {
     const transport = await loadNativeTransportModule()
     const { setServerPlatform } = await import('./platform')

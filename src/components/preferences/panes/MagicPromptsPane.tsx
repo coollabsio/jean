@@ -70,7 +70,6 @@ import {
   DEFAULT_PR_CONTENT_PROMPT,
   DEFAULT_COMMIT_MESSAGE_PROMPT,
   DEFAULT_CODE_REVIEW_PROMPT,
-  DEFAULT_CONTEXT_SUMMARY_PROMPT,
   DEFAULT_RESOLVE_CONFLICTS_PROMPT,
   DEFAULT_INVESTIGATE_WORKFLOW_RUN_PROMPT,
   DEFAULT_INVESTIGATE_SECURITY_ALERT_PROMPT,
@@ -513,29 +512,6 @@ const PROMPT_SECTIONS: PromptSection[] = [
     label: 'Session',
     configs: [
       {
-        key: 'context_summary',
-        modelKey: 'context_summary_model',
-        effortKey: 'context_summary_effort',
-        providerKey: 'context_summary_provider',
-        backendKey: 'context_summary_backend',
-        label: 'Context Summary',
-        description:
-          'Prompt for summarizing conversations when saving context.',
-        variables: [
-          {
-            name: '{project_name}',
-            description: 'Name of the current project',
-          },
-          { name: '{date}', description: 'Current timestamp' },
-          {
-            name: '{conversation}',
-            description: 'Full conversation history',
-          },
-        ],
-        defaultValue: DEFAULT_CONTEXT_SUMMARY_PROMPT,
-        defaultModel: 'sonnet',
-      },
-      {
         key: 'session_naming',
         modelKey: 'session_naming_model',
         effortKey: 'session_naming_effort',
@@ -623,6 +599,20 @@ const PROMPT_CONFIGS = PROMPT_SECTIONS.flatMap(s => s.configs)
 const PROMPT_CONFIG_KEYS = new Set(PROMPT_CONFIGS.map(config => config.key))
 const MAGIC_PROMPT_HIGHLIGHT_DURATION_MS = 1800
 
+// Bulk presets still cover the persisted summary fields for older clients.
+const BULK_PROMPTS: Pick<
+  PromptConfig,
+  'modelKey' | 'effortKey' | 'providerKey' | 'backendKey' | 'modeKey'
+>[] = [
+  ...PROMPT_CONFIGS,
+  {
+    modelKey: 'context_summary_model',
+    effortKey: 'context_summary_effort',
+    providerKey: 'context_summary_provider',
+    backendKey: 'context_summary_backend',
+  },
+]
+
 const BULK_REASONING_EFFORT = 'medium'
 
 /** Medium when the model offers it, else the model default. */
@@ -650,7 +640,7 @@ function getBulkReasoningEfforts(
   models: MagicPromptModels
 ): MagicPromptReasoningEfforts {
   const efforts = { ...DEFAULT_MAGIC_PROMPT_EFFORTS }
-  for (const config of PROMPT_CONFIGS) {
+  for (const config of BULK_PROMPTS) {
     if (!config.modelKey || !config.effortKey) continue
     efforts[config.effortKey] = getBulkReasoningEffort(
       catalog,
@@ -1676,7 +1666,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     const modes = { ...currentModes, code_review_fix_mode: bulkMode }
     const providers = { ...DEFAULT_MAGIC_PROMPT_PROVIDERS }
     const provider = backend === 'claude' ? bulkProvider : null
-    for (const config of PROMPT_CONFIGS) {
+    for (const config of BULK_PROMPTS) {
       if (config.modelKey) models[config.modelKey] = model
       if (config.backendKey) backends[config.backendKey] = backend
       if (config.modeKey) modes[config.modeKey] = bulkMode

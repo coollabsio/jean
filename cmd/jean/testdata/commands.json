@@ -2297,6 +2297,11 @@
   "open_log_directory": {
     "args": []
   },
+  "open_media_preview": {
+    "args": [
+      "path"
+    ]
+  },
   "open_project_on_github": {
     "args": [
       "projectId"
@@ -3649,6 +3654,17 @@
   "updater_install": {
     "local": true,
     "args": []
+  },
+  "upload_attachment_chunk": {
+    "local": true,
+    "args": [
+      "cancel",
+      "data",
+      "filename",
+      "id",
+      "offset",
+      "size"
+    ]
   },
   "upsert_pi_provider": {
     "args": null

@@ -10,20 +10,20 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"github.com/coollabsio/jean/internal/chat/files"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/projects"
 )
 
-// AssetScheme serves local images to the main window:
+// AssetScheme serves local media to the main window:
 // asset://localhost/<URL-encoded absolute path> (on Windows,
 // http://asset.localhost/<path>, where WebView2 serves custom schemes).
 // convertFileSrc in src/lib/transport.ts builds these URLs.
 const AssetScheme = "asset"
 
-// assetTypes are the file types the asset scheme serves: the images Jean
-// shows (pasted images, avatars, diff previews). Nothing else, so no page
-// HTML or script ever loads from this trusted scheme.
+// assetTypes lists allowed images. Audio and video use platform.MediaType.
+// Never serve HTML or scripts from this trusted scheme.
 var assetTypes = map[string]string{
 	".png":  "image/png",
 	".jpg":  "image/jpeg",
@@ -40,6 +40,7 @@ var assetTypes = map[string]string{
 // window is created: MyGo gives a window only the schemes registered then.
 func HandleAssetScheme(rt *core.Runtime) error {
 	return mygo.Protocol.Handle(AssetScheme, &assetHandler{
+		rt: rt,
 		mainPage: func(p *mygo.Page) bool {
 			w := mainWindow.Load()
 			return p != nil && w != nil && p == w.Page()
@@ -51,6 +52,7 @@ func HandleAssetScheme(rt *core.Runtime) error {
 }
 
 type assetHandler struct {
+	rt *core.Runtime
 	// mainPage reports whether the requesting page is the main window's.
 	// Embedded browser tabs (other sites) are child windows and fail it.
 	mainPage func(*mygo.Page) bool
@@ -58,7 +60,7 @@ type assetHandler struct {
 	scope func() assetScope
 }
 
-// assetScope is where the asset scheme serves images from.
+// assetScope is where the asset scheme serves media from.
 type assetScope struct {
 	// roots yields canonical directories whose whole tree is served.
 	roots iter.Seq[string]
@@ -74,6 +76,10 @@ func (h *assetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if !h.mainPage(mygo.CallerPage(r.Context())) {
 		http.Error(w, "Access denied", http.StatusForbidden)
+		return
+	}
+	if id, ok := strings.CutPrefix(r.URL.Path, "/media-preview/"); ok {
+		files.ServeMediaPreview(h.rt, w, r, id)
 		return
 	}
 	// r.URL.Path is decoded: "//home/u/a.png", or "/C:\Users\u\a.png".
@@ -101,12 +107,12 @@ func (h *assetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, "", info.ModTime(), f)
 }
 
-// resolveAsset returns the canonical path of the image file the page asks
+// resolveAsset returns the canonical path of the media file the page asks
 // for, and its content type, or the status that refuses it. The path must
-// be absolute, an image type, and a regular file whose canonical path
+// be absolute, an allowed type, and a regular file whose canonical path
 // (symlinks and ".." resolved) is inside one of the scope's roots or a
 // .jean/images directory below its home. The roots are only read once the
-// path names an existing image file outside such a directory.
+// path names an existing media file outside such a directory.
 func resolveAsset(path string, scope assetScope) (canonical, contentType string, status int) {
 	if !filepath.IsAbs(path) {
 		return "", "", http.StatusBadRequest
@@ -115,14 +121,17 @@ func resolveAsset(path string, scope assetScope) (canonical, contentType string,
 	if err != nil {
 		return "", "", http.StatusNotFound
 	}
-	contentType, ok := assetTypes[strings.ToLower(filepath.Ext(canonical))]
-	if !ok {
+	contentType, image := assetTypes[strings.ToLower(filepath.Ext(canonical))]
+	if !image {
+		contentType = platform.MediaType(canonical)
+	}
+	if contentType == "" {
 		return "", "", http.StatusForbidden
 	}
 	if info, err := os.Stat(canonical); err != nil || !info.Mode().IsRegular() {
 		return "", "", http.StatusNotFound
 	}
-	if inLegacyImagesDir(canonical, scope.home) {
+	if image && inLegacyImagesDir(canonical, scope.home) {
 		return canonical, contentType, http.StatusOK
 	}
 	for root := range scope.roots {

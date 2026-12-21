@@ -173,7 +173,7 @@ export async function processAttachmentFile(
 
   if (kind === 'file') {
     if (file.size > MAX_FILE_SIZE) {
-      toast.error('File too large', { description: 'Maximum size is 50MB' })
+      toast.error('File too large', { description: 'Maximum size is 1 GiB' })
       return
     }
     try {

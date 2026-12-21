@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/coollabsio/jean/internal/chat/files"
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/projects"
 )
@@ -53,6 +54,10 @@ func resolveAppDataFilePath(base, filePath string) string {
 // ?download=true any file is allowed: web access users already have full
 // server access through terminals and agents.
 func (s *Server) handleProjectFile(w http.ResponseWriter, r *http.Request, filePath string) {
+	if id, ok := strings.CutPrefix(filePath, "media-preview/"); ok {
+		files.ServeMediaPreview(s.rt, w, r, id)
+		return
+	}
 	download, err := queryBool(r, "download")
 	if err != nil {
 		writeText(w, http.StatusBadRequest, err.Error())
@@ -137,8 +142,11 @@ func pathHasComponentPrefix(path, prefix string) bool {
 	return true
 }
 
-// fileMime returns the MIME type for the file extension (case-sensitive).
+// fileMime returns the MIME type for the file extension.
 func fileMime(path string) string {
+	if media := platform.MediaType(path); media != "" {
+		return media
+	}
 	switch strings.TrimPrefix(filepath.Ext(path), ".") {
 	case "jpg", "jpeg":
 		return "image/jpeg"

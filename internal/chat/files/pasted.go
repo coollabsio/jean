@@ -1,6 +1,7 @@
 package files
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -19,9 +20,8 @@ import (
 const (
 	maxImageSize = 10 * 1024 * 1024
 	maxTextSize  = 10 * 1024 * 1024
-	// MaxFileSize caps one uploaded attachment (save_pasted_file and the
-	// web upload endpoint).
-	MaxFileSize = 50 * 1024 * 1024
+	// Keep the legacy single-message command bounded.
+	maxInlineFileSize = 50 << 20
 )
 
 var allowedMIMETypes = []string{"image/png", "image/jpeg", "image/gif", "image/webp"}
@@ -103,14 +103,14 @@ func savePastedFileCmd(_ context.Context, rt *core.Runtime, a savePastedFileArgs
 	return SavePastedFileBytes(rt, data, a.Filename)
 }
 
-// SavePastedFileBytes saves an uploaded attachment as
-// <app data>/pasted-texts/<8 hex>/<sanitized name> and keeps the original
-// base name in the response. The web upload endpoint (POST
-// /api/pasted-files) calls it with raw bytes.
 func SavePastedFileBytes(rt *core.Runtime, data []byte, filename string) (*model.SaveTextResponse, error) {
-	if len(data) > MaxFileSize {
-		return nil, fmt.Errorf("File too large: %d bytes. Maximum size: %d bytes (50MB)", len(data), MaxFileSize)
+	if len(data) > maxInlineFileSize {
+		return nil, fmt.Errorf("File too large: %d bytes. Maximum size: %d bytes (50MB)", len(data), maxInlineFileSize)
 	}
+	return SaveUpload(rt, filename, int64(len(data)), bytes.NewReader(data))
+}
+
+func attachmentName(filename string) (string, string) {
 	original, ok := pathFileName(filename)
 	if !ok {
 		original = "attachment"
@@ -128,24 +128,7 @@ func SavePastedFileBytes(rt *core.Runtime, data []byte, filename string) (*model
 			safe.WriteByte('-')
 		}
 	}
-	pastes, err := PastesDir(rt)
-	if err != nil {
-		return nil, err
-	}
-	// A unique folder per upload keeps the original filename visible in badges.
-	uploadDir := filepath.Join(pastes, core.NewUUID()[:8])
-	if err := os.MkdirAll(uploadDir, 0o755); err != nil {
-		return nil, fmt.Errorf("Failed to create upload directory: %w", err)
-	}
-	path := filepath.Join(uploadDir, safe.String())
-	if err := platform.WriteFileAtomically(path, data); err != nil {
-		return nil, err
-	}
-	return &model.SaveTextResponse{ID: core.NewUUID(), Filename: original, Path: path, Size: uint64(len(data))}, nil
-}
-
-func isASCIIAlnum(c byte) bool {
-	return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+	return original, safe.String()
 }
 
 type savePastedTextArgs struct {
@@ -270,4 +253,7 @@ func readPastedTextCmd(_ context.Context, rt *core.Runtime, a pathArgs) (*model.
 		return nil, fmt.Errorf("Failed to read text file: %w", errNotUTF8)
 	}
 	return &model.ReadTextResponse{Content: string(data), Size: uint64(info.Size())}, nil
+}
+func isASCIIAlnum(c byte) bool {
+	return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }

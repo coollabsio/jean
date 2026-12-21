@@ -46,7 +46,7 @@ func SessionReferenceSlug(sourceSessionID string) string {
 func BuildSessionReferenceContent(sourceSessionID, sessionName, projectName, worktreeName string) string {
 	return fmt.Sprintf("# Session: %[2]s\n\n"+
 		"The user has requested to take a look at session `%[1]s` (name: \"%[2]s\", project: %[3]s, worktree: %[4]s).\n\n"+
-		"Use the Jean MCP tool `read_session_messages` with `sessionId` set to `%[1]s` to fetch the most recent messages from the user and agent (start with a small `limit`, e.g. 2–10; results are most recent first). If you need more context to understand what the user is looking for, you may fetch additional messages from the history. Do **not** consume the entire session at once.\n\n"+
+		"Use the Jean MCP tool `read_session_messages` with `sessionId` set to `%[1]s` to fetch the most recent messages from the user and agent (start with a small `limit` of 2 to 10 runs). For older messages, pass `loaded_run_start_index` as `beforeRunIndex` until it reaches zero. Do **not** consume the entire session at once.\n\n"+
 		"You may also use `get_session_status` with the same `sessionId` if you need run state for that session.\n",
 		sourceSessionID, sessionName, projectName, worktreeName)
 }

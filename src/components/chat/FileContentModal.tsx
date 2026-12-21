@@ -3,6 +3,7 @@ import {
   FileText,
   ImageIcon,
   Video,
+  MusicNote,
   Loader2,
   AlertCircle,
   Pencil,
@@ -11,6 +12,9 @@ import {
   ExternalLink,
   Copy,
 } from '@/components/icons/reicon'
+import { mediaPreviewSrc } from '@/lib/media-preview'
+import { getFileCategory } from '@/lib/link-icon'
+import { MediaPlayer } from '@/components/ui/media-player'
 import { invokeForOptionalServer } from '@/lib/transport'
 import {
   Dialog,
@@ -53,11 +57,6 @@ function isMarkdownFile(filename: string | null | undefined): boolean {
 function isImageFile(filename: string | null | undefined): boolean {
   if (!filename) return false
   return /\.(png|jpe?g|gif|webp|svg|bmp|ico|avif)$/i.test(filename)
-}
-
-function isVideoFile(filename: string | null | undefined): boolean {
-  if (!filename) return false
-  return /\.(mp4|m4v|webm|mov|ogv)$/i.test(filename)
 }
 
 interface FileContentModalProps {
@@ -113,15 +112,6 @@ function SyntaxHighlightedCode({
   )
 }
 
-/**
- * Modal dialog for viewing and editing file content
- * Supports syntax highlighting and inline editing based on preferences
- */
-interface FileBase64Content {
-  data: string
-  mimeType: string
-}
-
 export function FileContentModal({
   filePath,
   serverId,
@@ -137,7 +127,6 @@ export function FileContentModal({
   const [isEditing, setIsEditing] = useState(false)
   const [imageError, setImageError] = useState(false)
   const [imageLoaded, setImageLoaded] = useState(false)
-  /** data: URL for images/videos loaded via backend (works for /tmp and remote) */
   const [imageSrc, setImageSrc] = useState<string | null>(null)
 
   const { theme } = useTheme()
@@ -193,7 +182,7 @@ export function FileContentModal({
     [serverId]
   )
 
-  // Load images and videos through the backend so remote/web and paths outside project
+  // Load images through the backend so remote/web and paths outside project
   // roots (e.g. /tmp screenshots) work — convertProjectFileSrc only serves
   // known project/worktree directories.
   const loadImageContent = useCallback(
@@ -205,13 +194,8 @@ export function FileContentModal({
       setImageSrc(null)
 
       try {
-        const result = await invokeForOptionalServer<FileBase64Content>(
-          serverId,
-          'read_file_base64',
-          { path }
-        )
-        if (signal.cancelled) return
-        setImageSrc(`data:${result.mimeType};base64,${result.data}`)
+        const src = await mediaPreviewSrc(serverId, path)
+        if (!signal.cancelled) setImageSrc(src)
       } catch (err) {
         if (signal.cancelled) return
         setError(err instanceof Error ? err.message : String(err))
@@ -224,12 +208,15 @@ export function FileContentModal({
     [serverId]
   )
 
+  const category = filePath ? getFileCategory(filePath) : null
+  const player = category === 'audio' || category === 'video' ? category : null
+
   useEffect(() => {
     const signal = { cancelled: false }
     setImageError(false)
     setImageLoaded(false)
     setImageSrc(null)
-    if (!filePath) {
+    if (!filePath || player) {
       setContent(null)
       setEditedContent(null)
       setError(null)
@@ -239,7 +226,7 @@ export function FileContentModal({
         signal.cancelled = true
       }
     }
-    if (isImageFile(filePath) || isVideoFile(filePath)) {
+    if (isImageFile(filePath)) {
       setContent(null)
       setEditedContent(null)
       setIsEditing(false)
@@ -250,12 +237,11 @@ export function FileContentModal({
     return () => {
       signal.cancelled = true
     }
-  }, [filePath, loadFileContent, loadImageContent])
+  }, [filePath, player, loadFileContent, loadImageContent])
 
   const filename = filePath ? getFilename(filePath) : filePath
 
-  const isVideo = isVideoFile(filename)
-  const isMedia = isImageFile(filename) || isVideo
+  const isMedia = isImageFile(filename) || !!player
   const isMarkdown = isMarkdownFile(filename)
   const language = filePath ? getLanguageFromPath(filePath) : 'text'
 
@@ -354,12 +340,17 @@ export function FileContentModal({
         overlayClassName="z-[90]"
         className={cn(
           PREVIEW_DIALOG_CONTENT_CLASS,
-          'sm:!top-[7.5vh] sm:!translate-y-0 z-[90]'
+          'z-[90]',
+          player === 'audio'
+            ? 'sm:!max-w-lg'
+            : 'sm:!top-[7.5vh] sm:!translate-y-0'
         )}
       >
         <div className="flex shrink-0 min-w-0 flex-col gap-1 border-b px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 pr-14 sm:border-b-0 sm:p-0 sm:pr-10">
           <DialogTitle className="flex min-w-0 items-center gap-2 text-sm font-medium">
-            {isVideo ? (
+            {player === 'audio' ? (
+              <MusicNote className="h-4 w-4 shrink-0" />
+            ) : player === 'video' ? (
               <Video className="h-4 w-4 shrink-0" />
             ) : isMedia ? (
               <ImageIcon className="h-4 w-4 shrink-0" />
@@ -394,7 +385,16 @@ export function FileContentModal({
         )}
 
         {/* Pierre File editor (default — same on desktop and mobile) */}
-        {!isLoading && !error && isEditing && content !== null ? (
+        {player && filePath ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center p-4 sm:p-0">
+            <MediaPlayer
+              key={JSON.stringify([serverId, filePath])}
+              source={filePath}
+              serverId={serverId}
+              kind={player}
+            />
+          </div>
+        ) : !isLoading && !error && isEditing && content !== null ? (
           <div className={cn(bodyClass, 'min-w-0')}>
             <Suspense
               fallback={
@@ -417,43 +417,20 @@ export function FileContentModal({
         ) : !isLoading && !error ? (
           <ScrollArea className={bodyClass}>
             {isMedia ? (
-              <div
-                className={cn(
-                  'flex flex-col items-center justify-center gap-3',
-                  isVideo ? 'min-h-[12rem] p-4' : 'h-full'
-                )}
-              >
+              <div className="flex h-full flex-col items-center justify-center gap-3">
                 {!imageLoaded && !imageError && imageSrc && (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Loader2 className="h-5 w-5 animate-spin" />
-                    {isVideo ? 'Loading video…' : 'Loading image…'}
+                    Loading image…
                   </div>
                 )}
                 {imageError ? (
                   <div className="flex items-center gap-2 py-4 px-3 bg-destructive/10 text-destructive rounded-md max-w-full">
                     <AlertCircle className="h-4 w-4 shrink-0" />
                     <span className="text-sm break-words">
-                      {error ??
-                        (isVideo
-                          ? 'This video format cannot be played here'
-                          : 'Failed to load image')}
+                      Failed to load image
                     </span>
                   </div>
-                ) : imageSrc && isVideo ? (
-                  <video
-                    src={imageSrc}
-                    controls
-                    playsInline
-                    className={cn(
-                      'max-w-full max-h-[calc(85vh-8rem)] rounded-md',
-                      !imageLoaded && 'hidden'
-                    )}
-                    onLoadedData={() => setImageLoaded(true)}
-                    onError={() => {
-                      setImageError(true)
-                      setImageLoaded(false)
-                    }}
-                  />
                 ) : imageSrc ? (
                   <ZoomableImage
                     key={filePath}

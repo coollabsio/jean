@@ -182,7 +182,7 @@ describe('MobileToolbarMenu', () => {
     await user.click(screen.getByRole('button', { name: /more actions/i }))
 
     expect(screen.queryByText('Save Context')).not.toBeInTheDocument()
-    expect(screen.getByText('Inject Context')).toBeInTheDocument()
+    expect(screen.getByText('Reference Session')).toBeInTheDocument()
     expect(screen.queryByText('Load Context')).not.toBeInTheDocument()
     expect(screen.getByText('Link PR')).toBeInTheDocument()
     expect(screen.getByText('Advisory')).toBeInTheDocument()

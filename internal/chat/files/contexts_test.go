@@ -229,3 +229,10 @@ func TestLoadSavedContextsMetadataToleratesCorruptFile(t *testing.T) {
 		t.Fatalf("sessions default %+v", m)
 	}
 }
+
+func TestOversizedContextPreservesLastReadableCopy(t *testing.T) {
+	path := writeFile(t, filepath.Join(t.TempDir(), "summary.md"), "original")
+	if err := WriteContextFile(path, string(make([]byte, maxPreviewSize+1))); err == nil || readFile(t, path) != "original" {
+		t.Fatal("oversized summary replaced readable context")
+	}
+}

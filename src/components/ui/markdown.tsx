@@ -49,6 +49,7 @@ import { parseServerResourceKey } from '@/lib/server-resource'
 import { lazyWithPreload } from '@/lib/lazy-preload'
 import { tableToMarkdown, setTableRowInPrompt } from '@/lib/table-rows-prompt'
 import { useImageSrc } from './use-image-src'
+import { ChatMediaLink, parseMediaLink } from './chat-media-link'
 import { LinkIcon } from './link-icon'
 import {
   isRemoteImageLoaded,
@@ -386,6 +387,8 @@ function MarkdownLink({
   href?: string
   children?: ReactNode
 }) {
+  const streaming = useContext(MarkdownStreamingContext)
+  const { sessionId } = useContext(MarkdownTableContext)
   // A link around an image (badge, screenshot) already shows the image.
   const imageOnly = Children.toArray(children).every(child =>
     typeof child === 'string'
@@ -403,7 +406,7 @@ function MarkdownLink({
       </a>
     )
   }
-  return (
+  const link = (
     <a
       href={href}
       onClick={event => {
@@ -416,6 +419,17 @@ function MarkdownLink({
       {!imageOnly && <LinkIcon href={href} />}
       {children}
     </a>
+  )
+  const media = href && !imageOnly && !streaming ? parseMediaLink(href) : null
+  if (!media) return link
+  return (
+    <ChatMediaLink
+      media={media}
+      sessionId={sessionId}
+      label={extractText(children)}
+    >
+      {link}
+    </ChatMediaLink>
   )
 }
 

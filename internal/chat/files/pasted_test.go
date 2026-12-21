@@ -184,7 +184,7 @@ func TestSavePastedFile(t *testing.T) {
 	if _, err := h.call("save_pasted_file", map[string]any{"data": "%%", "filename": "x"}); err == nil || !strings.HasPrefix(err.Error(), "Invalid base64 data: ") {
 		t.Fatalf("bad base64: %v", err)
 	}
-	if _, err := SavePastedFileBytes(h.rt, make([]byte, MaxFileSize+1), "x"); err == nil ||
+	if _, err := SavePastedFileBytes(h.rt, make([]byte, maxInlineFileSize+1), "x"); err == nil ||
 		err.Error() != "File too large: 52428801 bytes. Maximum size: 52428800 bytes (50MB)" {
 		t.Fatalf("too large: %v", err)
 	}

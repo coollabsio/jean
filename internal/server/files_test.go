@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"github.com/coollabsio/jean/internal/platform"
 	"io"
 	"io/fs"
@@ -114,6 +115,8 @@ func TestProjectFileRouteOnlyServesKnownRootsUnlessDownloading(t *testing.T) {
 	folder := filepath.Join(base, "folder")
 	writeFile(t, filepath.Join(project, "public", "favicon.png"), "png")
 	writeFile(t, filepath.Join(worktree, "logo.svg"), "svg")
+	writeFile(t, filepath.Join(project, "track.M4A"), "audio")
+	writeFile(t, filepath.Join(worktree, "clip.webm"), "video")
 	writeFile(t, filepath.Join(base, "project-other", "favicon.png"), "other")
 	writeFile(t, filepath.Join(base, "secret my\"file.txt"), "secret")
 	writeFile(t, filepath.Join(folder, "f.png"), "folder")
@@ -138,6 +141,8 @@ func TestProjectFileRouteOnlyServesKnownRootsUnlessDownloading(t *testing.T) {
 		status int
 		body   string
 	}{
+		{"audio/mp4", enc(filepath.Join(project, "track.M4A")), 200, "audio"},
+		{"video/webm", enc(filepath.Join(worktree, "clip.webm")), 200, "video"},
 		{"project file", enc(filepath.Join(project, "public", "favicon.png")), 200, "png"},
 		{"worktree file", enc(filepath.Join(worktree, "logo.svg")), 200, "svg"},
 		{"relative path", "/api/project-files/" + url.PathEscape("public/favicon.png"), 400, "Expected absolute file path"},
@@ -156,6 +161,9 @@ func TestProjectFileRouteOnlyServesKnownRootsUnlessDownloading(t *testing.T) {
 			status, header, body := rawGet(t, srv, c.path)
 			if status != c.status || body != c.body {
 				t.Fatalf("GET %s = %d %q, want %d %q", c.path, status, body, c.status, c.body)
+			}
+			if (c.body == "audio" || c.body == "video") && header.Get("Content-Type") != c.name {
+				t.Errorf("unexpected media type %q", header.Get("Content-Type"))
 			}
 			if c.name == "download any file" {
 				if got := header.Get("Content-Disposition"); got != "attachment; filename*=UTF-8''secret%20my%22file.txt" {
@@ -239,5 +247,113 @@ func TestFrontendMissingAnswersNotFound(t *testing.T) {
 	t.Cleanup(func() { srv.Shutdown(context.Background()) })
 	if status, _, body := rawGet(t, srv, "/"); status != 404 || !strings.HasPrefix(body, "Frontend assets not found") {
 		t.Fatalf("GET / = %d %q", status, body)
+	}
+}
+
+func TestExternalMediaRange(t *testing.T) {
+	srv := startTestServer(t)
+	path := filepath.Join(t.TempDir(), "outside.mp4")
+	writeFile(t, path, "")
+	if err := os.Truncate(path, 1<<32); err != nil {
+		t.Fatal(err)
+	}
+	args, _ := json.Marshal(map[string]string{"path": path})
+	raw, err := core.Dispatch(t.Context(), srv.rt, "open_media_preview", args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id string
+	if err := json.Unmarshal(raw, &id); err != nil {
+		t.Fatal(err)
+	}
+	route := "/api/project-files/" + url.PathEscape("media-preview/"+id)
+	if status, _, _ := rawGet(t, startTestServer(t), route); status != http.StatusForbidden {
+		t.Fatalf("other server returned %d", status)
+	}
+	req, err := http.NewRequest(http.MethodGet, srv.URL()+route, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Range", "bytes=-3")
+	req.Header.Set("Authorization", "Bearer secret")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusPartialContent || res.ContentLength != 3 || res.Header.Get("Content-Range") != "bytes 4294967293-4294967295/4294967296" || res.Header.Get("Content-Type") != "video/mp4" {
+		t.Fatalf("range response: %s %v", res.Status, res.Header)
+	}
+	if err := os.Rename(path, path+".old"); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, path, "replacement")
+	if status, _, _ := rawGet(t, srv, route); status != http.StatusNotFound {
+		t.Fatalf("replacement returned %d", status)
+	}
+}
+
+func TestStreamedAttachmentAboveLegacyLimit(t *testing.T) {
+	srv := startTestServer(t)
+	const size = 51 << 20
+	// Send a body without a declared length and verify the bytes on disk.
+	buf := strings.Repeat("x", 1<<20)
+	readers := make([]io.Reader, 51)
+	for i := range readers {
+		readers[i] = strings.NewReader(buf)
+	}
+	req, err := http.NewRequest(http.MethodPost, srv.URL()+"/api/pasted-files?filename=clip.mp4", io.MultiReader(readers...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer secret")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var saved struct {
+		Path string
+		Size int64
+	}
+	if err = json.NewDecoder(res.Body).Decode(&saved); err != nil || saved.Size != size || res.StatusCode != 200 {
+		t.Fatal(res.Status, saved, err)
+	}
+	info, err := os.Stat(saved.Path)
+	if err != nil || info.Size() != size {
+		t.Fatal("incomplete upload", err)
+	}
+}
+
+func TestLargeImagePreviewRange(t *testing.T) {
+	srv := startTestServer(t)
+	path := filepath.Join(t.TempDir(), "shot.png")
+	writeFile(t, path, "image")
+	if err := os.Truncate(path, 11<<20); err != nil {
+		t.Fatal(err)
+	}
+	args, _ := json.Marshal(map[string]string{"path": path})
+	raw, err := core.Dispatch(t.Context(), srv.rt, "open_media_preview", args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id string
+	if err = json.Unmarshal(raw, &id); err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequest(http.MethodGet, srv.URL()+"/api/project-files/"+url.PathEscape("media-preview/"+id), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Range", "bytes=0-4")
+	req.Header.Set("Authorization", "Bearer secret")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(res.Body, 6))
+	if err != nil || string(body) != "image" || res.StatusCode != 206 || res.Header.Get("Content-Type") != "image/png" {
+		t.Fatal(res.Status, string(body), err)
 	}
 }

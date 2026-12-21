@@ -130,11 +130,19 @@ Desktop lifecycle (`cmd/jean/main.go`):
 - On Linux, the desktop app needs WebKitGTK 4.1. The headless server needs nothing.
 - The data directory is the same one that older Jean installs use. Do not run two Jean versions on it at the same time. A build can set another folder with `-ldflags "-X github.com/coollabsio/jean/internal/core.DataDirName=..."`.
 
+### Session references and attachments
+
+Reference Session attaches a session ID to the current session on the same server. Jean MCP exposes `search_session_messages` for non-archived history. Use `read_session_messages` to read recent runs. Pass the returned `loaded_run_start_index` as `beforeRunIndex` for the preceding page. Stop at zero. Existing saved summaries remain available.
+
+General attachments use `internal/chat/files.Upload`. Web and remote clients stream the raw HTTP body. The native bridge sends files larger than 1 MiB in sequential 1 MiB chunks. The receiver limits uploads to 1 GiB and checks for 256 MiB of free space beyond the file size. It checks again every 4 MiB and publishes the file only after the transfer completes. Text and image attachments keep their separate processing limits.
+
+Audio and video use project file URLs. Images and external media can use `open_media_preview` to get an opaque ID for a single file on the owning server. The desktop asset handler and authenticated project file route support range requests for these IDs.
+
 ## Mental Models
 
 ### GitHub issue and PR context scope
 
-`load_issue_context` and `load_pr_context` attach references to a session through Inject Context or the chat `#` picker. The chat `@` picker adds files, not issues or PRs. A worktree can also have issue or PR references from its creation. For each type independently, explicit session references replace worktree references in the loaded-context lists and AI prompts. If a session has no references of that type, the worktree references are the fallback. Older sessions can contain copied worktree references; when they also contain a distinct session reference, only the distinct reference is effective. Do not copy worktree references into new sessions or merge the two scopes in a new prompt path. The shared context files remain reference-counted.
+`load_issue_context` and `load_pr_context` attach references to a session through the Reference Session dialog or the chat `#` picker. The chat `@` picker adds files, not issues or PRs. A worktree can also have issue or PR references from its creation. For each type independently, explicit session references replace worktree references in the loaded-context lists and AI prompts. If a session has no references of that type, the worktree references are the fallback. Older sessions can contain copied worktree references; when they also contain a distinct session reference, only the distinct reference is effective. Do not copy worktree references into new sessions or merge the two scopes in a new prompt path. The shared context files remain reference-counted.
 
 In the chat `#` picker, the plus action attaches an issue or PR to the active session and removes the typed `#` query from the chat draft. The sparkle action replaces that query with the configured investigation magic prompt and sends it right away: `ChatInput` calls `onSubmit` with a `beforeSend` callback that loads the context, and `handleSubmit` awaits it before it sends. The send is bound to the session that was active at submit time, so the user can switch sessions or worktrees while the context loads. If the load fails, the draft is restored and nothing is sent. On native desktop, Enter selects the row and Shift+Enter starts the investigation; mobile and Web Access show the tap actions without keyboard hints.
 

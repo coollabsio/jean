@@ -224,6 +224,7 @@ export const COMMAND_OWNERS: Record<
   | { routeBy: readonly string[] }
 > = {
   read_file_content: { owner: ['sessionId', 'worktreeId', 'projectId'] },
+  open_media_preview: { owner: ['sessionId', 'worktreeId', 'projectId'] },
   read_file_base64: { owner: ['sessionId', 'worktreeId', 'projectId'] },
   write_file_content: { owner: ['sessionId', 'worktreeId', 'projectId'] },
   read_plan_file: { owner: ['sessionId', 'worktreeId'] },

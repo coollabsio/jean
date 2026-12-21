@@ -136,7 +136,7 @@ describe('ChatToolbar pending questions', () => {
     await user.click(screen.getByRole('button', { name: /more actions/i }))
 
     expect(screen.queryByText('Magic')).not.toBeInTheDocument()
-    expect(screen.getByText('Inject Context')).toBeInTheDocument()
+    expect(screen.getByText('Reference Session')).toBeInTheDocument()
     expect(onOpenMagicModal).not.toHaveBeenCalled()
 
     await user.keyboard('{Escape}')

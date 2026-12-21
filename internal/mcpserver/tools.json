@@ -675,8 +675,31 @@
   }
  },
  {
+  "name": "search_session_messages",
+  "description": "Search message text across non-archived sessions on this Jean server. Use at least 3 characters. Returns matching sessions and snippets, newest first.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "type": "string",
+     "minLength": 3
+    },
+    "limit": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 100,
+     "default": 30
+    }
+   },
+   "required": [
+    "query"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
   "name": "read_session_messages",
-  "description": "Read recent messages from a session (most recent first). Use limit to cap returned messages.",
+  "description": "Read a page of session history in chronological order, starting with the latest runs. For older runs, pass the previous loaded_run_start_index as beforeRunIndex. Stop at zero. Limit counts runs per page.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -688,6 +711,11 @@
      "minimum": 1,
      "maximum": 200,
      "default": 50
+    },
+    "beforeRunIndex": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 4294967295
     }
    },
    "required": [

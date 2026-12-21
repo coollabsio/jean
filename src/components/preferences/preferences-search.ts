@@ -1289,12 +1289,6 @@ const magicPromptDefinitions: {
     keywords: ['pre-release review prompt', 'release review', 'regression'],
   },
   {
-    key: 'context_summary',
-    title: 'Context Summary Prompt',
-    description: 'Summarize conversation context for reuse.',
-    keywords: ['context summary prompt', 'summary prompt'],
-  },
-  {
     key: 'session_naming',
     title: 'Session Naming Prompt',
     description: 'Generate names for sessions.',

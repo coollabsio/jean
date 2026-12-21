@@ -108,6 +108,13 @@ export function setAppDataDir(dir: string): void {
   _appDataDir = dir.endsWith('/') || dir.endsWith('\\') ? dir : `${dir}/`
 }
 
+function nativeAssetSrc(filePath: string): string {
+  const path = encodeURIComponent(filePath)
+  return isServerWindows()
+    ? `http://asset.localhost/${path}`
+    : `asset://localhost/${path}`
+}
+
 /**
  * Convert a filesystem path to a URL loadable by the webview.
  *
@@ -117,12 +124,7 @@ export function setAppDataDir(dir: string): void {
  * /api/files/ URLs served by the HTTP server.
  */
 function convertFileSrc(filePath: string): string {
-  if (!usesWebSocketBackend()) {
-    const path = encodeURIComponent(filePath)
-    return isServerWindows()
-      ? `http://asset.localhost/${path}`
-      : `asset://localhost/${path}`
-  }
+  if (!usesWebSocketBackend()) return nativeAssetSrc(filePath)
 
   // Browser mode: convert server filesystem path to /api/files/ URL
   const token = getWebBackendToken()
@@ -188,6 +190,7 @@ export function convertProjectFileSrc(
   serverId: ServerId | undefined,
   filePath: string
 ): string {
+  if (serverId === 'local' && isNativeApp()) return nativeAssetSrc(filePath)
   if (!serverId || serverId === 'local') return activeProjectFileSrc(filePath)
 
   const connection = getRemoteConnections().find(item => item.id === serverId)
@@ -458,8 +461,8 @@ async function invokeCommand<T>(
 
 /**
  * Save a chat attachment on the server that owns the session. Remote and
- * browser clients POST raw bytes over HTTP: one base64 WebSocket message over
- * 16 MiB makes the server close the socket.
+ * browser clients POST raw bytes over HTTP. The native JSON bridge sends
+ * large attachments in sequential 1 MiB chunks.
  */
 export async function savePastedFile<T>(
   file: File,
@@ -468,6 +471,38 @@ export async function savePastedFile<T>(
   const target = await resolveUploadTarget(sessionId)
   if (!target) {
     const { fileToBase64 } = await import('./file-base64')
+    const chunkSize = 1 << 20
+    if (file.size > chunkSize) {
+      const { nativeInvoke } = await import('./native-bridge')
+      let id: string | undefined
+      try {
+        for (let offset = 0; offset < file.size; offset += chunkSize) {
+          const chunk = file.slice(offset, offset + chunkSize)
+          const args = {
+            id,
+            filename: file.name,
+            size: file.size,
+            offset,
+            data: await fileToBase64(chunk),
+          }
+          if (offset + chunk.size === file.size) {
+            return await nativeInvoke<T>('upload_attachment_chunk', args)
+          }
+          const next = await nativeInvoke<{ uploadId: string }>(
+            'upload_attachment_chunk',
+            args
+          )
+          id = next.uploadId
+        }
+      } catch (error) {
+        if (id)
+          await nativeInvoke('upload_attachment_chunk', {
+            id,
+            cancel: true,
+          }).catch(() => undefined)
+        throw error
+      }
+    }
     return invoke<T>('save_pasted_file', {
       data: await fileToBase64(file),
       filename: file.name,
@@ -505,7 +540,11 @@ async function resolveUploadTarget(
   const remote = serverId
     ? getRemoteConnections().find(connection => connection.id === serverId)
     : getActiveRemoteConnection()
-  return remoteHttpEndpoint(remote)
+  const endpoint = remoteHttpEndpoint(remote)
+  if ((serverId || remote) && !endpoint) {
+    throw new Error('Cannot connect to the attachment server')
+  }
+  return endpoint
 }
 
 /** Invoke through the active transport unless a specific server owns the request. */
