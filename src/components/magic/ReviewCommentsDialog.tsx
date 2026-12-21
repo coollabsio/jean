@@ -1309,6 +1309,9 @@ export function ReviewCommentsDialog() {
               >
                 <DesktopBackendModelPicker
                   triggerClassName="!flex max-w-full"
+                  triggerLabel={
+                    modelOverride ? undefined : 'Select custom model'
+                  }
                   disabled={isSending}
                   selectedBackend={pickerBackend}
                   selectedModel={pickerModel}
@@ -1331,10 +1334,8 @@ export function ReviewCommentsDialog() {
                   disabled={activeSelectedCount === 0 || isSending}
                   onClick={handleSendToChat}
                 >
-                  {isSending ? (
+                  {isSending && (
                     <Loader2 className="size-3.5 mr-1.5 animate-spin" />
-                  ) : (
-                    <MessageSquare className="size-3.5 mr-1.5" />
                   )}
                   Send to Chat ({activeSelectedCount})
                   <KbdGroup modHint className="ml-1.5">
@@ -1348,10 +1349,8 @@ export function ReviewCommentsDialog() {
                   disabled={activeSelectedCount === 0 || isSending}
                   onClick={handleSendSeparately}
                 >
-                  {isSending ? (
+                  {isSending && (
                     <Loader2 className="size-3.5 mr-1.5 animate-spin" />
-                  ) : (
-                    <MessagesSquare className="size-3.5 mr-1.5" />
                   )}
                   Send Separately ({activeSelectedCount})
                   <KbdGroup modHint className="ml-1.5">
