@@ -361,12 +361,12 @@ func sessionGlobalSystemPrompt(rt *core.Runtime, worktreeID string, prefs *prefe
 	return applyAgentBrowserPreference(serverOrEffectiveGlobalPrompt(rt, worktreeID, prefs), prefs)
 }
 
-// applyAgentBrowserPreference adds the screenshot rule when Agent Browser is
+// applyAgentBrowserPreference adds the MCP and screenshot rules when Agent Browser is
 // on, and otherwise drops every line that mentions it, so agents are not told
 // to use a tool that is not there.
 func applyAgentBrowserPreference(prompt string, prefs *preferences.AppPreferences) string {
 	if prefs != nil && prefs.AgentBrowserEnabled {
-		return prompt + "\n" + agentBrowserScreenshotRule
+		return prompt + "\n" + agentBrowserRules
 	}
 	var kept []string
 	for _, line := range splitLines(prompt) {

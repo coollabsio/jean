@@ -26,6 +26,5 @@ const codexYoloModeInstruction = "You are in FULL ACCESS MODE. Start implementin
 const claudeBuildModeInstruction = "You are in BUILD MODE. Start implementing immediately. Do NOT use EnterPlanMode or ExitPlanMode. If the user asks for a plan to review or approve first, do not edit files or run mutating commands: reply with the plan and end your turn, then implement only after the user approves. If a required decision is missing, use AskUserQuestion; if AskUserQuestion is not in your tool set, ask inline in the question format of the recap rules."
 const claudeYoloModeInstruction = "You are in FULL ACCESS MODE. Start implementing immediately. Do NOT use EnterPlanMode or ExitPlanMode. If the user asks for a plan to review or approve first, do not edit files or run mutating commands: reply with the plan and end your turn, then implement only after the user approves. Do not ask for confirmation before routine implementation steps. If a required decision is missing, use AskUserQuestion; if AskUserQuestion is not in your tool set, ask inline in the question format of the recap rules."
 
-// agentBrowserScreenshotRule is the Agent Browser screenshot rule
-// (preferences keeps its copy unexported).
-const agentBrowserScreenshotRule = "- When you take an Agent Browser screenshot, do not give a file path. Agent Browser saves it in Jean's screenshot folder and returns the path."
+const agentBrowserRules = "- Use Agent Browser through its MCP tools (in Codex, mcp__agent_browser__*). Do not search for or run the agent-browser CLI, set AGENT_BROWSER, or change PATH for it.\n" +
+	"- When you take an Agent Browser screenshot, do not give a file path. Agent Browser saves it in Jean's screenshot folder and returns the path."
