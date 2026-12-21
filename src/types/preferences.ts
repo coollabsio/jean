@@ -1921,8 +1921,10 @@ export type ClaudeModel =
   | 'claude-fable-5-2'
   | 'claude-fable-5-1'
   | 'claude-fable-5'
+  | 'claude-opus-5-6'
   | 'claude-opus-5-5'
   | 'claude-opus-5'
+  | 'claude-sonnet-5-6'
   | 'claude-sonnet-5-5'
   | 'claude-haiku-5-5'
   | 'claude-sonnet-5'
@@ -1945,6 +1947,8 @@ export type ClaudeModel =
   | 'haiku'
 
 export const modelOptions: { value: ClaudeModel; label: string }[] = [
+  { value: 'claude-opus-5-6', label: 'Claude Opus 5.6' },
+  { value: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' },
   { value: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
   { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
   { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
@@ -2128,7 +2132,7 @@ export function toProviderAliasModel(model: string): string {
 }
 
 /**
- * First-party Claude id for a provider alias (`opus` -> `claude-opus-5-5`).
+ * First-party Claude id for a provider alias (`opus` -> `claude-opus-5-6`).
  * A session saved under a custom provider keeps the alias. Without the
  * provider, the alias is not in the model list, so the toolbar shows the raw
  * alias and the wrong reasoning control. Other models are returned unchanged.

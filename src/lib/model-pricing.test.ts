@@ -29,6 +29,8 @@ describe('findModelPrice', () => {
     ['claude-sonnet-4-5-20250929', 3],
     ['claude-opus-4.5', 5],
     ['claude-opus-5', 5],
+    ['claude-opus-5-6', 4],
+    ['claude-sonnet-5-6', 2],
     ['claude-opus-5-5', 4],
     ['openai/gpt-5.3-codex', 1.75],
     ['gpt-5.4-mini', 0.75],
