@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent,
@@ -45,9 +46,10 @@ function midpoint(a: Point, b: Point): Point {
  * there is nothing laid out to measure.
  */
 function contentSize(content: HTMLElement | null): Size | null {
-  const target =
-    content?.querySelector('img') ??
-    (content?.firstElementChild as HTMLElement | null)
+  // Only measure the active slide when the gallery has neighbors mounted.
+  const active =
+    content?.querySelector(':scope > [aria-hidden="false"]') ?? content
+  const target = active?.querySelector('img') ?? active?.firstElementChild
   if (!target || !(target instanceof HTMLElement)) return null
   const { offsetWidth: width, offsetHeight: height } = target
   if (width <= 0 || height <= 0) return null
@@ -88,11 +90,13 @@ export function clampView(view: View, stage: Size, content: Size): View {
 export function ZoomableImage({
   children,
   className,
+  slideKey,
   onSwipe,
   onTap,
 }: {
   children: ReactNode
   className?: string
+  slideKey?: number
   onSwipe?: (direction: 1 | -1) => void
   onTap?: () => void
 }) {
@@ -131,6 +135,17 @@ export function ZoomableImage({
     viewRef.current = clamped
     setView(clamped)
   }
+
+  // A gallery keeps this stage mounted so adjacent images can slide together.
+  useLayoutEffect(() => {
+    cancelTap()
+    tap.current.lastTapAt = -Infinity
+    pointers.current.clear()
+    gesture.current = null
+    setDragging(false)
+    viewRef.current = IDENTITY
+    setView(IDENTITY)
+  }, [slideKey])
 
   /** Pointer position relative to the container center. */
   const local = (event: PointerEvent<HTMLDivElement>): Point => {
@@ -268,7 +283,7 @@ export function ZoomableImage({
       <div
         ref={contentRef}
         className={cn(
-          'flex size-full items-center justify-center',
+          'relative flex size-full items-center justify-center',
           !dragging && 'transition-transform duration-200 ease-out'
         )}
         style={{

@@ -51,11 +51,13 @@ export function PathImage({
   serverId,
   className,
   alt = fileName(path),
+  loading = 'lazy',
 }: {
   path: string
   serverId?: string
   className?: string
   alt?: string
+  loading?: 'lazy' | 'eager'
 }) {
   const src = useImageSrc(path, serverId)
   return src ? (
@@ -63,7 +65,7 @@ export function PathImage({
       src={src}
       alt={alt}
       className={className}
-      loading="lazy"
+      loading={loading}
       decoding="async"
     />
   ) : (
@@ -189,10 +191,12 @@ function ImageGalleryContent({
   initialIndex: number
   focusNote: boolean
 }) {
-  const [{ index, direction }, setSlide] = useState({
-    index: initialIndex,
-    direction: 0,
-  })
+  // Keep slide keys continuous across the last/first boundary, even with
+  // two images where both neighbors refer to the same file.
+  const [position, setPosition] = useState(initialIndex)
+  const wrap = (value: number) =>
+    ((value % items.length) + items.length) % items.length
+  const index = wrap(position)
   const [chromeVisible, setChromeVisible] = useState(true)
   const isMobile = useIsMobile()
   const hasMany = items.length > 1
@@ -214,16 +218,7 @@ function ImageGalleryContent({
   }, [textFiles])
   const activeThumbRef = useRef<HTMLButtonElement>(null)
 
-  const step = (delta: 1 | -1) =>
-    setSlide(({ index: current }) => ({
-      index: (current + delta + items.length) % items.length,
-      direction: delta,
-    }))
-  const show = (next: number) =>
-    setSlide(({ index: current }) => ({
-      index: next,
-      direction: next === current ? 0 : next > current ? 1 : -1,
-    }))
+  const step = (delta: 1 | -1) => setPosition(current => current + delta)
 
   // Window capture phase: arrows work whatever has focus, and do not reach
   // the app keyboard navigation behind the dialog. Typed note text keeps
@@ -236,14 +231,11 @@ function ImageGalleryContent({
       event.preventDefault()
       event.stopPropagation()
       const delta = event.key === 'ArrowLeft' ? -1 : 1
-      setSlide(({ index: current }) => ({
-        index: (current + delta + items.length) % items.length,
-        direction: delta,
-      }))
+      setPosition(current => current + delta)
     }
     window.addEventListener('keydown', handleKeyDown, true)
     return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [open, hasMany, items.length])
+  }, [open, hasMany])
 
   useEffect(() => {
     activeThumbRef.current?.scrollIntoView?.({
@@ -306,25 +298,35 @@ function ImageGalleryContent({
         )}
       >
         <ZoomableImage
-          key={`${index}-${item.path}`}
+          slideKey={position}
           onSwipe={hasMany ? step : undefined}
           onTap={isMobile ? () => setChromeVisible(v => !v) : undefined}
-          className={cn(
-            'size-full',
-            direction !== 0 && 'animate-in fade-in-0 duration-200 ease-out',
-            direction === 1 && 'slide-in-from-right',
-            direction === -1 && 'slide-in-from-left'
-          )}
+          className="size-full"
         >
-          <PathImage
-            path={item.path}
-            serverId={serverId}
-            className={
-              isMobile
-                ? 'size-full object-contain'
-                : 'max-h-full max-w-full rounded-md object-contain'
-            }
-          />
+          {(hasMany ? [-1, 0, 1] : [0]).map(offset => {
+            const slide = position + offset
+            const image = items[wrap(slide)]
+            if (!image) return null
+            return (
+              <div
+                key={slide}
+                aria-hidden={offset !== 0}
+                className="absolute inset-0 flex items-center justify-center bg-black transition-transform duration-200 ease-out aria-[hidden=false]:z-10"
+                style={{ transform: `translateX(${offset * 100}%)` }}
+              >
+                <PathImage
+                  path={image.path}
+                  serverId={serverId}
+                  loading="eager"
+                  className={
+                    isMobile
+                      ? 'size-full object-contain'
+                      : 'max-h-full max-w-full rounded-md object-contain'
+                  }
+                />
+              </div>
+            )
+          })}
         </ZoomableImage>
         {hasMany && !isMobile && (
           <>
@@ -367,7 +369,7 @@ function ImageGalleryContent({
                   key={thumb.path}
                   ref={thumbIndex === index ? activeThumbRef : undefined}
                   type="button"
-                  onClick={() => show(thumbIndex)}
+                  onClick={() => setPosition(position + thumbIndex - index)}
                   aria-label={`Show image ${thumbIndex + 1}`}
                   aria-current={thumbIndex === index}
                   className={cn(

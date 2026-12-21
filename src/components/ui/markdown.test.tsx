@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@/test/test-utils'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@/test/test-utils'
 import { Markdown, headingBefore } from './markdown'
 import { PreviewDialogHost } from './preview-dialog-host'
 import { useChatStore } from '@/store/chat-store'
@@ -728,17 +735,25 @@ describe('Markdown', () => {
 
     fireEvent.click(stack)
     expect(await screen.findByText('1 / 5')).toBeTruthy()
+    // Keep the loaded slides through navigation, including wraparound.
+    const first = await screen.findByRole('img', { name: 'a.png' })
+    const gallery = within(screen.getByTestId('zoomable-image'))
+    const next = await gallery.findByAltText('b.png')
     fireEvent.click(screen.getByRole('button', { name: 'Next image' }))
     expect(screen.getByText('2 / 5')).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'b.png' })).toBe(next)
+    expect(first.isConnected).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Previous image' }))
     fireEvent.click(screen.getByRole('button', { name: 'Previous image' }))
     expect(screen.getByText('5 / 5')).toBeTruthy()
-    const last = await screen.findByAltText('e.png')
+    const last = await screen.findByRole('img', { name: 'e.png' })
+    const wrapped = await gallery.findByAltText('a.png')
     expect(last.getAttribute('src')).toBe('https://x.dev/e.png')
 
     // Arrow keys step while open, and reach the app again after close
     const right = () => fireEvent.keyDown(document.body, { key: 'ArrowRight' })
     expect(right()).toBe(false)
+    expect(screen.getByRole('img', { name: 'a.png' })).toBe(wrapped)
     expect(screen.getByText('1 / 5')).toBeTruthy()
     act(() => usePreviewStore.getState().closePreview())
     expect(right()).toBe(true)
