@@ -380,45 +380,61 @@ func InstallJeanMCPConfig(ctx context.Context, rt *core.Runtime, backends []stri
 
 // installBackend returns the config path written and its backup ("" for none).
 func installBackend(backend string, entry Entry, opencodeV2 bool) (string, string, error) {
-	switch backend {
-	case "devin":
-		dir, ok := devin.UserConfigDir()
-		if !ok {
-			return "", "", errors.New("Devin config directory unavailable")
-		}
-		return installJSONCServer(filepath.Join(dir, "mcp_config.json"), "mcpServers", entry, Entry.ClaudeServerJSON)
-	case "muse":
-		path := muse.SettingsPath()
-		if path == "" {
-			return "", "", errors.New("Home directory unavailable")
-		}
-		return installMuseAt(path, entry)
-	case "claude", "codex", "opencode", "cursor", "grok", "kimi", "antigravity":
-	default:
-		return "", "", fmt.Errorf("Unsupported MCP config backend: %s", backend)
-	}
-	home, err := homeDir()
+	path, err := backendConfigPath(backend)
 	if err != nil {
 		return "", "", err
 	}
 	switch backend {
-	case "claude":
-		return installJSONCServer(filepath.Join(home, ".claude.json"), "mcpServers", entry, Entry.ClaudeServerJSON)
+	case "muse":
+		return installMuseAt(path, entry)
 	case "codex":
-		return installTOMLMCPServer(filepath.Join(home, ".codex", "config.toml"), entry, "Codex", false)
+		return installTOMLMCPServer(path, entry, "Codex", false)
 	case "opencode":
-		return installOpencodeAt(findOpencodeConfigPath(home), entry, opencodeV2)
-	case "cursor":
-		return installJSONCServer(filepath.Join(home, ".cursor", "mcp.json"), "mcpServers", entry, Entry.CursorServerJSON)
+		return installOpencodeAt(path, entry, opencodeV2)
 	case "grok":
-		// Grok also gates servers via top-level `disabled_mcp_servers`. Jean
-		// rewrites that list during turns; clear our name on install so Grok
-		// TUI + discovery don't keep Jean MCP hidden after a prior session disabled it.
-		return installTOMLMCPServer(filepath.Join(home, ".grok", "config.toml"), entry, "Grok", true)
+		// Grok also gates servers via top-level disabled_mcp_servers.
+		return installTOMLMCPServer(path, entry, "Grok", true)
+	case "antigravity":
+		return installAntigravityAt(path, entry)
+	default:
+		return installJSONCServer(path, "mcpServers", entry, Entry.ClaudeServerJSON)
+	}
+}
+
+func backendConfigPath(backend string) (string, error) {
+	switch backend {
+	case "devin":
+		dir, ok := devin.UserConfigDir()
+		if !ok {
+			return "", errors.New("Devin config directory unavailable")
+		}
+		return filepath.Join(dir, "mcp_config.json"), nil
+	case "muse":
+		path := muse.SettingsPath()
+		if path == "" {
+			return "", errors.New("Home directory unavailable")
+		}
+		return path, nil
+	}
+	home, err := homeDir()
+	if err != nil {
+		return "", err
+	}
+	switch backend {
+	case "claude":
+		return filepath.Join(home, ".claude.json"), nil
+	case "codex", "grok":
+		return filepath.Join(home, "."+backend, "config.toml"), nil
+	case "opencode":
+		return findOpencodeConfigPath(home), nil
+	case "cursor":
+		return filepath.Join(home, ".cursor", "mcp.json"), nil
 	case "kimi":
-		return installJSONCServer(filepath.Join(home, ".kimi-code", "mcp.json"), "mcpServers", entry, Entry.KimiServerJSON)
-	default: // antigravity
-		return installAntigravityAt(filepath.Join(home, ".gemini", "config", "mcp_config.json"), entry)
+		return filepath.Join(home, ".kimi-code", "mcp.json"), nil
+	case "antigravity":
+		return filepath.Join(home, ".gemini", "config", "mcp_config.json"), nil
+	default:
+		return "", fmt.Errorf("Unsupported MCP config backend: %s", backend)
 	}
 }
 

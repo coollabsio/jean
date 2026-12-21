@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"log"
+	"time"
 
 	"github.com/coollabsio/jean/internal/agentbrowser"
 	"github.com/coollabsio/jean/internal/core"
@@ -44,10 +45,28 @@ func startup(rt *core.Runtime) {
 	if err := SyncSocket(rt, prefs); err != nil {
 		log.Printf("Failed to start Jean MCP proxy socket: %v", err)
 	}
+	ctx, cancel := context.WithCancel(context.Background())
+	core.OnStop(func(*core.Runtime) { cancel() })
 	go func() {
-		if _, err := jeanmcp.InstallJeanMCPConfig(context.Background(), rt, nil, nil); err != nil {
+		if _, err := jeanmcp.InstallJeanMCPConfig(ctx, rt, nil, nil); err != nil {
 			log.Printf("Failed to activate required Jean MCP configs: %v", err)
 		}
 		agentbrowser.Startup(rt, prefs.AgentBrowserEnabled)
+
+		ticker := time.NewTicker(5 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				current, err := preferences.Read(rt)
+				if err != nil {
+					log.Printf("Cannot load preferences for MCP repair: %v", err)
+					continue
+				}
+				jeanmcp.RepairMissing(ctx, rt, current)
+			}
+		}
 	}()
 }
