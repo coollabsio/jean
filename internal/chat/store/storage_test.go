@@ -516,3 +516,18 @@ func TestSessionIDsCannotLeaveTheDataDir(t *testing.T) {
 		t.Fatalf("uuid refused: %v", err)
 	}
 }
+
+func TestOrphanCleanupStopsOnBrokenIndex(t *testing.T) {
+	rt := newRuntime(t)
+	m := model.NewSessionMetadata("live", "wt", "Live", 0)
+	must(t, SaveMetadata(rt, &m))
+	path, err := IndexPath(rt, "wt")
+	must(t, err)
+	must(t, os.WriteFile(path, []byte("{"), 0600))
+	if n, err := CleanupOrphanedSessionData(rt); err == nil || n != 0 {
+		t.Fatalf("deleted %d with broken index: %v", n, err)
+	}
+	if mustLoad(t, rt, "live").ID != "live" {
+		t.Fatal("lost live session")
+	}
+}

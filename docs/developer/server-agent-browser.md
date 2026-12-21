@@ -89,7 +89,14 @@ session gets its own agent-browser session:
 - The folder is under app data, so the chat `screenshots` gallery loads the
   files as app-data files (`convertFileSrc` in `src/lib/transport.ts`).
 - On startup Jean deletes files in this folder older than 30 days
-  (`pruneOldScreenshots` in `internal/agentbrowser/agentbrowser.go`). Old chat galleries then show missing images.
+  (`pruneOldScreenshots` in `internal/agentbrowser/agentbrowser.go`). This also applies to files from active sessions.
+- At turn completion Jean saves a separate copy of each local image in a
+  `screenshots` block from this folder or the system temporary directory.
+  The copy stays under `sessions/data/<session-id>/screenshots/` until session
+  deletion. Clearing history removes the message but keeps the file.
+  Each run has its own copy even if it reuses a filename.
+  History uses the copy when available and otherwise keeps the original path.
+  This applies to PNG, JPEG, GIF and WebP files up to 20 MiB.
 - The MCP `agent_browser_screenshot` tool always returns the path and the image
   inline. Jean cannot make the inline image opt-in.
 

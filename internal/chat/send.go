@@ -523,6 +523,7 @@ func finishTurn(rt *core.Runtime, writer *store.RunLogWriter, req *backend.SendR
 	}
 	// The run log is written; the reply to the client carries capped outputs.
 	model.CapToolOutputs(reply.ToolCalls)
+	store.PreserveScreenshots(rt, runID, &reply)
 
 	if cancelled {
 		if err := writer.Cancel(&assistantID, persistedResumeID); err != nil {

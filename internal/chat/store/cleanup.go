@@ -22,6 +22,15 @@ import (
 // images and texts only it references. Pasted files outside the app's
 // pasted-images and pasted-texts folders are never touched.
 func DeleteSessionData(rt *core.Runtime, sessionID string) error {
+	return removeSessionData(rt, sessionID, false)
+}
+
+// ClearSessionHistory keeps the session's screenshot files until permanent deletion.
+func ClearSessionHistory(rt *core.Runtime, sessionID string) error {
+	return removeSessionData(rt, sessionID, true)
+}
+
+func removeSessionData(rt *core.Runtime, sessionID string, keepScreenshots bool) error {
 	if err := CheckSessionID(sessionID); err != nil {
 		return err
 	}
@@ -47,7 +56,26 @@ func DeleteSessionData(rt *core.Runtime, sessionID string) error {
 	}
 	sessionDir := filepath.Join(dataDir, sessionID)
 	var removeErr error
-	if platform.Exists(sessionDir) {
+	if keepScreenshots {
+		root, err := os.OpenRoot(dataDir)
+		if err != nil {
+			return err
+		}
+		defer root.Close()
+		entries, err := fs.ReadDir(root.FS(), sessionID)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		for _, entry := range entries {
+			if entry.Name() == "screenshots" && entry.IsDir() {
+				continue
+			}
+			if err := root.RemoveAll(filepath.Join(sessionID, entry.Name())); err != nil {
+				removeErr = err
+				break
+			}
+		}
+	} else if platform.Exists(sessionDir) {
 		if err := os.RemoveAll(sessionDir); err != nil {
 			removeErr = fmt.Errorf("Failed to delete session directory: %v", err)
 		}
@@ -207,26 +235,29 @@ func findSessionWorktreeIDInDir(indexDir, sessionID string) (*string, error) {
 	return nil, nil
 }
 
-// referencedSessionIDs collects the session IDs listed in index files that
-// parse as WorktreeIndex.
+// A partial index scan cannot prove a session is orphaned. Skip cleanup
+// until every index can be read.
 func referencedSessionIDs(rt *core.Runtime) (map[string]bool, error) {
 	dir, err := IndexDir(rt)
 	if err != nil {
 		return nil, err
 	}
 	ids := map[string]bool{}
-	entries, _ := os.ReadDir(dir)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
 	for _, e := range entries {
 		if !isJSONFile(e.Name()) {
 			continue
 		}
 		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
-		if err != nil || !utf8.Valid(data) {
-			continue
+		if err != nil {
+			return nil, err
 		}
 		var index model.WorktreeIndex
-		if json.Unmarshal(data, &index) != nil {
-			continue
+		if !utf8.Valid(data) || json.Unmarshal(data, &index) != nil || index.WorktreeID == "" {
+			return nil, fmt.Errorf("invalid session index %q", e.Name())
 		}
 		for _, s := range index.Sessions {
 			ids[s.ID] = true

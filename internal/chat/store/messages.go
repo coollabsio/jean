@@ -363,6 +363,7 @@ func parseAssistantMessage(rt *core.Runtime, sessionID string, sessionBackend mo
 
 	backend := runBackendOr(run, sessionBackend)
 	msg.SessionID = sessionID
+	resolveScreenshots(rt, run.RunID, &msg, false)
 	if unfinished(run) {
 		msg.ID = "running-" + run.RunID
 	} else if run.Status == model.RunCancelled && run.AssistantMessageID == nil {
