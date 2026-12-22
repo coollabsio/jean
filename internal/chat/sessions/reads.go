@@ -350,11 +350,42 @@ func GetSession(rt *core.Runtime, worktreeID, worktreePath, sessionID string, li
 	session.Messages = messages
 	session.TotalRuns = loaded.TotalRuns
 	session.LoadedRunStartIndex = loaded.LoadedRunStartIndex
+	fillContextUsage(rt, &session)
 
 	if len(session.QueuedMessages) > 0 && session.ArchivedAt == nil {
 		backend.QueueService().DrainQueue(rt, worktreeID, worktreePath, sessionID)
 	}
 	return session, nil
+}
+
+// fillContextUsage reads the context size of a session whose latest usage has
+// none, as runs recorded by an older Jean do. Nothing is saved: the next run
+// records it.
+func fillContextUsage(rt *core.Runtime, session *model.Session) {
+	if session.LatestUsage != nil && session.LatestUsage.ContextTokens > 0 {
+		return
+	}
+	metadata, err := store.LoadMetadata(rt, session.ID)
+	if err != nil || metadata == nil {
+		return
+	}
+	for i := len(metadata.Runs) - 1; i >= 0; i-- {
+		run := &metadata.Runs[i]
+		if run.Status == model.RunRunning || run.Status == model.RunResumable {
+			continue
+		}
+		tokens, window := store.RunContext(rt, metadata, run)
+		if tokens == 0 {
+			return
+		}
+		usage := model.SessionUsageTotals{}
+		if session.LatestUsage != nil {
+			usage = *session.LatestUsage
+		}
+		usage.ContextTokens, usage.ContextWindow = tokens, window
+		session.LatestUsage = &usage
+		return
+	}
 }
 
 // GetToolCallOutput returns the output of one tool call of a session, as a

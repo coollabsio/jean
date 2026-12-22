@@ -3,7 +3,7 @@ import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { formatTokens } from '@/lib/session-debug'
 import { cn } from '@/lib/utils'
-import type { UsageData } from '@/types/chat'
+import type { Backend, UsageData } from '@/types/chat'
 
 /**
  * Prompt size of a turn: fresh input plus cache reads and writes. This is what
@@ -45,25 +45,54 @@ function Row({
 }
 
 /**
- * Details menu section: the last turn's context size and the session's token
- * totals. Hidden until a run reports usage.
+ * The context row. Backends that report `context_tokens` give the real size.
+ * Without it, the turn's counters are the only estimate, except for Claude:
+ * it adds up every API call of the turn, far more than the context holds.
+ */
+function contextRow(latest: UsageData, backend?: Backend) {
+  const exact = latest.context_tokens ?? 0
+  if (exact === 0) {
+    const estimate = backend === 'claude' ? 0 : contextTokenCount(latest)
+    return estimate > 0
+      ? { label: 'Context (last turn)', value: formatTokens(estimate) }
+      : null
+  }
+  const window = latest.context_window ?? 0
+  return {
+    label: 'Context',
+    value:
+      window > 0
+        ? `${formatTokens(exact)} / ${formatTokens(window)} (${Math.round((exact / window) * 100)}%)`
+        : formatTokens(exact),
+  }
+}
+
+/**
+ * Details menu section: the context size and the session's token totals.
+ * Hidden until a run reports usage.
  */
 export function SessionTokenUsage({
   latest,
   total,
+  backend,
 }: {
   latest?: UsageData | null
   total?: UsageData | null
+  backend?: Backend
 }) {
   const isMobile = useIsMobile()
   // Match mobile menu item spacing so the icon lines up (App.css)
   const gapClass = isMobile ? 'gap-3' : 'gap-2'
-  const context = contextTokenCount(latest)
-  if (!latest || context === 0) return null
+  if (!latest) return null
 
+  const context = contextRow(latest, backend)
   const totals = total ?? latest
+  // Grok reports a context size but no token counts
+  const hasTotals = totals.input_tokens > 0 || totals.output_tokens > 0
   const cacheRead = totals.cache_read_input_tokens ?? 0
   const cacheWrite = totals.cache_creation_input_tokens ?? 0
+  const hasCache = cacheRead > 0 || cacheWrite > 0
+  if (!context && !hasTotals && !hasCache) return null
 
   return (
     <>
@@ -71,18 +100,23 @@ export function SessionTokenUsage({
         data-testid="thread-details-tokens"
         className={cn('flex flex-col px-2 py-1.5 text-xs', isMobile && 'px-3')}
       >
-        <Row
-          icon
-          gapClass={gapClass}
-          label="Context (last turn)"
-          value={formatTokens(context)}
-        />
-        <Row
-          gapClass={gapClass}
-          label="Session"
-          value={`${formatTokens(totals.input_tokens)} in · ${formatTokens(totals.output_tokens)} out`}
-        />
-        {(cacheRead > 0 || cacheWrite > 0) && (
+        {context && (
+          <Row
+            icon
+            gapClass={gapClass}
+            label={context.label}
+            value={context.value}
+          />
+        )}
+        {hasTotals && (
+          <Row
+            icon={!context}
+            gapClass={gapClass}
+            label="Session"
+            value={`${formatTokens(totals.input_tokens)} in · ${formatTokens(totals.output_tokens)} out`}
+          />
+        )}
+        {hasCache && (
           <Row
             gapClass={gapClass}
             label="Cache"

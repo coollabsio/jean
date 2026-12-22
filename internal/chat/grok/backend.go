@@ -33,7 +33,7 @@ func init() {
 	backend.Register(model.BackendGrok, grokBackend{})
 	core.RegisterHostMode(HostArg, runHost)
 	registry.RegisterHostAborter("grok", abortHost)
-	store.RegisterBackendLog(model.BackendGrok, store.BackendLog{Parse: parseGrokRunToMessage})
+	store.RegisterBackendLog(model.BackendGrok, store.BackendLog{Parse: parseGrokRunToMessage, Context: runContext})
 	acp.RegisterHostSender(model.BackendGrok, func(appDataDir, sessionID, _, line string) error {
 		return sendHostCommand(socketPath(appDataDir, sessionID), line)
 	})
@@ -126,7 +126,7 @@ func (grokBackend) Run(_ context.Context, rt *core.Runtime, req *backend.TurnReq
 		ToolCalls:     response.ToolCalls,
 		ContentBlocks: response.ContentBlocks,
 		Cancelled:     response.Cancelled,
-		Usage:         response.Usage,
+		Usage:         withContextUsage(response.Usage, response.SessionID),
 		PID:           pid,
 	}, nil
 }
@@ -344,6 +344,7 @@ func resumeTail(rt *core.Runtime, req backend.ResumeRequest, pid int) {
 			log.Printf("Failed to emit chat:done event: %v", err)
 		}
 	}
+	response.Usage = withContextUsage(response.Usage, response.SessionID)
 	if writer, werr := store.ResumeRunLogWriter(rt, sessionID, runID); werr == nil {
 		messageID := core.NewUUID()
 		var finish error

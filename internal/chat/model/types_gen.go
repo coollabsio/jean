@@ -66,6 +66,11 @@ type UsageData struct {
 	// Cost in USD as reported by the CLI itself (Claude `total_cost_usd`,
 	// OpenCode message/step `cost`). nil when the backend reports no cost.
 	CostUSD *F64 `json:"cost_usd,omitempty"`
+	// Tokens in the context window at the latest API call, and the size of
+	// that window. 0 when the backend does not report them. The counters
+	// above add up every call of a turn, so they are not the context size.
+	ContextTokens uint64 `json:"context_tokens,omitempty"`
+	ContextWindow uint64 `json:"context_window,omitempty"`
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -81,6 +86,8 @@ func (x *UsageData) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "cache_read_input_tokens", alias: "", required: false, option: false, nullOK: false}, &x.CacheReadInputTokens),
 		decodeField(obj, fieldSpec{key: "cache_creation_input_tokens", alias: "", required: false, option: false, nullOK: false}, &x.CacheCreationInputTokens),
 		decodeField(obj, fieldSpec{key: "cost_usd", alias: "", required: false, option: true, nullOK: false}, &x.CostUSD),
+		decodeField(obj, fieldSpec{key: "context_tokens", alias: "", required: false, option: false, nullOK: false}, &x.ContextTokens),
+		decodeField(obj, fieldSpec{key: "context_window", alias: "", required: false, option: false, nullOK: false}, &x.ContextWindow),
 	)
 }
 
@@ -91,6 +98,9 @@ type SessionUsageTotals struct {
 	OutputTokens             uint64 `json:"output_tokens"`
 	CacheReadInputTokens     uint64 `json:"cache_read_input_tokens"`
 	CacheCreationInputTokens uint64 `json:"cache_creation_input_tokens"`
+	// Latest run only; see UsageData.
+	ContextTokens uint64 `json:"context_tokens,omitempty"`
+	ContextWindow uint64 `json:"context_window,omitempty"`
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -105,6 +115,8 @@ func (x *SessionUsageTotals) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "output_tokens", alias: "", required: true, option: false, nullOK: false}, &x.OutputTokens),
 		decodeField(obj, fieldSpec{key: "cache_read_input_tokens", alias: "", required: false, option: false, nullOK: false}, &x.CacheReadInputTokens),
 		decodeField(obj, fieldSpec{key: "cache_creation_input_tokens", alias: "", required: false, option: false, nullOK: false}, &x.CacheCreationInputTokens),
+		decodeField(obj, fieldSpec{key: "context_tokens", alias: "", required: false, option: false, nullOK: false}, &x.ContextTokens),
+		decodeField(obj, fieldSpec{key: "context_window", alias: "", required: false, option: false, nullOK: false}, &x.ContextWindow),
 	)
 }
 

@@ -28,6 +28,10 @@ type BackendLog struct {
 	// message still wrote output worth showing. Only Codex has one
 	// (codex_run_log_has_visible_assistant_artifacts); nil means none.
 	HasVisibleArtifacts func(lines []string, isPlanMode bool) bool
+	// Context reads the context size of a finished run that was recorded
+	// without it; zeros when unknown. nil means the backend cannot tell.
+	// Claude's is built in (RunContext).
+	Context func(metadata *model.SessionMetadata, run *model.RunEntry) (tokens, window uint64)
 }
 
 var (
