@@ -12,6 +12,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/integrations/github"
+	"github.com/coollabsio/jean/internal/integrations/orbit"
 	"github.com/coollabsio/jean/internal/integrations/plane"
 )
 
@@ -74,6 +75,7 @@ func collectContextPaths(rt *core.Runtime, sessionID, worktreeID string, withSen
 	}
 	paths = append(paths, github.DiscussionContextPaths(rt, sessionID, worktreeID)...)
 	paths = append(paths, plane.ContextPaths(rt, sessionID, worktreeID)...)
+	paths = append(paths, orbit.ContextPaths(rt, sessionID, worktreeID)...)
 	return append(paths, savedContextPaths(rt, sessionID)...)
 }
 
@@ -182,6 +184,7 @@ func claudeContextSummary(paths []string) string {
 		{"git-context", "-discussion-", "GitHub Discussion(s)"},
 		{"git-context", "-linear-", "Linear Issue(s)"},
 		{"git-context", "-plane-", "Plane Work Item(s)"},
+		{"git-context", "-orbit-", "Orbit Task(s)"},
 		{"session-context", "-context-", "Saved Context(s)"},
 	}
 	var lines strings.Builder

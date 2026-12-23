@@ -9,6 +9,7 @@ import {
 } from '@/components/icons/reicon'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 import { PlaneIcon } from '@/components/icons/PlaneIcon'
+import { OrbitIcon } from '@/components/icons/OrbitIcon'
 import type { LucideIcon } from '@/components/icons/reicon'
 
 export type TabId =
@@ -19,13 +20,15 @@ export type TabId =
   | 'branches'
   | 'linear'
   | 'plane'
+  | 'orbit'
   | 'sentry'
   | 'discussions'
 
 export interface Tab {
   id: TabId
   label: string
-  key: string
+  /** ⌘/Ctrl+key shortcut; absent = no shortcut */
+  key?: string
   icon: LucideIcon
 }
 
@@ -40,6 +43,8 @@ export const TABS: Tab[] = [
   { id: 'linear', label: 'Linear', key: '7', icon: LinearIcon },
   { id: 'sentry', label: 'Sentry', key: '8', icon: Sentry },
   { id: 'plane', label: 'Plane', key: '9', icon: PlaneIcon },
+  // No shortcut: ⌘1-9 are taken and ⌘0 resets the zoom.
+  { id: 'orbit', label: 'Orbit', icon: OrbitIcon },
 ]
 
 /** Tabs that only exist for GitHub projects (hidden for GitLab and Gitea). */

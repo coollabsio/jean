@@ -76,6 +76,7 @@ import {
   DEFAULT_INVESTIGATE_ADVISORY_PROMPT,
   DEFAULT_INVESTIGATE_LINEAR_ISSUE_PROMPT,
   DEFAULT_INVESTIGATE_SENTRY_ISSUE_PROMPT,
+  DEFAULT_INVESTIGATE_ORBIT_TASK_PROMPT,
   DEFAULT_RELEASE_NOTES_PROMPT,
   DEFAULT_REVIEW_COMMENTS_PROMPT,
   DEFAULT_PRE_RELEASE_REVIEW_PROMPT,
@@ -334,6 +335,33 @@ const PROMPT_SECTIONS: PromptSection[] = [
           },
         ],
         defaultValue: DEFAULT_INVESTIGATE_SENTRY_ISSUE_PROMPT,
+        defaultModel: 'claude-opus-5-5',
+      },
+      {
+        key: 'investigate_orbit_task',
+        modelKey: 'investigate_orbit_task_model',
+        effortKey: 'investigate_orbit_task_effort',
+        providerKey: 'investigate_orbit_task_provider',
+        backendKey: 'investigate_orbit_task_backend',
+        modeKey: 'investigate_orbit_task_mode',
+        label: 'Investigate Orbit Task',
+        description:
+          'Prompt for analyzing Orbit tasks. Task content and comments are embedded directly in the prompt.',
+        variables: [
+          {
+            name: '{orbitRefs}',
+            description: 'Task identifiers (e.g., ENG-12, ENG-34)',
+          },
+          {
+            name: '{orbitWord}',
+            description: '"task" or "tasks" based on count',
+          },
+          {
+            name: '{orbitContext}',
+            description: 'Full markdown content of the loaded Orbit tasks',
+          },
+        ],
+        defaultValue: DEFAULT_INVESTIGATE_ORBIT_TASK_PROMPT,
         defaultModel: 'claude-opus-5-5',
       },
     ],

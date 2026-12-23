@@ -9,6 +9,7 @@ import { useOptionalSettingsTargetServerId } from '@/lib/settings-target'
 import { SettingsSection } from '../SettingsSection'
 import { InlineField } from '../InlineField'
 import { PlaneSettingsForm } from '@/components/shared/PlaneSettingsForm'
+import { OrbitSettingsForm } from '@/components/shared/OrbitSettingsForm'
 
 export const IntegrationsPane: React.FC = () => {
   const { data: preferences } = usePreferences()
@@ -177,6 +178,25 @@ export const IntegrationsPane: React.FC = () => {
               }),
               ...(changes.baseUrl !== undefined && {
                 plane_base_url: changes.baseUrl || null,
+              }),
+            })
+          }
+        />
+      </SettingsSection>
+      <SettingsSection title="Orbit" anchorId="pref-integrations-section-orbit">
+        <OrbitSettingsForm
+          saved={{
+            apiToken: preferences?.orbit_api_token ?? '',
+            baseUrl: preferences?.orbit_base_url ?? '',
+          }}
+          isSaving={patchPreferences.isPending}
+          onSave={changes =>
+            patchPreferences.mutateAsync({
+              ...(changes.apiToken !== undefined && {
+                orbit_api_token: changes.apiToken || null,
+              }),
+              ...(changes.baseUrl !== undefined && {
+                orbit_base_url: changes.baseUrl || null,
               }),
             })
           }

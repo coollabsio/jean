@@ -21,6 +21,7 @@ import {
   DEFAULT_INVESTIGATE_ADVISORY_PROMPT,
   DEFAULT_INVESTIGATE_LINEAR_ISSUE_PROMPT,
   DEFAULT_INVESTIGATE_SENTRY_ISSUE_PROMPT,
+  DEFAULT_INVESTIGATE_ORBIT_TASK_PROMPT,
   DEFAULT_PARALLEL_EXECUTION_PROMPT,
   DEFAULT_MAGIC_PROMPT_MODES,
   resolveMagicPromptProvider,
@@ -31,6 +32,10 @@ import { projectsQueryKeys } from '@/services/projects'
 import type { Worktree } from '@/types/projects'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
+import type {
+  LoadedOrbitTaskContext,
+  OrbitTaskContextContent,
+} from '@/types/orbit'
 
 export type InvestigationType =
   | 'issue'
@@ -39,6 +44,7 @@ export type InvestigationType =
   | 'advisory'
   | 'linear-issue'
   | 'sentry-issue'
+  | 'orbit-task'
 
 /**
  * Headless hook for starting investigations on auto-investigate worktrees.
@@ -77,7 +83,8 @@ export function useBackgroundInvestigation(): void {
       state.autoInvestigateSecurityAlertWorktreeIds.size > 0 ||
       state.autoInvestigateAdvisoryWorktreeIds.size > 0 ||
       state.autoInvestigateLinearIssueWorktreeIds.size > 0 ||
-      state.autoInvestigateSentryIssueWorktreeIds.size > 0
+      state.autoInvestigateSentryIssueWorktreeIds.size > 0 ||
+      state.autoInvestigateOrbitTaskWorktreeIds.size > 0
   )
 
   // A ready worktree can replace its pending TanStack Query entry without
@@ -135,6 +142,7 @@ export function useBackgroundInvestigation(): void {
         autoInvestigateAdvisoryWorktreeIds,
         autoInvestigateLinearIssueWorktreeIds,
         autoInvestigateSentryIssueWorktreeIds,
+        autoInvestigateOrbitTaskWorktreeIds,
         autoInvestigateOverrides,
       } = useUIStore.getState()
 
@@ -245,6 +253,7 @@ export function useBackgroundInvestigation(): void {
         { ids: autoInvestigateAdvisoryWorktreeIds, type: 'advisory' },
         { ids: autoInvestigateLinearIssueWorktreeIds, type: 'linear-issue' },
         { ids: autoInvestigateSentryIssueWorktreeIds, type: 'sentry-issue' },
+        { ids: autoInvestigateOrbitTaskWorktreeIds, type: 'orbit-task' },
       ]
 
       const queuedWorktreeIds = new Set<string>()
@@ -284,6 +293,7 @@ export function useBackgroundInvestigation(): void {
           advisory: uiStore.consumeAutoInvestigateAdvisory,
           'linear-issue': uiStore.consumeAutoInvestigateLinearIssue,
           'sentry-issue': uiStore.consumeAutoInvestigateSentryIssue,
+          'orbit-task': uiStore.consumeAutoInvestigateOrbitTask,
         } satisfies Record<InvestigationType, (worktreeId: string) => void>
 
         processBackgroundInvestigation(
@@ -452,6 +462,35 @@ async function buildPrompt(
       .replace(/\{sentryContext\}/g, sentryContext)
   }
 
+  if (type === 'orbit-task') {
+    const args = {
+      sessionId: worktreeId,
+      worktreeId,
+      projectId: projectId ?? '',
+    }
+    const [contexts, contentItems] = await Promise.all([
+      invoke<LoadedOrbitTaskContext[]>('list_loaded_orbit_task_contexts', args),
+      invoke<OrbitTaskContextContent[]>(
+        'get_orbit_task_context_contents',
+        args
+      ),
+    ])
+    const refs = (contexts ?? []).map(c => c.identifier).join(', ')
+    const word = (contexts ?? []).length === 1 ? 'task' : 'tasks'
+    const orbitContext = (contentItems ?? [])
+      .map(c => c.content)
+      .join('\n\n---\n\n')
+    const customPrompt = preferences?.magic_prompts?.investigate_orbit_task
+    const template =
+      customPrompt && customPrompt.trim()
+        ? customPrompt
+        : DEFAULT_INVESTIGATE_ORBIT_TASK_PROMPT
+    return template
+      .replace(/\{orbitWord\}/g, word)
+      .replace(/\{orbitRefs\}/g, refs)
+      .replace(/\{orbitContext\}/g, orbitContext)
+  }
+
   // advisory
   const contexts = await invoke<
     { ghsaId: string; severity: string; summary: string }[]
@@ -506,6 +545,12 @@ const investigationConfig = {
     providerKey: 'investigate_sentry_issue_provider',
     effortKey: 'investigate_sentry_issue_effort',
     modeKey: 'investigate_sentry_issue_mode',
+  },
+  'orbit-task': {
+    modelKey: 'investigate_orbit_task_model',
+    providerKey: 'investigate_orbit_task_provider',
+    effortKey: 'investigate_orbit_task_effort',
+    modeKey: 'investigate_orbit_task_mode',
   },
 } as const satisfies Record<
   InvestigationType,

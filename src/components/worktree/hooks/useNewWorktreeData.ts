@@ -35,6 +35,11 @@ import {
   useSearchPlaneWorkItems,
   filterPlaneWorkItems,
 } from '@/services/plane'
+import {
+  useOrbitTasks,
+  useSearchOrbitTasks,
+  filterOrbitTasks,
+} from '@/services/orbit'
 import { filterSentryIssues, useSentryIssues } from '@/services/sentry'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import {
@@ -426,6 +431,28 @@ export function useNewWorktreeData(
     return [...local, ...searchedPlaneWorkItems.filter(i => !ids.has(i.id))]
   }, [planeWorkItems, searchQuery, searchedPlaneWorkItems])
 
+  // Orbit tasks (paginated)
+  const {
+    data: orbitTasks,
+    isLoading: isLoadingOrbitTasks,
+    isFetching: isRefetchingOrbitTasks,
+    error: orbitTasksError,
+    refetch: refetchOrbitTasks,
+    hasNextPage: hasMoreOrbitTasks,
+    fetchNextPage: fetchMoreOrbitTasks,
+    isFetchingNextPage: isLoadingMoreOrbitTasks,
+  } = useOrbitTasks(selectedProjectId)
+
+  const { data: searchedOrbitTasks, isFetching: isSearchingOrbitTasks } =
+    useSearchOrbitTasks(selectedProjectId, debouncedSearchQuery)
+
+  const filteredOrbitTasks = useMemo(() => {
+    const local = filterOrbitTasks(orbitTasks ?? [], searchQuery)
+    if (!searchedOrbitTasks?.length) return local
+    const ids = new Set(local.map(t => t.id))
+    return [...local, ...searchedOrbitTasks.filter(t => !ids.has(t.id))]
+  }, [orbitTasks, searchQuery, searchedOrbitTasks])
+
   // Sentry issues. The debounced query is also sent to Sentry so structured
   // searches can find issues outside the initial unresolved result page.
   const {
@@ -533,6 +560,17 @@ export function useNewWorktreeData(
     isSearchingPlaneWorkItems,
     planeWorkItemsError,
     refetchPlaneWorkItems,
+
+    // Orbit tasks
+    filteredOrbitTasks,
+    isLoadingOrbitTasks,
+    isRefetchingOrbitTasks,
+    isSearchingOrbitTasks,
+    orbitTasksError,
+    refetchOrbitTasks,
+    hasMoreOrbitTasks,
+    fetchMoreOrbitTasks,
+    isLoadingMoreOrbitTasks,
 
     // Sentry issues
     filteredSentryIssues,

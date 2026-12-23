@@ -16,6 +16,7 @@ import {
 } from '@/components/icons/reicon'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 import { PlaneIcon } from '@/components/icons/PlaneIcon'
+import { OrbitIcon } from '@/components/icons/OrbitIcon'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,6 +61,7 @@ import type {
 import { DEFAULT_KEYBINDINGS, formatShortcutDisplay } from '@/types/keybindings'
 import type { LoadedLinearIssueContext } from '@/types/linear'
 import type { LoadedPlaneWorkItemContext } from '@/types/plane'
+import type { LoadedOrbitTaskContext } from '@/types/orbit'
 import { isBaseSession } from '@/types/projects'
 import type { SentryIssueContext } from '@/types/sentry'
 
@@ -79,6 +81,7 @@ interface ThreadContextSources {
   advisories: LoadedAdvisoryContext[]
   linear: LoadedLinearIssueContext[]
   plane?: LoadedPlaneWorkItemContext[]
+  orbit?: LoadedOrbitTaskContext[]
   sentry: SentryIssueContext[]
   saved: AttachedSavedContext[]
   onViewIssue: (ctx: LoadedIssueContext) => void
@@ -88,6 +91,7 @@ interface ThreadContextSources {
   onViewAdvisory: (ctx: LoadedAdvisoryContext) => void
   onViewLinear: (ctx: LoadedLinearIssueContext) => void
   onViewPlane?: (ctx: LoadedPlaneWorkItemContext) => void
+  onViewOrbit?: (ctx: LoadedOrbitTaskContext) => void
   onViewSentry: (ctx: SentryIssueContext) => void
   onViewSavedContext: (ctx: AttachedSavedContext) => void
 }
@@ -146,6 +150,13 @@ export function buildThreadContextItems(
       Icon: PlaneIcon,
       iconClassName: 'text-info',
       onSelect: () => s.onViewPlane?.(ctx),
+    })),
+    ...(s.orbit ?? []).map(ctx => ({
+      key: `orbit-${ctx.taskId}`,
+      label: `${ctx.identifier} ${ctx.title}`,
+      Icon: OrbitIcon,
+      iconClassName: 'text-info',
+      onSelect: () => s.onViewOrbit?.(ctx),
     })),
     ...s.sentry.map(ctx => ({
       key: `sentry-${ctx.id}`,

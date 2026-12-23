@@ -152,6 +152,29 @@ describe('canvas worktree filters', () => {
     expect(matchesCanvasWorktreeSearch(plane, 'proj-7')).toBe(true)
   })
 
+  it('shows Orbit worktrees only in the Orbit tab', () => {
+    const orbit = worktree({
+      id: 'orbit',
+      orbit_task: {
+        instance_url: 'https://app.orbit.so',
+        workspace_id: 'ws-1',
+        task_id: 'task-1',
+        identifier: 'ENG-12',
+        url: 'https://app.orbit.so/t/ENG-12',
+      },
+    })
+    const plain = worktree({ id: 'plain' })
+    const all = [orbit, plain]
+
+    expect(all.filter(wt => matchesCanvasFilterTab(wt, 'orbit'))).toEqual([
+      orbit,
+    ])
+    expect(all.filter(wt => matchesCanvasFilterTab(wt, 'manual'))).toEqual([
+      plain,
+    ])
+    expect(matchesCanvasWorktreeSearch(orbit, 'eng-12')).toBe(true)
+  })
+
   it('matches worktree search only against relevant worktree metadata', () => {
     const matching = worktree({
       name: 'pr-10960-memory-crash',

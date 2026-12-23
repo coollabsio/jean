@@ -10,6 +10,7 @@ import {
 } from '@/components/icons/reicon'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 import { PlaneIcon } from '@/components/icons/PlaneIcon'
+import { OrbitIcon } from '@/components/icons/OrbitIcon'
 import { getWorktreeLabels } from '@/lib/worktree-labels'
 import { isBaseSession, type Worktree } from '@/types/projects'
 
@@ -22,6 +23,7 @@ export type CanvasPredefinedFilterTab =
   | 'linear'
   | 'sentry'
   | 'plane'
+  | 'orbit'
   | 'auto_fix'
 export type CanvasLabelFilterTab = `label:${string}`
 export type CanvasFilterTab = CanvasPredefinedFilterTab | CanvasLabelFilterTab
@@ -43,6 +45,7 @@ export const CANVAS_FILTER_TABS: CanvasPredefinedFilterTabItem[] = [
   { value: 'linear', label: 'Linear', icon: LinearIcon },
   { value: 'sentry', label: 'Sentry', icon: Sentry },
   { value: 'plane', label: 'Plane', icon: PlaneIcon },
+  { value: 'orbit', label: 'Orbit', icon: OrbitIcon },
   {
     value: 'auto_fix',
     label: 'Mr. Robot',
@@ -79,6 +82,10 @@ export function isPlaneWorktree(worktree: Worktree): boolean {
   return !!worktree.plane_work_item_identifier?.trim()
 }
 
+export function isOrbitWorktree(worktree: Worktree): boolean {
+  return !!worktree.orbit_task?.task_id?.trim()
+}
+
 export function isPrWorktree(worktree: Worktree): boolean {
   return worktree.pr_number != null
 }
@@ -98,6 +105,7 @@ export function isManualWorktree(worktree: Worktree): boolean {
     !isLinearWorktree(worktree) &&
     !isSentryWorktree(worktree) &&
     !isPlaneWorktree(worktree) &&
+    !isOrbitWorktree(worktree) &&
     !isPrWorktree(worktree) &&
     !isSecurityWorktree(worktree)
   )
@@ -133,6 +141,8 @@ export function matchesCanvasFilterTab(
       return isSentryWorktree(worktree)
     case 'plane':
       return isPlaneWorktree(worktree)
+    case 'orbit':
+      return isOrbitWorktree(worktree)
     case 'auto_fix':
       return isAutoFixWorktree(worktree)
   }
@@ -155,6 +165,7 @@ export function getCanvasWorktreeSearchTerms(worktree: Worktree): string[] {
     worktree.linear_issue_identifier ?? null,
     worktree.sentry_issue_short_id ?? null,
     worktree.plane_work_item_identifier ?? null,
+    worktree.orbit_task?.identifier ?? null,
     worktree.security_alert_number != null
       ? worktree.security_alert_number.toString()
       : null,

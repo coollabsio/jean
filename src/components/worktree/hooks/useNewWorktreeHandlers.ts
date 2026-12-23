@@ -23,6 +23,8 @@ import type {
 import type { LinearIssue, LinearIssueDetail } from '@/types/linear'
 import type { PlaneWorkItem } from '@/types/plane'
 import { getPlaneWorkItem } from '@/services/plane'
+import { orbitTaskLinkKey, type OrbitTask } from '@/types/orbit'
+import { getOrbitTask, orbitQueryKeys } from '@/services/orbit'
 import type { SentryIssue, SentryIssueContext } from '@/types/sentry'
 import type { useNewWorktreeData } from './useNewWorktreeData'
 import type { TabId } from '../new-worktree-tabs'
@@ -69,6 +71,15 @@ interface Setters {
   setIncludeClosed: (v: boolean) => void
 }
 
+/** Duplicate-guard id of an Orbit task (unique across instances and workspaces) */
+function orbitTaskRefId(task: OrbitTask): string {
+  return orbitTaskLinkKey({
+    instanceUrl: task.instanceUrl,
+    workspaceId: task.workspaceId,
+    taskId: task.id,
+  })
+}
+
 export function useNewWorktreeHandlers(
   data: Data,
   setters: Setters,
@@ -108,6 +119,9 @@ export function useNewWorktreeHandlers(
   const [creatingFromPlaneId, setCreatingFromPlaneId] = useState<string | null>(
     null
   )
+  const [creatingFromOrbitId, setCreatingFromOrbitId] = useState<string | null>(
+    null
+  )
   const [creatingFromSentryId, setCreatingFromSentryId] = useState<
     string | null
   >(null)
@@ -130,6 +144,7 @@ export function useNewWorktreeHandlers(
       setCreatingFromRepo(null)
       setCreatingFromLinearId(null)
       setCreatingFromPlaneId(null)
+      setCreatingFromOrbitId(null)
       setCreatingFromSentryId(null)
       setCreatingFromBranch(null)
       setCreatingFromGhsaId(null)
@@ -204,6 +219,9 @@ export function useNewWorktreeHandlers(
           })
           queryClient.invalidateQueries({
             queryKey: ['plane', 'work-items', selectedProjectId],
+          })
+          queryClient.invalidateQueries({
+            queryKey: orbitQueryKeys.tasks(selectedProjectId),
           })
         }
       }
@@ -1182,6 +1200,92 @@ export function useNewWorktreeHandlers(
   )
 
   // =========================================================================
+  // Orbit task handlers
+  // =========================================================================
+
+  const createFromOrbitTask = useCallback(
+    async (task: OrbitTask, investigate: boolean, background = false) => {
+      if (!selectedProjectId) {
+        toast.error('No project selected')
+        return
+      }
+      if (
+        openExistingMatch(
+          { type: 'orbit', id: orbitTaskRefId(task) },
+          task.identifier
+        )
+      )
+        return
+
+      setCreatingFromOrbitId(task.id)
+      try {
+        const orbitContext = await getOrbitTask(selectedProjectId, task.id)
+        if (background)
+          useUIStore.getState().incrementPendingBackgroundCreations()
+        const worktree = await createWorktree.mutateAsync({
+          projectId: selectedProjectId,
+          orbitContext,
+          background,
+        })
+        if (investigate) {
+          useUIStore
+            .getState()
+            .markWorktreeForAutoInvestigateOrbitTask(worktree.id)
+        }
+        if (background) setCreatingFromOrbitId(null)
+        else handleOpenChange(false)
+      } catch (error) {
+        toast.error(`Failed to create worktree from Orbit task: ${error}`)
+        setCreatingFromOrbitId(null)
+      }
+    },
+    [selectedProjectId, createWorktree, handleOpenChange, openExistingMatch]
+  )
+
+  const handleSelectOrbitTask = useCallback(
+    (task: OrbitTask, background = false) =>
+      createFromOrbitTask(task, false, background),
+    [createFromOrbitTask]
+  )
+
+  const handleSelectOrbitTaskAndInvestigate = useCallback(
+    (task: OrbitTask, background = false) =>
+      createFromOrbitTask(task, true, background),
+    [createFromOrbitTask]
+  )
+
+  const handleBulkInvestigateOrbitTasks = useCallback(
+    async (selectedTasks: OrbitTask[]) => {
+      if (!selectedProjectId) {
+        toast.error('No project selected')
+        return
+      }
+      const tasks = skipLinkedItems(selectedTasks, task => ({
+        type: 'orbit',
+        id: orbitTaskRefId(task),
+      }))
+      if (tasks.length < 1) return
+
+      setIsBulkInvestigating(true)
+      await runBulkInvestigation(tasks, 'task', 'tasks', async task => {
+        const orbitContext = await getOrbitTask(selectedProjectId, task.id)
+        useUIStore.getState().incrementPendingBackgroundCreations()
+        const worktree = await createWorktree.mutateAsync({
+          projectId: selectedProjectId,
+          orbitContext,
+          background: true,
+        })
+        useUIStore
+          .getState()
+          .markWorktreeForAutoInvestigateOrbitTask(worktree.id)
+        return worktree
+      })
+      setIsBulkInvestigating(false)
+    },
+    [selectedProjectId, createWorktree, skipLinkedItems]
+  )
+
+  // =========================================================================
   // Linear issue handlers
   // =========================================================================
 
@@ -1447,6 +1551,7 @@ export function useNewWorktreeHandlers(
     creatingFromRepo,
     creatingFromLinearId,
     creatingFromPlaneId,
+    creatingFromOrbitId,
     creatingFromSentryId,
     creatingFromBranch,
     creatingFromGhsaId,
@@ -1473,6 +1578,9 @@ export function useNewWorktreeHandlers(
     handleSelectLinearIssueAndInvestigate,
     handleBulkInvestigateLinearIssues,
     handleSelectPlaneWorkItem,
+    handleSelectOrbitTask,
+    handleSelectOrbitTaskAndInvestigate,
+    handleBulkInvestigateOrbitTasks,
     handleSelectSentryIssue,
     handleSelectSentryIssueAndInvestigate,
     handleBulkInvestigateSentryIssues,

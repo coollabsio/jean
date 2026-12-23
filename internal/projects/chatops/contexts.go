@@ -10,6 +10,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/integrations/github"
 	"github.com/coollabsio/jean/internal/integrations/linear"
+	"github.com/coollabsio/jean/internal/integrations/orbit"
 	"github.com/coollabsio/jean/internal/integrations/plane"
 	"github.com/coollabsio/jean/internal/integrations/sentry"
 )
@@ -31,10 +32,11 @@ type worktreeContexts struct {
 	Sentry     *sentry.IssueContext         `json:"sentryContext"`
 	Discussion *github.DiscussionContext    `json:"discussionContext"`
 	Plane      *plane.WorkItemDetail        `json:"planeContext"`
+	Orbit      *orbit.TaskDetail            `json:"orbitContext"`
 }
 
 // write writes every context present, in this order: issue, PR, security,
-// advisory, Linear, Plane, Sentry, discussion.
+// advisory, Linear, Plane, Orbit, Sentry, discussion.
 func (c worktreeContexts) write(rt *core.Runtime, projectPath, projectName, worktreeID string) {
 	if c.Issue != nil {
 		writeIssueContext(rt, projectPath, worktreeID, *c.Issue)
@@ -54,6 +56,11 @@ func (c worktreeContexts) write(rt *core.Runtime, projectPath, projectName, work
 	if c.Plane != nil {
 		if _, err := plane.WriteWorkItemContext(rt, projectName, *c.Plane, worktreeID); err != nil {
 			log.Printf("Background: Failed to write Plane context file: %v", err)
+		}
+	}
+	if c.Orbit != nil {
+		if _, err := orbit.WriteTaskContext(rt, projectName, *c.Orbit, worktreeID); err != nil {
+			log.Printf("Background: Failed to write Orbit context file: %v", err)
 		}
 	}
 	if c.Sentry != nil {

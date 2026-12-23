@@ -39,6 +39,7 @@ import {
 } from '@/services/github'
 import { useEffectiveMagic, useMagicPreferences } from '@/services/magic'
 import { useLoadedSentryContexts } from '@/services/sentry'
+import { useLoadedOrbitTaskContexts } from '@/services/orbit'
 import { useAvailableOpencodeModels } from '@/services/opencode-cli'
 import { useAvailableGrokModels } from '@/services/grok-cli'
 import { useAvailableKimiModels } from '@/services/kimi-cli'
@@ -138,6 +139,7 @@ import {
   customMagicCommandId,
   isCustomMagicOption,
   isMagicOptionUnavailable,
+  resolveIssueInvestigateType,
   type CustomMagicOptionId,
   type MagicOption,
   type MagicMenuItemId,
@@ -195,7 +197,12 @@ const DIRECT_MAGIC_GIT_OPTIONS = new Set<MagicOption>([
   'sync',
 ])
 
-type InvestigateType = 'issue' | 'pr' | 'advisory' | 'sentry-issue'
+type InvestigateType =
+  | 'issue'
+  | 'pr'
+  | 'advisory'
+  | 'sentry-issue'
+  | 'orbit-task'
 type InvestigateSelectionMode = 'settings-default' | 'custom'
 
 const RESOLVE_CONFLICTS_MODEL_KEY = 'resolve_conflicts_model'
@@ -207,6 +214,7 @@ const INVESTIGATE_MODEL_KEYS = {
   pr: 'investigate_pr_model',
   advisory: 'investigate_advisory_model',
   'sentry-issue': 'investigate_sentry_issue_model',
+  'orbit-task': 'investigate_orbit_task_model',
 } as const
 
 const INVESTIGATE_PROVIDER_KEYS = {
@@ -214,6 +222,7 @@ const INVESTIGATE_PROVIDER_KEYS = {
   pr: 'investigate_pr_provider',
   advisory: 'investigate_advisory_provider',
   'sentry-issue': 'investigate_sentry_issue_provider',
+  'orbit-task': 'investigate_orbit_task_provider',
 } as const
 
 const INVESTIGATE_BACKEND_KEYS = {
@@ -221,6 +230,7 @@ const INVESTIGATE_BACKEND_KEYS = {
   pr: 'investigate_pr_backend',
   advisory: 'investigate_advisory_backend',
   'sentry-issue': 'investigate_sentry_issue_backend',
+  'orbit-task': 'investigate_orbit_task_backend',
 } as const
 
 function formatMagicModalOpencodeLabel(value: string): string {
@@ -338,7 +348,13 @@ export function MagicModal() {
     worktree?.project_id ?? null
   )
   const hasIssueContexts = (issueContexts?.length ?? 0) > 0
+  const { data: orbitContexts } = useLoadedOrbitTaskContexts(
+    activeSessionId ?? selectedWorktreeId,
+    selectedWorktreeId,
+    worktree?.project_id ?? null
+  )
   const hasSentryContexts = (sentryContexts?.length ?? 0) > 0
+  const hasOrbitContexts = (orbitContexts?.length ?? 0) > 0
   const hasPrContexts = (prContexts?.length ?? 0) > 0
   const hasAdvisoryContexts = (advisoryContexts?.length ?? 0) > 0
   // Loaded items that "Investigate separately" splits into one session each
@@ -2046,15 +2062,17 @@ ${resolveInstructions}`
       ) {
         const type: InvestigateType =
           option === 'investigate-issue'
-            ? hasIssueContexts
-              ? 'issue'
-              : 'sentry-issue'
+            ? resolveIssueInvestigateType({
+                hasIssueContexts,
+                hasSentryContexts,
+                hasOrbitContexts,
+              })
             : option === 'investigate-pr'
               ? 'pr'
               : 'advisory'
         const hasContexts =
-          type === 'issue' || type === 'sentry-issue'
-            ? hasIssueContexts || hasSentryContexts
+          type === 'issue' || type === 'sentry-issue' || type === 'orbit-task'
+            ? hasIssueContexts || hasSentryContexts || hasOrbitContexts
             : type === 'pr'
               ? hasPrContexts
               : hasAdvisoryContexts
@@ -2189,6 +2207,7 @@ ${resolveInstructions}`
       executeGitDirectly,
       hasIssueContexts,
       hasSentryContexts,
+      hasOrbitContexts,
       hasPrContexts,
       hasAdvisoryContexts,
       worktree,
@@ -2296,6 +2315,7 @@ ${resolveInstructions}`
         hasOpenPr,
         hasIssueContexts,
         hasSentryContexts,
+        hasOrbitContexts,
         hasPrContexts,
         hasAdvisoryContexts,
       })
@@ -2578,7 +2598,9 @@ ${resolveInstructions}`
                   ? 'Advisory'
                   : investigateType === 'sentry-issue'
                     ? 'Sentry Issue'
-                    : 'Issue'}
+                    : investigateType === 'orbit-task'
+                      ? 'Orbit Task'
+                      : 'Issue'}
             </DialogTitle>
           </DialogHeader>
 

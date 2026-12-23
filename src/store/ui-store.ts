@@ -225,6 +225,8 @@ interface UIState {
   autoInvestigateLinearIssueWorktreeIds: Set<string>
   /** Worktree IDs that should auto-trigger Sentry issue investigation */
   autoInvestigateSentryIssueWorktreeIds: Set<string>
+  /** Worktree IDs that should auto-trigger Orbit task investigation */
+  autoInvestigateOrbitTaskWorktreeIds: Set<string>
   autoInvestigateOverrides: Record<string, InvestigationOverride>
   /** Counter for background worktree creations (CMD+Click) — skip auto-navigation */
   pendingBackgroundCreations: number
@@ -385,6 +387,8 @@ interface UIState {
   consumeAutoInvestigateLinearIssue: (worktreeId: string) => boolean
   markWorktreeForAutoInvestigateSentryIssue: (worktreeId: string) => void
   consumeAutoInvestigateSentryIssue: (worktreeId: string) => boolean
+  markWorktreeForAutoInvestigateOrbitTask: (worktreeId: string) => void
+  consumeAutoInvestigateOrbitTask: (worktreeId: string) => boolean
   markWorktreeForAutoOpenSession: (
     worktreeId: string,
     sessionId?: string
@@ -533,6 +537,7 @@ export const useUIStore = create<UIState>()(
       autoInvestigateAdvisoryWorktreeIds: new Set(),
       autoInvestigateLinearIssueWorktreeIds: new Set(),
       autoInvestigateSentryIssueWorktreeIds: new Set(),
+      autoInvestigateOrbitTaskWorktreeIds: new Set(),
       autoInvestigateOverrides: {},
       pendingBackgroundCreations: 0,
       autoOpenSessionWorktreeIds: new Set(),
@@ -1347,6 +1352,39 @@ export const useUIStore = create<UIState>()(
         return true
       },
 
+      markWorktreeForAutoInvestigateOrbitTask: worktreeId =>
+        set(
+          state => {
+            if (state.autoInvestigateOrbitTaskWorktreeIds.has(worktreeId)) {
+              return state
+            }
+            return {
+              autoInvestigateOrbitTaskWorktreeIds: new Set([
+                ...state.autoInvestigateOrbitTaskWorktreeIds,
+                worktreeId,
+              ]),
+            }
+          },
+          undefined,
+          'markWorktreeForAutoInvestigateOrbitTask'
+        ),
+
+      consumeAutoInvestigateOrbitTask: worktreeId => {
+        if (!get().autoInvestigateOrbitTaskWorktreeIds.has(worktreeId)) {
+          return false
+        }
+        set(
+          state => {
+            const next = new Set(state.autoInvestigateOrbitTaskWorktreeIds)
+            next.delete(worktreeId)
+            return { autoInvestigateOrbitTaskWorktreeIds: next }
+          },
+          undefined,
+          'consumeAutoInvestigateOrbitTask'
+        )
+        return true
+      },
+
       markWorktreeForAutoOpenSession: (worktreeId, sessionId) =>
         set(
           state => {
@@ -1532,6 +1570,9 @@ export const useUIStore = create<UIState>()(
             const autoInvestigateSentryIssueWorktreeIds = removeFromSet(
               state.autoInvestigateSentryIssueWorktreeIds
             )
+            const autoInvestigateOrbitTaskWorktreeIds = removeFromSet(
+              state.autoInvestigateOrbitTaskWorktreeIds
+            )
             const autoOpenSessionWorktreeIds = removeFromSet(
               state.autoOpenSessionWorktreeIds
             )
@@ -1560,6 +1601,8 @@ export const useUIStore = create<UIState>()(
                 state.autoInvestigateLinearIssueWorktreeIds ||
               autoInvestigateSentryIssueWorktreeIds !==
                 state.autoInvestigateSentryIssueWorktreeIds ||
+              autoInvestigateOrbitTaskWorktreeIds !==
+                state.autoInvestigateOrbitTaskWorktreeIds ||
               autoOpenSessionWorktreeIds !== state.autoOpenSessionWorktreeIds ||
               pendingAutoOpenSessionIds !== state.pendingAutoOpenSessionIds ||
               sessionPrimarySurface !== state.sessionPrimarySurface ||
@@ -1576,6 +1619,7 @@ export const useUIStore = create<UIState>()(
               autoInvestigateAdvisoryWorktreeIds,
               autoInvestigateLinearIssueWorktreeIds,
               autoInvestigateSentryIssueWorktreeIds,
+              autoInvestigateOrbitTaskWorktreeIds,
               autoOpenSessionWorktreeIds,
               pendingAutoOpenSessionIds,
               sessionPrimarySurface,

@@ -11,6 +11,10 @@ import type {
 } from '@/types/github'
 import type { LoadedLinearIssueContext } from '@/types/linear'
 import type { LoadedPlaneWorkItemContext } from '@/types/plane'
+import type {
+  LoadedOrbitTaskContext,
+  OrbitTaskContextContent,
+} from '@/types/orbit'
 import type { SentryIssueContext } from '@/types/sentry'
 import {
   getSavedContextContent,
@@ -182,6 +186,32 @@ export function useContextViewer({
     [activeSessionId, worktreeId, projectId]
   )
 
+  const handleViewOrbit = useCallback(
+    async (ctx: LoadedOrbitTaskContext) => {
+      if (!activeSessionId || !projectId) return
+      try {
+        const contents = await invoke<OrbitTaskContextContent[]>(
+          'get_orbit_task_context_contents',
+          {
+            sessionId: activeSessionId,
+            worktreeId: worktreeId ?? undefined,
+            projectId,
+          }
+        )
+        const match = contents.find(c => c.taskId === ctx.taskId)
+        setViewingContext({
+          type: 'orbit',
+          identifier: ctx.identifier,
+          title: `${ctx.identifier}: ${ctx.title}`,
+          content: match?.content ?? '',
+        })
+      } catch (error) {
+        toast.error(`Failed to load context: ${error}`)
+      }
+    },
+    [activeSessionId, worktreeId, projectId]
+  )
+
   const handleViewSentry = useCallback((ctx: SentryIssueContext) => {
     setViewingContext({
       type: 'sentry',
@@ -201,6 +231,7 @@ export function useContextViewer({
     handleViewAdvisory,
     handleViewLinear,
     handleViewPlane,
+    handleViewOrbit,
     handleViewSentry,
   }
 }

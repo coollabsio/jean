@@ -15,6 +15,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/integrations/github"
 	"github.com/coollabsio/jean/internal/integrations/linear"
+	"github.com/coollabsio/jean/internal/integrations/orbit"
 	"github.com/coollabsio/jean/internal/integrations/plane"
 	"github.com/coollabsio/jean/internal/integrations/sentry"
 	"github.com/coollabsio/jean/internal/platform"
@@ -178,7 +179,7 @@ func cwResolveBase(project *projects.Project, a cwCreateArgs) (string, *string, 
 }
 
 // cwWorktreeName is the custom name, else a name derived from the first
-// context (PR, security, advisory, Linear, Plane, Sentry, discussion, issue)
+// context (PR, security, advisory, Linear, Plane, Orbit, Sentry, discussion, issue)
 // made unique with -2, -3..., else a random workspace name.
 func cwWorktreeName(data *projects.ProjectsData, project *projects.Project, a cwCreateArgs) string {
 	if a.CustomName != nil {
@@ -198,6 +199,8 @@ func cwWorktreeName(data *projects.ProjectsData, project *projects.Project, a cw
 		derived = linear.GenerateBranchName(c.Linear.Identifier, c.Linear.Title)
 	case c.Plane != nil:
 		derived = plane.GenerateBranchName(c.Plane.Identifier, c.Plane.Title)
+	case c.Orbit != nil:
+		derived = orbit.GenerateBranchName(c.Orbit.Identifier, c.Orbit.Title)
 	case c.Sentry != nil:
 		derived = sentry.GenerateBranchName(c.Sentry.ShortID, c.Sentry.Title)
 	case c.Discussion != nil:
@@ -487,6 +490,11 @@ func (j *cwJob) record(branch string, setupScript, pushRemote, pushBranch *strin
 	}
 	if c.Plane != nil {
 		w.PlaneWorkItemIdentifier = core.Ptr(c.Plane.Identifier)
+	}
+	if c.Orbit != nil {
+		if link, ok := orbit.TaskLink(*c.Orbit); ok {
+			w.OrbitTask = &link
+		}
 	}
 	if c.Security != nil {
 		w.SecurityAlertNumber = core.Ptr(c.Security.Number)

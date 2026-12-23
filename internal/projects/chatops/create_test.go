@@ -317,6 +317,35 @@ func TestCWCreateWorktreeWritesIssueContext(t *testing.T) {
 	cwWaitEvents(p.h, "worktree:created", 2)
 }
 
+func TestCWCreateWorktreeFromOrbitTaskLinksTaskAndWritesContext(t *testing.T) {
+	p := newCWProject(t, false)
+	const ws, task = "0190a000-0000-7000-8000-000000000001", "0190a000-0000-7000-8000-000000000901"
+	orbitTask := map[string]any{
+		"id": task, "identifier": "ENG-7", "title": "Fix login bug", "state": map[string]any{"name": "Todo", "type": "started", "color": "#111"},
+		"labels": []any{}, "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z", "url": "https://app.orbit.so/tasks/" + task,
+		"priority": 2, "priorityLabel": "High", "projectId": "0190a000-0000-7000-8000-0000000000a1", "workspaceId": ws,
+		"instanceUrl": "HTTPS://App.Orbit.so/", "comments": []any{},
+	}
+
+	pending := p.create(map[string]any{"orbitContext": orbitTask})
+	want := projects.OrbitTaskLink{InstanceURL: "https://app.orbit.so", WorkspaceID: ws, TaskID: task, Identifier: "ENG-7", URL: "https://app.orbit.so/tasks/" + task}
+	if pending.Name != "orbit-eng-7-fix-login-bug" || pending.OrbitTask == nil || *pending.OrbitTask != want {
+		t.Fatalf("pending = %s %+v", pending.Name, pending.OrbitTask)
+	}
+	created := p.created()
+	if stored := p.stored(created.ID); stored.OrbitTask == nil || *stored.OrbitTask != want {
+		t.Fatalf("stored = %+v", stored.OrbitTask)
+	}
+	matches, _ := filepath.Glob(filepath.Join(p.h.rt.DataDir, "git-context", "proj-orbit-*.md"))
+	if len(matches) != 1 {
+		t.Fatalf("context files = %v", matches)
+	}
+	content, _ := os.ReadFile(matches[0])
+	if !strings.HasPrefix(string(content), "# Orbit Task ENG-7: Fix login bug") {
+		t.Fatalf("content = %q", content)
+	}
+}
+
 func TestCWCreateWorktreeFromPR(t *testing.T) {
 	r := newPRRepos(t)
 	p := newCWProject(t, true)

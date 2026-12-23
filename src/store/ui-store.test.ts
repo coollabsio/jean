@@ -237,6 +237,10 @@ describe('UIStore', () => {
         'worktree-1',
         'worktree-2',
       ]),
+      autoInvestigateOrbitTaskWorktreeIds: new Set([
+        'worktree-1',
+        'worktree-2',
+      ]),
       autoOpenSessionWorktreeIds: new Set(['worktree-1', 'worktree-2']),
       pendingAutoOpenSessionIds: {
         'worktree-1': 'session-1',
@@ -276,6 +280,9 @@ describe('UIStore', () => {
     expect(state.autoInvestigateSentryIssueWorktreeIds).toEqual(
       new Set(['worktree-2'])
     )
+    expect(state.autoInvestigateOrbitTaskWorktreeIds).toEqual(
+      new Set(['worktree-2'])
+    )
     expect(state.autoOpenSessionWorktreeIds).toEqual(new Set(['worktree-2']))
     expect(state.pendingAutoOpenSessionIds).toEqual({
       'worktree-2': 'session-2',
@@ -285,6 +292,30 @@ describe('UIStore', () => {
     expect(state.sessionChatModalOpen).toBe(false)
     expect(state.sessionChatModalWorktreeId).toBeNull()
     expect(state.newSessionModeTarget).toBeNull()
+  })
+
+  it('marks and consumes Orbit task investigations without no-op churn', () => {
+    useUIStore.setState({ autoInvestigateOrbitTaskWorktreeIds: new Set() })
+    const store = useUIStore.getState()
+    let notifications = 0
+    const unsubscribe = useUIStore.subscribe(() => {
+      notifications += 1
+    })
+
+    store.markWorktreeForAutoInvestigateOrbitTask('worktree-1')
+    store.markWorktreeForAutoInvestigateOrbitTask('worktree-1')
+    expect(notifications).toBe(1)
+    expect(useUIStore.getState().autoInvestigateOrbitTaskWorktreeIds).toEqual(
+      new Set(['worktree-1'])
+    )
+
+    expect(store.consumeAutoInvestigateOrbitTask('worktree-1')).toBe(true)
+    expect(store.consumeAutoInvestigateOrbitTask('worktree-1')).toBe(false)
+    unsubscribe()
+    expect(notifications).toBe(2)
+    expect(useUIStore.getState().autoInvestigateOrbitTaskWorktreeIds.size).toBe(
+      0
+    )
   })
 
   it('does not notify subscribers for duplicate auto-open session requests', () => {

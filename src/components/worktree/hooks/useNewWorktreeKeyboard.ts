@@ -9,6 +9,7 @@ import type {
 } from '@/types/github'
 import type { LinearIssue } from '@/types/linear'
 import type { PlaneWorkItem } from '@/types/plane'
+import type { OrbitTask } from '@/types/orbit'
 import type { SentryIssue } from '@/types/sentry'
 import {
   worktreeBranchCheckoutRef,
@@ -70,6 +71,12 @@ interface Params {
   ) => void
   filteredPlaneWorkItems: PlaneWorkItem[]
   handleSelectPlaneWorkItem: (item: PlaneWorkItem, background?: boolean) => void
+  filteredOrbitTasks: OrbitTask[]
+  handleSelectOrbitTask: (task: OrbitTask, background?: boolean) => void
+  handleSelectOrbitTaskAndInvestigate: (
+    task: OrbitTask,
+    background?: boolean
+  ) => void
   filteredSentryIssues: SentryIssue[]
   handleSelectSentryIssue: (issue: SentryIssue, background?: boolean) => void
   handleSelectSentryIssueAndInvestigate: (
@@ -116,6 +123,9 @@ export function useNewWorktreeKeyboard({
   handleSelectLinearIssueAndInvestigate,
   filteredPlaneWorkItems,
   handleSelectPlaneWorkItem,
+  filteredOrbitTasks,
+  handleSelectOrbitTask,
+  handleSelectOrbitTaskAndInvestigate,
   filteredSentryIssues,
   handleSelectSentryIssue,
   handleSelectSentryIssueAndInvestigate,
@@ -394,6 +404,43 @@ export function useNewWorktreeKeyboard({
         }
       }
 
+      // Orbit tab navigation
+      if (activeTab === 'orbit' && filteredOrbitTasks.length > 0) {
+        if (key === 'arrowdown') {
+          e.preventDefault()
+          setSelectedItemIndex((prev: number) =>
+            Math.min(prev + 1, filteredOrbitTasks.length - 1)
+          )
+          return
+        }
+        if (key === 'arrowup') {
+          e.preventDefault()
+          setSelectedItemIndex((prev: number) => Math.max(prev - 1, 0))
+          return
+        }
+        if (key === 'enter' && filteredOrbitTasks[selectedItemIndex]) {
+          e.preventDefault()
+          handleSelectOrbitTask(
+            filteredOrbitTasks[selectedItemIndex],
+            e.metaKey
+          )
+          return
+        }
+        if (
+          key === 'm' &&
+          (e.metaKey || e.ctrlKey) &&
+          filteredOrbitTasks[selectedItemIndex]
+        ) {
+          e.preventDefault()
+          e.nativeEvent.stopImmediatePropagation()
+          handleSelectOrbitTaskAndInvestigate(
+            filteredOrbitTasks[selectedItemIndex],
+            e.metaKey || e.ctrlKey
+          )
+          return
+        }
+      }
+
       // Discussions tab navigation
       if (activeTab === 'discussions' && filteredDiscussions.length > 0) {
         if (key === 'arrowdown') {
@@ -512,6 +559,9 @@ export function useNewWorktreeKeyboard({
       handleSelectLinearIssueAndInvestigate,
       filteredPlaneWorkItems,
       handleSelectPlaneWorkItem,
+      filteredOrbitTasks,
+      handleSelectOrbitTask,
+      handleSelectOrbitTaskAndInvestigate,
       handleSelectSentryIssue,
       handleSelectSentryIssueAndInvestigate,
       filteredDiscussions,

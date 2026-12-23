@@ -49,6 +49,9 @@ import { LinearIssuesTab } from './LinearIssuesTab'
 import { SentryIssuesTab } from './SentryIssuesTab'
 import { GitHubDiscussionsTab } from './GitHubDiscussionsTab'
 import { GitHubItemPanel } from '@/components/github/GitHubItemPanel'
+import { OrbitTaskPreviewDialog } from './OrbitTaskPreviewDialog'
+import type { LinearIssue } from '@/types/linear'
+import type { OrbitTask } from '@/types/orbit'
 
 export function NewWorktreeModal() {
   const selectedProjectId = useProjectsStore(state => state.selectedProjectId)
@@ -142,6 +145,8 @@ function NewWorktreeModalContent({
     ghsaId?: string
     repo?: string
   } | null>(null)
+  const [orbitPreview, setOrbitPreview] = useState<OrbitTask | null>(null)
+  const previewActive = !!previewItem || !!orbitPreview
   const searchInputRef = useRef<HTMLInputElement>(null)
   // Track preview-was-open across the same event cycle (ref survives after state clears)
   const previewOpenRef = useRef(false)
@@ -240,6 +245,22 @@ function NewWorktreeModalContent({
     setPreviewItem({ type: 'security', number: alert.number })
   }
 
+  // LinearIssuesTab passes the Linear issue shape; the Orbit tab lists OrbitTasks.
+  const handlePreviewOrbitTask = (task: LinearIssue) => {
+    previewOpenRef.current = true
+    setOrbitPreview(task as OrbitTask)
+  }
+
+  const closePreview = () => {
+    previewOpenRef.current = true
+    setPreviewItem(null)
+    setOrbitPreview(null)
+    // Clear ref after the current event cycle so parent guards still block
+    requestAnimationFrame(() => {
+      previewOpenRef.current = false
+    })
+  }
+
   const handlePreviewAdvisory = (advisory: { ghsaId: string }) => {
     // Advisories use ghsaId as identifier; we pass number=0 since it's not number-based
     previewOpenRef.current = true
@@ -292,6 +313,10 @@ function NewWorktreeModalContent({
       handlers.handleSelectLinearIssueAndInvestigate,
     filteredPlaneWorkItems: data.filteredPlaneWorkItems,
     handleSelectPlaneWorkItem: handlers.handleSelectPlaneWorkItem,
+    filteredOrbitTasks: data.filteredOrbitTasks,
+    handleSelectOrbitTask: handlers.handleSelectOrbitTask,
+    handleSelectOrbitTaskAndInvestigate:
+      handlers.handleSelectOrbitTaskAndInvestigate,
     filteredSentryIssues: data.filteredSentryIssues,
     handleSelectSentryIssue: handlers.handleSelectSentryIssue,
     handleSelectSentryIssueAndInvestigate:
@@ -375,6 +400,7 @@ function NewWorktreeModalContent({
         activeTab === 'branches' ||
         activeTab === 'linear' ||
         activeTab === 'plane' ||
+        activeTab === 'orbit' ||
         activeTab === 'sentry' ||
         activeTab === 'discussions') &&
       newWorktreeModalOpen
@@ -428,7 +454,7 @@ function NewWorktreeModalContent({
       <Dialog
         open={newWorktreeModalOpen}
         onOpenChange={open => {
-          if (!open && (previewItem || previewOpenRef.current)) return
+          if (!open && (previewActive || previewOpenRef.current)) return
           handlers.handleOpenChange(open)
         }}
       >
@@ -437,16 +463,16 @@ function NewWorktreeModalContent({
           className={`!w-screen !h-dvh !max-w-screen !max-h-none !rounded-none gap-0 p-0 sm:!w-[calc(100vw-4rem)] sm:!max-w-[calc(100vw-4rem)] sm:!h-[85vh] sm:!rounded-lg flex flex-col overflow-hidden ${MOBILE_FULLSCREEN_SAFE_AREA_CLASS}`}
           onKeyDown={handleKeyDown}
           onEscapeKeyDown={e => {
-            if (previewItem || previewOpenRef.current) e.preventDefault()
+            if (previewActive || previewOpenRef.current) e.preventDefault()
           }}
           onPointerDownOutside={e => {
-            if (previewItem || previewOpenRef.current) e.preventDefault()
+            if (previewActive || previewOpenRef.current) e.preventDefault()
           }}
           onInteractOutside={e => {
-            if (previewItem || previewOpenRef.current) e.preventDefault()
+            if (previewActive || previewOpenRef.current) e.preventDefault()
           }}
           onFocusOutside={e => {
-            if (previewItem || previewOpenRef.current) e.preventDefault()
+            if (previewActive || previewOpenRef.current) e.preventDefault()
           }}
         >
           <div className="flex h-10 shrink-0 items-center gap-3 border-b border-border px-3">
@@ -677,6 +703,46 @@ function NewWorktreeModalContent({
               />
             )}
 
+            {activeTab === 'orbit' && (
+              <LinearIssuesTab
+                provider="orbit"
+                searchQuery={searchQuery}
+                setSearchQuery={setSearchQuery}
+                issues={data.filteredOrbitTasks}
+                isLoading={data.isLoadingOrbitTasks}
+                isRefetching={
+                  data.isRefetchingOrbitTasks && !data.isLoadingMoreOrbitTasks
+                }
+                isSearching={data.isSearchingOrbitTasks}
+                error={data.orbitTasksError}
+                onRefresh={() => data.refetchOrbitTasks()}
+                selectedIndex={selectedItemIndex}
+                setSelectedIndex={setSelectedItemIndex}
+                onSelectIssue={(issue, background) =>
+                  handlers.handleSelectOrbitTask(issue as OrbitTask, background)
+                }
+                onInvestigateIssue={(issue, background) =>
+                  handlers.handleSelectOrbitTaskAndInvestigate(
+                    issue as OrbitTask,
+                    background
+                  )
+                }
+                onBulkInvestigateIssues={issues =>
+                  handlers.handleBulkInvestigateOrbitTasks(
+                    issues as OrbitTask[]
+                  )
+                }
+                onPreviewIssue={handlePreviewOrbitTask}
+                creatingFromId={handlers.creatingFromOrbitId}
+                isBulkInvestigating={handlers.isBulkInvestigating}
+                searchInputRef={searchInputRef}
+                getContextMatches={getContextMatches}
+                hasMore={!searchQuery.trim() && data.hasMoreOrbitTasks}
+                isLoadingMore={data.isLoadingMoreOrbitTasks}
+                onLoadMore={() => void data.fetchMoreOrbitTasks()}
+              />
+            )}
+
             {activeTab === 'sentry' && (
               <SentryIssuesTab
                 projectId={data.selectedProjectId ?? ''}
@@ -762,14 +828,7 @@ function NewWorktreeModalContent({
         <GitHubItemPanel
           open={!!previewItem}
           onOpenChange={open => {
-            if (!open) {
-              previewOpenRef.current = true
-              setPreviewItem(null)
-              // Clear ref after the current event cycle so parent guards still block
-              requestAnimationFrame(() => {
-                previewOpenRef.current = false
-              })
-            }
+            if (!open) closePreview()
           }}
           projectPath={data.selectedProject.path}
           projectId={data.selectedProject.id}
@@ -777,6 +836,15 @@ function NewWorktreeModalContent({
           number={previewItem.number}
           ghsaId={previewItem.ghsaId}
           repo={previewItem.repo}
+        />
+      )}
+      {orbitPreview && data.selectedProjectId && (
+        <OrbitTaskPreviewDialog
+          projectId={data.selectedProjectId}
+          task={orbitPreview}
+          onOpenChange={open => {
+            if (!open) closePreview()
+          }}
         />
       )}
     </>

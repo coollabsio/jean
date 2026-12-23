@@ -132,6 +132,8 @@ export interface MagicPrompts {
   investigate_linear_issue: string | null
   /** Prompt for investigating Sentry issues with embedded event context */
   investigate_sentry_issue: string | null
+  /** Prompt for investigating Orbit tasks (context embedded in prompt) */
+  investigate_orbit_task: string | null
   /** Prompt for addressing inline PR review comments */
   review_comments: string | null
   /** Prompt for reviewing all changes against the base branch before a release */
@@ -640,6 +642,59 @@ Investigate the loaded Linear {linearWord} ({linearRefs})
 
 </guidelines>`
 
+/** Default prompt for investigating Orbit tasks */
+export const DEFAULT_INVESTIGATE_ORBIT_TASK_PROMPT = `<task>
+
+Investigate the loaded Orbit {orbitWord} ({orbitRefs})
+
+</task>
+
+
+<orbit_task_context>
+
+{orbitContext}
+
+</orbit_task_context>
+
+
+<instructions>
+
+1. Read the Orbit task context above carefully to understand the full problem description and comments
+2. Analyze the problem:
+   - What is the expected vs actual behavior?
+   - Are there error messages, stack traces, or reproduction steps?
+3. Explore the codebase to find relevant code:
+   - Search for files/functions mentioned in the {orbitWord}
+   - Read source files to understand current implementation
+   - Trace the affected code path
+4. Identify root cause:
+   - Where does the bug originate OR where should the feature be implemented?
+   - What constraints/edge cases need handling?
+   - Any related issues or tech debt?
+5. Check for regression:
+   - If this is a bug fix, determine if this is a regression
+   - Look at git history or related code to understand if the feature previously worked
+   - Identify what change may have caused the regression
+6. Propose solution:
+   - Clear explanation of needed changes
+   - Specific files to modify
+   - Potential risks/trade-offs
+   - Test cases to verify
+
+</instructions>
+
+
+<guidelines>
+
+- The Orbit task content is included above — use it as the primary source of requirements
+- Be thorough but focused - investigate deeply without getting sidetracked
+- Ask clarifying questions if requirements are unclear
+- If multiple solutions exist, explain trade-offs
+- Reference specific file paths and line numbers
+- Present found issues, gaps, risks, and recommended fixes in Markdown tables (for example: | # | Finding | Location | Impact | Recommended fix |), not long prose lists
+
+</guidelines>`
+
 /** Default prompt for investigating Sentry issues */
 export const DEFAULT_INVESTIGATE_SENTRY_ISSUE_PROMPT = `<task>
 
@@ -1016,6 +1071,7 @@ export const DEFAULT_MAGIC_PROMPTS: MagicPrompts = {
   investigate_advisory: null,
   investigate_linear_issue: null,
   investigate_sentry_issue: null,
+  investigate_orbit_task: null,
   review_comments: null,
   pre_release_review: null,
 }
@@ -1038,6 +1094,7 @@ export interface MagicPromptModels {
   investigate_advisory_model: MagicPromptModel
   investigate_linear_issue_model: MagicPromptModel
   investigate_sentry_issue_model: MagicPromptModel
+  investigate_orbit_task_model: MagicPromptModel
   review_comments_model: MagicPromptModel
 }
 
@@ -1060,6 +1117,7 @@ export interface MagicPromptReasoningEfforts {
   investigate_advisory_effort: MagicPromptReasoningEffort
   investigate_linear_issue_effort: MagicPromptReasoningEffort
   investigate_sentry_issue_effort: MagicPromptReasoningEffort
+  investigate_orbit_task_effort: MagicPromptReasoningEffort
   review_comments_effort: MagicPromptReasoningEffort
 }
 
@@ -1079,6 +1137,7 @@ export const DEFAULT_MAGIC_PROMPT_MODELS: MagicPromptModels = {
   investigate_advisory_model: 'claude-opus-5-5',
   investigate_linear_issue_model: 'claude-opus-5-5',
   investigate_sentry_issue_model: 'claude-opus-5-5',
+  investigate_orbit_task_model: 'claude-opus-5-5',
   review_comments_model: 'claude-opus-5-5',
 }
 
@@ -1100,6 +1159,7 @@ function makeMagicPromptModelsPreset(
     investigate_advisory_model: model,
     investigate_linear_issue_model: model,
     investigate_sentry_issue_model: model,
+    investigate_orbit_task_model: model,
     review_comments_model: model,
   }
 }
@@ -1171,6 +1231,7 @@ export const DEFAULT_MAGIC_PROMPT_EFFORTS: MagicPromptReasoningEfforts = {
   investigate_advisory_effort: null,
   investigate_linear_issue_effort: null,
   investigate_sentry_issue_effort: null,
+  investigate_orbit_task_effort: null,
   review_comments_effort: null,
 }
 
@@ -1188,6 +1249,7 @@ export interface MagicPromptModes {
   investigate_advisory_mode: MagicPromptExecutionMode
   investigate_linear_issue_mode: MagicPromptExecutionMode
   investigate_sentry_issue_mode: MagicPromptExecutionMode
+  investigate_orbit_task_mode: MagicPromptExecutionMode
   /** Mode for sessions created when sending code-review findings to fix */
   code_review_fix_mode: MagicPromptExecutionMode
   review_comments_mode: MagicPromptExecutionMode
@@ -1203,6 +1265,7 @@ export const DEFAULT_MAGIC_PROMPT_MODES: MagicPromptModes = {
   investigate_advisory_mode: 'plan',
   investigate_linear_issue_mode: 'plan',
   investigate_sentry_issue_mode: 'plan',
+  investigate_orbit_task_mode: 'plan',
   code_review_fix_mode: 'plan',
   review_comments_mode: 'plan',
   resolve_conflicts_mode: 'yolo',
@@ -1221,6 +1284,7 @@ export const GROK_DEFAULT_MAGIC_PROMPT_MODES: MagicPromptModes = {
   investigate_advisory_mode: 'yolo',
   investigate_linear_issue_mode: 'yolo',
   investigate_sentry_issue_mode: 'yolo',
+  investigate_orbit_task_mode: 'yolo',
 }
 
 /** Codex preset: heavier reasoning for investigations, lighter for simple generation */
@@ -1239,6 +1303,7 @@ export const CODEX_DEFAULT_MAGIC_PROMPT_EFFORTS: MagicPromptReasoningEfforts = {
   investigate_advisory_effort: 'medium',
   investigate_linear_issue_effort: 'medium',
   investigate_sentry_issue_effort: 'medium',
+  investigate_orbit_task_effort: 'medium',
   review_comments_effort: 'medium',
 }
 
@@ -1267,6 +1332,7 @@ export interface MagicPromptProviders {
   investigate_advisory_provider: string | null
   investigate_linear_issue_provider: string | null
   investigate_sentry_issue_provider: string | null
+  investigate_orbit_task_provider: string | null
   review_comments_provider: string | null
 }
 
@@ -1286,6 +1352,7 @@ export const DEFAULT_MAGIC_PROMPT_PROVIDERS: MagicPromptProviders = {
   investigate_advisory_provider: null,
   investigate_linear_issue_provider: null,
   investigate_sentry_issue_provider: null,
+  investigate_orbit_task_provider: null,
   review_comments_provider: null,
 }
 
@@ -1309,6 +1376,7 @@ export interface MagicPromptBackends {
   investigate_advisory_backend: string | null
   investigate_linear_issue_backend: string | null
   investigate_sentry_issue_backend: string | null
+  investigate_orbit_task_backend: string | null
   review_comments_backend: string | null
 }
 
@@ -1328,6 +1396,7 @@ export const DEFAULT_MAGIC_PROMPT_BACKENDS: MagicPromptBackends = {
   investigate_advisory_backend: null,
   investigate_linear_issue_backend: null,
   investigate_sentry_issue_backend: null,
+  investigate_orbit_task_backend: null,
   review_comments_backend: null,
 }
 
@@ -1347,6 +1416,7 @@ function makeBackendsPreset(backend: string): MagicPromptBackends {
     investigate_advisory_backend: backend,
     investigate_linear_issue_backend: backend,
     investigate_sentry_issue_backend: backend,
+    investigate_orbit_task_backend: backend,
     review_comments_backend: backend,
   }
 }
@@ -1549,6 +1619,8 @@ export interface AppPreferences {
   plane_api_key?: string | null // Global Plane API key (inherited by all projects)
   plane_workspace_slug?: string | null // Global Plane workspace slug
   plane_base_url?: string | null // Plane API base URL, null = Plane Cloud
+  orbit_api_token?: string | null // Global Orbit API token (inherited by all projects)
+  orbit_base_url?: string | null // Orbit instance URL, null = https://app.orbit.so
   magic_models_auto_initialized: boolean // Whether magic prompt models were auto-set based on installed backends
   commit_close_issue?: boolean // Commit magic: add "Closes #N" for the worktree's linked GitHub issue
   claude_cli_source: 'jean' | 'path' // Claude CLI source: 'jean' (managed) or 'path' (system PATH)

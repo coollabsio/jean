@@ -12,6 +12,7 @@ import { Markdown } from '@/components/ui/markdown'
 import { MessageThreadContextMenu } from '../message-thread-context-menu'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 import { PlaneIcon } from '@/components/icons/PlaneIcon'
+import { OrbitIcon } from '@/components/icons/OrbitIcon'
 import { useUIStore } from '@/store/ui-store'
 import { useIsMobile } from '@/hooks/use-mobile'
 import type { ViewingContext } from '@/components/chat/toolbar/types'
@@ -71,6 +72,9 @@ export function ContextViewerDialog({
               )}
               {viewingContext.type === 'plane' && (
                 <PlaneIcon className="h-4 w-4 text-info" />
+              )}
+              {viewingContext.type === 'orbit' && (
+                <OrbitIcon className="h-4 w-4 text-info" />
               )}
               {viewingContext.type === 'sentry' && (
                 <Sentry className="h-4 w-4 text-warning" />

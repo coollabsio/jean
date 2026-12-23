@@ -43,6 +43,7 @@ describe('useBackgroundInvestigation', () => {
       autoInvestigateAdvisoryWorktreeIds: new Set(),
       autoInvestigateLinearIssueWorktreeIds: new Set(),
       autoInvestigateSentryIssueWorktreeIds: new Set(),
+      autoInvestigateOrbitTaskWorktreeIds: new Set(),
       autoOpenSessionWorktreeIds: new Set(),
       autoInvestigateOverrides: {},
     })
@@ -121,6 +122,89 @@ describe('useBackgroundInvestigation', () => {
       })
     }
   )
+
+  it('builds the Orbit task prompt from the loaded task contexts', async () => {
+    preferencesData = {
+      magic_prompts: {
+        investigate_orbit_task:
+          'Look at {orbitWord} {orbitRefs}\n<ctx>{orbitContext}</ctx>',
+      },
+      magic_prompt_models: { investigate_orbit_task_model: 'opus' },
+    }
+    useUIStore.setState({
+      autoInvestigateWorktreeIds: new Set(),
+      autoInvestigateOrbitTaskWorktreeIds: new Set(['worktree-1']),
+    })
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    queryClient.setQueryData<Worktree>(
+      [...projectsQueryKeys.all, 'worktree', 'worktree-1'],
+      {
+        id: 'worktree-1',
+        project_id: 'project-1',
+        path: '/tmp/worktree-1',
+        status: 'ready',
+      } as Worktree
+    )
+    vi.mocked(invoke).mockImplementation(async command => {
+      if (command === 'list_loaded_orbit_task_contexts') {
+        return [
+          { taskId: 't1', identifier: 'ENG-1', title: 'One' },
+          { taskId: 't2', identifier: 'ENG-2', title: 'Two' },
+        ]
+      }
+      if (command === 'get_orbit_task_context_contents') {
+        return [
+          { taskId: 't1', identifier: 'ENG-1', title: 'One', content: 'A' },
+          { taskId: 't2', identifier: 'ENG-2', title: 'Two', content: 'B' },
+        ]
+      }
+      if (command === 'start_background_investigation') {
+        return {
+          sessionId: 'session-1',
+          worktreeId: 'worktree-1',
+          status: 'investigation_started',
+        }
+      }
+      throw new Error(`Unexpected command: ${command}`)
+    })
+
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+    renderHook(() => useBackgroundInvestigation(), { wrapper })
+
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith(
+        'start_background_investigation',
+        expect.objectContaining({
+          model: 'opus',
+          message: expect.stringContaining(
+            'Look at tasks ENG-1, ENG-2\n<ctx>A\n\n---\n\nB</ctx>'
+          ),
+        })
+      )
+    })
+    const contextArgs = {
+      sessionId: 'worktree-1',
+      worktreeId: 'worktree-1',
+      projectId: 'project-1',
+    }
+    expect(invoke).toHaveBeenCalledWith(
+      'list_loaded_orbit_task_contexts',
+      contextArgs
+    )
+    expect(invoke).toHaveBeenCalledWith(
+      'get_orbit_task_context_contents',
+      contextArgs
+    )
+    await waitFor(() => {
+      expect(
+        useUIStore.getState().autoInvestigateOrbitTaskWorktreeIds.size
+      ).toBe(0)
+    })
+  })
 
   it('passes the selected issue to the backend for attachment to the new session', async () => {
     preferencesData = {}

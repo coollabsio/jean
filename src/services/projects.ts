@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import type { PlaneWorkItemDetail } from '@/types/plane'
+import type { OrbitTaskDetail } from '@/types/orbit'
 import {
   useQuery,
   useQueries,
@@ -1012,6 +1013,7 @@ export function useCreateWorktree() {
       sentryContext,
       discussionContext,
       planeContext,
+      orbitContext,
       customName,
       origin,
       background: _background,
@@ -1090,6 +1092,8 @@ export function useCreateWorktree() {
       discussionContext?: DiscussionContext
       /** Plane work item (with comments) to attach to the new worktree */
       planeContext?: PlaneWorkItemDetail
+      /** Orbit task (with comments) to attach to the new worktree */
+      orbitContext?: OrbitTaskDetail
       /** Custom worktree name (used when retrying after path conflict) */
       customName?: string
       /** Origin/category for the worktree */
@@ -1124,6 +1128,7 @@ export function useCreateWorktree() {
         sentryContext,
         discussionContext,
         planeContext,
+        orbitContext,
         customName,
         origin,
         autoOpenInJean: !_background,

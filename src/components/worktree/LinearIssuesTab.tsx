@@ -7,11 +7,13 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { LinearIssueItem } from './LinearIssueItem'
 import type { GetContextLinkMatches } from './ContextLinkBadge'
+import type { ContextLinkRef } from '@/hooks/useContextLinkUsage'
 import { BulkInvestigateBar } from './BulkInvestigateBar'
 import { SelectAllControl } from './ItemSelectCheckbox'
 import { useMultiSelect } from './hooks/useMultiSelect'
 import { ListToolbar } from './compact-list'
 import type { LinearIssue } from '@/types/linear'
+import { orbitTaskLinkKey } from '@/types/orbit'
 
 export interface LinearIssuesTabProps {
   /** Issue tracker of the items (default: Linear) */
@@ -34,9 +36,36 @@ export interface LinearIssuesTabProps {
   isBulkInvestigating?: boolean
   searchInputRef: React.RefObject<HTMLInputElement | null>
   getContextMatches?: GetContextLinkMatches
+  /** More items can be loaded (pagination) */
+  hasMore?: boolean
+  isLoadingMore?: boolean
+  onLoadMore?: () => void
 }
 
 const getLinearKey = (issue: LinearIssue) => issue.id
+
+/** Duplicate-guard ref of an item; Plane items have none */
+function contextLinkRef(
+  provider: WorkItemProvider,
+  issue: LinearIssue
+): ContextLinkRef | null {
+  if (provider === 'linear') return { type: 'linear', id: issue.identifier }
+  if (
+    provider === 'orbit' &&
+    'instanceUrl' in issue &&
+    'workspaceId' in issue
+  ) {
+    return {
+      type: 'orbit',
+      id: orbitTaskLinkKey({
+        instanceUrl: String(issue.instanceUrl),
+        workspaceId: String(issue.workspaceId),
+        taskId: issue.id,
+      }),
+    }
+  }
+  return null
+}
 
 export function LinearIssuesTab({
   provider = 'linear',
@@ -58,24 +87,21 @@ export function LinearIssuesTab({
   isBulkInvestigating = false,
   searchInputRef,
   getContextMatches,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
 }: LinearIssuesTabProps) {
   const { label, noun, isAuthError, AuthError } = WORK_ITEM_PROVIDERS[provider]
   const multi = useMultiSelect(issues, getLinearKey, selectedIndex)
-  const matchesById = useMemo(
-    () =>
-      new Map(
-        getContextMatches && provider === 'linear'
-          ? issues.map(
-              issue =>
-                [
-                  issue.id,
-                  getContextMatches({ type: 'linear', id: issue.identifier }),
-                ] as const
-            )
-          : []
-      ),
-    [issues, getContextMatches, provider]
-  )
+  const matchesById = useMemo(() => {
+    const matches = new Map<string, ReturnType<GetContextLinkMatches>>()
+    if (!getContextMatches) return matches
+    for (const issue of issues) {
+      const ref = contextLinkRef(provider, issue)
+      if (ref) matches.set(issue.id, getContextMatches(ref))
+    }
+    return matches
+  }, [issues, getContextMatches, provider])
   const errorMessage =
     error instanceof Error ? error.message : String(error ?? '')
 
@@ -181,6 +207,19 @@ export function LinearIssuesTab({
                   Searching {label} for more results...
                 </span>
               </div>
+            )}
+            {onLoadMore && hasMore && (
+              <button
+                type="button"
+                onClick={onLoadMore}
+                disabled={isLoadingMore}
+                className="flex h-8 w-full items-center justify-center gap-2 rounded-md px-3 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+              >
+                {isLoadingMore && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                )}
+                Load more {noun}
+              </button>
             )}
           </div>
         )}
