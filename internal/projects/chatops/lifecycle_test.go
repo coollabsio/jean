@@ -10,6 +10,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/background"
 	"github.com/coollabsio/jean/internal/chat/model"
+	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/platform"
@@ -437,6 +438,7 @@ func lcSetAutoDelete(t *testing.T, h *harness, on bool) {
 // the background package calls the installed hook, and the worktree goes.
 func TestLCMergedPRCleanupThroughBackgroundHook(t *testing.T) {
 	f := newLCFixture(t, func(w *projects.Worktree) { w.PRNumber = core.Ptr(uint32(7)) })
+	gitT(t, f.repo, "update-ref", "refs/remotes/origin/feature", "feature")
 	lcSetAutoDelete(t, f.h, true)
 	fakeGh(t, f.h, `case "$*" in
 *pulls/7/reviews*) printf 'HTTP/2.0 200 OK\r\n\r\n[]' ;;
@@ -482,5 +484,36 @@ func TestLCMergedPRCleanupRespectsPreferenceAndBaseSession(t *testing.T) {
 	}
 	if !platform.Exists(filepath.Join(f.repo, "README")) {
 		t.Fatal("project checkout damaged")
+	}
+}
+
+func TestMergedPRKeepsLocalWork(t *testing.T) {
+	for _, kind := range []string{"untracked", "modified", "unpushed", "active", "unknown remote"} {
+		t.Run(kind, func(t *testing.T) {
+			f := newLCFixture(t, func(w *projects.Worktree) { w.PRNumber = core.Ptr(uint32(7)) })
+			if kind != "unknown remote" {
+				gitT(t, f.repo, "update-ref", "refs/remotes/origin/feature", "feature")
+			}
+			switch kind {
+			case "untracked":
+				writeFile(t, filepath.Join(f.checkout, "notes"), "draft")
+			case "modified":
+				writeFile(t, filepath.Join(f.checkout, "README"), "draft")
+			case "unpushed":
+				gitT(t, f.checkout, "commit", "--allow-empty", "-m", "follow-up")
+			case "active":
+				sid := lcAddSession(t, f.h.rt, "wt", "busy", 0, nil)
+				if _, ok := registry.TryAcquireSendClaim(sid); !ok {
+					t.Fatal("send claim")
+				}
+				defer registry.ReleaseActiveSend(sid)
+			}
+			if err := lcCleanupWorktreeForMergedPR(f.h.rt, "wt", 7); err != nil {
+				t.Fatal(err)
+			}
+			if f.h.load().FindWorktree("wt") == nil {
+				t.Fatal("unsafe cleanup")
+			}
+		})
 	}
 }

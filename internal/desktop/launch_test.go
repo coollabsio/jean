@@ -133,3 +133,18 @@ func TestEditorLaunchPlans(t *testing.T) {
 		t.Errorf("xcode = %v", err)
 	}
 }
+
+func TestDetectEditorUsesInstalledLaunchers(t *testing.T) {
+	installed := map[string]bool{"cursor": true, "code": true, "xed": true}
+	exists := func(name string) bool { return installed[name] }
+	if detectEditor("linux", exists) != "vscode" {
+		t.Fatal("expected VS Code")
+	}
+	installed["zed"] = true
+	if detectEditor("windows", exists) != "zed" {
+		t.Fatal("expected Zed")
+	}
+	if detectEditor("linux", func(name string) bool { return name == "xed" }) != "" {
+		t.Fatal("unexpected macOS editor")
+	}
+}

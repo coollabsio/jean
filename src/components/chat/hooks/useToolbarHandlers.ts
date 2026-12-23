@@ -96,7 +96,7 @@ export function useToolbarHandlers({
           : undefined) ??
         session?.selected_execution_mode ??
         preferences?.default_execution_mode ??
-        'yolo'
+        'supervised'
       const nextExecutionMode = normalizeExecutionModeForBackend(
         backend,
         currentMode

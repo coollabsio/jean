@@ -1165,7 +1165,7 @@ build a raw `cmd /c start` command.
 
 ## Claude CLI mid-turn steering
 
-Claude runs normally pipe the input file into a detached `claude --print --input-format stream-json ...` process that appends to `run.jsonl` (`proc.SpawnDetachedClaude`). stdin closes after the first message, so nothing can reach a running turn. When `claude_auto_steer_enabled` is on (default off), on Unix, and the resolved CLI lists `--replay-user-messages` in `--help` (`useHost` in `internal/chat/claude/args.go`), Jean starts a detached **Claude host** instead (`internal/chat/claude/host.go`, `hostproc_unix.go`, modeled on the PI RPC host).
+Without the host, Claude runs pipe the input file into a detached `claude --print --input-format stream-json ...` process that appends to `run.jsonl` (`proc.SpawnDetachedClaude`). stdin closes after the first message, so nothing can reach a running turn. When `claude_auto_steer_enabled` is on (the default), on Unix, and the resolved CLI lists `--replay-user-messages` in `--help` (`useHost` in `internal/chat/claude/args.go`), Jean starts a detached **Claude host** instead (`internal/chat/claude/host.go`, `hostproc_unix.go`, modeled on the PI RPC host).
 
 - Jean launches itself with `--jean-claude-host` through `proc.SpawnDetachedProcess` (own session, `setsid`). The host owns the `claude` child, writes the initial prompt, keeps stdin open, and appends child stdout/stderr to the run JSONL. The run survives Jean quitting.
 - Socket: `<app_data>/r/c<sid8><run8>.sock` (`hostSocketPath`). Request `{"type":"steer","message":...}`; reply `{"ok":true}` or `{"ok":false,"error":...}`. `steer_claude_turn` returns the error and the frontend falls back to the queue.

@@ -1145,10 +1145,9 @@ describe('useMessageSending Codex auto-steer', () => {
     })
   })
 
-  it('steers the running codex turn when auto-steer is enabled', async () => {
+  it('steers the running codex turn by default', async () => {
     vi.mocked(steerCodexTurn).mockResolvedValue(undefined)
     const { result, sendMessage } = renderUseMessageSending({
-      autoSteer: true,
       inputValue: 'also check the tests',
     })
 
@@ -1285,8 +1284,9 @@ describe('useMessageSending Codex auto-steer', () => {
     expect(persistEnqueue).not.toHaveBeenCalled()
   })
 
-  it('queues instead of steering by default', async () => {
+  it('queues instead of steering when auto-steer is disabled', async () => {
     const { result } = renderUseMessageSending({
+      autoSteer: false,
       inputValue: 'also check the tests',
     })
 

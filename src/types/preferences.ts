@@ -1519,11 +1519,11 @@ export interface AppPreferences {
   default_codex_model_verbosity: CodexModelVerbosity // Default model verbosity for Codex chat: 'low' | 'medium' | 'high'
   default_grok_reasoning_effort: GrokReasoningEffort // Default reasoning effort for Grok: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
   codex_goal_execution_mode: CodexGoalExecutionMode // Execution mode used when starting a Codex /goal
-  codex_auto_steer_enabled: boolean // Steer prompts into a running Codex turn instead of queueing (default: false)
-  opencode_auto_steer_enabled: boolean // Steer prompts into a running OpenCode turn instead of queueing (default: false)
-  pi_auto_steer_enabled: boolean // Steer prompts into a running PI turn instead of queueing (default: false)
+  codex_auto_steer_enabled: boolean // Steer prompts into a running Codex turn instead of queueing (default: true)
+  opencode_auto_steer_enabled: boolean // Steer prompts into a running OpenCode turn instead of queueing (default: true)
+  pi_auto_steer_enabled: boolean // Steer prompts into a running PI turn instead of queueing (default: true)
   pi_agent_owns_policy: boolean // Let PI own tools, extensions, and system/project instructions
-  claude_auto_steer_enabled: boolean // Steer prompts into a running Claude turn via the detached host (Unix only, default: false)
+  claude_auto_steer_enabled: boolean // Steer prompts into a running Claude turn via the detached host (Unix only, default: true)
   cli_extra_args: Partial<Record<CliBackend, string>> // Extra CLI flags per backend, split with shell-words rules (issue #335)
   claude_auto_compact_window: string | null // Claude `--autocompact` value ('auto', '200k'..'1M'); null = Claude's own setting
   codex_auto_compact_token_limit: number | null // Codex `model_auto_compact_token_limit`; null = Codex's own setting
@@ -1532,7 +1532,7 @@ export interface AppPreferences {
   copilot_max_concurrent_subagents: number | null // Copilot `COPILOT_SUBAGENT_MAX_CONCURRENT` (1-256); null = Copilot's own default (set by the plan)
   opencode_auto_compact: boolean | null // OpenCode `compaction.auto`; null = OpenCode's own setting
   pi_auto_compact: boolean | null // PI `set_auto_compaction` (PI saves it); null = PI's own setting
-  grok_auto_steer_enabled: boolean // Steer prompts into a running Grok turn instead of queueing (default: false)
+  grok_auto_steer_enabled: boolean // Steer prompts into a running Grok turn instead of queueing (default: true)
   kimi_auto_steer_enabled?: boolean // Reserved for Kimi Code steering support
   devin_auto_steer_enabled?: boolean // Reserved for Devin steering support
   antigravity_auto_steer_enabled?: boolean // Reserved until Antigravity headless mode supports steering
@@ -2929,6 +2929,15 @@ export function getEditorLabel(editor: EditorApp | undefined): string {
   return option?.label ?? 'Editor'
 }
 
+export const DEFAULT_OPINIONATED_AUTO_UPDATE = [
+  'rtk',
+  'caveman',
+  'superpowers',
+  'pstack',
+  'tstack',
+  'security-audit',
+]
+
 export const defaultPreferences: AppPreferences = {
   theme: 'dark',
   selected_model: 'claude-opus-5-5',
@@ -2992,7 +3001,7 @@ export const defaultPreferences: AppPreferences = {
   has_seen_external_display_zoom_tip: false, // Default: show tip once on 1× + non-100% zoom
   show_full_file_path: false, // Default: show filename only
   spellcheck_enabled: true, // Default: enabled
-  chrome_enabled: true, // Default: enabled
+  chrome_enabled: false,
   zoom_level: ZOOM_LEVEL_DEFAULT,
   mobile_zoom_level: ZOOM_LEVEL_DEFAULT,
   sync_zoom_levels: true,
@@ -3007,8 +3016,8 @@ export const defaultPreferences: AppPreferences = {
   favorite_base_branches: [],
   favorite_magic_options: [],
   fast_mode_models: [],
-  opinionated_auto_update: [],
-  default_execution_mode: 'yolo', // Default: Full access
+  opinionated_auto_update: DEFAULT_OPINIONATED_AUTO_UPDATE,
+  default_execution_mode: 'supervised',
   default_backend: 'claude', // Default: Claude
   disabled_backends: [], // Default: every backend enabled
   default_new_session_kind: 'chat', // Default: Jean Chat for CMD+T
@@ -3029,11 +3038,11 @@ export const defaultPreferences: AppPreferences = {
   default_codex_model_verbosity: 'medium', // Default: medium verbosity (not low — Jean #535)
   default_grok_reasoning_effort: 'high', // Default: high reasoning
   codex_goal_execution_mode: 'build', // Default: build mode for goals
-  codex_auto_steer_enabled: false, // Default: queue while Codex is running
-  opencode_auto_steer_enabled: false, // Default: queue while OpenCode is running
-  pi_auto_steer_enabled: false, // Default: queue while PI is running
+  codex_auto_steer_enabled: true,
+  opencode_auto_steer_enabled: true,
+  pi_auto_steer_enabled: true,
   pi_agent_owns_policy: false, // Default: Jean maps execution modes and injects its system prompt
-  claude_auto_steer_enabled: false, // Default: queue while Claude is running
+  claude_auto_steer_enabled: true,
   cli_extra_args: {},
   claude_auto_compact_window: null, // Default: use Claude's own auto-compact setting
   codex_auto_compact_token_limit: null, // Default: use Codex's own auto-compact setting
@@ -3042,7 +3051,7 @@ export const defaultPreferences: AppPreferences = {
   copilot_max_concurrent_subagents: null, // Default: Copilot's own limit
   opencode_auto_compact: null, // Default: use OpenCode's own auto-compact setting
   pi_auto_compact: null, // Default: use PI's own auto-compact setting
-  grok_auto_steer_enabled: false, // Default: queue while Grok is running
+  grok_auto_steer_enabled: true,
   kimi_auto_steer_enabled: false,
   devin_auto_steer_enabled: false,
   antigravity_auto_steer_enabled: false,

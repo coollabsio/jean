@@ -938,6 +938,11 @@ describe('ChatInput IME composition (issue #584)', () => {
     storeState.addPendingTextFile.mockReset()
     storeState.inputDrafts = {}
   })
+  afterEach(() => {
+    queryClient.removeQueries({
+      queryKey: preferencesQueryKeys.preferences(undefined),
+    })
+  })
 
   const renderWithSubmit = (props?: {
     isSending?: boolean
@@ -1004,6 +1009,9 @@ describe('ChatInput IME composition (issue #584)', () => {
   })
 
   it('submits as a steer when the primary modifier is held', () => {
+    queryClient.setQueryData(preferencesQueryKeys.preferences(undefined), {
+      codex_auto_steer_enabled: false,
+    })
     const onSteerModifierChange = vi.fn()
     const { textarea, onSubmit } = renderWithSubmit({
       isSending: true,
@@ -1027,6 +1035,9 @@ describe('ChatInput IME composition (issue #584)', () => {
   })
 
   it('submits as a steer when Command+Enter is held', () => {
+    queryClient.setQueryData(preferencesQueryKeys.preferences(undefined), {
+      codex_auto_steer_enabled: false,
+    })
     const { textarea, onSubmit } = renderWithSubmit({
       isSending: true,
       selectedBackend: 'codex',
@@ -1046,10 +1057,7 @@ describe('ChatInput IME composition (issue #584)', () => {
     })
   })
 
-  it('submits as a queue when the primary modifier is held with auto-steer on', () => {
-    queryClient.setQueryData(preferencesQueryKeys.preferences(undefined), {
-      codex_auto_steer_enabled: true,
-    })
+  it('submits as a queue when the primary modifier is held by default', () => {
     const onSteerModifierChange = vi.fn()
     const { textarea, onSubmit } = renderWithSubmit({
       isSending: true,
@@ -1069,9 +1077,6 @@ describe('ChatInput IME composition (issue #584)', () => {
       forceQueue: true,
     })
     expect(onSteerModifierChange).toHaveBeenCalledWith(true)
-    queryClient.removeQueries({
-      queryKey: preferencesQueryKeys.preferences(undefined),
-    })
   })
 
   describe('Mod+Enter background send', () => {

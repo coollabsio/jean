@@ -100,6 +100,19 @@ func unregister(id string) *session {
 
 func hasTerminal(id string) bool { return lookup(id) != nil }
 
+// HasActiveWorktreeTerminal protects open shells and terminal sessions
+// when a merged pull request triggers background cleanup.
+func HasActiveWorktreeTerminal(path string) bool {
+	registry.Lock()
+	defer registry.Unlock()
+	for _, s := range registry.m {
+		if normalizePath(s.worktreePath) == normalizePath(path) {
+			return true
+		}
+	}
+	return false
+}
+
 // activeTerminalIDs lists live terminals, sorted.
 func activeTerminalIDs() []string {
 	registry.Lock()

@@ -85,5 +85,5 @@ func PromptExecutionMode(requested *string, defaultExecutionMode string) string 
 }
 
 func mmIsExecutionMode(mode string) bool {
-	return mode == "plan" || mode == "build" || mode == "yolo"
+	return mode == "supervised" || mode == "plan" || mode == "build" || mode == "yolo"
 }

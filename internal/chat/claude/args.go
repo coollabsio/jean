@@ -642,7 +642,7 @@ func buildArgs(rt *core.Runtime, in argsInput) ([]string, []string) {
 }
 
 // useHost reports whether a new run goes through the steerable detached
-// host: Unix only, opt-in through claude_auto_steer_enabled, and only for
+// host: Unix only, controlled by claude_auto_steer_enabled, and only for
 // CLIs that support --replay-user-messages.
 func useHost(rt *core.Runtime, cliPath string) bool {
 	if runtime.GOOS == "windows" {

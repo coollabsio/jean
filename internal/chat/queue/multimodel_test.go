@@ -107,11 +107,14 @@ func TestSendPromptToNewWorktreeUsesTheTargetThinkingLevelAndAttachments(t *test
 
 	target := projects.PromptModelTarget{Backend: "claude", Model: "sonnet", ThinkingLevel: ptr("megathink")}
 	attachments := projects.PromptAttachments{Images: []json.RawMessage{json.RawMessage(`{"id":"i1","path":"/tmp/shot.png","filename":"shot.png"}`)}}
-	must(t, sendPromptToNewWorktree(context.Background(), e.rt, "wt3", "go", attachments, target, "build", "ultrathink"))
+	must(t, sendPromptToNewWorktree(context.Background(), e.rt, "wt3", "go", attachments, target, "supervised", "ultrathink"))
 	eventually(t, "the queued prompt to be sent", func() bool { return len(sender.sent()) == 1 })
 	waitIdle(t)
 
 	req := sender.sent()[0]
+	if req.ExecutionMode == nil || *req.ExecutionMode != "supervised" {
+		t.Fatal("lost supervised policy")
+	}
 	if *req.ThinkingLevel != "megathink" {
 		t.Fatalf("thinking level = %s", *req.ThinkingLevel)
 	}

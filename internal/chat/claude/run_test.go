@@ -229,7 +229,7 @@ func TestRunFailsWhenCLIMissing(t *testing.T) {
 }
 
 func TestHostRunAcceptsSteerMidTurn(t *testing.T) {
-	f := newFixture(t, "steer", map[string]any{"claude_auto_steer_enabled": true})
+	f := newFixture(t, "steer", nil)
 	sid := "s-steer"
 	input, output := f.newRun(t, sid, "run-1", "hi")
 	claude := model.BackendClaude

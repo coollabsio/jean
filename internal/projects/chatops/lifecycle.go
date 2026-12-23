@@ -9,13 +9,17 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/coollabsio/jean/internal/background"
+	"github.com/coollabsio/jean/internal/chat/model"
+	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/preferences"
 	"github.com/coollabsio/jean/internal/projects"
+	"github.com/coollabsio/jean/internal/terminal"
 )
 
 // Worktree and project removal: delete_worktree, remove_project, the
@@ -33,7 +37,7 @@ type lcDeleteWorktreeArgs struct {
 }
 
 func lcDeleteWorktreeCmd(_ context.Context, rt *core.Runtime, a lcDeleteWorktreeArgs) (any, error) {
-	if err := lcDeleteWorktree(rt, a.WorktreeID, a.SkipTeardown != nil && *a.SkipTeardown); err != nil {
+	if err := lcDeleteWorktree(rt, a.WorktreeID, a.SkipTeardown != nil && *a.SkipTeardown, nil); err != nil {
 		return nil, err
 	}
 	rt.EmitCacheInvalidation("projects")
@@ -44,8 +48,8 @@ func lcDeleteWorktreeCmd(_ context.Context, rt *core.Runtime, a lcDeleteWorktree
 // the background, reporting through worktree:deleting, worktree:deleted and
 // worktree:delete_error. A failed teardown or checkout removal restores the
 // record. An id already gone from storage is a no-op.
-func lcDeleteWorktree(rt *core.Runtime, worktreeID string, skipTeardown bool) error {
-	if projects.CancelWorktreeProcesses != nil {
+func lcDeleteWorktree(rt *core.Runtime, worktreeID string, skipTeardown bool, mergedPR *uint32) error {
+	if mergedPR == nil && projects.CancelWorktreeProcesses != nil {
 		projects.CancelWorktreeProcesses(rt, worktreeID)
 	}
 	data, err := projects.LoadProjectsData(rt)
@@ -67,6 +71,9 @@ func lcDeleteWorktree(rt *core.Runtime, worktreeID string, skipTeardown bool) er
 		return errProjectNotFound(worktree.ProjectID)
 	}
 	projectPath := project.Path
+	if mergedPR != nil && (lcMergedPRCleanup(data, worktreeID, *mergedPR) != lcMergedDelete || !lcSafeToClean(rt, worktree)) {
+		return nil
+	}
 
 	teardownScript := ""
 	if !skipTeardown {
@@ -79,6 +86,14 @@ func lcDeleteWorktree(rt *core.Runtime, worktreeID string, skipTeardown bool) er
 	recordsMu.Lock()
 	data, err = projects.LoadProjectsData(rt)
 	if err == nil {
+		if mergedPR != nil {
+			latest := data.FindWorktree(worktreeID)
+			if lcMergedPRCleanup(data, worktreeID, *mergedPR) != lcMergedDelete ||
+				latest.Path != worktree.Path || latest.Branch != worktree.Branch {
+				recordsMu.Unlock()
+				return nil
+			}
+		}
 		data.RemoveWorktree(worktreeID)
 		err = projects.SaveProjectsData(rt, data)
 	}
@@ -88,17 +103,19 @@ func lcDeleteWorktree(rt *core.Runtime, worktreeID string, skipTeardown bool) er
 	}
 
 	// After the removal, so the reference check sees the remaining worktrees.
-	lcCleanupUnusedPRRemotes(data, worktreeID, projectPath, deref(worktree.PRPushRemote), worktree.Branch)
+	if mergedPR == nil {
+		lcCleanupUnusedPRRemotes(data, worktreeID, projectPath, deref(worktree.PRPushRemote), worktree.Branch)
+	}
 
 	lcEmit(rt, "worktree:deleting", projects.WorktreeDeletingEvent{ID: worktreeID, ProjectID: worktree.ProjectID})
 
 	sessionIDs := lcSessionIDs(rt, worktreeID)
-	go lcRemoveCheckout(rt, worktree, projectPath, teardownScript, sessionIDs)
+	go lcRemoveCheckout(rt, worktree, projectPath, teardownScript, sessionIDs, mergedPR != nil)
 	return nil
 }
 
 // lcRemoveCheckout is delete_worktree's background half.
-func lcRemoveCheckout(rt *core.Runtime, worktree projects.Worktree, projectPath, teardownScript string, sessionIDs []string) {
+func lcRemoveCheckout(rt *core.Runtime, worktree projects.Worktree, projectPath, teardownScript string, sessionIDs []string, automatic bool) {
 	fail := func(restore bool, message string) {
 		if restore {
 			lcRestoreWorktree(rt, worktree)
@@ -127,12 +144,31 @@ func lcRemoveCheckout(rt *core.Runtime, worktree projects.Worktree, projectPath,
 		}
 	}
 
-	if err := removeWorktree(projectPath, worktree.Path); err != nil {
+	if automatic {
+		// Teardown can change the checkout. Never force an automatic removal.
+		if !lcSafeToClean(rt, worktree) {
+			fail(true, "Worktree changed during merge cleanup")
+			return
+		}
+		result, err := runGit(projectPath, "worktree", "remove", "--", worktree.Path)
+		if err != nil || !result.ok {
+			fail(true, "Could not safely remove merged worktree: "+result.stderr)
+			return
+		}
+	} else if err := removeWorktree(projectPath, worktree.Path); err != nil {
 		log.Printf("Background: Failed to remove worktree: %v", err)
 		fail(true, err.Error())
 		return
 	}
-	if err := deleteBranch(projectPath, worktree.Branch); err != nil {
+	if automatic {
+		// Keep the remote until the final safety check and checkout removal.
+		if data, err := projects.LoadProjectsData(rt); err == nil {
+			lcCleanupUnusedPRRemotes(data, worktree.ID, projectPath, deref(worktree.PRPushRemote), worktree.Branch)
+		}
+		// A branch can advance after the checkout is removed. Let Git refuse
+		// an unmerged branch, including a squash merge without an upstream.
+		_, _ = runGit(projectPath, "branch", "-d", "--", worktree.Branch)
+	} else if err := deleteBranch(projectPath, worktree.Branch); err != nil {
 		log.Printf("Background: Failed to delete branch: %v", err)
 		fail(false, err.Error())
 		return
@@ -358,8 +394,7 @@ func lcCleanupWorktreeForMergedPR(rt *core.Runtime, worktreeID string, prNumber 
 	}
 	switch lcMergedPRCleanup(data, worktreeID, prNumber) {
 	case lcMergedDelete:
-		log.Printf("PR #%d merged: deleting worktree %s", prNumber, worktreeID)
-		return lcDeleteWorktree(rt, worktreeID, false)
+		return lcDeleteWorktree(rt, worktreeID, false, &prNumber)
 	case lcMergedClearPR:
 		log.Printf("PR #%d merged: unlinking it from base session %s", prNumber, worktreeID)
 		// Dispatching clear_worktree_pr also emits the "projects" invalidation.
@@ -368,4 +403,45 @@ func lcCleanupWorktreeForMergedPR(rt *core.Runtime, worktreeID string, prNumber 
 		return err
 	}
 	return nil
+}
+
+// lcSafeToClean requires positive evidence that the checked-out branch is
+// clean and all its commits are reachable from a remote-tracking ref.
+func lcSafeToClean(rt *core.Runtime, w projects.Worktree) bool {
+	if terminal.HasActiveWorktreeTerminal(w.Path) {
+		return false
+	}
+	index, err := store.LoadIndex(rt, w.ID)
+	if err != nil {
+		return false
+	}
+	for _, session := range index.Sessions {
+		if registry.IsSessionActivelyManaged(session.ID) {
+			return false
+		}
+		meta, err := store.LoadMetadata(rt, session.ID)
+		if err != nil {
+			return false
+		}
+		if meta != nil {
+			if len(meta.QueuedMessages) != 0 || meta.WaitingForInput {
+				return false
+			}
+			for _, run := range meta.Runs {
+				if run.Status == model.RunRunning || run.Status == model.RunResumable {
+					return false
+				}
+			}
+		}
+	}
+	branch, err := runGit(w.Path, "symbolic-ref", "--short", "HEAD")
+	if err != nil || !branch.ok || strings.TrimSpace(branch.stdout) != w.Branch {
+		return false
+	}
+	status, err := runGit(w.Path, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none")
+	if err != nil || !status.ok || status.stdout != "" {
+		return false
+	}
+	local, err := runGit(w.Path, "rev-list", "-1", "HEAD", "--not", "--remotes")
+	return err == nil && local.ok && local.stdout == ""
 }

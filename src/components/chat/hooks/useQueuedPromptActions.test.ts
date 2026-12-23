@@ -724,6 +724,9 @@ describe('useQueuedPromptActions', () => {
   })
 
   it('busy claude session: promotes to front and cancels the run', async () => {
+    queryClient.setQueryData(preferencesQueryKeys.preferences(), {
+      claude_auto_steer_enabled: false,
+    })
     useChatStore.setState({
       sendingSessionIds: { 'session-1': true },
       selectedBackends: { 'session-1': 'claude' },
@@ -743,6 +746,9 @@ describe('useQueuedPromptActions', () => {
   })
 
   it('busy claude session: does not cancel when another client won the race', async () => {
+    queryClient.setQueryData(preferencesQueryKeys.preferences(), {
+      claude_auto_steer_enabled: false,
+    })
     vi.mocked(persistMoveQueuedFront).mockResolvedValue(false)
     useChatStore.setState({
       sendingSessionIds: { 'session-1': true },

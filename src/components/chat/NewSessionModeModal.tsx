@@ -298,7 +298,7 @@ export function NewSessionModeModal() {
           const defaultExecutionMode =
             session.selected_execution_mode ??
             preferences?.default_execution_mode ??
-            'yolo'
+            'supervised'
           useChatStore
             .getState()
             .setPermissionMode(

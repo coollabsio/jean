@@ -45,7 +45,7 @@ func TestCWStartPromptOnModelsValidation(t *testing.T) {
 		`{"projectId":"p1","prompt":"  \n","targets":` + two + `}`: "Prompt is empty",
 		`{"projectId":"p1","prompt":"hi","targets":[]}`:            "Pick between 1 and 6 models (got 0)",
 		`{"projectId":"p1","prompt":"hi","targets":[{"backend":"claude","model":"opus"},{"backend":"claude","model":"opus"}]}`: "Duplicate model: claude:opus",
-		`{"projectId":"p1","prompt":"hi","executionMode":"supervised","targets":` + two + `}`:                                  "Invalid execution mode: supervised",
+		`{"projectId":"p1","prompt":"hi","executionMode":"unknown","targets":` + two + `}`:                                     "Invalid execution mode: unknown",
 		`{"projectId":"p1","prompt":"hi","targets":[{"backend":"claude"},{"backend":"codex","model":"x"}]}`:                    "Invalid field 'targets': missing field `model`",
 		`{"projectId":"nope","prompt":"hi","targets":` + two + `}`:                                                             "Project not found: nope",
 	}
@@ -162,8 +162,8 @@ func TestCWStartPromptOnModelsDefaultsAndMissingHook(t *testing.T) {
 			t.Fatal("hook not called")
 		}
 	}
-	if modes[0] != "yolo" || modes[1] != "yolo" {
-		t.Fatalf("modes = %v, want the preferences default yolo", modes)
+	if modes[0] != "supervised" || modes[1] != "supervised" {
+		t.Fatalf("modes = %v, want the preferences default supervised", modes)
 	}
 	cwWaitEvents(p.h, "worktree:created", 4)
 }

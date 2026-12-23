@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/coollabsio/jean/internal/platform"
+	"github.com/coollabsio/jean/internal/preferences"
 )
 
 // launch is one way to start a desktop app (file manager, terminal, editor).
@@ -258,6 +259,35 @@ func openInTerminal(worktreePath, terminal string, ssh *sshTarget) error {
 }
 
 // --- editors -----------------------------------------------------------------
+
+func init() {
+	preferences.RegisterEditorDetector(func() string {
+		return detectEditor(runtime.GOOS, platform.ExecutableExists)
+	})
+}
+
+// Prefer the previous default when available. macOS apps may have no CLI.
+func detectEditor(goos string, executable func(string) bool) string {
+	for _, id := range []string{"zed", "vscode", "cursor", "vscodium", "intellij", "xcode"} {
+		_, app := editorFor(id)
+		if app.macOnly && goos != "darwin" {
+			continue
+		}
+		if executable(app.cli) {
+			return id
+		}
+		if goos == "darwin" && app.macApp != "" {
+			bundle := app.macApp + ".app"
+			if platform.Exists(filepath.Join("/Applications", bundle)) {
+				return id
+			}
+			if home, err := os.UserHomeDir(); err == nil && platform.Exists(filepath.Join(home, "Applications", bundle)) {
+				return id
+			}
+		}
+	}
+	return ""
+}
 
 // editorApp is how one editor preference launches.
 type editorApp struct {

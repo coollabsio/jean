@@ -5,6 +5,7 @@ import { updateTargetLabel } from '@/lib/environment'
 import { hasLocalMachine } from '@/lib/mobile-shell'
 import { isNewerVersion } from '@/lib/version-utils'
 import { usePreferences } from '@/services/preferences'
+import { DEFAULT_OPINIONATED_AUTO_UPDATE } from '@/types/preferences'
 
 interface AutoUpdatedEvent {
   pluginId: string
@@ -33,7 +34,8 @@ const CHECK_INTERVAL_MS = 60 * 60_000
 export function useSkillPackUpdateCheck() {
   const { data: preferences } = usePreferences()
   const autoUpdateRef = useRef<string[]>([])
-  autoUpdateRef.current = preferences?.opinionated_auto_update ?? []
+  autoUpdateRef.current =
+    preferences?.opinionated_auto_update ?? DEFAULT_OPINIONATED_AUTO_UPDATE
 
   useEffect(() => {
     const unlisten = listen<AutoUpdatedEvent>(

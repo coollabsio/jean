@@ -63,11 +63,19 @@ var cliSourceFields = map[string]func(*AppPreferences) *string{
 }
 
 var (
-	hooksMu      sync.RWMutex
-	cliDetectors = map[string]CLISourceDetector{}
-	beforeSave   []BeforeSaveHook
-	afterSave    []AfterSaveHook
+	hooksMu        sync.RWMutex
+	cliDetectors   = map[string]CLISourceDetector{}
+	editorDetector func() string
+	beforeSave     []BeforeSaveHook
+	afterSave      []AfterSaveHook
 )
+
+// RegisterEditorDetector lets the desktop select a local editor on first launch.
+func RegisterEditorDetector(detect func() string) {
+	hooksMu.Lock()
+	defer hooksMu.Unlock()
+	editorDetector = detect
+}
 
 // RegisterCLISourceDetector sets the detector for one of the keys in
 // cliSourceFields. Without a detector, the source is never auto-selected.
@@ -94,10 +102,9 @@ func OnAfterSave(h AfterSaveHook) {
 	afterSave = append(afterSave, h)
 }
 
-// autoSelectSystemCLISources switches a CLI source from "jean" to "path"
-// when its detector finds only a system install. raw is the stored JSON object, or nil when there is no file. A source key
-// that is already saved is never changed.
-func autoSelectSystemCLISources(rt *core.Runtime, p *AppPreferences, raw map[string]json.RawMessage) bool {
+// autoSelectLocalTools fills missing tool preferences from local installs.
+// A saved editor or CLI source always wins.
+func autoSelectLocalTools(rt *core.Runtime, p *AppPreferences, raw map[string]json.RawMessage) bool {
 	hooksMu.RLock()
 	defer hooksMu.RUnlock()
 	keys := make([]string, 0, len(cliDetectors))
@@ -106,6 +113,12 @@ func autoSelectSystemCLISources(rt *core.Runtime, p *AppPreferences, raw map[str
 	}
 	sort.Strings(keys)
 	changed := false
+	if _, saved := raw["editor"]; !saved && editorDetector != nil {
+		if editor := editorDetector(); editor != "" {
+			p.Editor = editor
+			changed = true
+		}
+	}
 	for _, key := range keys {
 		if _, saved := raw[key]; saved {
 			continue
@@ -134,7 +147,7 @@ func Load(rt *core.Runtime) (AppPreferences, error) {
 	}
 	if !found {
 		p = Default()
-		if autoSelectSystemCLISources(rt, &p, nil) {
+		if autoSelectLocalTools(rt, &p, nil) {
 			_ = writePreferencesFile(path, p)
 		}
 		return p, nil
@@ -163,7 +176,7 @@ func Load(rt *core.Runtime) (AppPreferences, error) {
 		p.BranchNamingModel = "sonnet"
 		needsResave = true
 	}
-	needsResave = autoSelectSystemCLISources(rt, &p, raw) || needsResave
+	needsResave = autoSelectLocalTools(rt, &p, raw) || needsResave
 	if p.SessionNamingModel == "haiku" {
 		p.SessionNamingModel = "sonnet"
 		needsResave = true
@@ -189,14 +202,14 @@ func Read(rt *core.Runtime) (AppPreferences, error) {
 	}
 	if !found {
 		p = Default()
-		autoSelectSystemCLISources(rt, &p, nil)
+		autoSelectLocalTools(rt, &p, nil)
 		return p, nil
 	}
 	p.JeanMCPEnabled = true
 	p.MagicPrompts.migrateDefaults()
 	migratePlanDefaultExecutionMode(&p)
 	migrateFinalReviewPreferences(&p, raw)
-	autoSelectSystemCLISources(rt, &p, raw)
+	autoSelectLocalTools(rt, &p, raw)
 	return p, nil
 }
 
