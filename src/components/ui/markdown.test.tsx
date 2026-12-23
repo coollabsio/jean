@@ -37,6 +37,62 @@ vi.mock('@/lib/table-rows-prompt', async importOriginal => ({
 }))
 
 describe('Markdown', () => {
+  it('separates recap rows and pins only the selected group with its original links', () => {
+    useChatStore.setState({ pinnedTables: {} })
+    const header = '| Item | Fix / status |\n| --- | --- |'
+    const fixed = '| [first](https://x.dev) | **Done** |'
+    const open = '| second | Not fixed |'
+    const last = '| third | Fixed |'
+    const content = [
+      '## Recap',
+      'Summary',
+      [header, fixed, open, last].join('\n'),
+      '### How to test',
+      '1. Run it',
+      '## Next',
+      'More',
+    ].join('\n\n')
+    render(
+      <Markdown messageId="recap" sessionId="s">
+        {content}
+      </Markdown>
+    )
+    const group = screen.getByText('Fixed (2)').closest('details')
+    const pending = screen.getByText('Open (1)').closest('details')
+    const tests = screen.getByText('How to test').closest('details')
+    if (!group || !pending || !tests) throw new Error('Missing recap section')
+    expect(group.open || pending.open || tests.open).toBe(false)
+    fireEvent.click(screen.getByText('Fixed (2)'))
+    expect(group.open).toBe(true)
+    expect(pending.open).toBe(false)
+    expect(within(pending).getByText('second')).toBeTruthy()
+    expect(within(tests).getByText('Run it')).toBeTruthy()
+    expect(screen.getByText('Summary').closest('details')).toBeNull()
+    expect(
+      tests.compareDocumentPosition(screen.getByText('Summary')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    for (const section of [group, pending]) {
+      fireEvent.click(
+        within(section).getByRole('button', { name: 'Pin table', hidden: true })
+      )
+    }
+    expect(
+      useChatStore.getState().pinnedTables.s?.map(pin => pin.markdown)
+    ).toEqual([[header, fixed, last].join('\n'), [header, open].join('\n')])
+  })
+
+  it('folds compact recap bodies without changing ordinary messages', () => {
+    const body =
+      '| Item | Status |\n| --- | --- |\n| check | Done |\n\n### How to test\n\n1. Try it'
+    const { rerender } = render(<Markdown>{body}</Markdown>)
+    expect(screen.getByText('check').closest('details')).toBeNull()
+    rerender(<Markdown recapBody>{body}</Markdown>)
+    expect(screen.getByText('check').closest('details')?.open).toBe(false)
+    expect(screen.getByText('Try it').closest('details')?.open).toBe(false)
+    expect(screen.queryByText('Open (0)')).toBeNull()
+  })
+
   it('pins a table with its exact markdown source and shares state by key', () => {
     useChatStore.setState({ pinnedTables: {} })
     const table = '| Name | Value |\n| --- | --- |\n| **a** | `1` |'

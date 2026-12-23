@@ -18,6 +18,7 @@ import ReactMarkdown from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import type { Options as ReactMarkdownOptions } from 'react-markdown'
+import { rehypeRecap } from '@/lib/rehype-recap'
 import remarkGfm from 'remark-gfm'
 import remend from 'remend'
 import { remarkFixInterruptedLists } from '@/lib/remark-fix-interrupted-lists'
@@ -84,6 +85,8 @@ interface MarkdownProps {
   sessionId?: string
   /** Smaller mobile heading + spacing for narrow modal contexts */
   compact?: boolean
+  /** Compact chat removes the Recap heading before rendering. */
+  recapBody?: boolean
   /**
    * Fixed key for every table in this markdown. Used to render a pinned table
    * outside its message so checklist and pin state stay shared.
@@ -749,12 +752,16 @@ interface TableBlockProps {
   children: ReactNode
   tableOffset: number
   tableEndOffset: number | undefined
+  recapRows?: number[]
+  recapGroup?: string
 }
 
 function TableBlock({
   children,
   tableOffset,
   tableEndOffset,
+  recapRows,
+  recapGroup,
 }: TableBlockProps) {
   const tableRef = useRef<HTMLTableElement>(null)
   const isMobile = useIsMobile()
@@ -769,7 +776,10 @@ function TableBlock({
     source,
   } = useContext(MarkdownTableContext)
   const tableKey =
-    fixedTableKey ?? (messageId ? `${messageId}:${tableOffset}` : null)
+    fixedTableKey ??
+    (messageId
+      ? `${messageId}:${tableOffset}${recapGroup ? ':' + recapGroup : ''}`
+      : null)
 
   const storeSessionId = useChatStore(state => {
     if (state.activeWorktreeId) {
@@ -830,10 +840,14 @@ function TableBlock({
 
   const handleTogglePin = useCallback(() => {
     if (!sessionId || !tableKey) return
-    const fromSource =
+    let fromSource =
       tableEndOffset !== undefined
         ? source.slice(tableOffset, tableEndOffset).trim()
         : ''
+    if (recapRows && fromSource) {
+      const [header, divider, ...rows] = fromSource.split('\n')
+      fromSource = [header, divider, ...recapRows.map(i => rows[i])].join('\n')
+    }
     const markdown =
       fromSource ||
       (tableRef.current
@@ -845,7 +859,7 @@ function TableBlock({
       markdown,
       ...(title ? { title } : {}),
     })
-  }, [sessionId, tableKey, source, tableOffset, tableEndOffset])
+  }, [sessionId, tableKey, source, tableOffset, tableEndOffset, recapRows])
 
   const handleSetPromptRow = useCallback(
     (rowIndex: number, note: string | null) => {
@@ -1165,6 +1179,8 @@ const components: Components = {
     const offset = node?.position?.start?.offset ?? 0
     return (
       <TableBlock
+        recapRows={node?.properties.recapRows as number[] | undefined}
+        recapGroup={node?.properties.recapGroup as string | undefined}
         tableOffset={offset}
         tableEndOffset={node?.position?.end?.offset}
       >
@@ -1276,9 +1292,17 @@ const sanitizeSchema = {
   ...defaultSchema,
   tagNames: (defaultSchema.tagNames ?? []).filter(tag => tag !== 'source'),
 }
-const rehypePlugins: ReactMarkdownOptions['rehypePlugins'] = [
+const safePlugins: ReactMarkdownOptions['rehypePlugins'] = [
   rehypeRaw,
   [rehypeSanitize, sanitizeSchema],
+]
+const rehypePlugins: ReactMarkdownOptions['rehypePlugins'] = [
+  ...safePlugins,
+  rehypeRecap,
+]
+const recapBodyPlugins: ReactMarkdownOptions['rehypePlugins'] = [
+  ...safePlugins,
+  [rehypeRecap, { bodyOnly: true }],
 ]
 
 /**
@@ -1293,6 +1317,7 @@ const Markdown = memo(function Markdown({
   messageId,
   sessionId,
   compact = false,
+  recapBody = false,
   tableKey,
 }: MarkdownProps) {
   // Apply remend preprocessing for streaming content to auto-close incomplete
@@ -1337,7 +1362,13 @@ const Markdown = memo(function Markdown({
           <ReactMarkdown
             components={componentsToUse}
             remarkPlugins={remarkPlugins}
-            rehypePlugins={streaming ? undefined : rehypePlugins}
+            rehypePlugins={
+              streaming
+                ? undefined
+                : recapBody
+                  ? recapBodyPlugins
+                  : rehypePlugins
+            }
           >
             {content}
           </ReactMarkdown>

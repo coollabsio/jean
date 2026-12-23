@@ -1190,6 +1190,7 @@ export const CompactMessageList = memo(
                 <div>
                   <Markdown
                     streaming={false}
+                    recapBody={latestTextIsRecap}
                     messageId={item.key}
                     sessionId={sessionId}
                   >
