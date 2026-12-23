@@ -193,3 +193,59 @@ func TestScanGateSkipsOnlyUnchangedDisabledProjects(t *testing.T) {
 		t.Fatal("changed projects.json skipped")
 	}
 }
+
+func TestChangedSettingsMakeScanDue(t *testing.T) {
+	s := newState()
+	settings := testSettings(true)
+	settings.IntervalMinutes = 30
+	if !s.beginScanIfDue("p", &settings) {
+		t.Fatal("first scan not due")
+	}
+	s.endScan("p")
+	if s.beginScanIfDue("p", &settings) {
+		t.Fatal("scanned again with unchanged settings")
+	}
+	settings.IntervalMinutes = 2
+	if !s.beginScanIfDue("p", &settings) {
+		t.Fatal("changed settings did not make the scan due")
+	}
+	st := s.status("p")
+	if *st.NextScanAt != *st.LastScanAt+120 {
+		t.Fatal("next scan did not use the new two-minute interval")
+	}
+	s.endScan("p")
+
+	s.deferForRateLimit("p", core.NowSecs()+600)
+	settings.IntervalMinutes = 5
+	if s.beginScanIfDue("p", &settings) {
+		t.Fatal("changed settings bypassed the rate limit")
+	}
+}
+
+func TestScanFiltersAndLimitChangeDuringScan(t *testing.T) {
+	for name, change := range map[string]func(*projects.ProjectAutoFixSettings){
+		"include": func(s *projects.ProjectAutoFixSettings) { s.IncludedLabels = []string{"bug"} },
+		"exclude": func(s *projects.ProjectAutoFixSettings) { s.ExcludedLabels = []string{"blocked"} },
+		"limit":   func(s *projects.ProjectAutoFixSettings) { s.IssueLimit++ },
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newState()
+			settings := testSettings(true)
+			if !s.beginScanIfDue("p", &settings) {
+				t.Fatal("first scan not due")
+			}
+			change(&settings)
+			if s.beginScanIfDue("p", &settings) {
+				t.Fatal("started an overlapping scan")
+			}
+			s.endScan("p")
+			if !s.beginScanIfDue("p", &settings) {
+				t.Fatal("change during scan was lost")
+			}
+			s.endScan("p")
+			if s.beginScanIfDue("p", &settings) {
+				t.Fatal("same settings triggered an extra scan")
+			}
+		})
+	}
+}

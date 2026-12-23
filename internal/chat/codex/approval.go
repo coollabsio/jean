@@ -150,6 +150,9 @@ func handleApprovalRequest(rt *core.Runtime, sessionID, worktreeID string, rpcID
 		if v, ok := decodeAs[[]model.CodexNetworkPolicyAmendment](jv.Get(params, "proposedNetworkPolicyAmendments"), jv.Has(params, "proposedNetworkPolicyAmendments")); ok {
 			request.ProposedNetworkPolicyAmendments = v
 		}
+		store.UpdatePendingRequests(rt, sessionID, func(m *model.SessionMetadata) {
+			m.PendingCodexCommandApprovalRequests = model.Upsert(m.PendingCodexCommandApprovalRequests, request, func(r model.CodexCommandApprovalRequest) uint64 { return r.RPCID })
+		})
 		emit(eventCommandApprovalRequest, model.CodexCommandApprovalRequestEvent{SessionID: sessionID, WorktreeID: worktreeID, Request: request})
 
 	case "item/permissions/requestApproval":
@@ -172,6 +175,9 @@ func handleApprovalRequest(rt *core.Runtime, sessionID, worktreeID string, rpcID
 			Cwd:         optStr(params, "cwd"),
 			Reason:      optStr(params, "reason"),
 		}
+		store.UpdatePendingRequests(rt, sessionID, func(m *model.SessionMetadata) {
+			m.PendingCodexPermissionRequests = model.Upsert(m.PendingCodexPermissionRequests, request, func(r model.CodexPermissionRequest) uint64 { return r.RPCID })
+		})
 		emit(eventPermissionRequest, model.CodexPermissionRequestEvent{SessionID: sessionID, WorktreeID: worktreeID, Request: request})
 
 	case "item/tool/requestUserInput":
@@ -186,6 +192,9 @@ func handleApprovalRequest(rt *core.Runtime, sessionID, worktreeID string, rpcID
 			ThreadID:  optStr(params, "threadId"),
 			TurnID:    optStr(params, "turnId"),
 		}
+		store.UpdatePendingRequests(rt, sessionID, func(m *model.SessionMetadata) {
+			m.PendingCodexUserInputRequests = model.Upsert(m.PendingCodexUserInputRequests, request, func(r model.CodexUserInputRequest) uint64 { return r.RPCID })
+		})
 		emit(eventUserInputRequest, model.CodexUserInputRequestEvent{SessionID: sessionID, WorktreeID: worktreeID, Request: request})
 
 	case "mcpServer/elicitation/request":
@@ -200,6 +209,9 @@ func handleApprovalRequest(rt *core.Runtime, sessionID, worktreeID string, rpcID
 			Tool:      jv.StrOr(params, "tool", ""),
 			Arguments: jv.ToValue(jv.Get(params, "arguments")),
 		}
+		store.UpdatePendingRequests(rt, sessionID, func(m *model.SessionMetadata) {
+			m.PendingCodexDynamicToolCallRequests = model.Upsert(m.PendingCodexDynamicToolCallRequests, request, func(r model.CodexDynamicToolCallRequest) uint64 { return r.RPCID })
+		})
 		emit(eventDynamicToolCallRequest, model.CodexDynamicToolCallRequestEvent{SessionID: sessionID, WorktreeID: worktreeID, Request: request})
 
 	case "account/chatgptAuthTokens/refresh":

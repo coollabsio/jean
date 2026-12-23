@@ -130,6 +130,9 @@ func sendPromptToNewWorktree(ctx context.Context, rt *core.Runtime, worktreeID, 
 			return err
 		}
 	}
+	if executionMode == "supervised" {
+		executionMode = store.ImplementExecutionPolicy(executionMode, model.ParseBackend(target.Backend))
+	}
 	// Backend-created sessions must persist their mode (legacy default is plan).
 	if err := setSessionExecutionMode(rt, worktreeID, sessionID, executionMode); err != nil {
 		return err

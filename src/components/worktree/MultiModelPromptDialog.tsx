@@ -33,13 +33,12 @@ import {
   type PromptModelRow,
 } from './multi-model-prompt'
 
-type PromptExecutionMode = 'plan' | 'build' | 'yolo'
+import {
+  DRAFT_EXECUTION_MODES as EXECUTION_MODES,
+  resolveDraftExecutionMode,
+  type DraftExecutionMode as PromptExecutionMode,
+} from '@/components/chat/worktree-draft'
 
-const EXECUTION_MODES: { value: PromptExecutionMode; label: string }[] = [
-  { value: 'plan', label: 'Plan' },
-  { value: 'build', label: 'Build' },
-  { value: 'yolo', label: 'Yolo' },
-]
 const EMPTY_KEYS: string[] = []
 
 interface MultiModelPromptDialogProps {
@@ -80,8 +79,7 @@ export function MultiModelPromptDialog({
   const [selected, setSelected] = useState<string[]>([])
   const [mode, setMode] = useState<PromptExecutionMode | null>(null)
   const executionMode: PromptExecutionMode =
-    mode ??
-    (defaultMode === 'plan' || defaultMode === 'yolo' ? defaultMode : 'build')
+    mode ?? resolveDraftExecutionMode(defaultMode)
 
   const targets = selected.flatMap(key => {
     const row = rowsByKey.get(key)

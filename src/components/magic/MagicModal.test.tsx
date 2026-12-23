@@ -514,7 +514,7 @@ describe('MagicModal manual PR link', () => {
     expect(within(mobileMenu).getByText('Context')).toBeInTheDocument()
     expect(within(mobileMenu).getByText('Pull Request')).toBeInTheDocument()
     expect(
-      within(mobileMenu).getByRole('button', { name: 'Inject Context' })
+      within(mobileMenu).getByRole('button', { name: 'Reference Session' })
     ).toHaveClass('min-h-12')
     expect(mobileMenu.querySelector('kbd')).not.toBeInTheDocument()
   })
@@ -1044,11 +1044,11 @@ describe('MagicModal manual PR link', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows one inject context command instead of load context', () => {
+  it('shows one reference session command instead of load context', () => {
     render(<MagicModal />)
 
     expect(
-      screen.getByRole('button', { name: /inject context/i })
+      screen.getByRole('button', { name: /reference session/i })
     ).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /load context/i })

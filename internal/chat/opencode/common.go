@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 
@@ -130,9 +131,43 @@ func (e emitter) thinking(content string) {
 func (e emitter) toolUse(id, name string, input model.Value) {
 	e.events.ToolUse(id, name, input, "")
 	e.events.ToolBlock(id)
+	if name == "question" {
+		e.syncQuestionWait()
+	}
 }
 
-func (e emitter) toolResult(id, output string) { e.events.ToolResult(id, output, nil) }
+func (e emitter) toolResult(id, output string) {
+	e.events.ToolResult(id, output, nil)
+	if call, ok := store.LiveToolCall(e.sessionID, id); ok && call.Name == "question" {
+		e.syncQuestionWait()
+	}
+}
+
+// A question blocks the turn. Clients that missed the stream need the
+// saved wait before the turn ends, including after a reconnect.
+func (e emitter) syncQuestionWait() {
+	changed := false
+	store.UpdatePendingRequests(e.rt, e.sessionID, func(m *model.SessionMetadata) {
+		waiting := store.HasOpenLiveTool(e.sessionID, "question")
+		wasWaiting := m.WaitingForInput && m.WaitingForInputType != nil && *m.WaitingForInputType == "question"
+		if waiting == wasWaiting {
+			return
+		}
+		changed = true
+		m.WaitingForInput = waiting
+		m.WaitingForInputType = nil
+		if waiting {
+			m.WaitingForInputType = core.Ptr("question")
+			m.IsReviewing = false
+			if m.StatusOverride != nil && *m.StatusOverride == "review" {
+				m.StatusOverride = nil
+			}
+		}
+	})
+	if changed {
+		e.rt.EmitCacheInvalidation("sessions")
+	}
+}
 
 func (e emitter) done(waitingForPlan bool) { e.events.Done(waitingForPlan) }
 
@@ -145,13 +180,21 @@ func (e emitter) backendRetry(attempt, delayMs uint64, reason string) {
 	})
 }
 
+// permissionRequest saves the request in the session before it emits it,
+// so a client that missed the event still shows the card.
 func (e emitter) permissionRequest(request model.OpenCodePermissionRequest) {
+	store.UpdatePendingRequests(e.rt, e.sessionID, func(m *model.SessionMetadata) {
+		m.PendingOpencodePermissionRequests = model.Upsert(m.PendingOpencodePermissionRequests, request, func(r model.OpenCodePermissionRequest) string { return r.RequestID })
+	})
 	e.emit(eventPermissionRequest, model.OpenCodePermissionRequestEvent{
 		SessionID: e.sessionID, WorktreeID: e.worktreeID, Request: request,
 	})
 }
 
 func (e emitter) permissionReplied(requestID, reply string) {
+	store.UpdatePendingRequests(e.rt, e.sessionID, func(m *model.SessionMetadata) {
+		m.PendingOpencodePermissionRequests = slices.DeleteFunc(m.PendingOpencodePermissionRequests, func(r model.OpenCodePermissionRequest) bool { return r.RequestID == requestID })
+	})
 	e.emit(eventPermissionReplied, permissionRepliedEvent{
 		SessionID: e.sessionID, WorktreeID: e.worktreeID, RequestID: requestID, Reply: reply,
 	})

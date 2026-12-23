@@ -58,10 +58,31 @@ describe('useAgentBrowserUpdateCheck', () => {
     expect(invoke).not.toHaveBeenCalled()
   })
 
+  it('offers a manual update for Agent Browser on PATH', async () => {
+    prefs.auto_update_ai_backends = true
+    vi.mocked(invoke).mockResolvedValue({
+      installed: true,
+      managedInstall: false,
+      currentVersion: '0.8.0',
+      latestVersion: '0.9.0',
+      updateAvailable: true,
+    })
+    renderHook(() => useAgentBrowserUpdateCheck())
+    await act(async () => vi.advanceTimersByTimeAsync(15_000))
+    expect(toast.info).toHaveBeenCalledWith(
+      'Agent Browser (Local) update available',
+      expect.objectContaining({
+        action: expect.objectContaining({ label: 'Update' }),
+      })
+    )
+    expect(invoke).not.toHaveBeenCalledWith('install_agent_browser')
+  })
+
   it('updates in the background when auto-update is on', async () => {
     prefs.auto_update_ai_backends = true
     vi.mocked(invoke).mockResolvedValue({
       installed: true,
+      managedInstall: true,
       currentVersion: '0.8.0',
       latestVersion: '0.9.0',
       updateAvailable: true,
@@ -88,6 +109,7 @@ describe('useAgentBrowserUpdateCheck', () => {
       if (command === 'install_agent_browser') throw 'no provenance'
       return {
         installed: true,
+        managedInstall: true,
         currentVersion: '0.8.0',
         latestVersion: '0.9.0',
         updateAvailable: true,
@@ -115,6 +137,7 @@ describe('useAgentBrowserUpdateCheck', () => {
   it('asks for confirmation when auto-update is off', async () => {
     vi.mocked(invoke).mockResolvedValue({
       installed: true,
+      managedInstall: true,
       currentVersion: '0.8.0',
       latestVersion: '0.9.0',
       updateAvailable: true,
@@ -162,6 +185,7 @@ describe('useAgentBrowserUpdateCheck', () => {
       }
       return {
         installed: true,
+        managedInstall: true,
         currentVersion: '0.8.0',
         latestVersion: '0.9.0',
         updateAvailable: true,

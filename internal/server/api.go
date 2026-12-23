@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,14 +9,9 @@ import (
 	"mime"
 	"net/http"
 
+	"github.com/coollabsio/jean/internal/chat/files"
 	"github.com/coollabsio/jean/internal/core"
 )
-
-// The HTTP-only routes run the same commands WebSocket clients invoke, so
-// they work as soon as the owning module registers the command.
-
-// maxPastedFileSize is chat::MAX_FILE_SIZE, the body limit of /api/pasted-files.
-const maxPastedFileSize = 50 * 1024 * 1024
 
 // commitJobRequiredFields are StartCommitJobRequest's non-Option fields.
 var commitJobRequiredFields = []string{"jobId", "worktreePath", "push"}
@@ -68,35 +62,25 @@ func readJSONBody(w http.ResponseWriter, r *http.Request) (json.RawMessage, bool
 	return raw, true
 }
 
-// handleSavePastedFile mirrors save_pasted_file_handler: a raw upload, so
-// large attachments skip base64 over the WebSocket. save_pasted_file is the
-// same save after a base64 decode.
+// Stream the HTTP body directly to the same storage as desktop attachments.
 func (s *Server) handleSavePastedFile(w http.ResponseWriter, r *http.Request) {
 	filename, ok := r.URL.Query()["filename"]
 	if !ok || len(filename) == 0 {
 		writeText(w, http.StatusBadRequest, "Failed to deserialize query string: missing field `filename`")
 		return
 	}
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPastedFileSize))
+	result, err := files.SaveUpload(s.rt, filename[len(filename)-1], r.ContentLength, r.Body)
 	if err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			writeText(w, http.StatusRequestEntityTooLarge, "Failed to buffer the request body: length limit exceeded")
-		} else {
-			writeText(w, http.StatusBadRequest, "Failed to buffer the request body: "+err.Error())
+		status := http.StatusBadRequest
+		switch {
+		case errors.Is(err, files.ErrUploadTooLarge):
+			status = http.StatusRequestEntityTooLarge
+		case errors.Is(err, files.ErrInsufficientSpace):
+			status = http.StatusInsufficientStorage
 		}
-		return
-	}
-	args, _ := json.Marshal(map[string]string{
-		"data":     base64.StdEncoding.EncodeToString(data),
-		"filename": filename[len(filename)-1],
-	})
-	result, err := core.Dispatch(r.Context(), s.rt, "save_pasted_file", args)
-	if err != nil {
-		writeText(w, http.StatusBadRequest, err.Error())
+		writeText(w, status, err.Error())
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(result)
+	_ = json.NewEncoder(w).Encode(result)
 }

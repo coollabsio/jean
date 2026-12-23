@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@/test/test-utils'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@/test/test-utils'
 import { Markdown, headingBefore } from './markdown'
+import { MessageThreadContextMenu } from '@/components/chat/message-thread-context-menu'
 import { PreviewDialogHost } from './preview-dialog-host'
 import { useChatStore } from '@/store/chat-store'
 import { useUIStore } from '@/store/ui-store'
@@ -13,9 +21,12 @@ const { mockSetRow, mockReadImage } = vi.hoisted(() => ({
 vi.mock('@/lib/transport', async importOriginal => ({
   ...(await importOriginal<object>()),
   invokeForOptionalServer: mockReadImage,
+  convertProjectFileSrc: (server: string | undefined, path: string) =>
+    `/${server ?? 'local'}/${path}`,
 }))
 vi.mock('@/lib/remote-connections', () => ({
   getActiveRemoteConnection: () => null,
+  setSshProfileLifecycle: vi.fn(),
   getRemoteConnections: () => [
     { id: 'remote-1', url: 'https://jean.example', token: 'image-token' },
   ],
@@ -26,6 +37,62 @@ vi.mock('@/lib/table-rows-prompt', async importOriginal => ({
 }))
 
 describe('Markdown', () => {
+  it('separates recap rows and pins only the selected group with its original links', () => {
+    useChatStore.setState({ pinnedTables: {} })
+    const header = '| Item | Fix / status |\n| --- | --- |'
+    const fixed = '| [first](https://x.dev) | **Done** |'
+    const open = '| second | Not fixed |'
+    const last = '| third | Fixed |'
+    const content = [
+      '## Recap',
+      'Summary',
+      [header, fixed, open, last].join('\n'),
+      '### How to test',
+      '1. Run it',
+      '## Next',
+      'More',
+    ].join('\n\n')
+    render(
+      <Markdown messageId="recap" sessionId="s">
+        {content}
+      </Markdown>
+    )
+    const group = screen.getByText('Fixed (2)').closest('details')
+    const pending = screen.getByText('Open (1)').closest('details')
+    const tests = screen.getByText('How to test').closest('details')
+    if (!group || !pending || !tests) throw new Error('Missing recap section')
+    expect(group.open || pending.open || tests.open).toBe(false)
+    fireEvent.click(screen.getByText('Fixed (2)'))
+    expect(group.open).toBe(true)
+    expect(pending.open).toBe(false)
+    expect(within(pending).getByText('second')).toBeTruthy()
+    expect(within(tests).getByText('Run it')).toBeTruthy()
+    expect(screen.getByText('Summary').closest('details')).toBeNull()
+    expect(
+      tests.compareDocumentPosition(screen.getByText('Summary')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    for (const section of [group, pending]) {
+      fireEvent.click(
+        within(section).getByRole('button', { name: 'Pin table', hidden: true })
+      )
+    }
+    expect(
+      useChatStore.getState().pinnedTables.s?.map(pin => pin.markdown)
+    ).toEqual([[header, fixed, last].join('\n'), [header, open].join('\n')])
+  })
+
+  it('folds compact recap bodies without changing ordinary messages', () => {
+    const body =
+      '| Item | Status |\n| --- | --- |\n| check | Done |\n\n### How to test\n\n1. Try it'
+    const { rerender } = render(<Markdown>{body}</Markdown>)
+    expect(screen.getByText('check').closest('details')).toBeNull()
+    rerender(<Markdown recapBody>{body}</Markdown>)
+    expect(screen.getByText('check').closest('details')?.open).toBe(false)
+    expect(screen.getByText('Try it').closest('details')?.open).toBe(false)
+    expect(screen.queryByText('Open (0)')).toBeNull()
+  })
+
   it('pins a table with its exact markdown source and shares state by key', () => {
     useChatStore.setState({ pinnedTables: {} })
     const table = '| Name | Value |\n| --- | --- |\n| **a** | `1` |'
@@ -71,7 +138,6 @@ describe('Markdown', () => {
     const focusChat = vi.fn()
     window.addEventListener('focus-chat-input', focusChat)
     fireEvent.click(screen.getByText('a'))
-    // One click adds the row; the user writes the request in the chat input.
     expect(mockSetRow).toHaveBeenCalledWith(
       's1',
       't1',
@@ -79,31 +145,55 @@ describe('Markdown', () => {
       expect.any(Array),
       ''
     )
-    expect(focusChat).toHaveBeenCalledTimes(1)
-    expect(screen.queryByPlaceholderText('Note (optional)')).toBeNull()
+    // One click adds the row and opens the note form with focus in it.
+    const note = screen.getByLabelText(/row 1/i)
+    await waitFor(() => expect(document.activeElement).toBe(note))
+    expect(focusChat).not.toHaveBeenCalled()
+
+    // Enter saves the note, then focus goes on to the chat input.
+    fireEvent.change(note, { target: { value: 'fix it' } })
+    fireEvent.keyDown(note, { key: 'Enter' })
+    expect(mockSetRow).toHaveBeenLastCalledWith(
+      's1',
+      't1',
+      0,
+      expect.any(Array),
+      'fix it'
+    )
+    await waitFor(() => expect(focusChat).toHaveBeenCalledTimes(1))
     window.removeEventListener('focus-chat-input', focusChat)
   })
 
-  it('removes a row that is in the prompt on a second click', () => {
+  it('keeps table media gestures out of the row prompt and response menu', () => {
     mockSetRow.mockReset()
-    useChatStore.setState({
-      pendingTextFiles: {
-        s6: [{ id: 'tf', tableRows: { tableKey: 't6', rows: [0] } }],
-      },
-    } as never)
+    const table =
+      '| Clip | Icon |\n| --- | --- |\n| [Watch](sandbox:/mnt/data/demo.mp4) | <img src="/api/icon.svg" width="16" alt="icon"> |'
     render(
-      <Markdown sessionId="s6" tableKey="t6">
-        {'| Name |\n| --- |\n| a |'}
-      </Markdown>
+      <MessageThreadContextMenu messageText={table}>
+        <div>
+          <Markdown sessionId="media" tableKey="media-table">
+            {table}
+          </Markdown>
+        </div>
+      </MessageThreadContextMenu>
     )
-    fireEvent.click(screen.getByText('a'))
-    expect(mockSetRow).toHaveBeenCalledWith(
-      's6',
-      't6',
-      0,
-      expect.any(Array),
-      null
-    )
+    const video = screen.getByLabelText('demo.mp4')
+    const icon = screen.getByAltText('icon')
+    vi.useFakeTimers()
+    try {
+      for (const media of [video, icon]) {
+        fireEvent.pointerDown(media, { pointerType: 'touch' })
+        act(() => {
+          vi.advanceTimersByTime(800)
+        })
+        fireEvent.pointerUp(media, { pointerType: 'touch' })
+        fireEvent.click(media)
+        expect(screen.queryByRole('menu')).toBeNull()
+        expect(screen.queryByLabelText(/row 1/i)).toBeNull()
+      }
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('checks the checklist row when the row is added to the prompt', () => {
@@ -141,7 +231,7 @@ describe('Markdown', () => {
     ).toBe('checked')
   })
 
-  it('supports keyboard row navigation, adding, and removal', () => {
+  it('supports keyboard row navigation, add with note, and removal', () => {
     mockSetRow.mockReset()
     const table = '| Name |\n| --- |\n| a |\n| b |'
     const { rerender } = render(
@@ -158,16 +248,19 @@ describe('Markdown', () => {
     fireEvent.keyDown(rowB, { key: 'ArrowUp' })
     expect(document.activeElement).toBe(rowA)
 
-    // Enter adds the row and keeps focus on it, so more rows can follow.
+    // Enter opens the note form without adding the row yet.
     fireEvent.keyDown(rowA, { key: 'Enter' })
+    expect(mockSetRow).not.toHaveBeenCalled()
+    const note = screen.getByLabelText(/Add row 1 to the prompt/)
+    fireEvent.change(note, { target: { value: 'first' } })
+    fireEvent.keyDown(note, { key: 'Enter' })
     expect(mockSetRow).toHaveBeenCalledWith(
       's2',
       't2',
       0,
       expect.any(Array),
-      ''
+      'first'
     )
-    expect(document.activeElement).toBe(rowA)
 
     // Delete does nothing for a row not in the prompt.
     mockSetRow.mockReset()
@@ -175,16 +268,18 @@ describe('Markdown', () => {
     expect(mockSetRow).not.toHaveBeenCalled()
 
     // Backspace removes a row that is in the prompt.
-    useChatStore.setState({
-      pendingTextFiles: {
-        s2: [
-          {
-            id: 'tf',
-            tableRows: { tableKey: 't2', rows: [0], notes: { 0: 'first' } },
-          },
-        ],
-      },
-    } as never)
+    act(() => {
+      useChatStore.setState({
+        pendingTextFiles: {
+          s2: [
+            {
+              id: 'tf',
+              tableRows: { tableKey: 't2', rows: [0], notes: { 0: 'first' } },
+            },
+          ],
+        },
+      } as never)
+    })
     rerender(
       <Markdown sessionId="s2" tableKey="t2">
         {table}
@@ -197,6 +292,91 @@ describe('Markdown', () => {
       0,
       expect.any(Array),
       null
+    )
+  })
+
+  it('keeps focus on the next note form when one form closes another', async () => {
+    useChatStore.setState({
+      pendingTextFiles: {
+        s4: [{ id: 'tf', tableRows: { tableKey: 't4', rows: [0, 1] } }],
+      },
+    } as never)
+    render(
+      <Markdown sessionId="s4" tableKey="t4">
+        {'| Name |\n| --- |\n| a |\n| b |'}
+      </Markdown>
+    )
+
+    fireEvent.click(screen.getByText('a'))
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByLabelText(/Row 1 is in the prompt/)
+      )
+    )
+
+    // A click on the next row closes the first form and opens the next one.
+    // The first form's deferred close must not pull focus back to its row.
+    const rowB = screen.getByText('b')
+    fireEvent.pointerDown(rowB)
+    fireEvent.click(rowB)
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+    expect(screen.queryByLabelText(/Row 1 is in the prompt/)).toBeNull()
+    expect(document.activeElement).toBe(
+      screen.getByLabelText(/Row 2 is in the prompt/)
+    )
+  })
+
+  it('keeps a typed note when the user clicks its row or outside the form', async () => {
+    mockSetRow.mockReset()
+    useChatStore.setState({
+      pendingTextFiles: {
+        s5: [{ id: 'tf', tableRows: { tableKey: 't5', rows: [0] } }],
+      },
+    } as never)
+    render(
+      <Markdown sessionId="s5" tableKey="t5">
+        {'| Name |\n| --- |\n| a |\n| b |'}
+      </Markdown>
+    )
+    const rowA = screen.getByText('a')
+    const noteLabel = /Row 1 is in the prompt/
+
+    fireEvent.click(rowA)
+    fireEvent.change(screen.getByLabelText(noteLabel), {
+      target: { value: 'draft' },
+    })
+    // Radix starts to listen for outside clicks one tick after it opens.
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+
+    // A click on the row of the open form keeps the form and the draft.
+    fireEvent.pointerDown(rowA)
+    fireEvent.click(rowA)
+    const note = screen.getByLabelText(noteLabel) as HTMLTextAreaElement
+    expect(note.value).toBe('draft')
+    expect(document.activeElement).toBe(note)
+
+    // Escape discards the draft and returns focus to the row.
+    fireEvent.keyDown(note, { key: 'Escape' })
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+    expect(screen.queryByLabelText(noteLabel)).toBeNull()
+    expect(mockSetRow).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(rowA.closest('tr'))
+
+    // A click outside the form saves a changed note.
+    fireEvent.click(rowA)
+    fireEvent.change(screen.getByLabelText(noteLabel), {
+      target: { value: 'kept' },
+    })
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+    // Radix Popover dismisses on the click that follows the outside pointerdown.
+    fireEvent.pointerDown(document.body)
+    fireEvent.click(document.body)
+    expect(mockSetRow).toHaveBeenCalledWith(
+      's5',
+      't5',
+      0,
+      expect.any(Array),
+      'kept'
     )
   })
 
@@ -587,10 +767,7 @@ describe('Markdown', () => {
     'loads screenshots outside app data from their owner (%s)',
     async sessionId => {
       mockReadImage.mockReset()
-      mockReadImage.mockResolvedValue({
-        mimeType: 'image/png',
-        data: 'c2hvdA==',
-      })
+      mockReadImage.mockResolvedValue('shot')
       const { container } = render(
         <Markdown sessionId={sessionId}>
           {'![Shot](/tmp/browser-shot.png)'}
@@ -598,12 +775,12 @@ describe('Markdown', () => {
       )
       await waitFor(() => {
         expect(container.querySelector('img')?.getAttribute('src')).toBe(
-          'data:image/png;base64,c2hvdA=='
+          `/${sessionId?.split(':')[0] ?? 'local'}/media-preview/shot`
         )
       })
       expect(mockReadImage).toHaveBeenCalledWith(
         sessionId?.split(':')[0],
-        'read_file_base64',
+        'open_media_preview',
         { path: '/tmp/browser-shot.png' }
       )
     }
@@ -612,10 +789,8 @@ describe('Markdown', () => {
   it('renders a screenshots block as a card stack that opens a gallery', async () => {
     mockReadImage.mockReset()
     mockReadImage.mockImplementation(
-      async (_server: unknown, _cmd: string, { path }: { path: string }) => ({
-        mimeType: 'image/png',
-        data: btoa(path),
-      })
+      async (_server: unknown, _cmd: string, { path }: { path: string }) =>
+        btoa(path)
     )
     const paths = ['/tmp/a.png', '/tmp/b.png', '/tmp/c.png', '/tmp/d.png']
     const content = `Done.\n\n\`\`\`screenshots\n${paths.join('\n')}\n- https://x.dev/e.png\n\`\`\``
@@ -635,28 +810,55 @@ describe('Markdown', () => {
     )
     const stack = screen.getByRole('button', { name: 'Open 5 screenshots' })
     // Only the front card and two back cards load
-    expect(mockReadImage).toHaveBeenCalledWith('remote-1', 'read_file_base64', {
-      path: '/tmp/c.png',
-    })
+    expect(mockReadImage).toHaveBeenCalledWith(
+      'remote-1',
+      'open_media_preview',
+      {
+        path: '/tmp/c.png',
+      }
+    )
     expect(mockReadImage).not.toHaveBeenCalledWith(
       'remote-1',
-      'read_file_base64',
+      'open_media_preview',
       { path: '/tmp/d.png' }
     )
 
     fireEvent.click(stack)
     expect(await screen.findByText('1 / 5')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Next screenshot' }))
+    // Keep the loaded slides through navigation, including wraparound.
+    const first = await screen.findByRole('img', { name: 'a.png' })
+    const gallery = within(screen.getByTestId('zoomable-image'))
+    const next = await gallery.findByAltText('b.png')
+    fireEvent.click(screen.getByRole('button', { name: 'Next image' }))
     expect(screen.getByText('2 / 5')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Previous screenshot' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Previous screenshot' }))
+    expect(screen.getByRole('img', { name: 'b.png' })).toBe(next)
+    expect(first.isConnected).toBe(true)
+    const downloads: string[] = []
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloads.push(this.getAttribute('href') ?? '')
+      })
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Download b.png' }))
+      expect(downloads).toEqual(['/remote-1//tmp/b.png?download=true'])
+    } finally {
+      click.mockRestore()
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Previous image' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Previous image' }))
     expect(screen.getByText('5 / 5')).toBeTruthy()
-    const last = await screen.findByAltText('e.png')
+    const last = await screen.findByRole('img', { name: 'e.png' })
+    const wrapped = await gallery.findByAltText('a.png')
     expect(last.getAttribute('src')).toBe('https://x.dev/e.png')
+    expect(
+      screen.getByRole('link', { name: 'Download e.png' })
+    ).toHaveAttribute('href', 'https://x.dev/e.png')
 
     // Arrow keys step while open, and reach the app again after close
     const right = () => fireEvent.keyDown(document.body, { key: 'ArrowRight' })
     expect(right()).toBe(false)
+    expect(screen.getByRole('img', { name: 'a.png' })).toBe(wrapped)
     expect(screen.getByText('1 / 5')).toBeTruthy()
     act(() => usePreviewStore.getState().closePreview())
     expect(right()).toBe(true)
@@ -681,11 +883,14 @@ describe('Markdown', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open image: Shot' }))
     const preview = await screen.findByAltText('shot.png')
     expect(preview.getAttribute('src')).toBe('/api/shot.png')
+    expect(
+      screen.getByRole('link', { name: 'Download shot.png' })
+    ).toHaveAttribute('href', '/api/shot.png')
   })
 
   it('does not display the previous server image after switching sessions', async () => {
     mockReadImage.mockReset()
-    let completeFirst!: (result: { mimeType: string; data: string }) => void
+    let completeFirst!: (result: string) => void
     mockReadImage
       .mockImplementationOnce(
         () =>
@@ -693,7 +898,7 @@ describe('Markdown', () => {
             completeFirst = resolve
           })
       )
-      .mockResolvedValueOnce({ mimeType: 'image/png', data: 'bmV3' })
+      .mockResolvedValueOnce('new')
     const content = '![Shot](/tmp/browser-shot.png)'
     const { container, rerender } = render(
       <Markdown sessionId="remote-1:session-1">{content}</Markdown>
@@ -701,13 +906,13 @@ describe('Markdown', () => {
     rerender(<Markdown sessionId="remote-2:session-2">{content}</Markdown>)
     await waitFor(() => {
       expect(container.querySelector('img')?.getAttribute('src')).toBe(
-        'data:image/png;base64,bmV3'
+        '/remote-2/media-preview/new'
       )
     })
-    completeFirst({ mimeType: 'image/png', data: 'b2xk' })
+    completeFirst('old')
     await waitFor(() => {
       expect(container.querySelector('img')?.getAttribute('src')).toBe(
-        'data:image/png;base64,bmV3'
+        '/remote-2/media-preview/new'
       )
     })
   })
@@ -799,5 +1004,109 @@ describe('headingBefore', () => {
   it('returns null when there is no heading', () => {
     const source = 'Plain **bold** text.\n\n| a |\n| - |'
     expect(headingBefore(source, source.indexOf('| a |'))).toBeNull()
+  })
+})
+
+describe('inline media links', () => {
+  it('opens a sandbox video in the gallery with the owner’s range preview and download', async () => {
+    mockReadImage.mockResolvedValue('clip')
+    const { container } = render(
+      <>
+        <Markdown sessionId="remote-1:s">
+          {'**[Watch](sandbox:/mnt/data/a%20clip.mp4)**'}
+        </Markdown>
+        <PreviewDialogHost />
+      </>
+    )
+    const inline = container.querySelector('video')
+    expect(inline?.getAttribute('src')).toBe('/remote-1//mnt/data/a clip.mp4')
+    fireEvent.click(screen.getByText('Watch'))
+    const dialog = await screen.findByRole('dialog')
+    const player = within(dialog).getByLabelText('a clip.mp4')
+    fireEvent.error(player)
+    await waitFor(() =>
+      expect(player.getAttribute('src')).toBe('/remote-1/media-preview/clip')
+    )
+    const downloads: string[] = []
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloads.push(this.getAttribute('href') ?? '')
+      })
+    try {
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Download a clip.mp4' })
+      )
+      expect(downloads).toEqual([
+        '/remote-1//mnt/data/a clip.mp4?download=true',
+      ])
+    } finally {
+      click.mockRestore()
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    }
+  })
+
+  it('only loads the requested web resource after a click and resets when its URL changes', () => {
+    const url = 'https://example.com/film.MP4?sig=one#t=4'
+    const { container, rerender } = render(
+      <Markdown>{`[Play reel](${url})`}</Markdown>
+    )
+    expect(container.querySelector('video')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Play video' }))
+    expect(container.querySelector('video')?.getAttribute('src')).toBe(url)
+    rerender(<Markdown>{'https://example.com/film.MP4?sig=two'}</Markdown>)
+    expect(container.querySelector('video')).toBeNull()
+    expect(
+      screen.getByRole('link', { name: 'Download film.MP4' })
+    ).toHaveAttribute('href', 'https://example.com/film.MP4?sig=two')
+  })
+
+  it('plays and downloads a relative path from the message owner, even when another worktree is active', async () => {
+    const initial = useChatStore.getState()
+    const downloads: string[] = []
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloads.push(this.getAttribute('href') ?? '')
+      })
+    try {
+      useChatStore.setState({
+        activeWorktreePath: '/other',
+        sessionWorktreeMap: { 'remote-1:s': 'remote-1:wt' },
+        worktreePaths: { 'remote-1:wt': '/repo' },
+      })
+      const { container } = render(
+        <Markdown sessionId="remote-1:s">
+          {'[Listen](assets/my%20track.mp3)'}
+        </Markdown>
+      )
+      expect(container.querySelector('audio')?.getAttribute('src')).toBe(
+        '/remote-1//repo/assets/my track.mp3'
+      )
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Download my track.mp3' })
+      )
+      await waitFor(() =>
+        expect(downloads).toEqual([
+          '/remote-1//repo/assets/my track.mp3?download=true',
+        ])
+      )
+    } finally {
+      click.mockRestore()
+      act(() => useChatStore.setState(initial))
+    }
+  })
+
+  it('renders an inline file after streaming without turning fenced code into a player', () => {
+    const content = 'Play `/tmp/voice.ogg`\n\n```\n/tmp/voice.ogg\n```'
+    const { container, rerender } = render(
+      <Markdown streaming>{content}</Markdown>
+    )
+    expect(container.querySelector('audio')).toBeNull()
+    rerender(<Markdown>{content}</Markdown>)
+    expect(container.querySelectorAll('audio')).toHaveLength(1)
+    expect(container.querySelector('audio')?.getAttribute('src')).toBe(
+      '/local//tmp/voice.ogg'
+    )
   })
 })

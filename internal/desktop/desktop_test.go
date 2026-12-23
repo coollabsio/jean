@@ -354,6 +354,10 @@ func TestNotificationAndSaveFileAs(t *testing.T) {
 	if got := mustInvoke(t, rt, "save_file_as", map[string]any{"sourcePath": src}); got != "false" {
 		t.Errorf("cancel = %s", got)
 	}
+	fake.savePath = src
+	if got := mustInvoke(t, rt, "save_file_as", map[string]any{"sourcePath": src}); got != "true" {
+		t.Errorf("same file = %s", got)
+	}
 	fake.savePath = filepath.Join(t.TempDir(), "copy.md")
 	if got := mustInvoke(t, rt, "save_file_as", map[string]any{"sourcePath": src}); got != "true" {
 		t.Errorf("save = %s", got)
@@ -368,21 +372,19 @@ func TestNotificationAndSaveFileAs(t *testing.T) {
 
 func TestSaveDroppedImageHandsTheFileToSavePastedImage(t *testing.T) {
 	rt := newRuntime(t)
-	var got map[string]string
-	core.Command("save_pasted_image", func(_ context.Context, _ *core.Runtime, a map[string]string) (map[string]string, error) {
-		got = a
-		return map[string]string{"path": "/images/x.png"}, nil
-	})
 	dir := t.TempDir()
 	photo := filepath.Join(dir, "Photo.JPEG")
 	if err := os.WriteFile(photo, []byte("jpeg-bytes"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if out := mustInvoke(t, rt, "save_dropped_image", map[string]any{"sourcePath": photo, "sessionId": "s1"}); out != `{"path":"/images/x.png"}` {
-		t.Errorf("result = %s", out)
+	out := mustInvoke(t, rt, "save_dropped_image", map[string]any{"sourcePath": photo, "sessionId": "s1"})
+	var saved struct{ Path string }
+	if err := json.Unmarshal([]byte(out), &saved); err != nil {
+		t.Fatal(err)
 	}
-	if got["mimeType"] != "image/jpeg" || got["data"] != base64.StdEncoding.EncodeToString([]byte("jpeg-bytes")) {
-		t.Errorf("save_pasted_image args = %v", got)
+	data, err := os.ReadFile(saved.Path)
+	if err != nil || filepath.Ext(saved.Path) != ".jpg" || string(data) != "jpeg-bytes" {
+		t.Fatalf("unexpected saved image %q: %v", saved.Path, err)
 	}
 	doc := filepath.Join(dir, "notes.pdf")
 	_ = os.WriteFile(doc, []byte("pdf"), 0o644)
@@ -444,5 +446,41 @@ func TestEditorNotFoundMessage(t *testing.T) {
 	err := openFileInEditor("/tmp/a.go", "vscode", nil, nil)
 	if err == nil || err.Error() != "VS Code ('code') not found. Make sure it is installed and available in your PATH." {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestAttachmentChunks(t *testing.T) {
+	rt := newRuntime(t)
+	const command = "upload_attachment_chunk"
+	args := map[string]any{"filename": "../demo.bin", "size": 6, "data": "YWJj"}
+	if _, err := invoke(t, rt, false, command, args); err == nil {
+		t.Fatal("web client accepted")
+	}
+	var start struct{ UploadID string }
+	if err := json.Unmarshal([]byte(mustInvoke(t, rt, command, args)), &start); err != nil || start.UploadID == "" {
+		t.Fatal("missing transfer ID", err)
+	}
+	args["id"] = start.UploadID
+	if _, err := invoke(t, rt, true, command, args); err == nil {
+		t.Fatal("duplicate chunk accepted")
+	}
+	args["offset"] = 3
+	args["data"] = "ZGVm"
+	if _, err := invoke(t, newRuntime(t), true, command, args); err == nil {
+		t.Fatal("other runtime continued upload")
+	}
+	var saved struct {
+		Path string
+		Size int
+	}
+	if err := json.Unmarshal([]byte(mustInvoke(t, rt, command, args)), &saved); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(saved.Path)
+	if err != nil || string(data) != "abcdef" || saved.Size != 6 || filepath.Base(saved.Path) != "demo.bin" {
+		t.Fatal(saved, err)
+	}
+	if _, err := invoke(t, rt, true, command, args); err == nil {
+		t.Fatal("completed upload reopened")
 	}
 }

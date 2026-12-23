@@ -71,3 +71,18 @@ func assertFileContent(t *testing.T, path, want string) {
 		t.Fatalf("%s = %q, want %q", path, got, want)
 	}
 }
+
+func TestCopyFileAtomicallyPreservesDestinationOnShortRead(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "video.mp4")
+	if err := os.WriteFile(path, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CopyFileAtomically(path, strings.NewReader("short"), 100); err == nil {
+		t.Fatal("short read accepted")
+	}
+	assertFileContent(t, path, "original")
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 {
+		t.Fatal("partial copy left behind", entries, err)
+	}
+}

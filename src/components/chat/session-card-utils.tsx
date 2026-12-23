@@ -446,8 +446,15 @@ export function computeSessionCardData(
   const answeredSet = answeredQuestions[session.id]
 
   // Check streaming tool calls for waiting state
+  const isOpenQuestion = (tc: ToolCall) =>
+    isAskUserQuestion(tc) &&
+    !(
+      session.backend === 'opencode' &&
+      tc.name === 'question' &&
+      tc.output != null
+    )
   const hasStreamingQuestion = toolCalls.some(
-    tc => isAskUserQuestion(tc) && !answeredSet?.has(tc.id)
+    tc => isOpenQuestion(tc) && !answeredSet?.has(tc.id)
   )
   const hasStreamingExitPlan = toolCalls.some(
     tc => isPlanToolCall(tc) && !answeredSet?.has(tc.id)
@@ -518,7 +525,7 @@ export function computeSessionCardData(
           !hasFollowUpUserMessage &&
           msg.tool_calls.some(
             tc =>
-              (isAskUserQuestion(tc) || secretRequest(tc) !== null) &&
+              (isOpenQuestion(tc) || secretRequest(tc) !== null) &&
               !answeredSet?.has(tc.id)
           )
         // Check for unanswered plan approval
@@ -559,7 +566,7 @@ export function computeSessionCardData(
   })
   const hasActionableStreamingPlan = hasStreamingExitPlan && !sessionSending
   // A previous turn's tool calls can remain in the store while the next turn
-  // runs. Only pending request queues can require input during an active turn.
+  // runs. Ignore those calls until the turn ends.
   const isWaitingFromMessages =
     runCanBeWaiting &&
     !sessionSending &&
@@ -567,10 +574,16 @@ export function computeSessionCardData(
       hasActionableStreamingPlan ||
       hasPendingQuestion ||
       hasPendingExitPlan)
-  // When sessionSending is true, persisted waiting_for_input from TanStack Query
-  // may be stale (not yet refetched after approval). Only use it as fallback when idle.
+  // OpenCode blocks the active turn on a question. Other saved waits
+  // can still belong to the previous turn while a new send starts.
+  const openCodeQuestion =
+    session.backend === 'opencode' &&
+    (session.last_run_status === 'running' ||
+      session.last_run_status === 'resumable') &&
+    session.waiting_for_input === true &&
+    session.waiting_for_input_type === 'question'
   const isWaiting = sessionSending
-    ? isWaitingFromMessages
+    ? openCodeQuestion
     : isWaitingFromMessages || isExplicitlyWaiting || persistedWaitingForInput
 
   // hasExitPlanMode should also consider persisted state
@@ -581,14 +594,14 @@ export function computeSessionCardData(
   const inferredWaitingType =
     session.waiting_for_input_type ??
     (pendingPlanMessageId ? 'plan' : 'question')
-  // When sessionSending is true, persisted waiting flags are stale (same as isWaiting above)
+  // A saved plan can be stale during a send.
   const hasExitPlanMode = sessionSending
     ? hasStreamingExitPlan || hasPendingExitPlan
     : hasStreamingExitPlan ||
       hasPendingExitPlan ||
       (persistedWaitingForInput && inferredWaitingType === 'plan')
   const hasQuestion = sessionSending
-    ? hasStreamingQuestion || hasPendingQuestion
+    ? openCodeQuestion || hasStreamingQuestion || hasPendingQuestion
     : hasStreamingQuestion ||
       hasPendingQuestion ||
       (persistedWaitingForInput && inferredWaitingType === 'question')

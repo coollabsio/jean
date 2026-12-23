@@ -190,7 +190,7 @@ func clearSessionHistory(rt *core.Runtime, worktreeID, sessionID string) error {
 	if registry.IsSessionActivelyManaged(sessionID) {
 		return fmt.Errorf("Cannot clear context while the session is running")
 	}
-	if err := store.DeleteSessionData(rt, sessionID); err != nil {
+	if err := store.ClearSessionHistory(rt, sessionID); err != nil {
 		log.Printf("Failed to delete session data: %v", err)
 	}
 	store.CleanupCombinedContextFiles(rt, sessionID)

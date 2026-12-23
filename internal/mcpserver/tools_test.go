@@ -792,3 +792,26 @@ func TestDepthAndRateLimitsGuardMutatingTools(t *testing.T) {
 		t.Fatalf("rate: %v", terr)
 	}
 }
+
+func TestSessionHistoryPagesAndSearch(t *testing.T) {
+	f := newFixture(t)
+	f.addSession(t, "sess-1", "wt-1", nil)
+	fakeDispatch(t, map[string]func(map[string]any) (any, error){
+		"get_session":                 ok(map[string]any{"loaded_run_start_index": 3}),
+		"load_older_session_messages": func(a map[string]any) (any, error) { return a, nil },
+		"search_session_messages":     func(a map[string]any) (any, error) { return a, nil },
+	})
+	first := f.mustRun(t, "anon", "read_session_messages", `{"sessionId":"sess-1"}`).(map[string]any)
+	before := first["loaded_run_start_index"].(json.Number).String()
+	page := f.mustRun(t, "anon", "read_session_messages", `{"sessionId":"sess-1","beforeRunIndex":`+before+`,"limit":500}`).(map[string]any)
+	if page["beforeRunIndex"] != json.Number("3") || page["limit"] != json.Number("200") {
+		t.Fatal(page)
+	}
+	f.mustFail(t, "anon", "read_session_messages", `{"sessionId":"sess-1","beforeRunIndex":-1}`)
+	f.mustFail(t, "anon", "read_session_messages", `{"sessionId":"missing","beforeRunIndex":3}`)
+	f.mustFail(t, "anon", "search_session_messages", `{"query":"ab"}`)
+	hit := f.mustRun(t, "anon", "search_session_messages", `{"query":"regression","limit":200}`).(map[string]any)
+	if hit["limit"] != json.Number("100") || hit["query"] != "regression" {
+		t.Fatal(hit)
+	}
+}

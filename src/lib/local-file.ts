@@ -2,7 +2,7 @@ import { toast } from 'sonner'
 import { isLocalBackend, isNativeApp } from '@/lib/environment'
 import { openExternal } from '@/lib/platform'
 import { parseServerResourceKey } from '@/lib/server-resource'
-import { convertProjectFileSrc, invoke } from '@/lib/transport'
+import { convertProjectFileSrc, invokeForOptionalServer } from '@/lib/transport'
 import { useChatStore } from '@/store/chat-store'
 import { useUIStore } from '@/store/ui-store'
 
@@ -73,19 +73,25 @@ export function openLocalFile(path: string): boolean {
  * - Web access / remote server: authenticated project-file URL with
  *   `download=true`, so the server sends `Content-Disposition: attachment`.
  */
-export async function downloadLocalFile(path: string): Promise<void> {
-  const serverId = parseServerResourceKey(
-    getCurrentWorktree().id ?? ''
-  )?.serverId
-  const isRemoteServer = Boolean(serverId && serverId !== 'local')
-
-  if (!isRemoteServer && isLocalBackend()) {
-    const saved = await invoke<boolean>('save_file_as', { sourcePath: path })
+export async function downloadLocalFile(
+  path: string,
+  serverId = parseServerResourceKey(getCurrentWorktree().id ?? '')?.serverId
+): Promise<void> {
+  if (
+    isNativeApp() &&
+    (serverId === 'local' || (!serverId && isLocalBackend()))
+  ) {
+    const saved = await invokeForOptionalServer<boolean>(
+      serverId,
+      'save_file_as',
+      { sourcePath: path }
+    )
     if (saved) toast.success('File saved')
     return
   }
 
   const fileUrl = convertProjectFileSrc(serverId, path)
+  if (fileUrl === path) throw new Error('Cannot connect to the file’s server.')
   const url = `${fileUrl}${fileUrl.includes('?') ? '&' : '?'}download=true`
 
   if (isNativeApp()) {

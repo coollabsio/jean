@@ -38,19 +38,19 @@ function mergeSnapshotBlocks(
   liveWithSteers: ContentBlock[]
 ): ContentBlock[] {
   // Steered prompts can sit at a different place live than in the snapshot
-  // (Claude shows a steer when the host accepts it, the run log records it
-  // when the CLI consumes it). Compare both sides without steers so the order
-  // difference does not break the merge. The snapshot keeps its steers; live
-  // steers the snapshot does not have yet go at the end.
+  // (an older snapshot from the query cache, or a steer the run log records
+  // later). Compare both sides without steers so the order difference does
+  // not break the merge. The snapshot keeps its steers. A live steer the
+  // snapshot does not have stays in place among the new live blocks, so the
+  // tools that ran after it still show after it.
   const snapshotSteers = snapshot.flatMap(block =>
     block.type === 'user_input' ? [block.text] : []
   )
-  const pendingSteers: ContentBlock[] = []
   const live = liveWithSteers.filter(block => {
     if (block.type !== 'user_input') return true
     const index = snapshotSteers.indexOf(block.text)
-    if (index >= 0) snapshotSteers.splice(index, 1)
-    else pendingSteers.push(block)
+    if (index < 0) return true
+    snapshotSteers.splice(index, 1)
     return false
   })
   const snapshotCore = snapshot.filter(block => block.type !== 'user_input')
@@ -60,12 +60,14 @@ function mergeSnapshotBlocks(
   // the turn (late connect) or miss blocks (events lost while the phone
   // slept), so a match can skip snapshot blocks. Only the live blocks after
   // the last match are new: an unmatched block before it is one the snapshot
-  // does not keep (Codex reasoning deltas).
+  // does not keep (Codex reasoning deltas). A live-only steer before the last
+  // match goes right after the snapshot blocks.
   const merged = [...snapshot]
   const last = snapshotCore.at(-1)
   let cursor = 0
   let newStart = 0
   live.forEach((block, index) => {
+    if (block.type === 'user_input') return
     let match = cursor
     while (
       match < snapshotCore.length &&
@@ -87,11 +89,15 @@ function mergeSnapshotBlocks(
       newStart = index + 1
     }
   })
+  const earlySteers = live
+    .slice(0, newStart)
+    .filter(block => block.type === 'user_input')
 
-  return [
-    ...coalesceContentBlocks([...merged, ...live.slice(newStart)]),
-    ...pendingSteers,
-  ]
+  return coalesceContentBlocks([
+    ...merged,
+    ...earlySteers,
+    ...live.slice(newStart),
+  ])
 }
 
 function mergeSnapshotToolCalls(

@@ -126,6 +126,21 @@ func LiveToolCall(sessionID, toolUseID string) (model.ToolCall, bool) {
 	return model.ToolCall{}, false
 }
 
+// HasOpenLiveTool reports whether any call of the named tool still lacks
+// a result. Parallel calls can finish in any order.
+func HasOpenLiveTool(sessionID, name string) bool {
+	liveMu.Lock()
+	defer liveMu.Unlock()
+	if r := liveReplies[sessionID]; r != nil {
+		for _, call := range r.toolCalls {
+			if call.Name == name && call.Output == nil {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // fillFromLiveReply gives the running message of runID the reply streamed so
 // far, when its run log has none yet.
 func fillFromLiveReply(sessionID, runID string, msg *model.ChatMessage) {

@@ -141,6 +141,8 @@ type AppPreferences struct {
 	PlaneAPIKey                     *string                `json:"plane_api_key,omitempty"`
 	PlaneWorkspaceSlug              *string                `json:"plane_workspace_slug,omitempty"`
 	PlaneBaseURL                    *string                `json:"plane_base_url,omitempty"`
+	OrbitAPIToken                   *string                `json:"orbit_api_token,omitempty"`
+	OrbitBaseURL                    *string                `json:"orbit_base_url,omitempty"`
 	SentryAuthToken                 *string                `json:"sentry_auth_token,omitempty"`
 	ClaudeCLISource                 string                 `json:"claude_cli_source"`
 	CodexCLISource                  string                 `json:"codex_cli_source"`
@@ -175,6 +177,10 @@ type AppPreferences struct {
 }
 
 // defaultAppPreferences returns the default AppPreferences.
+func defaultOpinionatedAutoUpdate() []string {
+	return []string{"rtk", "caveman", "superpowers", "pstack", "tstack", "security-audit"}
+}
+
 func defaultAppPreferences() AppPreferences {
 	return AppPreferences{
 		Theme:                           "dark",
@@ -241,7 +247,7 @@ func defaultAppPreferences() AppPreferences {
 		HasSeenExternalDisplayZoomTip:   false,
 		ShowFullFilePath:                false,
 		SpellcheckEnabled:               true,
-		ChromeEnabled:                   true,
+		ChromeEnabled:                   false,
 		ZoomLevel:                       100,
 		MobileZoomLevel:                 100,
 		SyncZoomLevels:                  true,
@@ -256,9 +262,9 @@ func defaultAppPreferences() AppPreferences {
 		FavoriteBaseBranches:            []string{},
 		FavoriteMagicOptions:            []string{},
 		FastModeModels:                  []string{},
-		OpinionatedAutoUpdate:           []string{},
+		OpinionatedAutoUpdate:           defaultOpinionatedAutoUpdate(),
 		CanvasLayout:                    "list",
-		DefaultExecutionMode:            "yolo",
+		DefaultExecutionMode:            "supervised",
 		DefaultBackend:                  "claude",
 		DisabledBackends:                []string{},
 		DefaultNewSessionKind:           "chat",
@@ -278,9 +284,9 @@ func defaultAppPreferences() AppPreferences {
 		DefaultCodexModelVerbosity:      "medium",
 		DefaultGrokReasoningEffort:      "high",
 		CodexGoalExecutionMode:          "build",
-		CodexAutoSteerEnabled:           false,
-		OpencodeAutoSteerEnabled:        false,
-		ClaudeAutoSteerEnabled:          false,
+		CodexAutoSteerEnabled:           true,
+		OpencodeAutoSteerEnabled:        true,
+		ClaudeAutoSteerEnabled:          true,
 		CLIExtraArgs:                    map[string]string{},
 		ClaudeAutoCompactWindow:         nil,
 		CodexAutoCompactTokenLimit:      nil,
@@ -289,9 +295,9 @@ func defaultAppPreferences() AppPreferences {
 		CopilotMaxConcurrentSubagents:   nil,
 		OpencodeAutoCompact:             nil,
 		PiAutoCompact:                   nil,
-		PiAutoSteerEnabled:              false,
+		PiAutoSteerEnabled:              true,
 		PiAgentOwnsPolicy:               false,
-		GrokAutoSteerEnabled:            false,
+		GrokAutoSteerEnabled:            true,
 		KimiAutoSteerEnabled:            false,
 		AntigravityAutoSteerEnabled:     false,
 		BuildModel:                      nil,
@@ -306,6 +312,8 @@ func defaultAppPreferences() AppPreferences {
 		PlaneAPIKey:                     nil,
 		PlaneWorkspaceSlug:              nil,
 		PlaneBaseURL:                    nil,
+		OrbitAPIToken:                   nil,
+		OrbitBaseURL:                    nil,
 		SentryAuthToken:                 nil,
 		ClaudeCLISource:                 "jean",
 		CodexCLISource:                  "jean",
@@ -413,7 +421,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		HasSeenExternalDisplayZoomTip:   false,
 		ShowFullFilePath:                false,
 		SpellcheckEnabled:               true,
-		ChromeEnabled:                   true,
+		ChromeEnabled:                   false,
 		ZoomLevel:                       100,
 		MobileZoomLevel:                 100,
 		SyncZoomLevels:                  true,
@@ -428,9 +436,9 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		FavoriteBaseBranches:            []string{},
 		FavoriteMagicOptions:            []string{},
 		FastModeModels:                  []string{},
-		OpinionatedAutoUpdate:           []string{},
+		OpinionatedAutoUpdate:           defaultOpinionatedAutoUpdate(),
 		CanvasLayout:                    "list",
-		DefaultExecutionMode:            "yolo",
+		DefaultExecutionMode:            "supervised",
 		DefaultBackend:                  "claude",
 		DisabledBackends:                []string{},
 		DefaultNewSessionKind:           "chat",
@@ -450,9 +458,9 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		DefaultCodexModelVerbosity:      "medium",
 		DefaultGrokReasoningEffort:      "high",
 		CodexGoalExecutionMode:          "build",
-		CodexAutoSteerEnabled:           false,
-		OpencodeAutoSteerEnabled:        false,
-		ClaudeAutoSteerEnabled:          false,
+		CodexAutoSteerEnabled:           true,
+		OpencodeAutoSteerEnabled:        true,
+		ClaudeAutoSteerEnabled:          true,
 		CLIExtraArgs:                    map[string]string{},
 		ClaudeAutoCompactWindow:         nil,
 		CodexAutoCompactTokenLimit:      nil,
@@ -461,9 +469,9 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		CopilotMaxConcurrentSubagents:   nil,
 		OpencodeAutoCompact:             nil,
 		PiAutoCompact:                   nil,
-		PiAutoSteerEnabled:              false,
+		PiAutoSteerEnabled:              true,
 		PiAgentOwnsPolicy:               false,
-		GrokAutoSteerEnabled:            false,
+		GrokAutoSteerEnabled:            true,
 		KimiAutoSteerEnabled:            false,
 		AntigravityAutoSteerEnabled:     false,
 		BuildModel:                      nil,
@@ -478,6 +486,8 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		PlaneAPIKey:                     nil,
 		PlaneWorkspaceSlug:              nil,
 		PlaneBaseURL:                    nil,
+		OrbitAPIToken:                   nil,
+		OrbitBaseURL:                    nil,
 		SentryAuthToken:                 nil,
 		ClaudeCLISource:                 "jean",
 		CodexCLISource:                  "jean",
@@ -643,6 +653,8 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "plane_api_key", alias: "", required: false, nullable: true}, &x.PlaneAPIKey),
 		decodeField(obj, fieldSpec{key: "plane_workspace_slug", alias: "", required: false, nullable: true}, &x.PlaneWorkspaceSlug),
 		decodeField(obj, fieldSpec{key: "plane_base_url", alias: "", required: false, nullable: true}, &x.PlaneBaseURL),
+		decodeField(obj, fieldSpec{key: "orbit_api_token", alias: "", required: false, nullable: true}, &x.OrbitAPIToken),
+		decodeField(obj, fieldSpec{key: "orbit_base_url", alias: "", required: false, nullable: true}, &x.OrbitBaseURL),
 		decodeField(obj, fieldSpec{key: "sentry_auth_token", alias: "", required: false, nullable: true}, &x.SentryAuthToken),
 		decodeField(obj, fieldSpec{key: "claude_cli_source", alias: "", required: false, nullable: false}, &x.ClaudeCLISource),
 		decodeField(obj, fieldSpec{key: "codex_cli_source", alias: "", required: false, nullable: false}, &x.CodexCLISource),
@@ -800,6 +812,7 @@ type MagicPrompts struct {
 	InvestigateAdvisory      *string `json:"investigate_advisory"`
 	InvestigateLinearIssue   *string `json:"investigate_linear_issue"`
 	InvestigateSentryIssue   *string `json:"investigate_sentry_issue"`
+	InvestigateOrbitTask     *string `json:"investigate_orbit_task"`
 	ReviewComments           *string `json:"review_comments"`
 	PreReleaseReview         *string `json:"pre_release_review"`
 }
@@ -826,6 +839,7 @@ func defaultMagicPrompts() MagicPrompts {
 		InvestigateAdvisory:      nil,
 		InvestigateLinearIssue:   nil,
 		InvestigateSentryIssue:   nil,
+		InvestigateOrbitTask:     nil,
 		ReviewComments:           nil,
 		PreReleaseReview:         nil,
 	}
@@ -858,6 +872,7 @@ func (x *MagicPrompts) UnmarshalJSON(data []byte) error {
 		InvestigateAdvisory:      nil,
 		InvestigateLinearIssue:   nil,
 		InvestigateSentryIssue:   nil,
+		InvestigateOrbitTask:     nil,
 		ReviewComments:           nil,
 		PreReleaseReview:         nil,
 	}
@@ -881,6 +896,7 @@ func (x *MagicPrompts) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "investigate_advisory", alias: "", required: false, nullable: true}, &x.InvestigateAdvisory),
 		decodeField(obj, fieldSpec{key: "investigate_linear_issue", alias: "", required: false, nullable: true}, &x.InvestigateLinearIssue),
 		decodeField(obj, fieldSpec{key: "investigate_sentry_issue", alias: "", required: false, nullable: true}, &x.InvestigateSentryIssue),
+		decodeField(obj, fieldSpec{key: "investigate_orbit_task", alias: "", required: false, nullable: true}, &x.InvestigateOrbitTask),
 		decodeField(obj, fieldSpec{key: "review_comments", alias: "", required: false, nullable: true}, &x.ReviewComments),
 		decodeField(obj, fieldSpec{key: "pre_release_review", alias: "", required: false, nullable: true}, &x.PreReleaseReview),
 	)
@@ -902,6 +918,7 @@ type MagicPromptModels struct {
 	InvestigateAdvisoryModel      string `json:"investigate_advisory_model"`
 	InvestigateLinearIssueModel   string `json:"investigate_linear_issue_model"`
 	InvestigateSentryIssueModel   string `json:"investigate_sentry_issue_model"`
+	InvestigateOrbitTaskModel     string `json:"investigate_orbit_task_model"`
 	ReviewCommentsModel           string `json:"review_comments_model"`
 }
 
@@ -923,6 +940,7 @@ func defaultMagicPromptModels() MagicPromptModels {
 		InvestigateAdvisoryModel:      "claude-opus-5-5",
 		InvestigateLinearIssueModel:   "claude-opus-5-5",
 		InvestigateSentryIssueModel:   "claude-opus-5-5",
+		InvestigateOrbitTaskModel:     "claude-opus-5-5",
 		ReviewCommentsModel:           "claude-opus-5-5",
 	}
 }
@@ -950,6 +968,7 @@ func (x *MagicPromptModels) UnmarshalJSON(data []byte) error {
 		InvestigateAdvisoryModel:      "claude-opus-5-5",
 		InvestigateLinearIssueModel:   "claude-opus-5-5",
 		InvestigateSentryIssueModel:   "claude-opus-5-5",
+		InvestigateOrbitTaskModel:     "claude-opus-5-5",
 		ReviewCommentsModel:           "claude-opus-5-5",
 	}
 	return firstError(
@@ -968,6 +987,7 @@ func (x *MagicPromptModels) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "investigate_advisory_model", alias: "", required: false, nullable: false}, &x.InvestigateAdvisoryModel),
 		decodeField(obj, fieldSpec{key: "investigate_linear_issue_model", alias: "", required: false, nullable: false}, &x.InvestigateLinearIssueModel),
 		decodeField(obj, fieldSpec{key: "investigate_sentry_issue_model", alias: "", required: false, nullable: false}, &x.InvestigateSentryIssueModel),
+		decodeField(obj, fieldSpec{key: "investigate_orbit_task_model", alias: "", required: false, nullable: false}, &x.InvestigateOrbitTaskModel),
 		decodeField(obj, fieldSpec{key: "review_comments_model", alias: "", required: false, nullable: false}, &x.ReviewCommentsModel),
 	)
 }
@@ -1014,6 +1034,7 @@ type MagicPromptProviders struct {
 	InvestigateAdvisoryProvider      *string `json:"investigate_advisory_provider"`
 	InvestigateLinearIssueProvider   *string `json:"investigate_linear_issue_provider"`
 	InvestigateSentryIssueProvider   *string `json:"investigate_sentry_issue_provider"`
+	InvestigateOrbitTaskProvider     *string `json:"investigate_orbit_task_provider"`
 	ReviewCommentsProvider           *string `json:"review_comments_provider"`
 }
 
@@ -1035,6 +1056,7 @@ func defaultMagicPromptProviders() MagicPromptProviders {
 		InvestigateAdvisoryProvider:      nil,
 		InvestigateLinearIssueProvider:   nil,
 		InvestigateSentryIssueProvider:   nil,
+		InvestigateOrbitTaskProvider:     nil,
 		ReviewCommentsProvider:           nil,
 	}
 }
@@ -1062,6 +1084,7 @@ func (x *MagicPromptProviders) UnmarshalJSON(data []byte) error {
 		InvestigateAdvisoryProvider:      nil,
 		InvestigateLinearIssueProvider:   nil,
 		InvestigateSentryIssueProvider:   nil,
+		InvestigateOrbitTaskProvider:     nil,
 		ReviewCommentsProvider:           nil,
 	}
 	return firstError(
@@ -1080,6 +1103,7 @@ func (x *MagicPromptProviders) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "investigate_advisory_provider", alias: "", required: false, nullable: true}, &x.InvestigateAdvisoryProvider),
 		decodeField(obj, fieldSpec{key: "investigate_linear_issue_provider", alias: "", required: false, nullable: true}, &x.InvestigateLinearIssueProvider),
 		decodeField(obj, fieldSpec{key: "investigate_sentry_issue_provider", alias: "", required: false, nullable: true}, &x.InvestigateSentryIssueProvider),
+		decodeField(obj, fieldSpec{key: "investigate_orbit_task_provider", alias: "", required: false, nullable: true}, &x.InvestigateOrbitTaskProvider),
 		decodeField(obj, fieldSpec{key: "review_comments_provider", alias: "", required: false, nullable: true}, &x.ReviewCommentsProvider),
 	)
 }
@@ -1100,6 +1124,7 @@ type MagicPromptBackends struct {
 	InvestigateAdvisoryBackend      *string `json:"investigate_advisory_backend"`
 	InvestigateLinearIssueBackend   *string `json:"investigate_linear_issue_backend"`
 	InvestigateSentryIssueBackend   *string `json:"investigate_sentry_issue_backend"`
+	InvestigateOrbitTaskBackend     *string `json:"investigate_orbit_task_backend"`
 	ReviewCommentsBackend           *string `json:"review_comments_backend"`
 }
 
@@ -1121,6 +1146,7 @@ func defaultMagicPromptBackends() MagicPromptBackends {
 		InvestigateAdvisoryBackend:      nil,
 		InvestigateLinearIssueBackend:   nil,
 		InvestigateSentryIssueBackend:   nil,
+		InvestigateOrbitTaskBackend:     nil,
 		ReviewCommentsBackend:           nil,
 	}
 }
@@ -1148,6 +1174,7 @@ func (x *MagicPromptBackends) UnmarshalJSON(data []byte) error {
 		InvestigateAdvisoryBackend:      nil,
 		InvestigateLinearIssueBackend:   nil,
 		InvestigateSentryIssueBackend:   nil,
+		InvestigateOrbitTaskBackend:     nil,
 		ReviewCommentsBackend:           nil,
 	}
 	return firstError(
@@ -1166,6 +1193,7 @@ func (x *MagicPromptBackends) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "investigate_advisory_backend", alias: "", required: false, nullable: true}, &x.InvestigateAdvisoryBackend),
 		decodeField(obj, fieldSpec{key: "investigate_linear_issue_backend", alias: "", required: false, nullable: true}, &x.InvestigateLinearIssueBackend),
 		decodeField(obj, fieldSpec{key: "investigate_sentry_issue_backend", alias: "", required: false, nullable: true}, &x.InvestigateSentryIssueBackend),
+		decodeField(obj, fieldSpec{key: "investigate_orbit_task_backend", alias: "", required: false, nullable: true}, &x.InvestigateOrbitTaskBackend),
 		decodeField(obj, fieldSpec{key: "review_comments_backend", alias: "", required: false, nullable: true}, &x.ReviewCommentsBackend),
 	)
 }
@@ -1186,6 +1214,7 @@ type MagicPromptReasoningEfforts struct {
 	InvestigateAdvisoryEffort      *string `json:"investigate_advisory_effort"`
 	InvestigateLinearIssueEffort   *string `json:"investigate_linear_issue_effort"`
 	InvestigateSentryIssueEffort   *string `json:"investigate_sentry_issue_effort"`
+	InvestigateOrbitTaskEffort     *string `json:"investigate_orbit_task_effort"`
 	ReviewCommentsEffort           *string `json:"review_comments_effort"`
 }
 
@@ -1207,6 +1236,7 @@ func defaultMagicPromptReasoningEfforts() MagicPromptReasoningEfforts {
 		InvestigateAdvisoryEffort:      nil,
 		InvestigateLinearIssueEffort:   nil,
 		InvestigateSentryIssueEffort:   nil,
+		InvestigateOrbitTaskEffort:     nil,
 		ReviewCommentsEffort:           nil,
 	}
 }
@@ -1234,6 +1264,7 @@ func (x *MagicPromptReasoningEfforts) UnmarshalJSON(data []byte) error {
 		InvestigateAdvisoryEffort:      nil,
 		InvestigateLinearIssueEffort:   nil,
 		InvestigateSentryIssueEffort:   nil,
+		InvestigateOrbitTaskEffort:     nil,
 		ReviewCommentsEffort:           nil,
 	}
 	return firstError(
@@ -1252,6 +1283,7 @@ func (x *MagicPromptReasoningEfforts) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "investigate_advisory_effort", alias: "", required: false, nullable: true}, &x.InvestigateAdvisoryEffort),
 		decodeField(obj, fieldSpec{key: "investigate_linear_issue_effort", alias: "", required: false, nullable: true}, &x.InvestigateLinearIssueEffort),
 		decodeField(obj, fieldSpec{key: "investigate_sentry_issue_effort", alias: "", required: false, nullable: true}, &x.InvestigateSentryIssueEffort),
+		decodeField(obj, fieldSpec{key: "investigate_orbit_task_effort", alias: "", required: false, nullable: true}, &x.InvestigateOrbitTaskEffort),
 		decodeField(obj, fieldSpec{key: "review_comments_effort", alias: "", required: false, nullable: true}, &x.ReviewCommentsEffort),
 	)
 }
@@ -1264,6 +1296,7 @@ type MagicPromptModes struct {
 	InvestigateAdvisoryMode      string `json:"investigate_advisory_mode"`
 	InvestigateLinearIssueMode   string `json:"investigate_linear_issue_mode"`
 	InvestigateSentryIssueMode   string `json:"investigate_sentry_issue_mode"`
+	InvestigateOrbitTaskMode     string `json:"investigate_orbit_task_mode"`
 	CodeReviewFixMode            string `json:"code_review_fix_mode"`
 	ReviewCommentsMode           string `json:"review_comments_mode"`
 	FinalReviewMode              string `json:"final_review_mode"`
@@ -1280,6 +1313,7 @@ func defaultMagicPromptModes() MagicPromptModes {
 		InvestigateAdvisoryMode:      "plan",
 		InvestigateLinearIssueMode:   "plan",
 		InvestigateSentryIssueMode:   "plan",
+		InvestigateOrbitTaskMode:     "plan",
 		CodeReviewFixMode:            "plan",
 		ReviewCommentsMode:           "plan",
 		FinalReviewMode:              "yolo",
@@ -1302,6 +1336,7 @@ func (x *MagicPromptModes) UnmarshalJSON(data []byte) error {
 		InvestigateAdvisoryMode:      "plan",
 		InvestigateLinearIssueMode:   "plan",
 		InvestigateSentryIssueMode:   "plan",
+		InvestigateOrbitTaskMode:     "plan",
 		CodeReviewFixMode:            "plan",
 		ReviewCommentsMode:           "plan",
 		FinalReviewMode:              "yolo",
@@ -1315,6 +1350,7 @@ func (x *MagicPromptModes) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "investigate_advisory_mode", alias: "", required: false, nullable: false}, &x.InvestigateAdvisoryMode),
 		decodeField(obj, fieldSpec{key: "investigate_linear_issue_mode", alias: "", required: false, nullable: false}, &x.InvestigateLinearIssueMode),
 		decodeField(obj, fieldSpec{key: "investigate_sentry_issue_mode", alias: "", required: false, nullable: false}, &x.InvestigateSentryIssueMode),
+		decodeField(obj, fieldSpec{key: "investigate_orbit_task_mode", alias: "", required: false, nullable: false}, &x.InvestigateOrbitTaskMode),
 		decodeField(obj, fieldSpec{key: "code_review_fix_mode", alias: "", required: false, nullable: false}, &x.CodeReviewFixMode),
 		decodeField(obj, fieldSpec{key: "review_comments_mode", alias: "", required: false, nullable: false}, &x.ReviewCommentsMode),
 		decodeField(obj, fieldSpec{key: "final_review_mode", alias: "", required: false, nullable: false}, &x.FinalReviewMode),
@@ -1629,6 +1665,7 @@ type PendingTextFileDraft struct {
 	Size      uint64                 `json:"size"`
 	Content   *string                `json:"content,omitempty"`
 	TableRows *PendingTableRowsDraft `json:"table_rows,omitempty"`
+	ImageNote *PendingImageNoteDraft `json:"image_note,omitempty"`
 }
 
 // UnmarshalJSON fills missing keys with the field default, rejects missing
@@ -1641,6 +1678,7 @@ func (x *PendingTextFileDraft) UnmarshalJSON(data []byte) error {
 	*x = PendingTextFileDraft{
 		Content:   nil,
 		TableRows: nil,
+		ImageNote: nil,
 	}
 	return firstError(
 		decodeField(obj, fieldSpec{key: "id", alias: "", required: true, nullable: false}, &x.ID),
@@ -1649,6 +1687,26 @@ func (x *PendingTextFileDraft) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "size", alias: "", required: true, nullable: false}, &x.Size),
 		decodeField(obj, fieldSpec{key: "content", alias: "", required: false, nullable: true}, &x.Content),
 		decodeField(obj, fieldSpec{key: "table_rows", alias: "", required: false, nullable: true}, &x.TableRows),
+		decodeField(obj, fieldSpec{key: "image_note", alias: "", required: false, nullable: true}, &x.ImageNote),
+	)
+}
+
+type PendingImageNoteDraft struct {
+	ImagePath string `json:"image_path"`
+	Label     string `json:"label"`
+}
+
+// UnmarshalJSON fills missing keys with the field default, rejects missing
+// required keys and null in non-nullable fields, and drops unknown keys.
+func (x *PendingImageNoteDraft) UnmarshalJSON(data []byte) error {
+	obj, err := decodeObject(data, "PendingImageNoteDraft")
+	if err != nil {
+		return err
+	}
+	*x = PendingImageNoteDraft{}
+	return firstError(
+		decodeField(obj, fieldSpec{key: "image_path", alias: "", required: true, nullable: false}, &x.ImagePath),
+		decodeField(obj, fieldSpec{key: "label", alias: "", required: false, nullable: false}, &x.Label),
 	)
 }
 

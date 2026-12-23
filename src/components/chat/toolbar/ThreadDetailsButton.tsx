@@ -16,6 +16,7 @@ import {
 } from '@/components/icons/reicon'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 import { PlaneIcon } from '@/components/icons/PlaneIcon'
+import { OrbitIcon } from '@/components/icons/OrbitIcon'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,7 +46,7 @@ import { useProjects, useWorktree } from '@/services/projects'
 import { openWorktreePr } from '@/store/github-item-panel-store'
 import { runPackageScript } from '@/lib/package-scripts'
 import { useUIStore } from '@/store/ui-store'
-import type { McpServerInfo, UsageData } from '@/types/chat'
+import type { Backend, McpServerInfo, UsageData } from '@/types/chat'
 import type { PrDisplayStatus } from '@/types/pr-status'
 import { getPrStatusDisplay } from './toolbar-utils'
 import { SessionTokenUsage } from './SessionTokenUsage'
@@ -60,6 +61,7 @@ import type {
 import { DEFAULT_KEYBINDINGS, formatShortcutDisplay } from '@/types/keybindings'
 import type { LoadedLinearIssueContext } from '@/types/linear'
 import type { LoadedPlaneWorkItemContext } from '@/types/plane'
+import type { LoadedOrbitTaskContext } from '@/types/orbit'
 import { isBaseSession } from '@/types/projects'
 import type { SentryIssueContext } from '@/types/sentry'
 
@@ -79,6 +81,7 @@ interface ThreadContextSources {
   advisories: LoadedAdvisoryContext[]
   linear: LoadedLinearIssueContext[]
   plane?: LoadedPlaneWorkItemContext[]
+  orbit?: LoadedOrbitTaskContext[]
   sentry: SentryIssueContext[]
   saved: AttachedSavedContext[]
   onViewIssue: (ctx: LoadedIssueContext) => void
@@ -88,6 +91,7 @@ interface ThreadContextSources {
   onViewAdvisory: (ctx: LoadedAdvisoryContext) => void
   onViewLinear: (ctx: LoadedLinearIssueContext) => void
   onViewPlane?: (ctx: LoadedPlaneWorkItemContext) => void
+  onViewOrbit?: (ctx: LoadedOrbitTaskContext) => void
   onViewSentry: (ctx: SentryIssueContext) => void
   onViewSavedContext: (ctx: AttachedSavedContext) => void
 }
@@ -147,6 +151,13 @@ export function buildThreadContextItems(
       iconClassName: 'text-info',
       onSelect: () => s.onViewPlane?.(ctx),
     })),
+    ...(s.orbit ?? []).map(ctx => ({
+      key: `orbit-${ctx.taskId}`,
+      label: `${ctx.identifier} ${ctx.title}`,
+      Icon: OrbitIcon,
+      iconClassName: 'text-info',
+      onSelect: () => s.onViewOrbit?.(ctx),
+    })),
     ...s.sentry.map(ctx => ({
       key: `sentry-${ctx.id}`,
       label: `${ctx.shortId} ${ctx.title}`,
@@ -178,6 +189,8 @@ interface ThreadDetailsButtonProps {
   latestUsage?: UsageData | null
   /** Session-wide token totals across runs. */
   totalUsage?: UsageData | null
+  /** Session backend, which decides how to read the usage. */
+  backend?: Backend
   /** Called each time the menu opens (e.g. to refresh MCP health). */
   onOpen?: () => void
 }
@@ -209,6 +222,7 @@ export function ThreadDetailsButton({
   prDisplayStatus,
   latestUsage,
   totalUsage,
+  backend,
   onOpen,
 }: ThreadDetailsButtonProps) {
   const isMobile = useIsMobile()
@@ -393,7 +407,11 @@ export function ThreadDetailsButton({
           </>
         )}
 
-        <SessionTokenUsage latest={latestUsage} total={totalUsage} />
+        <SessionTokenUsage
+          latest={latestUsage}
+          total={totalUsage}
+          backend={backend}
+        />
 
         {contexts.map(({ key, label, Icon, iconClassName, onSelect }) => (
           <DropdownMenuItem key={key} onClick={onSelect}>

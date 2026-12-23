@@ -8,6 +8,7 @@ import { invalidateAllMcpServers } from '@/services/mcp'
 import { usePreferences } from '@/services/preferences'
 
 interface AgentBrowserUpdateStatus {
+  managedInstall: boolean
   installed: boolean
   currentVersion: string | null
   latestVersion: string | null
@@ -62,7 +63,11 @@ export function useAgentBrowserUpdateCheck() {
         const version = status.latestVersion
         if (!status.updateAvailable || !version) return
 
-        if (autoUpdate && failedVersionRef.current !== version) {
+        if (
+          autoUpdate &&
+          status.managedInstall &&
+          failedVersionRef.current !== version
+        ) {
           await update(version)
           return
         }

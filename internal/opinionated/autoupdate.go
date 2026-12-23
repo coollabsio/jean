@@ -82,12 +82,15 @@ func autoUpdateEnabledPlugins(ctx context.Context, rt *core.Runtime, failed map[
 			// Mark the refresh first, so a failing refresh waits a day too.
 			touchRefreshMarker(home, id)
 		}
-		message, err := InstallPlugin(ctx, rt, id)
+		message, err := refreshInstalled(ctx, rt, home, id, status.LatestVersion)
 		if err != nil {
 			if release != "" {
 				failed[id] = release
 			}
 			log.Printf("Auto-update of %s failed: %v", id, err)
+			continue
+		}
+		if message == "" {
 			continue
 		}
 		_ = rt.Emit("opinionated:auto-updated", AutoUpdatedEvent{PluginID: id, Message: message})

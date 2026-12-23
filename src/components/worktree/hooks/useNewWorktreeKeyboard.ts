@@ -9,6 +9,7 @@ import type {
 } from '@/types/github'
 import type { LinearIssue } from '@/types/linear'
 import type { PlaneWorkItem } from '@/types/plane'
+import type { OrbitTask } from '@/types/orbit'
 import type { SentryIssue } from '@/types/sentry'
 import {
   worktreeBranchCheckoutRef,
@@ -70,6 +71,13 @@ interface Params {
   ) => void
   filteredPlaneWorkItems: PlaneWorkItem[]
   handleSelectPlaneWorkItem: (item: PlaneWorkItem, background?: boolean) => void
+  filteredOrbitTasks: OrbitTask[]
+  handleSelectOrbitTask: (task: OrbitTask, background?: boolean) => void
+  handleSelectOrbitTaskAndInvestigate: (
+    task: OrbitTask,
+    background?: boolean
+  ) => void
+  handlePreviewOrbitTask: (task: OrbitTask) => void
   filteredSentryIssues: SentryIssue[]
   handleSelectSentryIssue: (issue: SentryIssue, background?: boolean) => void
   handleSelectSentryIssueAndInvestigate: (
@@ -116,6 +124,10 @@ export function useNewWorktreeKeyboard({
   handleSelectLinearIssueAndInvestigate,
   filteredPlaneWorkItems,
   handleSelectPlaneWorkItem,
+  filteredOrbitTasks,
+  handleSelectOrbitTask,
+  handleSelectOrbitTaskAndInvestigate,
+  handlePreviewOrbitTask,
   filteredSentryIssues,
   handleSelectSentryIssue,
   handleSelectSentryIssueAndInvestigate,
@@ -133,6 +145,15 @@ export function useNewWorktreeKeyboard({
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       const key = e.key.toLowerCase()
+
+      // A focused tab button handles Enter/Space itself (native click).
+      // Do not also run the list action of the active tab.
+      if (
+        (key === 'enter' || key === ' ') &&
+        (e.target as HTMLElement)?.closest?.('[data-session-tab]')
+      ) {
+        return
+      }
 
       // Tab shortcuts (Cmd+key)
       if (e.metaKey || e.ctrlKey) {
@@ -394,6 +415,53 @@ export function useNewWorktreeKeyboard({
         }
       }
 
+      // Orbit tab navigation
+      if (activeTab === 'orbit' && filteredOrbitTasks.length > 0) {
+        if (key === 'arrowdown') {
+          e.preventDefault()
+          setSelectedItemIndex((prev: number) =>
+            Math.min(prev + 1, filteredOrbitTasks.length - 1)
+          )
+          return
+        }
+        if (key === 'arrowup') {
+          e.preventDefault()
+          setSelectedItemIndex((prev: number) => Math.max(prev - 1, 0))
+          return
+        }
+        if (key === 'enter' && filteredOrbitTasks[selectedItemIndex]) {
+          e.preventDefault()
+          handleSelectOrbitTask(
+            filteredOrbitTasks[selectedItemIndex],
+            e.metaKey || e.ctrlKey
+          )
+          return
+        }
+        if (
+          key === 'o' &&
+          (e.metaKey || e.ctrlKey) &&
+          filteredOrbitTasks[selectedItemIndex]
+        ) {
+          e.preventDefault()
+          e.nativeEvent.stopImmediatePropagation()
+          handlePreviewOrbitTask(filteredOrbitTasks[selectedItemIndex])
+          return
+        }
+        if (
+          key === 'm' &&
+          (e.metaKey || e.ctrlKey) &&
+          filteredOrbitTasks[selectedItemIndex]
+        ) {
+          e.preventDefault()
+          e.nativeEvent.stopImmediatePropagation()
+          handleSelectOrbitTaskAndInvestigate(
+            filteredOrbitTasks[selectedItemIndex],
+            e.metaKey || e.ctrlKey
+          )
+          return
+        }
+      }
+
       // Discussions tab navigation
       if (activeTab === 'discussions' && filteredDiscussions.length > 0) {
         if (key === 'arrowdown') {
@@ -512,6 +580,10 @@ export function useNewWorktreeKeyboard({
       handleSelectLinearIssueAndInvestigate,
       filteredPlaneWorkItems,
       handleSelectPlaneWorkItem,
+      filteredOrbitTasks,
+      handleSelectOrbitTask,
+      handleSelectOrbitTaskAndInvestigate,
+      handlePreviewOrbitTask,
       handleSelectSentryIssue,
       handleSelectSentryIssueAndInvestigate,
       filteredDiscussions,

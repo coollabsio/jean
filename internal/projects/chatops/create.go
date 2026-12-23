@@ -15,6 +15,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/integrations/github"
 	"github.com/coollabsio/jean/internal/integrations/linear"
+	"github.com/coollabsio/jean/internal/integrations/orbit"
 	"github.com/coollabsio/jean/internal/integrations/plane"
 	"github.com/coollabsio/jean/internal/integrations/sentry"
 	"github.com/coollabsio/jean/internal/platform"
@@ -178,7 +179,7 @@ func cwResolveBase(project *projects.Project, a cwCreateArgs) (string, *string, 
 }
 
 // cwWorktreeName is the custom name, else a name derived from the first
-// context (PR, security, advisory, Linear, Plane, Sentry, discussion, issue)
+// context (PR, security, advisory, Linear, Plane, Orbit, Sentry, discussion, issue)
 // made unique with -2, -3..., else a random workspace name.
 func cwWorktreeName(data *projects.ProjectsData, project *projects.Project, a cwCreateArgs) string {
 	if a.CustomName != nil {
@@ -198,6 +199,8 @@ func cwWorktreeName(data *projects.ProjectsData, project *projects.Project, a cw
 		derived = linear.GenerateBranchName(c.Linear.Identifier, c.Linear.Title)
 	case c.Plane != nil:
 		derived = plane.GenerateBranchName(c.Plane.Identifier, c.Plane.Title)
+	case c.Orbit != nil:
+		derived = orbit.GenerateBranchName(c.Orbit.Identifier, c.Orbit.Title)
 	case c.Sentry != nil:
 		derived = sentry.GenerateBranchName(c.Sentry.ShortID, c.Sentry.Title)
 	case c.Discussion != nil:
@@ -418,6 +421,7 @@ func (j *cwJob) reportBranchExists(rt *core.Runtime) {
 		PRContext:       cwRaw(j.ctx.PR),
 		SecurityContext: cwRaw(j.ctx.Security),
 		AdvisoryContext: cwRaw(j.ctx.Advisory),
+		OrbitContext:    cwRaw(j.ctx.Orbit),
 		Origin:          j.origin,
 	})
 	j.fail(rt, "Branch already exists: "+j.name)
@@ -488,6 +492,11 @@ func (j *cwJob) record(branch string, setupScript, pushRemote, pushBranch *strin
 	if c.Plane != nil {
 		w.PlaneWorkItemIdentifier = core.Ptr(c.Plane.Identifier)
 	}
+	if c.Orbit != nil {
+		if link, ok := orbit.TaskLink(*c.Orbit); ok {
+			w.OrbitTask = &link
+		}
+	}
 	if c.Security != nil {
 		w.SecurityAlertNumber = core.Ptr(c.Security.Number)
 		w.SecurityAlertURL = c.Security.HTMLURL
@@ -529,21 +538,19 @@ func (j *cwJob) creatingEvent() projects.WorktreeCreatingEvent {
 func (j *cwJob) saveRecord(rt *core.Runtime, branch string, setupScript, pushRemote, pushBranch *string) (projects.Worktree, error) {
 	recordsMu.Lock()
 	defer recordsMu.Unlock()
-	data, err := projects.LoadProjectsData(rt)
-	if err != nil {
-		log.Printf("Background: Failed to load projects data for saving: %v", err)
-		return projects.Worktree{}, errors.New("Failed to load projects data")
-	}
-	var maxOrder uint32
-	for _, w := range data.Worktrees {
-		if w.ProjectID == j.projectID && w.Order > maxOrder {
-			maxOrder = w.Order
-		}
-	}
 	w := j.record(branch, setupScript, pushRemote, pushBranch)
-	w.Order = maxOrder + 1
-	data.AddWorktree(w)
-	if err := projects.SaveProjectsData(rt, data); err != nil {
+	err := projects.UpdateProjectsData(rt, func(data *projects.ProjectsData) error {
+		var maxOrder uint32
+		for _, other := range data.Worktrees {
+			if other.ProjectID == j.projectID && other.Order > maxOrder {
+				maxOrder = other.Order
+			}
+		}
+		w.Order = maxOrder + 1
+		data.AddWorktree(w)
+		return nil
+	})
+	if err != nil {
 		log.Printf("Background: Failed to save worktree data: %v", err)
 		return projects.Worktree{}, fmt.Errorf("Failed to save worktree: %v", err)
 	}

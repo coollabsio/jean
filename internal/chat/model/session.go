@@ -38,6 +38,8 @@ func (u UsageData) UsageTotals() SessionUsageTotals {
 		OutputTokens:             u.OutputTokens,
 		CacheReadInputTokens:     u.CacheReadInputTokens,
 		CacheCreationInputTokens: u.CacheCreationInputTokens,
+		ContextTokens:            u.ContextTokens,
+		ContextWindow:            u.ContextWindow,
 	}
 }
 

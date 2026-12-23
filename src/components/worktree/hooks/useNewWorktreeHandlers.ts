@@ -23,6 +23,8 @@ import type {
 import type { LinearIssue, LinearIssueDetail } from '@/types/linear'
 import type { PlaneWorkItem } from '@/types/plane'
 import { getPlaneWorkItem } from '@/services/plane'
+import { orbitTaskLinkKey, type OrbitTask } from '@/types/orbit'
+import { getOrbitTask, orbitQueryKeys } from '@/services/orbit'
 import type { SentryIssue, SentryIssueContext } from '@/types/sentry'
 import type { useNewWorktreeData } from './useNewWorktreeData'
 import type { TabId } from '../new-worktree-tabs'
@@ -69,6 +71,15 @@ interface Setters {
   setIncludeClosed: (v: boolean) => void
 }
 
+/** Duplicate-guard id of an Orbit task (unique across instances and workspaces) */
+function orbitTaskRefId(task: OrbitTask): string {
+  return orbitTaskLinkKey({
+    instanceUrl: task.instanceUrl,
+    workspaceId: task.workspaceId,
+    taskId: task.id,
+  })
+}
+
 export function useNewWorktreeHandlers(
   data: Data,
   setters: Setters,
@@ -108,6 +119,9 @@ export function useNewWorktreeHandlers(
   const [creatingFromPlaneId, setCreatingFromPlaneId] = useState<string | null>(
     null
   )
+  const [creatingFromOrbitId, setCreatingFromOrbitId] = useState<string | null>(
+    null
+  )
   const [creatingFromSentryId, setCreatingFromSentryId] = useState<
     string | null
   >(null)
@@ -117,6 +131,9 @@ export function useNewWorktreeHandlers(
   // Branches whose create command has not returned yet (background clicks and
   // repeated Cmd+Enter keep the modal open).
   const branchCreationsInFlight = useRef(new Set<string>())
+  // Orbit tasks (project + task key) whose creation has not finished yet.
+  // Repeated Enter can call again before the first worktree exists.
+  const orbitCreationsInFlight = useRef(new Set<string>())
   const [creatingFromGhsaId, setCreatingFromGhsaId] = useState<string | null>(
     null
   )
@@ -130,6 +147,7 @@ export function useNewWorktreeHandlers(
       setCreatingFromRepo(null)
       setCreatingFromLinearId(null)
       setCreatingFromPlaneId(null)
+      setCreatingFromOrbitId(null)
       setCreatingFromSentryId(null)
       setCreatingFromBranch(null)
       setCreatingFromGhsaId(null)
@@ -204,6 +222,9 @@ export function useNewWorktreeHandlers(
           })
           queryClient.invalidateQueries({
             queryKey: ['plane', 'work-items', selectedProjectId],
+          })
+          queryClient.invalidateQueries({
+            queryKey: orbitQueryKeys.tasks(selectedProjectId),
           })
         }
       }
@@ -353,8 +374,6 @@ export function useNewWorktreeHandlers(
       if (inFlight.has(branchName)) return
       inFlight.add(branchName)
       setCreatingFromBranch(branchName)
-      if (background)
-        useUIStore.getState().incrementPendingBackgroundCreations()
       createWorktreeFromBranch
         .mutateAsync({ projectId: selectedProjectId, branchName, background })
         .then(
@@ -397,8 +416,6 @@ export function useNewWorktreeHandlers(
           issue
         )
 
-        if (background)
-          useUIStore.getState().incrementPendingBackgroundCreations()
         createWorktree.mutate({
           projectId: selectedProjectId,
           issueContext,
@@ -454,8 +471,6 @@ export function useNewWorktreeHandlers(
           issue
         )
 
-        if (background)
-          useUIStore.getState().incrementPendingBackgroundCreations()
 
         const worktree = await createWorktree.mutateAsync({
           projectId: selectedProjectId,
@@ -515,7 +530,6 @@ export function useNewWorktreeHandlers(
           issue
         )
 
-        useUIStore.getState().incrementPendingBackgroundCreations()
         const worktree = await createWorktree.mutateAsync({
           projectId: selectedProjectId,
           issueContext,
@@ -563,7 +577,6 @@ export function useNewWorktreeHandlers(
           pr
         )
 
-        useUIStore.getState().incrementPendingBackgroundCreations()
         const worktree = await createWorktree.mutateAsync({
           projectId: selectedProjectId,
           prContext,
@@ -623,7 +636,6 @@ export function useNewWorktreeHandlers(
             manifestPath: alertDetail.manifestPath,
             htmlUrl: alertDetail.htmlUrl,
           }
-          useUIStore.getState().incrementPendingBackgroundCreations()
           const worktree = await createWorktree.mutateAsync({
             projectId: selectedProjectId,
             securityContext,
@@ -657,7 +669,6 @@ export function useNewWorktreeHandlers(
           })),
           htmlUrl: advisoryDetail.htmlUrl,
         }
-        useUIStore.getState().incrementPendingBackgroundCreations()
         const worktree = await createWorktree.mutateAsync({
           projectId: selectedProjectId,
           advisoryContext,
@@ -698,7 +709,6 @@ export function useNewWorktreeHandlers(
           description: detail.description,
           comments: detail.comments ?? [],
         }
-        useUIStore.getState().incrementPendingBackgroundCreations()
         const worktree = await createWorktree.mutateAsync({
           projectId: selectedProjectId,
           linearContext,
@@ -728,7 +738,6 @@ export function useNewWorktreeHandlers(
           'get_sentry_issue',
           { projectId: selectedProjectId, issueId: issue.id }
         )
-        useUIStore.getState().incrementPendingBackgroundCreations()
         const worktree = await createWorktree.mutateAsync({
           projectId: selectedProjectId,
           sentryContext,
@@ -768,8 +777,6 @@ export function useNewWorktreeHandlers(
           pr
         )
 
-        if (background)
-          useUIStore.getState().incrementPendingBackgroundCreations()
         createWorktree.mutate({
           projectId: selectedProjectId,
           prContext,
@@ -822,8 +829,6 @@ export function useNewWorktreeHandlers(
           pr
         )
 
-        if (background)
-          useUIStore.getState().incrementPendingBackgroundCreations()
 
         const worktree = await createWorktree.mutateAsync({
           projectId: selectedProjectId,
@@ -898,8 +903,6 @@ export function useNewWorktreeHandlers(
           htmlUrl: alertDetail.htmlUrl,
         }
 
-        if (background)
-          useUIStore.getState().incrementPendingBackgroundCreations()
         createWorktree.mutate({
           projectId: selectedProjectId,
           securityContext,
@@ -966,8 +969,6 @@ export function useNewWorktreeHandlers(
           htmlUrl: alertDetail.htmlUrl,
         }
 
-        if (background)
-          useUIStore.getState().incrementPendingBackgroundCreations()
 
         const worktree = await createWorktree.mutateAsync({
           projectId: selectedProjectId,
@@ -1040,8 +1041,6 @@ export function useNewWorktreeHandlers(
           htmlUrl: advisoryDetail.htmlUrl,
         }
 
-        if (background)
-          useUIStore.getState().incrementPendingBackgroundCreations()
         createWorktree.mutate({
           projectId: selectedProjectId,
           advisoryContext,
@@ -1110,8 +1109,6 @@ export function useNewWorktreeHandlers(
           htmlUrl: advisoryDetail.htmlUrl,
         }
 
-        if (background)
-          useUIStore.getState().incrementPendingBackgroundCreations()
 
         const worktree = await createWorktree.mutateAsync({
           projectId: selectedProjectId,
@@ -1160,8 +1157,6 @@ export function useNewWorktreeHandlers(
           item.identifier
         )
 
-        if (background)
-          useUIStore.getState().incrementPendingBackgroundCreations()
         createWorktree.mutate({
           projectId: selectedProjectId,
           planeContext,
@@ -1179,6 +1174,104 @@ export function useNewWorktreeHandlers(
       }
     },
     [selectedProjectId, createWorktree, handleOpenChange]
+  )
+
+  // =========================================================================
+  // Orbit task handlers
+  // =========================================================================
+
+  const createFromOrbitTask = useCallback(
+    async (task: OrbitTask, investigate: boolean, background = false) => {
+      if (!selectedProjectId) {
+        toast.error('No project selected')
+        return
+      }
+      if (
+        openExistingMatch(
+          { type: 'orbit', id: orbitTaskRefId(task) },
+          task.identifier
+        )
+      )
+        return
+
+      const inFlight = orbitCreationsInFlight.current
+      const key = `${selectedProjectId}:${orbitTaskRefId(task)}`
+      if (inFlight.has(key)) return
+      inFlight.add(key)
+      setCreatingFromOrbitId(task.id)
+      try {
+        const orbitContext = await getOrbitTask(selectedProjectId, task.id)
+        const worktree = await createWorktree.mutateAsync({
+          projectId: selectedProjectId,
+          orbitContext,
+          background,
+        })
+        if (investigate) {
+          useUIStore
+            .getState()
+            .markWorktreeForAutoInvestigateOrbitTask(worktree.id)
+        }
+        if (background) setCreatingFromOrbitId(null)
+        else handleOpenChange(false)
+      } catch (error) {
+        toast.error(`Failed to create worktree from Orbit task: ${error}`)
+        setCreatingFromOrbitId(null)
+      } finally {
+        inFlight.delete(key)
+      }
+    },
+    [selectedProjectId, createWorktree, handleOpenChange, openExistingMatch]
+  )
+
+  const handleSelectOrbitTask = useCallback(
+    (task: OrbitTask, background = false) =>
+      createFromOrbitTask(task, false, background),
+    [createFromOrbitTask]
+  )
+
+  const handleSelectOrbitTaskAndInvestigate = useCallback(
+    (task: OrbitTask, background = false) =>
+      createFromOrbitTask(task, true, background),
+    [createFromOrbitTask]
+  )
+
+  const handleBulkInvestigateOrbitTasks = useCallback(
+    async (selectedTasks: OrbitTask[]) => {
+      if (!selectedProjectId) {
+        toast.error('No project selected')
+        return
+      }
+      const inFlight = orbitCreationsInFlight.current
+      const keyOf = (task: OrbitTask) =>
+        `${selectedProjectId}:${orbitTaskRefId(task)}`
+      const tasks = skipLinkedItems(selectedTasks, task => ({
+        type: 'orbit',
+        id: orbitTaskRefId(task),
+      })).filter(task => !inFlight.has(keyOf(task)))
+      if (tasks.length < 1) return
+
+      const keys = tasks.map(keyOf)
+      keys.forEach(key => inFlight.add(key))
+      setIsBulkInvestigating(true)
+      try {
+        await runBulkInvestigation(tasks, 'task', 'tasks', async task => {
+          const orbitContext = await getOrbitTask(selectedProjectId, task.id)
+          const worktree = await createWorktree.mutateAsync({
+            projectId: selectedProjectId,
+            orbitContext,
+            background: true,
+          })
+          useUIStore
+            .getState()
+            .markWorktreeForAutoInvestigateOrbitTask(worktree.id)
+          return worktree
+        })
+      } finally {
+        keys.forEach(key => inFlight.delete(key))
+        setIsBulkInvestigating(false)
+      }
+    },
+    [selectedProjectId, createWorktree, skipLinkedItems]
   )
 
   // =========================================================================
@@ -1216,8 +1309,6 @@ export function useNewWorktreeHandlers(
           comments: detail.comments ?? [],
         }
 
-        if (background)
-          useUIStore.getState().incrementPendingBackgroundCreations()
         createWorktree.mutate({
           projectId: selectedProjectId,
           linearContext,
@@ -1268,8 +1359,6 @@ export function useNewWorktreeHandlers(
           comments: detail.comments ?? [],
         }
 
-        if (background)
-          useUIStore.getState().incrementPendingBackgroundCreations()
         const worktree = await createWorktree.mutateAsync({
           projectId: selectedProjectId,
           linearContext,
@@ -1312,8 +1401,6 @@ export function useNewWorktreeHandlers(
           'get_sentry_issue',
           { projectId: selectedProjectId, issueId: issue.id }
         )
-        if (background)
-          useUIStore.getState().incrementPendingBackgroundCreations()
         const worktree = await createWorktree.mutateAsync({
           projectId: selectedProjectId,
           sentryContext,
@@ -1373,8 +1460,6 @@ export function useNewWorktreeHandlers(
           selectedProjectId,
           discussion.number
         )
-        if (background)
-          useUIStore.getState().incrementPendingBackgroundCreations()
         await createWorktree.mutateAsync({
           projectId: selectedProjectId,
           discussionContext: {
@@ -1412,8 +1497,6 @@ export function useNewWorktreeHandlers(
       }
       setStackingFromPR(pr.number)
       setStackingFromRepo(pr.repo ?? null)
-      if (background)
-        useUIStore.getState().incrementPendingBackgroundCreations()
       const baseBranch =
         pr.remote && pr.remote !== 'origin'
           ? `${pr.remote}/${pr.headRefName}`
@@ -1447,6 +1530,7 @@ export function useNewWorktreeHandlers(
     creatingFromRepo,
     creatingFromLinearId,
     creatingFromPlaneId,
+    creatingFromOrbitId,
     creatingFromSentryId,
     creatingFromBranch,
     creatingFromGhsaId,
@@ -1473,6 +1557,9 @@ export function useNewWorktreeHandlers(
     handleSelectLinearIssueAndInvestigate,
     handleBulkInvestigateLinearIssues,
     handleSelectPlaneWorkItem,
+    handleSelectOrbitTask,
+    handleSelectOrbitTaskAndInvestigate,
+    handleBulkInvestigateOrbitTasks,
     handleSelectSentryIssue,
     handleSelectSentryIssueAndInvestigate,
     handleBulkInvestigateSentryIssues,

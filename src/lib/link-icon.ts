@@ -27,8 +27,8 @@ const CATEGORY_EXTENSIONS: Record<Exclude<FileIconCategory, 'file'>, string> = {
   text: 'md mdx markdown txt rst adoc log doc docx rtf odt',
   pdf: 'pdf',
   image: 'png jpg jpeg gif webp svg ico bmp avif heic tiff',
-  video: 'mp4 mov webm mkv avi m4v',
-  audio: 'mp3 wav ogg flac m4a aac opus',
+  video: 'mp4 mov webm mkv avi m4v ogv',
+  audio: 'mp3 wav ogg flac m4a aac opus oga weba',
   archive: 'zip tar gz tgz bz2 xz zst 7z rar jar dmg deb rpm',
   lock: 'lock lockb',
 }
@@ -70,6 +70,10 @@ export function getLinkIcon(href: string | undefined): LinkIconKind | null {
 
   return {
     type: 'file',
-    category: CATEGORY_BY_EXTENSION.get(getExtension(path)) ?? 'file',
+    category: getFileCategory(path),
   }
+}
+
+export function getFileCategory(path: string): FileIconCategory {
+  return CATEGORY_BY_EXTENSION.get(getExtension(path)) ?? 'file'
 }

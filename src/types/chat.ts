@@ -566,6 +566,10 @@ export interface UsageData {
   cache_creation_input_tokens?: number
   /** Cost in USD as reported by the CLI (Claude, OpenCode); absent otherwise */
   cost_usd?: number
+  /** Tokens in the context window at the latest API call (Claude, Grok) */
+  context_tokens?: number
+  /** Size of that context window */
+  context_window?: number
 }
 
 // ============================================================================
@@ -1595,6 +1599,15 @@ export interface PendingTextFile {
     tableKey: string
     rows: number[]
     notes?: Record<number, string>
+  }
+  /**
+   * Set when this chip holds the user's note about one image already in the
+   * chat (`src/lib/image-note-prompt.ts`). `label` names the image in the
+   * chip, e.g. "17:29" or "17:31 · agent".
+   */
+  imageNote?: {
+    imagePath: string
+    label: string
   }
 }
 

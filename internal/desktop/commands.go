@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
 
+	"github.com/coollabsio/jean/internal/chat/files"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/projects"
@@ -303,13 +303,19 @@ func copyFile(src, dst string) error {
 		return err
 	}
 	defer in.Close()
-	out, err := os.Create(dst)
+	info, err := in.Stat()
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
+	target, err := platform.ResolveWriteTarget(dst)
+	if err != nil {
 		return err
 	}
-	return out.Close()
+	if current, err := os.Stat(target); err == nil && os.SameFile(info, current) {
+		return nil
+	}
+	if err = files.CheckSaveSpace(filepath.Dir(target), info.Size()); err != nil {
+		return err
+	}
+	return platform.CopyFileAtomically(target, in, info.Size())
 }

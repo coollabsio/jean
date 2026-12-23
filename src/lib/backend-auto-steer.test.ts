@@ -6,6 +6,7 @@ import {
 
 describe('isSteerCapableBackend', () => {
   it('returns true for backends that support steering', () => {
+    expect(isSteerCapableBackend('claude')).toBe(true)
     expect(isSteerCapableBackend('codex')).toBe(true)
     expect(isSteerCapableBackend('opencode')).toBe(true)
     expect(isSteerCapableBackend('pi')).toBe(true)
@@ -13,7 +14,6 @@ describe('isSteerCapableBackend', () => {
   })
 
   it('returns false for backends without steering', () => {
-    expect(isSteerCapableBackend('claude')).toBe(false)
     expect(isSteerCapableBackend('cursor')).toBe(false)
     expect(isSteerCapableBackend('kimi')).toBe(false)
     expect(isSteerCapableBackend(null)).toBe(false)
@@ -29,16 +29,17 @@ describe('isSteerCapableBackend', () => {
     ).toBe(false)
     expect(
       isSteerCapableBackend('claude', { codex_auto_steer_enabled: true })
-    ).toBe(false)
+    ).toBe(true)
   })
 })
 
 describe('isBackendAutoSteerEnabled', () => {
-  it('defaults to false for steer-capable backends', () => {
-    expect(isBackendAutoSteerEnabled('codex')).toBe(false)
-    expect(isBackendAutoSteerEnabled('opencode')).toBe(false)
-    expect(isBackendAutoSteerEnabled('pi')).toBe(false)
-    expect(isBackendAutoSteerEnabled('grok')).toBe(false)
+  it('defaults to true for steer-capable backends', () => {
+    expect(isBackendAutoSteerEnabled('claude')).toBe(true)
+    expect(isBackendAutoSteerEnabled('codex')).toBe(true)
+    expect(isBackendAutoSteerEnabled('opencode')).toBe(true)
+    expect(isBackendAutoSteerEnabled('pi')).toBe(true)
+    expect(isBackendAutoSteerEnabled('grok')).toBe(true)
   })
 
   it('returns true when the backend preference is enabled', () => {
@@ -80,7 +81,7 @@ describe('isBackendAutoSteerEnabled', () => {
 
   it('returns false for non-steer backends even when prefs are true', () => {
     expect(
-      isBackendAutoSteerEnabled('claude', { codex_auto_steer_enabled: true })
+      isBackendAutoSteerEnabled('cursor', { codex_auto_steer_enabled: true })
     ).toBe(false)
     expect(
       isBackendAutoSteerEnabled('kimi', { kimi_auto_steer_enabled: true })

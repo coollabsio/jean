@@ -18,8 +18,7 @@ import {
   removeSavedContext,
   getSavedContextContent,
 } from '@/services/github'
-import { resolveMagicPromptProvider } from '@/types/preferences'
-import type { SavedContext, SaveContextResponse } from '@/types/chat'
+import type { SavedContext } from '@/types/chat'
 import type {
   LoadedIssueContext,
   LoadedPullRequestContext,
@@ -33,7 +32,6 @@ import type {
 } from '@/types/github'
 import type { LinearIssue, LoadedLinearIssueContext } from '@/types/linear'
 import type { SentryIssue, SentryIssueContext } from '@/types/sentry'
-import type { MagicPromptProviders } from '@/types/preferences'
 import type { SessionWithContext } from '../LoadContextItems'
 import {
   deleteSavedContextFile,
@@ -80,15 +78,6 @@ interface UseLoadContextHandlersOptions {
   renameMutation: {
     mutate: (args: { filename: string; newName: string }) => void
   }
-  preferences:
-    | {
-        magic_prompts?: { context_summary?: string | null }
-        magic_prompt_models?: { context_summary_model?: string | null }
-        magic_prompt_efforts?: { context_summary_effort?: string | null }
-        magic_prompt_providers?: MagicPromptProviders
-        default_provider?: string | null
-      }
-    | undefined
   onClearSearch: () => void
 }
 
@@ -106,7 +95,6 @@ export function useLoadContextHandlers({
   refetchSentryContexts,
   refetchContexts,
   renameMutation,
-  preferences,
   onClearSearch,
 }: UseLoadContextHandlersOptions) {
   // In-flight tracking state
@@ -879,18 +867,18 @@ export function useLoadContextHandlers({
       }
 
       if (session.id === activeSessionId) {
-        toast.error('Cannot inject the current session into itself')
+        toast.error('Cannot reference the current session')
         return
       }
 
       if (!isSameServerResource(session.id, activeSessionId)) {
-        toast.error('Cannot inject a session from another Jean server')
+        toast.error('Cannot reference a session from another Jean server')
         return
       }
 
       setGeneratingSessionId(session.id)
       const toastId = toast.loading(
-        `Injecting session "${session.name || session.id}"...`
+        `Referencing session "${session.name || session.id}"...`
       )
 
       try {
@@ -903,85 +891,18 @@ export function useLoadContextHandlers({
         )
         await refetchAttachedContexts()
         toast.success(
-          `Session "${session.name || session.id}" injected as context`,
+          `Session "${session.name || session.id}" added as a reference`,
           { id: toastId }
         )
         onClearSearch()
       } catch (err) {
-        console.error('Failed to inject session:', err)
-        toast.error(`Failed to inject session: ${err}`, { id: toastId })
+        console.error('Failed to reference session:', err)
+        toast.error(`Failed to reference session: ${err}`, { id: toastId })
       } finally {
         setGeneratingSessionId(null)
       }
     },
     [activeSessionId, refetchAttachedContexts, onClearSearch]
-  )
-
-  /** Optional: AI-summarize a session into a permanent saved context and attach it. */
-  const handleGenerateSessionContext = useCallback(
-    async (sessionWithContext: SessionWithContext) => {
-      const {
-        session,
-        worktreeId: sessionWorktreeId,
-        worktreePath: sessionWorktreePath,
-        projectName: sessionProjectName,
-      } = sessionWithContext
-
-      if (!activeSessionId) {
-        toast.error('No active session')
-        return
-      }
-
-      setGeneratingSessionId(session.id)
-      try {
-        const result = await invoke<SaveContextResponse>(
-          'generate_context_from_session',
-          {
-            worktreePath: sessionWorktreePath,
-            worktreeId: sessionWorktreeId,
-            sourceSessionId: session.id,
-            projectName: sessionProjectName,
-            customPrompt: preferences?.magic_prompts?.context_summary,
-            model: preferences?.magic_prompt_models?.context_summary_model,
-            customProfileName: resolveMagicPromptProvider(
-              preferences?.magic_prompt_providers,
-              'context_summary_provider',
-              preferences?.default_provider
-            ),
-            reasoningEffort:
-              preferences?.magic_prompt_efforts?.context_summary_effort ?? null,
-          }
-        )
-
-        refetchContexts()
-
-        // Use filename sans .md as unique attachment key
-        const contextKey = result.filename.replace(/\.md$/, '')
-
-        await attachSavedContext(activeSessionId, result.path, contextKey)
-        await refetchAttachedContexts()
-
-        const verb = result.updated ? 'updated' : 'created'
-        toast.success(`Context ${verb} and attached: ${result.filename}`)
-        onClearSearch()
-      } catch (err) {
-        console.error('Failed to generate context:', err)
-        toast.error(`Failed to generate context: ${err}`)
-      } finally {
-        setGeneratingSessionId(null)
-      }
-    },
-    [
-      activeSessionId,
-      refetchContexts,
-      refetchAttachedContexts,
-      preferences?.magic_prompts?.context_summary,
-      preferences?.magic_prompt_models?.context_summary_model,
-      preferences?.magic_prompt_providers,
-      preferences?.default_provider,
-      preferences?.magic_prompt_efforts?.context_summary_effort,
-      onClearSearch,
-    ]
   )
 
   return {
@@ -1059,6 +980,5 @@ export function useLoadContextHandlers({
     handleRenameSubmit,
     handleRenameKeyDown,
     handleSessionClick,
-    handleGenerateSessionContext,
   }
 }

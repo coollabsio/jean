@@ -2,6 +2,7 @@ package window
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -92,6 +93,27 @@ func TestResolveAsset(t *testing.T) {
 				t.Fatalf("resolveAsset(%q) = %d, want %d", tc.path, status, tc.status)
 			}
 		})
+	}
+}
+
+func TestAssetMediaRange(t *testing.T) {
+	f := newAssetFixture(t)
+	h := &assetHandler{
+		mainPage: func(*mygo.Page) bool { return true },
+		scope:    func() assetScope { return assetScope{roots: slices.Values(f.roots())} },
+	}
+	for name, mime := range map[string]string{"clip.MP4": "video/mp4", "song.mp3": "audio/mpeg"} {
+		path := filepath.Join(f.root, name)
+		if err := os.WriteFile(path, []byte("0123456789"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodGet, "asset://localhost/"+url.PathEscape(path), nil)
+		req.Header.Set("Range", "bytes=4-6")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusPartialContent || rec.Header().Get("Content-Type") != mime || rec.Body.String() != "456" {
+			t.Errorf("%s: got %d %v %q", name, rec.Code, rec.Header(), rec.Body.String())
+		}
 	}
 }
 
@@ -268,5 +290,38 @@ func TestAssetRootsServeProjectWorktreesDirs(t *testing.T) {
 				t.Fatalf("resolveAsset(%q) = %d, want %d", tc.path, status, tc.status)
 			}
 		})
+	}
+}
+
+func TestExternalAudioRange(t *testing.T) {
+	rt, err := core.NewRuntime(t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "track.mp3")
+	if err := os.WriteFile(path, []byte("0123456789"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	args, _ := json.Marshal(map[string]string{"path": path})
+	raw, err := core.Dispatch(t.Context(), rt, "open_media_preview", args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id string
+	if err := json.Unmarshal(raw, &id); err != nil {
+		t.Fatal(err)
+	}
+	for _, main := range []bool{false, true} {
+		h := &assetHandler{rt: rt, mainPage: func(*mygo.Page) bool { return main }}
+		req := httptest.NewRequest(http.MethodGet, "asset://localhost/"+url.PathEscape("media-preview/"+id), nil)
+		req.Header.Set("Range", "bytes=5-7")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if !main && rec.Code != http.StatusForbidden {
+			t.Fatalf("child page returned %d", rec.Code)
+		}
+		if main && (rec.Code != http.StatusPartialContent || rec.Body.String() != "567" || rec.Header().Get("Content-Type") != "audio/mpeg") {
+			t.Fatalf("main page returned %d %v %q", rec.Code, rec.Header(), rec.Body.String())
+		}
 	}
 }

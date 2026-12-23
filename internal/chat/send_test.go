@@ -835,3 +835,92 @@ func TestInterruptedOpenCodeTurnKeepsItsReplyAndIsNamedInTheNextPrompt(t *testin
 		t.Errorf("the visible user message is the plain prompt: %q", run.UserMessage)
 	}
 }
+
+func TestOpenCodeAnsweredQuestionDoesNotHidePlan(t *testing.T) {
+	h := newSendHarness(t)
+	session := h.createSession("opencode")
+	setFakeRun(t, model.BackendOpencode, func(context.Context, *core.Runtime, *backend.TurnRequest) (*backend.TurnResult, error) {
+		return &backend.TurnResult{
+			Content:   "Proposed plan",
+			ToolCalls: []model.ToolCall{{ID: "q", Name: "question", Input: model.Value(`{}`), Output: core.Ptr("yes")}},
+		}, nil
+	})
+	if _, err := h.send(session.ID, "plan it", map[string]any{"executionMode": "plan"}); err != nil {
+		t.Fatal(err)
+	}
+	if s := h.session(session.ID); !s.WaitingForInput || deref(s.WaitingForInputType) != "plan" || s.PendingPlanMessageID == nil {
+		t.Fatal("expected plan approval after answering the question")
+	}
+}
+
+func TestSessionScreenshotsSurviveSourceCleanup(t *testing.T) {
+	h := newSendHarness(t)
+	session := h.createSession("opencode")
+	source := filepath.Join(t.TempDir(), "card.png")
+	browser := filepath.Join(h.rt.DataDir, "browser-screenshots", "card.png")
+	if err := os.MkdirAll(filepath.Dir(browser), 0700); err != nil {
+		t.Fatal(err)
+	}
+	text := "Preview\n```screenshots\n" + source + "\n" + browser + "\nhttps://example.com/image.png\n```"
+	setFakeRun(t, model.BackendOpencode, func(context.Context, *core.Runtime, *backend.TurnRequest) (*backend.TurnResult, error) {
+		return &backend.TurnResult{Content: text, ContentBlocks: []model.ContentBlock{model.TextBlock(text)}}, nil
+	})
+	var replies []string
+	for _, version := range []string{"first", "second"} {
+		for _, path := range []string{source, browser} {
+			if err := os.WriteFile(path, []byte("\x89PNG\r\n\x1a\n"+version+path), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		reply, err := h.send(session.ID, "show preview", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if reply.Content != reply.ContentBlocks[0].Text || !strings.Contains(reply.Content, "https://example.com/image.png") {
+			t.Fatal(reply.Content)
+		}
+		replies = append(replies, reply.Content)
+	}
+	for _, path := range []string{source, browser} {
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	msgs, err := store.LoadSessionMessages(h.rt, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, version := range []string{"first", "second"} {
+		msg := msgs[2*i+1]
+		if msg.Content != replies[i] || msg.ContentBlocks[0].Text != replies[i] {
+			t.Fatalf("history changed: %q", msg.Content)
+		}
+		paths := strings.Split(msg.Content, "\n")
+		for j, path := range []string{source, browser} {
+			data, err := os.ReadFile(paths[2+j])
+			if err != nil || string(data) != "\x89PNG\r\n\x1a\n"+version+path {
+				t.Fatalf("lost screenshot %s: %v", path, err)
+			}
+		}
+	}
+	shot := strings.Split(replies[0], "\n")[2]
+	if _, err := sessions.CloseSession(context.Background(), h.rt, "wt-1", h.wtPath, session.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := sessions.RestoreSession(h.rt, "wt-1", session.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := clearSessionHistory(h.rt, "wt-1", session.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(shot); err != nil {
+		t.Fatalf("screenshot removed before purge: %v", err)
+	}
+	if err := sessions.PurgeSession(h.rt, "wt-1", session.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(shot); !os.IsNotExist(err) {
+		t.Fatalf("screenshot after purge: %v", err)
+	}
+
+}

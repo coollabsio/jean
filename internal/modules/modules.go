@@ -58,6 +58,7 @@ import (
 	_ "github.com/coollabsio/jean/internal/integrations/github"
 	_ "github.com/coollabsio/jean/internal/integrations/gitlab"
 	_ "github.com/coollabsio/jean/internal/integrations/linear"
+	_ "github.com/coollabsio/jean/internal/integrations/orbit"
 	_ "github.com/coollabsio/jean/internal/integrations/plane"
 	_ "github.com/coollabsio/jean/internal/integrations/sentry"
 	_ "github.com/coollabsio/jean/internal/jeanmcp"

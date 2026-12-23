@@ -220,12 +220,50 @@ describe('ThreadDetailsButton', () => {
     expect(tokens).toHaveTextContent('Cache150.0k read · 18.0k write')
   })
 
+  it('shows the context size against the model window', async () => {
+    const user = userEvent.setup()
+    renderDetails({
+      backend: 'claude',
+      latestUsage: {
+        input_tokens: 10,
+        output_tokens: 8_000,
+        cache_read_input_tokens: 580_000,
+        context_tokens: 400_000,
+        context_window: 1_000_000,
+      },
+    })
+
+    await user.click(screen.getByRole('button', { name: /^details/i }))
+
+    expect(screen.getByTestId('thread-details-tokens')).toHaveTextContent(
+      'Context400.0k / 1.0M (40%)'
+    )
+  })
+
+  it('does not present summed Claude counters as the context size', async () => {
+    const user = userEvent.setup()
+    renderDetails({
+      backend: 'claude',
+      latestUsage: {
+        input_tokens: 10,
+        output_tokens: 8_000,
+        cache_read_input_tokens: 580_000,
+      },
+    })
+
+    await user.click(screen.getByRole('button', { name: /^details/i }))
+
+    expect(screen.getByTestId('thread-details-tokens')).not.toHaveTextContent(
+      'Context'
+    )
+  })
+
   it('hides token usage until a run reports context tokens', async () => {
     const user = userEvent.setup()
     renderDetails({
       latestUsage: {
         input_tokens: 0,
-        output_tokens: 12,
+        output_tokens: 0,
         cache_read_input_tokens: 0,
         cache_creation_input_tokens: 0,
       },

@@ -1,6 +1,8 @@
 package projects
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -226,5 +228,54 @@ func TestLoadDropsOrphanedWorktreesAndRecreatesBaseSessions(t *testing.T) {
 	again, _ := LoadProjectsData(rt)
 	if len(again.Worktrees) != len(data.Worktrees) || again.FindBaseSession("p").ID != base.ID || len(restored) != 1 {
 		t.Fatal("second load must be a no-op")
+	}
+}
+
+// Concurrent UpdateProjectsData calls must not drop each other's changes.
+func TestUpdateProjectsDataKeepsConcurrentChanges(t *testing.T) {
+	rt, _ := core.NewRuntime(t.TempDir(), "")
+	if err := SaveProjectsData(rt, testData("p")); err != nil {
+		t.Fatal(err)
+	}
+	const n = 20
+	errs := make(chan error, n)
+	for i := range n {
+		go func() {
+			errs <- UpdateProjectsData(rt, func(d *ProjectsData) error {
+				d.AddWorktree(Worktree{ID: fmt.Sprintf("w%d", i), ProjectID: "p", Path: t.TempDir(), CreatedAt: 1})
+				return nil
+			})
+		}()
+	}
+	for range n {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+	}
+	data, err := LoadProjectsData(rt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data.Worktrees) != n {
+		t.Fatalf("got %d worktrees, want %d", len(data.Worktrees), n)
+	}
+}
+
+// A failing fn saves nothing.
+func TestUpdateProjectsDataErrorSavesNothing(t *testing.T) {
+	rt, _ := core.NewRuntime(t.TempDir(), "")
+	if err := SaveProjectsData(rt, testData("p")); err != nil {
+		t.Fatal(err)
+	}
+	err := UpdateProjectsData(rt, func(d *ProjectsData) error {
+		d.FindProject("p").Name = "changed"
+		return errors.New("stop")
+	})
+	if err == nil {
+		t.Fatal("want error")
+	}
+	data, _ := LoadProjectsData(rt)
+	if data.FindProject("p").Name != "p" {
+		t.Fatal("fn error must not save")
 	}
 }

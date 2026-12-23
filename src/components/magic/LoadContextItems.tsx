@@ -1,7 +1,6 @@
 import {
   CircleDot,
   Eye,
-  FileText,
   FolderOpen,
   GitPullRequest,
   Loader2,
@@ -562,7 +561,6 @@ interface SessionGroupProps {
   entry: AllSessionsEntry
   generatingSessionId: string | null
   onSessionClick: (sessionWithContext: SessionWithContext) => void
-  onGenerateSessionContext?: (sessionWithContext: SessionWithContext) => void
   selectedIndex: number
   sessionStartIndex: number
   setSelectedIndex: (index: number) => void
@@ -572,7 +570,6 @@ export function SessionGroup({
   entry,
   generatingSessionId,
   onSessionClick,
-  onGenerateSessionContext,
   selectedIndex,
   sessionStartIndex,
   setSelectedIndex,
@@ -589,7 +586,7 @@ export function SessionGroup({
       {/* Sessions in this group */}
       <div className="space-y-1">
         {entry.sessions.map((session, idx) => {
-          const hasMessages = session.messages.length > 0
+          const hasMessages = (session.message_count ?? 0) > 0
           const isDisabled = !hasMessages || generatingSessionId !== null
           const isGenerating = generatingSessionId === session.id
           const flatIndex = sessionStartIndex + idx
@@ -641,41 +638,15 @@ export function SessionGroup({
                         </div>
                         <div className="text-xs text-muted-foreground mt-0.5">
                           {hasMessages
-                            ? `${session.messages.length} messages · inject pointer`
+                            ? `${session.message_count} messages · reference session`
                             : 'No messages'}
                         </div>
                       </div>
                     </button>
                   </span>
                 </TooltipTrigger>
-                <TooltipContent>
-                  Inject session as MCP context pointer
-                </TooltipContent>
+                <TooltipContent>Reference this session</TooltipContent>
               </Tooltip>
-              {onGenerateSessionContext && hasMessages && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      className={cn(
-                        'p-1 rounded hover:bg-background/80 text-muted-foreground hover:text-foreground flex-shrink-0 mt-0.5',
-                        isDisabled && 'cursor-not-allowed opacity-50'
-                      )}
-                      onClick={e => {
-                        e.stopPropagation()
-                        onGenerateSessionContext(sessionWithContext)
-                      }}
-                      disabled={isDisabled}
-                      aria-label="Generate full context summary"
-                    >
-                      <FileText className="h-3.5 w-3.5" />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left">
-                    Generate full context summary (AI)
-                  </TooltipContent>
-                </Tooltip>
-              )}
             </div>
           )
         })}

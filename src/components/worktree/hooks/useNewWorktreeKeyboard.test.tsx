@@ -40,3 +40,64 @@ describe('useNewWorktreeKeyboard tab shortcuts', () => {
     expect(pressMod(false, '6').setActiveTab).toHaveBeenCalledWith('branches')
   })
 })
+
+describe('useNewWorktreeKeyboard on a focused tab button', () => {
+  it('lets Enter activate the tab instead of the selected list item', () => {
+    const handleSelectOrbitTask = vi.fn()
+    const { result } = renderHook(() =>
+      useNewWorktreeKeyboard({
+        activeTab: 'orbit',
+        setActiveTab: vi.fn(),
+        githubOnlyTabsEnabled: true,
+        selectedItemIndex: 0,
+        filteredOrbitTasks: [{ id: 't1' }],
+        handleSelectOrbitTask,
+      } as unknown as Options)
+    )
+    const tabButton = document.createElement('button')
+    tabButton.setAttribute('data-session-tab', '')
+    const preventDefault = vi.fn()
+    result.current.handleKeyDown({
+      key: 'Enter',
+      metaKey: false,
+      ctrlKey: false,
+      target: tabButton,
+      preventDefault,
+    } as unknown as React.KeyboardEvent)
+    expect(handleSelectOrbitTask).not.toHaveBeenCalled()
+    expect(preventDefault).not.toHaveBeenCalled()
+  })
+})
+
+describe('useNewWorktreeKeyboard Orbit tab', () => {
+  it('previews the selected task on mod+O', () => {
+    const task = { id: 't1' }
+    const handlePreviewOrbitTask = vi.fn()
+    const { result } = renderHook(() =>
+      useNewWorktreeKeyboard({
+        activeTab: 'orbit',
+        githubOnlyTabsEnabled: true,
+        selectedItemIndex: 0,
+        filteredAdvisories: [],
+        filteredBranches: [],
+        filteredDiscussions: [],
+        filteredIssues: [],
+        filteredLinearIssues: [],
+        filteredPRs: [],
+        filteredPlaneWorkItems: [],
+        filteredSecurityAlerts: [],
+        filteredSentryIssues: [],
+        filteredOrbitTasks: [task],
+        handlePreviewOrbitTask,
+      } as unknown as Options)
+    )
+    result.current.handleKeyDown({
+      key: 'o',
+      metaKey: true,
+      ctrlKey: false,
+      preventDefault: vi.fn(),
+      nativeEvent: { stopImmediatePropagation: vi.fn() },
+    } as unknown as React.KeyboardEvent)
+    expect(handlePreviewOrbitTask).toHaveBeenCalledWith(task)
+  })
+})

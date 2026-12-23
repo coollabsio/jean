@@ -1,5 +1,4 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { cancelAddedRow, forgetAddedRow } from '@/lib/table-rows-prompt'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useAutoResize } from '@/hooks/use-auto-resize'
 import { invoke } from '@/lib/transport'
@@ -671,21 +670,6 @@ export const ChatInput = memo(function ChatInput({
             setSlashQuery('')
             return
         }
-      }
-
-      // Escape cancels a table row that a click just added to the prompt.
-      // The typed text stays.
-      if (
-        e.key === 'Escape' &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        !e.shiftKey &&
-        cancelAddedRow()
-      ) {
-        e.preventDefault()
-        e.stopPropagation()
-        return
       }
 
       // TAB toggles Claude/Codex backend when available.
@@ -1550,10 +1534,7 @@ export const ChatInput = memo(function ChatInput({
         onKeyUp={e => {
           if (!isModKeyEvent(e)) onSteerModifierChange?.(false)
         }}
-        onBlur={() => {
-          onSteerModifierChange?.(false)
-          forgetAddedRow()
-        }}
+        onBlur={() => onSteerModifierChange?.(false)}
         onPaste={handlePaste}
         disabled={false}
         className={cn(

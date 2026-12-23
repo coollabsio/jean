@@ -9,10 +9,7 @@ vi.mock('@/lib/transport', () => ({
 
 import { useChatStore } from '@/store/chat-store'
 import {
-  cancelAddedRow,
-  forgetAddedRow,
   formatTableRowsPrompt,
-  rememberAddedRow,
   tableToMarkdown,
   setTableRowInPrompt,
 } from './table-rows-prompt'
@@ -130,21 +127,5 @@ describe('table rows prompt', () => {
     useChatStore.getState().removePendingTextFile('s1', 'tf-1')
     await setTableRowInPrompt('s1', 'm:0', 1, DATA, '')
     expect(chip()?.tableRows?.rows).toEqual([1])
-  })
-
-  it('cancels only the row a click just added, once', async () => {
-    await setTableRowInPrompt('s1', 'm:0', 0, DATA, '')
-    await setTableRowInPrompt('s1', 'm:0', 1, DATA, '')
-    rememberAddedRow('s1', 'm:0', 1, DATA)
-
-    expect(cancelAddedRow()).toBe(true)
-    await vi.waitFor(() => expect(chip()?.tableRows?.rows).toEqual([0]))
-    expect(cancelAddedRow()).toBe(false)
-
-    // After the chat input lost focus, Escape cancels nothing.
-    rememberAddedRow('s1', 'm:0', 0, DATA)
-    forgetAddedRow()
-    expect(cancelAddedRow()).toBe(false)
-    expect(chip()?.tableRows?.rows).toEqual([0])
   })
 })

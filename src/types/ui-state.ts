@@ -71,6 +71,11 @@ export interface PendingTextFileDraft {
     rows: number[]
     notes?: Record<number, string>
   }
+  /** Set when the chip holds a note about one image in the chat */
+  image_note?: {
+    image_path: string
+    label: string
+  }
 }
 
 export interface PendingFileDraft {

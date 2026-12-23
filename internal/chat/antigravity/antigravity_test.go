@@ -86,6 +86,17 @@ func TestEffortPassesEveryAgyLevelAndOmitsAdaptive(t *testing.T) {
 	}
 }
 
+func TestModelEffort(t *testing.T) {
+	for _, id := range []string{"gemini-4-neon-low", "gemini-4-neon-medium", "gemini-4-neon-high", "gemini-pro-orchestrator", "gemini-pro-orchestrator-neon"} {
+		if args := appendModelArgs(nil, "antigravity/"+id, "max"); !slices.Equal(args, []string{"--model", id}) {
+			t.Errorf("fixed effort: %q", args)
+		}
+	}
+	if args := appendModelArgs(nil, "gemini-4-neon", "medium"); !slices.Equal(args, []string{"--model", "gemini-4-neon", "--effort", "medium"}) {
+		t.Errorf("adjustable effort: %q", args)
+	}
+}
+
 func TestParsesDocumentedNestedToolInfo(t *testing.T) {
 	r := &response{}
 	r.merge(decode(t, `{"event":"step_update","step_update":{"step_index":4,"step_type":"tool","tool_name":"run_command","tool_info":{"name":"run_command","parameters":{"CommandLine":"npm test"},"output":"passed"}}}`))
@@ -283,9 +294,9 @@ func TestRunStreamsAndFinishesPlanTurn(t *testing.T) {
 			old := detachedRuns
 			detachedRuns = detached
 			t.Cleanup(func() { detachedRuns = old })
-			rt, argsFile := fakeAgy(t, streamScript)
+			rt, argsFile := fakeAgy(t, `cat > "$AGY_ARGS.stdin"`+"\n"+streamScript)
 			events := record(rt)
-			effort := model.EffortLevel("high")
+			effort := model.EffortLevel("medium")
 			var gotPID int
 			req := &backend.TurnRequest{
 				SessionID: "s1", WorktreeID: "w1", RunID: "r1",
@@ -303,7 +314,11 @@ func TestRunStreamsAndFinishesPlanTurn(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantArgs := []string{"-p", "be brief\n\nhello", "--output-format", "stream-json", "--mode", "plan", "--sandbox", "--conversation", "conv-0", "--model", "gemini-3.1-pro-high", "--effort", "high"}
+			wantArgs := []string{"-p", "be brief\n\nhello", "--output-format", "stream-json", "--mode", "plan", "--sandbox", "--conversation", "conv-0", "--model", "gemini-3.1-pro-high"}
+			if !detached {
+				wantArgs[0], wantArgs[1] = "--input-format", "text"
+				checkStdin(t, argsFile, "be brief\n\nhello")
+			}
 			if got := readArgs(t, argsFile); !slices.Equal(got, wantArgs) {
 				t.Errorf("args %q", got)
 			}
@@ -332,6 +347,35 @@ func TestRunStreamsAndFinishesPlanTurn(t *testing.T) {
 				t.Errorf("done %v", got[7].payload)
 			}
 		})
+	}
+}
+
+func checkStdin(t *testing.T, argsFile, want string) {
+	t.Helper()
+	got, err := os.ReadFile(argsFile + ".stdin")
+	if err != nil || string(got) != want {
+		t.Fatalf("stdin got %d bytes, want %d, err=%v", len(got), len(want), err)
+	}
+}
+
+func TestAttachedFailure(t *testing.T) {
+	old := detachedRuns
+	detachedRuns = false
+	t.Cleanup(func() { detachedRuns = old })
+	for _, tc := range []struct{ out, want string }{
+		{`{"event":"result","result":{"status":"ERROR","error":"invalid model selection"}}`, "invalid model selection"},
+		{"", "exited before it completed"},
+	} {
+		rt, args := fakeAgy(t, `cat > "$AGY_ARGS.stdin"`+"\necho '"+tc.out+"'\nexit 2\n")
+		req := &backend.TurnRequest{SessionID: "attached", WorkingDir: t.TempDir(), OutputFile: filepath.Join(t.TempDir(), "run.jsonl"), SystemPrompt: "context", Message: strings.Repeat("💡\n", 20000)}
+		_, err := antigravity{}.Run(context.Background(), rt, req)
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("error %v, want %q", err, tc.want)
+		}
+		checkStdin(t, args, "context\n\n"+req.Message)
+		if slices.Contains(readArgs(t, args), "-p") {
+			t.Error("prompt in command line")
+		}
 	}
 }
 
@@ -413,22 +457,37 @@ func TestResumeTailsLiveRunAndCompletesIt(t *testing.T) {
 	}
 }
 
+func TestOneShotOrchestrator(t *testing.T) {
+	rt, args := fakeAgy(t, `cat > "$AGY_ARGS.stdin"
+echo '{"response":"ok"}'`)
+	prompt := strings.Repeat("long handoff\n", 4000)
+	got, err := antigravity{}.OneShot(context.Background(), rt, backend.OneShotRequest{Prompt: prompt, Model: "antigravity/gemini-pro-orchestrator-neon", Effort: "low"})
+	if err != nil || got != "ok" {
+		t.Fatalf("%q %v", got, err)
+	}
+	if flags := readArgs(t, args); !slices.Equal(flags, []string{"--input-format", "text", "--output-format", "json", "--mode", "plan", "--model", "gemini-pro-orchestrator-neon"}) {
+		t.Errorf("unexpected arguments (%d)", len(flags))
+	}
+	checkStdin(t, args, prompt)
+}
+
 func TestOneShot(t *testing.T) {
 	rt, argsFile := fakeAgy(t, `echo '{"structured_output":{"slug":"x","a":1.5},"response":"ignored"}'`+"\n")
 	got, err := antigravity{}.OneShot(context.Background(), rt, backend.OneShotRequest{Prompt: "p", Model: "antigravity/auto", JSONSchema: `{"type":"object"}`, Effort: "max", WorkingDir: t.TempDir()})
 	if err != nil || got != `{"a":1.5,"slug":"x"}` {
 		t.Fatalf("got %q %v", got, err)
 	}
-	if args := readArgs(t, argsFile); !slices.Equal(args, []string{"-p", "p", "--output-format", "json", "--mode", "plan", "--json-schema", `{"type":"object"}`, "--effort", "max"}) {
+	if args := readArgs(t, argsFile); !slices.Equal(args, []string{"--input-format", "text", "--output-format", "json", "--mode", "plan", "--json-schema", `{"type":"object"}`, "--effort", "max"}) {
 		t.Errorf("args %q", args)
 	}
 
 	for body, want := range map[string]string{
-		`echo '{"response":"text"}'`:   "text",
-		`echo 'oops' >&2; exit 2`:      "!Antigravity one-shot request failed: oops",
-		`echo '{"x":1}'`:               "!Antigravity JSON output did not contain structured_output or response",
-		`echo 'not json'`:              "!Failed to parse Antigravity JSON output: ",
-		`echo '{"response":"a"} junk'`: "!Failed to parse Antigravity JSON output: trailing characters",
+		`echo '{"response":"text"}'`:                                          "text",
+		`echo '{"status":"ERROR","error":"invalid model selection"}'; exit 2`: "!invalid model selection",
+		`echo 'oops' >&2; exit 2`:                                             "!Antigravity one-shot request failed: oops",
+		`echo '{"x":1}'`:                                                      "!Antigravity JSON output did not contain structured_output or response",
+		`echo 'not json'`:                                                     "!Failed to parse Antigravity JSON output: ",
+		`echo '{"response":"a"} junk'`:                                        "!Failed to parse Antigravity JSON output: trailing characters",
 	} {
 		rt, _ := fakeAgy(t, body+"\n")
 		got, err := antigravity{}.OneShot(context.Background(), rt, backend.OneShotRequest{Prompt: "p"})

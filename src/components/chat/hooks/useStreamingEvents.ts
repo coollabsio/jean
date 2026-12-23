@@ -115,21 +115,10 @@ import {
   serverResourceKey,
 } from '@/lib/server-resource'
 import { isLivePermissionRequest } from '@/components/chat/permission-approval-utils'
+import { clearLiveRequests } from '@/services/live-requests'
 
 interface UseStreamingEventsParams {
   queryClient: QueryClient
-}
-
-/** Drop live Claude permission requests once the run that waits for them ends. */
-function clearLivePermissionRequests(sessionId: string) {
-  const { pendingPermissionDenials, setPendingDenials } =
-    useChatStore.getState()
-  const denials = pendingPermissionDenials[sessionId]
-  if (!denials?.some(isLivePermissionRequest)) return
-  setPendingDenials(
-    sessionId,
-    denials.filter(d => !isLivePermissionRequest(d))
-  )
 }
 
 function getTextContentFromBlocks(
@@ -878,6 +867,8 @@ export default function useStreamingEvents({
             ),
             ...denials,
           ])
+          playWaitingSound()
+          notifySession(session_id, 'Needs your input', 'waiting')
           return
         }
 
@@ -963,6 +954,8 @@ export default function useStreamingEvents({
         const current =
           useChatStore.getState().pendingCodexPermissionRequests[session_id] ??
           []
+        // Replayed events (reload, reconnect) must not add the card twice
+        if (current.some(r => r.rpc_id === request.rpc_id)) return
         const next = [...current, request]
         setPendingCodexPermissionRequests(session_id, next)
         setWaitingForInput(session_id, true)
@@ -1035,6 +1028,8 @@ export default function useStreamingEvents({
             useChatStore.getState().pendingCodexCommandApprovalRequests[
               session_id
             ] ?? []
+          // Replayed events (reload, reconnect) must not add the card twice
+          if (current.some(r => r.rpc_id === request.rpc_id)) return
           const next = [...current, request]
           setPendingCodexCommandApprovalRequests(session_id, next)
           setWaitingForInput(session_id, true)
@@ -1141,6 +1136,8 @@ export default function useStreamingEvents({
             useChatStore.getState().pendingCodexDynamicToolCallRequests[
               session_id
             ] ?? []
+          // Replayed events (reload, reconnect) must not add the card twice
+          if (current.some(r => r.rpc_id === request.rpc_id)) return
           const next = [...current, request]
           setPendingCodexDynamicToolCallRequests(session_id, next)
           setWaitingForInput(session_id, true)
@@ -1171,7 +1168,7 @@ export default function useStreamingEvents({
       ) {
         return
       }
-      clearLivePermissionRequests(sessionId)
+      clearLiveRequests(sessionId)
       toast.dismiss(backendRetryToastId(sessionId))
 
       // Flush any buffered chunks/thinking so streaming state is up to date
@@ -1856,7 +1853,7 @@ export default function useStreamingEvents({
     // Handle errors from any CLI backend (Claude, Codex, OpenCode, Cursor)
     const unlistenError = listen<ErrorEvent>('chat:error', event => {
       const { session_id, error } = event.payload
-      clearLivePermissionRequests(session_id)
+      clearLiveRequests(session_id)
       toast.dismiss(backendRetryToastId(session_id))
 
       // Store error for inline display. The prompt's fate is not decided
@@ -1982,7 +1979,7 @@ export default function useStreamingEvents({
         ) {
           return
         }
-        clearLivePermissionRequests(session_id)
+        clearLiveRequests(session_id)
         toast.dismiss(backendRetryToastId(session_id))
 
         // Flush any buffered chunks/thinking so streaming state is up to date

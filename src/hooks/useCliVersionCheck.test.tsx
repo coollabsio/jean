@@ -3,8 +3,12 @@ import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { invoke as transportInvoke } from '@/lib/transport'
+import { useUIStore } from '@/store/ui-store'
 import { setWsConnected } from '@/lib/environment'
-import { isActiveSessionConflict, useCliVersionCheck } from './useCliVersionCheck'
+import {
+  isActiveSessionConflict,
+  useCliVersionCheck,
+} from './useCliVersionCheck'
 
 const mockState = {
   preferences: {
@@ -146,6 +150,7 @@ vi.mock('@/services/pi-cli', () => ({
 
 vi.mock('@/services/commandcode-cli', () => ({
   commandcodeCliQueryKeys: { all: ['commandcode-cli'] },
+  useCommandCodePathDetection: () => ({ data: { found: false } }),
   useCommandCodeCliStatus: () => ({
     data: mockState.commandcodeStatus,
     isLoading: false,
@@ -231,7 +236,8 @@ describe('useCliVersionCheck', () => {
     setWsConnected(false)
   })
 
-  it('runs mobile-safe CLI updates through the shared transport invoke', async () => {
+  it('leaves a resolved PATH fallback for manual installation even with Jean selected', async () => {
+    mockState.preferences.opencode_cli_source = 'jean'
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     )
@@ -246,11 +252,19 @@ describe('useCliVersionCheck', () => {
     })
     await Promise.resolve()
 
-    expect(transportInvoke).toHaveBeenCalledWith('run_cli_path_update', {
-      command: '/usr/bin/opencode',
-      args: ['upgrade'],
-      cliType: 'opencode',
-    })
+    expect(transportInvoke).not.toHaveBeenCalledWith(
+      'install_opencode_cli',
+      expect.anything()
+    )
+    expect(useUIStore.getState().availableCliUpdates).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: 'opencode', cliSource: 'path' }),
+      ])
+    )
+    expect(transportInvoke).not.toHaveBeenCalledWith(
+      'run_cli_path_update',
+      expect.anything()
+    )
   })
 
   it('runs Jean-managed PI updates through the shared transport invoke', async () => {
@@ -273,7 +287,7 @@ describe('useCliVersionCheck', () => {
     })
   })
 
-  it('runs PI PATH updates through the PI self-update command', async () => {
+  it('leaves PATH-managed Pi updates for manual installation', async () => {
     mockState.preferences.pi_cli_source = 'path'
     mockState.piStatus = {
       installed: true,
@@ -300,11 +314,15 @@ describe('useCliVersionCheck', () => {
     })
     await Promise.resolve()
 
-    expect(transportInvoke).toHaveBeenCalledWith('run_cli_path_update', {
-      command: '/opt/homebrew/bin/pi',
-      args: ['update', '--self'],
-      cliType: 'pi',
-    })
+    expect(useUIStore.getState().availableCliUpdates).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: 'pi', cliSource: 'path' }),
+      ])
+    )
+    expect(transportInvoke).not.toHaveBeenCalledWith(
+      'run_cli_path_update',
+      expect.anything()
+    )
   })
 
   it('auto-updates Jean-managed Command Code', async () => {
@@ -332,7 +350,7 @@ describe('useCliVersionCheck', () => {
     })
   })
 
-  it('updates PATH-managed Command Code through its self-update command', async () => {
+  it('leaves PATH-managed Command Code updates for manual installation', async () => {
     mockState.preferences.commandcode_cli_source = 'path'
     mockState.commandcodeStatus = {
       installed: true,
@@ -350,11 +368,15 @@ describe('useCliVersionCheck', () => {
     })
     await Promise.resolve()
 
-    expect(transportInvoke).toHaveBeenCalledWith('run_cli_path_update', {
-      command: '/opt/homebrew/bin/cmd',
-      args: ['update'],
-      cliType: 'commandcode',
-    })
+    expect(useUIStore.getState().availableCliUpdates).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: 'commandcode', cliSource: 'path' }),
+      ])
+    )
+    expect(transportInvoke).not.toHaveBeenCalledWith(
+      'run_cli_path_update',
+      expect.anything()
+    )
   })
 
   it('auto-updates a Jean-managed Grok CLI', async () => {
@@ -383,7 +405,7 @@ describe('useCliVersionCheck', () => {
     })
   })
 
-  it('updates a PATH Grok CLI with grok update', async () => {
+  it('leaves PATH-managed Grok updates for manual installation', async () => {
     mockState.preferences.grok_cli_source = 'path'
     mockState.grokStatus = {
       installed: true,
@@ -402,11 +424,15 @@ describe('useCliVersionCheck', () => {
     })
     await Promise.resolve()
 
-    expect(transportInvoke).toHaveBeenCalledWith('run_cli_path_update', {
-      command: '/usr/local/bin/grok',
-      args: ['update'],
-      cliType: 'grok',
-    })
+    expect(useUIStore.getState().availableCliUpdates).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: 'grok', cliSource: 'path' }),
+      ])
+    )
+    expect(transportInvoke).not.toHaveBeenCalledWith(
+      'run_cli_path_update',
+      expect.anything()
+    )
   })
 })
 

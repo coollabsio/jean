@@ -77,6 +77,9 @@ type response struct {
 	contentBlocks []model.ContentBlock
 	cancelled     bool
 	usage         *model.UsageData
+	// Prompt size and model of the latest main-agent API call.
+	contextTokens uint64
+	contextModel  string
 	// errorEmitted: chat:error was emitted for a failed turn.
 	errorEmitted bool
 	// errorText is the chat:error text, for auth-failure detection.
@@ -541,6 +544,9 @@ func (t *tail) handleAssistant(msg any, parent *string) bool {
 	}
 	// Subagent text and thinking belong to the subagent; its tool calls stay.
 	isSubagent := parent != nil
+	if !isSubagent {
+		t.resp.noteContext(field(msg, "message"))
+	}
 
 	for _, block := range array(field(msg, "message"), "content") {
 		switch strOr(block, "type", "") {
@@ -726,6 +732,8 @@ func (t *tail) handleResult(msg any) {
 	// One result per turn; Monitor wake-ups and steers make several turns.
 	if usage, ok := msg.(map[string]any)["usage"]; ok {
 		t.resp.usage = addResultUsage(t.resp.usage, usage, field(msg, "total_cost_usd"))
+		t.resp.usage.ContextTokens = t.resp.contextTokens
+		t.resp.usage.ContextWindow = store.ClaudeContextWindow(field(msg, "modelUsage"), t.resp.contextModel)
 	}
 
 	if denials := array(msg, "permission_denials"); len(denials) > 0 {
@@ -937,6 +945,13 @@ func streamedToolInput(startInput any, buf string) (any, bool) {
 		return nil, false
 	}
 	return parseLine(buf)
+}
+
+// noteContext records the prompt size of one API call.
+func (r *response) noteContext(message any) {
+	if tokens, model := store.ClaudeCallContext(message); tokens > 0 {
+		r.contextTokens, r.contextModel = tokens, model
+	}
 }
 
 // addResultUsage adds one result's usage object to the run total.

@@ -57,6 +57,10 @@ export function ImagePreview({
   )
 
   if (images.length === 0) return null
+  // Unsent images get a gallery of their own, without notes.
+  const readyPaths = images.flatMap(image =>
+    image.loading || !image.path ? [] : [image.path]
+  )
 
   return (
     <div className="flex flex-wrap gap-2 px-4 py-2 md:px-6">
@@ -70,6 +74,7 @@ export function ImagePreview({
             <>
               <ImageLightbox
                 src={image.path}
+                galleryPaths={readyPaths}
                 serverId={serverId}
                 alt={image.filename}
                 thumbnailClassName="h-16 w-16 object-cover rounded-md border border-border/50 bg-muted cursor-pointer hover:border-foreground/20 transition-colors"

@@ -16,8 +16,8 @@ import (
 )
 
 // Shared context files live in <data dir>/git-context; references.json there
-// records which sessions (or worktrees) use each file. Linear, Sentry and
-// Plane contexts share the same references.json.
+// records which sessions (or worktrees) use each file. Linear, Sentry, Plane
+// and Orbit contexts share the same references.json.
 
 // ContextRef tracks the sessions that use one context file.
 type ContextRef struct {
@@ -54,6 +54,7 @@ type ContextReferences struct {
 	Sentry      map[string]ContextRef `json:"sentry"`
 	Discussions map[string]ContextRef `json:"discussions"`
 	Plane       map[string]ContextRef `json:"plane"`
+	Orbit       map[string]ContextRef `json:"orbit"`
 }
 
 // RefKind selects one map of ContextReferences.
@@ -68,6 +69,7 @@ const (
 	RefSentry
 	RefDiscussions
 	RefPlane
+	RefOrbit
 )
 
 // Map returns the map for kind, creating it when nil.
@@ -90,6 +92,8 @@ func (r *ContextReferences) Map(kind RefKind) map[string]ContextRef {
 		m = &r.Discussions
 	case RefPlane:
 		m = &r.Plane
+	case RefOrbit:
+		m = &r.Orbit
 	default:
 		panic(fmt.Sprintf("github: unknown RefKind %d", kind))
 	}
@@ -100,7 +104,7 @@ func (r *ContextReferences) Map(kind RefKind) map[string]ContextRef {
 }
 
 func (r *ContextReferences) fill() {
-	for k := RefIssues; k <= RefPlane; k++ {
+	for k := RefIssues; k <= RefOrbit; k++ {
 		r.Map(k)
 	}
 }
@@ -189,6 +193,27 @@ func AddReference(rt *core.Runtime, kind RefKind, key, sessionID string) error {
 		}
 		entry.OrphanedAt = nil
 		m[key] = entry
+		return nil
+	})
+}
+
+// CopyReferences adds ids[source] to every context of every kind that a
+// source ID uses, so a copy (a forked session or worktree) sees the same
+// context files.
+func CopyReferences(rt *core.Runtime, ids map[string]string) error {
+	return UpdateContextReferences(rt, func(refs *ContextReferences) error {
+		for kind := RefIssues; kind <= RefOrbit; kind++ {
+			m := refs.Map(kind)
+			for key, entry := range m {
+				for _, s := range slices.Clone(entry.Sessions) {
+					if target, ok := ids[s]; ok && !slices.Contains(entry.Sessions, target) {
+						entry.Sessions = append(entry.Sessions, target)
+						entry.OrphanedAt = nil
+					}
+				}
+				m[key] = entry
+			}
+		}
 		return nil
 	})
 }

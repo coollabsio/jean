@@ -3,9 +3,9 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { ZoomableImage } from './zoomable-image'
 
 // Container is 200x200 at the origin, so its center is (100, 100).
-function setup(onSwipe?: (direction: 1 | -1) => void) {
+function setup(onSwipe?: (direction: 1 | -1) => void, onTap?: () => void) {
   render(
-    <ZoomableImage onSwipe={onSwipe}>
+    <ZoomableImage onSwipe={onSwipe} onTap={onTap}>
       <img src="shot.png" alt="shot" />
     </ZoomableImage>
   )
@@ -111,5 +111,44 @@ describe('ZoomableImage', () => {
     pointer('pointerUp', container, 1, 70, 100)
     expect(onSwipe).not.toHaveBeenCalled()
     expect(transform()).toBe('translate(0px, 0px) scale(1)')
+  })
+
+  it('keeps zoomed content inside the stage while panning', () => {
+    const { container, transform } = setup()
+    // The shown image is 200x100 in the 200x200 stage.
+    const img = screen.getByAltText('shot')
+    Object.defineProperty(img, 'offsetWidth', { value: 200 })
+    Object.defineProperty(img, 'offsetHeight', { value: 100 })
+
+    pointer('pointerDown', container, 1, 150, 100, 0)
+    pointer('pointerUp', container, 1, 150, 100, 50)
+    pointer('pointerDown', container, 1, 150, 100, 150)
+    pointer('pointerUp', container, 1, 150, 100, 200)
+    expect(transform()).toBe('translate(-75px, 0px) scale(2.5)')
+
+    // At 2.5x the image is 500x250: it can move 150px sideways, 25px up/down.
+    pointer('pointerDown', container, 1, 100, 100, 1000)
+    pointer('pointerMove', container, 1, -400, 300, 1100)
+    pointer('pointerUp', container, 1, -400, 300, 1100)
+    expect(transform()).toBe('translate(-150px, 25px) scale(2.5)')
+  })
+
+  it('reports a single tap, but not a double tap', () => {
+    vi.useFakeTimers()
+    const onTap = vi.fn()
+    const { container } = setup(undefined, onTap)
+
+    pointer('pointerDown', container, 1, 100, 100, 0)
+    pointer('pointerUp', container, 1, 100, 100, 50)
+    vi.advanceTimersByTime(300)
+    expect(onTap).toHaveBeenCalledTimes(1)
+
+    pointer('pointerDown', container, 1, 100, 100, 1000)
+    pointer('pointerUp', container, 1, 100, 100, 1050)
+    pointer('pointerDown', container, 1, 100, 100, 1150)
+    pointer('pointerUp', container, 1, 100, 100, 1200)
+    vi.advanceTimersByTime(300)
+    expect(onTap).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
   })
 })

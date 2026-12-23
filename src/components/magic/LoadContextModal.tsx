@@ -27,8 +27,6 @@ import { Markdown } from '@/components/ui/markdown'
 import { MessageThreadContextMenu } from '@/components/chat/message-thread-context-menu'
 import { cn } from '@/lib/utils'
 import { Kbd } from '@/components/ui/kbd'
-import { useMagicPreferences } from '@/services/magic'
-import { parseServerResourceKey } from '@/lib/server-resource'
 import { useGhLogin } from '@/hooks/useGhLogin'
 import { useForgeLogin } from '@/hooks/useForgeLogin'
 import { useProjectGitProvider, providerLabels } from '@/services/git-provider'
@@ -62,7 +60,7 @@ interface Tab {
 }
 
 const TABS: Tab[] = [
-  { id: 'contexts', label: 'Contexts', key: '1', icon: Bookmark },
+  { id: 'contexts', label: 'Sessions', key: '1', icon: Bookmark },
   { id: 'issues', label: 'Issues', key: '2', icon: CircleDot },
   { id: 'prs', label: 'PRs', key: '3', icon: GitPullRequest },
   { id: 'security', label: 'Security', key: '4', icon: Shield },
@@ -92,11 +90,6 @@ export function LoadContextModal({
 }: LoadContextModalProps) {
   const queryClient = useQueryClient()
   const { triggerLogin: triggerGhLogin, isGhInstalled } = useGhLogin()
-  const serverId = worktreeId
-    ? parseServerResourceKey(worktreeId)?.serverId
-    : undefined
-  const preferences = useMagicPreferences({ worktreeId }, serverId)
-
   // Resolve the project's git host provider for provider-aware auth + wording.
   const { data: providerInfo, isLoading: isProviderLoading } =
     useProjectGitProvider(worktreePath, { worktreeId })
@@ -161,7 +154,6 @@ export function LoadContextModal({
     refetchSentryContexts: data.refetchSentryContexts,
     refetchContexts: data.refetchContexts,
     renameMutation: data.renameMutation,
-    preferences,
     onClearSearch,
   })
 
@@ -375,7 +367,9 @@ export function LoadContextModal({
         onKeyDown={handleKeyDown}
       >
         <DialogHeader className="px-4 pt-5 pb-2">
-          <DialogTitle>Load Context</DialogTitle>
+          <DialogTitle>
+            {activeTab === 'contexts' ? 'Reference Session' : 'Add Context'}
+          </DialogTitle>
         </DialogHeader>
 
         {/* Tabs */}
@@ -647,7 +641,6 @@ export function LoadContextModal({
               onRenameKeyDown={handlers.handleRenameKeyDown}
               onDeleteContext={handlers.handleDeleteContext}
               onSessionClick={handlers.handleSessionClick}
-              onGenerateSessionContext={handlers.handleGenerateSessionContext}
             />
           )}
         </div>

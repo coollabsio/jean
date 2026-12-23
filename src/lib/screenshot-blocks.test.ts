@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractScreenshotBlocks } from './screenshot-gallery'
+import { extractScreenshotBlocks } from './screenshot-blocks'
 
 describe('extractScreenshotBlocks', () => {
   it('removes every screenshots block and keeps other code blocks', () => {

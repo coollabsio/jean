@@ -259,7 +259,7 @@ func TestStdioHelperBridgesToTheSocket(t *testing.T) {
 	if len(got) != 4 {
 		t.Fatalf("want 4 responses (none for the notification), got %d: %v", len(got), got)
 	}
-	if !strings.Contains(got[0], `"protocolVersion":"2024-11-05"`) || strings.Count(got[1], `"inputSchema"`) != 51 {
+	if !strings.Contains(got[0], `"protocolVersion":"2024-11-05"`) || strings.Count(got[1], `"inputSchema"`) != 52 {
 		t.Errorf("initialize/tools/list: %.200s / %.200s", got[0], got[1])
 	}
 	if !strings.Contains(got[2], `\"executionModes\": [\n    \"plan\",\n    \"build\",\n    \"yolo\",\n    \"supervised\"\n  ]`) {

@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/platform"
@@ -27,6 +28,7 @@ const (
 	devicesFileName    = "push-devices.json"
 	defaultRelayURL    = "https://api.jean.build"
 	presenceTTL        = 75 * time.Second
+	finishDelay        = time.Second
 	dedupeWindow       = 5 * time.Second
 	sendTimeout        = 10 * time.Second
 	failureLogInterval = time.Minute
@@ -75,6 +77,7 @@ var needsInputEvents = map[string]bool{
 	"chat:codex_user_input_request":        true,
 	"chat:codex_dynamic_tool_call_request": true,
 	"chat:opencode_permission_request":     true,
+	"chat:permission_denied":               true, // Claude
 	"terminal:attention":                   true,
 }
 
@@ -125,17 +128,19 @@ type service struct {
 	// input (report_desktop_activity). In memory only.
 	lastDesktopActivity time.Time
 
-	eventMu sync.Mutex // guards recent; held only briefly inside the event sink
+	eventMu sync.Mutex // guards recent and pending; held only briefly inside the event sink
 	recent  map[string]time.Time
+	pending map[string]*time.Timer
 }
 
 // sessionInfo is what a push says about its session. Fields are "" when
 // unknown.
 type sessionInfo struct {
-	Name       string
-	WorktreeID string
-	Project    string
-	Worktree   string
+	Name              string
+	WorktreeID        string
+	Project           string
+	Worktree          string
+	QueueWillContinue bool
 }
 
 func newService(dataDir, relayURL string, lookup func(string) sessionInfo) *service {
@@ -149,6 +154,7 @@ func newService(dataDir, relayURL string, lookup func(string) sessionInfo) *serv
 		activeUntil: map[string]time.Time{},
 		lastFailLog: map[string]time.Time{},
 		recent:      map[string]time.Time{},
+		pending:     map[string]*time.Timer{},
 	}
 }
 
@@ -168,6 +174,7 @@ func sessionLookup(rt *core.Runtime) func(string) sessionInfo {
 			return sessionInfo{}
 		}
 		info := sessionInfo{Name: strings.TrimSpace(m.Name), WorktreeID: m.WorktreeID}
+		info.QueueWillContinue = len(m.QueuedMessages) > 0 && !m.WaitingForInput
 		if data, err := projects.LoadProjectsData(rt); err == nil {
 			if w := data.FindWorktree(m.WorktreeID); w != nil {
 				info.Worktree = w.Name
@@ -416,32 +423,79 @@ func mapEvent(event string, payload json.RawMessage) (n notification, ok bool) {
 // onEvent is the runtime sink. It runs inside Emit, so it never blocks: it
 // dedupes and queues, and drops the notification when the queue is full.
 func (s *service) onEvent(event string, payload json.RawMessage) {
-	if event == "chat:cancelled" {
-		// A stopped turn can still end with chat:done; the user stopped
-		// it, so do not report it as finished.
+	if event == "chat:sending" || event == "chat:cancelled" {
 		var p struct {
 			SessionID string `json:"session_id"`
 		}
-		if json.Unmarshal(payload, &p) == nil && p.SessionID != "" {
+		if json.Unmarshal(payload, &p) != nil || p.SessionID == "" {
+			return
+		}
+		s.eventMu.Lock()
+		defer s.eventMu.Unlock()
+		s.cancelFinish(p.SessionID)
+		key := p.SessionID + "\x00" + statusFinished
+		if event == "chat:sending" {
+			// A fast follow-up can finish inside the previous turn's dedupe window.
+			delete(s.recent, key)
+		} else {
+			// A stopped turn can still emit chat:done.
 			s.claim(notification{SessionID: p.SessionID, Status: statusFinished})
 		}
 		return
 	}
 	n, ok := mapEvent(event, payload)
-	if !ok || !s.claim(n) {
+	if !ok {
 		return
 	}
+	s.eventMu.Lock()
+	defer s.eventMu.Unlock()
+	if n.Status == statusFailed || n.Status == statusPlanReady {
+		s.cancelFinish(n.SessionID)
+	}
+	if !s.claim(n) {
+		return
+	}
+	if n.Status == statusFinished {
+		s.cancelFinish(n.SessionID)
+		var timer *time.Timer
+		timer = time.AfterFunc(finishDelay, func() {
+			// A send can hold the claim while it resolves settings before chat:sending.
+			busy := registry.HasActiveSend(n.SessionID)
+			s.eventMu.Lock()
+			defer s.eventMu.Unlock()
+			if s.pending[n.SessionID] != timer {
+				return
+			}
+			if busy {
+				timer.Reset(finishDelay)
+				return
+			}
+			delete(s.pending, n.SessionID)
+			s.enqueue(n)
+		})
+		s.pending[n.SessionID] = timer
+		return
+	}
+	s.enqueue(n)
+}
+
+// cancelFinish is called with eventMu held.
+func (s *service) cancelFinish(id string) {
+	if timer := s.pending[id]; timer != nil {
+		timer.Stop()
+		delete(s.pending, id)
+	}
+}
+
+func (s *service) enqueue(n notification) {
 	select {
 	case s.queue <- n:
 	default:
 	}
 }
 
-// claim reports whether n was not already sent for the same session and
-// title within the dedupe window, and records it.
+// claim deduplicates a session and status with eventMu held.
 func (s *service) claim(n notification) bool {
-	s.eventMu.Lock()
-	defer s.eventMu.Unlock()
 	now := s.now()
 	for k, at := range s.recent {
 		if now.Sub(at) >= dedupeWindow {
@@ -484,6 +538,9 @@ func (s *service) send(ctx context.Context, n notification) {
 		return
 	}
 	info := s.lookup(n.SessionID)
+	if n.Status == statusFinished && info.QueueWillContinue {
+		return
+	}
 	if n.WorktreeID == "" {
 		n.WorktreeID = info.WorktreeID
 	}

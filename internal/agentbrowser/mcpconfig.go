@@ -438,3 +438,23 @@ func stripJSONCComments(input string) string {
 	}
 	return out.String()
 }
+
+// ServerConfig returns the same registration as the installer for a resolved
+// binary. For TOML configs it also returns the formatted table.
+func ServerConfig(rt *core.Runtime, binary, backend string, opencodeV2 bool) (map[string]any, string) {
+	e := newEntry(binary, rt)
+	switch backend {
+	case "codex", "grok":
+		value := map[string]any{"command": e.command, "args": []any{"mcp"}, "env": e.envMap(), "enabled": true}
+		return value, "[mcp_servers." + MCPServerName + "]\n" + e.tomlTableBody()
+	case "muse":
+		return e.museServer(), ""
+	case "opencode":
+		if opencodeV2 {
+			return e.opencodeV2Server(), ""
+		}
+		return e.opencodeServer(), ""
+	default:
+		return e.claudeServer(), ""
+	}
+}

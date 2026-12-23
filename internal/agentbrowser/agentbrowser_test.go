@@ -694,7 +694,7 @@ func TestInstallCommandInstallsVerifiedPackageAndChromium(t *testing.T) {
 
 	var update UpdateStatus
 	env.dispatch(t, "check_agent_browser_update", `{}`, &update)
-	if !update.Installed || update.UpdateAvailable || *update.LatestVersion != "0.41.0" {
+	if !update.Installed || !update.ManagedInstall || update.UpdateAvailable || *update.LatestVersion != "0.41.0" {
 		t.Fatalf("update = %+v", update)
 	}
 }

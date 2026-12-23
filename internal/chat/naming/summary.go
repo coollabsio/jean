@@ -143,7 +143,7 @@ func saveSummary(rt *core.Runtime, sessionID, projectName, slug, summary string)
 	var resp *model.SaveContextResponse
 	if existing, ok := metadata.Sessions[sessionID]; ok && platform.Exists(filepath.Join(dir, existing)) {
 		path := filepath.Join(dir, existing)
-		if err := platform.WriteFileAtomically(path, []byte(summary)); err != nil {
+		if err := files.WriteContextFile(path, summary); err != nil {
 			return nil, err
 		}
 		resp = &model.SaveContextResponse{ID: core.NewUUID(), Filename: existing, Path: path, Size: uint64(len(summary)), Updated: true}

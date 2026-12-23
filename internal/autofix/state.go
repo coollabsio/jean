@@ -24,6 +24,7 @@ const (
 type projectRuntime struct {
 	lastScanAt       *uint64
 	nextScanAt       uint64
+	scheduledWith    string // Snapshot of the settings used for the last scan.
 	rateLimitedUntil *uint64
 	lastError        *statusError
 	failedIssues     map[uint32]*failedIssue
@@ -111,14 +112,22 @@ func (s *state) requestScan(projectID string) error {
 // beginScanIfDue marks the project scanning and schedules the next scan when
 // it is due.
 func (s *state) beginScanIfDue(projectID string, settings *projects.ProjectAutoFixSettings) bool {
+	// The persisted form compares label and model values across project reloads.
+	encoded, _ := settings.MarshalJSON()
+	current := string(encoded)
 	now := core.NowSecs()
 	interval := max(settings.IntervalMinutes, 1) * 60
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p := s.project(projectID)
-	if p.scanning || now < p.nextScanAt {
+	if p.scanning || (p.rateLimitedUntil != nil && now < *p.rateLimitedUntil) {
 		return false
 	}
+	// A settings change can skip the old interval only once.
+	if now < p.nextScanAt && (p.scheduledWith == "" || p.scheduledWith == current) {
+		return false
+	}
+	p.scheduledWith = current
 	p.scanning = true
 	p.lastScanAt = &now
 	p.nextScanAt = now + interval

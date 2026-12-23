@@ -102,3 +102,9 @@ The Go app needs macOS 12 or later (Go 1.27 and MyGo). Jean 1.0 supports macOS 1
 After the bridge, deb and rpm users update by hand (see [Apps that cannot update themselves](#apps-that-cannot-update-themselves)). The Tauri rpm update fails on systems that accept only signed packages (Fedora 45 sets `_pkgverify_level` to `all`); Jean 1.0 rpm updates fail there too.
 
 Keep the bridge job until most users have moved, then remove it, `scripts/tauri-bridge-latest-json.mjs`, and the Tauri secrets. Keep `scripts/windows/installer.nsh` longer: users who install the Go app by hand over Jean 1.0 also need it.
+
+## CLI and Opinionated updates
+
+Jean automatically updates CLIs that it manages. The update indicator also lists system tools for manual updates. Agent Browser reports `managedInstall` with its update status. On Unix, Jean records its RTK installs because other installers can use the same directory. Older Unix RTK installs need one manual install through Jean before automatic updates can start.
+
+The server checks the installed Opinionated tools in `opinionated_auto_update`. A missing preference enables the six current tools. An empty list disables all of them. Background updates refresh registered plugins and existing skill copies. Use the manual installer to add skills or install a pack for another backend.

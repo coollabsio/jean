@@ -1117,6 +1117,7 @@ export const CompactMessageList = memo(
                 <div key={item.key} className="pb-4">
                   <SteeredPromptGroup
                     texts={item.texts}
+                    sessionId={sessionId}
                     settings={findTurnPrompt(messages, item.globalIndex)}
                     worktreePath={worktreePath}
                     serverId={
@@ -1189,6 +1190,7 @@ export const CompactMessageList = memo(
                 <div>
                   <Markdown
                     streaming={false}
+                    recapBody={latestTextIsRecap}
                     messageId={item.key}
                     sessionId={sessionId}
                   >

@@ -27,7 +27,7 @@ import type { LoadedLinearIssueContext } from '@/types/linear'
 import type { SentryIssueContext } from '@/types/sentry'
 
 export interface ViewingContext {
-  type: 'discussion' | 'saved' | 'linear' | 'plane' | 'sentry'
+  type: 'discussion' | 'saved' | 'linear' | 'plane' | 'orbit' | 'sentry'
   number?: number
   slug?: string
   identifier?: string

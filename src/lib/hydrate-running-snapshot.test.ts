@@ -265,6 +265,37 @@ describe('hydrateRunningSnapshot', () => {
     )
   })
 
+  it('keeps tools that ran after a steer after it when the snapshot is older', () => {
+    // Switching back to the session hydrates from the cached query data,
+    // which was saved before the steer.
+    useChatStore.setState({
+      streamingContentBlocks: {
+        'session-1': [
+          { type: 'tool_use', tool_call_id: 'tool-1' },
+          { type: 'user_input', text: 'also check the docs' },
+          { type: 'tool_use', tool_call_id: 'tool-2' },
+          { type: 'tool_use', tool_call_id: 'tool-3' },
+        ],
+      },
+    })
+
+    hydrateRunningSnapshot(
+      'session-1',
+      assistantMessage({
+        content_blocks: [{ type: 'tool_use', tool_call_id: 'tool-1' }],
+      })
+    )
+
+    expect(useChatStore.getState().streamingContentBlocks['session-1']).toEqual(
+      [
+        { type: 'tool_use', tool_call_id: 'tool-1' },
+        { type: 'user_input', text: 'also check the docs' },
+        { type: 'tool_use', tool_call_id: 'tool-2' },
+        { type: 'tool_use', tool_call_id: 'tool-3' },
+      ]
+    )
+  })
+
   it('does not repeat snapshot tools when live missed events before a steer', () => {
     // The phone slept and lost tool-2 and its text; the steer arrived later.
     useChatStore.setState({

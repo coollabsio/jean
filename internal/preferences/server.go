@@ -35,7 +35,7 @@ var clientOnlyPreferenceKeys = map[string]bool{
 }
 
 // secretPreferenceKeys are replaced by "<key>_configured" booleans.
-var secretPreferenceKeys = []string{"linear_api_key", "plane_api_key", "sentry_auth_token", "http_server_token"}
+var secretPreferenceKeys = []string{"linear_api_key", "plane_api_key", "orbit_api_token", "sentry_auth_token", "http_server_token"}
 
 // ServerPreferencesEnvelope is the get/update_server_preferences result.
 type ServerPreferencesEnvelope struct {
@@ -185,6 +185,7 @@ func GetServerCapabilities() ServerCapabilitiesEnvelope {
 		{"investigate_advisory", "Investigate advisory", DefaultInvestigateAdvisoryPrompt},
 		{"investigate_linear_issue", "Investigate Linear issue", DefaultInvestigateLinearIssuePrompt},
 		{"investigate_sentry_issue", "Investigate Sentry issue", DefaultInvestigateSentryIssuePrompt},
+		{"investigate_orbit_task", "Investigate Orbit task", DefaultInvestigateOrbitTaskPrompt},
 		{"review_comments", "Review comments", DefaultReviewCommentsPrompt},
 	}
 	return ServerCapabilitiesEnvelope{

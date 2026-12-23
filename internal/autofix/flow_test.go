@@ -405,3 +405,32 @@ func TestCreateWorktreeReturnsTheCreationError(t *testing.T) {
 func githubIssue(n uint32) github.IssueContext {
 	return github.IssueContext{Number: n, Title: "t", Comments: []github.Comment{}}
 }
+
+func TestSavedIntervalAppliesOnNextScanTick(t *testing.T) {
+	rt := newCommandRuntime(t)
+	writeFakeGh(t, rt, "[]")
+	settings := testSettings(true)
+	settings.IntervalMinutes = 30
+	project := testProject("p", &settings, false)
+	project.Path = t.TempDir()
+	saveProjects(t, rt, &projects.ProjectsData{Projects: []projects.Project{project}})
+
+	robot.scan(t.Context(), rt)
+	before := robot.status("p")
+	if before.LastScanSummary == nil || *before.NextScanAt != *before.LastScanAt+1800 {
+		t.Fatalf("initial scan: %+v", before)
+	}
+	settings.IntervalMinutes = 2
+	args, err := json.Marshal(map[string]any{"projectId": "p", "autoFixSettings": settings})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := invoke(t, rt, "update_project_settings", string(args)); err != nil {
+		t.Fatal(err)
+	}
+	robot.scan(t.Context(), rt)
+	after := robot.status("p")
+	if *after.NextScanAt != *after.LastScanAt+120 {
+		t.Fatalf("scan after save: %+v", after)
+	}
+}

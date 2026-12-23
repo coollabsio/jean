@@ -70,13 +70,13 @@ import {
   DEFAULT_PR_CONTENT_PROMPT,
   DEFAULT_COMMIT_MESSAGE_PROMPT,
   DEFAULT_CODE_REVIEW_PROMPT,
-  DEFAULT_CONTEXT_SUMMARY_PROMPT,
   DEFAULT_RESOLVE_CONFLICTS_PROMPT,
   DEFAULT_INVESTIGATE_WORKFLOW_RUN_PROMPT,
   DEFAULT_INVESTIGATE_SECURITY_ALERT_PROMPT,
   DEFAULT_INVESTIGATE_ADVISORY_PROMPT,
   DEFAULT_INVESTIGATE_LINEAR_ISSUE_PROMPT,
   DEFAULT_INVESTIGATE_SENTRY_ISSUE_PROMPT,
+  DEFAULT_INVESTIGATE_ORBIT_TASK_PROMPT,
   DEFAULT_RELEASE_NOTES_PROMPT,
   DEFAULT_REVIEW_COMMENTS_PROMPT,
   DEFAULT_PRE_RELEASE_REVIEW_PROMPT,
@@ -337,6 +337,33 @@ const PROMPT_SECTIONS: PromptSection[] = [
         defaultValue: DEFAULT_INVESTIGATE_SENTRY_ISSUE_PROMPT,
         defaultModel: 'claude-opus-5-5',
       },
+      {
+        key: 'investigate_orbit_task',
+        modelKey: 'investigate_orbit_task_model',
+        effortKey: 'investigate_orbit_task_effort',
+        providerKey: 'investigate_orbit_task_provider',
+        backendKey: 'investigate_orbit_task_backend',
+        modeKey: 'investigate_orbit_task_mode',
+        label: 'Investigate Orbit Task',
+        description:
+          'Prompt for analyzing Orbit tasks. Task content and comments are embedded directly in the prompt.',
+        variables: [
+          {
+            name: '{orbitRefs}',
+            description: 'Task identifiers (e.g., ENG-12, ENG-34)',
+          },
+          {
+            name: '{orbitWord}',
+            description: '"task" or "tasks" based on count',
+          },
+          {
+            name: '{orbitContext}',
+            description: 'Full markdown content of the loaded Orbit tasks',
+          },
+        ],
+        defaultValue: DEFAULT_INVESTIGATE_ORBIT_TASK_PROMPT,
+        defaultModel: 'claude-opus-5-5',
+      },
     ],
   },
   {
@@ -513,29 +540,6 @@ const PROMPT_SECTIONS: PromptSection[] = [
     label: 'Session',
     configs: [
       {
-        key: 'context_summary',
-        modelKey: 'context_summary_model',
-        effortKey: 'context_summary_effort',
-        providerKey: 'context_summary_provider',
-        backendKey: 'context_summary_backend',
-        label: 'Context Summary',
-        description:
-          'Prompt for summarizing conversations when saving context.',
-        variables: [
-          {
-            name: '{project_name}',
-            description: 'Name of the current project',
-          },
-          { name: '{date}', description: 'Current timestamp' },
-          {
-            name: '{conversation}',
-            description: 'Full conversation history',
-          },
-        ],
-        defaultValue: DEFAULT_CONTEXT_SUMMARY_PROMPT,
-        defaultModel: 'sonnet',
-      },
-      {
         key: 'session_naming',
         modelKey: 'session_naming_model',
         effortKey: 'session_naming_effort',
@@ -623,6 +627,20 @@ const PROMPT_CONFIGS = PROMPT_SECTIONS.flatMap(s => s.configs)
 const PROMPT_CONFIG_KEYS = new Set(PROMPT_CONFIGS.map(config => config.key))
 const MAGIC_PROMPT_HIGHLIGHT_DURATION_MS = 1800
 
+// Bulk presets still cover the persisted summary fields for older clients.
+const BULK_PROMPTS: Pick<
+  PromptConfig,
+  'modelKey' | 'effortKey' | 'providerKey' | 'backendKey' | 'modeKey'
+>[] = [
+  ...PROMPT_CONFIGS,
+  {
+    modelKey: 'context_summary_model',
+    effortKey: 'context_summary_effort',
+    providerKey: 'context_summary_provider',
+    backendKey: 'context_summary_backend',
+  },
+]
+
 const BULK_REASONING_EFFORT = 'medium'
 
 /** Medium when the model offers it, else the model default. */
@@ -650,7 +668,7 @@ function getBulkReasoningEfforts(
   models: MagicPromptModels
 ): MagicPromptReasoningEfforts {
   const efforts = { ...DEFAULT_MAGIC_PROMPT_EFFORTS }
-  for (const config of PROMPT_CONFIGS) {
+  for (const config of BULK_PROMPTS) {
     if (!config.modelKey || !config.effortKey) continue
     efforts[config.effortKey] = getBulkReasoningEffort(
       catalog,
@@ -729,7 +747,6 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
   // Claude custom provider (e.g. OpenRouter) for "Apply to all prompts".
   // null = Anthropic / global default provider.
   const [bulkProvider, setBulkProvider] = useState<string | null>(null)
-  const [bulkFast, setBulkFast] = useState(false)
   const [bulkMode, setBulkMode] = useState<MagicPromptExecutionMode>('plan')
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const highlightTimeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -1634,11 +1651,20 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     model: string,
     provider: string | null
   ) => {
+    const { baseModel, isFast } = getCatalogModelFastInfo(
+      modelCatalog,
+      backend,
+      model
+    )
     const label =
       getBulkModelOptions(backend, provider).find(
-        option => option.value === model
-      )?.label ?? model
-    setBulkSelection({ backend, model: model as MagicPromptModel, label })
+        option => option.value === baseModel
+      )?.label ?? baseModel
+    setBulkSelection({
+      backend,
+      model: model as MagicPromptModel,
+      label: isFast ? `${label} Fast` : label,
+    })
   }
 
   const handleBulkModelChange = (backend: CliBackend, model: string) => {
@@ -1659,26 +1685,16 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     )
   }
 
-  const bulkFastModel = bulkSelection
-    ? getCatalogModelFastInfo(
-        modelCatalog,
-        bulkSelection.backend,
-        bulkSelection.model
-      ).fastModel
-    : undefined
-
   const handleApplyToAll = useCallback(() => {
     if (!preferences || !bulkSelection) return
-    const { backend } = bulkSelection
+    const { backend, model } = bulkSelection
     if (backend === 'devin' || !magicPromptBackends.includes(backend)) return
-    const model = ((bulkFast && bulkFastModel) ||
-      bulkSelection.model) as MagicPromptModel
     const models = { ...currentModels }
     const backends = { ...currentBackends }
     const modes = { ...currentModes, code_review_fix_mode: bulkMode }
     const providers = { ...DEFAULT_MAGIC_PROMPT_PROVIDERS }
     const provider = backend === 'claude' ? bulkProvider : null
-    for (const config of PROMPT_CONFIGS) {
+    for (const config of BULK_PROMPTS) {
       if (config.modelKey) models[config.modelKey] = model
       if (config.backendKey) backends[config.backendKey] = backend
       if (config.modeKey) modes[config.modeKey] = bulkMode
@@ -1705,8 +1721,6 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     preferences,
     bulkSelection,
     bulkProvider,
-    bulkFast,
-    bulkFastModel,
     bulkMode,
     magicPromptBackends,
     currentModels,
@@ -1825,20 +1839,6 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
               />
             </PopoverContent>
           </Popover>
-          <label
-            className={cn(
-              'flex items-center gap-1.5 text-xs',
-              !bulkFastModel && 'opacity-50'
-            )}
-          >
-            <Switch
-              aria-label="Fast mode for all prompts"
-              checked={bulkFast && Boolean(bulkFastModel)}
-              disabled={!bulkFastModel}
-              onCheckedChange={setBulkFast}
-            />
-            Fast
-          </label>
           <Select
             value={bulkMode}
             onValueChange={value =>

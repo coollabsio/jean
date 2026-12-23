@@ -30,7 +30,7 @@ func init() {
 	store.RegisterBackendLog(model.BackendAntigravity, store.BackendLog{Parse: parseRunToMessage})
 }
 
-// antigravity runs turns through `agy -p --output-format stream-json`.
+// antigravity runs turns through `agy --output-format stream-json`.
 type antigravity struct{}
 
 var (
@@ -73,24 +73,42 @@ func (antigravity) Run(_ context.Context, rt *core.Runtime, req *backend.TurnReq
 	return r.turnResult(), nil
 }
 
-func turnArgs(req *backend.TurnRequest) []string {
-	prompt := req.Message
+func turnPrompt(req *backend.TurnRequest) string {
 	if req.SystemPrompt != "" {
-		prompt = req.SystemPrompt + "\n\n" + req.Message
+		return req.SystemPrompt + "\n\n" + req.Message
 	}
-	args := []string{"-p", prompt, "--output-format", "stream-json"}
+	return req.Message
+}
+
+func turnArgs(req *backend.TurnRequest) []string {
+	// Detached runs must survive Jean closing. Only attached runs can rely on a pipe.
+	args := []string{"--input-format", "text"}
+	if detachedRuns {
+		args = []string{"-p", turnPrompt(req)}
+	}
+	args = append(args, "--output-format", "stream-json")
 	args = append(args, modeArgs(req.ExecutionMode)...)
 	if req.ResumeID != "" {
 		args = append(args, "--conversation", req.ResumeID)
 	}
-	if m, ok := cliModel(req.Model); ok {
-		args = append(args, "--model", m)
-	}
+	var effort string
 	if req.Effort != nil {
-		value, _ := req.Effort.EffortValue()
-		if effort, ok := cliEffort(value); ok {
-			args = append(args, "--effort", effort)
+		effort, _ = req.Effort.EffortValue()
+	}
+	return appendModelArgs(args, req.Model, effort)
+}
+
+func appendModelArgs(args []string, modelID, effort string) []string {
+	if m, ok := cliModel(modelID); ok {
+		args = append(args, "--model", m)
+		// Variant IDs select their own effort. Orchestrator has a fixed budget.
+		_, variant := cliEffort(m[strings.LastIndexByte(m, '-')+1:])
+		if variant || m == "gemini-pro-orchestrator" || strings.HasPrefix(m, "gemini-pro-orchestrator-") {
+			return args
 		}
+	}
+	if e, ok := cliEffort(effort); ok {
+		args = append(args, "--effort", e)
 	}
 	return args
 }
@@ -205,6 +223,12 @@ func runAttached(ev backend.Events, binary string, args []string, req *backend.T
 	defer logFile.Close()
 
 	cmd := platform.CLICommand(binary, req.WorkingDir, args...)
+	// Keep the full handoff outside the Windows CreateProcess command line.
+	prompt := turnPrompt(req)
+	if prompt == "" {
+		return nil, errors.New("Antigravity requires a prompt")
+	}
+	cmd.Stdin = strings.NewReader(prompt)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, fmt.Errorf("Failed to start Antigravity CLI: %v", err)
@@ -257,18 +281,19 @@ func runAttached(ev backend.Events, binary string, args []string, req *backend.T
 	}
 	flush(ev, co)
 
-	if err := cmd.Wait(); err != nil {
+	waitErr := cmd.Wait()
+	if err := r.failure(); err != nil {
+		return nil, err
+	}
+	if waitErr != nil {
 		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
+		if errors.As(waitErr, &exitErr) {
 			return nil, errors.New("Antigravity CLI exited before it completed. Open Settings → Antigravity CLI to check authentication and permissions.")
 		}
-		return nil, fmt.Errorf("Failed to wait for Antigravity CLI: %v", err)
+		return nil, fmt.Errorf("Failed to wait for Antigravity CLI: %v", waitErr)
 	}
 	if !sawResult {
 		return finalizeDeadProcess(r)
-	}
-	if err := r.failure(); err != nil {
-		return nil, err
 	}
 	r.content = strings.TrimSpace(r.content)
 	return r, nil
@@ -340,17 +365,16 @@ func (antigravity) OneShot(_ context.Context, rt *core.Runtime, req backend.OneS
 	if dir == "" {
 		dir = "."
 	}
-	args := []string{"-p", req.Prompt, "--output-format", "json", "--mode", "plan"}
+	if req.Prompt == "" {
+		return "", errors.New("Antigravity requires a prompt")
+	}
+	args := []string{"--input-format", "text", "--output-format", "json", "--mode", "plan"}
 	if req.JSONSchema != "" {
 		args = append(args, "--json-schema", req.JSONSchema)
 	}
-	if m, ok := cliModel(req.Model); ok {
-		args = append(args, "--model", m)
-	}
-	if effort, ok := cliEffort(req.Effort); ok {
-		args = append(args, "--effort", effort)
-	}
+	args = appendModelArgs(args, req.Model, req.Effort)
 	cmd := platform.CLICommand(binary, dir, args...)
+	cmd.Stdin = strings.NewReader(req.Prompt)
 	if err := proc.ApplyExtraArgs(rt, model.BackendAntigravity, cmd); err != nil {
 		return "", err
 	}
@@ -359,6 +383,12 @@ func (antigravity) OneShot(_ context.Context, rt *core.Runtime, req backend.OneS
 	if err := cmd.Run(); err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
+			var result struct {
+				Error string `json:"error"`
+			}
+			if json.Unmarshal(stdout.Bytes(), &result) == nil && result.Error != "" {
+				return "", errors.New(result.Error)
+			}
 			return "", fmt.Errorf("Antigravity one-shot request failed: %s", strings.TrimSpace(stderr.String()))
 		}
 		return "", fmt.Errorf("Failed to run Antigravity one-shot request: %v", err)

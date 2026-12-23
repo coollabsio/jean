@@ -33,11 +33,14 @@ import type { ChatMessage } from '@/types/chat'
  */
 export const SteeredPromptGroup = memo(function SteeredPromptGroup({
   texts,
+  sessionId,
   worktreePath,
   serverId,
   settings,
 }: {
   texts: string[]
+  /** Session whose image gallery the attached images open. */
+  sessionId: string
   worktreePath?: string
   serverId?: string
   settings?: ChatMessage
@@ -93,6 +96,8 @@ export const SteeredPromptGroup = memo(function SteeredPromptGroup({
                       <ImageLightbox
                         key={path}
                         src={path}
+                        galleryPaths={imagePaths}
+                        sessionId={sessionId}
                         serverId={serverId}
                         alt={`Attached image ${idx + 1}`}
                         thumbnailClassName="h-20 max-w-40 object-contain rounded border border-border/50 cursor-pointer hover:border-foreground/20 transition-colors"

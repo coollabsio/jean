@@ -76,15 +76,14 @@ var mimeByExt = map[string]string{
 	"bmp":  "image/bmp",
 	"ico":  "image/x-icon",
 	"avif": "image/avif",
-	"mp4":  "video/mp4", "m4v": "video/mp4",
-	"webm": "video/webm",
-	"mov":  "video/quicktime",
-	"ogv":  "video/ogg",
 }
 
 func mimeTypeFromPath(path string) string {
 	if mime, ok := mimeByExt[strings.ToLower(pathExtension(path))]; ok {
 		return mime
+	}
+	if media := platform.MediaType(path); media != "" {
+		return media
 	}
 	return "application/octet-stream"
 }

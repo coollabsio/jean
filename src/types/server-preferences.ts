@@ -6,6 +6,7 @@ export interface ServerPreferencesEnvelope {
   preferences: Partial<AppPreferences> & {
     linear_api_key_configured?: boolean
     plane_api_key_configured?: boolean
+    orbit_api_token_configured?: boolean
     sentry_auth_token_configured?: boolean
     http_server_token_configured?: boolean
   }

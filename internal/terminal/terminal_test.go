@@ -11,10 +11,14 @@ func TestShellTerminalRunsInputResizesAndStops(t *testing.T) {
 	rt, ev := newRuntime(t)
 	id := "term-shell"
 	t.Cleanup(func() { KillAll() })
+	path := t.TempDir()
 	mustDispatch(t, rt, "start_terminal", map[string]any{
-		"terminalId": id, "worktreePath": t.TempDir(), "cols": 90, "rows": 30,
+		"terminalId": id, "worktreePath": path, "cols": 90, "rows": 30,
 	})
 
+	if !HasActiveWorktreeTerminal(path) || HasActiveWorktreeTerminal(t.TempDir()) {
+		t.Fatal("wrong active worktree")
+	}
 	started, ok := ev.find("terminal:started", id)
 	if !ok || string(started) != `{"terminal_id":"term-shell","cols":90,"rows":30}` {
 		t.Fatalf("terminal:started = %s", started)

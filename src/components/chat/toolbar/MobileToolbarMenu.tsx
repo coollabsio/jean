@@ -19,6 +19,7 @@ import {
   CREATE_MERGE_REMOVE_LABEL,
   isCustomMagicOption,
   isMagicOptionUnavailable,
+  resolveIssueInvestigateType,
   type MagicActionOptions,
   type MagicMenuItemId,
   type MagicMenuOption,
@@ -73,6 +74,7 @@ interface MobileToolbarMenuProps {
   hasOpenPr: boolean
   hasIssueContexts: boolean
   hasSentryContexts?: boolean
+  hasOrbitContexts?: boolean
   hasPrContexts: boolean
   hasAdvisoryContexts?: boolean
 
@@ -95,6 +97,7 @@ export function MobileToolbarMenu({
   hasOpenPr,
   hasIssueContexts,
   hasSentryContexts = false,
+  hasOrbitContexts = false,
   hasPrContexts,
   hasAdvisoryContexts = false,
   onLoadContext,
@@ -135,6 +138,7 @@ export function MobileToolbarMenu({
     hasOpenPr,
     hasIssueContexts,
     hasSentryContexts,
+    hasOrbitContexts,
     hasPrContexts,
     hasAdvisoryContexts,
   }
@@ -177,7 +181,7 @@ export function MobileToolbarMenu({
     'investigate-issue': () =>
       dispatchMagicCommand({
         command: 'investigate',
-        type: hasIssueContexts ? 'issue' : 'sentry-issue',
+        type: resolveIssueInvestigateType(availability),
       }),
     'investigate-pr': () =>
       dispatchMagicCommand({ command: 'investigate', type: 'pr' }),

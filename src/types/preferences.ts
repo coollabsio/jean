@@ -132,6 +132,8 @@ export interface MagicPrompts {
   investigate_linear_issue: string | null
   /** Prompt for investigating Sentry issues with embedded event context */
   investigate_sentry_issue: string | null
+  /** Prompt for investigating Orbit tasks (context embedded in prompt) */
+  investigate_orbit_task: string | null
   /** Prompt for addressing inline PR review comments */
   review_comments: string | null
   /** Prompt for reviewing all changes against the base branch before a release */
@@ -640,6 +642,59 @@ Investigate the loaded Linear {linearWord} ({linearRefs})
 
 </guidelines>`
 
+/** Default prompt for investigating Orbit tasks */
+export const DEFAULT_INVESTIGATE_ORBIT_TASK_PROMPT = `<task>
+
+Investigate the loaded Orbit {orbitWord} ({orbitRefs})
+
+</task>
+
+
+<orbit_task_context>
+
+{orbitContext}
+
+</orbit_task_context>
+
+
+<instructions>
+
+1. Read the Orbit task context above carefully to understand the full problem description and comments
+2. Analyze the problem:
+   - What is the expected vs actual behavior?
+   - Are there error messages, stack traces, or reproduction steps?
+3. Explore the codebase to find relevant code:
+   - Search for files/functions mentioned in the {orbitWord}
+   - Read source files to understand current implementation
+   - Trace the affected code path
+4. Identify root cause:
+   - Where does the bug originate OR where should the feature be implemented?
+   - What constraints/edge cases need handling?
+   - Any related issues or tech debt?
+5. Check for regression:
+   - If this is a bug fix, determine if this is a regression
+   - Look at git history or related code to understand if the feature previously worked
+   - Identify what change may have caused the regression
+6. Propose solution:
+   - Clear explanation of needed changes
+   - Specific files to modify
+   - Potential risks/trade-offs
+   - Test cases to verify
+
+</instructions>
+
+
+<guidelines>
+
+- The Orbit task content is included above — use it as the primary source of requirements
+- Be thorough but focused - investigate deeply without getting sidetracked
+- Ask clarifying questions if requirements are unclear
+- If multiple solutions exist, explain trade-offs
+- Reference specific file paths and line numbers
+- Present found issues, gaps, risks, and recommended fixes in Markdown tables (for example: | # | Finding | Location | Impact | Recommended fix |), not long prose lists
+
+</guidelines>`
+
 /** Default prompt for investigating Sentry issues */
 export const DEFAULT_INVESTIGATE_SENTRY_ISSUE_PROMPT = `<task>
 
@@ -1016,6 +1071,7 @@ export const DEFAULT_MAGIC_PROMPTS: MagicPrompts = {
   investigate_advisory: null,
   investigate_linear_issue: null,
   investigate_sentry_issue: null,
+  investigate_orbit_task: null,
   review_comments: null,
   pre_release_review: null,
 }
@@ -1038,6 +1094,7 @@ export interface MagicPromptModels {
   investigate_advisory_model: MagicPromptModel
   investigate_linear_issue_model: MagicPromptModel
   investigate_sentry_issue_model: MagicPromptModel
+  investigate_orbit_task_model: MagicPromptModel
   review_comments_model: MagicPromptModel
 }
 
@@ -1060,6 +1117,7 @@ export interface MagicPromptReasoningEfforts {
   investigate_advisory_effort: MagicPromptReasoningEffort
   investigate_linear_issue_effort: MagicPromptReasoningEffort
   investigate_sentry_issue_effort: MagicPromptReasoningEffort
+  investigate_orbit_task_effort: MagicPromptReasoningEffort
   review_comments_effort: MagicPromptReasoningEffort
 }
 
@@ -1079,6 +1137,7 @@ export const DEFAULT_MAGIC_PROMPT_MODELS: MagicPromptModels = {
   investigate_advisory_model: 'claude-opus-5-5',
   investigate_linear_issue_model: 'claude-opus-5-5',
   investigate_sentry_issue_model: 'claude-opus-5-5',
+  investigate_orbit_task_model: 'claude-opus-5-5',
   review_comments_model: 'claude-opus-5-5',
 }
 
@@ -1100,6 +1159,7 @@ function makeMagicPromptModelsPreset(
     investigate_advisory_model: model,
     investigate_linear_issue_model: model,
     investigate_sentry_issue_model: model,
+    investigate_orbit_task_model: model,
     review_comments_model: model,
   }
 }
@@ -1171,6 +1231,7 @@ export const DEFAULT_MAGIC_PROMPT_EFFORTS: MagicPromptReasoningEfforts = {
   investigate_advisory_effort: null,
   investigate_linear_issue_effort: null,
   investigate_sentry_issue_effort: null,
+  investigate_orbit_task_effort: null,
   review_comments_effort: null,
 }
 
@@ -1188,6 +1249,7 @@ export interface MagicPromptModes {
   investigate_advisory_mode: MagicPromptExecutionMode
   investigate_linear_issue_mode: MagicPromptExecutionMode
   investigate_sentry_issue_mode: MagicPromptExecutionMode
+  investigate_orbit_task_mode: MagicPromptExecutionMode
   /** Mode for sessions created when sending code-review findings to fix */
   code_review_fix_mode: MagicPromptExecutionMode
   review_comments_mode: MagicPromptExecutionMode
@@ -1203,6 +1265,7 @@ export const DEFAULT_MAGIC_PROMPT_MODES: MagicPromptModes = {
   investigate_advisory_mode: 'plan',
   investigate_linear_issue_mode: 'plan',
   investigate_sentry_issue_mode: 'plan',
+  investigate_orbit_task_mode: 'plan',
   code_review_fix_mode: 'plan',
   review_comments_mode: 'plan',
   resolve_conflicts_mode: 'yolo',
@@ -1221,6 +1284,7 @@ export const GROK_DEFAULT_MAGIC_PROMPT_MODES: MagicPromptModes = {
   investigate_advisory_mode: 'yolo',
   investigate_linear_issue_mode: 'yolo',
   investigate_sentry_issue_mode: 'yolo',
+  investigate_orbit_task_mode: 'yolo',
 }
 
 /** Codex preset: heavier reasoning for investigations, lighter for simple generation */
@@ -1239,6 +1303,7 @@ export const CODEX_DEFAULT_MAGIC_PROMPT_EFFORTS: MagicPromptReasoningEfforts = {
   investigate_advisory_effort: 'medium',
   investigate_linear_issue_effort: 'medium',
   investigate_sentry_issue_effort: 'medium',
+  investigate_orbit_task_effort: 'medium',
   review_comments_effort: 'medium',
 }
 
@@ -1267,6 +1332,7 @@ export interface MagicPromptProviders {
   investigate_advisory_provider: string | null
   investigate_linear_issue_provider: string | null
   investigate_sentry_issue_provider: string | null
+  investigate_orbit_task_provider: string | null
   review_comments_provider: string | null
 }
 
@@ -1286,6 +1352,7 @@ export const DEFAULT_MAGIC_PROMPT_PROVIDERS: MagicPromptProviders = {
   investigate_advisory_provider: null,
   investigate_linear_issue_provider: null,
   investigate_sentry_issue_provider: null,
+  investigate_orbit_task_provider: null,
   review_comments_provider: null,
 }
 
@@ -1309,6 +1376,7 @@ export interface MagicPromptBackends {
   investigate_advisory_backend: string | null
   investigate_linear_issue_backend: string | null
   investigate_sentry_issue_backend: string | null
+  investigate_orbit_task_backend: string | null
   review_comments_backend: string | null
 }
 
@@ -1328,6 +1396,7 @@ export const DEFAULT_MAGIC_PROMPT_BACKENDS: MagicPromptBackends = {
   investigate_advisory_backend: null,
   investigate_linear_issue_backend: null,
   investigate_sentry_issue_backend: null,
+  investigate_orbit_task_backend: null,
   review_comments_backend: null,
 }
 
@@ -1347,6 +1416,7 @@ function makeBackendsPreset(backend: string): MagicPromptBackends {
     investigate_advisory_backend: backend,
     investigate_linear_issue_backend: backend,
     investigate_sentry_issue_backend: backend,
+    investigate_orbit_task_backend: backend,
     review_comments_backend: backend,
   }
 }
@@ -1521,11 +1591,11 @@ export interface AppPreferences {
   default_codex_model_verbosity: CodexModelVerbosity // Default model verbosity for Codex chat: 'low' | 'medium' | 'high'
   default_grok_reasoning_effort: GrokReasoningEffort // Default reasoning effort for Grok: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
   codex_goal_execution_mode: CodexGoalExecutionMode // Execution mode used when starting a Codex /goal
-  codex_auto_steer_enabled: boolean // Steer prompts into a running Codex turn instead of queueing (default: false)
-  opencode_auto_steer_enabled: boolean // Steer prompts into a running OpenCode turn instead of queueing (default: false)
-  pi_auto_steer_enabled: boolean // Steer prompts into a running PI turn instead of queueing (default: false)
+  codex_auto_steer_enabled: boolean // Steer prompts into a running Codex turn instead of queueing (default: true)
+  opencode_auto_steer_enabled: boolean // Steer prompts into a running OpenCode turn instead of queueing (default: true)
+  pi_auto_steer_enabled: boolean // Steer prompts into a running PI turn instead of queueing (default: true)
   pi_agent_owns_policy: boolean // Let PI own tools, extensions, and system/project instructions
-  claude_auto_steer_enabled: boolean // Steer prompts into a running Claude turn via the detached host (Unix only, default: false)
+  claude_auto_steer_enabled: boolean // Steer prompts into a running Claude turn via the detached host (Unix only, default: true)
   cli_extra_args: Partial<Record<CliBackend, string>> // Extra CLI flags per backend, split with shell-words rules (issue #335)
   claude_auto_compact_window: string | null // Claude `--autocompact` value ('auto', '200k'..'1M'); null = Claude's own setting
   codex_auto_compact_token_limit: number | null // Codex `model_auto_compact_token_limit`; null = Codex's own setting
@@ -1534,7 +1604,7 @@ export interface AppPreferences {
   copilot_max_concurrent_subagents: number | null // Copilot `COPILOT_SUBAGENT_MAX_CONCURRENT` (1-256); null = Copilot's own default (set by the plan)
   opencode_auto_compact: boolean | null // OpenCode `compaction.auto`; null = OpenCode's own setting
   pi_auto_compact: boolean | null // PI `set_auto_compaction` (PI saves it); null = PI's own setting
-  grok_auto_steer_enabled: boolean // Steer prompts into a running Grok turn instead of queueing (default: false)
+  grok_auto_steer_enabled: boolean // Steer prompts into a running Grok turn instead of queueing (default: true)
   kimi_auto_steer_enabled?: boolean // Reserved for Kimi Code steering support
   devin_auto_steer_enabled?: boolean // Reserved for Devin steering support
   antigravity_auto_steer_enabled?: boolean // Reserved until Antigravity headless mode supports steering
@@ -1551,6 +1621,8 @@ export interface AppPreferences {
   plane_api_key?: string | null // Global Plane API key (inherited by all projects)
   plane_workspace_slug?: string | null // Global Plane workspace slug
   plane_base_url?: string | null // Plane API base URL, null = Plane Cloud
+  orbit_api_token?: string | null // Global Orbit API token (inherited by all projects)
+  orbit_base_url?: string | null // Orbit instance URL, null = https://app.orbit.so
   magic_models_auto_initialized: boolean // Whether magic prompt models were auto-set based on installed backends
   commit_close_issue?: boolean // Commit magic: add "Closes #N" for the worktree's linked GitHub issue
   claude_cli_source: 'jean' | 'path' // Claude CLI source: 'jean' (managed) or 'path' (system PATH)
@@ -1923,8 +1995,10 @@ export type ClaudeModel =
   | 'claude-fable-5-2'
   | 'claude-fable-5-1'
   | 'claude-fable-5'
+  | 'claude-opus-5-6'
   | 'claude-opus-5-5'
   | 'claude-opus-5'
+  | 'claude-sonnet-5-6'
   | 'claude-sonnet-5-5'
   | 'claude-haiku-5-5'
   | 'claude-sonnet-5'
@@ -1947,6 +2021,8 @@ export type ClaudeModel =
   | 'haiku'
 
 export const modelOptions: { value: ClaudeModel; label: string }[] = [
+  { value: 'claude-opus-5-6', label: 'Claude Opus 5.6' },
+  { value: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' },
   { value: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
   { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
   { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
@@ -2130,7 +2206,7 @@ export function toProviderAliasModel(model: string): string {
 }
 
 /**
- * First-party Claude id for a provider alias (`opus` -> `claude-opus-5-5`).
+ * First-party Claude id for a provider alias (`opus` -> `claude-opus-5-6`).
  * A session saved under a custom provider keeps the alias. Without the
  * provider, the alias is not in the model list, so the toolbar shows the raw
  * alias and the wrong reasoning control. Other models are returned unchanged.
@@ -2927,6 +3003,15 @@ export function getEditorLabel(editor: EditorApp | undefined): string {
   return option?.label ?? 'Editor'
 }
 
+export const DEFAULT_OPINIONATED_AUTO_UPDATE = [
+  'rtk',
+  'caveman',
+  'superpowers',
+  'pstack',
+  'tstack',
+  'security-audit',
+]
+
 export const defaultPreferences: AppPreferences = {
   theme: 'dark',
   selected_model: 'claude-opus-5-5',
@@ -2992,7 +3077,7 @@ export const defaultPreferences: AppPreferences = {
   has_seen_external_display_zoom_tip: false, // Default: show tip once on 1× + non-100% zoom
   show_full_file_path: false, // Default: show filename only
   spellcheck_enabled: true, // Default: enabled
-  chrome_enabled: true, // Default: enabled
+  chrome_enabled: false,
   zoom_level: ZOOM_LEVEL_DEFAULT,
   mobile_zoom_level: ZOOM_LEVEL_DEFAULT,
   sync_zoom_levels: true,
@@ -3007,8 +3092,8 @@ export const defaultPreferences: AppPreferences = {
   favorite_base_branches: [],
   favorite_magic_options: [],
   fast_mode_models: [],
-  opinionated_auto_update: [],
-  default_execution_mode: 'yolo', // Default: Full access
+  opinionated_auto_update: DEFAULT_OPINIONATED_AUTO_UPDATE,
+  default_execution_mode: 'supervised',
   default_backend: 'claude', // Default: Claude
   disabled_backends: [], // Default: every backend enabled
   default_new_session_kind: 'chat', // Default: Jean Chat for CMD+T
@@ -3029,11 +3114,11 @@ export const defaultPreferences: AppPreferences = {
   default_codex_model_verbosity: 'medium', // Default: medium verbosity (not low — Jean #535)
   default_grok_reasoning_effort: 'high', // Default: high reasoning
   codex_goal_execution_mode: 'build', // Default: build mode for goals
-  codex_auto_steer_enabled: false, // Default: queue while Codex is running
-  opencode_auto_steer_enabled: false, // Default: queue while OpenCode is running
-  pi_auto_steer_enabled: false, // Default: queue while PI is running
+  codex_auto_steer_enabled: true,
+  opencode_auto_steer_enabled: true,
+  pi_auto_steer_enabled: true,
   pi_agent_owns_policy: false, // Default: Jean maps execution modes and injects its system prompt
-  claude_auto_steer_enabled: false, // Default: queue while Claude is running
+  claude_auto_steer_enabled: true,
   cli_extra_args: {},
   claude_auto_compact_window: null, // Default: use Claude's own auto-compact setting
   codex_auto_compact_token_limit: null, // Default: use Codex's own auto-compact setting
@@ -3042,7 +3127,7 @@ export const defaultPreferences: AppPreferences = {
   copilot_max_concurrent_subagents: null, // Default: Copilot's own limit
   opencode_auto_compact: null, // Default: use OpenCode's own auto-compact setting
   pi_auto_compact: null, // Default: use PI's own auto-compact setting
-  grok_auto_steer_enabled: false, // Default: queue while Grok is running
+  grok_auto_steer_enabled: true,
   kimi_auto_steer_enabled: false,
   devin_auto_steer_enabled: false,
   antigravity_auto_steer_enabled: false,

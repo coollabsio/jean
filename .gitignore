@@ -38,6 +38,7 @@ docs/superpowers/
 
 # MyGo build output
 /build/
+/.mygo/
 
 # Local install logs and build scratch (scripts/install-local-go-*.mjs)
 /tmp/

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 
 	"github.com/coollabsio/jean/internal/chat/backend"
@@ -26,10 +27,12 @@ type UpdateSessionStateArgs struct {
 	WorktreePath string `json:"worktreePath"`
 	SessionID    string `json:"sessionId"`
 
-	AnsweredQuestions                   *[]string                            `json:"answeredQuestions"`
-	SubmittedAnswers                    *map[string]model.Value              `json:"submittedAnswers"`
-	FixedFindings                       *[]string                            `json:"fixedFindings"`
-	PendingPermissionDenials            *[]model.PermissionDenial            `json:"pendingPermissionDenials"`
+	AnsweredQuestions        *[]string                 `json:"answeredQuestions"`
+	SubmittedAnswers         *map[string]model.Value   `json:"submittedAnswers"`
+	FixedFindings            *[]string                 `json:"fixedFindings"`
+	PendingPermissionDenials *[]model.PermissionDenial `json:"pendingPermissionDenials"`
+	// The Codex (except MCP elicitation) and OpenCode request lists below are
+	// ignored: the backend owns its live requests. Clients still send them.
 	PendingCodexPermissionRequests      *[]model.CodexPermissionRequest      `json:"pendingCodexPermissionRequests"`
 	PendingOpencodePermissionRequests   *[]model.OpenCodePermissionRequest   `json:"pendingOpencodePermissionRequests"`
 	PendingCodexCommandApprovalRequests *[]model.CodexCommandApprovalRequest `json:"pendingCodexCommandApprovalRequests"`
@@ -153,13 +156,15 @@ func UpdateSessionState(rt *core.Runtime, a UpdateSessionStateArgs) error {
 		setIf(&s.AnsweredQuestions, a.AnsweredQuestions)
 		setIf(&s.SubmittedAnswers, a.SubmittedAnswers)
 		setIf(&s.FixedFindings, a.FixedFindings)
-		setIf(&s.PendingPermissionDenials, a.PendingPermissionDenials)
-		setIf(&s.PendingCodexPermissionRequests, a.PendingCodexPermissionRequests)
-		setIf(&s.PendingOpencodePermissionRequests, a.PendingOpencodePermissionRequests)
-		setIf(&s.PendingCodexCommandApprovalRequests, a.PendingCodexCommandApprovalRequests)
-		setIf(&s.PendingCodexUserInputRequests, a.PendingCodexUserInputRequests)
+		// Live requests (model.DropOrphanedRequests) belong to the backend
+		// that waits on them: a client that missed one would write it away.
+		// The client still owns the after-turn Claude denials.
+		if a.PendingPermissionDenials != nil {
+			live := slices.DeleteFunc(slices.Clone(s.PendingPermissionDenials), func(d model.PermissionDenial) bool { return d.RPCID == nil })
+			afterTurn := slices.DeleteFunc(slices.Clone(*a.PendingPermissionDenials), func(d model.PermissionDenial) bool { return d.RPCID != nil })
+			s.PendingPermissionDenials = append(afterTurn, live...)
+		}
 		setIf(&s.PendingCodexMCPElicitationRequests, a.PendingCodexMCPElicitationRequests)
-		setIf(&s.PendingCodexDynamicToolCallRequests, a.PendingCodexDynamicToolCallRequests)
 		if a.DeniedMessageContext != nil {
 			s.DeniedMessageContext = a.DeniedMessageContext
 		}

@@ -204,6 +204,14 @@ func saveContextFileCmd(_ context.Context, rt *core.Runtime, a saveContextFileAr
 	return nil, nil
 }
 
+// WriteContextFile keeps legacy summary writes within the reader's limit.
+func WriteContextFile(path, content string) error {
+	if len(content) > maxPreviewSize {
+		return fmt.Errorf("Context file too large (max %d bytes)", maxPreviewSize)
+	}
+	return platform.WriteFileAtomically(path, []byte(content))
+}
+
 // SaveContextFile writes "<project>-<unix>-<slug>.md" under session-context.
 func SaveContextFile(rt *core.Runtime, projectName, slug, content string) (*model.SaveContextResponse, error) {
 	dir, err := SavedContextsDir(rt)
@@ -212,7 +220,7 @@ func SaveContextFile(rt *core.Runtime, projectName, slug, content string) (*mode
 	}
 	filename := fmt.Sprintf("%s-%d-%s.md", sanitizeForFilename(projectName), core.NowSecs(), sanitizeForFilename(slug))
 	path := filepath.Join(dir, filename)
-	if err := platform.WriteFileAtomically(path, []byte(content)); err != nil {
+	if err := WriteContextFile(path, content); err != nil {
 		return nil, err
 	}
 	return &model.SaveContextResponse{ID: core.NewUUID(), Filename: filename, Path: path, Size: uint64(len(content))}, nil

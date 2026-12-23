@@ -26,6 +26,7 @@ import {
 import type { SentryProjectLink } from '@/types/projects'
 import { overrideHint } from './override-hint'
 import { PlaneProjectSection } from './PlaneProjectSection'
+import { OrbitProjectSection } from './OrbitProjectSection'
 
 function assignedSentryProjects(project: {
   sentry_projects?: SentryProjectLink[]
@@ -338,6 +339,8 @@ export function IntegrationsPane({ projectId }: { projectId: string }) {
       </SettingsSection>
 
       <PlaneProjectSection projectId={projectId} />
+
+      <OrbitProjectSection projectId={projectId} />
 
       <SettingsSection title="Sentry Integration">
         <InlineField

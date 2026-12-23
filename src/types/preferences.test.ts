@@ -312,8 +312,8 @@ describe('toProviderAliasModel', () => {
 
 describe('fromProviderAliasModel', () => {
   it('maps a provider alias to the newest first-party id of its family', () => {
-    expect(fromProviderAliasModel('opus')).toBe('claude-opus-5-5')
-    expect(fromProviderAliasModel('sonnet')).toBe('claude-sonnet-5-5')
+    expect(fromProviderAliasModel('opus')).toBe('claude-opus-5-6')
+    expect(fromProviderAliasModel('sonnet')).toBe('claude-sonnet-5-6')
   })
 
   it('keeps aliases in the model list, full ids, and other models', () => {

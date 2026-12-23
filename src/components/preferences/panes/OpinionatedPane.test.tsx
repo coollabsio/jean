@@ -19,6 +19,8 @@ vi.mock('@/lib/transport', () => {
 
 vi.mock('@/lib/platform', () => ({
   openExternal: vi.fn(),
+  getServerPlatform: () => 'linux',
+  isServerWindows: () => false,
 }))
 
 const prefs = vi.hoisted(() => ({
