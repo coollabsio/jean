@@ -21,7 +21,8 @@ import (
 )
 
 // projectsMu serializes reads and writes of projects.json within the process.
-// It does not cover a caller's load-modify-save sequence.
+// It covers a caller's load-modify-save sequence only through
+// UpdateProjectsData.
 var projectsMu sync.Mutex
 
 const projectsBackupCount = 3
@@ -158,6 +159,26 @@ func LoadProjectsData(rt *core.Runtime) (*ProjectsData, error) {
 func SaveProjectsData(rt *core.Runtime, data *ProjectsData) error {
 	projectsMu.Lock()
 	defer projectsMu.Unlock()
+	path, err := ProjectsPath(rt)
+	if err != nil {
+		return err
+	}
+	return saveProjectsDataFile(path, data)
+}
+
+// UpdateProjectsData loads projects.json, applies fn and saves the result,
+// all under one lock, so a concurrent UpdateProjectsData cannot drop the
+// change. When fn returns an error, nothing is saved.
+func UpdateProjectsData(rt *core.Runtime, fn func(*ProjectsData) error) error {
+	projectsMu.Lock()
+	defer projectsMu.Unlock()
+	data, err := loadProjectsDataLocked(rt)
+	if err != nil {
+		return err
+	}
+	if err := fn(data); err != nil {
+		return err
+	}
 	path, err := ProjectsPath(rt)
 	if err != nil {
 		return err

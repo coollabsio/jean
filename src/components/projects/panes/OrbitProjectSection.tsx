@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { usePreferences } from '@/services/preferences'
 import { useProjects } from '@/services/projects'
 import {
+  hasGlobalOrbitToken,
   hasOrbitAccess,
   isOrbitAuthError,
   orbitQueryKeys,
@@ -39,7 +40,7 @@ function errorText(error: unknown): string {
 export function OrbitProjectSection({ projectId }: { projectId: string }) {
   const { data: projects = [] } = useProjects()
   const project = projects.find(candidate => candidate.id === projectId)
-  const { data: preferences } = usePreferences()
+  const { data: preferences } = usePreferences(project?.serverId)
   const updateOrbit = useUpdateProjectOrbitSettings()
   const queryClient = useQueryClient()
 
@@ -86,6 +87,7 @@ export function OrbitProjectSection({ projectId }: { projectId: string }) {
   return (
     <SettingsSection title="Orbit Integration">
       <OrbitSettingsForm
+        key={projectId}
         saved={{
           apiToken: settings.api_token ?? '',
           baseUrl: settings.base_url ?? '',
@@ -93,7 +95,7 @@ export function OrbitProjectSection({ projectId }: { projectId: string }) {
         hints={{
           apiToken: overrideHint(
             !!settings.api_token,
-            preferences?.orbit_api_token ? 'token set' : 'none'
+            hasGlobalOrbitToken(preferences) ? 'token set' : 'none'
           ),
           baseUrl: overrideHint(
             !!settings.base_url,
@@ -103,6 +105,12 @@ export function OrbitProjectSection({ projectId }: { projectId: string }) {
         isSaving={updateOrbit.isPending}
         onSave={changes =>
           save({
+            // A new token or instance can point at another workspace, so
+            // the old workspace and project IDs no longer apply
+            ...(Object.keys(changes).length > 0 && {
+              workspace_id: null,
+              project_ids: null,
+            }),
             ...(changes.apiToken !== undefined && {
               api_token: changes.apiToken || null,
             }),

@@ -475,11 +475,14 @@ async function buildPrompt(
         args
       ),
     ])
-    const refs = (contexts ?? []).map(c => c.identifier).join(', ')
-    const word = (contexts ?? []).length === 1 ? 'task' : 'tasks'
-    const orbitContext = (contentItems ?? [])
-      .map(c => c.content)
-      .join('\n\n---\n\n')
+    // Context writing can fail during worktree creation. Throw so the caller
+    // keeps the flag and retries instead of sending a prompt with no task.
+    if (!contexts?.length || !contentItems?.length) {
+      throw new Error(`Orbit task context not loaded for ${worktreeId}`)
+    }
+    const refs = contexts.map(c => c.identifier).join(', ')
+    const word = contexts.length === 1 ? 'task' : 'tasks'
+    const orbitContext = contentItems.map(c => c.content).join('\n\n---\n\n')
     const customPrompt = preferences?.magic_prompts?.investigate_orbit_task
     const template =
       customPrompt && customPrompt.trim()
@@ -488,7 +491,7 @@ async function buildPrompt(
     return template
       .replace(/\{orbitWord\}/g, word)
       .replace(/\{orbitRefs\}/g, refs)
-      .replace(/\{orbitContext\}/g, orbitContext)
+      .replace(/\{orbitContext\}/g, () => orbitContext)
   }
 
   // advisory

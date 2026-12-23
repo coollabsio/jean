@@ -676,7 +676,7 @@ export function useInvestigateHandlers({
         prompt = template
           .replace(/\{orbitWord\}/g, word)
           .replace(/\{orbitRefs\}/g, refs)
-          .replace(/\{orbitContext\}/g, orbitContext)
+          .replace(/\{orbitContext\}/g, () => orbitContext)
       } else {
         const contexts = await queryClient.fetchQuery({
           queryKey: ['investigate-contexts', 'advisory', activeWorktreeId],

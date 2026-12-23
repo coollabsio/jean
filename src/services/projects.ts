@@ -157,8 +157,10 @@ export const projectsQueryKeys = {
 export function invalidateProjectLists(
   queryClient: ReturnType<typeof useQueryClient>
 ) {
-  queryClient.invalidateQueries({ queryKey: projectsQueryKeys.list() })
-  queryClient.invalidateQueries({ queryKey: ['multi-server', 'projects'] })
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: projectsQueryKeys.list() }),
+    queryClient.invalidateQueries({ queryKey: ['multi-server', 'projects'] }),
+  ])
 }
 
 export interface RecentWorktreesData {
@@ -1227,6 +1229,7 @@ export function useCreateWorktreeFromExistingBranch() {
       prContext,
       securityContext,
       advisoryContext,
+      orbitContext,
       background: _background,
       autoOpenInJean,
     }: {
@@ -1279,6 +1282,8 @@ export function useCreateWorktreeFromExistingBranch() {
       }
       /** Advisory context to pass when creating a worktree from a repository advisory */
       advisoryContext?: AdvisoryContext
+      /** Orbit task to link to the worktree */
+      orbitContext?: OrbitTaskDetail
     }): Promise<Worktree> => {
       if (!isTauri()) {
         throw new Error('No backend connection')
@@ -1297,6 +1302,7 @@ export function useCreateWorktreeFromExistingBranch() {
           prContext,
           securityContext,
           advisoryContext,
+          orbitContext,
           autoOpenInJean: autoOpenInJean ?? !_background,
         }
       )
@@ -1417,13 +1423,9 @@ function handleWorktreeReady(
   // Project list carries worktree_count; keep sidebar counts in sync
   invalidateProjectLists(queryClient)
 
-  // Skip auto-navigation for MCP/background-created worktrees. Only consume the
-  // CMD+Click background counter for interactive worktree creations so unrelated
-  // MCP events cannot steal it.
-  const isBackground = autoOpenInJean
-    ? useUIStore.getState().consumePendingBackgroundCreation()
-    : true
-  const shouldAutoOpen = autoOpenInJean && !isBackground
+  // Skip auto-navigation for MCP/background-created worktrees: CMD+Click
+  // creations send autoOpenInJean=false to the backend.
+  const shouldAutoOpen = autoOpenInJean
 
   // Keep the project visible, but only select the new worktree for interactive
   // creations. MCP create_worktree defaults to autoOpenInJean=false.

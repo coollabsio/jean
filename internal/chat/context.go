@@ -174,24 +174,30 @@ func instructionsBlock(parts []string) string {
 // claudeContextSummary counts the loaded context files by kind, as the
 // Claude combined file lists them.
 func claudeContextSummary(paths []string) string {
+	in := func(dir, marker string) func(string) bool {
+		return func(path string) bool { return strings.Contains(path, dir) && strings.Contains(path, marker) }
+	}
 	kinds := []struct {
-		dir, marker, label string
+		label string
+		is    func(path string) bool
 	}{
-		{"git-context", "-issue-", "GitHub Issue(s)"},
-		{"git-context", "-pr-", "GitHub Pull Request(s)"},
-		{"git-context", "-security-", "Security Alert(s)"},
-		{"git-context", "-advisory-", "Security Advisory(s)"},
-		{"git-context", "-discussion-", "GitHub Discussion(s)"},
-		{"git-context", "-linear-", "Linear Issue(s)"},
-		{"git-context", "-plane-", "Plane Work Item(s)"},
-		{"git-context", "-orbit-", "Orbit Task(s)"},
-		{"session-context", "-context-", "Saved Context(s)"},
+		{"GitHub Issue(s)", in("git-context", "-issue-")},
+		{"GitHub Pull Request(s)", in("git-context", "-pr-")},
+		{"Security Alert(s)", in("git-context", "-security-")},
+		{"Security Advisory(s)", in("git-context", "-advisory-")},
+		{"GitHub Discussion(s)", in("git-context", "-discussion-")},
+		{"Linear Issue(s)", in("git-context", "-linear-")},
+		{"Plane Work Item(s)", in("git-context", "-plane-")},
+		// The file name ends in the task hash, so a repository or project
+		// name with "-orbit-" in it does not count.
+		{"Orbit Task(s)", func(path string) bool { return strings.Contains(path, "git-context") && orbit.IsContextFile(path) }},
+		{"Saved Context(s)", in("session-context", "-context-")},
 	}
 	var lines strings.Builder
 	for _, kind := range kinds {
 		count := 0
 		for _, path := range paths {
-			if strings.Contains(path, kind.dir) && strings.Contains(path, kind.marker) {
+			if kind.is(path) {
 				count++
 			}
 		}

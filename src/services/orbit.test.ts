@@ -78,10 +78,19 @@ describe('orbitTaskLinkKey', () => {
     )
   })
 
-  it('ignores case and a trailing slash', () => {
+  it('keeps base path case distinct', () => {
+    const base = { workspaceId: 'ws-1', taskId: 't-1' }
+    expect(
+      orbitTaskLinkKey({ ...base, instanceUrl: 'https://example.com/Orbit' })
+    ).not.toBe(
+      orbitTaskLinkKey({ ...base, instanceUrl: 'https://example.com/orbit' })
+    )
+  })
+
+  it('ignores ID case and a trailing slash', () => {
     expect(
       orbitTaskLinkKey({
-        instanceUrl: 'https://App.Orbit.so/',
+        instanceUrl: 'https://app.orbit.so/',
         workspaceId: 'WS-1',
         taskId: 'T-1',
       })

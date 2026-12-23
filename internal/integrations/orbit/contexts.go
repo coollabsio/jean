@@ -35,8 +35,23 @@ func taskHash(instanceURL, workspaceID, taskID string) string {
 	return hex.EncodeToString(sum[:])[:16]
 }
 
+// contextFile replaces path separators in the project name (a display name
+// such as "Team/API"), so the file stays directly in contextsDir.
 func contextFile(contextsDir, projectName, hash string) string {
-	return filepath.Join(contextsDir, fmt.Sprintf("%s-orbit-%s.md", projectName, hash))
+	safe := strings.NewReplacer("/", "_", `\`, "_").Replace(projectName)
+	return filepath.Join(contextsDir, fmt.Sprintf("%s-orbit-%s.md", safe, hash))
+}
+
+// IsContextFile reports whether path names an Orbit context file: its base
+// name ends in "-orbit-{16 hex digits}.md". A project name that contains
+// "-orbit-" alone does not match.
+func IsContextFile(path string) bool {
+	name, ok := strings.CutSuffix(filepath.Base(path), ".md")
+	if !ok || len(name) < 16 {
+		return false
+	}
+	prefix, hash := name[:len(name)-16], name[len(name)-16:]
+	return strings.HasSuffix(prefix, "-orbit-") && strings.Trim(hash, "0123456789abcdef") == ""
 }
 
 // refKey is the references.json "orbit" key: "{project_name}::{hash}".
@@ -208,34 +223,43 @@ func refs(rt *core.Runtime, sessionID string, worktreeID *string) []string {
 }
 
 // ContextPaths returns the existing context files of the Orbit tasks loaded
-// into a session or its worktree.
+// into a session or its worktree. It restores a missing context of the
+// worktree's linked task first.
 func ContextPaths(rt *core.Runtime, sessionID, worktreeID string) []string {
-	dir := github.ContextsDir(rt)
-	paths := []string{}
-	for _, key := range refs(rt, sessionID, &worktreeID) {
-		projectName, hash, ok := strings.Cut(key, "::")
-		if !ok {
-			continue
-		}
-		path := contextFile(dir, projectName, hash)
-		if _, err := os.Stat(path); err == nil {
-			paths = append(paths, path)
-		}
-	}
-	return paths
+	restoreWorktreeContext(context.Background(), rt, worktreeID)
+	return paths(rt, sessionID, &worktreeID)
 }
 
-// loadedFiles reads the context file of each task of one Jean project loaded
-// into the session or its worktree.
-func loadedFiles(rt *core.Runtime, sessionID string, worktreeID *string, projectName string) []string {
+// paths resolves each reference key to its existing context file. The key
+// carries the project name at write time, so a later project rename keeps
+// the context visible to both the agent and the context viewer.
+func paths(rt *core.Runtime, sessionID string, worktreeID *string) []string {
 	dir := github.ContextsDir(rt)
-	var files []string
+	out := []string{}
 	for _, key := range refs(rt, sessionID, worktreeID) {
-		hash, ok := strings.CutPrefix(key, projectName+"::")
-		if !ok {
+		// The hash has no "::"; a project name can.
+		i := strings.LastIndex(key, "::")
+		if i < 0 {
 			continue
 		}
-		content, err := os.ReadFile(contextFile(dir, projectName, hash))
+		path := contextFile(dir, key[:i], key[i+2:])
+		if _, err := os.Stat(path); err == nil {
+			out = append(out, path)
+		}
+	}
+	return out
+}
+
+// loadedFiles reads the context file of each task loaded into the session or
+// its worktree. It restores a missing context of the worktree's linked task
+// first.
+func loadedFiles(rt *core.Runtime, sessionID string, worktreeID *string) []string {
+	if worktreeID != nil {
+		restoreWorktreeContext(context.Background(), rt, *worktreeID)
+	}
+	var files []string
+	for _, path := range paths(rt, sessionID, worktreeID) {
+		content, err := os.ReadFile(path)
 		if err != nil {
 			continue
 		}
@@ -307,7 +331,7 @@ func ListLoadedTaskContexts(rt *core.Runtime, sessionID string, worktreeID *stri
 		return nil, err
 	}
 	out := []LoadedTaskContext{}
-	for _, content := range loadedFiles(rt, sessionID, worktreeID, project.Name) {
+	for _, content := range loadedFiles(rt, sessionID, worktreeID) {
 		out = append(out, parseContext(content).loaded(project.Name))
 	}
 	return out, nil
@@ -320,9 +344,16 @@ func GetTaskContextContents(rt *core.Runtime, sessionID string, worktreeID *stri
 		return nil, err
 	}
 	out := []TaskContextContent{}
-	for _, content := range loadedFiles(rt, sessionID, worktreeID, project.Name) {
+	for _, content := range loadedFiles(rt, sessionID, worktreeID) {
 		l := parseContext(content).loaded(project.Name)
-		out = append(out, TaskContextContent{TaskID: l.TaskID, Identifier: l.Identifier, Title: l.Title, Content: content})
+		out = append(out, TaskContextContent{
+			TaskID:      l.TaskID,
+			Identifier:  l.Identifier,
+			Title:       l.Title,
+			Content:     content,
+			WorkspaceID: l.WorkspaceID,
+			InstanceURL: l.InstanceURL,
+		})
 	}
 	return out, nil
 }
@@ -376,17 +407,17 @@ func UpdateProjectSettings(rt *core.Runtime, projectID string, settings projects
 	if err != nil {
 		return projects.Project{}, err
 	}
-	data, err := projects.LoadProjectsData(rt)
+	var updated projects.Project
+	err = projects.UpdateProjectsData(rt, func(data *projects.ProjectsData) error {
+		project := data.FindProject(projectID)
+		if project == nil {
+			return fmt.Errorf("Project not found: %s", projectID)
+		}
+		project.Orbit = normalized
+		updated = *project
+		return nil
+	})
 	if err != nil {
-		return projects.Project{}, err
-	}
-	project := data.FindProject(projectID)
-	if project == nil {
-		return projects.Project{}, fmt.Errorf("Project not found: %s", projectID)
-	}
-	project.Orbit = normalized
-	updated := *project
-	if err := projects.SaveProjectsData(rt, data); err != nil {
 		return projects.Project{}, err
 	}
 	return updated, nil

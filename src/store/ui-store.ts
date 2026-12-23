@@ -228,8 +228,6 @@ interface UIState {
   /** Worktree IDs that should auto-trigger Orbit task investigation */
   autoInvestigateOrbitTaskWorktreeIds: Set<string>
   autoInvestigateOverrides: Record<string, InvestigationOverride>
-  /** Counter for background worktree creations (CMD+Click) — skip auto-navigation */
-  pendingBackgroundCreations: number
   /** Worktree IDs that should auto-open first session modal when canvas mounts */
   autoOpenSessionWorktreeIds: Set<string>
   /** Specific session ID to auto-open per worktree (overrides first-session default) */
@@ -367,8 +365,6 @@ interface UIState {
   setMinimizedCliUpdate: (update: MinimizedCliUpdate | null) => void
   updateMinimizedCliUpdateProgress: (progress: number) => void
   restoreMinimizedCliUpdate: () => void
-  incrementPendingBackgroundCreations: () => void
-  consumePendingBackgroundCreation: () => boolean
   markWorktreeForAutoInvestigate: (
     worktreeId: string,
     override?: InvestigationOverride
@@ -539,7 +535,6 @@ export const useUIStore = create<UIState>()(
       autoInvestigateSentryIssueWorktreeIds: new Set(),
       autoInvestigateOrbitTaskWorktreeIds: new Set(),
       autoInvestigateOverrides: {},
-      pendingBackgroundCreations: 0,
       autoOpenSessionWorktreeIds: new Set(),
       pendingAutoOpenSessionIds: {},
       sessionChatModalOpen: false,
@@ -1134,30 +1129,6 @@ export const useUIStore = create<UIState>()(
           undefined,
           'restoreMinimizedCliUpdate'
         ),
-
-      incrementPendingBackgroundCreations: () =>
-        set(
-          state => ({
-            pendingBackgroundCreations: state.pendingBackgroundCreations + 1,
-          }),
-          undefined,
-          'incrementPendingBackgroundCreations'
-        ),
-
-      consumePendingBackgroundCreation: () => {
-        const state = useUIStore.getState()
-        if (state.pendingBackgroundCreations > 0) {
-          set(
-            state => ({
-              pendingBackgroundCreations: state.pendingBackgroundCreations - 1,
-            }),
-            undefined,
-            'consumePendingBackgroundCreation'
-          )
-          return true
-        }
-        return false
-      },
 
       markWorktreeForAutoInvestigate: (worktreeId, override) =>
         set(

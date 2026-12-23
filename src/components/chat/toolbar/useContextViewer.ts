@@ -198,7 +198,12 @@ export function useContextViewer({
             projectId,
           }
         )
-        const match = contents.find(c => c.taskId === ctx.taskId)
+        const match = contents.find(
+          c =>
+            c.taskId === ctx.taskId &&
+            c.workspaceId === ctx.workspaceId &&
+            c.instanceUrl === ctx.instanceUrl
+        )
         setViewingContext({
           type: 'orbit',
           identifier: ctx.identifier,

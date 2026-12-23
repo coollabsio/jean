@@ -86,27 +86,35 @@ export function filterOrbitTasks(
   )
 }
 
+type OrbitTokenPreferences =
+  | (Pick<AppPreferences, 'orbit_api_token'> & {
+      orbit_api_token_configured?: boolean
+    })
+  | null
+  | undefined
+
 /**
- * True when an Orbit API token is set for a project, in the project or the
- * global settings. The workspace comes from the token, so no other field is
- * required. Remote server preferences redact the token and send
- * `orbit_api_token_configured` instead.
+ * True when a global Orbit API token is set. Remote server preferences redact
+ * the token and send `orbit_api_token_configured` instead.
  */
-export function hasOrbitAccess(
-  project: Pick<Project, 'orbit'> | null | undefined,
-  preferences:
-    | (Pick<AppPreferences, 'orbit_api_token'> & {
-        orbit_api_token_configured?: boolean
-      })
-    | null
-    | undefined
-): boolean {
-  if (!project) return false
+export function hasGlobalOrbitToken(preferences: OrbitTokenPreferences) {
   return (
-    !!project.orbit?.api_token?.trim() ||
     !!preferences?.orbit_api_token?.trim() ||
     preferences?.orbit_api_token_configured === true
   )
+}
+
+/**
+ * True when an Orbit API token is set for a project, in the project or the
+ * global settings. The workspace comes from the token, so no other field is
+ * required.
+ */
+export function hasOrbitAccess(
+  project: Pick<Project, 'orbit'> | null | undefined,
+  preferences: OrbitTokenPreferences
+): boolean {
+  if (!project) return false
+  return !!project.orbit?.api_token?.trim() || hasGlobalOrbitToken(preferences)
 }
 
 /** A missing, invalid, or unauthorized Orbit API token */
@@ -240,9 +248,11 @@ export function useUpdateProjectOrbitSettings() {
         projectId,
         settings,
       }),
-    onSuccess: () => {
-      invalidateProjectLists(queryClient)
-      queryClient.invalidateQueries({ queryKey: orbitQueryKeys.all })
+    // Stay pending until the project list refetches: the next save spreads
+    // the cached settings, so a stale cache would drop this save's changes.
+    onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: orbitQueryKeys.all })
+      await invalidateProjectLists(queryClient)
     },
     onError: error => {
       toast.error('Failed to save Orbit settings', {

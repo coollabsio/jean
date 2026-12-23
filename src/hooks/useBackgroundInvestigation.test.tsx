@@ -206,6 +206,55 @@ describe('useBackgroundInvestigation', () => {
     })
   })
 
+  it('keeps the Orbit task flag and does not start when task context is missing', async () => {
+    preferencesData = {}
+    useUIStore.setState({
+      autoInvestigateWorktreeIds: new Set(),
+      autoInvestigateOrbitTaskWorktreeIds: new Set(['worktree-1']),
+    })
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    queryClient.setQueryData<Worktree>(
+      [...projectsQueryKeys.all, 'worktree', 'worktree-1'],
+      {
+        id: 'worktree-1',
+        project_id: 'project-1',
+        path: '/tmp/worktree-1',
+        status: 'ready',
+      } as Worktree
+    )
+    vi.mocked(invoke).mockImplementation(async command => {
+      if (
+        command === 'list_loaded_orbit_task_contexts' ||
+        command === 'get_orbit_task_context_contents'
+      ) {
+        return []
+      }
+      throw new Error(`Unexpected command: ${command}`)
+    })
+
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+    renderHook(() => useBackgroundInvestigation(), { wrapper })
+
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith(
+        'get_orbit_task_context_contents',
+        expect.anything()
+      )
+    })
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(invoke).not.toHaveBeenCalledWith(
+      'start_background_investigation',
+      expect.anything()
+    )
+    expect(
+      useUIStore.getState().autoInvestigateOrbitTaskWorktreeIds.has('worktree-1')
+    ).toBe(true)
+  })
+
   it('passes the selected issue to the backend for attachment to the new session', async () => {
     preferencesData = {}
     useUIStore.setState({

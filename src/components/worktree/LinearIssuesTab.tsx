@@ -208,19 +208,22 @@ export function LinearIssuesTab({
                 </span>
               </div>
             )}
-            {onLoadMore && hasMore && (
-              <button
-                type="button"
-                onClick={onLoadMore}
-                disabled={isLoadingMore}
-                className="flex h-8 w-full items-center justify-center gap-2 rounded-md px-3 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
-              >
-                {isLoadingMore && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                )}
-                Load more {noun}
-              </button>
-            )}
+          </div>
+        )}
+
+        {!isLoading && error == null && onLoadMore && hasMore && (
+          <div className="px-2 pb-1">
+            <button
+              type="button"
+              onClick={onLoadMore}
+              disabled={isLoadingMore}
+              className="flex h-8 w-full items-center justify-center gap-2 rounded-md px-3 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+            >
+              {isLoadingMore && (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              )}
+              Load more {noun}
+            </button>
           </div>
         )}
       </ScrollArea>

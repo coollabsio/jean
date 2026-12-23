@@ -77,6 +77,7 @@ interface Params {
     task: OrbitTask,
     background?: boolean
   ) => void
+  handlePreviewOrbitTask: (task: OrbitTask) => void
   filteredSentryIssues: SentryIssue[]
   handleSelectSentryIssue: (issue: SentryIssue, background?: boolean) => void
   handleSelectSentryIssueAndInvestigate: (
@@ -126,6 +127,7 @@ export function useNewWorktreeKeyboard({
   filteredOrbitTasks,
   handleSelectOrbitTask,
   handleSelectOrbitTaskAndInvestigate,
+  handlePreviewOrbitTask,
   filteredSentryIssues,
   handleSelectSentryIssue,
   handleSelectSentryIssueAndInvestigate,
@@ -143,6 +145,15 @@ export function useNewWorktreeKeyboard({
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       const key = e.key.toLowerCase()
+
+      // A focused tab button handles Enter/Space itself (native click).
+      // Do not also run the list action of the active tab.
+      if (
+        (key === 'enter' || key === ' ') &&
+        (e.target as HTMLElement)?.closest?.('[data-session-tab]')
+      ) {
+        return
+      }
 
       // Tab shortcuts (Cmd+key)
       if (e.metaKey || e.ctrlKey) {
@@ -422,8 +433,18 @@ export function useNewWorktreeKeyboard({
           e.preventDefault()
           handleSelectOrbitTask(
             filteredOrbitTasks[selectedItemIndex],
-            e.metaKey
+            e.metaKey || e.ctrlKey
           )
+          return
+        }
+        if (
+          key === 'o' &&
+          (e.metaKey || e.ctrlKey) &&
+          filteredOrbitTasks[selectedItemIndex]
+        ) {
+          e.preventDefault()
+          e.nativeEvent.stopImmediatePropagation()
+          handlePreviewOrbitTask(filteredOrbitTasks[selectedItemIndex])
           return
         }
         if (
@@ -562,6 +583,7 @@ export function useNewWorktreeKeyboard({
       filteredOrbitTasks,
       handleSelectOrbitTask,
       handleSelectOrbitTaskAndInvestigate,
+      handlePreviewOrbitTask,
       handleSelectSentryIssue,
       handleSelectSentryIssueAndInvestigate,
       filteredDiscussions,

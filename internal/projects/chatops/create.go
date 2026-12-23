@@ -421,6 +421,7 @@ func (j *cwJob) reportBranchExists(rt *core.Runtime) {
 		PRContext:       cwRaw(j.ctx.PR),
 		SecurityContext: cwRaw(j.ctx.Security),
 		AdvisoryContext: cwRaw(j.ctx.Advisory),
+		OrbitContext:    cwRaw(j.ctx.Orbit),
 		Origin:          j.origin,
 	})
 	j.fail(rt, "Branch already exists: "+j.name)
@@ -537,21 +538,19 @@ func (j *cwJob) creatingEvent() projects.WorktreeCreatingEvent {
 func (j *cwJob) saveRecord(rt *core.Runtime, branch string, setupScript, pushRemote, pushBranch *string) (projects.Worktree, error) {
 	recordsMu.Lock()
 	defer recordsMu.Unlock()
-	data, err := projects.LoadProjectsData(rt)
-	if err != nil {
-		log.Printf("Background: Failed to load projects data for saving: %v", err)
-		return projects.Worktree{}, errors.New("Failed to load projects data")
-	}
-	var maxOrder uint32
-	for _, w := range data.Worktrees {
-		if w.ProjectID == j.projectID && w.Order > maxOrder {
-			maxOrder = w.Order
-		}
-	}
 	w := j.record(branch, setupScript, pushRemote, pushBranch)
-	w.Order = maxOrder + 1
-	data.AddWorktree(w)
-	if err := projects.SaveProjectsData(rt, data); err != nil {
+	err := projects.UpdateProjectsData(rt, func(data *projects.ProjectsData) error {
+		var maxOrder uint32
+		for _, other := range data.Worktrees {
+			if other.ProjectID == j.projectID && other.Order > maxOrder {
+				maxOrder = other.Order
+			}
+		}
+		w.Order = maxOrder + 1
+		data.AddWorktree(w)
+		return nil
+	})
+	if err != nil {
 		log.Printf("Background: Failed to save worktree data: %v", err)
 		return projects.Worktree{}, fmt.Errorf("Failed to save worktree: %v", err)
 	}

@@ -20,6 +20,11 @@ interface OrbitSettingsFormProps {
   hints?: FieldHints
   /** Placeholder of the token field (e.g. "Configured on server") */
   apiTokenPlaceholder?: string
+  /**
+   * True when a token is stored, also when `saved.apiToken` is empty because
+   * the server redacts it. Shows the Remove action.
+   */
+  apiTokenSet?: boolean
   isSaving: boolean
   /**
    * Receives only the changed fields, trimmed; an empty string clears a
@@ -33,6 +38,7 @@ export function OrbitSettingsForm({
   saved,
   hints,
   apiTokenPlaceholder = 'orb_...',
+  apiTokenSet = saved.apiToken !== '',
   isSaving,
   onSave,
 }: OrbitSettingsFormProps) {
@@ -51,8 +57,15 @@ export function OrbitSettingsForm({
       const value = values[key].trim()
       if (value !== saved[key]) changes[key] = value
     }
-    if (changes.baseUrl && !/^https?:\/\/[^/\s]+/i.test(changes.baseUrl)) {
-      toast.error('Orbit instance URL must start with http:// or https://')
+    if (
+      changes.baseUrl &&
+      !/^(https:\/\/[^/\s]+|http:\/\/(localhost|[^/\s]+\.localhost|127\.[\d.]+|\[::1\])([:/]|$))/i.test(
+        changes.baseUrl
+      )
+    ) {
+      toast.error(
+        'Orbit instance URL must start with https:// (http:// only for localhost)'
+      )
       return
     }
     try {
@@ -60,6 +73,17 @@ export function OrbitSettingsForm({
       setDraft(null)
     } catch {
       // The mutation shows the error; keep the draft so the user can fix it.
+    }
+  }
+
+  // Clearing the field cannot remove a redacted token: it already equals the
+  // empty saved value. Remove sends the empty value explicitly.
+  const handleRemoveToken = async () => {
+    try {
+      await onSave({ apiToken: '' })
+      setDraft(draft && { ...draft, apiToken: '' })
+    } catch {
+      // The mutation shows the error.
     }
   }
 
@@ -80,6 +104,7 @@ export function OrbitSettingsForm({
             aria-label="Orbit API token"
             value={values.apiToken}
             onChange={e => setField('apiToken', e.target.value)}
+            disabled={isSaving}
             className="flex-1 text-base md:text-sm font-mono"
           />
           <Button
@@ -104,6 +129,7 @@ export function OrbitSettingsForm({
           aria-label="Orbit instance URL"
           value={values.baseUrl}
           onChange={e => setField('baseUrl', e.target.value)}
+          disabled={isSaving}
           className="text-base md:text-sm font-mono"
         />
       </InlineField>
@@ -116,6 +142,16 @@ export function OrbitSettingsForm({
           {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
           Save
         </Button>
+        {apiTokenSet && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void handleRemoveToken()}
+            disabled={isSaving}
+          >
+            Remove token
+          </Button>
+        )}
       </div>
     </>
   )

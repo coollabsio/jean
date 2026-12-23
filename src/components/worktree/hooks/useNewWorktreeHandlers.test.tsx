@@ -214,6 +214,39 @@ describe('useNewWorktreeHandlers duplicate guard', () => {
     )
   })
 
+  it('creates one worktree when an Orbit task is selected twice in flight', async () => {
+    const task = {
+      id: 'task-1',
+      identifier: 'ENG-12',
+      instanceUrl: 'https://app.orbit.so',
+      workspaceId: 'ws-1',
+    } as OrbitTask
+    const { result, createWorktree } = setup(() => [])
+    let resolveDetail: (value: unknown) => void = () => undefined
+    vi.mocked(invoke).mockImplementation(
+      () => new Promise(resolve => (resolveDetail = resolve)) as never
+    )
+    createWorktree.mutateAsync.mockResolvedValue({ id: 'wt-new' })
+
+    await act(async () => {
+      const first = result.current.handleSelectOrbitTask(task, true)
+      const second = result.current.handleSelectOrbitTask(task, true)
+      const bulk = result.current.handleBulkInvestigateOrbitTasks([task])
+      resolveDetail({ ...task, comments: [] })
+      await Promise.all([first, second, bulk])
+    })
+
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(createWorktree.mutateAsync).toHaveBeenCalledTimes(1)
+
+    // The reservation is released after creation
+    vi.mocked(invoke).mockResolvedValue({ ...task, comments: [] } as never)
+    await act(async () => {
+      await result.current.handleSelectOrbitTask(task, true)
+    })
+    expect(createWorktree.mutateAsync).toHaveBeenCalledTimes(2)
+  })
+
   it('creates a worktree for the same issue number on a non-primary remote', async () => {
     const getMatches = vi.fn(() => [match])
     const { result, createWorktree } = setup(getMatches, {

@@ -35,4 +35,29 @@ describe('OrbitSettingsForm', () => {
 
     expect(onSave).not.toHaveBeenCalled()
   })
+
+  it('removes a redacted token that the empty field cannot clear', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(
+      <OrbitSettingsForm
+        saved={saved}
+        apiTokenSet
+        isSaving={false}
+        onSave={onSave}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove token' }))
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ apiToken: '' }))
+  })
+
+  it('hides Remove when no token is stored', () => {
+    renderForm()
+
+    expect(
+      screen.queryByRole('button', { name: 'Remove token' })
+    ).not.toBeInTheDocument()
+  })
 })

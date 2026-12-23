@@ -197,6 +197,27 @@ func AddReference(rt *core.Runtime, kind RefKind, key, sessionID string) error {
 	})
 }
 
+// CopyReferences adds ids[source] to every context of every kind that a
+// source ID uses, so a copy (a forked session or worktree) sees the same
+// context files.
+func CopyReferences(rt *core.Runtime, ids map[string]string) error {
+	return UpdateContextReferences(rt, func(refs *ContextReferences) error {
+		for kind := RefIssues; kind <= RefOrbit; kind++ {
+			m := refs.Map(kind)
+			for key, entry := range m {
+				for _, s := range slices.Clone(entry.Sessions) {
+					if target, ok := ids[s]; ok && !slices.Contains(entry.Sessions, target) {
+						entry.Sessions = append(entry.Sessions, target)
+						entry.OrphanedAt = nil
+					}
+				}
+				m[key] = entry
+			}
+		}
+		return nil
+	})
+}
+
 // RemoveReference drops sessionID from key. It reports true when the
 // context just became orphaned (no sessions left).
 func RemoveReference(rt *core.Runtime, kind RefKind, key, sessionID string) (bool, error) {

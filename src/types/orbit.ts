@@ -58,6 +58,8 @@ export interface OrbitTaskContextContent {
   identifier: string
   title: string
   content: string
+  workspaceId: string
+  instanceUrl: string
 }
 
 /** Task link persisted on a worktree (snake_case, Worktree.orbit_task) */
@@ -71,14 +73,18 @@ export interface OrbitTaskLink {
 
 /**
  * Key that identifies one task across Orbit instances and workspaces. Used
- * for duplicate detection; the backend always sends a normalized instance URL.
+ * for duplicate detection. The backend always sends a normalized instance URL
+ * (lowercase scheme and host). The path keeps its case, because a
+ * self-hosted base path can be case-sensitive. Only the UUIDs are lowercased.
  */
 export function orbitTaskLinkKey(task: {
   instanceUrl: string
   workspaceId: string
   taskId: string
 }): string {
-  return [task.instanceUrl.replace(/\/+$/, ''), task.workspaceId, task.taskId]
-    .join('|')
-    .toLowerCase()
+  return [
+    task.instanceUrl.replace(/\/+$/, ''),
+    task.workspaceId.toLowerCase(),
+    task.taskId.toLowerCase(),
+  ].join('|')
 }

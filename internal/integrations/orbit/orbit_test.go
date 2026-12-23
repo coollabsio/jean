@@ -130,17 +130,42 @@ func TestBaseURLNormalization(t *testing.T) {
 		"":                        "https://app.orbit.so",
 		" https://app.orbit.so/ ": "https://app.orbit.so",
 		"HTTPS://Orbit.Example.com:443/api/public/v1/": "https://orbit.example.com",
-		"http://10.0.0.5:8080/orbit/api?x=1#y":         "http://10.0.0.5:8080/orbit",
-		"http://orbit.local:80/":                       "http://orbit.local",
+		"https://10.0.0.5:8080/orbit/api?x=1#y":        "https://10.0.0.5:8080/orbit",
+		"http://localhost:80/":                         "http://localhost",
+		"http://127.0.0.1:3000/api":                    "http://127.0.0.1:3000",
+		"http://[::1]:3000":                            "http://[::1]:3000",
+		"http://orbit.localhost":                       "http://orbit.localhost",
 	} {
 		if got, err := NormalizeInstanceURL(in); err != nil || got != want {
 			t.Errorf("NormalizeInstanceURL(%q) = %q, %v; want %q", in, got, err, want)
 		}
 	}
-	for _, in := range []string{"ftp://orbit.example.com", "file:///etc/passwd", "orbit.example.com", "https://user:pass@orbit.example.com", "https://user@orbit.example.com"} {
+	for _, in := range []string{"ftp://orbit.example.com", "file:///etc/passwd", "orbit.example.com", "https://user:pass@orbit.example.com", "https://user@orbit.example.com", "http://orbit.example.com", "http://10.0.0.5:8080", "http://orbit.local", "http://localhost.example.com"} {
 		if _, err := ParseBaseURL(in); err == nil {
 			t.Errorf("ParseBaseURL(%q) accepted", in)
 		}
+	}
+}
+
+// A canonical instance URL that ends in /api must keep its path when it is
+// parsed again (stored project setting, task instanceUrl).
+func TestCanonicalInstanceURLKeepsAPIPath(t *testing.T) {
+	const ws, task = "11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"
+	stored, err := normalizeSettings(projects.OrbitProjectSettings{BaseURL: ptr("https://host.example/api/api/public/v1")})
+	if err != nil || stored == nil || *stored.BaseURL != "https://host.example/api" {
+		t.Fatalf("stored = %+v, %v", stored, err)
+	}
+	p := projects.Project{Orbit: &projects.OrbitProjectSettings{APIToken: ptr("orb"), BaseURL: stored.BaseURL}}
+	cfg, err := resolveConfig(&p, &preferences.AppPreferences{})
+	if err != nil || cfg.baseURL.String() != "https://host.example/api" {
+		t.Fatalf("cfg = %+v, %v", cfg, err)
+	}
+	if got := apiURL(cfg.baseURL, nil, "me"); got != "https://host.example/api/api/public/v1/me" {
+		t.Fatalf("apiURL = %q", got)
+	}
+	link, ok := TaskLink(TaskDetail{Task: Task{ID: task, WorkspaceID: ws, InstanceURL: newClient(cfg).instanceURL()}})
+	if !ok || link.InstanceURL != "https://host.example/api" {
+		t.Fatalf("link = %+v, %v", link, ok)
 	}
 }
 
@@ -279,6 +304,52 @@ func TestListTasksSkipsInaccessibleProjectsAndFailsOnlyWhenAllFail(t *testing.T)
 	_, err = f.client(t, projB).listTasks(context.Background(), "")
 	if err == nil || err.Error() != "Orbit API token has no access to this workspace or project." {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestListTasksRetriesTransientlyFailedProjectOnNextPage(t *testing.T) {
+	var bDown sync.Mutex
+	bFails := true
+	f := newFake(t, func(w http.ResponseWriter, r *http.Request) {
+		if lookupRoutes(w, r) {
+			return
+		}
+		q := r.URL.Query()
+		switch q.Get("project_id") + "|" + q.Get("cursor") {
+		case projA + "|":
+			reply(w, 200, `{"items":[`+taskJSON(uuid(1), projA, todo, "A-1", "2026-12-01T10:00:00Z", "")+`],"next_cursor":null}`)
+		case projB + "|b-page-2":
+			bDown.Lock()
+			fails := bFails
+			bDown.Unlock()
+			if fails {
+				reply(w, 503, `{"title":"Unavailable"}`)
+				return
+			}
+			reply(w, 200, `{"items":[`+taskJSON(uuid(2), projB, todo, "B-2", "2026-12-05T10:00:00Z", "")+`],"next_cursor":null}`)
+		default:
+			reply(w, 400, `{"title":"Bad Request","detail":"unexpected `+q.Encode()+`"}`)
+		}
+	})
+	c := f.client(t, projA, projB)
+	cursor := *encodeCursor(projectCursor{projA: "", projB: "b-page-2"})
+	page, err := c.listTasks(context.Background(), cursor)
+	if err != nil || len(page.Items) != 1 || page.Items[0].Identifier != "A-1" || page.NextCursor == nil {
+		t.Fatalf("page = %+v err = %v", page, err)
+	}
+	if decoded, err := decodeCursor(*page.NextCursor); err != nil || !reflect.DeepEqual(decoded, projectCursor{projB: "b-page-2"}) {
+		t.Fatalf("cursor = %v, %v", decoded, err)
+	}
+	// Still down: only B is left, so the error reaches the caller.
+	if _, err := c.listTasks(context.Background(), *page.NextCursor); err == nil {
+		t.Fatal("want error while B is down")
+	}
+	bDown.Lock()
+	bFails = false
+	bDown.Unlock()
+	page, err = c.listTasks(context.Background(), *page.NextCursor)
+	if err != nil || len(page.Items) != 1 || page.Items[0].Identifier != "B-2" || page.NextCursor != nil {
+		t.Fatalf("retried page = %+v err = %v", page, err)
 	}
 }
 
@@ -541,6 +612,15 @@ func TestContextFilesAreScopedPerWorkspaceAndRoundTrip(t *testing.T) {
 	if err != nil || len(contents) != 2 || contents[0].TaskID != taskID || contents[0].Identifier != "ENG-7" {
 		t.Fatalf("contents = %s err = %v", out, err)
 	}
+	for _, c := range contents {
+		l, ok := workspaces[c.WorkspaceID]
+		if !ok || c.InstanceURL != l.InstanceURL || !strings.Contains(c.Content, c.WorkspaceID) {
+			t.Fatalf("content scope = %+v", c)
+		}
+	}
+	if contents[0].WorkspaceID == contents[1].WorkspaceID {
+		t.Fatalf("contents share a workspace: %s", out)
+	}
 	if got := ContextPaths(rt, "s1", "wt1"); len(got) != 2 {
 		t.Fatalf("paths = %v", got)
 	}
@@ -630,5 +710,45 @@ func TestUpdateProjectOrbitSettingsNormalizesAndInvalidates(t *testing.T) {
 	data, _ := projects.LoadProjectsData(rt)
 	if data.FindProject("p1").Orbit != nil {
 		t.Fatal("empty settings should clear the override")
+	}
+}
+
+func TestContextFileOfAProjectNameWithSeparatorsStaysInTheContextsDir(t *testing.T) {
+	rt := newRuntime(t, &projects.OrbitProjectSettings{APIToken: ptr(token)})
+	for _, name := range []string{"Team/API", `Team\API`, "a::b"} {
+		path, err := WriteTaskContext(rt, name, detailIn(ws, "https://app.orbit.so"), "wt-"+name)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if filepath.Dir(path) != github.ContextsDir(rt) || !IsContextFile(path) {
+			t.Fatalf("%s: path = %s", name, path)
+		}
+		if got := ContextPaths(rt, "none", "wt-"+name); !reflect.DeepEqual(got, []string{path}) {
+			t.Fatalf("%s: ContextPaths = %v", name, got)
+		}
+	}
+}
+
+func TestLoadedContextsSurviveAProjectRename(t *testing.T) {
+	rt := newRuntime(t, &projects.OrbitProjectSettings{APIToken: ptr(token)})
+	path, err := WriteTaskContext(rt, "Jean", detailIn(ws, "https://app.orbit.so"), "wt1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := projects.LoadProjectsData(rt)
+	data.FindProject("p1").Name = "Renamed"
+	if err := projects.SaveProjectsData(rt, data); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := ListLoadedTaskContexts(rt, "s1", ptr("wt1"), "p1")
+	if err != nil || len(loaded) != 1 || loaded[0].Identifier != "ENG-7" || loaded[0].ProjectName != "Renamed" {
+		t.Fatalf("loaded = %+v err = %v", loaded, err)
+	}
+	contents, err := GetTaskContextContents(rt, "s1", ptr("wt1"), "p1")
+	if err != nil || len(contents) != 1 {
+		t.Fatalf("contents = %+v err = %v", contents, err)
+	}
+	if got := ContextPaths(rt, "s1", "wt1"); !reflect.DeepEqual(got, []string{path}) {
+		t.Fatalf("paths = %v", got)
 	}
 }

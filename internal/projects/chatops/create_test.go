@@ -317,18 +317,50 @@ func TestCWCreateWorktreeWritesIssueContext(t *testing.T) {
 	cwWaitEvents(p.h, "worktree:created", 2)
 }
 
-func TestCWCreateWorktreeFromOrbitTaskLinksTaskAndWritesContext(t *testing.T) {
-	p := newCWProject(t, false)
-	const ws, task = "0190a000-0000-7000-8000-000000000001", "0190a000-0000-7000-8000-000000000901"
-	orbitTask := map[string]any{
-		"id": task, "identifier": "ENG-7", "title": "Fix login bug", "state": map[string]any{"name": "Todo", "type": "started", "color": "#111"},
-		"labels": []any{}, "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z", "url": "https://app.orbit.so/tasks/" + task,
-		"priority": 2, "priorityLabel": "High", "projectId": "0190a000-0000-7000-8000-0000000000a1", "workspaceId": ws,
+const cwOrbitWS, cwOrbitTaskID = "0190a000-0000-7000-8000-000000000001", "0190a000-0000-7000-8000-000000000901"
+
+// cwOrbitTask is an Orbit task context for ENG-7 and the link it produces.
+func cwOrbitTask() (map[string]any, projects.OrbitTaskLink) {
+	task := map[string]any{
+		"id": cwOrbitTaskID, "identifier": "ENG-7", "title": "Fix login bug", "state": map[string]any{"name": "Todo", "type": "started", "color": "#111"},
+		"labels": []any{}, "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z", "url": "https://app.orbit.so/tasks/" + cwOrbitTaskID,
+		"priority": 2, "priorityLabel": "High", "projectId": "0190a000-0000-7000-8000-0000000000a1", "workspaceId": cwOrbitWS,
 		"instanceUrl": "HTTPS://App.Orbit.so/", "comments": []any{},
 	}
+	link := projects.OrbitTaskLink{InstanceURL: "https://app.orbit.so", WorkspaceID: cwOrbitWS, TaskID: cwOrbitTaskID, Identifier: "ENG-7", URL: "https://app.orbit.so/tasks/" + cwOrbitTaskID}
+	return task, link
+}
+
+// The branch conflict event carries the Orbit task, and the "use existing
+// branch" retry with it keeps the task link.
+func TestCWOrbitContextSurvivesBranchConflict(t *testing.T) {
+	p := newCWProject(t, false)
+	fakeGh(t, p.h, exNoOpenPRs)
+	orbitTask, want := cwOrbitTask()
+	gitT(t, p.repo, "branch", "orbit-eng-7-fix-login-bug")
+
+	p.create(map[string]any{"orbitContext": orbitTask})
+	exists := decode[projects.WorktreeBranchExistsEvent](t, p.h.waitEvent("worktree:branch_exists"))
+	var ctx map[string]any
+	if err := json.Unmarshal(exists.OrbitContext, &ctx); err != nil || ctx["identifier"] != "ENG-7" {
+		t.Fatalf("orbit_context = %s (%v)", exists.OrbitContext, err)
+	}
+	p.createError()
+
+	pending := exCreate(p, map[string]any{"branchName": exists.Branch, "orbitContext": json.RawMessage(exists.OrbitContext)})
+	if pending.OrbitTask == nil || *pending.OrbitTask != want {
+		t.Fatalf("pending = %+v", pending.OrbitTask)
+	}
+	if stored := p.stored(p.created().ID); stored.OrbitTask == nil || *stored.OrbitTask != want {
+		t.Fatalf("stored = %+v", stored.OrbitTask)
+	}
+}
+
+func TestCWCreateWorktreeFromOrbitTaskLinksTaskAndWritesContext(t *testing.T) {
+	p := newCWProject(t, false)
+	orbitTask, want := cwOrbitTask()
 
 	pending := p.create(map[string]any{"orbitContext": orbitTask})
-	want := projects.OrbitTaskLink{InstanceURL: "https://app.orbit.so", WorkspaceID: ws, TaskID: task, Identifier: "ENG-7", URL: "https://app.orbit.so/tasks/" + task}
 	if pending.Name != "orbit-eng-7-fix-login-bug" || pending.OrbitTask == nil || *pending.OrbitTask != want {
 		t.Fatalf("pending = %s %+v", pending.Name, pending.OrbitTask)
 	}

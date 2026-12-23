@@ -11,6 +11,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/model"
 	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/integrations/github"
 	"github.com/coollabsio/jean/internal/projects"
 )
 
@@ -273,6 +274,49 @@ func TestFKForkSessionToWorktree(t *testing.T) {
 	}
 	if !slices.Equal(events, want) {
 		t.Fatalf("events = %v", events)
+	}
+}
+
+// The fork keeps the source's task and PR links, so it must also see their
+// context files: references of the source worktree and session are copied.
+func TestFKForkCopiesContextReferences(t *testing.T) {
+	f := newFKFixture(t)
+	for _, r := range []struct {
+		kind    github.RefKind
+		key, id string
+	}{
+		{github.RefOrbit, "proj::wt-task", "wt1"},
+		{github.RefOrbit, "proj::session-task", f.session.ID},
+		{github.RefPRs, "acme-app-4", "wt1"},
+		{github.RefOrbit, "proj::other", "other-session"},
+	} {
+		if err := github.AddReference(f.h.rt, r.kind, r.key, r.id); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	resp, err := f.fork()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	refs, err := github.LoadContextReferences(f.h.rt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	orbit, prs := refs.Map(github.RefOrbit), refs.Map(github.RefPRs)
+	for _, c := range []struct {
+		got  []string
+		want []string
+	}{
+		{orbit["proj::wt-task"].Sessions, []string{"wt1", resp.Worktree.ID}},
+		{orbit["proj::session-task"].Sessions, []string{f.session.ID, resp.Session.ID}},
+		{prs["acme-app-4"].Sessions, []string{"wt1", resp.Worktree.ID}},
+		{orbit["proj::other"].Sessions, []string{"other-session"}},
+	} {
+		if !slices.Equal(c.got, c.want) {
+			t.Errorf("sessions = %v, want %v", c.got, c.want)
+		}
 	}
 }
 

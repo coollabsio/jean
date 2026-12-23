@@ -317,6 +317,7 @@ function NewWorktreeModalContent({
     handleSelectOrbitTask: handlers.handleSelectOrbitTask,
     handleSelectOrbitTaskAndInvestigate:
       handlers.handleSelectOrbitTaskAndInvestigate,
+    handlePreviewOrbitTask,
     filteredSentryIssues: data.filteredSentryIssues,
     handleSelectSentryIssue: handlers.handleSelectSentryIssue,
     handleSelectSentryIssueAndInvestigate:

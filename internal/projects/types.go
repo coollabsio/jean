@@ -832,6 +832,7 @@ type WorktreeBranchExistsEvent struct {
 	PRContext       json.RawMessage `json:"pr_context"`
 	SecurityContext json.RawMessage `json:"security_context"`
 	AdvisoryContext json.RawMessage `json:"advisory_context"`
+	OrbitContext    json.RawMessage `json:"orbit_context"`
 	Origin          *WorktreeOrigin `json:"origin"`
 }
 

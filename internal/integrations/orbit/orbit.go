@@ -151,11 +151,15 @@ type LoadedTaskContext struct {
 }
 
 // TaskContextContent is OrbitTaskContextContent.
+// WorkspaceID and InstanceURL scope TaskID: the same task ID can be loaded from
+// several workspaces or instances.
 type TaskContextContent struct {
-	TaskID     string `json:"taskId"`
-	Identifier string `json:"identifier"`
-	Title      string `json:"title"`
-	Content    string `json:"content"`
+	TaskID      string `json:"taskId"`
+	Identifier  string `json:"identifier"`
+	Title       string `json:"title"`
+	Content     string `json:"content"`
+	WorkspaceID string `json:"workspaceId"`
+	InstanceURL string `json:"instanceUrl"`
 }
 
 // Orbit API JSON (snake_case).
@@ -261,11 +265,20 @@ func ParseIdentifier(input string) (string, bool) {
 	return fmt.Sprintf("%s-%d", strings.ToUpper(m[1]), n), true
 }
 
-// ParseBaseURL parses the configured Orbit URL; empty means Orbit Cloud. It
-// accepts only http/https URLs without credentials, lowercases the host,
-// drops a default port and strips a trailing /api/public/v1 or /api, so users
-// can paste the app URL or the API URL. The result has no trailing slash.
-func ParseBaseURL(raw string) (*url.URL, error) {
+// ParseBaseURL parses an Orbit URL that the user entered; empty means Orbit
+// Cloud. It accepts only https URLs (http only for loopback hosts, so the
+// bearer token never crosses the network in plaintext) without credentials,
+// lowercases the host, drops a default port and strips a trailing
+// /api/public/v1 or /api, so users can paste the app URL or the API URL. The
+// result has no trailing slash.
+func ParseBaseURL(raw string) (*url.URL, error) { return parseURL(raw, true) }
+
+// parseInstanceURL parses a canonical instance URL (a stored project setting
+// or a task's instanceUrl). It does not strip API suffixes again, so an
+// instance served under a path such as /api keeps its path.
+func parseInstanceURL(raw string) (*url.URL, error) { return parseURL(raw, false) }
+
+func parseURL(raw string, stripAPI bool) (*url.URL, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		raw = CloudURL
@@ -285,24 +298,39 @@ func ParseBaseURL(raw string) (*url.URL, error) {
 		return nil, errors.New("Orbit base URL must not contain credentials")
 	}
 	host := strings.ToLower(u.Hostname())
+	if scheme == "http" && !isLoopbackHost(host) {
+		return nil, errors.New("Orbit base URL must use https:// (http:// is allowed only for localhost)")
+	}
 	if port := u.Port(); port != "" && !(scheme == "http" && port == "80" || scheme == "https" && port == "443") {
 		host = net.JoinHostPort(host, port)
 	} else if strings.Contains(host, ":") {
 		host = "[" + host + "]"
 	}
 	p := strings.TrimRight(u.EscapedPath(), "/")
-	if s, ok := strings.CutSuffix(p, "/api/public/v1"); ok {
-		p = s
-	} else if s, ok := strings.CutSuffix(p, "/api"); ok {
-		p = s
+	if stripAPI {
+		if s, ok := strings.CutSuffix(p, "/api/public/v1"); ok {
+			p = s
+		} else if s, ok := strings.CutSuffix(p, "/api"); ok {
+			p = s
+		}
 	}
 	out := &url.URL{Scheme: scheme, Host: host}
 	setEscapedPath(out, strings.TrimRight(p, "/"))
 	return out, nil
 }
 
-// NormalizeInstanceURL is the normalized instance URL that tasks and worktree
-// links carry ("https://app.orbit.so").
+// isLoopbackHost reports whether host is localhost, a *.localhost name or a
+// loopback IP address.
+func isLoopbackHost(host string) bool {
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// NormalizeInstanceURL is the normalized instance URL of a user-entered URL,
+// as tasks and worktree links carry it ("https://app.orbit.so").
 func NormalizeInstanceURL(raw string) (string, error) {
 	u, err := ParseBaseURL(raw)
 	if err != nil {
@@ -345,12 +373,12 @@ func GenerateBranchName(identifier, title string) string {
 // TaskLink is the worktree link of a task, or false when the task does not
 // carry a valid instance URL, workspace ID and task ID.
 func TaskLink(detail TaskDetail) (projects.OrbitTaskLink, bool) {
-	instance, err := NormalizeInstanceURL(detail.InstanceURL)
+	u, err := parseInstanceURL(detail.InstanceURL)
 	if err != nil || detail.InstanceURL == "" || !isUUID(detail.WorkspaceID) || !isUUID(detail.ID) {
 		return projects.OrbitTaskLink{}, false
 	}
 	return projects.OrbitTaskLink{
-		InstanceURL: instance,
+		InstanceURL: u.String(),
 		WorkspaceID: strings.ToLower(detail.WorkspaceID),
 		TaskID:      strings.ToLower(detail.ID),
 		Identifier:  detail.Identifier,
@@ -391,7 +419,15 @@ func resolveConfig(project *projects.Project, prefs *preferences.AppPreferences)
 	if token == "" {
 		return config{}, errors.New("No Orbit API token configured. Add one in Settings → Integrations.")
 	}
-	base, err := ParseBaseURL(nonEmpty(settings.BaseURL, prefs.OrbitBaseURL))
+	// The project setting is stored canonical (normalizeSettings); the global
+	// preference is stored as the user entered it.
+	var base *url.URL
+	var err error
+	if b := nonEmpty(settings.BaseURL); b != "" {
+		base, err = parseInstanceURL(b)
+	} else {
+		base, err = ParseBaseURL(nonEmpty(prefs.OrbitBaseURL))
+	}
 	if err != nil {
 		return config{}, err
 	}
@@ -482,6 +518,17 @@ const (
 	errTaskNotFound = "Orbit task not found or the token cannot use it."
 )
 
+// accessError is a 403 or 404: the token cannot use the resource. Other
+// failures (network, 429, 5xx) are transient.
+type accessError struct{ msg string }
+
+func (e accessError) Error() string { return e.msg }
+
+func isAccessError(err error) bool {
+	var e accessError
+	return errors.As(err, &e)
+}
+
 // redact removes the token from a message, in case a server echoes it.
 func (c *client) redact(msg string) string {
 	if c.config.token == "" {
@@ -523,9 +570,9 @@ func (c *client) get(ctx context.Context, notFound string, query url.Values, out
 	case status == http.StatusUnauthorized:
 		return errors.New("Orbit API token is invalid or expired. Update it in Settings → Integrations.")
 	case status == http.StatusForbidden:
-		return errors.New(errNoAccess)
+		return accessError{errNoAccess}
 	case status == http.StatusNotFound:
-		return errors.New(notFound)
+		return accessError{notFound}
 	case status == http.StatusTooManyRequests:
 		return fmt.Errorf("Orbit rate limit reached. Try again in %d s.", retryAfterSeconds(resp.Header.Get("Retry-After"), time.Now()))
 	}
@@ -816,7 +863,8 @@ func sortNewestFirst(tasks []Task) {
 
 // projectCursor is the opaque list_orbit_tasks cursor when several projects
 // are selected: base64url JSON of project ID -> Orbit cursor ("" = first
-// page). Finished projects are omitted.
+// page). Finished and inaccessible projects are omitted; a project that
+// failed transiently keeps its input cursor, so the next call retries it.
 type projectCursor map[string]string
 
 func encodeCursor(c projectCursor) *string {
@@ -955,7 +1003,10 @@ func (c *client) listTasks(ctx context.Context, cursor string) (TaskPage, error)
 	} else {
 		nextCursors := projectCursor{}
 		for _, p := range pages {
-			if p.err == nil && p.next != nil && *p.next != "" {
+			switch {
+			case p.err != nil && !isAccessError(p.err):
+				nextCursors[p.projectID] = cursors[p.projectID]
+			case p.err == nil && p.next != nil && *p.next != "":
 				nextCursors[p.projectID] = *p.next
 			}
 		}

@@ -10,6 +10,7 @@ import { SettingsSection } from '../SettingsSection'
 import { InlineField } from '../InlineField'
 import { PlaneSettingsForm } from '@/components/shared/PlaneSettingsForm'
 import { OrbitSettingsForm } from '@/components/shared/OrbitSettingsForm'
+import { hasGlobalOrbitToken } from '@/services/orbit'
 
 export const IntegrationsPane: React.FC = () => {
   const { data: preferences } = usePreferences()
@@ -185,10 +186,17 @@ export const IntegrationsPane: React.FC = () => {
       </SettingsSection>
       <SettingsSection title="Orbit" anchorId="pref-integrations-section-orbit">
         <OrbitSettingsForm
+          key={settingsServerId ?? 'local'}
           saved={{
             apiToken: preferences?.orbit_api_token ?? '',
             baseUrl: preferences?.orbit_base_url ?? '',
           }}
+          apiTokenSet={hasGlobalOrbitToken(preferences)}
+          apiTokenPlaceholder={
+            hasGlobalOrbitToken(preferences) && !preferences?.orbit_api_token
+              ? 'Configured on server'
+              : undefined
+          }
           isSaving={patchPreferences.isPending}
           onSave={changes =>
             patchPreferences.mutateAsync({

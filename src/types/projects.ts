@@ -1,7 +1,7 @@
 import type { LabelData, Session } from '@/types/chat'
 import type { AdvisoryContext, SecurityAlertContext } from '@/types/github'
 import type { MagicCodeReviewConfig, MagicCommand } from '@/types/preferences'
-import type { OrbitTaskLink } from '@/types/orbit'
+import type { OrbitTaskDetail, OrbitTaskLink } from '@/types/orbit'
 
 /**
  * Per-project magic overrides (projects.json `magic`, local machine only).
@@ -567,6 +567,8 @@ export interface WorktreeBranchExistsEvent {
   security_context?: SecurityAlertContext
   /** Advisory context to use when creating a new worktree with the suggested name */
   advisory_context?: AdvisoryContext
+  /** Orbit task to use when creating a new worktree with the suggested name */
+  orbit_context?: OrbitTaskDetail | null
   /** Origin of the worktree request */
   origin?: WorktreeOrigin | null
 }
