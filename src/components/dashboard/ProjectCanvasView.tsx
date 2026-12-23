@@ -180,6 +180,7 @@ import { usePreferences } from '@/services/preferences'
 import { hasLinearAccess } from '@/services/linear'
 import { hasSentryAccess } from '@/services/sentry'
 import { hasPlaneAccess } from '@/services/plane'
+import { hasOrbitAccess } from '@/services/orbit'
 import { DEFAULT_KEYBINDINGS, formatShortcutDisplay } from '@/types/keybindings'
 import { ThreadDetailsButton } from '@/components/chat/toolbar/ThreadDetailsButton'
 import { SettingsTargetProvider } from '@/lib/settings-target'
@@ -533,6 +534,7 @@ export function ProjectCanvasView({
   const linearConfigured = hasLinearAccess(project, preferences)
   const sentryConfigured = hasSentryAccess(project, preferences)
   const planeConfigured = hasPlaneAccess(project, preferences)
+  const orbitConfigured = hasOrbitAccess(project, preferences)
   const worktreeSortMode = useProjectsStore(
     state =>
       state.projectCanvasSettings[projectId]?.worktreeSortMode ?? 'created'
@@ -727,6 +729,7 @@ export function ProjectCanvasView({
       linear: getCanvasFilterTabCount(visibleWorktrees, 'linear'),
       sentry: getCanvasFilterTabCount(visibleWorktrees, 'sentry'),
       plane: getCanvasFilterTabCount(visibleWorktrees, 'plane'),
+      orbit: getCanvasFilterTabCount(visibleWorktrees, 'orbit'),
       auto_fix: getCanvasFilterTabCount(visibleWorktrees, 'auto_fix'),
     }
   }, [visibleWorktrees])
@@ -747,8 +750,15 @@ export function ProjectCanvasView({
     if (!linearConfigured && filterTabCounts.linear === 0) hidden.add('linear')
     if (!sentryConfigured && filterTabCounts.sentry === 0) hidden.add('sentry')
     if (!planeConfigured && filterTabCounts.plane === 0) hidden.add('plane')
+    if (!orbitConfigured && filterTabCounts.orbit === 0) hidden.add('orbit')
     return hidden
-  }, [linearConfigured, sentryConfigured, planeConfigured, filterTabCounts])
+  }, [
+    linearConfigured,
+    sentryConfigured,
+    planeConfigured,
+    orbitConfigured,
+    filterTabCounts,
+  ])
 
   const canvasFilterTabs = useMemo<CanvasFilterTabItem[]>(
     () => [

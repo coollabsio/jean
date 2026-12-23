@@ -5,6 +5,7 @@ import { useUIStore } from '@/store/ui-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useChatStore } from '@/store/chat-store'
 import type { GitHubIssue } from '@/types/github'
+import { orbitTaskLinkKey, type OrbitTask } from '@/types/orbit'
 import { useNewWorktreeHandlers } from './useNewWorktreeHandlers'
 import { openContextLinkMatch } from '@/hooks/useContextLinkUsage'
 import { toast } from 'sonner'
@@ -166,6 +167,84 @@ describe('useNewWorktreeHandlers duplicate guard', () => {
       'Skipped 1 item that already has a worktree'
     )
     expect(openContextLinkMatch).not.toHaveBeenCalled()
+  })
+
+  it('opens the existing worktree for an Orbit task of the same workspace only', async () => {
+    const task = {
+      id: 'task-1',
+      identifier: 'ENG-12',
+      instanceUrl: 'https://app.orbit.so',
+      workspaceId: 'ws-1',
+    } as OrbitTask
+    const linkedKey = orbitTaskLinkKey({
+      instanceUrl: task.instanceUrl,
+      workspaceId: task.workspaceId,
+      taskId: task.id,
+    })
+    const getMatches = vi.fn((ref: { id: number | string }) =>
+      ref.id === linkedKey ? [match] : []
+    )
+    const { result, createWorktree } = setup(getMatches)
+
+    await act(async () => {
+      await result.current.handleSelectOrbitTask(task)
+    })
+
+    expect(getMatches).toHaveBeenCalledWith({ type: 'orbit', id: linkedKey })
+    expect(openContextLinkMatch).toHaveBeenCalledWith(match)
+    expect(invoke).not.toHaveBeenCalled()
+    expect(createWorktree.mutateAsync).not.toHaveBeenCalled()
+
+    // Same identifier in another workspace is a different task
+    vi.mocked(invoke).mockResolvedValue({ ...task, comments: [] } as never)
+    createWorktree.mutateAsync.mockResolvedValue({ id: 'wt-new' })
+    await act(async () => {
+      await result.current.handleSelectOrbitTask({
+        ...task,
+        id: 'task-2',
+        workspaceId: 'ws-2',
+      })
+    })
+    expect(invoke).toHaveBeenCalledWith('get_orbit_task', {
+      projectId: 'project-1',
+      taskId: 'task-2',
+    })
+    expect(createWorktree.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: 'project-1' })
+    )
+  })
+
+  it('creates one worktree when an Orbit task is selected twice in flight', async () => {
+    const task = {
+      id: 'task-1',
+      identifier: 'ENG-12',
+      instanceUrl: 'https://app.orbit.so',
+      workspaceId: 'ws-1',
+    } as OrbitTask
+    const { result, createWorktree } = setup(() => [])
+    let resolveDetail: (value: unknown) => void = () => undefined
+    vi.mocked(invoke).mockImplementation(
+      () => new Promise(resolve => (resolveDetail = resolve)) as never
+    )
+    createWorktree.mutateAsync.mockResolvedValue({ id: 'wt-new' })
+
+    await act(async () => {
+      const first = result.current.handleSelectOrbitTask(task, true)
+      const second = result.current.handleSelectOrbitTask(task, true)
+      const bulk = result.current.handleBulkInvestigateOrbitTasks([task])
+      resolveDetail({ ...task, comments: [] })
+      await Promise.all([first, second, bulk])
+    })
+
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(createWorktree.mutateAsync).toHaveBeenCalledTimes(1)
+
+    // The reservation is released after creation
+    vi.mocked(invoke).mockResolvedValue({ ...task, comments: [] } as never)
+    await act(async () => {
+      await result.current.handleSelectOrbitTask(task, true)
+    })
+    expect(createWorktree.mutateAsync).toHaveBeenCalledTimes(2)
   })
 
   it('creates a worktree for the same issue number on a non-primary remote', async () => {

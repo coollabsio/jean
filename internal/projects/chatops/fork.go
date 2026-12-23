@@ -16,6 +16,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/model"
 	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/integrations/github"
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/projects"
 )
@@ -107,7 +108,7 @@ func fkForkSession(rt *core.Runtime, sourceWorktreeID, sourceSessionID string) (
 
 	createdAt := core.NowSecs()
 	worktree := fkWorktreeRecord(&source, &project, core.NewUUID(), name, path, createdAt)
-	resp, err := fkPopulate(rt, source.Path, sourceSession, worktree)
+	resp, err := fkPopulate(rt, &source, sourceSession, worktree)
 	if err != nil {
 		log.Printf("Fork session failed after git worktree creation; cleaning up %s: %v", path, err)
 		_ = removeWorktree(project.Path, path)
@@ -140,6 +141,7 @@ func fkWorktreeRecord(source *projects.Worktree, project *projects.Project, id, 
 		LinearIssueIdentifier:   source.LinearIssueIdentifier,
 		SentryIssueShortID:      source.SentryIssueShortID,
 		PlaneWorkItemIdentifier: source.PlaneWorkItemIdentifier,
+		OrbitTask:               source.OrbitTask,
 		SecurityAlertNumber:     source.SecurityAlertNumber,
 		SecurityAlertURL:        source.SecurityAlertURL,
 		AdvisoryGHSAID:          source.AdvisoryGHSAID,
@@ -154,8 +156,8 @@ func fkWorktreeRecord(source *projects.Worktree, project *projects.Project, id, 
 }
 
 // fkPopulate fills the new git worktree: files, session, then the record.
-func fkPopulate(rt *core.Runtime, sourcePath string, sourceSession model.Session, worktree projects.Worktree) (fkResponse, error) {
-	if err := fkCopyDirtyWorktreeState(sourcePath, worktree.Path); err != nil {
+func fkPopulate(rt *core.Runtime, source *projects.Worktree, sourceSession model.Session, worktree projects.Worktree) (fkResponse, error) {
+	if err := fkCopyDirtyWorktreeState(source.Path, worktree.Path); err != nil {
 		return fkResponse{}, err
 	}
 
@@ -177,6 +179,13 @@ func fkPopulate(rt *core.Runtime, sourcePath string, sourceSession model.Session
 		return fkResponse{}, err
 	}
 	if err := store.SaveMetadata(rt, &metadata); err != nil {
+		return fkResponse{}, err
+	}
+	// The kept issue/PR/Orbit links need their context files under the new IDs.
+	if err := github.CopyReferences(rt, map[string]string{
+		sourceSession.ID: forked.ID,
+		source.ID:        worktree.ID,
+	}); err != nil {
 		return fkResponse{}, err
 	}
 

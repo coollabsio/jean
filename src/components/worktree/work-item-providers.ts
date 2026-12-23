@@ -1,11 +1,13 @@
 import type { ComponentType } from 'react'
 import { isLinearAuthError } from '@/services/linear'
 import { isPlaneAuthError } from '@/services/plane'
+import { isOrbitAuthError } from '@/services/orbit'
 import { LinearAuthError } from '@/components/shared/LinearAuthError'
 import { PlaneAuthError } from '@/components/shared/PlaneAuthError'
+import { OrbitAuthError } from '@/components/shared/OrbitAuthError'
 
 /** Issue trackers whose items share the Linear issue shape and list UI. */
-export type WorkItemProvider = 'linear' | 'plane'
+export type WorkItemProvider = 'linear' | 'plane' | 'orbit'
 
 export interface WorkItemProviderConfig {
   label: string
@@ -34,5 +36,12 @@ export const WORK_ITEM_PROVIDERS: Record<
     title: 'Plane Work Items',
     isAuthError: isPlaneAuthError,
     AuthError: PlaneAuthError,
+  },
+  orbit: {
+    label: 'Orbit',
+    noun: 'tasks',
+    title: 'Orbit Tasks',
+    isAuthError: isOrbitAuthError,
+    AuthError: OrbitAuthError,
   },
 }

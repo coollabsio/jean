@@ -1,6 +1,7 @@
 import type { LabelData, Session } from '@/types/chat'
 import type { AdvisoryContext, SecurityAlertContext } from '@/types/github'
 import type { MagicCodeReviewConfig, MagicCommand } from '@/types/preferences'
+import type { OrbitTaskDetail, OrbitTaskLink } from '@/types/orbit'
 
 /**
  * Per-project magic overrides (projects.json `magic`, local machine only).
@@ -193,6 +194,8 @@ export interface Project {
   linear_team_id?: string | null
   /** Plane settings for this project; empty values fall back to global settings */
   plane?: PlaneProjectSettings | null
+  /** Orbit settings for this project; empty values fall back to global settings */
+  orbit?: OrbitProjectSettings | null
   /** Sentry auth token override for this project */
   sentry_auth_token?: string | null
   /** Sentry organization slug */
@@ -335,6 +338,8 @@ export interface Worktree {
   sentry_issue_short_id?: string
   /** Plane work item identifier (e.g. "PROJ-123", if created from a Plane work item) */
   plane_work_item_identifier?: string
+  /** Orbit task this worktree was created from */
+  orbit_task?: OrbitTaskLink | null
   /** Dependabot security alert number (if created from a security alert) */
   security_alert_number?: number
   /** Dependabot security alert URL on GitHub */
@@ -562,6 +567,8 @@ export interface WorktreeBranchExistsEvent {
   security_context?: SecurityAlertContext
   /** Advisory context to use when creating a new worktree with the suggested name */
   advisory_context?: AdvisoryContext
+  /** Orbit task to use when creating a new worktree with the suggested name */
+  orbit_context?: OrbitTaskDetail | null
   /** Origin of the worktree request */
   origin?: WorktreeOrigin | null
 }
@@ -815,4 +822,16 @@ export interface PlaneProjectSettings {
   base_url?: string | null
   /** Plane project UUID to filter work items; empty = all projects */
   project_id?: string | null
+}
+
+/** Per-project Orbit settings (snake_case, persisted) */
+export interface OrbitProjectSettings {
+  /** Empty = global orbit_api_token */
+  api_token?: string | null
+  /** Instance URL; empty = global orbit_base_url, then https://app.orbit.so */
+  base_url?: string | null
+  /** Empty = the token's workspace */
+  workspace_id?: string | null
+  /** Orbit project UUIDs to list tasks from; empty = all projects the token can use */
+  project_ids?: string[] | null
 }

@@ -75,6 +75,8 @@ import type {
 import type { LoadedLinearIssueContext } from '@/types/linear'
 import type { LoadedPlaneWorkItemContext } from '@/types/plane'
 import { PlaneIcon } from '@/components/icons/PlaneIcon'
+import type { LoadedOrbitTaskContext } from '@/types/orbit'
+import { OrbitIcon } from '@/components/icons/OrbitIcon'
 import type { SentryIssueContext } from '@/types/sentry'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 import { openExternal, preOpenWindow } from '@/lib/platform'
@@ -203,6 +205,7 @@ interface MobileSettingsMenuProps {
   loadedAdvisoryContexts: LoadedAdvisoryContext[]
   loadedLinearContexts: LoadedLinearIssueContext[]
   loadedPlaneContexts?: LoadedPlaneWorkItemContext[]
+  loadedOrbitContexts?: LoadedOrbitTaskContext[]
   loadedSentryContexts: SentryIssueContext[]
   attachedSavedContexts: AttachedSavedContext[]
 
@@ -213,6 +216,7 @@ interface MobileSettingsMenuProps {
   handleViewAdvisory: (ctx: LoadedAdvisoryContext) => void
   handleViewLinear: (ctx: LoadedLinearIssueContext) => void
   handleViewPlane?: (ctx: LoadedPlaneWorkItemContext) => void
+  handleViewOrbit?: (ctx: LoadedOrbitTaskContext) => void
   handleViewSentry: (ctx: SentryIssueContext) => void
   handleViewSavedContext: (ctx: AttachedSavedContext) => void
 
@@ -274,6 +278,7 @@ export function MobileSettingsMenu({
   loadedAdvisoryContexts,
   loadedLinearContexts,
   loadedPlaneContexts = [],
+  loadedOrbitContexts = [],
   loadedSentryContexts,
   attachedSavedContexts,
   handleViewIssue,
@@ -283,6 +288,7 @@ export function MobileSettingsMenu({
   handleViewAdvisory,
   handleViewLinear,
   handleViewPlane,
+  handleViewOrbit,
   handleViewSentry,
   handleViewSavedContext,
   availableMcpServers,
@@ -766,6 +772,16 @@ export function MobileSettingsMenu({
         icon: <PlaneIcon className="h-4 w-4 shrink-0 text-info" />,
         label: `${ctx.identifier} ${ctx.title}`,
         onView: () => handleViewPlane?.(ctx),
+        externalUrl: ctx.url,
+      })),
+    },
+    {
+      title: 'Orbit Tasks',
+      items: loadedOrbitContexts.map(ctx => ({
+        key: ctx.taskId,
+        icon: <OrbitIcon className="h-4 w-4 shrink-0 text-info" />,
+        label: `${ctx.identifier} ${ctx.title}`,
+        onView: () => handleViewOrbit?.(ctx),
         externalUrl: ctx.url,
       })),
     },

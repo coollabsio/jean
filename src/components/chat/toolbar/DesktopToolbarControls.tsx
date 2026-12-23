@@ -52,6 +52,8 @@ import type {
 import type { LoadedLinearIssueContext } from '@/types/linear'
 import type { LoadedPlaneWorkItemContext } from '@/types/plane'
 import { PlaneIcon } from '@/components/icons/PlaneIcon'
+import type { LoadedOrbitTaskContext } from '@/types/orbit'
+import { OrbitIcon } from '@/components/icons/OrbitIcon'
 import type { SentryIssueContext } from '@/types/sentry'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 import type { PrDisplayStatus } from '@/types/pr-status'
@@ -120,6 +122,7 @@ interface DesktopToolbarControlsProps {
   loadedAdvisoryContexts: LoadedAdvisoryContext[]
   loadedLinearContexts: LoadedLinearIssueContext[]
   loadedPlaneContexts?: LoadedPlaneWorkItemContext[]
+  loadedOrbitContexts?: LoadedOrbitTaskContext[]
   loadedSentryContexts: SentryIssueContext[]
   attachedSavedContexts: AttachedSavedContext[]
 
@@ -147,6 +150,7 @@ interface DesktopToolbarControlsProps {
   handleViewAdvisory: (ctx: LoadedAdvisoryContext) => void
   handleViewLinear: (ctx: LoadedLinearIssueContext) => void
   handleViewPlane?: (ctx: LoadedPlaneWorkItemContext) => void
+  handleViewOrbit?: (ctx: LoadedOrbitTaskContext) => void
   handleViewSentry: (ctx: SentryIssueContext) => void
   handleViewSavedContext: (ctx: AttachedSavedContext) => void
 }
@@ -184,6 +188,7 @@ export function DesktopToolbarControls({
   loadedAdvisoryContexts,
   loadedLinearContexts,
   loadedPlaneContexts = [],
+  loadedOrbitContexts = [],
   loadedSentryContexts,
   attachedSavedContexts,
   mcpDropdownOpen: _mcpDropdownOpen,
@@ -208,6 +213,7 @@ export function DesktopToolbarControls({
   handleViewAdvisory,
   handleViewLinear,
   handleViewPlane,
+  handleViewOrbit,
   handleViewSentry,
   handleViewSavedContext,
 }: DesktopToolbarControlsProps) {
@@ -235,6 +241,7 @@ export function DesktopToolbarControls({
     loadedSecurityContexts.length + loadedAdvisoryContexts.length
   const loadedLinearCount = loadedLinearContexts.length
   const loadedPlaneCount = loadedPlaneContexts.length
+  const loadedOrbitCount = loadedOrbitContexts.length
   const loadedSentryCount = loadedSentryContexts.length
   const loadedContextCount = attachedSavedContexts.length
   const providerDisplayName = getProviderDisplayName(
@@ -364,6 +371,7 @@ export function DesktopToolbarControls({
         loadedSecurityCount > 0 ||
         loadedLinearCount > 0 ||
         loadedPlaneCount > 0 ||
+        loadedOrbitCount > 0 ||
         loadedSentryCount > 0 ||
         loadedContextCount > 0) && (
         <>
@@ -383,6 +391,7 @@ export function DesktopToolbarControls({
                     loadedSecurityCount > 0 && `${loadedSecurityCount}`,
                     loadedLinearCount > 0 && `${loadedLinearCount}`,
                     loadedPlaneCount > 0 && `${loadedPlaneCount}`,
+                    loadedOrbitCount > 0 && `${loadedOrbitCount}`,
                     loadedSentryCount > 0 && `${loadedSentryCount}`,
                     loadedContextCount > 0 && `${loadedContextCount}`,
                   ]
@@ -652,7 +661,7 @@ export function DesktopToolbarControls({
                 </>
               )}
 
-              {loadedSentryContexts.length > 0 && (
+              {loadedOrbitContexts.length > 0 && (
                 <>
                   {(loadedIssueContexts.length > 0 ||
                     loadedPRContexts.length > 0 ||
@@ -661,6 +670,48 @@ export function DesktopToolbarControls({
                     loadedAdvisoryContexts.length > 0 ||
                     loadedLinearContexts.length > 0 ||
                     loadedPlaneContexts.length > 0) && (
+                    <DropdownMenuSeparator />
+                  )}
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">
+                    Orbit Tasks
+                  </DropdownMenuLabel>
+                  {loadedOrbitContexts.map(ctx => (
+                    <DropdownMenuItem
+                      key={ctx.taskId}
+                      onClick={() => handleViewOrbit?.(ctx)}
+                    >
+                      <OrbitIcon className="h-4 w-4 text-info" />
+                      <span className="truncate">
+                        {ctx.identifier} {ctx.title}
+                      </span>
+                      {ctx.url && (
+                        <button
+                          type="button"
+                          aria-label="Open external link"
+                          className="ml-auto shrink-0 rounded p-0.5 hover:bg-accent"
+                          onClick={e => {
+                            e.stopPropagation()
+                            if (ctx.url) openExternal(ctx.url)
+                          }}
+                        >
+                          <ExternalLink className="h-3.5 w-3.5 opacity-60" />
+                        </button>
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                </>
+              )}
+
+              {loadedSentryContexts.length > 0 && (
+                <>
+                  {(loadedIssueContexts.length > 0 ||
+                    loadedPRContexts.length > 0 ||
+                    loadedDiscussionContexts.length > 0 ||
+                    loadedSecurityContexts.length > 0 ||
+                    loadedAdvisoryContexts.length > 0 ||
+                    loadedLinearContexts.length > 0 ||
+                    loadedPlaneContexts.length > 0 ||
+                    loadedOrbitContexts.length > 0) && (
                     <DropdownMenuSeparator />
                   )}
                   <DropdownMenuLabel className="text-xs text-muted-foreground">
@@ -702,6 +753,7 @@ export function DesktopToolbarControls({
                     loadedAdvisoryContexts.length > 0 ||
                     loadedLinearContexts.length > 0 ||
                     loadedPlaneContexts.length > 0 ||
+                    loadedOrbitContexts.length > 0 ||
                     loadedSentryContexts.length > 0) && (
                     <DropdownMenuSeparator />
                   )}

@@ -70,10 +70,10 @@ export function SessionTabBar({
             type="button"
             key={tab.id}
             onClick={() => onTabChange(tab.id)}
-            tabIndex={-1}
+            data-session-tab
             aria-pressed={activeTab === tab.id}
             className={cn(
-              'flex h-6 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs transition-colors focus:outline-none',
+              'flex h-6 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               activeTab === tab.id
                 ? 'bg-muted text-foreground'
                 : 'text-muted-foreground hover:bg-accent hover:text-foreground'
@@ -86,9 +86,11 @@ export function SessionTabBar({
                 {count}
               </span>
             )}
-            <Kbd modHint>
-              {getModifierSymbol()}+{tab.key}
-            </Kbd>
+            {tab.key && (
+              <Kbd modHint>
+                {getModifierSymbol()}+{tab.key}
+              </Kbd>
+            )}
           </button>
         )
       })}

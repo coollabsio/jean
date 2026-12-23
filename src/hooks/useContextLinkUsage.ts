@@ -7,6 +7,7 @@ import { useWorktrees } from '@/services/projects'
 import { useChatStore } from '@/store/chat-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useUIStore } from '@/store/ui-store'
+import { orbitTaskLinkKey } from '@/types/orbit'
 import type { Worktree } from '@/types/projects'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
 
@@ -17,10 +18,14 @@ export type ContextLinkType =
   | 'security'
   | 'advisory'
   | 'linear'
+  | 'orbit'
 
 export interface ContextLinkRef {
   type: ContextLinkType
-  /** Issue/PR/discussion/alert number, GHSA ID, or Linear identifier */
+  /**
+   * Issue/PR/discussion/alert number, GHSA ID, Linear identifier, or
+   * `orbitTaskLinkKey` of an Orbit task
+   */
   id: number | string
 }
 
@@ -42,13 +47,18 @@ interface ContextLinkUsageResponse {
   linear: Record<string, string[]>
 }
 
-const usageField: Record<ContextLinkType, keyof ContextLinkUsageResponse> = {
+/** Context references per type; Orbit has none, only worktree links */
+const usageField: Record<
+  ContextLinkType,
+  keyof ContextLinkUsageResponse | null
+> = {
   issue: 'issues',
   pr: 'prs',
   discussion: 'discussions',
   security: 'security',
   advisory: 'advisories',
   linear: 'linear',
+  orbit: null,
 }
 
 function worktreeLinkId(
@@ -68,6 +78,15 @@ function worktreeLinkId(
       return worktree.advisory_ghsa_id
     case 'linear':
       return worktree.linear_issue_identifier
+    case 'orbit': {
+      const task = worktree.orbit_task
+      if (!task?.task_id) return undefined
+      return orbitTaskLinkKey({
+        instanceUrl: task.instance_url,
+        workspaceId: task.workspace_id,
+        taskId: task.task_id,
+      })
+    }
   }
 }
 
@@ -177,7 +196,8 @@ export function useContextLinkUsage({
           add(index.worktreeById.get(wt.id))
         }
       }
-      const refs = usage?.[usageField[ref.type]] ?? {}
+      const field = usageField[ref.type]
+      const refs = (field && usage?.[field]) || {}
       for (const [key, ids] of Object.entries(refs)) {
         if (normalizeId(key) !== id) continue
         for (const rawId of ids) {

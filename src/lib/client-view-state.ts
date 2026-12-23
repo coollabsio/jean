@@ -103,6 +103,7 @@ const isCanvasFilter = (value: unknown): value is string =>
   value === 'linear' ||
   value === 'sentry' ||
   value === 'plane' ||
+  value === 'orbit' ||
   value === 'auto_fix' ||
   (typeof value === 'string' && value.startsWith('label:') && value.length > 6)
 const isSidebarDensity = (value: unknown): value is SidebarDensity =>

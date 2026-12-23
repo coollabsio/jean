@@ -604,6 +604,7 @@
       "fromLocalBase",
       "issueContext",
       "linearContext",
+      "orbitContext",
       "origin",
       "planeContext",
       "prContext",
@@ -1253,6 +1254,19 @@
   },
   "get_opencode_server_status": {
     "args": []
+  },
+  "get_orbit_task": {
+    "args": [
+      "projectId",
+      "taskId"
+    ]
+  },
+  "get_orbit_task_context_contents": {
+    "args": [
+      "projectId",
+      "sessionId",
+      "worktreeId"
+    ]
   },
   "get_package_scripts": {
     "args": [
@@ -1926,6 +1940,13 @@
       "worktreeId"
     ]
   },
+  "list_loaded_orbit_task_contexts": {
+    "args": [
+      "projectId",
+      "sessionId",
+      "worktreeId"
+    ]
+  },
   "list_loaded_plane_work_item_contexts": {
     "args": [
       "projectId",
@@ -1977,6 +1998,23 @@
   },
   "list_opencode_skills": {
     "args": []
+  },
+  "list_orbit_projects": {
+    "args": [
+      "projectId",
+      "workspaceId"
+    ]
+  },
+  "list_orbit_tasks": {
+    "args": [
+      "cursor",
+      "projectId"
+    ]
+  },
+  "list_orbit_workspaces": {
+    "args": [
+      "projectId"
+    ]
   },
   "list_pending_wakeups": {
     "args": []
@@ -2972,6 +3010,12 @@
       "query"
     ]
   },
+  "search_orbit_tasks": {
+    "args": [
+      "projectId",
+      "query"
+    ]
+  },
   "search_plane_work_items": {
     "args": [
       "projectId",
@@ -3543,6 +3587,12 @@
     "args": [
       "content",
       "path"
+    ]
+  },
+  "update_project_orbit_settings": {
+    "args": [
+      "projectId",
+      "settings"
     ]
   },
   "update_project_plane_settings": {

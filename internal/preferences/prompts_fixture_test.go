@@ -30,6 +30,7 @@ var defaultPrompts = map[string]string{
 	"DefaultInvestigateAdvisoryPrompt":      DefaultInvestigateAdvisoryPrompt,
 	"DefaultInvestigateLinearIssuePrompt":   DefaultInvestigateLinearIssuePrompt,
 	"DefaultInvestigateSentryIssuePrompt":   DefaultInvestigateSentryIssuePrompt,
+	"DefaultInvestigateOrbitTaskPrompt":     DefaultInvestigateOrbitTaskPrompt,
 	"DefaultReleaseNotesPrompt":             DefaultReleaseNotesPrompt,
 	"DefaultSessionNamingPrompt":            DefaultSessionNamingPrompt,
 	"DefaultReviewCommentsPrompt":           DefaultReviewCommentsPrompt,

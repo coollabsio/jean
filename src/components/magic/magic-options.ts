@@ -120,8 +120,27 @@ export interface MagicOptionAvailability {
   hasOpenPr: boolean
   hasIssueContexts: boolean
   hasSentryContexts: boolean
+  hasOrbitContexts?: boolean
   hasPrContexts: boolean
   hasAdvisoryContexts: boolean
+}
+
+/**
+ * Which investigation "Investigate Issue" runs: GitHub issues first, then
+ * Sentry issues, then Orbit tasks.
+ */
+export function resolveIssueInvestigateType({
+  hasIssueContexts,
+  hasSentryContexts,
+  hasOrbitContexts,
+}: Pick<
+  MagicOptionAvailability,
+  'hasIssueContexts' | 'hasSentryContexts' | 'hasOrbitContexts'
+>): 'issue' | 'sentry-issue' | 'orbit-task' {
+  if (hasIssueContexts) return 'issue'
+  if (hasSentryContexts) return 'sentry-issue'
+  if (hasOrbitContexts) return 'orbit-task'
+  return 'issue'
 }
 
 /** Whether an option is unavailable because required context is missing. */
@@ -131,6 +150,7 @@ export function isMagicOptionUnavailable(
     hasOpenPr,
     hasIssueContexts,
     hasSentryContexts,
+    hasOrbitContexts = false,
     hasPrContexts,
     hasAdvisoryContexts,
   }: MagicOptionAvailability
@@ -139,7 +159,7 @@ export function isMagicOptionUnavailable(
     case 'comment-and-close-issue':
       return !hasIssueContexts
     case 'investigate-issue':
-      return !hasIssueContexts && !hasSentryContexts
+      return !hasIssueContexts && !hasSentryContexts && !hasOrbitContexts
     case 'investigate-pr':
       return !hasPrContexts
     case 'investigate-advisory':

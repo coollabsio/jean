@@ -26,6 +26,7 @@ import {
   DEFAULT_INVESTIGATE_WORKFLOW_RUN_PROMPT,
   DEFAULT_INVESTIGATE_LINEAR_ISSUE_PROMPT,
   DEFAULT_INVESTIGATE_SENTRY_ISSUE_PROMPT,
+  DEFAULT_INVESTIGATE_ORBIT_TASK_PROMPT,
   DEFAULT_PARALLEL_EXECUTION_PROMPT,
   DEFAULT_MAGIC_PROMPT_MODES,
   resolveMagicPromptBackend,
@@ -41,6 +42,10 @@ import type {
 } from '@/types/chat'
 import type { AppPreferences, CliBackend } from '@/types/preferences'
 import type { InvestigateOverride } from './useMagicCommands'
+import type {
+  LoadedOrbitTaskContext,
+  OrbitTaskContextContent,
+} from '@/types/orbit'
 
 // Re-export for the caller
 export interface WorkflowRunDetail {
@@ -351,7 +356,8 @@ export function useInvestigateHandlers({
         | 'security-alert'
         | 'advisory'
         | 'linear-issue'
-        | 'sentry-issue',
+        | 'sentry-issue'
+        | 'orbit-task',
       override?: InvestigateOverride,
       options?: { separate?: boolean }
     ) => {
@@ -368,7 +374,9 @@ export function useInvestigateHandlers({
                 ? 'investigate_linear_issue_model'
                 : type === 'sentry-issue'
                   ? 'investigate_sentry_issue_model'
-                  : ('investigate_advisory_model' as const)
+                  : type === 'orbit-task'
+                    ? 'investigate_orbit_task_model'
+                    : ('investigate_advisory_model' as const)
       const providerKey =
         type === 'issue'
           ? 'investigate_issue_provider'
@@ -380,7 +388,9 @@ export function useInvestigateHandlers({
                 ? 'investigate_linear_issue_provider'
                 : type === 'sentry-issue'
                   ? 'investigate_sentry_issue_provider'
-                  : ('investigate_advisory_provider' as const)
+                  : type === 'orbit-task'
+                    ? 'investigate_orbit_task_provider'
+                    : ('investigate_advisory_provider' as const)
       const backendKey =
         type === 'issue'
           ? 'investigate_issue_backend'
@@ -392,7 +402,9 @@ export function useInvestigateHandlers({
                 ? 'investigate_linear_issue_backend'
                 : type === 'sentry-issue'
                   ? 'investigate_sentry_issue_backend'
-                  : ('investigate_advisory_backend' as const)
+                  : type === 'orbit-task'
+                    ? 'investigate_orbit_task_backend'
+                    : ('investigate_advisory_backend' as const)
       const modeKey =
         type === 'issue'
           ? 'investigate_issue_mode'
@@ -404,7 +416,9 @@ export function useInvestigateHandlers({
                 ? 'investigate_linear_issue_mode'
                 : type === 'sentry-issue'
                   ? 'investigate_sentry_issue_mode'
-                  : ('investigate_advisory_mode' as const)
+                  : type === 'orbit-task'
+                    ? 'investigate_orbit_task_mode'
+                    : ('investigate_advisory_mode' as const)
       const effortKey =
         type === 'issue'
           ? 'investigate_issue_effort'
@@ -416,7 +430,9 @@ export function useInvestigateHandlers({
                 ? 'investigate_linear_issue_effort'
                 : type === 'sentry-issue'
                   ? 'investigate_sentry_issue_effort'
-                  : ('investigate_advisory_effort' as const)
+                  : type === 'orbit-task'
+                    ? 'investigate_orbit_task_effort'
+                    : ('investigate_advisory_effort' as const)
       const investigateMode =
         preferences?.magic_prompt_modes?.[modeKey] ??
         DEFAULT_MAGIC_PROMPT_MODES[modeKey]
@@ -627,6 +643,40 @@ export function useInvestigateHandlers({
           .replace(/\{sentryWord\}/g, word)
           .replace(/\{sentryRefs\}/g, refs)
           .replace(/\{sentryContext\}/g, content)
+      } else if (type === 'orbit-task') {
+        const args = {
+          sessionId: activeSessionId,
+          worktreeId: activeWorktreeId,
+          projectId: worktreeProjectId ?? '',
+        }
+        const [contexts, contentItems] = await Promise.all([
+          invoke<LoadedOrbitTaskContext[]>(
+            'list_loaded_orbit_task_contexts',
+            args
+          ),
+          invoke<OrbitTaskContextContent[]>(
+            'get_orbit_task_context_contents',
+            args
+          ),
+        ])
+        if ((contexts ?? []).length === 0) {
+          toast.error('No Orbit task context loaded for this worktree')
+          return
+        }
+        const refs = contexts.map(c => c.identifier).join(', ')
+        const word = contexts.length === 1 ? 'task' : 'tasks'
+        const orbitContext = (contentItems ?? [])
+          .map(c => c.content)
+          .join('\n\n---\n\n')
+        const customPrompt = preferences?.magic_prompts?.investigate_orbit_task
+        const template =
+          customPrompt && customPrompt.trim()
+            ? customPrompt
+            : DEFAULT_INVESTIGATE_ORBIT_TASK_PROMPT
+        prompt = template
+          .replace(/\{orbitWord\}/g, word)
+          .replace(/\{orbitRefs\}/g, refs)
+          .replace(/\{orbitContext\}/g, () => orbitContext)
       } else {
         const contexts = await queryClient.fetchQuery({
           queryKey: ['investigate-contexts', 'advisory', activeWorktreeId],
@@ -821,6 +871,7 @@ export function useInvestigateHandlers({
       preferences?.magic_prompts?.investigate_advisory,
       preferences?.magic_prompts?.investigate_linear_issue,
       preferences?.magic_prompts?.investigate_sentry_issue,
+      preferences?.magic_prompts?.investigate_orbit_task,
       preferences?.default_provider,
       preferences?.magic_prompts?.parallel_execution,
       preferences?.magic_prompt_models,

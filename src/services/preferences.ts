@@ -99,6 +99,8 @@ import { preserveQueryCacheOnError } from '@/lib/query-error'
 
 /** `magicQueryKeys.all` (services/magic imports this module). */
 const MAGIC_QUERY_KEY = ['magic'] as const
+/** `orbitQueryKeys.all`: global Orbit URL/token changes make Orbit data stale. */
+const ORBIT_QUERY_KEY = ['orbit'] as const
 
 // Query keys for preferences
 export const preferencesQueryKeys = {
@@ -209,6 +211,7 @@ export function useUpdateServerPreferences() {
       queryClient.setQueryData(['server-preferences', serverId], envelope)
       queryClient.invalidateQueries({ queryKey: preferencesQueryKeys.all })
       queryClient.invalidateQueries({ queryKey: MAGIC_QUERY_KEY })
+      queryClient.invalidateQueries({ queryKey: ORBIT_QUERY_KEY })
     },
   })
 }
@@ -223,7 +226,7 @@ export function usePreferences(serverIdOverride?: ServerId) {
       try {
         logger.debug('Loading preferences from backend')
         const preferences = await loadPreferencesForServer(serverId)
-        logger.info('Preferences loaded successfully', { preferences })
+        logger.info('Preferences loaded successfully')
         return preferences
       } catch (error) {
         // Return defaults if preferences file doesn't exist yet
@@ -264,13 +267,15 @@ export function usePatchPreferences() {
       if (!hasBackend()) {
         logger.debug(
           'No backend connection, preferences not persisted to disk',
-          { patch: serverPatch }
+          { keys: Object.keys(serverPatch) }
         )
         return
       }
 
       try {
-        logger.debug('Patching preferences on backend', { patch: serverPatch })
+        logger.debug('Patching preferences on backend', {
+          keys: Object.keys(serverPatch),
+        })
         if (serverId === LOCAL_SERVER_ID) {
           await invoke('patch_preferences', { patch: serverPatch })
         } else {
@@ -291,7 +296,11 @@ export function usePatchPreferences() {
             : typeof error === 'string'
               ? error
               : 'Unknown error occurred'
-        logger.error('Failed to patch preferences', { error, patch })
+        // Log only key names: values can hold API tokens.
+        logger.error('Failed to patch preferences', {
+          error,
+          keys: Object.keys(patch),
+        })
         toast.error('Failed to save preferences', { description: message })
         throw error
       }
@@ -301,6 +310,7 @@ export function usePatchPreferences() {
         queryKey,
       })
       queryClient.invalidateQueries({ queryKey: MAGIC_QUERY_KEY })
+      queryClient.invalidateQueries({ queryKey: ORBIT_QUERY_KEY })
       logger.info('Preferences cache invalidated after patch')
     },
     onError: () => {
@@ -320,15 +330,12 @@ export function useSavePreferences() {
       updateClientPreferences(clientPreferences)
       // Skip persistence when running without a backend (e.g., bun run dev in browser)
       if (!hasBackend()) {
-        logger.debug(
-          'No backend connection, preferences not persisted to disk',
-          { preferences }
-        )
+        logger.debug('No backend connection, preferences not persisted to disk')
         return
       }
 
       try {
-        logger.debug('Saving preferences to backend', { preferences })
+        logger.debug('Saving preferences to backend')
         await invoke('save_preferences', { preferences })
         logger.info('Preferences saved successfully')
       } catch (error) {
@@ -338,7 +345,7 @@ export function useSavePreferences() {
             : typeof error === 'string'
               ? error
               : 'Unknown error occurred'
-        logger.error('Failed to save preferences', { error, preferences })
+        logger.error('Failed to save preferences', { error })
         toast.error('Failed to save preferences', { description: message })
         throw error
       }
@@ -350,6 +357,7 @@ export function useSavePreferences() {
         queryKey: preferencesQueryKeys.preferences(),
       })
       queryClient.invalidateQueries({ queryKey: MAGIC_QUERY_KEY })
+      queryClient.invalidateQueries({ queryKey: ORBIT_QUERY_KEY })
       logger.info('Preferences cache updated')
     },
   })

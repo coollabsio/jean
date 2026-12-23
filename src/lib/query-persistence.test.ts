@@ -100,6 +100,7 @@ describe('query cache persistence', () => {
           linear_api_key: 'lin_secret',
           sentry_auth_token: 'sntrys_secret',
           plane: { api_key: 'plane_secret', workspace_slug: 'acme' },
+          orbit: { api_token: 'orb_secret', workspace_id: 'ws-1' },
         },
       ]
     )
@@ -108,6 +109,7 @@ describe('query cache persistence', () => {
       http_server_token: 'http_secret',
       linear_api_key: 'lin_secret',
       plane_api_key: 'plane_secret',
+      orbit_api_token: 'orb_secret',
       sentry_auth_token: 'sntrys_secret',
       custom_cli_profiles: [
         {
@@ -131,7 +133,12 @@ describe('query cache persistence', () => {
     expect(JSON.stringify(stored)).not.toMatch(/secret/)
     const data = storedData(stored)
     expect(data.get('["projects","list"]')).toEqual([
-      { id: 'p1', name: 'api', plane: { workspace_slug: 'acme' } },
+      {
+        id: 'p1',
+        name: 'api',
+        plane: { workspace_slug: 'acme' },
+        orbit: { workspace_id: 'ws-1' },
+      },
     ])
     const storedPreferences = data.get('["preferences"]') as {
       theme: string

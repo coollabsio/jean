@@ -42,7 +42,7 @@ func (m *MagicPromptModels) migrateLegacyDefaults() bool {
 		&m.InvestigateIssueModel, &m.InvestigatePRModel, &m.InvestigateWorkflowRunModel,
 		&m.CodeReviewModel, &m.FinalReviewModel, &m.ContextSummaryModel, &m.ResolveConflictsModel,
 		&m.InvestigateSecurityAlertModel, &m.InvestigateAdvisoryModel, &m.InvestigateLinearIssueModel,
-		&m.InvestigateSentryIssueModel, &m.ReviewCommentsModel,
+		&m.InvestigateSentryIssueModel, &m.InvestigateOrbitTaskModel, &m.ReviewCommentsModel,
 	} {
 		if *field == "opus" || *field == "claude-opus-4-7[1m]" {
 			*field = newOpus
@@ -78,6 +78,7 @@ func (m *MagicPrompts) migrateDefaults() bool {
 		{DefaultInvestigateAdvisoryPrompt, &m.InvestigateAdvisory},
 		{DefaultInvestigateLinearIssuePrompt, &m.InvestigateLinearIssue},
 		{DefaultInvestigateSentryIssuePrompt, &m.InvestigateSentryIssue},
+		{DefaultInvestigateOrbitTaskPrompt, &m.InvestigateOrbitTask},
 		{DefaultReviewCommentsPrompt, &m.ReviewComments},
 	} {
 		if *e.field != nil && **e.field == e.def {

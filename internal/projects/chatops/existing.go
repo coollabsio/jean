@@ -11,6 +11,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/integrations/github"
 	"github.com/coollabsio/jean/internal/integrations/linear"
+	"github.com/coollabsio/jean/internal/integrations/orbit"
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/projects"
 )
@@ -25,7 +26,7 @@ func init() {
 	core.CommandRequired("create_worktree_from_existing_branch", []string{"project_id", "branch_name"}, exCreateFromExistingBranchCmd)
 }
 
-// exArgs are the dispatch arguments. Only these five contexts are accepted.
+// exArgs are the dispatch arguments. Only these six contexts are accepted.
 type exArgs struct {
 	ProjectID      string                       `json:"projectId"`
 	BranchName     string                       `json:"branchName"`
@@ -34,6 +35,7 @@ type exArgs struct {
 	Security       *github.SecurityAlertContext `json:"securityContext"`
 	Advisory       *github.AdvisoryContext      `json:"advisoryContext"`
 	Linear         *linear.IssueContext         `json:"linearContext"`
+	Orbit          *orbit.TaskDetail            `json:"orbitContext"`
 	AutoOpenInJean *bool                        `json:"autoOpenInJean"`
 }
 
@@ -73,7 +75,7 @@ func exCreateFromExistingBranchCmd(_ context.Context, rt *core.Runtime, a exArgs
 		autoOpen:   a.AutoOpenInJean == nil || *a.AutoOpenInJean,
 		createdAt:  core.NowSecs(),
 		ctx: worktreeContexts{
-			Issue: a.Issue, PR: a.PR, Security: a.Security, Advisory: a.Advisory, Linear: a.Linear,
+			Issue: a.Issue, PR: a.PR, Security: a.Security, Advisory: a.Advisory, Linear: a.Linear, Orbit: a.Orbit,
 		},
 	}
 

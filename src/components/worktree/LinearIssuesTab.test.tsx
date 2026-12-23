@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { createRef } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { LinearIssuesTab } from './LinearIssuesTab'
@@ -58,5 +58,21 @@ describe('LinearIssuesTab', () => {
     expect(
       screen.getByText('Linear access is not configured')
     ).toBeInTheDocument()
+  })
+
+  it('keeps Load more when a page has no open items but has a next page', () => {
+    const onLoadMore = vi.fn()
+    render(
+      <LinearIssuesTab
+        {...baseProps}
+        provider="orbit"
+        error={null}
+        hasMore
+        onLoadMore={onLoadMore}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Load more/ }))
+    expect(onLoadMore).toHaveBeenCalledOnce()
   })
 })

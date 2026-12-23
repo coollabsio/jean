@@ -86,7 +86,6 @@ export function GitHubLinkMenuItems({
           : { issueContext: await fetchIssueContext(path, projectId, item) }
       toast.dismiss(toastId)
       const ui = useUIStore.getState()
-      if (background) ui.incrementPendingBackgroundCreations()
       const created = await createWorktree.mutateAsync({
         projectId,
         ...context,

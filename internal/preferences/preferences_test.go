@@ -521,6 +521,7 @@ func TestServerPreferencesExcludeClientFieldsAndRedactSecrets(t *testing.T) {
 	p.FavoriteModels = []string{"codex:gpt-5.6-sol"}
 	p.LinearAPIKey = ptr("secret")
 	p.PlaneAPIKey = ptr("plane-secret")
+	p.OrbitAPIToken = ptr("orb_secret")
 	p.BrowserDefaultHost = ptr("dev.example.com")
 	mustDispatch(t, rt, "save_preferences", map[string]any{"preferences": p})
 
@@ -531,12 +532,12 @@ func TestServerPreferencesExcludeClientFieldsAndRedactSecrets(t *testing.T) {
 	}
 	mustDecode(t, mustDispatch(t, rt, "get_server_preferences", nil), &env)
 	v := env.Preferences
-	for _, absent := range []string{"theme", "keybindings", "linear_api_key", "plane_api_key", "http_server_token"} {
+	for _, absent := range []string{"theme", "keybindings", "linear_api_key", "plane_api_key", "orbit_api_token", "http_server_token"} {
 		if _, ok := v[absent]; ok {
 			t.Errorf("%s leaked into server preferences", absent)
 		}
 	}
-	if v["linear_api_key_configured"] != true || v["plane_api_key_configured"] != true ||
+	if v["linear_api_key_configured"] != true || v["plane_api_key_configured"] != true || v["orbit_api_token_configured"] != true ||
 		v["http_server_token_configured"] != true || v["sentry_auth_token_configured"] != false {
 		t.Errorf("configured flags wrong: %v", v)
 	}
