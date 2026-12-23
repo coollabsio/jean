@@ -134,6 +134,9 @@ func TestJSONLResultChecksOnDisk(t *testing.T) {
 	writeRunLog(t, rt, "s1", "cancel", header, `{"type":"result","cancelled":true}`)
 
 	for run, want := range map[string]bool{"plain": true, "host": false, "host-exit": true, "cancel": false, "missing": false} {
+		if ClaudeHostExited(rt, "s1", run) != (run == "host-exit") {
+			t.Errorf("%s: wrong Claude host exit state", run)
+		}
 		if got := JSONLHasResultLine(rt, "s1", run); got != want {
 			t.Errorf("%s: %v", run, got)
 		}

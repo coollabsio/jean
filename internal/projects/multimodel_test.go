@@ -39,8 +39,8 @@ func TestPromptOnModelsValidation(t *testing.T) {
 	if ValidatePromptOnModels("hi", []PromptModelTarget{mmTarget("claude", "opus"), mmTarget("pi", "opus")}, nil) != nil {
 		t.Fatal("same model on another backend is fine")
 	}
-	bad := "supervised"
-	if err := ValidatePromptOnModels("hi", two, &bad); err == nil || err.Error() != "Invalid execution mode: supervised" {
+	bad := "unknown"
+	if err := ValidatePromptOnModels("hi", two, &bad); err == nil || err.Error() != "Invalid execution mode: unknown" {
 		t.Fatal(err)
 	}
 }

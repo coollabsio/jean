@@ -2,6 +2,7 @@ package opinionated
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -65,5 +66,65 @@ func TestAutoUpdateDueRefreshesPacksOncePerDay(t *testing.T) {
 	}
 	if _, err := os.Stat(refreshMarkerPath(home, "superpowers")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestRefreshOnlyReplacesExistingSkillCopies(t *testing.T) {
+	for _, tc := range []struct{ id, name, target string }{
+		{"caveman", "caveman", "caveman"},
+		{"superpowers", "brainstorming", "superpowers-brainstorming"},
+		{"pstack", "poteto-mode", "poteto-mode"},
+		{"tstack", "full-send", "full-send"},
+		{"security-audit", "security-audit", "security-audit"},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			_, home := newRuntime(t)
+			source := t.TempDir()
+			writeSkill(t, filepath.Join(source, tc.name), "new")
+			writeSkill(t, filepath.Join(source, "extra"), "extra")
+			native, _ := backendSkillsDir(home, "codex")
+			writeSkill(t, filepath.Join(native, tc.target), "old")
+			mirror := jeanGlobalBackendSkillsDir(home, "grok")
+			writeSkill(t, filepath.Join(mirror, tc.target), "old")
+			roots := installedSkillRoots(home, tc.id)
+			n, err := refreshSkillCopies(tc.id, source, roots)
+			if err != nil || n != 2 {
+				t.Fatalf("copies %d: %v", n, err)
+			}
+			for _, root := range []string{mirror, native} {
+				if readFile(t, filepath.Join(root, tc.target, "SKILL.md")) != "new" {
+					t.Fatal("stale skill")
+				}
+				assertExists(t, filepath.Join(root, "extra"), false)
+				assertExists(t, filepath.Join(root, "superpowers-extra"), false)
+			}
+			assertExists(t, jeanGlobalBackendSkillsDir(home, "codex"), false)
+			assertExists(t, filepath.Join(home, ".grok", "skills"), false)
+			assertExists(t, filepath.Join(home, ".cursor"), false)
+		})
+	}
+}
+
+func TestRefreshSkipsSystemRTK(t *testing.T) {
+	rt, home := newRuntime(t)
+	writeFile(t, filepath.Join(home, ".local", "bin", rtkBinaryName()), "external")
+	message, err := refreshInstalled(t.Context(), rt, home, "rtk", nil)
+	if message != "" || err != nil {
+		t.Fatalf("unmanaged RTK: %q, %v", message, err)
+	}
+}
+
+func TestRefreshRejectsLinkedSourceBeforeReplacingSkill(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	writeSkill(t, filepath.Join(source, "caveman"), "new")
+	writeSkill(t, filepath.Join(target, "caveman"), "old")
+	if err := os.Symlink(t.TempDir(), filepath.Join(source, "caveman", "link")); err != nil {
+		t.Skip(err)
+	}
+	if _, err := refreshSkillCopies("caveman", source, []string{target}); err == nil {
+		t.Fatal("accepted linked source")
+	}
+	if readFile(t, filepath.Join(target, "caveman", "SKILL.md")) != "old" {
+		t.Fatal("old skill lost")
 	}
 }

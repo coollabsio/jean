@@ -81,6 +81,23 @@ curl -fsSL https://raw.githubusercontent.com/coollabsio/jean/main/scripts/instal
 
 The installer registers a systemd service and prints an access token. To connect the desktop app, open the server menu at the top of the project sidebar → **Connections** → **Add remote**. It can also install the server over SSH for you. See [Web Access and Headless](https://jean.build/docs/manage/web-access-and-headless).
 
+### Docker
+
+The `ghcr.io/coollabsio/jean-server` image supports Linux amd64 and arm64. Use `latest` or pin a [release tag](https://github.com/coollabsio/jean/releases).
+
+Set `JEAN_TOKEN` to a long, random access token in your shell. Then run:
+
+```bash
+export JEAN_TOKEN="${JEAN_TOKEN:?Set JEAN_TOKEN first}" &&
+docker run --rm --name jean-server \
+  -e JEAN_TOKEN \
+  -p 127.0.0.1:3456:3456 \
+  -v jean-home:/home/jean \
+  ghcr.io/coollabsio/jean-server:latest
+```
+
+Open [Jean](http://127.0.0.1:3456) on the Docker host and enter the same token. The `jean-home` volume keeps your projects, settings, and CLI credentials when you remove the container. See the [Docker guide](docs/headless-server.md#docker-notes) for updates and volume migration.
+
 ### Remote access: use Tailscale
 
 Do not expose Jean to the public internet. We recommend [Tailscale](https://tailscale.com/): bind Jean to `127.0.0.1` and run `tailscale serve --bg 3456`. You get HTTPS on your private network, and keep token authentication on. See [Tailscale](https://jean.build/docs/manage/web-access-and-headless#tailscale).

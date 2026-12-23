@@ -20,7 +20,7 @@ export function isSteerCapableBackend(
   preferences?: AutoSteerPreferences | null
 ): boolean {
   if (backend === 'claude') {
-    return preferences?.claude_auto_steer_enabled ?? false
+    return preferences?.claude_auto_steer_enabled ?? true
   }
   return (
     backend === 'codex' ||
@@ -42,15 +42,15 @@ export function isBackendAutoSteerEnabled(
 
   switch (backend) {
     case 'claude':
-      return preferences?.claude_auto_steer_enabled ?? false
+      return preferences?.claude_auto_steer_enabled ?? true
     case 'opencode':
-      return preferences?.opencode_auto_steer_enabled ?? false
+      return preferences?.opencode_auto_steer_enabled ?? true
     case 'pi':
-      return preferences?.pi_auto_steer_enabled ?? false
+      return preferences?.pi_auto_steer_enabled ?? true
     case 'grok':
-      return preferences?.grok_auto_steer_enabled ?? false
+      return preferences?.grok_auto_steer_enabled ?? true
     case 'codex':
     default:
-      return preferences?.codex_auto_steer_enabled ?? false
+      return preferences?.codex_auto_steer_enabled ?? true
   }
 }

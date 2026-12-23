@@ -10,6 +10,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { usePatchPreferences, usePreferences } from '@/services/preferences'
+import { DEFAULT_OPINIONATED_AUTO_UPDATE } from '@/types/preferences'
 import {
   Download,
   Loader2,
@@ -291,7 +292,8 @@ function PluginCard({ plugin }: { plugin: PluginDefinition }) {
   const serverId = useOptionalSettingsTargetServerId()
   const { data: preferences } = usePreferences()
   const patchPreferences = usePatchPreferences()
-  const autoUpdateIds = preferences?.opinionated_auto_update ?? []
+  const autoUpdateIds =
+    preferences?.opinionated_auto_update ?? DEFAULT_OPINIONATED_AUTO_UPDATE
   const autoUpdate = autoUpdateIds.includes(plugin.id)
 
   const handleAutoUpdateChange = useCallback(

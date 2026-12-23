@@ -55,7 +55,7 @@ describe('GeneralPane settings structure', () => {
     expect(source.match(/<CliInstallFields/g)).toHaveLength(13)
   })
 
-  it('renders the Kimi auto-steer toggle inside Kimi settings', () => {
+  it('renders Kimi setup and default model settings', () => {
     const source = readFileSync(
       'src/components/preferences/panes/GeneralPane.tsx',
       'utf8'
@@ -65,8 +65,6 @@ describe('GeneralPane settings structure', () => {
       source.indexOf('{isGeneralScope && (')
     )
 
-    expect(kimiSection).toContain('kimi_auto_steer_enabled')
-    expect(kimiSection).toContain('handleKimiAutoSteerToggle')
     expect(kimiSection).toContain('pref-kimi-section-cli')
     expect(kimiSection).toContain('pref-kimi-section-settings')
   })

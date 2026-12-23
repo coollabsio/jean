@@ -48,6 +48,7 @@ import {
 } from '@/services/coderabbit-cli'
 import {
   useCommandCodeCliStatus,
+  useCommandCodePathDetection,
   useAvailableCommandCodeVersions,
   commandcodeCliQueryKeys,
 } from '@/services/commandcode-cli'
@@ -68,11 +69,7 @@ import { latestStableUpdate } from '@/lib/version-utils'
 import { logger } from '@/lib/logger'
 import { hasBackend, updateTargetLabel } from '@/lib/environment'
 import { usePreferences } from '@/services/preferences'
-import {
-  CLI_DISPLAY_NAMES,
-  resolveCliPathUpdateAction,
-  type CliType,
-} from '@/lib/cli-update'
+import { CLI_DISPLAY_NAMES, type CliType } from '@/lib/cli-update'
 import type { QueryClient } from '@tanstack/react-query'
 
 interface CliUpdateInfo {
@@ -123,6 +120,7 @@ function resolveCliInfo(
         version?: string | null
         path?: string | null
         package_manager?: string | null
+        packageManager?: string | null
       }
     | undefined,
   preferredSource: 'jean' | 'path' | undefined
@@ -136,8 +134,14 @@ function resolveCliInfo(
     return {
       version: status.version,
       path: status.path ?? null,
-      source: preferredSource ?? 'jean',
-      packageManager: pathInfo?.package_manager ?? null,
+      // The resolver can fall back to PATH even with Jean selected.
+      source:
+        preferredSource === 'jean' &&
+        !(pathInfo?.found && status.path && status.path === pathInfo.path)
+          ? 'jean'
+          : 'path',
+      packageManager:
+        pathInfo?.package_manager ?? pathInfo?.packageManager ?? null,
     }
   }
   if (pathInfo?.found && pathInfo.version) {
@@ -145,7 +149,8 @@ function resolveCliInfo(
       version: pathInfo.version,
       path: pathInfo.path ?? null,
       source: 'path',
-      packageManager: pathInfo.package_manager ?? null,
+      packageManager:
+        pathInfo.package_manager ?? pathInfo.packageManager ?? null,
     }
   }
   return { version: null, path: null, source: 'path', packageManager: null }
@@ -172,6 +177,9 @@ export function useCliVersionCheck() {
   })
   const { data: piPathInfo } = usePiPathDetection({ enabled: shouldCheck })
   const { data: coderabbitPathInfo } = useCodeRabbitPathDetection({
+    enabled: shouldCheck,
+  })
+  const { data: commandcodePathInfo } = useCommandCodePathDetection({
     enabled: shouldCheck,
   })
   const { data: grokPathInfo } = useGrokPathDetection({
@@ -312,7 +320,7 @@ export function useCliVersionCheck() {
       )
       const commandcode = resolveCliInfo(
         commandcodeStatus,
-        undefined,
+        commandcodePathInfo,
         preferences?.commandcode_cli_source
       )
       const grok = resolveCliInfo(
@@ -423,15 +431,11 @@ export function useCliVersionCheck() {
       }
 
       const autoUpdate = preferences?.auto_update_ai_backends ?? true
-      if (autoUpdate && updates.length > 0) {
+      const managed = updates.filter(update => update.cliSource === 'jean')
+      if (autoUpdate && managed.length > 0) {
         const handleUpdates = () => {
-          for (const update of updates) {
-            void runBackgroundUpdate(
-              update,
-              queryClient,
-              true,
-              notifiedRef.current
-            )
+          for (const update of managed) {
+            void runBackgroundUpdate(update, queryClient, notifiedRef.current)
           }
         }
 
@@ -439,7 +443,7 @@ export function useCliVersionCheck() {
           // Delay initial background updates to let the app settle.
           // Track keys so cleanup can un-mark them if the timer never fires
           // (Strict Mode remount, unmount, or dep change).
-          delayedUpdateKeys = updates.map(
+          delayedUpdateKeys = managed.map(
             u => `${u.type}:${u.currentVersion}→${u.latestVersion}`
           )
           delayedUpdateTimer = setTimeout(handleUpdates, 5000)
@@ -475,6 +479,7 @@ export function useCliVersionCheck() {
     opencodePathInfo,
     piPathInfo,
     coderabbitPathInfo,
+    commandcodePathInfo,
     grokPathInfo,
     devinPathInfo,
     claudeVersions,
@@ -562,25 +567,11 @@ export function isActiveSessionConflict(message: string): boolean {
 async function runBackgroundUpdate(
   update: CliUpdateInfo,
   queryClient: QueryClient,
-  autoUpdate: boolean,
-  notified?: Set<string>
+  notified: Set<string>
 ) {
   const cliName = `${CLI_DISPLAY_NAMES[update.type]} (${updateTargetLabel()})`
   const toastId = `cli-update-bg-${update.type}`
   const versionKey = `${update.type}:${update.currentVersion}→${update.latestVersion}`
-
-  const handleActiveSessionConflict = () => {
-    toast.dismiss(toastId)
-    if (autoUpdate) {
-      // Auto-update is ON: silent skip. Allow retry on next hook tick.
-      notified?.delete(versionKey)
-      logger.info('Skipped silent CLI update: active sessions', {
-        type: update.type,
-      })
-      return
-    }
-    // Keep the badge visible so the user can retry manually after sessions stop.
-  }
 
   toast.loading(`Updating ${cliName}…`, {
     id: toastId,
@@ -589,81 +580,34 @@ async function runBackgroundUpdate(
   })
 
   try {
-    if (update.cliSource === 'path') {
-      const action = resolveCliPathUpdateAction(
-        update.type,
-        update.cliPath,
-        update.packageManager,
-        update.latestVersion
-      )
-      if (!action) {
-        toast.error(
-          `Can't auto-update ${cliName}. Update via your package manager.`,
-          { id: toastId, duration: 8000 }
-        )
+    const installCommand = JEAN_INSTALL_COMMANDS[update.type]
+    try {
+      await invoke(installCommand, { version: update.latestVersion })
+    } catch (err) {
+      const msg = String(err)
+      logger.warn('Background jean-managed update failed', {
+        type: update.type,
+        msg,
+      })
+      if (isActiveSessionConflict(msg)) {
+        toast.dismiss(toastId)
+        // Retry on the next check after active sessions stop.
+        notified.delete(versionKey)
         return
       }
-      const [command, args] = action
-      try {
-        await invoke('run_cli_path_update', {
-          command,
-          args,
-          cliType: update.type,
-        })
-      } catch (err) {
-        const msg = String(err)
-        logger.warn('Background path update failed', {
-          type: update.type,
-          msg,
-        })
-        if (isActiveSessionConflict(msg)) {
-          handleActiveSessionConflict()
-          return
-        }
-        toast.error(`Failed to update ${cliName}`, {
-          id: toastId,
-          description: msg,
-          duration: Infinity,
-          action: {
-            label: 'Open terminal',
-            onClick: () => {
-              useUIStore
-                .getState()
-                .openCliLoginModal(update.type, command, args, 'update')
-              toast.dismiss(toastId)
-            },
+      toast.error(`Failed to update ${cliName}`, {
+        id: toastId,
+        description: msg,
+        duration: Infinity,
+        action: {
+          label: 'Open installer',
+          onClick: () => {
+            useUIStore.getState().openCliUpdateModal(update.type)
+            toast.dismiss(toastId)
           },
-        })
-        return
-      }
-    } else {
-      const installCommand = JEAN_INSTALL_COMMANDS[update.type]
-      try {
-        await invoke(installCommand, { version: update.latestVersion })
-      } catch (err) {
-        const msg = String(err)
-        logger.warn('Background jean-managed update failed', {
-          type: update.type,
-          msg,
-        })
-        if (isActiveSessionConflict(msg)) {
-          handleActiveSessionConflict()
-          return
-        }
-        toast.error(`Failed to update ${cliName}`, {
-          id: toastId,
-          description: msg,
-          duration: Infinity,
-          action: {
-            label: 'Open installer',
-            onClick: () => {
-              useUIStore.getState().openCliUpdateModal(update.type)
-              toast.dismiss(toastId)
-            },
-          },
-        })
-        return
-      }
+        },
+      })
+      return
     }
 
     queryClient.invalidateQueries({

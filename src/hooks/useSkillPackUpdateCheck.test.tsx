@@ -7,7 +7,9 @@ import { useSkillPackUpdateCheck } from './useSkillPackUpdateCheck'
 const events = vi.hoisted(() => ({
   handlers: {} as Record<string, (event: { payload: unknown }) => void>,
 }))
-const prefs = vi.hoisted(() => ({ opinionated_auto_update: [] as string[] }))
+const prefs = vi.hoisted(() => ({
+  opinionated_auto_update: [] as string[] | undefined,
+}))
 
 vi.mock('@/lib/transport', () => ({
   invoke: vi.fn(),
@@ -130,6 +132,14 @@ describe('useSkillPackUpdateCheck', () => {
 
   it('stays quiet when the installed version is unknown', async () => {
     statuses.pstack = { installed_version: null, latest_version: '0.9.162' }
+    renderHook(() => useSkillPackUpdateCheck())
+    await firstCheck()
+
+    expect(toast.info).not.toHaveBeenCalled()
+  })
+
+  it('leaves updates to the backend by default', async () => {
+    prefs.opinionated_auto_update = undefined
     renderHook(() => useSkillPackUpdateCheck())
     await firstCheck()
 

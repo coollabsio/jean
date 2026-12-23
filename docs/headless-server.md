@@ -279,33 +279,36 @@ browser terminals can find tools installed by shell setup scripts (for example
 
 ## Docker notes
 
-- The server Docker image is published by the Server Release workflow as
-  `ghcr.io/<owner>/<repo>-server:<tag>`.
-- The image launches `jean-server` directly and contains no GTK/WebKit/Xvfb packages.
-- Runtime packages include `ca-certificates`, `curl`, `git`, `openssh-client`, and
-  the official **GitHub CLI (`gh`)** so onboarding and GitHub integration can run
-  without a separate install step. Prefer the **System PATH** CLI source in
-  onboarding/Settings when using the container image.
-- Bind to `0.0.0.0` inside the container, but keep token auth enabled.
-- Mount `/home/jean` as one volume. This volume keeps app data, repositories,
-  worktrees, Git and SSH configuration, CLI authentication, and agent settings.
-- Put TLS/auth in front of the container for internet exposure.
-- For Tailscale access from a browser, prefer `tailscale serve` (HTTPS) in front
-  of `127.0.0.1` rather than plain `http://100.x.y.z` — browsers block the
-  clipboard API and other secure-context features on non-localhost HTTP.
+The [Server Release workflow](../.github/workflows/server-release.yml) publishes
+`ghcr.io/coollabsio/jean-server` for Linux amd64 and arm64. Docker selects the
+architecture for your host. Use `latest` or replace it with an exact
+[release tag](https://github.com/coollabsio/jean/releases), including the leading `v`.
 
-Example command:
+Set `JEAN_TOKEN` to a long, random access token in your shell. Then run:
 
 ```bash
-docker run --rm \
-  -e JEAN_HEADLESS=1 \
-  -e JEAN_HOST=0.0.0.0 \
-  -e JEAN_PORT=3456 \
-  -e JEAN_TOKEN=change-me-long-random-token \
+export JEAN_TOKEN="${JEAN_TOKEN:?Set JEAN_TOKEN first}" &&
+docker run --rm --name jean-server \
+  -e JEAN_TOKEN \
   -p 127.0.0.1:3456:3456 \
   -v jean-home:/home/jean \
-  ghcr.io/OWNER/REPO-server:latest
+  ghcr.io/coollabsio/jean-server:latest
 ```
+
+Open [Jean](http://127.0.0.1:3456) on the Docker host and enter the same token.
+
+- The image runs `jean-server` as the `jean` user without GTK, WebKit, or Xvfb.
+  It includes CA certificates, curl, Git, OpenSSH client, and the GitHub CLI
+  (`gh`). On first start, Jean copies `gh` to a location it can update.
+- Jean listens on `0.0.0.0:3456` inside the container. The example publishes
+  the port only on the host's loopback interface. Keep token authentication
+  enabled. For private HTTPS access, run `tailscale serve --bg 3456` on the host.
+- Keep the entire `/home/jean` volume. It stores app data, repositories,
+  worktrees, Git and SSH configuration, CLI credentials, and agent settings.
+- To update, finish active sessions and stop the container with
+  `docker stop jean-server`. Run `docker pull ghcr.io/coollabsio/jean-server:latest`
+  and repeat the run command with the same volume and token. If you pin a
+  version, use the new release tag in both commands.
 
 ### Migrate an existing Docker volume
 

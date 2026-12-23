@@ -149,13 +149,11 @@ func ImplementExecutionPolicy(policy string, backend model.Backend) string {
 }
 
 // DefaultExecutionPolicy is the workflow policy of a new session: Supervised
-// for server projects, else the preferences default (nil = Full access),
+// for server projects, else the preferences default (nil = Supervised),
 // passed through ImplementExecutionPolicy.
 func DefaultExecutionPolicy(rt *core.Runtime, worktreeID string, backend model.Backend, preferencesDefault *string) string {
-	policy := "yolo"
-	if projects.IsServerWorktree(rt, worktreeID) {
-		policy = "supervised"
-	} else if preferencesDefault != nil {
+	policy := "supervised"
+	if preferencesDefault != nil && !projects.IsServerWorktree(rt, worktreeID) {
 		policy = *preferencesDefault
 	}
 	return ImplementExecutionPolicy(policy, backend)

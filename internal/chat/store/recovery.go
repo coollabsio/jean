@@ -691,3 +691,18 @@ func MarkRunAsCrashed(rt *core.Runtime, sessionID, runID string) error {
 	}
 	return SaveMetadata(rt, metadata)
 }
+
+// ClaudeHostExited reports whether the host finished writing the run log.
+func ClaudeHostExited(rt *core.Runtime, sessionID, runID string) bool {
+	file, size, ok := openRunLog(rt, sessionID, runID)
+	if !ok {
+		return false
+	}
+	defer file.Close()
+	for _, line := range tailLines(file, size) {
+		if line.ok && ClaudeHostMarkerType(line.text) == ClaudeHostExitType {
+			return true
+		}
+	}
+	return false
+}

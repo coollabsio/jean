@@ -14,6 +14,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/chat/backend"
 	"github.com/coollabsio/jean/internal/chat/proc"
+	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/core"
 )
 
@@ -189,6 +190,11 @@ func spawnHost(rt *core.Runtime, sessionID, cliPath string, claudeArgs []string,
 		return 0, err
 	}
 	if err := backend.WaitForHostSocket(socket, pid, "Claude host"); err != nil {
+		// A fast turn can finish between socket polls. Let the tailer read
+		// its result or CLI error if the host already wrote its exit marker.
+		if store.ClaudeHostExited(rt, sessionID, runID) {
+			return pid, nil
+		}
 		return 0, err
 	}
 	return pid, nil

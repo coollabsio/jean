@@ -1,13 +1,14 @@
 import type { CliBackend } from '@/types/preferences'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
 
-export type DraftExecutionMode = 'plan' | 'build' | 'yolo'
+export type DraftExecutionMode = 'plan' | 'supervised' | 'build' | 'yolo'
 
 export const DRAFT_EXECUTION_MODES: {
   value: DraftExecutionMode
   label: string
 }[] = [
   { value: 'plan', label: 'Plan' },
+  { value: 'supervised', label: 'Supervised' },
   { value: 'build', label: 'Build' },
   { value: 'yolo', label: 'Yolo' },
 ]
@@ -16,6 +17,7 @@ export const DRAFT_EXECUTION_MODES: {
 export function resolveDraftExecutionMode(
   defaultMode: string | null | undefined
 ): DraftExecutionMode {
+  if (defaultMode == null || defaultMode === 'supervised') return 'supervised'
   return defaultMode === 'plan' || defaultMode === 'yolo'
     ? defaultMode
     : 'build'

@@ -1445,22 +1445,6 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
     }
   }
 
-  const handleKimiAutoSteerToggle = (enabled: boolean) => {
-    if (preferences) {
-      patchPreferences.mutate({
-        kimi_auto_steer_enabled: enabled,
-      })
-    }
-  }
-
-  const handleDevinAutoSteerToggle = (enabled: boolean) => {
-    if (preferences) {
-      patchPreferences.mutate({
-        devin_auto_steer_enabled: enabled,
-      })
-    }
-  }
-
   const handleTerminalChange = (value: TerminalApp) => {
     if (preferences) {
       patchPreferences.mutate({ terminal: value })
@@ -2688,7 +2672,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
             description="Browser automation through the Chrome extension"
           >
             <Switch
-              checked={preferences?.chrome_enabled ?? true}
+              checked={preferences?.chrome_enabled ?? false}
               onCheckedChange={checked => {
                 if (preferences) {
                   patchPreferences.mutate({
@@ -2704,7 +2688,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
             help="Lands at the next tool call instead of queueing. macOS/Linux only; applies to new runs."
           >
             <Switch
-              checked={preferences?.claude_auto_steer_enabled ?? false}
+              checked={preferences?.claude_auto_steer_enabled ?? true}
               onCheckedChange={handleClaudeAutoSteerToggle}
             />
           </InlineField>
@@ -2841,7 +2825,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
             description="Inject new prompts into the running turn instead of queueing"
           >
             <Switch
-              checked={preferences?.codex_auto_steer_enabled ?? false}
+              checked={preferences?.codex_auto_steer_enabled ?? true}
               onCheckedChange={handleCodexAutoSteerToggle}
             />
           </InlineField>
@@ -2958,7 +2942,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
             description="Inject new prompts into the running turn instead of queueing"
           >
             <Switch
-              checked={preferences?.opencode_auto_steer_enabled ?? false}
+              checked={preferences?.opencode_auto_steer_enabled ?? true}
               onCheckedChange={handleOpenCodeAutoSteerToggle}
             />
           </InlineField>
@@ -3135,7 +3119,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
             description="Inject new prompts into the running turn instead of queueing"
           >
             <Switch
-              checked={preferences?.pi_auto_steer_enabled ?? false}
+              checked={preferences?.pi_auto_steer_enabled ?? true}
               onCheckedChange={handlePiAutoSteerToggle}
             />
           </InlineField>
@@ -3276,7 +3260,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
               description="Inject new prompts into the running turn instead of queueing"
             >
               <Switch
-                checked={preferences?.grok_auto_steer_enabled ?? false}
+                checked={preferences?.grok_auto_steer_enabled ?? true}
                 onCheckedChange={handleGrokAutoSteerToggle}
               />
             </InlineField>
@@ -3343,15 +3327,6 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                   ))}
                 </SelectContent>
               </Select>
-            </InlineField>
-            <InlineField
-              label="Steer running turn"
-              description="Inject new prompts into the running turn instead of queueing"
-            >
-              <Switch
-                checked={preferences?.kimi_auto_steer_enabled ?? false}
-                onCheckedChange={handleKimiAutoSteerToggle}
-              />
             </InlineField>
           </SettingsSection>
         </>
@@ -3427,15 +3402,6 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
                 </SelectContent>
               </Select>
             </InlineField>
-            <InlineField
-              label="Steer running turn"
-              description="Not supported yet; prompts queue while Devin works"
-            >
-              <Switch
-                checked={preferences?.devin_auto_steer_enabled ?? false}
-                onCheckedChange={handleDevinAutoSteerToggle}
-              />
-            </InlineField>
           </SettingsSection>
         </>
       )}
@@ -3479,7 +3445,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
             help="Plan mode is opt-in on each session, not a default."
           >
             <Select
-              value={preferences?.default_execution_mode ?? 'yolo'}
+              value={preferences?.default_execution_mode ?? 'supervised'}
               onValueChange={(value: ExecutionMode) => {
                 patchPreferences.mutate({ default_execution_mode: value })
               }}
@@ -3906,7 +3872,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
 
             <InlineField
               label="Delete worktree when PR is merged"
-              description="Remove the worktree after its linked pull request is merged"
+              description="Remove clean, inactive worktrees after merge when all commits are pushed"
               help="Base sessions are kept: only the merged PR link is removed."
             >
               <Switch
@@ -4475,7 +4441,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
 
             <InlineField
               label="Auto-update AI backends"
-              description="Install CLI and Agent Browser updates in the background"
+              description="Update Jean-managed CLIs and Agent Browser in the background"
             >
               <Switch
                 checked={preferences?.auto_update_ai_backends ?? true}

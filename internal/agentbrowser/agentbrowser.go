@@ -73,6 +73,7 @@ type InstallResult struct {
 
 // UpdateStatus is AgentBrowserUpdateStatus.
 type UpdateStatus struct {
+	ManagedInstall  bool    `json:"managedInstall"`
 	Installed       bool    `json:"installed"`
 	CurrentVersion  *string `json:"currentVersion"`
 	LatestVersion   *string `json:"latestVersion"`
@@ -300,6 +301,7 @@ func CheckUpdate(rt *core.Runtime) (UpdateStatus, error) {
 		return UpdateStatus{}, err
 	}
 	return UpdateStatus{
+		ManagedInstall:  resolved.Managed,
 		Installed:       true,
 		CurrentVersion:  core.OptionalString(resolved.Version),
 		LatestVersion:   &latest,

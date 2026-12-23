@@ -464,7 +464,7 @@ func TestLoadMCPSessionMetadataCreatesIndexOnlySession(t *testing.T) {
 	id := index.Sessions[0].ID
 	m, err := LoadMCPSessionMetadata(rt, id)
 	must(t, err)
-	if m == nil || m.WorktreeID != "wt" || m.SelectedExecutionMode == nil || *m.SelectedExecutionMode != "yolo" {
+	if m == nil || m.WorktreeID != "wt" || m.SelectedExecutionMode == nil || *m.SelectedExecutionMode != "supervised" {
 		t.Fatalf("metadata = %+v", m)
 	}
 	if mustLoad(t, rt, id).WorktreeID != "wt" {

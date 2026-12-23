@@ -112,6 +112,8 @@ func installRTKUnix() (string, error) {
 		return "", err
 	}
 	binary := filepath.Join(installDir, rtkBinaryName())
+	marker := "managed"
+	writePluginVersionMarker(home, "rtk", &marker)
 	initOut, err := runOutput(platform.SilentCommand(binary, "init", "-g"))
 	if err != nil {
 		return "", fmt.Errorf("Failed to initialize RTK: %v", err)
