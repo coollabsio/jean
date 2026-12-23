@@ -485,6 +485,7 @@ export const ChatToolbar = memo(function ChatToolbar({
             prDisplayStatus={displayStatus}
             latestUsage={sessionLatestUsage}
             totalUsage={sessionTotalUsage}
+            backend={selectedBackend}
             contexts={buildThreadContextItems({
               issues: loadedIssueContexts,
               prs: loadedPRContexts,

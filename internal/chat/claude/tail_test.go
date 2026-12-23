@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/model"
 	"github.com/coollabsio/jean/internal/chat/proc"
 	"github.com/coollabsio/jean/internal/chat/registry"
+	"github.com/coollabsio/jean/internal/chat/store"
 	claudecli "github.com/coollabsio/jean/internal/cli/claude"
 )
 
@@ -217,4 +219,22 @@ func deadPID(t *testing.T) int {
 	}
 	p.Wait()
 	return p.Pid
+}
+
+func TestContextUsage(t *testing.T) {
+	var r response
+	r.noteContext(map[string]any{"model": "claude-opus-5-6", "usage": map[string]any{
+		"input_tokens": json.Number("2"), "cache_read_input_tokens": json.Number("300"), "cache_creation_input_tokens": json.Number("100"),
+	}})
+	r.noteContext(map[string]any{"model": "other"}) // no usage: ignored
+	if r.contextTokens != 402 || r.contextModel != "claude-opus-5-6" {
+		t.Fatalf("got %d %q", r.contextTokens, r.contextModel)
+	}
+
+	for key, want := range map[string]uint64{"claude-opus-5-6": 200000, "claude-opus-5-6[1m]": 200000, "claude-haiku-5-5": 0} {
+		modelUsage := map[string]any{key: map[string]any{"contextWindow": json.Number("200000")}}
+		if got := store.ClaudeContextWindow(modelUsage, r.contextModel); got != want {
+			t.Errorf("%s: got %d, want %d", key, got, want)
+		}
+	}
 }

@@ -45,7 +45,7 @@ import { useProjects, useWorktree } from '@/services/projects'
 import { openWorktreePr } from '@/store/github-item-panel-store'
 import { runPackageScript } from '@/lib/package-scripts'
 import { useUIStore } from '@/store/ui-store'
-import type { McpServerInfo, UsageData } from '@/types/chat'
+import type { Backend, McpServerInfo, UsageData } from '@/types/chat'
 import type { PrDisplayStatus } from '@/types/pr-status'
 import { getPrStatusDisplay } from './toolbar-utils'
 import { SessionTokenUsage } from './SessionTokenUsage'
@@ -178,6 +178,8 @@ interface ThreadDetailsButtonProps {
   latestUsage?: UsageData | null
   /** Session-wide token totals across runs. */
   totalUsage?: UsageData | null
+  /** Session backend, which decides how to read the usage. */
+  backend?: Backend
   /** Called each time the menu opens (e.g. to refresh MCP health). */
   onOpen?: () => void
 }
@@ -209,6 +211,7 @@ export function ThreadDetailsButton({
   prDisplayStatus,
   latestUsage,
   totalUsage,
+  backend,
   onOpen,
 }: ThreadDetailsButtonProps) {
   const isMobile = useIsMobile()
@@ -393,7 +396,11 @@ export function ThreadDetailsButton({
           </>
         )}
 
-        <SessionTokenUsage latest={latestUsage} total={totalUsage} />
+        <SessionTokenUsage
+          latest={latestUsage}
+          total={totalUsage}
+          backend={backend}
+        />
 
         {contexts.map(({ key, label, Icon, iconClassName, onSelect }) => (
           <DropdownMenuItem key={key} onClick={onSelect}>
