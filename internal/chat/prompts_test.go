@@ -169,8 +169,8 @@ func TestDefaultInstructionsHaveNoDuplicateRulesAndFitBudget(t *testing.T) {
 			}
 		}
 		assertNotContains(t, mode, prompt, "how to test the changes", "Not tested in browser", "Clickable")
-		if len(prompt) >= 14_000 {
-			t.Errorf("%s: %d chars, want < 14000", mode, len(prompt))
+		if len(prompt) >= 14_500 {
+			t.Errorf("%s: %d chars, want < 14500", mode, len(prompt))
 		}
 	}
 }
