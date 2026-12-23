@@ -71,7 +71,7 @@ const PR_GROUPS = [
 
 function issueGroupKey(issue: GitHubIssue) {
   if (issue.state !== 'OPEN') return 'closed'
-  return isNewIssue(issue.created_at) ? 'new' : 'open'
+  return isNewIssue(issue.createdAt) ? 'new' : 'open'
 }
 
 function prGroupKey(pr: GitHubPullRequest) {
