@@ -156,6 +156,7 @@ const EXTERNAL_DATA_ROOTS = new Set([
   'sentry',
   'linear',
   'plane',
+  'orbit',
 ])
 
 /**

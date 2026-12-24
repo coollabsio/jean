@@ -38,7 +38,7 @@ interface MagicCommandHandlers {
   handleResolveConflicts: (override?: InvestigateOverride) => void
   handleInvestigateWorkflowRun: (detail: WorkflowRunDetail) => void
   handleInvestigate: (
-    type: 'issue' | 'pr' | 'advisory' | 'sentry-issue',
+    type: 'issue' | 'pr' | 'advisory' | 'sentry-issue' | 'orbit-task',
     override?: InvestigateOverride,
     options?: { separate?: boolean }
   ) => void
@@ -226,7 +226,7 @@ export function useMagicCommands({
           break
         case 'investigate': {
           const detail = rest as {
-            type?: 'issue' | 'pr' | 'advisory' | 'sentry-issue'
+            type?: 'issue' | 'pr' | 'advisory' | 'sentry-issue' | 'orbit-task'
             override?: InvestigateOverride
             separate?: boolean
           }

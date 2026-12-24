@@ -59,6 +59,7 @@ export function BranchConflictDialog() {
         prContext: conflict.pr_context,
         securityContext: conflict.security_context,
         advisoryContext: conflict.advisory_context,
+        orbitContext: conflict.orbit_context ?? undefined,
       },
       {
         onError: (error: Error) => {
@@ -82,6 +83,7 @@ export function BranchConflictDialog() {
         prContext: conflict.pr_context,
         securityContext: conflict.security_context,
         advisoryContext: conflict.advisory_context,
+        orbitContext: conflict.orbit_context ?? undefined,
       },
       {
         onError: (error: Error) => {

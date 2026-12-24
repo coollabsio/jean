@@ -1051,6 +1051,22 @@ const sectionEntries: PreferenceSearchEntry[] = [
     fallbackAnchorId: 'pref-pane-integrations',
   },
   {
+    id: 'integrations-orbit',
+    pane: 'integrations',
+    paneTitle: 'Integrations',
+    type: 'section',
+    title: 'Orbit',
+    sectionTitle: 'Integrations',
+    keywords: [
+      'orbit api token',
+      'orbit tasks',
+      'orbit instance',
+      'self-hosted',
+    ],
+    anchorId: 'pref-integrations-section-orbit',
+    fallbackAnchorId: 'pref-pane-integrations',
+  },
+  {
     id: 'integrations-sentry',
     pane: 'integrations',
     paneTitle: 'Integrations',
@@ -1240,6 +1256,12 @@ const magicPromptDefinitions: {
     title: 'Investigate Sentry Issue Prompt',
     description: 'Analyze Sentry issues embedded into prompt context.',
     keywords: ['sentry issue prompt', 'sentry prompt', 'error investigation'],
+  },
+  {
+    key: 'investigate_orbit_task',
+    title: 'Investigate Orbit Task Prompt',
+    description: 'Analyze Orbit tasks embedded into prompt context.',
+    keywords: ['orbit task prompt', 'orbit prompt'],
   },
   {
     key: 'code_review',

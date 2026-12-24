@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { buildMagicColumns, isCustomMagicOption } from './magic-options'
+import {
+  buildMagicColumns,
+  isCustomMagicOption,
+  isMagicOptionUnavailable,
+  resolveIssueInvestigateType,
+} from './magic-options'
 
 describe('buildMagicColumns', () => {
   it('has no Custom section without custom commands', () => {
@@ -35,5 +40,45 @@ describe('buildMagicColumns', () => {
       .right.at(-1)
       ?.options.map(option => option.key)
     expect(keys).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '', ''])
+  })
+})
+
+describe('Investigate Issue with Orbit tasks', () => {
+  const none = {
+    hasOpenPr: false,
+    hasIssueContexts: false,
+    hasSentryContexts: false,
+    hasPrContexts: false,
+    hasAdvisoryContexts: false,
+  }
+
+  it('is available when only Orbit tasks are loaded', () => {
+    expect(isMagicOptionUnavailable('investigate-issue', none)).toBe(true)
+    expect(
+      isMagicOptionUnavailable('investigate-issue', {
+        ...none,
+        hasOrbitContexts: true,
+      })
+    ).toBe(false)
+  })
+
+  it('prefers GitHub issues, then Sentry issues, then Orbit tasks', () => {
+    expect(
+      resolveIssueInvestigateType({ ...none, hasOrbitContexts: true })
+    ).toBe('orbit-task')
+    expect(
+      resolveIssueInvestigateType({
+        ...none,
+        hasSentryContexts: true,
+        hasOrbitContexts: true,
+      })
+    ).toBe('sentry-issue')
+    expect(
+      resolveIssueInvestigateType({
+        ...none,
+        hasIssueContexts: true,
+        hasOrbitContexts: true,
+      })
+    ).toBe('issue')
   })
 })

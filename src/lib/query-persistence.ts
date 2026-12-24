@@ -61,6 +61,7 @@ function redactProject(project: unknown): unknown {
   if (!isRecord(project)) return project
   const next = omit(project, PROJECT_SECRET_FIELDS)
   if (isRecord(next.plane)) next.plane = omit(next.plane, ['api_key'])
+  if (isRecord(next.orbit)) next.orbit = omit(next.orbit, ['api_token'])
   return next
 }
 
@@ -68,6 +69,7 @@ const PREFERENCE_SECRET_FIELDS = [
   'http_server_token',
   'linear_api_key',
   'plane_api_key',
+  'orbit_api_token',
   'sentry_auth_token',
 ] as const
 
@@ -122,9 +124,7 @@ function mapArray(value: unknown, fn: (item: unknown) => unknown): unknown {
 }
 
 /** Persisted client with only the whitelisted queries, secrets removed. */
-function redactPersistedClient(
-  client: PersistedClient
-): PersistedClient {
+function redactPersistedClient(client: PersistedClient): PersistedClient {
   return {
     ...client,
     clientState: {

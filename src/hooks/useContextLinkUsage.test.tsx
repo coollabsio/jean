@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { orbitTaskLinkKey } from '@/types/orbit'
 import {
   contextLinkMatchLabel,
   useContextLinkUsage,
@@ -210,6 +211,66 @@ describe('useContextLinkUsage', () => {
     )
     // Sessions of another server with the same raw ids do not match
     expect(result.current.getMatches({ type: 'issue', id: 51 })).toEqual([])
+    mockData.worktrees = undefined
+    mockData.sessions = undefined
+  })
+
+  it('matches Orbit tasks by instance, workspace, and task', async () => {
+    mockData.worktrees = [
+      {
+        id: 'wt-o',
+        name: 'orbit-eng-12-login',
+        path: '/wt/o',
+        orbit_task: {
+          instance_url: 'https://app.orbit.so',
+          workspace_id: 'ws-1',
+          task_id: 'task-1',
+          identifier: 'ENG-12',
+          url: 'https://app.orbit.so/t/ENG-12',
+        },
+      },
+    ]
+    mockData.sessions = []
+    mockInvoke.mockResolvedValue({
+      issues: {},
+      prs: {},
+      discussions: {},
+      security: {},
+      advisories: {},
+      linear: {},
+    })
+
+    const { result } = renderHook(
+      () =>
+        useContextLinkUsage({
+          enabled: true,
+          projectId: 'p1',
+          projectPath: '/repo',
+        }),
+      { wrapper }
+    )
+    const ref = (workspaceId: string, taskId: string) => ({
+      type: 'orbit' as const,
+      id: orbitTaskLinkKey({
+        instanceUrl: 'https://app.orbit.so',
+        workspaceId,
+        taskId,
+      }),
+    })
+
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalled())
+    expect(result.current.getMatches(ref('ws-1', 'task-1'))).toEqual([
+      {
+        worktreeId: 'wt-o',
+        worktreeName: 'orbit-eng-12-login',
+        worktreePath: '/wt/o',
+      },
+    ])
+    // Same identifier in another workspace is another task
+    expect(result.current.getMatches(ref('ws-2', 'task-9'))).toEqual([])
+    expect(result.current.getMatches({ type: 'orbit', id: 'ENG-12' })).toEqual(
+      []
+    )
     mockData.worktrees = undefined
     mockData.sessions = undefined
   })

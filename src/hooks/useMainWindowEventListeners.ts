@@ -11,6 +11,7 @@ import { isPanelTerminal, useTerminalStore } from '@/store/terminal-store'
 import { useBrowserStore } from '@/store/browser-store'
 import { projectsQueryKeys } from '@/services/projects'
 import { magicQueryKeys } from '@/services/magic'
+import { orbitQueryKeys } from '@/services/orbit'
 import { chatQueryKeys, restoreReturnedQueuedMessage } from '@/services/chat'
 import { MCP_SERVERS_KEY } from '@/services/mcp'
 import { claudeCliQueryKeys } from '@/services/claude-cli'
@@ -295,6 +296,8 @@ export function applyCacheInvalidationKeys(
           queryKey: ['preferences'],
         })
         queryClient.invalidateQueries({ queryKey: magicQueryKeys.all })
+        // Global Orbit URL/token changes from another client.
+        queryClient.invalidateQueries({ queryKey: orbitQueryKeys.all })
         break
       case 'magic':
         queryClient.invalidateQueries({ queryKey: magicQueryKeys.all })

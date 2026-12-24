@@ -289,6 +289,27 @@ type PlaneProjectSettings struct {
 	ProjectID     *string `json:"project_id,omitempty"`
 }
 
+// OrbitProjectSettings are per-project Orbit settings. Empty values fall back
+// to the global preferences (token, base URL), to the token's workspace, and
+// to every Orbit project the token can use.
+type OrbitProjectSettings struct {
+	APIToken    *string  `json:"api_token,omitempty"`
+	BaseURL     *string  `json:"base_url,omitempty"`
+	WorkspaceID *string  `json:"workspace_id,omitempty"`
+	ProjectIDs  []string `json:"project_ids,omitempty"`
+}
+
+// OrbitTaskLink is the Orbit task a worktree was created from. InstanceURL is
+// the normalized Orbit instance URL; with WorkspaceID and TaskID it identifies
+// the task across instances and workspaces.
+type OrbitTaskLink struct {
+	InstanceURL string `json:"instance_url"`
+	WorkspaceID string `json:"workspace_id"`
+	TaskID      string `json:"task_id"`
+	Identifier  string `json:"identifier"`
+	URL         string `json:"url"`
+}
+
 // SentryProjectLink is one Sentry project assigned to a Jean project.
 type SentryProjectLink struct {
 	OrganizationSlug string `json:"organization_slug"`
@@ -337,6 +358,7 @@ type Project struct {
 	LinearAPIKey           *string                     `json:"linear_api_key,omitempty"`
 	LinearTeamID           *string                     `json:"linear_team_id,omitempty"`
 	Plane                  *PlaneProjectSettings       `json:"plane,omitempty"`
+	Orbit                  *OrbitProjectSettings       `json:"orbit,omitempty"`
 	SentryAuthToken        *string                     `json:"sentry_auth_token,omitempty"`
 	SentryOrganizationSlug *string                     `json:"sentry_organization_slug,omitempty"`
 	SentryProjectSlug      *string                     `json:"sentry_project_slug,omitempty"`
@@ -402,6 +424,7 @@ type Worktree struct {
 	LinearIssueIdentifier       *string         `json:"linear_issue_identifier,omitempty"`
 	SentryIssueShortID          *string         `json:"sentry_issue_short_id,omitempty"`
 	PlaneWorkItemIdentifier     *string         `json:"plane_work_item_identifier,omitempty"`
+	OrbitTask                   *OrbitTaskLink  `json:"orbit_task,omitempty"`
 	SecurityAlertNumber         *uint32         `json:"security_alert_number,omitempty"`
 	SecurityAlertURL            *string         `json:"security_alert_url,omitempty"`
 	AdvisoryGHSAID              *string         `json:"advisory_ghsa_id,omitempty"`
@@ -809,6 +832,7 @@ type WorktreeBranchExistsEvent struct {
 	PRContext       json.RawMessage `json:"pr_context"`
 	SecurityContext json.RawMessage `json:"security_context"`
 	AdvisoryContext json.RawMessage `json:"advisory_context"`
+	OrbitContext    json.RawMessage `json:"orbit_context"`
 	Origin          *WorktreeOrigin `json:"origin"`
 }
 
