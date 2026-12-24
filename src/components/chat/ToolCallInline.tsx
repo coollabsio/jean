@@ -1,5 +1,6 @@
 import { memo, useCallback, useMemo, useState } from 'react'
 import { ToolOutputText } from './ToolOutputText'
+import { useSubagentToolCalls } from './hooks/useSubagentToolCalls'
 import { useChatStore } from '@/store/chat-store'
 import { useVisibilityAwareTicker } from '@/hooks/useVisibilityAwareTicker'
 import {
@@ -730,6 +731,14 @@ export const TaskCallInline = memo(function TaskCallInline({
   const prompt = input.prompt as string | undefined
   const report = taskToolCall.output?.trim() || undefined
   const toolLabel = taskToolCall.name === 'Agent' ? 'Agent' : 'Task'
+  // With held-back calls, the usage totals count the calls made since.
+  const toolCount = taskToolCall.sub_tool_count
+    ? Math.max(
+        subToolCalls.length,
+        taskToolCall.sub_tool_count,
+        taskToolCall.subagent_usage?.tool_uses ?? 0
+      )
+    : subToolCalls.length
 
   return (
     <Collapsible
@@ -748,19 +757,17 @@ export const TaskCallInline = memo(function TaskCallInline({
           )}
           {isToolCallError(taskToolCall) ? <ToolErrorBadge /> : null}
           {/* Show sub-tool count badge */}
-          {subToolCalls.length > 0 && (
+          {toolCount > 0 && (
             <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-              {subToolCalls.length} tool{subToolCalls.length === 1 ? '' : 's'}
+              {toolCount} tool{toolCount === 1 ? '' : 's'}
             </span>
           )}
           {isStreaming && isIncomplete ? (
-            <WorkingWaveform
-              className={cn(subToolCalls.length === 0 && 'ml-auto')}
-            />
+            <WorkingWaveform className={cn(toolCount === 0 && 'ml-auto')} />
           ) : (
             <ChevronRight
               className={cn(
-                subToolCalls.length === 0 && 'ml-auto',
+                toolCount === 0 && 'ml-auto',
                 'h-3.5 w-3.5 shrink-0 transition-transform duration-200',
                 isOpen && 'rotate-90'
               )}
@@ -772,6 +779,8 @@ export const TaskCallInline = memo(function TaskCallInline({
             className="px-3 py-2"
             prompt={prompt}
             report={report}
+            agentId={taskToolCall.id}
+            subToolCount={taskToolCall.sub_tool_count}
             subToolCalls={subToolCalls}
             allToolCalls={allToolCalls}
             nestedSubTools={nestedSubTools}
@@ -792,6 +801,10 @@ interface TaskCallDetailsProps {
   prompt?: string
   /** Final report the subagent returned */
   report?: string
+  /** Task/Agent tool call id */
+  agentId: string
+  /** `sub_tool_count` of the call: set when `subToolCalls` is incomplete */
+  subToolCount?: number
   subToolCalls: ToolCall[]
   allToolCalls?: ToolCall[]
   nestedSubTools?: Record<string, ToolCall[]>
@@ -808,7 +821,9 @@ interface TaskCallDetailsProps {
 export function TaskCallDetails({
   prompt,
   report,
-  subToolCalls,
+  agentId,
+  subToolCount,
+  subToolCalls: messageSubToolCalls,
   allToolCalls,
   nestedSubTools,
   className,
@@ -816,6 +831,11 @@ export function TaskCallDetails({
   isStreaming,
   isIncomplete,
 }: TaskCallDetailsProps) {
+  const { subToolCalls, isLoading, isError } = useSubagentToolCalls(
+    agentId,
+    subToolCount,
+    messageSubToolCalls
+  )
   // Group once so nested Task rows get stable sub-tool arrays per render
   const subToolsByParent = useMemo(() => {
     const byParent = new Map<string, ToolCall[]>()
@@ -835,6 +855,11 @@ export function TaskCallDetails({
         <div className="text-xs text-muted-foreground bg-muted/50 rounded p-2 whitespace-pre-wrap max-h-32 overflow-y-auto">
           {prompt}
         </div>
+      )}
+      {(isLoading || isError) && (
+        <p className="text-xs text-muted-foreground italic">
+          {isLoading ? 'Loading tool calls…' : 'Could not load the tool calls'}
+        </p>
       )}
       {/* Show sub-tools as compact list */}
       {subToolCalls.length > 0 ? (
@@ -867,7 +892,7 @@ export function TaskCallDetails({
             )
           )}
         </div>
-      ) : (
+      ) : isLoading || isError ? null : (
         <p className="text-xs text-muted-foreground italic">
           No sub-tools recorded
         </p>

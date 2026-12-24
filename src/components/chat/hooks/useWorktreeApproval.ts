@@ -354,6 +354,7 @@ export function useWorktreeApproval({
           worktreePath,
           sessionId,
           previewToolOutputs: true,
+          holdBackSubagentCalls: true,
         })
         allUserContent = fullSession.messages
           .flatMap(m => (m.role === 'user' ? [m.content] : []))

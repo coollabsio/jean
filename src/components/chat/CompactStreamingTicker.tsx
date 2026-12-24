@@ -19,6 +19,7 @@ import { SteeredPromptGroup } from './SteeredPromptGroup'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import {
   coalesceContentBlocks,
+  countToolCalls,
   isDuplicatePlanTextBlock,
   resolvePlanContent,
 } from './tool-call-utils'
@@ -413,7 +414,7 @@ export const CompactStreamingTicker = memo(function CompactStreamingTicker(
     activityToolCalls,
     hasPlan ? '' : streamingContent
   )
-  const stepCount = activityToolCalls.length
+  const stepCount = countToolCalls(activityToolCalls)
 
   return (
     <div className="space-y-3">

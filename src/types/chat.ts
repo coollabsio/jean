@@ -180,6 +180,10 @@ export interface ToolCall {
   status?: 'armed' | 'running' | 'done' | 'timeout' | 'error'
   /** Token/tool/time totals of a Claude Task/Agent subagent run */
   subagent_usage?: SubagentUsage
+  /** Set on a Task/Agent call when the history load held back calls of its
+   *  subagent: the number of calls it made. `get_subagent_tool_calls` loads
+   *  them. */
+  sub_tool_count?: number
 }
 
 /** Claude subagent totals (from task_progress events and the final result) */
@@ -1502,6 +1506,8 @@ export interface SubAgent {
   report?: string
   /** Tool calls shown in the expanded detail view */
   toolCalls?: ToolCall[]
+  /** `sub_tool_count` of the Task/Agent tool call */
+  subToolCount?: number
   /** All turn tool calls, to resolve nested Claude Task/Agent sub-tools */
   allToolCalls?: ToolCall[]
 }

@@ -26,7 +26,7 @@ type InitChat interface {
 	StartupScanFinished(ctx context.Context, rt *core.Runtime) error
 	// WorktreeSessions is get_sessions(worktree, include_message_counts=true).
 	WorktreeSessions(ctx context.Context, rt *core.Runtime, worktreeID, worktreePath string) (model.WorktreeSessions, error)
-	// Session is get_session with the newest messageLimit messages.
+	// Session is get_session with the newest messageLimit runs.
 	Session(ctx context.Context, rt *core.Runtime, worktreeID, worktreePath, sessionID string, messageLimit uint32) (model.Session, error)
 	// RunStates is get_run_states for all sessions.
 	RunStates(ctx context.Context, rt *core.Runtime) ([]model.RunState, error)

@@ -115,6 +115,7 @@ function mergeSnapshotToolCalls(
       input: liveTool.input ?? tool.input,
       output: liveTool.output ?? tool.output,
       events: liveTool.events ?? tool.events,
+      sub_tool_count: tool.sub_tool_count ?? liveTool.sub_tool_count,
     }
   })
 

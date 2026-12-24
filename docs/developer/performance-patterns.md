@@ -146,16 +146,21 @@ in the entry. If boot starts to load the `icons` chunk, the build warns
 
 `get_session` and `load_older_session_messages` rebuild chat history from run
 logs (`store.LoadSessionMessagesWindow`). A long session holds hundreds of MB
-of JSONL, and every run end, reconnect, and other-client refresh loads the
-full history again. Three rules keep this cheap:
+of JSONL, and every run end, reconnect, and other-client refresh loads
+history again. Four rules keep this cheap:
 
 - Do not decode lines that history does not use. The Claude parser skips
   `stream_event` lines before the JSON decode (they are most lines of a run).
 - Parse a finished run once. `parsedRuns` (`internal/chat/store/runcache.go`)
   is an in-memory LRU of parsed assistant messages, keyed by log path and
   checked against the log's size and modification time and the run entry.
-  Unfinished runs are always parsed. A parser must stay a pure function of
+  A parser must stay a pure function of
   the log lines and the run entry, or the cache serves stale history.
+- Continue the parse of a run that still streams. One Claude run can stream
+  for hours and write 150 MB. `parseClaudeRunLog`
+  (`internal/chat/store/runparse.go`) keeps the `claudeRunParser` of a log over
+  1 MB with its offset, so a load reads only the new lines. Other backends
+  parse the whole log of an unfinished run on each load.
 - Encode nested model types in one pass. A type in `internal/chat/model`
   that needs custom encoding implements `MarshalJSONTo(*jsontext.Encoder)`
   and writes through `marshalTo`, not `MarshalJSON`. The bytes that a
@@ -187,6 +192,16 @@ session measured 39 MB:
   with `get_tool_call_output` when the user asks for it. Tools whose output
   the client parses (agent reports, questions, file changes) always come in
   full. MCP clients (`read_session_messages`) get full outputs.
+- The app sends `holdBackSubagentCalls: true`. One turn that runs many
+  subagents can hold 10,000 calls under a few collapsed Agent rows (35 MB with
+  previews). `model.HoldBackSubagentCalls` leaves these calls and their blocks
+  out, and sets `sub_tool_count` on the Agent call. `useSubagentToolCalls`
+  loads them with `get_subagent_tool_calls` when the row opens. Calls that the
+  client reads elsewhere stay in the message (file changes, questions, todos,
+  nested agents, `mcp__jean*`), and so do calls without a result. Do not count
+  `tool_calls` for a label: use `countToolCalls`.
+- `/api/init` sends the same: the latest run, previews, and no held-back calls
+  (`sessions.TrimHistory`).
 - A running turn sends the same previews: `Events.ToolResult` cuts the
   `chat:tool_result` output and sets `full_output_length`. It finds the tool
   name in the live reply (`store.LiveToolCall`), which also keeps the full

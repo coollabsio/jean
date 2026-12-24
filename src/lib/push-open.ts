@@ -148,6 +148,7 @@ export async function openFromPush(open: PushOpen): Promise<void> {
       ...target,
       limit: 1,
       previewToolOutputs: true,
+      holdBackSubagentCalls: true,
     })
   } catch (error) {
     logger.warn('Could not load the session of a push', { error })

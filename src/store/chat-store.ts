@@ -2694,6 +2694,20 @@ export const useChatStore = create<ChatUIState>()(
           return true
         }
 
+        // The snapshot can hold back subagent calls (`sub_tool_count`). The
+        // timeline finds such a call by its parent, so it needs no block, and
+        // the replay is still inside the snapshot.
+        const toolCalls = get().activeToolCalls[sessionId] ?? []
+        const parentId = toolCalls.find(
+          tool => tool.id === toolCallId
+        )?.parent_tool_use_id
+        if (
+          parentId &&
+          toolCalls.some(tool => tool.id === parentId && tool.sub_tool_count)
+        ) {
+          return true
+        }
+
         get().clearStreamingReplayContentBlocks(sessionId)
         return false
       },

@@ -10,6 +10,7 @@ import {
   TaskCallInline,
   ToolCallInline,
 } from './ToolCallInline'
+import { ToolOutputSessionContext } from './ToolOutputText'
 import type { ComponentProps } from 'react'
 import type * as InlineFileDiffModule from './InlineFileDiff'
 
@@ -17,6 +18,12 @@ const inlineFileDiffProps = vi.hoisted(() => [] as Record<string, unknown>[])
 type InlineFileDiffProps = ComponentProps<
   typeof InlineFileDiffModule.InlineFileDiff
 >
+
+const invoke = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/transport', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  invoke,
+}))
 
 vi.mock('@/services/preferences', () => ({
   usePreferences: () => ({ data: undefined }),
@@ -1019,8 +1026,12 @@ describe('StackedGroup', () => {
     expect(fileDetail).not.toHaveClass('font-mono')
     expect(fileDetail).toHaveClass('font-sans')
     expect(grepDetail).toHaveClass('font-sans')
-    expect(fileDetail.className).toContain('text-[length:calc(var(--chat-font-size)*0.625)]')
-    expect(grepDetail.className).toContain('text-[length:calc(var(--chat-font-size)*0.625)]')
+    expect(fileDetail.className).toContain(
+      'text-[length:calc(var(--chat-font-size)*0.625)]'
+    )
+    expect(grepDetail.className).toContain(
+      'text-[length:calc(var(--chat-font-size)*0.625)]'
+    )
     expect(fileDetail.closest('.tool-call-row')).toHaveClass('select-none')
   })
 
@@ -1049,6 +1060,41 @@ describe('StackedGroup', () => {
 })
 
 describe('TaskCallInline', () => {
+  it('loads held-back subagent calls when the row opens', async () => {
+    const bash = (id: string, command: string) => ({
+      id,
+      name: 'Bash',
+      input: { command },
+      parent_tool_use_id: 'held-back-agent',
+    })
+    invoke.mockResolvedValueOnce([bash('b1', 'ls one'), bash('b2', 'ls two')])
+    render(
+      <ToolOutputSessionContext.Provider value="srv:s1">
+        <TaskCallInline
+          taskToolCall={{
+            id: 'held-back-agent',
+            name: 'Agent',
+            input: { description: 'Explore' },
+            sub_tool_count: 2,
+          }}
+          subToolCalls={[bash('b2', 'ls two'), bash('b3', 'ls live')]}
+        />
+      </ToolOutputSessionContext.Provider>
+    )
+    expect(screen.getByText('2 tools')).toBeInTheDocument()
+    expect(invoke).not.toHaveBeenCalled()
+
+    clickExpandTrigger()
+
+    expect(await screen.findByText('ls one')).toBeInTheDocument()
+    expect(screen.getAllByText('ls two')).toHaveLength(1)
+    expect(screen.getByText('ls live')).toBeInTheDocument()
+    expect(invoke).toHaveBeenCalledWith('get_subagent_tool_calls', {
+      sessionId: 'srv:s1',
+      toolCallId: 'held-back-agent',
+    })
+  })
+
   it('shows the subagent final report when expanded', () => {
     render(
       <TaskCallInline

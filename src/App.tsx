@@ -1577,6 +1577,7 @@ function App() {
                     worktreeId: session.worktree_id,
                     worktreePath,
                     previewToolOutputs: true,
+                    holdBackSubagentCalls: true,
                   })
                   queryClient.setQueryData(
                     chatQueryKeys.session(session.session_id),

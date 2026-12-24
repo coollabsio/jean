@@ -1425,6 +1425,7 @@
   },
   "get_session": {
     "args": [
+      "holdBackSubagentCalls",
       "limit",
       "previewToolOutputs",
       "sessionId",
@@ -1448,6 +1449,12 @@
     "args": [
       "includeMessageCounts",
       "worktreeId"
+    ]
+  },
+  "get_subagent_tool_calls": {
+    "args": [
+      "sessionId",
+      "toolCallId"
     ]
   },
   "get_terminal_listening_ports": {
@@ -2176,6 +2183,7 @@
   "load_older_session_messages": {
     "args": [
       "beforeRunIndex",
+      "holdBackSubagentCalls",
       "limit",
       "previewToolOutputs",
       "sessionId"

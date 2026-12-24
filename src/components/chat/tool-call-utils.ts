@@ -24,6 +24,19 @@ function isAgentTool(name: string): boolean {
   return name === 'Task' || name === 'Agent'
 }
 
+/** Number of tool calls, with the subagent calls a history load held back. */
+export function countToolCalls(toolCalls: ToolCall[]): number {
+  const childCounts = new Map<string, number>()
+  for (const { parent_tool_use_id: parent } of toolCalls) {
+    if (parent) childCounts.set(parent, (childCounts.get(parent) ?? 0) + 1)
+  }
+  return toolCalls.reduce(
+    (total, { id, sub_tool_count = 0 }) =>
+      total + 1 + Math.max(0, sub_tool_count - (childCounts.get(id) ?? 0)),
+    0
+  )
+}
+
 /**
  * Normalize todos for display - marks in_progress as completed when message is done
  * During streaming, keeps in_progress status to show active work

@@ -185,6 +185,7 @@ async function fetchSessionTail(sessionId: string): Promise<Session | null> {
       sessionId,
       limit: 1,
       previewToolOutputs: true,
+      holdBackSubagentCalls: true,
     })
   } catch (error) {
     // The turn keeps streaming without its gap; `chat:done` loads the reply.

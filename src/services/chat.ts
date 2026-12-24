@@ -842,6 +842,7 @@ async function loadOlderPage(
       beforeRunIndex,
       limit: OLDER_RUN_PAGE,
       previewToolOutputs: true,
+      holdBackSubagentCalls: true,
     })
     queryClient.setQueryData<Session | null>(
       chatQueryKeys.session(sessionId),
@@ -894,6 +895,7 @@ export async function loadSession(
       worktreePath,
       sessionId,
       previewToolOutputs: true,
+      holdBackSubagentCalls: true,
       ...(limit ? { limit } : {}),
     })
   const cached = queryClient.getQueryData<Session>(
