@@ -9,6 +9,7 @@ name: TestFlight
 #   ASC_APP_ID               App Store Connect → App Information → Apple ID
 # Fill in TestFlight → Test Information first. If Apple rejects the review submission, the job logs a warning and continues.
 # The certificate and the profile expire after one year: renew them and update the secrets.
+# If GitHub has no free xcode-27 runner, testflight-retry.yml runs the job again.
 # Every build is added to "coolLabs Team".
 # A published GitHub release (the same event as release.yml) also adds the build to "Public" and submits Beta App Review.
 # A push to main stays internal. A manual run can set external to true to send one build to Public.
