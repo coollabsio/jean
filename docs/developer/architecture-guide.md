@@ -469,7 +469,9 @@ Project settings still use `src/components/preferences/SettingsPage.tsx`. That
 full-window surface uses a non-modal Radix root and content portal, without an
 overlay or focus trap. Radix still manages initial focus, focus restoration, and
 Escape. Native window controls and macOS traffic-light spacing stay on that
-shell because it covers the title bar.
+shell because it covers the title bar. On mobile, both settings surfaces fill
+the screen. Their header stays below the top safe area, and the pane selector
+in the header is the page title.
 
 Keep navigation in the left sidebar, Back at its bottom, and pane content in a
 centered, scrollable `max-w-4xl` column. Below the `md` breakpoint, use the pane

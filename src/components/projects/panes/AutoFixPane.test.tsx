@@ -282,8 +282,8 @@ describe('AutoFixPane', () => {
   it('renders with project auto-fix settings', () => {
     renderPane()
 
-    expect(screen.getByText('Mr. Robot')).toBeInTheDocument()
-    expect(screen.getByText('Mr. Robot issue sweeps')).toBeInTheDocument()
+    expect(screen.getByText('Issue sweeps')).toBeInTheDocument()
+    expect(screen.getByText('Enable Mr. Robot')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Save settings' })
     ).toBeInTheDocument()

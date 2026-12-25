@@ -166,15 +166,18 @@ function ProjectSettingsDialogContent({
         <main className="flex flex-1 flex-col overflow-hidden">
           <header
             data-drag-region
-            className="flex h-14 shrink-0 items-center gap-2"
+            className="box-content flex h-14 shrink-0 items-center gap-2 pt-[var(--safe-area-top)]"
           >
             <div className="flex flex-1 items-center gap-2 px-4">
-              {/* Mobile pane selector */}
+              {/* Mobile: the pane menu is the page title */}
               <Select
                 value={activePane}
                 onValueChange={v => setActivePane(v as ProjectSettingsPane)}
               >
-                <SelectTrigger className="md:hidden w-full">
+                <SelectTrigger
+                  aria-label="Settings page"
+                  className="md:hidden h-9 w-auto min-w-0 gap-1.5 border-0 bg-transparent px-1 text-lg font-medium shadow-none dark:bg-transparent"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -187,7 +190,7 @@ function ProjectSettingsDialogContent({
               </Select>
               <ModalCloseButton
                 size="lg"
-                className="md:hidden"
+                className="ml-auto md:hidden"
                 onClick={() => handleOpenChange(false)}
               />
               <ModalCloseButton
@@ -202,13 +205,13 @@ function ProjectSettingsDialogContent({
               <div
                 key={activePane}
                 className={cn(
-                  'mx-auto flex w-full min-w-0 flex-col gap-10 py-10',
+                  'mx-auto flex w-full min-w-0 flex-col gap-10 pt-2 pb-[calc(var(--safe-area-bottom)+2.5rem)] md:py-10',
                   activePane === 'magic-prompts'
                     ? 'max-w-[1200px]'
                     : 'max-w-[760px]'
                 )}
               >
-                <h1 className="text-[30px] leading-9 font-medium tracking-tight text-foreground">
+                <h1 className="hidden text-[30px] leading-9 font-medium tracking-tight text-foreground md:block">
                   {getPaneTitle(activePane)}
                 </h1>
                 {activePane === 'general' && (

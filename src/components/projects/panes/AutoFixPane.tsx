@@ -59,6 +59,9 @@ const ANTHROPIC_PROVIDER_VALUE = '__anthropic__'
 /** Must match the backend retry limit for failed Mr. Robot issues. */
 const AUTO_FIX_MAX_ATTEMPTS = 3
 
+/** Keeps a short number input on the label line on mobile too. */
+const NUMBER_ROW_CLASS = 'flex-row items-center'
+
 /** Structural defaults. Backend values are resolved via installed CLIs. */
 const DEFAULT_AUTO_FIX_SETTINGS: ProjectAutoFixSettings = {
   enabled: false,
@@ -720,14 +723,14 @@ export function AutoFixPane({ projectId }: { projectId: string }) {
       <SettingsSection
         title={
           <span className="inline-flex items-center gap-2">
-            Mr. Robot
+            Issue sweeps
             <BetaBadge />
           </span>
         }
         description="Polls open GitHub issues, creates one worktree per issue, and drafts a plan."
       >
         <InlineField
-          label="Mr. Robot issue sweeps"
+          label="Enable Mr. Robot"
           description="Optionally runs the plan with Full access too"
           htmlFor="mr-robot-enabled"
         >
@@ -745,7 +748,11 @@ export function AutoFixPane({ projectId }: { projectId: string }) {
       )}
 
       <SettingsSection title="Schedule and limits">
-        <InlineField label="Check every" htmlFor="mr-robot-interval">
+        <InlineField
+          label="Check every"
+          htmlFor="mr-robot-interval"
+          className={NUMBER_ROW_CLASS}
+        >
           <div className="flex items-center gap-2">
             <Input
               id="mr-robot-interval"
@@ -759,7 +766,11 @@ export function AutoFixPane({ projectId }: { projectId: string }) {
             <span className="text-sm text-muted-foreground">minutes</span>
           </div>
         </InlineField>
-        <InlineField label="Issues per run" htmlFor="mr-robot-issue-limit">
+        <InlineField
+          label="Issues per run"
+          htmlFor="mr-robot-issue-limit"
+          className={NUMBER_ROW_CLASS}
+        >
           <Input
             id="mr-robot-issue-limit"
             type="number"
@@ -771,6 +782,7 @@ export function AutoFixPane({ projectId }: { projectId: string }) {
         <InlineField
           label="Max active worktrees"
           htmlFor="mr-robot-max-worktrees"
+          className={NUMBER_ROW_CLASS}
         >
           <Input
             id="mr-robot-max-worktrees"
