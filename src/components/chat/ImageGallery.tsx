@@ -334,7 +334,12 @@ function ImageGalleryContent({
               <Kbd>→</Kbd>
             </KbdGroup>
           )}
-          <MediaDownload source={source} serverId={serverId} web={web} />
+          <MediaDownload
+            source={source}
+            serverId={serverId}
+            web={web}
+            overlay
+          />
         </div>
       </div>
 
