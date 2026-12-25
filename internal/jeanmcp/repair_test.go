@@ -10,6 +10,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/agentbrowser"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
@@ -24,14 +25,14 @@ func TestRepairMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 	SetSocketStatus(func(context.Context, *core.Runtime) SocketStatus {
-		return SocketStatus{Running: true, SocketPath: core.Ptr("socket"), Token: core.Ptr("token")}
+		return SocketStatus{Running: true, SocketPath: core.Ptr("socket")}
 	})
 	t.Cleanup(func() { SetSocketStatus(nil) })
 	claude := filepath.Join(home, ".claude.json")
 	codex := filepath.Join(home, ".codex", "config.toml")
 	grok := filepath.Join(home, ".grok", "config.toml")
 	writeFile(t, claude, `{"mcpServers":{"agent-browser":{"command":"custom"}}}`)
-	writeFile(t, codex, "# keep\n[mcp_servers.other]\ncommand = 'custom'\n")
+	writeFile(t, codex, "# keep\n[mcp_servers.other]\ncommand = 'custom'\nenv = { JEAN_MCP_TOKEN = \"legacy-secret\" }\n")
 	writeFile(t, grok, "[invalid")
 	bin := filepath.Join(rt.DataDir, agentbrowser.CLIDirName, "node_modules", ".bin", "agent-browser")
 	writeFile(t, bin, "#!/bin/sh\necho 'agent-browser 0.41.0'\n")
@@ -55,6 +56,10 @@ func TestRepairMissing(t *testing.T) {
 	}
 	if _, _, ok := agentbrowser.CodexSessionConfigOverride("session"); ok {
 		t.Fatal("added disabled browser")
+	}
+	backups, _ := filepath.Glob(platform.BackupGlob(codex))
+	if len(backups) != 1 || strings.Contains(readFile(t, backups[0]), "legacy-secret") {
+		t.Fatalf("Codex backup keeps the legacy token: %v", backups)
 	}
 	before := readFile(t, claude)
 	if !strings.Contains(before, "custom") || !strings.Contains(before, CurrentMode().ServerName()) {

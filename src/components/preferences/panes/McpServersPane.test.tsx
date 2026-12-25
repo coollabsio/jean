@@ -92,7 +92,6 @@ const snippet = {
   mode: 'prod',
   serverName: 'jean',
   url: null,
-  token: null,
   claude: '{}',
   cursor: '{}',
   codexToml: '[mcp_servers.jean]',

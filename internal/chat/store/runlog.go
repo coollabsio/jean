@@ -259,6 +259,8 @@ type StartRunArgs struct {
 	EffortLevel       *string
 	Backend           *model.Backend
 	CustomProfileName *string
+	// JeanMCPTokenHash is the hash of the run's Jean MCP run token secret.
+	JeanMCPTokenHash string
 }
 
 // StartRun creates the run's JSONL file with its "_run_meta" header and adds
@@ -303,6 +305,7 @@ func StartRun(rt *core.Runtime, a StartRunArgs) (*RunLogWriter, error) {
 		EffortLevel:       clonePtr(a.EffortLevel),
 		Backend:           clonePtr(a.Backend),
 		CustomProfileName: clonePtr(a.CustomProfileName),
+		JeanMCPTokenHash:  a.JeanMCPTokenHash,
 		StartedAt:         now,
 		Status:            model.RunRunning,
 	}

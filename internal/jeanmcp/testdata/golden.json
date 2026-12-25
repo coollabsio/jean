@@ -93,7 +93,7 @@
     "input": "",
     "name": "toml/empty",
     "op": "toml-install",
-    "want": "[mcp_servers]\n\n[mcp_servers.jean]\ncommand = \"/tmp/Jean Dev.app/Contents/MacOS/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_TOKEN = \"tok\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
+    "want": "[mcp_servers]\n\n[mcp_servers.jean]\ncommand = \"/tmp/Jean Dev.app/Contents/MacOS/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
   },
   {
     "clear": true,
@@ -101,7 +101,7 @@
     "input": "# keep me\ndisabled_mcp_servers = [\"jean\", \"other\"]\n\n[cli]\ninstaller = \"npm\"\n",
     "name": "toml/grok-clear",
     "op": "toml-install",
-    "want": "# keep me\ndisabled_mcp_servers = [ \"other\"]\n\n[cli]\ninstaller = \"npm\"\n\n[mcp_servers]\n\n[mcp_servers.jean]\ncommand = \"/usr/bin/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_TOKEN = \"tok\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
+    "want": "# keep me\ndisabled_mcp_servers = [ \"other\"]\n\n[cli]\ninstaller = \"npm\"\n\n[mcp_servers]\n\n[mcp_servers.jean]\ncommand = \"/usr/bin/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
   },
   {
     "clear": true,
@@ -109,7 +109,7 @@
     "input": "disabled_mcp_servers = [\n  \"other\", # why\n  \"jean\",\n]\nmodel = \"x\"\n",
     "name": "toml/grok-clear-trailing",
     "op": "toml-install",
-    "want": "disabled_mcp_servers = [\n  \"other\",\n]\nmodel = \"x\"\n\n[mcp_servers]\n\n[mcp_servers.jean]\ncommand = \"/usr/bin/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_TOKEN = \"tok\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
+    "want": "disabled_mcp_servers = [\n  \"other\",\n]\nmodel = \"x\"\n\n[mcp_servers]\n\n[mcp_servers.jean]\ncommand = \"/usr/bin/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
   },
   {
     "clear": false,
@@ -117,7 +117,7 @@
     "input": "model = \"x\"\n\n[mcp_servers.jean]\ncommand = \"old\"\nenv = { A = \"1\" }\n\n# next\n[mcp_servers.fs]\ncommand = \"npx\"\n",
     "name": "toml/replace-in-place",
     "op": "toml-install",
-    "want": "model = \"x\"\n\n[mcp_servers.jean]\ncommand = \"/usr/bin/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_TOKEN = \"tok\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n\n# next\n[mcp_servers.fs]\ncommand = \"npx\"\n"
+    "want": "model = \"x\"\n\n[mcp_servers.jean]\ncommand = \"/usr/bin/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n\n# next\n[mcp_servers.fs]\ncommand = \"npx\"\n"
   },
   {
     "clear": false,
@@ -125,7 +125,7 @@
     "input": "# global comment\nmodel = \"gpt-5.5\"\n\n# existing server\n[mcp_servers.filesystem]\ncommand = \"npx\"\n",
     "name": "toml/append-after-servers",
     "op": "toml-install",
-    "want": "# global comment\nmodel = \"gpt-5.5\"\n\n# existing server\n[mcp_servers.filesystem]\ncommand = \"npx\"\n\n[mcp_servers.jean]\ncommand = \"/usr/bin/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_TOKEN = \"tok\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
+    "want": "# global comment\nmodel = \"gpt-5.5\"\n\n# existing server\n[mcp_servers.filesystem]\ncommand = \"npx\"\n\n[mcp_servers.jean]\ncommand = \"/usr/bin/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
   },
   {
     "clear": false,
@@ -133,7 +133,7 @@
     "input": "model = \"gpt-5\"",
     "name": "toml/no-trailing-newline",
     "op": "toml-install",
-    "want": "model = \"gpt-5\"\n\n[mcp_servers]\n\n[mcp_servers.jean]\ncommand = \"/usr/bin/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_TOKEN = \"tok\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
+    "want": "model = \"gpt-5\"\n\n[mcp_servers]\n\n[mcp_servers.jean]\ncommand = \"/usr/bin/jean\"\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
   },
   {
     "clear": false,
@@ -141,7 +141,7 @@
     "input": "",
     "name": "toml/windows-path",
     "op": "toml-install",
-    "want": "[mcp_servers]\n\n[mcp_servers.jean]\ncommand = 'C:\\Program Files\\Jean\\jean.exe'\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_TOKEN = \"tok\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
+    "want": "[mcp_servers]\n\n[mcp_servers.jean]\ncommand = 'C:\\Program Files\\Jean\\jean.exe'\nargs = [\"--jean-mcp-stdio\"]\nenv = { JEAN_MCP_SOCKET = \"/tmp/jean.sock\", JEAN_MCP_SESSION = \"manual-prod\", JEAN_MCP_DEPTH = \"0\", JEAN_MCP_MODE = \"prod\" }\nenabled = true\n"
   },
   {
     "backend": "codex",

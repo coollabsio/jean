@@ -578,6 +578,8 @@ describe('preferences service', () => {
         http_server_bind_host: null,
         http_server_auto_start: false,
         http_server_localhost_only: true,
+        http_server_token_exposure_checked: false,
+        http_server_token_exposed: false,
         http_server_token_required: true,
         debug_mode_enabled: false,
 
@@ -749,6 +751,8 @@ describe('preferences service', () => {
         http_server_bind_host: null,
         http_server_auto_start: false,
         http_server_localhost_only: true,
+        http_server_token_exposure_checked: false,
+        http_server_token_exposed: false,
         http_server_token_required: true,
         debug_mode_enabled: false,
 
@@ -940,6 +944,8 @@ describe('preferences service', () => {
         http_server_bind_host: null,
         http_server_auto_start: false,
         http_server_localhost_only: true,
+        http_server_token_exposure_checked: false,
+        http_server_token_exposed: false,
         http_server_token_required: true,
         debug_mode_enabled: false,
 
@@ -1080,6 +1086,8 @@ describe('preferences service', () => {
         http_server_bind_host: null,
         http_server_auto_start: false,
         http_server_localhost_only: true,
+        http_server_token_exposure_checked: false,
+        http_server_token_exposed: false,
         http_server_token_required: true,
         debug_mode_enabled: false,
 
@@ -1221,6 +1229,8 @@ describe('preferences service', () => {
         http_server_bind_host: null,
         http_server_auto_start: false,
         http_server_localhost_only: true,
+        http_server_token_exposure_checked: false,
+        http_server_token_exposed: false,
         http_server_token_required: true,
         debug_mode_enabled: false,
 
@@ -1404,6 +1414,8 @@ describe('preferences service', () => {
         http_server_bind_host: null,
         http_server_auto_start: false,
         http_server_localhost_only: true,
+        http_server_token_exposure_checked: false,
+        http_server_token_exposed: false,
         http_server_token_required: true,
         debug_mode_enabled: false,
 
@@ -1543,6 +1555,8 @@ describe('preferences service', () => {
         http_server_bind_host: null,
         http_server_auto_start: false,
         http_server_localhost_only: true,
+        http_server_token_exposure_checked: false,
+        http_server_token_exposed: false,
         http_server_token_required: true,
         debug_mode_enabled: false,
 
