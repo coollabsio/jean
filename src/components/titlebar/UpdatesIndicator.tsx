@@ -113,25 +113,35 @@ function runCliUpdate(update: PendingCliUpdate) {
     )
     if (!action) {
       toast.error(
-        `Can't auto-update ${CLI_DISPLAY_NAMES[update.type]} (${updateTargetLabel()}). Update it manually via your package manager.`
+        `Can't auto-update ${CLI_DISPLAY_NAMES[update.type]} (${updateTargetLabel(update.serverId)}). Update it manually via your package manager.`
       )
       return
     }
-    ui.openCliLoginModal(update.type, action[0], action[1], 'update')
+    ui.openCliLoginModal(
+      update.type,
+      action[0],
+      action[1],
+      'update',
+      undefined,
+      update.serverId
+    )
   } else {
-    ui.openCliUpdateModal(update.type)
+    ui.openCliUpdateModal(update.type, update.serverId)
   }
-  ui.dismissCliUpdateNotice(update.type)
+  ui.dismissCliUpdateNotice(update.type, update.serverId)
 }
 
 function cliUpdate(update: PendingCliUpdate): PendingUpdate {
   return {
-    id: `cli-${update.type}`,
+    id: `cli-${update.serverId}-${update.type}`,
     title: CLI_DISPLAY_NAMES[update.type],
-    detail: `${updateTargetLabel()} · v${update.currentVersion} → v${update.latestVersion}`,
+    detail: `${updateTargetLabel(update.serverId)} · v${update.currentVersion} → v${update.latestVersion}`,
     busy: false,
     run: () => runCliUpdate(update),
-    dismiss: () => useUIStore.getState().dismissCliUpdateNotice(update.type),
+    dismiss: () =>
+      useUIStore
+        .getState()
+        .dismissCliUpdateNotice(update.type, update.serverId),
   }
 }
 

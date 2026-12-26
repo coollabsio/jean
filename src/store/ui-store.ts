@@ -78,6 +78,8 @@ export type CliUpdateModalType =
 
 export interface PendingCliUpdate {
   type: CliType
+  /** Server that has the CLI. "local" in web access is the page's server. */
+  serverId: string
   currentVersion: string
   latestVersion: string
   cliSource?: 'jean' | 'path'
@@ -429,7 +431,10 @@ interface UIState {
     update: PendingServerUpdate | null
   ) => void
   setAvailableCliUpdates: (updates: PendingCliUpdate[]) => void
-  dismissCliUpdateNotice: (type: PendingCliUpdate['type']) => void
+  dismissCliUpdateNotice: (
+    type: PendingCliUpdate['type'],
+    serverId: string
+  ) => void
   chatSearchOpen: boolean
   setChatSearchOpen: (open: boolean) => void
   /**
@@ -1825,11 +1830,14 @@ export const useUIStore = create<UIState>()(
           'setAvailableCliUpdates'
         ),
 
-      dismissCliUpdateNotice: (type: PendingCliUpdate['type']) =>
+      dismissCliUpdateNotice: (
+        type: PendingCliUpdate['type'],
+        serverId: string
+      ) =>
         set(
           state => ({
             availableCliUpdates: state.availableCliUpdates.filter(
-              u => u.type !== type
+              u => u.type !== type || u.serverId !== serverId
             ),
           }),
           undefined,

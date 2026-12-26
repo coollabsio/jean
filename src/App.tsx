@@ -95,6 +95,7 @@ import { useCliVersionCheck } from './hooks/useCliVersionCheck'
 import { useAgentBrowserUpdateCheck } from './hooks/useAgentBrowserUpdateCheck'
 import { useSkillPackUpdateCheck } from './hooks/useSkillPackUpdateCheck'
 import { useServerUpdateCheck } from './hooks/useServerUpdateCheck'
+import { useUpdateNotices } from './hooks/useUpdateNotices'
 import { useCodexCodeModeHostRepair } from './hooks/useCodexCodeModeHostRepair'
 import { useServerQuerySync } from './hooks/useServerQuerySync'
 import { useBackgroundInvestigation } from './hooks/useBackgroundInvestigation'
@@ -914,7 +915,7 @@ function App() {
   // Save reviewing/waiting state immediately (no debounce) to ensure persistence on reload
   useImmediateSessionStateSave()
 
-  // Check for CLI updates on startup (shows toast notification if updates available)
+  // List the CLI updates of each connected server in the updates indicator
   useCliVersionCheck()
 
   // Ask before updating the required Agent Browser integration.
@@ -925,6 +926,9 @@ function App() {
 
   // Headless jean-server binary updates (Web Access only)
   useServerUpdateCheck()
+
+  // Results of the tool updates that each server runs in the background
+  useUpdateNotices()
 
   // Global streaming event listeners - must be at App level so they stay active
   // even when ChatWindow is unmounted (e.g., when viewing a different worktree)

@@ -10,6 +10,7 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { checkCliUpdates } from '@/hooks/useCliVersionCheck'
 import { useUIStore } from '@/store/ui-store'
 import { SettingsTargetProvider } from '@/lib/settings-target'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
@@ -84,6 +85,10 @@ export function CliUpdateModal() {
 
       // Dismiss any lingering update toast for this CLI type
       toast.dismiss(`cli-update-${cliUpdateModalType}`)
+
+      void checkCliUpdates(cliUpdateModalServerId ?? LOCAL_SERVER_ID).catch(
+        () => undefined
+      )
 
       closeCliUpdateModal()
     }

@@ -1717,6 +1717,9 @@
       "worktreePath"
     ]
   },
+  "list_cli_updates": {
+    "args": []
+  },
   "list_codex_skills": {
     "args": [
       "worktreePath"
@@ -2127,6 +2130,11 @@
   },
   "list_unread_sessions": {
     "args": []
+  },
+  "list_update_notices": {
+    "args": [
+      "since"
+    ]
   },
   "list_workflow_runs": {
     "args": [

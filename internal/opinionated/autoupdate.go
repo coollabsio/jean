@@ -10,6 +10,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/preferences"
+	"github.com/coollabsio/jean/internal/updatenotice"
 )
 
 // Auto-update runs in the server that owns the installs, so it works for a
@@ -22,12 +23,6 @@ const (
 	// branch. Jean refreshes them at most once a day.
 	packRefreshInterval = 24 * time.Hour
 )
-
-// AutoUpdatedEvent is the payload of opinionated:auto-updated.
-type AutoUpdatedEvent struct {
-	PluginID string `json:"pluginId"`
-	Message  string `json:"message"`
-}
 
 func init() {
 	var stop chan struct{}
@@ -93,7 +88,7 @@ func autoUpdateEnabledPlugins(ctx context.Context, rt *core.Runtime, failed map[
 		if message == "" {
 			continue
 		}
-		_ = rt.Emit("opinionated:auto-updated", AutoUpdatedEvent{PluginID: id, Message: message})
+		updatenotice.Publish(rt, id, message, false)
 	}
 }
 
