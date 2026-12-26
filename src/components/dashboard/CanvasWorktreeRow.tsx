@@ -346,7 +346,9 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
   ]
     .filter(Boolean)
     .join(' ')
-  const labels = [...getWorktreeLabels(worktree), ...uniqueSessionLabels]
+  const labels = [...getWorktreeLabels(worktree), ...uniqueSessionLabels].sort(
+    (a, b) => a.name.localeCompare(b.name)
+  )
   const waitingCount = sessionMetrics?.waitingCount ?? 0
   const runningCount = sessionMetrics?.runningCount ?? 0
   const isStale =
