@@ -44,6 +44,7 @@ var (
 
 // start runs the scheduler loop and listens for chat events.
 func start(rt *core.Runtime) {
+	robot.load(rt)
 	ctx, cancel := context.WithCancel(context.Background())
 	unsubscribe := rt.Subscribe(func(event string, payload json.RawMessage) {
 		robot.onEvent(ctx, rt, event, payload)
@@ -54,12 +55,13 @@ func start(rt *core.Runtime) {
 	lifeMu.Unlock()
 }
 
-func stop(*core.Runtime) {
+func stop(rt *core.Runtime) {
 	lifeMu.Lock()
 	defer lifeMu.Unlock()
 	if stopFn != nil {
 		stopFn()
 		stopFn = nil
+		robot.save(rt)
 	}
 }
 
@@ -112,6 +114,7 @@ func (s *state) run(ctx context.Context, rt *core.Runtime) {
 			gate.observe(s.scan(ctx, rt))
 			s.advancePipelines(ctx, rt)
 		}
+		s.save(rt)
 		select {
 		case <-ctx.Done():
 			return

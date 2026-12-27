@@ -19,9 +19,8 @@ const (
 	activityLimit = 30
 )
 
-// projectRuntime is one project's scan timing, errors and issue failures. In
-// memory only: a restart clears it, which also gives failed issues a fresh
-// set of attempts.
+// projectRuntime is one project's scan timing, errors and issue failures.
+// persist.go saves it, except the next scan time and the scan guard.
 type projectRuntime struct {
 	lastScanAt       *uint64
 	nextScanAt       uint64
@@ -60,8 +59,21 @@ type startingKey struct {
 	issueNumber uint32
 }
 
-// state is all of Mr. Robot's in-memory state, behind one lock.
+// failures returns the failed issues by issue number.
+func (p *projectRuntime) failures() []failedIssue {
+	failed := make([]failedIssue, 0, len(p.failedIssues))
+	for _, failure := range p.failedIssues {
+		failed = append(failed, *failure)
+	}
+	slices.SortFunc(failed, func(a, b failedIssue) int { return cmp.Compare(a.IssueNumber, b.IssueNumber) })
+	return failed
+}
+
+// state is all of Mr. Robot's runtime state, behind one lock.
 type state struct {
+	saveMu    sync.Mutex // serializes save; taken before mu
+	lastSaved []byte     // guarded by saveMu
+
 	mu       sync.Mutex
 	projects map[string]*projectRuntime
 	pending  map[string]pendingYolo // by session id
@@ -251,14 +263,9 @@ func (s *state) status(projectID string) status {
 	}
 	slices.Sort(starting)
 	p := s.project(projectID)
-	failed := make([]failedIssue, 0, len(p.failedIssues))
-	for _, failure := range p.failedIssues {
-		failed = append(failed, *failure)
-	}
-	slices.SortFunc(failed, func(a, b failedIssue) int { return cmp.Compare(a.IssueNumber, b.IssueNumber) })
 	st := status{
 		LastScanAt:          clonePtr(p.lastScanAt),
-		FailedIssues:        failed,
+		FailedIssues:        p.failures(),
 		StartingIssues:      starting,
 		PendingYoloSessions: pendingCount,
 		Scanning:            p.scanning,

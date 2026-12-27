@@ -554,6 +554,18 @@ func TestUsageLimitPausesThenContinuesTheInterruptedPrompt(t *testing.T) {
 		t.Fatal("scanned while paused")
 	}
 
+	// Restart Jean during the pause.
+	s.save(rt)
+	s = newState()
+	s.load(rt)
+	if until := s.status("p").QuotaPausedUntil; until == nil || *until != reset+quotaResetMargin {
+		t.Fatalf("pause after the restart: %v", until)
+	}
+	s.scan(ctx, rt)
+	if s.status("p").LastScanAt != nil {
+		t.Fatal("scanned while paused after the restart")
+	}
+
 	sent := make(chan backend.SendRequest, 2)
 	release := make(chan struct{})
 	backend.SetSender(func(_ context.Context, _ *core.Runtime, req backend.SendRequest) (model.ChatMessage, error) {

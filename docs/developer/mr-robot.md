@@ -140,7 +140,7 @@ draft pull request is the real check.
 A usage limit pauses the project (`quota.go`). The pause ends at the reset time
 that the Claude or Codex account reports, or after 30 minutes. The next scan
 then sends the interrupted prompts again. The pause and the interrupted prompts
-are in memory: after a server restart, the user must continue those sessions.
+are saved, so this also works after a server restart.
 A login error needs the user, so it switches Mr. Robot off.
 
 ## Backend commands
@@ -165,9 +165,19 @@ registry serves the desktop bridge and Web Access.
   the planning of its worktree, but not a Full access turn.
 
 The scheduler records at most 30 events per project, newest first. It records
-scans, planning/build starts, turn completion/cancellation, and errors. Like
-the existing runtime status, history resets when the server restarts. The UI
-states this limit. Durable worktree and session history remain unchanged.
+scans, planning/build starts, turn completion/cancellation, and errors.
+
+## Saved state
+
+`persist.go` saves the activity, failed issues, last error, last scan, rate
+limit and usage limit pauses, and interrupted prompts in `auto-fix-state.json`
+in the app data directory. The scheduler tick (10 seconds) writes the file only
+when the state changed, and the stop hook writes it at exit. A crash can lose
+the last tick. An issue that gave up stays that way until the user retries it.
+
+Not saved: the next scan time, so Mr. Robot scans soon after a start, and
+pending plan approvals, which that scan finds again. The start drops the state
+of deleted projects.
 
 A scan guard releases runtime scan state on every exit, including errors and
 full capacity. Manual scan requests cannot clear rate-limit backoff.
