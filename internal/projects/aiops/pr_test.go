@@ -29,6 +29,22 @@ func TestPRHelpers(t *testing.T) {
 	}
 }
 
+func TestClosesIssue(t *testing.T) {
+	for body, want := range map[string]bool{
+		"## Summary\n\nfixes #1":   true,
+		"Shows days (Closes: #1).": true,
+		"Resolved #1":              true,
+		"fixes #12":                false,
+		"Related to #1":            false,
+		"prefixes #1":              false,
+		"":                         false,
+	} {
+		if got := closesIssue(body, 1); got != want {
+			t.Errorf("closesIssue(%q) = %v", body, got)
+		}
+	}
+}
+
 func TestPRCreationRegistry(t *testing.T) {
 	h := newHarness(t)
 	if got := h.mustCall("cancel_create_pr_with_ai_content", map[string]any{"worktreePath": "/nope"}); got != "false" {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -59,6 +60,12 @@ const prContentPrompt = "<task>Generate a pull request title and description</ta
 	"- Do not invent pull request numbers or issue references; only use detected metadata.\n" +
 	"- Keep the description concise and user-facing; avoid internal implementation details unless needed for review.\n" +
 	"</instructions>"
+
+// closesIssue reports whether the text already closes the issue with a GitHub
+// keyword, for example "fixes #12".
+func closesIssue(body string, issue uint32) bool {
+	return regexp.MustCompile(fmt.Sprintf(`(?i)\b(close[sd]?|fix(es|ed)?|resolve[sd]?):?\s+#%d\b`, issue)).MatchString(body)
+}
 
 // CreatePRResponse is the result of create_pr_with_ai_content.
 type CreatePRResponse struct {
@@ -528,7 +535,9 @@ func createPRWithAIContent(ctx context.Context, rt *core.Runtime, a createPRArgs
 	}
 	var refs []string
 	for _, n := range issueNums {
-		refs = append(refs, fmt.Sprintf("Fixes #%d", n))
+		if !closesIssue(content.Body, n) {
+			refs = append(refs, fmt.Sprintf("Fixes #%d", n))
+		}
 	}
 	for _, n := range prNums {
 		refs = append(refs, fmt.Sprintf("Related to #%d", n))
