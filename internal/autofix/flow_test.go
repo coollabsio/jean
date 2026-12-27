@@ -230,6 +230,11 @@ func hasActivity(s *state, projectID, message string) bool {
 func TestScanStartsIssueAndAutoYoloRunsApprovedPlan(t *testing.T) {
 	rt := newTestRuntime(t)
 	writeFakeGh(t, rt, `[{"number":5,"labels":[{"name":"bug","color":"r"}]},{"number":7,"labels":[{"name":"Bug","color":"r"}]},{"number":8,"labels":[{"name":"bug","color":"r"},{"name":"hold","color":"r"}]}]`)
+	// Settings without a model use the models from the preferences.
+	if err := os.WriteFile(filepath.Join(rt.DataDir, "preferences.json"),
+		[]byte(`{"gh_cli_source":"jean","selected_model":"claude-mine","selected_codex_model":"gpt-mine"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	settings := testSettings(true)
 	settings.MaxParallelWorktrees = 2
 	settings.IncludedLabels = []string{"bug"}
@@ -313,7 +318,7 @@ func TestScanStartsIssueAndAutoYoloRunsApprovedPlan(t *testing.T) {
 	}
 	for wt, issue := range map[string]string{"wt-recover": "#5", "wt-7": "#7"} {
 		inv := byWorktree[wt]
-		if inv == nil || inv["model"] != "claude-opus-5-5" || inv["backend"] != "claude" || inv["provider"] != nil ||
+		if inv == nil || inv["model"] != "claude-mine" || inv["backend"] != "claude" || inv["provider"] != nil ||
 			!strings.Contains(inv["message"].(string), "Investigate the loaded GitHub issue ("+issue+")") ||
 			!strings.HasSuffix(inv["message"].(string), verdictPrompt) {
 			t.Fatalf("investigation for %s: %v", wt, inv)
@@ -356,14 +361,14 @@ func TestScanStartsIssueAndAutoYoloRunsApprovedPlan(t *testing.T) {
 		t.Fatal("yolo prompt not sent")
 	}
 	if req.SessionID != "sess-wt-7" || req.WorktreeID != "wt-7" || req.Message != yoloPrompt ||
-		*req.Model != "gpt-6.3-astra" || *req.ExecutionMode != "yolo" || *req.Backend != "codex" ||
+		*req.Model != "gpt-mine" || *req.ExecutionMode != "yolo" || *req.Backend != "codex" ||
 		*req.ThinkingLevel != model.ThinkingOff || *req.EffortLevel != model.EffortMedium || req.CustomProfileName != nil {
 		t.Fatalf("send %+v", req)
 	}
 	if got := callsOf("mark_plan_approved"); len(got) != 1 || got[0]["messageId"] != "msg-1" {
 		t.Fatalf("mark_plan_approved %v", got)
 	}
-	for command, want := range map[string]any{"set_session_backend": "codex", "set_session_model": "gpt-6.3-astra", "set_session_provider": nil} {
+	for command, want := range map[string]any{"set_session_backend": "codex", "set_session_model": "gpt-mine", "set_session_provider": nil} {
 		got := callsOf(command)
 		key := strings.TrimPrefix(command, "set_session_")
 		if len(got) != 1 || got[0][key] != want || got[0]["sessionId"] != "sess-wt-7" {

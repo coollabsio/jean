@@ -8,6 +8,7 @@ import (
 	"log"
 	"slices"
 
+	"github.com/coollabsio/jean/internal/chat/backend"
 	"github.com/coollabsio/jean/internal/chat/model"
 	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/chat/store"
@@ -57,7 +58,7 @@ func CreateSession(ctx context.Context, rt *core.Runtime, a CreateSessionArgs) (
 
 	var inheritedModel *string
 	if !a.terminal() {
-		inheritedModel = ResolveDefaultModelForBackend(ctx, rt, backendEnum, prefs)
+		inheritedModel = backend.ResolveDefaultModelForBackend(ctx, rt, backendEnum, prefs)
 	}
 	var prefsMode *string
 	if prefs != nil {

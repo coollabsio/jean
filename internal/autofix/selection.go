@@ -1,13 +1,17 @@
 package autofix
 
 import (
+	"context"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/coollabsio/jean/internal/chat/backend"
 	"github.com/coollabsio/jean/internal/chat/model"
+	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/integrations/github"
+	"github.com/coollabsio/jean/internal/preferences"
 	"github.com/coollabsio/jean/internal/projects"
 )
 
@@ -293,6 +297,15 @@ func normalizeClaudeProvider(backend string, provider *string) *string {
 	return &trimmed
 }
 
+// inheritedModel is the model of a new session: the one from the preferences.
+func inheritedModel(ctx context.Context, rt *core.Runtime, name string, prefs *preferences.AppPreferences) string {
+	if m := backend.ResolveDefaultModelForBackend(ctx, rt, model.ParseBackend(name), prefs); m != nil {
+		return *m
+	}
+	return defaultModelForBackend(name)
+}
+
+// defaultModelForBackend applies when the preferences have no model.
 func defaultModelForBackend(backend string) string {
 	switch backend {
 	case "codex":

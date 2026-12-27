@@ -538,7 +538,10 @@ function AutoFixModelFields({
           </Select>
         </InlineField>
       )}
-      <InlineField label="Model">
+      <InlineField
+        label="Model"
+        description="Default is the model from the Jean settings"
+      >
         <div className={WIDE_CONTROL_CLASS}>
           <AutoFixBackendModelPicker
             label={label}

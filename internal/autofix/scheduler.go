@@ -423,9 +423,11 @@ func (s *state) startInvestigation(ctx context.Context, rt *core.Runtime, projec
 	}
 	projects.ApplyEffectiveMagic(rt, &prefs, worktree.ID, project.ID)
 	prompt := investigationPrompt(prefs.MagicPrompts.InvestigateIssue, preferences.DefaultInvestigateIssuePrompt, worktree.IssueNumber)
-	planModel := defaultModelForBackend(settings.PlanningBackend)
+	var planModel string
 	if settings.PlanningModel != nil {
 		planModel = *settings.PlanningModel
+	} else {
+		planModel = inheritedModel(ctx, rt, settings.PlanningBackend, &prefs)
 	}
 	provider := normalizeClaudeProvider(settings.PlanningBackend, settings.PlanningProvider)
 	raw, err := dispatch(ctx, rt, "start_background_investigation", map[string]any{
@@ -619,6 +621,11 @@ func (s *state) holdForUser(entry pendingYolo, verdict planVerdict) {
 }
 
 func (s *state) runYoloStart(ctx context.Context, rt *core.Runtime, entry pendingYolo) {
+	if entry.model == nil {
+		if prefs, err := preferences.Load(rt); err == nil {
+			entry.model = core.Ptr(inheritedModel(ctx, rt, entry.backend, &prefs))
+		}
+	}
 	err := approvePlanAndStartYolo(ctx, rt, entry)
 	if err != nil && isBackendQuotaError(err.Error()) {
 		// Before the release, so that the pipeline does not see a failed turn.
