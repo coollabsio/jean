@@ -87,7 +87,13 @@ export interface AutoFixRun {
   message?: string
 }
 
-/** A GitHub issue Mr. Robot failed to start (in-memory backend state). */
+/** A plan that waits for the user because of the agent's verdict. */
+export interface AutoFixHeldPlan {
+  issueNumber: number
+  verdict: 'needs-info' | 'too-large'
+}
+
+/** A GitHub issue Mr. Robot failed to start. */
 export interface AutoFixFailedIssue {
   issueNumber: number
   attempts: number
@@ -112,6 +118,8 @@ export interface AutoFixStatus {
   lastError: { message: string; at: number } | null
   failedIssues: AutoFixFailedIssue[]
   startingIssues: number[]
+  /** Absent when empty, and from older servers. */
+  heldPlans?: AutoFixHeldPlan[]
   pendingYoloSessions: number
   /** Issues started today. Older servers omit it. */
   startedToday?: number

@@ -178,7 +178,7 @@ export function MrRobotStatusBar({
   }
 
   const states = rows.map(row =>
-    getRobotWorktreeState(row.worktree, row.cards, settings)
+    getRobotWorktreeState(row.worktree, row.cards, settings, status?.heldPlans)
   )
   const label = getRobotStatus(enabled, status, states, now)
   const quotaPaused = isLater(status?.quotaPausedUntil, now)

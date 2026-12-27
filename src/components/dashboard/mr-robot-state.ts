@@ -1,5 +1,6 @@
 import type {
   AutoFixFailedIssue,
+  AutoFixHeldPlan,
   AutoFixIssuePreview,
   AutoFixRun,
   AutoFixStatus,
@@ -25,11 +26,21 @@ const RUN_LABELS: Partial<Record<AutoFixRun['stage'], string>> = {
   opening_pr: 'Opening draft PR',
 }
 
+const HELD_LABELS: Record<AutoFixHeldPlan['verdict'], string> = {
+  'needs-info': 'Issue needs more information',
+  'too-large': 'Too large for one PR',
+}
+
 export function getRobotWorktreeState(
   worktree: Worktree,
   cards: SessionCardData[],
-  settings?: ProjectAutoFixSettings | null
+  settings?: ProjectAutoFixSettings | null,
+  heldPlans?: AutoFixHeldPlan[]
 ): RobotWorktreeState {
+  const held = heldPlans?.find(
+    plan => plan.issueNumber === worktree.issue_number
+  )
+  const heldLabel = held && HELD_LABELS[held.verdict]
   if (worktree.status === 'pending') {
     return {
       label: 'Creating worktree',
@@ -47,7 +58,7 @@ export function getRobotWorktreeState(
     return {
       label:
         waiting.status === 'plan_approval'
-          ? 'Awaiting approval'
+          ? (heldLabel ?? 'Awaiting approval')
           : 'Needs input',
       active,
       needsAttention: true,
@@ -122,9 +133,10 @@ export function getRobotWorktreeState(
   )
   if (review) {
     return {
-      label: 'Ready for review',
+      // The agent can give its verdict as text, without a plan to approve.
+      label: heldLabel ?? 'Ready for review',
       active: false,
-      needsAttention: false,
+      needsAttention: Boolean(heldLabel),
       card: review,
     }
   }

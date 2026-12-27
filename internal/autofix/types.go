@@ -16,9 +16,11 @@ type status struct {
 	NextScanAt       *uint64 `json:"nextScanAt"`
 	RateLimitedUntil *uint64 `json:"rateLimitedUntil"`
 	// QuotaPausedUntil is set while a backend usage limit pauses the project.
-	QuotaPausedUntil    *uint64       `json:"quotaPausedUntil"`
-	QuotaBackend        string        `json:"quotaBackend,omitempty"`
-	LastError           *statusError  `json:"lastError"`
+	QuotaPausedUntil *uint64      `json:"quotaPausedUntil"`
+	QuotaBackend     string       `json:"quotaBackend,omitempty"`
+	LastError        *statusError `json:"lastError"`
+	// HeldPlans wait for the user because of the agent's verdict.
+	HeldPlans           []heldPlan    `json:"heldPlans,omitempty"`
 	FailedIssues        []failedIssue `json:"failedIssues"`
 	StartingIssues      []uint32      `json:"startingIssues"`
 	PendingYoloSessions int           `json:"pendingYoloSessions"`
@@ -27,6 +29,11 @@ type status struct {
 	ActiveNow           bool          `json:"activeNow"`
 	LastScanSummary     *string       `json:"lastScanSummary"`
 	Activity            []activity    `json:"activity"`
+}
+
+type heldPlan struct {
+	IssueNumber uint32      `json:"issueNumber"`
+	Verdict     planVerdict `json:"verdict"`
 }
 
 type statusError struct {

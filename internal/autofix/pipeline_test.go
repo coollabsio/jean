@@ -241,6 +241,12 @@ func TestOnlyAReadyPlanIsApproved(t *testing.T) {
 	if len(s.pendingSessionIDs()) != 0 || !hasActivity(s, "p", "Waits for you: the issue needs more information") {
 		t.Fatalf("activity %+v", s.status("p").Activity)
 	}
+	if held := s.heldPlans(rt, data, "p"); len(held) != 1 || held[0].IssueNumber != *live[0].IssueNumber || held[0].Verdict != verdictNeedInfo {
+		t.Fatalf("held plans: %+v", held)
+	}
+	if held := s.heldPlans(rt, data, "other"); len(held) != 0 {
+		t.Fatalf("held plans of another project: %+v", held)
+	}
 	wait()
 	s.recoverWorktrees(t.Context(), rt, project, project.AutoFixSettings, live, nil, nil)
 	if len(s.pendingSessionIDs()) != 0 {
@@ -251,6 +257,9 @@ func TestOnlyAReadyPlanIsApproved(t *testing.T) {
 	}
 
 	completeRun(t, rt, "wt", "sess", "New plan.\nMR_ROBOT_VERDICT: ready")
+	if held := s.heldPlans(rt, data, "p"); len(held) != 0 {
+		t.Fatalf("still held after the answer: %+v", held)
+	}
 	wait()
 	s.recoverWorktrees(t.Context(), rt, project, project.AutoFixSettings, live, nil, nil)
 	s.tryStartYolo(t.Context(), rt, "sess")

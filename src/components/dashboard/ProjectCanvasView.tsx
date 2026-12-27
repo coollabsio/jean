@@ -112,6 +112,7 @@ import {
   projectsQueryKeys,
   CANVAS_GC_TIME,
   type PackageScript,
+  useAutoFixStatus,
   useSetAutoFixIssueSkipped,
 } from '@/services/projects'
 import { chatQueryKeys, cancelChatMessage } from '@/services/chat'
@@ -1131,15 +1132,27 @@ export function ProjectCanvasView({
     [visibleWorktrees, sessionsByWorktreeId, sessionCardDataCache, storeState]
   )
 
+  const { data: robotStatus } = useAutoFixStatus(
+    projectId,
+    activeFilterTab === 'auto_fix' &&
+      Boolean(project?.auto_fix_settings) &&
+      !project?.offline
+  )
+  const heldPlans = robotStatus?.heldPlans
   const robotStateById = useMemo(
     () =>
       new Map(
         robotRows.map(({ worktree, cards }) => [
           worktree.id,
-          getRobotWorktreeState(worktree, cards, project?.auto_fix_settings),
+          getRobotWorktreeState(
+            worktree,
+            cards,
+            project?.auto_fix_settings,
+            heldPlans
+          ),
         ])
       ),
-    [robotRows, project?.auto_fix_settings]
+    [robotRows, project?.auto_fix_settings, heldPlans]
   )
   // The Mr. Robot step decides the group, so a row under review by Mr. Robot is
   // not "Idle" while no session runs.

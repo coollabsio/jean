@@ -114,7 +114,14 @@ The planning prompt asks the agent to end the plan with
 `MR_ROBOT_VERDICT: ready`, `needs-info`, or `too-large` (`verdict.go`).
 Automatic approval starts only a `ready` plan. Every other plan, also one
 without a verdict, waits for the user. After the user answers, the next scan
-approves the new plan if it is `ready`.
+approves the new plan if it is `ready`. `get_auto_fix_status` returns these
+plans as `heldPlans`, and the worktree row shows the reason. This also applies
+when the agent gives the verdict as text without a plan.
+
+## Models
+
+Without a model in the Mr. Robot settings, planning and building use the model
+of a new session: the one from the preferences (`inheritedModel`).
 
 ## From the build to a draft pull request
 

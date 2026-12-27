@@ -1,9 +1,11 @@
 package autofix
 
 import (
+	"cmp"
 	"encoding/json"
 	"log"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/coollabsio/jean/internal/chat/model"
@@ -94,6 +96,32 @@ func (s *state) sessionVerdict(rt *core.Runtime, metadata *model.SessionMetadata
 		s.mu.Unlock()
 	}
 	return verdict
+}
+
+// heldPlans returns the project's sessions whose last reply is a verdict that
+// needs the user.
+func (s *state) heldPlans(rt *core.Runtime, data *projects.ProjectsData, projectID string) []heldPlan {
+	held := map[string]cachedVerdict{}
+	s.mu.Lock()
+	for id, cached := range s.verdicts {
+		if cached.verdict != verdictReady {
+			held[id] = cached
+		}
+	}
+	s.mu.Unlock()
+	var out []heldPlan
+	for id, cached := range held {
+		metadata, err := store.LoadMetadata(rt, id)
+		if err != nil || metadata == nil || metadata.ArchivedAt != nil || len(metadata.Runs) != cached.runs {
+			continue // the user continued or closed the session
+		}
+		w := data.FindWorktree(metadata.WorktreeID)
+		if w != nil && w.ProjectID == projectID && w.IssueNumber != nil {
+			out = append(out, heldPlan{IssueNumber: *w.IssueNumber, Verdict: cached.verdict})
+		}
+	}
+	slices.SortFunc(out, func(a, b heldPlan) int { return cmp.Compare(a.IssueNumber, b.IssueNumber) })
+	return out
 }
 
 // replyVerdict skips tool output: it can hold issue text.

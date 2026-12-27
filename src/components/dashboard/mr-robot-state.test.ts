@@ -44,6 +44,26 @@ describe('Mr. Robot state', () => {
       active: false,
     })
   })
+  it('says why Mr. Robot left a plan to the user', () => {
+    const held = [
+      { issueNumber: 7, verdict: 'needs-info' as const },
+      { issueNumber: 8, verdict: 'too-large' as const },
+    ]
+    const label = (issue: number, status: 'plan_approval' | 'completed') =>
+      getRobotWorktreeState(
+        { ...worktree, issue_number: issue },
+        [card(status)],
+        null,
+        held
+      )
+    expect(label(7, 'plan_approval').label).toBe('Issue needs more information')
+    expect(label(8, 'plan_approval').label).toBe('Too large for one PR')
+    expect(label(9, 'plan_approval').label).toBe('Awaiting approval')
+    expect(label(7, 'completed')).toMatchObject({
+      label: 'Issue needs more information',
+      needsAttention: true,
+    })
+  })
   it('counts a worktree as active even when a different session awaits approval', () => {
     expect(
       getRobotWorktreeState(worktree, [card('plan_approval'), card('yoloing')])

@@ -49,6 +49,7 @@ func getStatus(_ context.Context, rt *core.Runtime, projectID string) (status, e
 	}
 	st := robot.status(projectID)
 	st.StartedToday = startedToday(project)
+	st.HeldPlans = robot.heldPlans(rt, data, projectID)
 	st.ActiveNow = project.AutoFixSettings != nil && activeNow(project.AutoFixSettings)
 	return st, nil
 }
