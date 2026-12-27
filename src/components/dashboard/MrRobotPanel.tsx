@@ -610,7 +610,9 @@ export function MrRobotQueue({
                       : 'Loading issues...'
                     : searchQuery
                       ? 'No issues match your search'
-                      : 'No issue can start. Check the labels in the settings.'}
+                      : groups.notEligible.length > 0
+                        ? 'No issue can start. Check the labels in the settings.'
+                        : 'No more open issues'}
               </p>,
             ]}
       </IssueGroup>
