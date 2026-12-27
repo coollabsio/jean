@@ -334,7 +334,7 @@ export interface WorkflowRun {
   databaseId: number
   name: string
   displayTitle: string
-  status: string // "completed" | "in_progress" | "queued"
+  status: string // "completed" | "in_progress" | "queued" | "requested" | "waiting" | "pending"
   conclusion: string | null // "success" | "failure" | "cancelled" | "skipped" | "startup_failure" | null
   event: string
   headBranch: string

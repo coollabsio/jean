@@ -16,6 +16,9 @@ import {
   Wand2,
   RefreshCw,
   X,
+  MoreHorizontal,
+  RotateCw,
+  Square,
 } from '@/components/icons/reicon'
 import {
   Tooltip,
@@ -32,6 +35,7 @@ import {
 import {
   compactRowClass,
   ROW_ACTION_BUTTON,
+  RowActions,
   RowAge,
 } from '@/components/worktree/compact-list'
 import { cn } from '@/lib/utils'
@@ -53,6 +57,12 @@ import {
 import type { WorktreeSessions } from '@/types/chat'
 import { useMagicPreferences } from '@/services/magic'
 import { openExternal } from '@/lib/platform'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { resolveBackend } from '@/lib/model-utils'
 import { openMagicPromptInTerminal } from '@/lib/magic-prompt-session'
@@ -66,7 +76,9 @@ import {
 import type { WorkflowRun } from '@/types/github'
 import type { Worktree } from '@/types/projects'
 import {
+  canRerunFailedJobs,
   getLatestFailedWorkflowRuns,
+  isActiveWorkflowRun,
   isFailedWorkflowRun,
   isReusableWorkflowInvestigationSession,
   resolveOpenWorkflowWorktree,
@@ -79,7 +91,7 @@ function extractRunId(url: string): string {
 }
 
 function RunStatusIcon({ run }: { run: WorkflowRun }) {
-  if (run.status === 'in_progress' || run.status === 'queued') {
+  if (isActiveWorkflowRun(run)) {
     return <Clock className="h-4 w-4 shrink-0 text-warning" />
   }
   switch (run.conclusion) {
@@ -94,6 +106,74 @@ function RunStatusIcon({ run }: { run: WorkflowRun }) {
     default:
       return <MinusCircle className="h-4 w-4 shrink-0 text-muted-foreground" />
   }
+}
+
+type RunAction = 'cancel' | 'rerun-failed' | 'rerun-all'
+
+const RUN_ACTION_TOASTS: Record<RunAction, { loading: string; done: string }> =
+  {
+    cancel: { loading: 'Stopping run...', done: 'Stop requested' },
+    'rerun-failed': {
+      loading: 'Rerunning failed jobs...',
+      done: 'Failed jobs started again',
+    },
+    'rerun-all': {
+      loading: 'Rerunning all jobs...',
+      done: 'All jobs started again',
+    },
+  }
+
+/** GitHub applies a stop or a rerun some seconds after it accepts the request. */
+const RUN_ACTION_SETTLE_MS = 5000
+
+function RunActionsMenu({
+  run,
+  onAction,
+}: {
+  run: WorkflowRun
+  onAction: (run: WorkflowRun, action: RunAction) => void
+}) {
+  // Keys must not reach the modal's list navigation (React events bubble
+  // through the menu portal).
+  const stopKeys = (e: React.KeyboardEvent) => e.stopPropagation()
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label="Run actions"
+          onKeyDown={stopKeys}
+          className={ROW_ACTION_BUTTON}
+        >
+          <MoreHorizontal className="size-3.5" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" onKeyDown={stopKeys}>
+        {isActiveWorkflowRun(run) ? (
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => onAction(run, 'cancel')}
+          >
+            <Square className="size-4" />
+            Stop run
+          </DropdownMenuItem>
+        ) : (
+          <>
+            {canRerunFailedJobs(run) && (
+              <DropdownMenuItem onSelect={() => onAction(run, 'rerun-failed')}>
+                <RotateCw className="size-4" />
+                Rerun failed jobs
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem onSelect={() => onAction(run, 'rerun-all')}>
+              <RefreshCw className="size-4" />
+              Rerun all jobs
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 }
 
 const HEADER_ICON_BUTTON =
@@ -197,6 +277,34 @@ export function WorkflowRunsModal() {
     }
   }, [queryClient, workflowRunsModalProjectPath, workflowRunsModalBranch])
 
+  const handleRunAction = useCallback(
+    async (run: WorkflowRun, action: RunAction) => {
+      const text = RUN_ACTION_TOASTS[action]
+      const toastId = toast.loading(text.loading)
+      const target = {
+        projectPath: workflowRunsModalProjectPath,
+        projectId: workflowRunsModalProjectId,
+        runId: run.databaseId,
+      }
+      try {
+        if (action === 'cancel') {
+          await invoke('cancel_workflow_run', target)
+        } else {
+          await invoke('rerun_workflow_run', {
+            ...target,
+            failedOnly: action === 'rerun-failed',
+          })
+        }
+        toast.success(`${text.done}: ${run.workflowName}`, { id: toastId })
+        setTimeout(handleRefresh, RUN_ACTION_SETTLE_MS)
+      } catch (error) {
+        toast.error(`Failed: ${error}`, { id: toastId })
+      }
+      handleRefresh()
+    },
+    [workflowRunsModalProjectPath, workflowRunsModalProjectId, handleRefresh]
+  )
+
   const runs = useMemo(() => result?.runs ?? [], [result?.runs])
   /** Unread failed run IDs for the current modal open (for "New" indicators). */
   const [unreadOnOpen, setUnreadOnOpen] = useState<Set<number>>(() => new Set())
@@ -250,14 +358,13 @@ export function WorkflowRunsModal() {
         if (isFailedWorkflowRun(run)) existing.failedCount++
       } else {
         // First occurrence per workflow = latest (runs are sorted by date)
-        const status: WorkflowGroup['latestStatus'] =
-          run.status === 'in_progress' || run.status === 'queued'
-            ? 'pending'
-            : isFailedWorkflowRun(run)
-              ? 'failure'
-              : run.conclusion === 'success'
-                ? 'success'
-                : 'pending'
+        const status: WorkflowGroup['latestStatus'] = isActiveWorkflowRun(run)
+          ? 'pending'
+          : isFailedWorkflowRun(run)
+            ? 'failure'
+            : run.conclusion === 'success'
+              ? 'success'
+              : 'pending'
         groupMap.set(run.workflowName, {
           workflowName: run.workflowName,
           totalCount: 1,
@@ -893,6 +1000,9 @@ export function WorkflowRunsModal() {
                       ) : (
                         <span aria-hidden className="size-6 shrink-0" />
                       )}
+                      <RowActions shown={isSelected}>
+                        <RunActionsMenu run={run} onAction={handleRunAction} />
+                      </RowActions>
                       <RowAge date={run.createdAt} />
                     </div>
                   )

@@ -46,6 +46,19 @@ export function isFailedWorkflowRun(run: WorkflowRun): boolean {
   return run.conclusion === 'failure' || run.conclusion === 'startup_failure'
 }
 
+/** The run is not finished: it runs, or it waits for a runner or an approval. */
+export function isActiveWorkflowRun(run: WorkflowRun): boolean {
+  return run.status !== 'completed'
+}
+
+/** GitHub can rerun only the failed jobs, which includes cancelled jobs. */
+export function canRerunFailedJobs(run: WorkflowRun): boolean {
+  return (
+    !isActiveWorkflowRun(run) &&
+    ['failure', 'timed_out', 'cancelled'].includes(run.conclusion ?? '')
+  )
+}
+
 /**
  * Latest run per workflow name that failed.
  * Assumes `runs` are sorted newest-first (gh run list order).

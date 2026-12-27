@@ -143,6 +143,19 @@ func init() {
 	command("list_workflow_runs", []string{"project_path"}, func(rt *core.Runtime, a projectArgs) (WorkflowRunsResult, error) {
 		return ListWorkflowRuns(rt, a.ProjectPath, a.Branch)
 	})
+	command("cancel_workflow_run", []string{"project_path", "run_id"}, func(rt *core.Runtime, a workflowRunArgs) (any, error) {
+		return nil, CancelWorkflowRun(rt, a.ProjectPath, a.RunID)
+	})
+	command("rerun_workflow_run", []string{"project_path", "run_id"}, func(rt *core.Runtime, a workflowRunArgs) (any, error) {
+		return nil, RerunWorkflowRun(rt, a.ProjectPath, a.RunID, a.FailedOnly)
+	})
+}
+
+// workflowRunArgs are the arguments of the commands that change one run.
+type workflowRunArgs struct {
+	ProjectPath string `json:"projectPath"`
+	RunID       uint64 `json:"runId"`
+	FailedOnly  bool   `json:"failedOnly"`
 }
 
 // projectArgs are the arguments of the commands that address a repository.

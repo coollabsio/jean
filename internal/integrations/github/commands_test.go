@@ -474,6 +474,33 @@ func TestWorkflowRunsCommand(t *testing.T) {
 	}
 }
 
+func TestWorkflowRunActionCommands(t *testing.T) {
+	h := newHarness(t)
+	repo := gitRepo(t, [2]string{"origin", "https://github.com/acme/app.git"})
+	result := ok("")
+	calls := fakeGh(t, func(args []string) procOutput { return result })
+
+	// Run IDs are larger than 32 bits.
+	h.mustCall("cancel_workflow_run", map[string]any{"projectPath": repo, "runId": 20512345678})
+	h.mustCall("rerun_workflow_run", map[string]any{"projectPath": repo, "runId": 20512345678})
+	h.mustCall("rerun_workflow_run", map[string]any{"projectPath": repo, "runId": 20512345678, "failedOnly": true})
+	want := [][]string{
+		{"run", "cancel", "20512345678"},
+		{"run", "rerun", "20512345678"},
+		{"run", "rerun", "20512345678", "--failed"},
+	}
+	for i, args := range want {
+		if got := (*calls)[i].args; !reflect.DeepEqual(got[len(got)-len(args):], args) {
+			t.Errorf("call %d: args %v, want %v", i, got, args)
+		}
+	}
+
+	result = failed("Cannot cancel a workflow run that is completed\n")
+	if err := CancelWorkflowRun(h.rt, repo, 1); err == nil || err.Error() != "gh run cancel failed: Cannot cancel a workflow run that is completed" {
+		t.Errorf("cancel error: %v", err)
+	}
+}
+
 // fakeForge serves GitLab projects and records what was delegated.
 type fakeForge struct {
 	Forge

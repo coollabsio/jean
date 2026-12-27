@@ -3,6 +3,7 @@ import type { Session } from '@/types/chat'
 import type { WorkflowRun } from '@/types/github'
 import type { Worktree } from '@/types/projects'
 import {
+  canRerunFailedJobs,
   countUnreadFailedWorkflowRuns,
   getLatestFailedWorkflowRuns,
   isFailedWorkflowRun,
@@ -162,5 +163,24 @@ describe('failed workflow unread helpers', () => {
     expect(merged).toHaveLength(MAX_SEEN_FAILED_WORKFLOW_RUN_IDS)
     expect(merged[0]).toBe(999_001)
     expect(merged).not.toContain(MAX_SEEN_FAILED_WORKFLOW_RUN_IDS)
+  })
+})
+
+describe('canRerunFailedJobs', () => {
+  it.each([
+    ['completed', 'failure', true],
+    ['completed', 'timed_out', true],
+    ['completed', 'cancelled', true],
+    ['completed', 'success', false],
+    ['completed', 'skipped', false],
+    ['in_progress', '', false],
+    // A rerun can keep the old conclusion until GitHub starts it.
+    ['queued', 'failure', false],
+  ])('%s / %s -> %s', (status, conclusion, expected) => {
+    expect(
+      canRerunFailedJobs(
+        run({ databaseId: 1, workflowName: 'CI', status, conclusion })
+      )
+    ).toBe(expected)
   })
 })

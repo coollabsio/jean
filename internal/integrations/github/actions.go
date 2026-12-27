@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/coollabsio/jean/internal/core"
@@ -79,4 +80,35 @@ func ListWorkflowRuns(rt *core.Runtime, projectPath string, branch *string) (Wor
 	}
 	runs = nonNil(runs)
 	return WorkflowRunsResult{Runs: runs, FailedCount: countFailedWorkflows(runs)}, nil
+}
+
+// CancelWorkflowRun requests the cancellation of a run. GitHub stops the jobs
+// some seconds later.
+func CancelWorkflowRun(rt *core.Runtime, projectPath string, runID uint64) error {
+	return changeWorkflowRun(rt, projectPath, "cancel", runID)
+}
+
+// RerunWorkflowRun starts a completed run again: every job, or only the failed
+// jobs and the jobs that depend on them.
+func RerunWorkflowRun(rt *core.Runtime, projectPath string, runID uint64, failedOnly bool) error {
+	if failedOnly {
+		return changeWorkflowRun(rt, projectPath, "rerun", runID, "--failed")
+	}
+	return changeWorkflowRun(rt, projectPath, "rerun", runID)
+}
+
+func changeWorkflowRun(rt *core.Runtime, projectPath, action string, runID uint64, flags ...string) error {
+	if ForgeFor(projectPath) != nil {
+		return errors.New("Workflow runs are only available for GitHub projects.")
+	}
+	what := "gh run " + action
+	args := append([]string{"run", action, strconv.FormatUint(runID, 10)}, flags...)
+	out, err := runGh(rt, projectPath, what, args...)
+	if err != nil {
+		return err
+	}
+	if !out.ok {
+		return listError(strings.TrimSpace(out.stderr), what)
+	}
+	return nil
 }
