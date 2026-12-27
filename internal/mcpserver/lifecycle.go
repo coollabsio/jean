@@ -48,10 +48,13 @@ func startup(rt *core.Runtime) {
 	ctx, cancel := context.WithCancel(context.Background())
 	core.OnStop(func(*core.Runtime) { cancel() })
 	go func() {
-		if _, err := jeanmcp.InstallJeanMCPConfig(ctx, rt, nil, nil); err != nil {
+		reason := foreignConfigReason(rt)
+		if reason != "" {
+			log.Printf("Not changing the MCP entries in the user's CLI configs: %s", reason)
+		} else if _, err := jeanmcp.InstallJeanMCPConfig(ctx, rt, nil, nil); err != nil {
 			log.Printf("Failed to activate required Jean MCP configs: %v", err)
 		}
-		agentbrowser.Startup(rt, prefs.AgentBrowserEnabled)
+		agentbrowser.Startup(rt, prefs.AgentBrowserEnabled, reason == "")
 
 		ticker := time.NewTicker(5 * time.Minute)
 		defer ticker.Stop()
@@ -60,6 +63,9 @@ func startup(rt *core.Runtime) {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
+				if foreignConfigReason(rt) != "" {
+					continue
+				}
 				current, err := preferences.Read(rt)
 				if err != nil {
 					log.Printf("Cannot load preferences for MCP repair: %v", err)

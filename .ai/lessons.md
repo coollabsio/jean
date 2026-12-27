@@ -128,7 +128,7 @@
 ## Keep giant async dispatchers small
 
 - `dispatch_command` and Jean MCP `run_tool` already use most of a debug worker stack. Add new command groups as a separate async fn called through `Box::pin`, never as new inline arms.
-- Never start a Jean binary (`jean-server`, `jean --headless`, smoke tests, release steps) with the real `HOME` or data dir: at startup it writes its MCP entry into every CLI config under `HOME` (a `prod` build replaces the user's `jean` entry) and takes over the data dir's MCP socket. Use an own `JEAN_DATA_DIR`, port and temporary `HOME` (link CLI credentials when a test needs them).
+- Never start a Jean binary (`jean-server`, `jean --headless`, smoke tests, release steps) with the real `HOME` or data dir: at startup it can write its MCP entry into every CLI config under `HOME` (skipped only for a temp data dir or while the default Jean runs), its sessions then reach the user's real Jean over MCP, and it takes over the data dir's MCP socket. Use an own `JEAN_DATA_DIR`, port and temporary `HOME` (link CLI credentials when a test needs them).
 
 ## Backend-created sessions need an explicit mode
 

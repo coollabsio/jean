@@ -224,6 +224,8 @@ restarts.
 | n/a                       | `JEAN_ALLOWED_ORIGINS`         | same-origin only                       |
 | n/a                       | `JEAN_DATA_DIR`                | `<user data dir>/com.jean.desktop`     |
 
+When you start a second Jean with its own `JEAN_DATA_DIR` while the Jean of the default data directory runs under the same `HOME`, the second one does not change the `jean` and `agent-browser` entries in the CLI configs. The sessions of the second Jean then use the entries of the first. To point the entries to the second Jean, use the install buttons in Settings → **MCP Servers**.
+
 By default a token is required (using `--token`, `JEAN_TOKEN`, or an auto-generated one); pass `--no-token` to disable it. `--token` and `--no-token` are mutually exclusive. Jean rejects `--no-token` with `--host 0.0.0.0` or `--host ::` unless `--allow-unsafe-no-token` is also set.
 
 The server writes logs to stderr. Under systemd, read the logs with `journalctl --user -u <unit>` (or `journalctl -u <unit>` for a system unit). Under Docker, use `docker logs`.

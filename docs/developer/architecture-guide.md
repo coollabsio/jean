@@ -605,7 +605,12 @@ Additional systems (no dedicated docs yet):
 - **Agent integrations** - Jean MCP is a mandatory runtime service. Startup
   always enables the Jean MCP socket and repairs the supported CLI config
   entries (`internal/jeanmcp`). Legacy `jean_mcp_enabled: false` values are
-  migrated to `true`. These global entries carry only a
+  migrated to `true`. The automatic writes (startup and the 5-minute repair)
+  leave the entries alone when the Jean of the default data directory runs and
+  this Jean uses another one, or when the data directory is in the temp folder
+  and `HOME` is not (`foreignConfigReason` in
+  `internal/mcpserver/configowner.go`). The Install buttons in Settings always
+  write. These global entries carry only a
   `manual-dev`/`manual-prod` session label. Native CLI sessions (terminal
   sessions with a `session_id`) get the real session: the PTY sets
   `JEAN_SESSION_ID`, and the stdio helper uses it in place of a manual label
