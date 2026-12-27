@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/coollabsio/jean/internal/chat/backend"
 	"github.com/coollabsio/jean/internal/chat/mcp"
 	"github.com/coollabsio/jean/internal/chat/model"
 	"github.com/coollabsio/jean/internal/chat/registry"
@@ -600,13 +601,13 @@ func TestInheritedDefaultModels(t *testing.T) {
 	work := "work"
 	prefs := preferences.AppPreferences{SelectedCodexModel: "provider-only-model", DefaultCodexProvider: &work, SelectedModel: "claude-sonnet-4-6[1m]", SelectedCommandcodeModel: "  "}
 	// No Codex backend is registered in this package: the preference stands.
-	if got := ResolveDefaultModelForBackend(context.Background(), h.rt, model.BackendCodex, &prefs); got == nil || *got != "provider-only-model" {
+	if got := backend.ResolveDefaultModelForBackend(context.Background(), h.rt, model.BackendCodex, &prefs); got == nil || *got != "provider-only-model" {
 		t.Fatalf("codex = %v", got)
 	}
-	if got := ResolveDefaultModelForBackend(context.Background(), h.rt, model.BackendClaude, &prefs); got == nil || *got != "claude-sonnet-4-6[1m]" {
+	if got := backend.ResolveDefaultModelForBackend(context.Background(), h.rt, model.BackendClaude, &prefs); got == nil || *got != "claude-sonnet-4-6[1m]" {
 		t.Fatalf("claude = %v", got)
 	}
-	if got := DefaultModelForBackend(model.BackendCommandcode, &prefs); got != nil {
+	if got := backend.DefaultModelForBackend(model.BackendCommandcode, &prefs); got != nil {
 		t.Fatalf("blank commandcode = %v", *got)
 	}
 }

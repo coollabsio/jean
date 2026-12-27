@@ -9,11 +9,13 @@ import (
 // Replay buffers. Every broadcast event carries a process-wide seq. Chat events are kept per
 // session for /api/init, terminal events per terminal for terminal_replay.
 const (
-	sessionBufferCap               = 2000
-	terminalBufferMaxEvents        = 12000
-	terminalBufferMaxBytes         = 3 * 1024 * 1024
-	initReplayEventCap             = 200
-	initMessageWindow       uint32 = 50
+	sessionBufferCap        = 2000
+	terminalBufferMaxEvents = 12000
+	terminalBufferMaxBytes  = 3 * 1024 * 1024
+	initReplayEventCap      = 200
+	// Runs per session in /api/init. Older runs load when the user scrolls
+	// up, as in the client (INITIAL_SESSION_RUN_LIMIT).
+	initMessageWindow uint32 = 1
 )
 
 // eventSeq starts at 1; clients send 0 for "all".

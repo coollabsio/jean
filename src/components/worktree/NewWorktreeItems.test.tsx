@@ -67,7 +67,7 @@ describe('compact issue and PR rows', () => {
           headRefName: 'feat/web-access',
           baseRefName: 'main',
           isDraft: false,
-          created_at: '2026-01-01T00:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           author: { login: 'octocat' },
         }}
         index={0}
@@ -105,7 +105,7 @@ describe('compact issue and PR rows', () => {
           headRefName: 'fix/row-click',
           baseRefName: 'main',
           isDraft: false,
-          created_at: '2026-01-01T00:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           author: { login: 'octocat' },
         }}
         index={0}
@@ -146,7 +146,7 @@ describe('compact issue and PR rows', () => {
           title: 'A detailed issue title',
           state: 'OPEN',
           labels: [{ name: 'Triage', color: 'ffff00' }],
-          created_at: '2026-01-01T00:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           author: { login: 'octocat' },
         }}
         index={0}
@@ -174,7 +174,7 @@ describe('compact issue and PR rows', () => {
       headRefName: 'feat/web-auth-screen',
       baseRefName: 'main',
       isDraft: false,
-      created_at: '2026-01-01T00:00:00Z',
+      createdAt: '2026-01-01T00:00:00Z',
       author: { login: 'octocat' },
     } as GitHubPullRequest
     render(
@@ -194,6 +194,31 @@ describe('compact issue and PR rows', () => {
     expect(screen.getByRole('button', { name: 'Feature' })).toBeInTheDocument()
     expect(screen.getByText('feat/web-auth-screen')).toBeInTheDocument()
     expect(screen.getByText('#711')).toBeInTheDocument()
+  })
+})
+
+describe('row dates', () => {
+  it('shows the age and the New mark of a recent issue', () => {
+    render(
+      <IssueItem
+        issue={
+          {
+            number: 8,
+            title: 'Fresh issue',
+            state: 'OPEN',
+            createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+          } as GitHubIssue
+        }
+        index={0}
+        isSelected={false}
+        isCreating={false}
+        onMouseEnter={vi.fn()}
+        onClick={vi.fn()}
+        onPreview={vi.fn()}
+      />
+    )
+    expect(screen.getByText('3h')).toBeInTheDocument()
+    expect(screen.getByText('New')).toBeInTheDocument()
   })
 })
 
@@ -224,6 +249,48 @@ describe('NewWorktreeItems mobile actions', () => {
       screen.getByRole('menuitem', { name: /investigate in background/i })
     )
     expect(onInvestigate).toHaveBeenLastCalledWith(true)
+  })
+
+  it('moves the PR stack action into the mobile overflow menu', async () => {
+    isMobile = true
+    const user = userEvent.setup()
+    const onStack = vi.fn()
+    const onClick = vi.fn()
+    render(
+      <PRItem
+        pr={
+          {
+            number: 103,
+            title: 'Add heartbeat monitoring',
+            state: 'OPEN',
+            labels: [],
+            headRefName: 'feat/heartbeat',
+            baseRefName: 'main',
+            isDraft: true,
+            createdAt: '2026-01-01T00:00:00Z',
+            author: { login: 'octocat' },
+          } as GitHubPullRequest
+        }
+        index={0}
+        isSelected={false}
+        isCreating={false}
+        onMouseEnter={vi.fn()}
+        onClick={onClick}
+        onInvestigate={vi.fn()}
+        onStack={onStack}
+        onPreview={vi.fn()}
+      />
+    )
+
+    expect(screen.queryByRole('button', { name: /new worktree/i })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'PR actions' }))
+    await user.click(
+      screen.getByRole('menuitem', {
+        name: 'New worktree based on feat/heartbeat',
+      })
+    )
+    expect(onStack).toHaveBeenCalledWith(false)
+    expect(onClick).not.toHaveBeenCalled()
   })
 
   it('shows only a direct preview button when the row has no investigate action (Load Context)', async () => {
@@ -290,7 +357,7 @@ describe('existing worktree badge', () => {
             number: 7,
             title: 'Crash on start',
             state: 'OPEN',
-            created_at: '2020-01-01T00:00:00Z',
+            createdAt: '2020-01-01T00:00:00Z',
           } as GitHubIssue
         }
         index={0}

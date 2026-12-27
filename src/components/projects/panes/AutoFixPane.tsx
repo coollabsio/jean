@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SettingsSection } from '@/components/preferences/SettingsSection'
 import { InlineField } from '@/components/preferences/InlineField'
-import { Check, ChevronsUpDown, Loader2 } from '@/components/icons/reicon'
-import { Badge, BetaBadge } from '@/components/ui/badge'
+import { Check, ChevronsUpDown } from '@/components/icons/reicon'
+import { BetaBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Command,
   CommandEmpty,
@@ -26,12 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  useAutoFixStatus,
-  useClearAutoFixFailures,
-  useProjects,
-  useUpdateProjectSettings,
-} from '@/services/projects'
+import { useProjects, useUpdateProjectSettings } from '@/services/projects'
 import type { ProjectAutoFixSettings } from '@/types/projects'
 import {
   codexDefaultModelOptions,
@@ -41,6 +35,7 @@ import {
   modelOptions,
 } from '@/types/preferences'
 import { BackendLabel } from '@/components/ui/backend-label'
+import { labelPillStyle } from '@/lib/label-colors'
 import { cn } from '@/lib/utils'
 import { BackendModelPickerContent } from '@/components/chat/toolbar/BackendModelPickerContent'
 import {
@@ -52,12 +47,17 @@ import {
 import { useInstalledBackends } from '@/hooks/useInstalledBackends'
 import { useGitHubLabels } from '@/services/github'
 import type { GitHubLabel } from '@/types/github'
+import { useModelCatalog, type ModelCatalog } from '@/services/model-catalog'
+import { getMagicPromptModelReasoning } from '@/components/preferences/panes/magic-prompt-reasoning'
+import { resolveOverrideReasoning } from '@/components/preferences/panes/override-reasoning'
 import { usePreferences } from '@/services/preferences'
 
+const DEFAULT_EFFORT_VALUE = '__default_effort__'
 const BACKEND_DEFAULT_MODEL_VALUE = '__backend_default__'
 const ANTHROPIC_PROVIDER_VALUE = '__anthropic__'
-/** Must match the backend retry limit for failed Mr. Robot issues. */
-const AUTO_FIX_MAX_ATTEMPTS = 3
+
+/** Same width as the selects and inputs of a settings row. */
+const WIDE_CONTROL_CLASS = 'w-full min-w-0 sm:w-56'
 
 /** Structural defaults. Backend values are resolved via installed CLIs. */
 const DEFAULT_AUTO_FIX_SETTINGS: ProjectAutoFixSettings = {
@@ -65,15 +65,21 @@ const DEFAULT_AUTO_FIX_SETTINGS: ProjectAutoFixSettings = {
   interval_minutes: 30,
   issue_limit: 1,
   max_parallel_worktrees: 1,
+  max_unreviewed_worktrees: 5,
+  max_issues_per_day: 0,
   included_labels: [],
   excluded_labels: [],
+  priority_labels: [],
   planning_backend: 'claude',
   planning_model: null,
   planning_provider: null,
+  planning_effort: null,
   auto_yolo_enabled: false,
+  auto_pr_enabled: false,
   yolo_backend: 'claude',
   yolo_model: null,
   yolo_provider: null,
+  yolo_effort: null,
   active_hours_enabled: false,
   active_hours_start: 20,
   active_hours_end: 8,
@@ -178,6 +184,7 @@ function normalizeAutoFixSettings(
     ),
     included_labels: parseLabelList((settings.included_labels ?? []).join(',')),
     excluded_labels: parseLabelList((settings.excluded_labels ?? []).join(',')),
+    priority_labels: parseLabelList((settings.priority_labels ?? []).join(',')),
   }
 }
 
@@ -202,19 +209,24 @@ function formatHour(hour: number): string {
 function GitHubLabelMultiSelect({
   label,
   labels,
-  selected,
-  isLoading,
-  disabled,
+  selected: saved,
+  placeholder,
   onChange,
 }: {
   label: string
   labels: GitHubLabel[]
   selected: string[]
-  isLoading?: boolean
-  disabled?: boolean
+  /** What Mr. Robot does without a selection */
+  placeholder: string
   onChange: (labels: string[]) => void
 }) {
-  const [open, setOpen] = useState(false)
+  // One save when the list closes, not one for each label.
+  const [draft, setDraft] = useState<string[] | null>(null)
+  const selected = draft ?? saved
+  const handleOpenChange = (open: boolean) => {
+    if (!open && draft) onChange(draft)
+    setDraft(open ? saved : null)
+  }
   const options = useMemo(() => {
     const byName = new Map<string, GitHubLabel>()
     for (const label of labels) {
@@ -233,36 +245,45 @@ function GitHubLabelMultiSelect({
     () => new Set(selected.map(name => name.toLowerCase())),
     [selected]
   )
-  const buttonText =
-    selected.length > 0
-      ? selected.join(', ')
-      : isLoading
-        ? 'Loading labels...'
-        : 'Select labels'
-
-  const toggleLabel = useCallback(
-    (name: string) => {
-      const key = name.toLowerCase()
-      if (selectedSet.has(key)) {
-        onChange(selected.filter(label => label.toLowerCase() !== key))
-      } else {
-        onChange([...selected, name])
-      }
-    },
-    [onChange, selected, selectedSet]
-  )
+  const toggleLabel = (name: string) => {
+    const key = name.toLowerCase()
+    setDraft(
+      selectedSet.has(key)
+        ? selected.filter(label => label.toLowerCase() !== key)
+        : [...selected, name]
+    )
+  }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={draft !== null} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button
           type="button"
           variant="outline"
           aria-label={label}
-          disabled={disabled}
           className="w-full justify-between font-normal"
         >
-          <span className="truncate text-left">{buttonText}</span>
+          {selected.length > 0 ? (
+            <span className="flex min-w-0 items-center gap-1 overflow-hidden">
+              {selected.map(name => (
+                <span
+                  key={name}
+                  className="max-w-full shrink-0 truncate rounded-full px-1.5 text-2xs font-medium leading-4"
+                  style={labelPillStyle(
+                    options.find(
+                      option => option.name.toLowerCase() === name.toLowerCase()
+                    )?.color ?? '6b7280'
+                  )}
+                >
+                  {name}
+                </span>
+              ))}
+            </span>
+          ) : (
+            <span className="truncate text-muted-foreground">
+              {placeholder}
+            </span>
+          )}
           <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -330,7 +351,7 @@ function getModelLabel(
   provider: string | null | undefined,
   customCliProfiles: CustomCliProfile[]
 ) {
-  if (!model) return 'Backend default'
+  if (!model) return 'Default'
 
   return (
     getModelOptions(backend, provider, customCliProfiles).find(
@@ -339,42 +360,24 @@ function getModelLabel(
   )
 }
 
-function AutoFixProviderSelect({
-  label,
-  provider,
-  profiles,
-  disabled,
-  onChange,
-}: {
-  label: string
-  provider: string | null | undefined
-  profiles: CustomCliProfile[]
-  disabled?: boolean
-  onChange: (provider: string | null) => void
-}) {
-  if (profiles.length === 0) return null
-
-  return (
-    <Select
-      value={provider ?? ANTHROPIC_PROVIDER_VALUE}
-      onValueChange={value =>
-        onChange(value === ANTHROPIC_PROVIDER_VALUE ? null : value)
-      }
-      disabled={disabled}
-    >
-      <SelectTrigger aria-label={`Choose ${label} provider`}>
-        <SelectValue placeholder="Anthropic" />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ANTHROPIC_PROVIDER_VALUE}>Anthropic</SelectItem>
-        {profiles.map(profile => (
-          <SelectItem key={profile.name} value={profile.name}>
-            {profile.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+/** Effort levels of the model; empty when it has no effort setting. */
+function getEffortLevels(
+  catalog: ModelCatalog | null | undefined,
+  backend: string,
+  model: string | null | undefined
+) {
+  const known = getMagicPromptModelReasoning(
+    catalog,
+    backend as CliBackend,
+    model ?? '',
+    null,
+    []
   )
+  const reasoning =
+    known === undefined
+      ? resolveOverrideReasoning(catalog, backend, model ?? '')
+      : known
+  return reasoning?.type === 'effort' ? reasoning.levels : []
 }
 
 function AutoFixBackendModelPicker({
@@ -383,7 +386,6 @@ function AutoFixBackendModelPicker({
   model,
   provider,
   customCliProfiles,
-  disabled,
   onChange,
 }: {
   label: string
@@ -391,7 +393,6 @@ function AutoFixBackendModelPicker({
   model: string | null | undefined
   provider: string | null | undefined
   customCliProfiles: CustomCliProfile[]
-  disabled?: boolean
   onChange: (
     backend: string,
     model: string | null,
@@ -436,14 +437,11 @@ function AutoFixBackendModelPicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
+        <Button
           type="button"
+          variant="outline"
           aria-label={`Choose ${label} backend and model`}
-          disabled={disabled}
-          className={cn(
-            'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border/70 bg-background px-3 text-sm text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground disabled:pointer-events-none disabled:opacity-50',
-            disabled && 'opacity-50'
-          )}
+          className="w-full justify-between gap-2 font-normal"
         >
           <span className="min-w-0 flex items-center gap-1.5">
             <BackendLabel backend={selectedBackend} className="shrink-0" />
@@ -455,7 +453,7 @@ function AutoFixBackendModelPicker({
             <span className="truncate">· {modelLabel}</span>
           </span>
           <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -481,526 +479,488 @@ function AutoFixBackendModelPicker({
   )
 }
 
-/** "3 min ago" / "in 5 min" style relative time for a unix-seconds timestamp. */
-export function formatAutoFixRelativeTime(
-  unixSeconds: number,
-  nowMs: number = Date.now()
-): string {
-  const diffSeconds = Math.round(unixSeconds - nowMs / 1000)
-  const abs = Math.abs(diffSeconds)
-  if (abs < 60) return diffSeconds >= 0 ? 'in <1 min' : 'just now'
-  let value: string
-  if (abs < 3600) value = `${Math.floor(abs / 60)} min`
-  else if (abs < 86_400) value = `${Math.floor(abs / 3600)} h`
-  else value = `${Math.floor(abs / 86_400)} d`
-  return diffSeconds >= 0 ? `in ${value}` : `${value} ago`
+interface ModelChoice {
+  backend: string
+  model: string | null | undefined
+  provider: string | null | undefined
+  effort: string | null | undefined
 }
 
-function formatClockTime(unixSeconds: number): string {
-  return new Date(unixSeconds * 1000).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
-function StatusRow({
+/** Provider, model, and effort rows of one Mr. Robot step. */
+function AutoFixModelFields({
   label,
-  children,
+  defaultEffortLabel,
+  choice,
+  profiles,
+  onChange,
 }: {
   label: string
-  children: React.ReactNode
+  defaultEffortLabel: string
+  choice: ModelChoice
+  profiles: CustomCliProfile[]
+  onChange: (choice: ModelChoice) => void
 }) {
+  const { data: catalog } = useModelCatalog()
+  const efforts = getEffortLevels(catalog, choice.backend, choice.model)
+
   return (
-    <div className="flex items-baseline justify-between gap-4">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="text-right text-foreground">{children}</dd>
-    </div>
+    <>
+      {choice.backend === 'claude' && profiles.length > 0 && (
+        <InlineField label="Provider" description="Claude custom CLI profile">
+          <Select
+            value={choice.provider ?? ANTHROPIC_PROVIDER_VALUE}
+            onValueChange={value => {
+              const provider = value === ANTHROPIC_PROVIDER_VALUE ? null : value
+              const needsAlias =
+                provider &&
+                choice.model &&
+                !['opus', 'sonnet', 'haiku'].includes(choice.model)
+              onChange({
+                ...choice,
+                provider,
+                model: needsAlias ? 'opus' : choice.model,
+              })
+            }}
+          >
+            <SelectTrigger aria-label={`Choose ${label} provider`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ANTHROPIC_PROVIDER_VALUE}>
+                Anthropic
+              </SelectItem>
+              {profiles.map(profile => (
+                <SelectItem key={profile.name} value={profile.name}>
+                  {profile.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InlineField>
+      )}
+      <InlineField
+        label="Model"
+        description="Default is the model from the Jean settings"
+      >
+        <div className={WIDE_CONTROL_CLASS}>
+          <AutoFixBackendModelPicker
+            label={label}
+            backend={choice.backend}
+            model={choice.model}
+            provider={choice.provider}
+            customCliProfiles={profiles}
+            onChange={(backend, model, provider) =>
+              onChange({
+                backend,
+                model,
+                provider: backend === 'claude' ? provider : null,
+                // Drops an effort that the new model does not have.
+                effort: getEffortLevels(catalog, backend, model).some(
+                  level => level.value === choice.effort
+                )
+                  ? choice.effort
+                  : null,
+              })
+            }
+          />
+        </div>
+      </InlineField>
+      {efforts.length > 0 && (
+        <InlineField label="Reasoning effort">
+          <Select
+            value={choice.effort ?? DEFAULT_EFFORT_VALUE}
+            onValueChange={value =>
+              onChange({
+                ...choice,
+                effort: value === DEFAULT_EFFORT_VALUE ? null : value,
+              })
+            }
+          >
+            <SelectTrigger aria-label={`Choose ${label} effort`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={DEFAULT_EFFORT_VALUE}>
+                {defaultEffortLabel}
+              </SelectItem>
+              {efforts.map(level => (
+                <SelectItem key={level.value} value={level.value}>
+                  {level.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InlineField>
+      )}
+    </>
   )
 }
 
-function AutoFixStatusSection({ projectId }: { projectId: string }) {
-  const {
-    data: status,
-    dataUpdatedAt,
-    isLoading,
-    error,
-  } = useAutoFixStatus(projectId, true)
-  const clearFailures = useClearAutoFixFailures()
-
-  // Relative times are anchored to the last poll (refreshes every 10s).
-  const now = dataUpdatedAt
-  const rateLimited =
-    status?.rateLimitedUntil != null && status.rateLimitedUntil * 1000 > now
-  const failedIssues = status?.failedIssues ?? []
-  const canRetry = failedIssues.length > 0 || Boolean(status?.lastError)
+/** Saves on blur or Enter, like the text fields of the other panes. */
+function NumberField({
+  id,
+  label,
+  description,
+  help,
+  min = 1,
+  placeholder,
+  value,
+  onCommit,
+}: {
+  id: string
+  label: string
+  description: string
+  help?: string
+  /** With 0, the field shows 0 as blank. */
+  min?: 0 | 1
+  placeholder?: string
+  value: number
+  onCommit: (value: number) => void
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    if (draft === null) return
+    const parsed = Number.parseInt(draft, 10)
+    onCommit(Number.isFinite(parsed) ? Math.max(min, parsed) : min)
+    setDraft(null)
+  }
 
   return (
-    <SettingsSection
-      title="Status"
-      actions={
-        canRetry && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => clearFailures.mutate(projectId)}
-            disabled={clearFailures.isPending}
-          >
-            {clearFailures.isPending && (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            )}
-            Retry failed issues
-          </Button>
-        )
-      }
+    <InlineField
+      label={label}
+      description={description}
+      help={help}
+      htmlFor={id}
+      // Keeps the short input on the label line on mobile too.
+      className="flex-row items-center"
     >
-      {isLoading ? (
-        <p className="text-xs text-muted-foreground">Loading status...</p>
-      ) : error || !status ? (
-        <p className="text-xs text-muted-foreground">Status unavailable.</p>
-      ) : (
-        <div className="space-y-3 text-xs">
-          <dl className="space-y-1.5">
-            <StatusRow label="Last scan">
-              {status.lastScanAt != null
-                ? formatAutoFixRelativeTime(status.lastScanAt, now)
-                : 'Not yet'}
-            </StatusRow>
-            <StatusRow label="Next scan">
-              {status.nextScanAt != null
-                ? formatAutoFixRelativeTime(status.nextScanAt, now)
-                : '—'}
-            </StatusRow>
-            <StatusRow label="Starting issues">
-              {status.startingIssues.length}
-            </StatusRow>
-            <StatusRow label="Plans waiting for automatic approval">
-              {status.pendingYoloSessions}
-            </StatusRow>
-          </dl>
-
-          {rateLimited && status.rateLimitedUntil != null && (
-            <p className="text-muted-foreground">
-              Waiting for GitHub rate limit until{' '}
-              {formatClockTime(status.rateLimitedUntil)}
-            </p>
-          )}
-
-          {status.lastError && (
-            <p
-              className="line-clamp-3 break-words text-destructive"
-              title={status.lastError.message}
-            >
-              <span className="font-medium">Last error</span> (
-              {formatAutoFixRelativeTime(status.lastError.at, now)}):{' '}
-              {status.lastError.message}
-            </p>
-          )}
-
-          {failedIssues.length > 0 && (
-            <div className="space-y-1">
-              <div className="text-muted-foreground">Failed issues</div>
-              <ul className="space-y-1">
-                {failedIssues.map(issue => (
-                  <li
-                    key={issue.issueNumber}
-                    className="flex min-w-0 items-center gap-2"
-                  >
-                    <span className="shrink-0 font-medium text-foreground">
-                      #{issue.issueNumber}
-                    </span>
-                    <span className="shrink-0 text-muted-foreground">
-                      — {issue.attempts}/{AUTO_FIX_MAX_ATTEMPTS} attempts —
-                    </span>
-                    <span
-                      className="min-w-0 truncate text-muted-foreground"
-                      title={issue.error}
-                    >
-                      {issue.error}
-                    </span>
-                    {issue.gaveUp && (
-                      <Badge variant="danger" className="py-0 text-2xs">
-                        Gave up
-                      </Badge>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
-    </SettingsSection>
+      <Input
+        id={id}
+        type="number"
+        inputMode="numeric"
+        min={min}
+        placeholder={placeholder}
+        value={draft ?? (value || '')}
+        onChange={event => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={event => {
+          if (event.key === 'Enter') event.currentTarget.blur()
+        }}
+        className="text-base md:text-sm"
+      />
+    </InlineField>
   )
+}
+
+function HourSelect({
+  label,
+  hour,
+  onChange,
+}: {
+  label: string
+  hour: number
+  onChange: (hour: number) => void
+}) {
+  return (
+    <Select value={String(hour)} onValueChange={value => onChange(+value)}>
+      <SelectTrigger aria-label={label} className="sm:w-28!">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {HOUR_OPTIONS.map(option => (
+          <SelectItem key={option} value={String(option)}>
+            {formatHour(option)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+/** Shows a change at once and saves it. */
+function useAutoFixSettings(
+  projectId: string,
+  saved: ProjectAutoFixSettings
+): [ProjectAutoFixSettings, (patch: Partial<ProjectAutoFixSettings>) => void] {
+  const { mutateAsync } = useUpdateProjectSettings()
+  const [draft, setDraft] = useState<ProjectAutoFixSettings | null>(null)
+  const draftRef = useRef<ProjectAutoFixSettings | null>(null)
+  const savingRef = useRef(false)
+
+  const reset = () => {
+    draftRef.current = null
+    setDraft(null)
+  }
+
+  // A refetch during a save can hold older values than the draft.
+  useEffect(() => {
+    if (!savingRef.current) reset()
+  }, [saved])
+
+  const update = async (patch: Partial<ProjectAutoFixSettings>) => {
+    const current = draftRef.current ?? saved
+    const next = normalizeAutoFixSettings({ ...current, ...patch })
+    if (!hasAutoFixSettingsChanges(current, next)) return
+    draftRef.current = next
+    setDraft(next)
+    // Each save sends all settings, so two saves must not run together.
+    if (savingRef.current) return
+    savingRef.current = true
+    try {
+      let sent: ProjectAutoFixSettings | null = null
+      while (draftRef.current && draftRef.current !== sent) {
+        sent = draftRef.current
+        await mutateAsync({ projectId, autoFixSettings: sent })
+      }
+    } catch {
+      // The mutation shows the error. Show the saved values again.
+      reset()
+    } finally {
+      savingRef.current = false
+    }
+  }
+
+  return [draft ?? saved, patch => void update(patch)]
 }
 
 export function AutoFixPane({ projectId }: { projectId: string }) {
   const { data: projects = [] } = useProjects()
   const project = projects.find(p => p.id === projectId)
-  const updateSettings = useUpdateProjectSettings()
   const { installedBackends } = useInstalledBackends()
   const { data: preferences } = usePreferences()
-  const customCliProfiles = useMemo(
-    () => preferences?.custom_cli_profiles ?? [],
-    [preferences?.custom_cli_profiles]
+  const profiles = preferences?.custom_cli_profiles ?? []
+  const { data: githubLabels = [] } = useGitHubLabels(
+    project?.path ?? null,
+    project?.id,
+    { enabled: Boolean(project?.path && !project?.is_folder) }
   )
-  const { data: githubLabels = [], isLoading: githubLabelsLoading } =
-    useGitHubLabels(project?.path ?? null, project?.id, {
-      enabled: Boolean(project?.path && !project?.is_folder),
-    })
-
-  const initialSettings = useMemo(
+  const saved = useMemo(
     () => buildAutoFixSettings(project?.auto_fix_settings, installedBackends),
     [project?.auto_fix_settings, installedBackends]
   )
-  const [settings, setSettings] =
-    useState<ProjectAutoFixSettings>(initialSettings)
-
-  useEffect(() => {
-    setSettings(initialSettings)
-  }, [initialSettings])
-
-  const hasChanges = useMemo(
-    () => hasAutoFixSettingsChanges(initialSettings, settings),
-    [initialSettings, settings]
-  )
-
-  const setNumber = (
-    key: 'interval_minutes' | 'issue_limit' | 'max_parallel_worktrees',
-    value: string
-  ) => {
-    const parsed = Number.parseInt(value, 10)
-    setSettings(current => ({
-      ...current,
-      [key]: Number.isFinite(parsed) ? Math.max(1, parsed) : 1,
-    }))
-  }
-
-  const saveSettings = (nextSettings = settings) => {
-    if (!hasAutoFixSettingsChanges(initialSettings, nextSettings)) return
-
-    updateSettings.mutate({
-      projectId,
-      autoFixSettings: normalizeAutoFixSettings(nextSettings),
-    })
-  }
-
-  const save = () => saveSettings()
-
-  const handleEnabledChange = (enabled: boolean) => {
-    const nextSettings = { ...settings, enabled }
-    setSettings(nextSettings)
-    saveSettings(nextSettings)
-  }
-
-  const handleActiveHoursEnabledChange = (active_hours_enabled: boolean) => {
-    const nextSettings = { ...settings, active_hours_enabled }
-    setSettings(nextSettings)
-    saveSettings(nextSettings)
-  }
-
-  const handleAutoYoloEnabledChange = (auto_yolo_enabled: boolean) => {
-    const nextSettings = { ...settings, auto_yolo_enabled }
-    setSettings(nextSettings)
-    saveSettings(nextSettings)
-  }
-
-  const setHour = (
-    key: 'active_hours_start' | 'active_hours_end',
-    value: string
-  ) => {
-    const parsed = Number.parseInt(value, 10)
-    setSettings(current => ({
-      ...current,
-      [key]: Number.isFinite(parsed) ? Math.max(0, Math.min(23, parsed)) : 0,
-    }))
-  }
+  const [settings, update] = useAutoFixSettings(projectId, saved)
 
   return (
     <div className="space-y-10">
       <SettingsSection
         title={
           <span className="inline-flex items-center gap-2">
-            Mr. Robot
+            Automation
             <BetaBadge />
           </span>
         }
-        description="Polls open GitHub issues, creates one worktree per issue, and drafts a plan."
       >
         <InlineField
-          label="Mr. Robot issue sweeps"
-          description="Optionally runs the plan with Full access too"
+          label="Enable Mr. Robot"
+          description="Plans open GitHub issues, one worktree per issue"
           htmlFor="mr-robot-enabled"
         >
           <Switch
             id="mr-robot-enabled"
             checked={settings.enabled}
-            onCheckedChange={handleEnabledChange}
-            disabled={updateSettings.isPending}
+            onCheckedChange={enabled => update({ enabled })}
           />
         </InlineField>
       </SettingsSection>
 
-      {initialSettings.enabled && (
-        <AutoFixStatusSection projectId={projectId} />
-      )}
-
-      <SettingsSection title="Schedule and limits">
-        <InlineField label="Check every" htmlFor="mr-robot-interval">
-          <div className="flex items-center gap-2">
-            <Input
-              id="mr-robot-interval"
-              type="number"
-              min={1}
-              value={settings.interval_minutes}
-              onChange={event =>
-                setNumber('interval_minutes', event.target.value)
-              }
-            />
-            <span className="text-sm text-muted-foreground">minutes</span>
-          </div>
-        </InlineField>
-        <InlineField label="Issues per run" htmlFor="mr-robot-issue-limit">
-          <Input
-            id="mr-robot-issue-limit"
-            type="number"
-            min={1}
-            value={settings.issue_limit}
-            onChange={event => setNumber('issue_limit', event.target.value)}
-          />
-        </InlineField>
+      <SettingsSection title="Issues">
         <InlineField
-          label="Max active worktrees"
-          htmlFor="mr-robot-max-worktrees"
+          label="Included labels"
+          description="Issues need one of these labels"
+          help="Without a label, only issues from repository owners, members, and collaborators start. An issue from an unknown author starts only after a maintainer adds one of these labels. Labels from the author, a bot, or an issue template do not count. If the author edits the issue later, a maintainer must remove the label and add it again. Mr. Robot does not send comments from unknown authors to the agent."
         >
-          <Input
-            id="mr-robot-max-worktrees"
-            type="number"
-            min={1}
-            value={settings.max_parallel_worktrees}
-            onChange={event =>
-              setNumber('max_parallel_worktrees', event.target.value)
-            }
-          />
-        </InlineField>
-        <InlineField
-          label="Included GitHub labels"
-          description="Blank includes all open issues"
-          help="When set, Mr. Robot starts from issues with any of these labels. Exclusions apply afterwards."
-        >
-          <div className="w-full min-w-0 sm:w-56">
+          <div className={WIDE_CONTROL_CLASS}>
             <GitHubLabelMultiSelect
-              label="Included GitHub labels"
+              label="Included labels"
               labels={githubLabels}
               selected={settings.included_labels ?? []}
-              isLoading={githubLabelsLoading}
-              disabled={updateSettings.isPending}
-              onChange={included_labels =>
-                setSettings(current => ({ ...current, included_labels }))
-              }
+              placeholder="Trusted authors only"
+              onChange={included_labels => update({ included_labels })}
             />
           </div>
         </InlineField>
         <InlineField
-          label="Excluded GitHub labels"
-          description="Issues with any of these labels are skipped"
+          label="Excluded labels"
+          description="Issues with one of these labels never start"
         >
-          <div className="w-full min-w-0 sm:w-56">
+          <div className={WIDE_CONTROL_CLASS}>
             <GitHubLabelMultiSelect
-              label="Excluded GitHub labels"
+              label="Excluded labels"
               labels={githubLabels}
               selected={settings.excluded_labels ?? []}
-              isLoading={githubLabelsLoading}
-              disabled={updateSettings.isPending}
-              onChange={excluded_labels =>
-                setSettings(current => ({ ...current, excluded_labels }))
-              }
+              placeholder="None"
+              onChange={excluded_labels => update({ excluded_labels })}
             />
           </div>
         </InlineField>
         <InlineField
+          label="Priority labels"
+          description="These issues start first"
+          help="The order is the order in which you select the labels. After that, the oldest issue starts first."
+        >
+          <div className={WIDE_CONTROL_CLASS}>
+            <GitHubLabelMultiSelect
+              label="Priority labels"
+              labels={githubLabels}
+              selected={settings.priority_labels ?? []}
+              placeholder="Oldest first"
+              onChange={priority_labels => update({ priority_labels })}
+            />
+          </div>
+        </InlineField>
+      </SettingsSection>
+
+      <SettingsSection title="Planning">
+        <AutoFixModelFields
+          label="planning"
+          defaultEffortLabel="Default"
+          choice={{
+            backend: settings.planning_backend,
+            model: settings.planning_model,
+            provider: settings.planning_provider,
+            effort: settings.planning_effort,
+          }}
+          profiles={profiles}
+          onChange={choice =>
+            update({
+              planning_backend: choice.backend,
+              planning_model: choice.model,
+              planning_provider: choice.provider,
+              planning_effort: choice.effort,
+            })
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection title="Building">
+        <InlineField
+          label="Approve plans automatically"
+          description="Builds ready plans with Full access"
+          help="Plans that need information or are too large wait for you."
+          htmlFor="mr-robot-auto-yolo"
+        >
+          <Switch
+            id="mr-robot-auto-yolo"
+            checked={settings.auto_yolo_enabled ?? false}
+            onCheckedChange={auto_yolo_enabled => update({ auto_yolo_enabled })}
+          />
+        </InlineField>
+        {settings.auto_yolo_enabled && (
+          <>
+            <InlineField
+              label="Open draft PRs"
+              description="Reviews the build, then pushes the branch"
+              help="Mr. Robot fixes blocking review findings one time before it opens the draft pull request."
+              htmlFor="mr-robot-auto-pr"
+            >
+              <Switch
+                id="mr-robot-auto-pr"
+                checked={settings.auto_pr_enabled ?? false}
+                onCheckedChange={auto_pr_enabled => update({ auto_pr_enabled })}
+              />
+            </InlineField>
+            <AutoFixModelFields
+              label="Full access"
+              defaultEffortLabel="Default (Medium)"
+              choice={{
+                backend: settings.yolo_backend,
+                model: settings.yolo_model,
+                provider: settings.yolo_provider,
+                effort: settings.yolo_effort,
+              }}
+              profiles={profiles}
+              onChange={choice =>
+                update({
+                  yolo_backend: choice.backend,
+                  yolo_model: choice.model,
+                  yolo_provider: choice.provider,
+                  yolo_effort: choice.effort,
+                })
+              }
+            />
+          </>
+        )}
+      </SettingsSection>
+
+      <SettingsSection title="Schedule">
+        <NumberField
+          id="mr-robot-interval"
+          label="Scan interval"
+          description="Minutes between scans"
+          value={settings.interval_minutes}
+          onCommit={interval_minutes => update({ interval_minutes })}
+        />
+        <InlineField
           label="Active hours"
-          description="Only start new fixes in this window (local time)"
-          help="The window can wrap past midnight, for example 8:00 PM to 8:00 AM."
+          description="Starts issues only in this window (server time)"
+          help="The window can go past midnight, for example 8:00 PM to 8:00 AM."
           htmlFor="mr-robot-active-hours"
         >
           <Switch
             id="mr-robot-active-hours"
             checked={settings.active_hours_enabled ?? false}
-            onCheckedChange={handleActiveHoursEnabledChange}
-            disabled={updateSettings.isPending}
+            onCheckedChange={active_hours_enabled =>
+              update({ active_hours_enabled })
+            }
           />
         </InlineField>
         {settings.active_hours_enabled && (
           <InlineField label="Hours">
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              <Select
-                value={String(settings.active_hours_start ?? 20)}
-                onValueChange={value => setHour('active_hours_start', value)}
-              >
-                <SelectTrigger aria-label="From" className="sm:w-28!">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {HOUR_OPTIONS.map(hour => (
-                    <SelectItem key={hour} value={String(hour)}>
-                      {formatHour(hour)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <HourSelect
+                label="From"
+                hour={settings.active_hours_start ?? 20}
+                onChange={active_hours_start => update({ active_hours_start })}
+              />
               <span className="text-sm text-muted-foreground">to</span>
-              <Select
-                value={String(settings.active_hours_end ?? 8)}
-                onValueChange={value => setHour('active_hours_end', value)}
-              >
-                <SelectTrigger aria-label="To" className="sm:w-28!">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {HOUR_OPTIONS.map(hour => (
-                    <SelectItem key={hour} value={String(hour)}>
-                      {formatHour(hour)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </InlineField>
-        )}
-      </SettingsSection>
-
-      <SettingsSection
-        title="Planning"
-        description="Plans each issue with this backend and model."
-      >
-        {settings.planning_backend === 'claude' &&
-          customCliProfiles.length > 0 && (
-            <InlineField
-              label="Provider"
-              description="Claude custom CLI profile"
-            >
-              <div className="w-full min-w-0 sm:w-56">
-                <AutoFixProviderSelect
-                  label="planning"
-                  provider={settings.planning_provider}
-                  profiles={customCliProfiles}
-                  disabled={updateSettings.isPending}
-                  onChange={planning_provider =>
-                    setSettings(current => {
-                      const nextModel =
-                        planning_provider &&
-                        current.planning_model &&
-                        !['opus', 'sonnet', 'haiku'].includes(
-                          current.planning_model
-                        )
-                          ? 'opus'
-                          : current.planning_model
-                      return {
-                        ...current,
-                        planning_provider,
-                        planning_model: nextModel,
-                      }
-                    })
-                  }
-                />
-              </div>
-            </InlineField>
-          )}
-        <InlineField label="Backend + model">
-          <div className="w-full min-w-0 sm:w-56">
-            <AutoFixBackendModelPicker
-              label="planning"
-              backend={settings.planning_backend}
-              model={settings.planning_model}
-              provider={settings.planning_provider}
-              customCliProfiles={customCliProfiles}
-              onChange={(planning_backend, planning_model, planning_provider) =>
-                setSettings(current => ({
-                  ...current,
-                  planning_backend,
-                  planning_model,
-                  planning_provider:
-                    planning_backend === 'claude' ? planning_provider : null,
-                }))
-              }
-            />
-          </div>
-        </InlineField>
-      </SettingsSection>
-
-      <SettingsSection
-        title="Full-access execution"
-        description="Approves ready plans and starts execution automatically."
-      >
-        <InlineField label="Auto-approve plans" htmlFor="mr-robot-auto-yolo">
-          <Checkbox
-            id="mr-robot-auto-yolo"
-            aria-label="Automatically approve plans with Full access"
-            checked={settings.auto_yolo_enabled ?? false}
-            onCheckedChange={checked =>
-              handleAutoYoloEnabledChange(checked === true)
-            }
-            disabled={updateSettings.isPending}
-          />
-        </InlineField>
-        {settings.yolo_backend === 'claude' && customCliProfiles.length > 0 && (
-          <InlineField label="Provider" description="Claude custom CLI profile">
-            <div className="w-full min-w-0 sm:w-56">
-              <AutoFixProviderSelect
-                label="Full access"
-                provider={settings.yolo_provider}
-                profiles={customCliProfiles}
-                disabled={
-                  !settings.auto_yolo_enabled || updateSettings.isPending
-                }
-                onChange={yolo_provider =>
-                  setSettings(current => {
-                    const nextModel =
-                      yolo_provider &&
-                      current.yolo_model &&
-                      !['opus', 'sonnet', 'haiku'].includes(current.yolo_model)
-                        ? 'opus'
-                        : current.yolo_model
-                    return {
-                      ...current,
-                      yolo_provider,
-                      yolo_model: nextModel,
-                    }
-                  })
-                }
+              <HourSelect
+                label="To"
+                hour={settings.active_hours_end ?? 8}
+                onChange={active_hours_end => update({ active_hours_end })}
               />
             </div>
           </InlineField>
         )}
-        <InlineField label="Backend + model">
-          <div className="w-full min-w-0 sm:w-56">
-            <AutoFixBackendModelPicker
-              label="Full access"
-              backend={settings.yolo_backend}
-              model={settings.yolo_model}
-              provider={settings.yolo_provider}
-              customCliProfiles={customCliProfiles}
-              disabled={!settings.auto_yolo_enabled}
-              onChange={(yolo_backend, yolo_model, yolo_provider) =>
-                setSettings(current => ({
-                  ...current,
-                  yolo_backend,
-                  yolo_model,
-                  yolo_provider:
-                    yolo_backend === 'claude' ? yolo_provider : null,
-                }))
-              }
-            />
-          </div>
-        </InlineField>
       </SettingsSection>
 
-      <Button onClick={save} disabled={updateSettings.isPending || !hasChanges}>
-        {updateSettings.isPending && (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        )}
-        Save settings
-      </Button>
+      <SettingsSection title="Limits">
+        <NumberField
+          id="mr-robot-issue-limit"
+          label="Issues per scan"
+          description="New issues that one scan starts"
+          value={settings.issue_limit}
+          onCommit={issue_limit => update({ issue_limit })}
+        />
+        <NumberField
+          id="mr-robot-max-per-day"
+          label="Issues per day"
+          description="Blank means no limit"
+          help="The day changes at midnight on the Jean server. Issues that you start yourself count too, but the limit does not stop them."
+          min={0}
+          placeholder="No limit"
+          value={settings.max_issues_per_day ?? 0}
+          onCommit={max_issues_per_day => update({ max_issues_per_day })}
+        />
+        <NumberField
+          id="mr-robot-max-worktrees"
+          label="Active worktrees"
+          description="Worktrees that work or wait for your answer"
+          value={settings.max_parallel_worktrees}
+          onCommit={max_parallel_worktrees =>
+            update({ max_parallel_worktrees })
+          }
+        />
+        <NumberField
+          id="mr-robot-max-unreviewed"
+          label="Unreviewed results"
+          description="New work stops at this number"
+          help="A finished worktree counts until its issue closes, you skip the issue, or you archive or delete the worktree."
+          value={settings.max_unreviewed_worktrees ?? 5}
+          onCommit={max_unreviewed_worktrees =>
+            update({ max_unreviewed_worktrees })
+          }
+        />
+      </SettingsSection>
     </div>
   )
 }

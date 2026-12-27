@@ -57,12 +57,15 @@ describe('Markdown', () => {
         {content}
       </Markdown>
     )
-    const group = screen.getByText('Fixed (2)').closest('details')
-    const pending = screen.getByText('Open (1)').closest('details')
+    const group = screen.getByText('Fixed issues (2)').closest('details')
+    const pending = screen.getByText('Open issues (1)').closest('details')
     const tests = screen.getByText('How to test').closest('details')
     if (!group || !pending || !tests) throw new Error('Missing recap section')
+    expect(
+      [...document.querySelectorAll('summary')].map(el => el.textContent)
+    ).toEqual(['Fixed issues (2)', 'How to test', 'Open issues (1)'])
     expect(group.open || pending.open || tests.open).toBe(false)
-    fireEvent.click(screen.getByText('Fixed (2)'))
+    fireEvent.click(screen.getByText('Fixed issues (2)'))
     expect(group.open).toBe(true)
     expect(pending.open).toBe(false)
     expect(within(pending).getByText('second')).toBeTruthy()
@@ -90,7 +93,7 @@ describe('Markdown', () => {
     rerender(<Markdown recapBody>{body}</Markdown>)
     expect(screen.getByText('check').closest('details')?.open).toBe(false)
     expect(screen.getByText('Try it').closest('details')?.open).toBe(false)
-    expect(screen.queryByText('Open (0)')).toBeNull()
+    expect(screen.queryByText('Open issues (0)')).toBeNull()
   })
 
   it('pins a table with its exact markdown source and shares state by key', () => {

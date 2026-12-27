@@ -54,7 +54,7 @@ To upload from a Mac instead: install an "Apple Distribution" certificate and an
 
 `ios.minimumSystemVersion` is `26.0`: MyGo's host imports WebKit in Swift, and a build with the iOS 26 SDK needs `libswiftWebKit`, which iOS 18 does not have (the app stops at launch).
 
-`mobile/icon.png` is `resources/icon.png` with its transparent corners filled black: App Store Connect refuses icons with transparency, and iOS rounds the corners itself. Make it again when the Jean icon changes.
+`mobile/icon.png` is `resources/icon.png` with its transparent corners filled with the icon background (the iOS dark icon gradient, `#1f1f1f` top to `#0f0f0f` bottom, because MyGo 0.11.1 cannot give iOS a transparent dark icon): App Store Connect refuses icons with transparency, and iOS rounds the corners itself. Make it again when the Jean icon changes. After the upgrade to MyGo 1.0, set `ios.darkIcon` in `mobile/mygo.json` to a transparent PNG, so iOS draws its own background in dark mode.
 
 `ITSAppUsesNonExemptEncryption: false` answers the export compliance question: the app uses only standard TLS.
 

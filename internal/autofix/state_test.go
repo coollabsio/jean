@@ -164,7 +164,7 @@ func TestStatusJSONOfFreshProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"lastScanAt":null,"nextScanAt":null,"rateLimitedUntil":null,"lastError":null,"failedIssues":[],"startingIssues":[],"pendingYoloSessions":0,"scanning":false,"activeNow":true,"lastScanSummary":null,"activity":[]}`
+	want := `{"lastScanAt":null,"nextScanAt":null,"rateLimitedUntil":null,"quotaPausedUntil":null,"lastError":null,"failedIssues":[],"startingIssues":[],"pendingYoloSessions":0,"startedToday":0,"scanning":false,"activeNow":true,"lastScanSummary":null,"activity":[]}`
 	if string(data) != want {
 		t.Fatalf("got  %s\nwant %s", data, want)
 	}

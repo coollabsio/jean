@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildTimeline,
+  countToolCalls,
   coalesceContentBlocks,
   findPlanFilePath,
   getIntroTextBeforeDuplicatePlan,
@@ -608,5 +609,25 @@ describe('buildTimeline nested agents', () => {
     if (task?.type !== 'task') throw new Error('expected task item')
     expect(task.subTools.map(t => t.id)).toEqual(['inner'])
     expect(task.nestedSubTools?.inner?.map(t => t.id)).toEqual(['grep'])
+  })
+})
+
+describe('countToolCalls', () => {
+  it('counts subagent calls that the history load held back', () => {
+    const call = (id: string, extra: Partial<ToolCall> = {}): ToolCall => ({
+      id,
+      name: 'Bash',
+      input: {},
+      ...extra,
+    })
+    expect(
+      countToolCalls([
+        call('top'),
+        call('agent', { name: 'Agent', sub_tool_count: 5 }),
+        call('kept', { parent_tool_use_id: 'agent' }),
+        call('live-agent', { name: 'Agent' }),
+        call('live', { parent_tool_use_id: 'live-agent' }),
+      ])
+    ).toBe(9)
   })
 })

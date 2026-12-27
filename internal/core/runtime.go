@@ -83,6 +83,15 @@ func RuntimeFromEnvironment() (*Runtime, error) {
 	return rt, err
 }
 
+// DefaultDataDir is the data directory Jean uses without JEAN_DATA_DIR.
+func DefaultDataDir() (string, error) {
+	base, err := userDataDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(base, DataDirName), nil
+}
+
 // appLogDir is the log directory earlier Jean versions used, named after
 // DataDirName:
 // ~/Library/Logs/<name> on macOS, <local data dir>/<name>/logs elsewhere.

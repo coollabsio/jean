@@ -49,7 +49,11 @@ import {
 import { SteeredPromptGroup } from './SteeredPromptGroup'
 import { findTurnPrompt } from './user-prompt-chrome'
 import { parseServerResourceKey } from '@/lib/server-resource'
-import { buildTimeline, coalesceContentBlocks } from './tool-call-utils'
+import {
+  buildTimeline,
+  coalesceContentBlocks,
+  countToolCalls,
+} from './tool-call-utils'
 import { MessageTiming } from './MessageTiming'
 import { getAssistantDurationMs } from './time-utils'
 import {
@@ -359,7 +363,7 @@ function summarizeGroup(
 function countSteps(group: { message: ChatMessage }[]): number {
   let total = 0
   for (const { message } of group) {
-    total += message.tool_calls?.length ?? 0
+    total += countToolCalls(message.tool_calls ?? [])
   }
   return total
 }

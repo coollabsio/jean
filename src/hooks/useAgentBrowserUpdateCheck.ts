@@ -1,11 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { toast } from 'sonner'
-import { invoke } from '@/lib/transport'
+import { invokeForServer } from '@/lib/transport'
 import { updateTargetLabel } from '@/lib/environment'
-import { hasLocalMachine } from '@/lib/mobile-shell'
 import { queryClient } from '@/lib/query-client'
+import { checkServersRegularly } from '@/lib/server-checks'
 import { invalidateAllMcpServers } from '@/services/mcp'
-import { usePreferences } from '@/services/preferences'
+import type { AppPreferences } from '@/types/preferences'
 
 interface AgentBrowserUpdateStatus {
   managedInstall: boolean
@@ -15,101 +15,89 @@ interface AgentBrowserUpdateStatus {
   updateAvailable: boolean
 }
 
-const UPDATE_TOAST_ID = 'agent-browser-update'
-const UPDATE_PROGRESS_TOAST_ID = 'agent-browser-update-progress'
 const FIRST_CHECK_DELAY_MS = 15_000
 const CHECK_INTERVAL_MS = 30 * 60_000
 
 /**
- * The backend offers only releases that are 3+ days old, and installs one
- * only after npm verifies its provenance, so background updates are safe.
+ * Offers the Agent Browser updates that a connected server does not install
+ * itself: an install on PATH, or any install with auto-update off. The other
+ * updates run in the server (internal/cliupdate/autoupdate.go, see
+ * useUpdateNotices). The server's own preferences decide.
  */
 export function useAgentBrowserUpdateCheck() {
-  const updatingRef = useRef(false)
-  // A version that failed to auto-install falls back to the confirm toast,
-  // so a broken release does not retry and show an error every 30 minutes.
-  const failedVersionRef = useRef<string | null>(null)
-  const { data: preferences } = usePreferences()
-  const enabled = preferences?.agent_browser_enabled ?? false
-  const autoUpdate = preferences?.auto_update_ai_backends ?? true
-
   useEffect(() => {
-    // The phone app has no local machine to update.
-    if (!enabled || !hasLocalMachine()) return
-    const name = `Agent Browser (${updateTargetLabel()})`
+    const updating = new Set<string>()
 
-    const update = async (version: string, toastId?: string | number) => {
-      updatingRef.current = true
+    const update = async (server: string, version: string) => {
+      const name = `Agent Browser (${updateTargetLabel(server)})`
+      updating.add(server)
+      const toastId = toast.loading(`Updating ${name}…`, {
+        id: `agent-browser-update-progress-${server}`,
+        duration: Infinity,
+      })
       try {
-        await invoke('install_agent_browser')
-        await invoke('install_agent_browser_mcp')
+        await invokeForServer(server, 'install_agent_browser')
+        await invokeForServer(server, 'install_agent_browser_mcp')
         queryClient.invalidateQueries({ queryKey: ['agentBrowserStatus'] })
         invalidateAllMcpServers()
-        toast.success(`${name} updated to ${version}`, { id: toastId })
+        toast.success(`${name} updated to ${version}`, {
+          id: toastId,
+          duration: 5000,
+        })
       } catch (error) {
-        failedVersionRef.current = version
-        toast.error(`${name} update failed: ${error}`, { id: toastId })
+        toast.error(`${name} update failed: ${error}`, {
+          id: toastId,
+          duration: 8000,
+        })
       } finally {
-        updatingRef.current = false
+        updating.delete(server)
       }
     }
 
-    const check = async () => {
-      if (updatingRef.current) return
-      try {
-        const status = await invoke<AgentBrowserUpdateStatus>(
-          'check_agent_browser_update'
-        )
-        const version = status.latestVersion
-        if (!status.updateAvailable || !version) return
+    const check = async (server: string) => {
+      if (updating.has(server)) return
+      const { preferences } = await invokeForServer<{
+        preferences: Partial<AppPreferences>
+      }>(server, 'get_server_preferences')
+      if (!preferences.agent_browser_enabled) return
+      const status = await invokeForServer<AgentBrowserUpdateStatus>(
+        server,
+        'check_agent_browser_update'
+      )
+      const toastId = `agent-browser-update-${server}`
+      const version = status.latestVersion
+      if (!status.updateAvailable || !version) {
+        // Another app may have updated this server.
+        toast.dismiss(toastId)
+        return
+      }
+      const autoUpdate = preferences.auto_update_ai_backends ?? true
+      if ((autoUpdate && status.managedInstall) || updating.has(server)) return
 
-        if (
-          autoUpdate &&
-          status.managedInstall &&
-          failedVersionRef.current !== version
-        ) {
-          await update(version)
-          return
-        }
-
-        toast.info(`${name} update available`, {
-          id: UPDATE_TOAST_ID,
+      // "Later" only closes the toast, so it shows again at the next check.
+      toast.info(
+        `Agent Browser (${updateTargetLabel(server)}) update available`,
+        {
+          id: toastId,
           description: `${status.currentVersion ?? 'Installed version'} → ${version}`,
           duration: Infinity,
           action: {
             label: 'Update',
             onClick: () => {
-              // Sonner merges updates with the same id and can keep the old
-              // action buttons. Dismiss the confirmation and use a separate
-              // progress toast so the click has immediate visible feedback.
-              toast.dismiss(UPDATE_TOAST_ID)
-              const toastId = toast.loading(`Updating ${name}…`, {
-                id: UPDATE_PROGRESS_TOAST_ID,
-                duration: Infinity,
-              })
-              void update(version, toastId)
+              // Sonner keeps old action buttons on a same-id update, so use a
+              // separate progress toast.
+              toast.dismiss(toastId)
+              void update(server, version)
             },
           },
           cancel: {
             label: 'Later',
-            onClick: () => toast.dismiss(UPDATE_TOAST_ID),
+            onClick: () => toast.dismiss(toastId),
           },
-        })
-      } catch (error) {
-        console.warn('Failed to check Agent Browser updates', error)
-      }
+        }
+      )
     }
 
-    // "Later" only closes the toast, so it shows again at the next check.
-    let interval: number | undefined
-    const timer = window.setTimeout(() => {
-      void check()
-      interval = window.setInterval(() => void check(), CHECK_INTERVAL_MS)
-    }, FIRST_CHECK_DELAY_MS)
-
-    return () => {
-      window.clearTimeout(timer)
-      window.clearInterval(interval)
-    }
-  }, [enabled, autoUpdate])
+    return checkServersRegularly(check, FIRST_CHECK_DELAY_MS, CHECK_INTERVAL_MS)
+  }, [])
 }

@@ -471,6 +471,7 @@ describe('prefetchWorktreeDefaultSession', () => {
       worktreePath: '/tmp/wt-1',
       sessionId: 's-1',
       previewToolOutputs: true,
+      holdBackSubagentCalls: true,
       limit: 1,
     })
   })
@@ -494,6 +495,7 @@ describe('prefetchWorktreeDefaultSession', () => {
           beforeRunIndex,
           limit: 10,
           previewToolOutputs: true,
+          holdBackSubagentCalls: true,
         })
         const start = Math.max(0, beforeRunIndex - 10)
         return {
@@ -585,6 +587,7 @@ describe('prefetchWorktreeDefaultSession', () => {
       worktreePath: '/tmp/wt-1',
       sessionId: 's-1',
       previewToolOutputs: true,
+      holdBackSubagentCalls: true,
       limit: 1,
     })
     const cached = queryClient.getQueryData<Session>(['chat', 'session', 's-1'])

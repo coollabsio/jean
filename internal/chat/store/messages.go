@@ -237,34 +237,53 @@ func LoadSessionMessagesWindow(rt *core.Runtime, sessionID string, limit, before
 	}, nil
 }
 
-// FindToolCallOutput returns the output of a tool call, searching the runs of
-// the session newest first. Parsed runs come from the parsed-run cache.
+// FindToolCallOutput returns the output of a tool call.
 func FindToolCallOutput(rt *core.Runtime, sessionID, toolCallID string) (string, bool, error) {
 	// A run that streams now: some backends write the result to the run log
 	// only when the run ends.
 	if call, ok := LiveToolCall(sessionID, toolCallID); ok && call.Output != nil {
 		return *call.Output, true, nil
 	}
+	calls, i, err := findToolCall(rt, sessionID, toolCallID)
+	if err != nil || i < 0 {
+		return "", false, err
+	}
+	if calls[i].Output == nil {
+		return "", true, nil
+	}
+	return *calls[i].Output, true, nil
+}
+
+// FindSubagentCalls returns the calls that a Task/Agent call made.
+func FindSubagentCalls(rt *core.Runtime, sessionID, toolCallID string) ([]model.ToolCall, bool, error) {
+	calls, i, err := findToolCall(rt, sessionID, toolCallID)
+	if err != nil || i < 0 {
+		return nil, false, err
+	}
+	return model.SubagentCalls(calls, toolCallID), true, nil
+}
+
+// findToolCall returns the calls of the run that has a tool call, and the
+// index of that call (-1: no run has it). It searches the runs newest first.
+// Parsed runs come from the parsed-run cache.
+func findToolCall(rt *core.Runtime, sessionID, toolCallID string) ([]model.ToolCall, int, error) {
 	metadata, err := LoadMetadata(rt, sessionID)
 	if err != nil || metadata == nil {
-		return "", false, err
+		return nil, -1, err
 	}
 	for i := len(metadata.Runs) - 1; i >= 0; i-- {
 		run := &metadata.Runs[i]
 		if !run.RendersAssistantMessage() {
 			continue
 		}
-		msg := assistantMessageForRun(rt, sessionID, metadata.Backend, run)
-		for _, call := range msg.ToolCalls {
-			if call.ID == toolCallID {
-				if call.Output == nil {
-					return "", true, nil
-				}
-				return *call.Output, true, nil
+		calls := assistantMessageForRun(rt, sessionID, metadata.Backend, run).ToolCalls
+		for j := range calls {
+			if calls[j].ID == toolCallID {
+				return calls, j, nil
 			}
 		}
 	}
-	return "", false, nil
+	return nil, -1, nil
 }
 
 func unfinished(run *model.RunEntry) bool {
@@ -325,8 +344,27 @@ func assistantMessageForRun(rt *core.Runtime, sessionID string, sessionBackend m
 	return msg
 }
 
-func parseAssistantMessage(rt *core.Runtime, sessionID string, sessionBackend model.Backend, run *model.RunEntry) model.ChatMessage {
+// readRunMessage reads and parses a run log. A run with the built-in Claude
+// parser continues the parse of its last load.
+func readRunMessage(rt *core.Runtime, sessionID string, backend model.Backend, run *model.RunEntry) (msg model.ChatMessage, readErr, parseErr error) {
+	if entry, ok := backendLog(backend); backend == model.BackendClaude && (!ok || entry.Parse == nil) {
+		path, err := RunLogPath(rt, sessionID, run.RunID)
+		if err != nil {
+			return msg, err, nil
+		}
+		msg, err = parseClaudeRunLog(path, run)
+		return msg, err, nil
+	}
 	lines, err := ReadRunLog(rt, sessionID, run.RunID)
+	if err != nil {
+		return msg, err, nil
+	}
+	msg, err = parseWith(backend, lines, run)
+	return msg, nil, err
+}
+
+func parseAssistantMessage(rt *core.Runtime, sessionID string, sessionBackend model.Backend, run *model.RunEntry) model.ChatMessage {
+	msg, err, parseErr := readRunMessage(rt, sessionID, historyBackend(sessionBackend, run), run)
 	if err != nil {
 		log.Printf("[LoadMessages] session=%s run=%s failed to read log: %v", sessionID, run.RunID, err)
 		msg := placeholderMessage(sessionID, run, "missing-", "*Assistant response unavailable (run log missing or unreadable).*")
@@ -336,9 +374,8 @@ func parseAssistantMessage(rt *core.Runtime, sessionID string, sessionBackend mo
 		return msg
 	}
 
-	msg, err := parseWith(historyBackend(sessionBackend, run), lines, run)
-	if err != nil {
-		log.Printf("[LoadMessages] session=%s run=%s failed to parse log: %v", sessionID, run.RunID, err)
+	if parseErr != nil {
+		log.Printf("[LoadMessages] session=%s run=%s failed to parse log: %v", sessionID, run.RunID, parseErr)
 		msg = placeholderMessage(sessionID, run, "unparsed-", "*Assistant response unavailable (run log parse failed).*")
 	}
 	// The log keeps full tool outputs; clients and the parsed-run cache do not.

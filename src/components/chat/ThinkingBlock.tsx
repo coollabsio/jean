@@ -1,6 +1,11 @@
-import { memo, useCallback, useState } from 'react'
+import { memo, useState } from 'react'
 import { Brain, ChevronRight } from '@/components/icons/reicon'
 import { cn } from '@/lib/utils'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 import { Markdown } from '@/components/ui/markdown'
 import type { ThinkingLevel } from '@/types/chat'
 import { TOOL_CALL_ROW_CLASS } from './ToolCallInline'
@@ -15,48 +20,39 @@ interface ThinkingBlockProps {
 }
 
 /**
- * Collapsible thinking block that shows Claude's extended thinking
+ * Collapsible thinking block that shows Claude's extended thinking.
+ * Same row style as the tool call rows (TaskCallInline, StackedGroup).
  * Memoized to prevent re-renders when parent state changes
  */
 export const ThinkingBlock = memo(function ThinkingBlock({
   thinking,
   isStreaming = false,
 }: ThinkingBlockProps) {
-  // Only mount (and parse) the Markdown while expanded. Native <details>
-  // keeps collapsed children mounted, which re-parses the full thinking text
-  // on every streaming flush.
   const [isOpen, setIsOpen] = useState(false)
-  const handleToggle = useCallback(
-    (e: React.SyntheticEvent<HTMLDetailsElement>) => {
-      setIsOpen(e.currentTarget.open)
-    },
-    []
-  )
 
   return (
-    <details
-      className="group border border-border/50 rounded-md bg-muted/30"
-      onToggle={handleToggle}
-    >
-      <summary
-        className={cn(
-          TOOL_CALL_ROW_CLASS,
-          'cursor-pointer hover:text-foreground transition-colors'
-        )}
-      >
-        <Brain className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground')} />
-        <span>Thinking...</span>
-        <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-open:rotate-90" />
-      </summary>
-      <div className="border-t border-border/50 px-3 py-2">
-        <div className="pl-4 border-l-2 border-border text-sm text-muted-foreground">
-          {isOpen && (
+    <Collapsible open={isOpen} onOpenChange={setIsOpen} className="min-w-0">
+      <CollapsibleTrigger className={TOOL_CALL_ROW_CLASS}>
+        <Brain className="h-3.5 w-3.5 shrink-0" />
+        <span className="font-medium shrink-0 whitespace-nowrap">Thinking</span>
+        <ChevronRight
+          className={cn(
+            'ml-auto h-3.5 w-3.5 shrink-0 transition-transform duration-200',
+            isOpen && 'rotate-90'
+          )}
+        />
+      </CollapsibleTrigger>
+      {/* Unmounts while closed, so collapsed thinking is not re-parsed on
+          every streaming flush. */}
+      <CollapsibleContent>
+        <div className="px-3 py-2">
+          <div className="pl-2 border-l-2 border-border text-[length:calc(var(--chat-font-size)*0.625)] text-muted-foreground/70">
             <Markdown streaming={isStreaming} variant="tool-call">
               {thinking}
             </Markdown>
-          )}
+          </div>
         </div>
-      </div>
-    </details>
+      </CollapsibleContent>
+    </Collapsible>
   )
 })

@@ -16,7 +16,7 @@ function pr(overrides: Partial<GitHubPullRequestDetail>) {
     headRefName: 'a',
     baseRefName: 'main',
     isDraft: false,
-    created_at: '',
+    createdAt: '',
     author: { login: 'me' },
     labels: [],
     url: '',

@@ -334,12 +334,17 @@ export function extractClaudeAgents(
       label: usage?.model
         ? formatSubagentModel(usage.model)
         : (stringField(input, 'subagent_type', 'subagentType') ?? tc.name),
-      toolCount: Math.max(calls.length, usage?.tool_uses ?? 0),
+      toolCount: Math.max(
+        calls.length,
+        tc.sub_tool_count ?? 0,
+        usage?.tool_uses ?? 0
+      ),
       tokens: usage?.total_tokens,
       durationMs: usage?.duration_ms || undefined,
       fullPrompt: stringField(input, 'prompt', 'prompt'),
       report: tc.output?.trim() || undefined,
       toolCalls: calls,
+      subToolCount: tc.sub_tool_count,
       allToolCalls: toolCalls,
     })
   }
@@ -378,6 +383,7 @@ function mergeSubagent(prev: SubAgent, next: SubAgent): SubAgent {
     fullPrompt: next.fullPrompt ?? prev.fullPrompt,
     message: next.message ?? prev.message,
     toolCount: toolCount || undefined,
+    subToolCount: next.subToolCount ?? prev.subToolCount,
     tokens: next.tokens ?? prev.tokens,
     durationMs: next.durationMs ?? prev.durationMs,
     report: next.report ?? prev.report,

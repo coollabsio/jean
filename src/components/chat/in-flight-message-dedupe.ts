@@ -36,9 +36,13 @@ function blocksMatch(
 }
 
 function toolCallsMatch(
-  persistedToolCalls: ToolCall[],
-  streamingToolCalls: ToolCall[]
+  allPersistedToolCalls: ToolCall[],
+  allStreamingToolCalls: ToolCall[]
 ): boolean {
+  // A persisted message can hold back subagent calls that streamed live.
+  const isTopLevel = (toolCall: ToolCall) => !toolCall.parent_tool_use_id
+  const persistedToolCalls = allPersistedToolCalls.filter(isTopLevel)
+  const streamingToolCalls = allStreamingToolCalls.filter(isTopLevel)
   if (persistedToolCalls.length === 0 || streamingToolCalls.length === 0) {
     return false
   }

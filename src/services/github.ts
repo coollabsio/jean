@@ -366,7 +366,7 @@ export function isNewIssue(createdAt: string): boolean {
 /** Count issues created within the last 24 hours */
 export function countNewIssues(issues: GitHubIssue[]): number {
   const cutoff = Date.now() - NEW_ISSUE_CUTOFF_MS
-  return issues.filter(i => new Date(i.created_at).getTime() > cutoff).length
+  return issues.filter(i => new Date(i.createdAt).getTime() > cutoff).length
 }
 
 /**
@@ -729,12 +729,12 @@ export async function fetchIssueContext(
     title: issueDetail.title,
     body: issueDetail.body,
     comments: (issueDetail.comments ?? []).flatMap(c =>
-      c && c.created_at && c.author
+      c && c.createdAt && c.author
         ? [
             {
               body: c.body ?? '',
               author: { login: c.author.login ?? '' },
-              createdAt: c.created_at,
+              createdAt: c.createdAt,
             },
           ]
         : []
@@ -757,7 +757,7 @@ export async function fetchPullRequestContext(
       comments: {
         body: string
         author: { login: string }
-        created_at: string
+        createdAt: string
       }[]
       reviews: {
         body: string
@@ -780,12 +780,12 @@ export async function fetchPullRequestContext(
     headRefName: prDetail.headRefName,
     baseRefName: prDetail.baseRefName,
     comments: (prDetail.comments ?? []).flatMap(c =>
-      c && c.created_at && c.author
+      c && c.createdAt && c.author
         ? [
             {
               body: c.body ?? '',
               author: { login: c.author.login ?? '' },
-              createdAt: c.created_at,
+              createdAt: c.createdAt,
             },
           ]
         : []

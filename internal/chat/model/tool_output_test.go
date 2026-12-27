@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -91,5 +92,52 @@ func TestPreviewToolOutputs(t *testing.T) {
 	}
 	if untouched := []ToolCall{{Name: "Bash", Output: &short}}; &PreviewToolOutputs(untouched)[0] != &untouched[0] {
 		t.Fatal("a slice with nothing to cut was copied")
+	}
+}
+
+func TestHoldBackSubagentCalls(t *testing.T) {
+	out, agent, nested := "out", "agent", "nested"
+	calls := []ToolCall{
+		{ID: "top", Name: "Bash", Output: &out},
+		{ID: "agent", Name: "Agent"},
+		{ID: "child", Name: "Bash", Output: &out, ParentToolUseID: &agent},
+		{ID: "running", Name: "Bash", ParentToolUseID: &agent},
+		{ID: "edit", Name: "Edit", Output: &out, ParentToolUseID: &agent},
+		{ID: "secret", Name: "mcp__jean__list_secrets", Output: &out, ParentToolUseID: &agent},
+		{ID: "nested", Name: "Agent", ParentToolUseID: &agent},
+		{ID: "grandchild", Name: "Read", Output: &out, ParentToolUseID: &nested},
+		{ID: "orphan", Name: "Bash", Output: &out, ParentToolUseID: &out},
+	}
+	msg := ChatMessage{ToolCalls: calls}
+	for _, c := range calls {
+		msg.ContentBlocks = append(msg.ContentBlocks, ToolUseBlock(c.ID))
+	}
+	HoldBackSubagentCalls(&msg)
+
+	want := []string{"top", "agent", "running", "edit", "secret", "nested", "orphan"}
+	var ids, blocks []string
+	counts := map[string]int{}
+	for _, c := range msg.ToolCalls {
+		ids = append(ids, c.ID)
+		if c.SubToolCount > 0 {
+			counts[c.ID] = c.SubToolCount
+		}
+	}
+	for _, b := range msg.ContentBlocks {
+		blocks = append(blocks, b.ToolCallID)
+	}
+	if !slices.Equal(ids, want) || !slices.Equal(blocks, want) {
+		t.Fatalf("calls = %v, blocks = %v", ids, blocks)
+	}
+	if len(counts) != 2 || counts["agent"] != 5 || counts["nested"] != 1 {
+		t.Fatalf("counts = %v", counts)
+	}
+	if calls[1].SubToolCount != 0 || calls[2].ID != "child" {
+		t.Fatal("changed the caller's calls")
+	}
+
+	loaded := SubagentCalls(calls, "agent")
+	if len(loaded) != 5 || loaded[0].ID != "child" || loaded[4].SubToolCount != 1 {
+		t.Fatalf("subagent calls = %+v", loaded)
 	}
 }

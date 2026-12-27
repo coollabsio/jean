@@ -139,6 +139,10 @@ type ToolCall struct {
 	IsError *bool `json:"is_error,omitempty"`
 	// Token/tool/time totals of a Claude Task/Agent subagent run
 	SubagentUsage *SubagentUsage `json:"subagent_usage,omitempty"`
+	// Number of calls the subagent made, on a Task/Agent call of a history
+	// load that holds some of them back (HoldBackSubagentCalls). The client
+	// loads them with get_subagent_tool_calls.
+	SubToolCount int `json:"sub_tool_count,omitempty"`
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.

@@ -32,7 +32,7 @@ export function ContextLinkBadge({
   const extra = matches.length - 1
   const Icon = first.sessionId ? MessageSquare : GitBranch
   const className = cn(
-    'inline-flex min-w-0 max-w-[7rem] shrink items-center gap-1 self-center rounded-full border border-border bg-muted px-1.5 py-0.5 text-2xs font-medium text-muted-foreground sm:max-w-[14rem]',
+    'inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1 self-center rounded-full border border-border bg-muted px-[5px] text-2xs font-medium text-muted-foreground sm:h-auto sm:px-1.5 sm:min-w-0 sm:max-w-[14rem] sm:shrink sm:justify-start sm:py-0.5',
     onOpen && 'cursor-pointer hover:bg-accent hover:text-accent-foreground'
   )
   const content = (

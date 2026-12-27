@@ -29,6 +29,22 @@ func TestPRHelpers(t *testing.T) {
 	}
 }
 
+func TestClosesIssue(t *testing.T) {
+	for body, want := range map[string]bool{
+		"## Summary\n\nfixes #1":   true,
+		"Shows days (Closes: #1).": true,
+		"Resolved #1":              true,
+		"fixes #12":                false,
+		"Related to #1":            false,
+		"prefixes #1":              false,
+		"":                         false,
+	} {
+		if got := closesIssue(body, 1); got != want {
+			t.Errorf("closesIssue(%q) = %v", body, got)
+		}
+	}
+}
+
 func TestPRCreationRegistry(t *testing.T) {
 	h := newHarness(t)
 	if got := h.mustCall("cancel_create_pr_with_ai_content", map[string]any{"worktreePath": "/nope"}); got != "false" {
@@ -124,6 +140,24 @@ esac`)
 	}
 	if !strings.Contains(strings.Join(lines, "\n"), "- Thing (#5, closes #9)\n\n---\n\nAddresses ENG-1") {
 		t.Errorf("body refs missing: %q", lines)
+	}
+}
+
+func TestCreateDraftPRSavesTheLink(t *testing.T) {
+	h := newHarness(t)
+	repo := prRepo(t, h)
+	calls := fakeGh(t, h.rt, `case "$1 $2" in
+"pr create") echo 'https://github.com/acme/app/pull/12' ;;
+*) exit 1 ;;
+esac`)
+	setOneShot(t, prReply)
+	h.mustCall("create_pr_with_ai_content", map[string]any{"worktreePath": repo, "draft": true})
+	if lines := strings.Join(readLines(t, calls), "\n"); !strings.Contains(lines, "--draft") {
+		t.Errorf("not a draft: %q", lines)
+	}
+	data, _ := projects.LoadProjectsData(h.rt)
+	if wt := data.FindWorktree("wt1"); wt.PRNumber == nil || *wt.PRNumber != 12 || *wt.PRURL != "https://github.com/acme/app/pull/12" {
+		t.Errorf("link not saved: %+v", wt)
 	}
 }
 

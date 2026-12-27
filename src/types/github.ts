@@ -17,7 +17,7 @@ export interface GitHubIssue {
   body?: string
   state: string
   labels: GitHubLabel[]
-  created_at: string
+  createdAt: string
   author: GitHubAuthor
   /** `owner/name` when the issue was listed from a linked GitHub remote. */
   repo?: string
@@ -33,7 +33,7 @@ export interface GitHubIssueListResult {
 export interface GitHubComment {
   body: string
   author: GitHubAuthor
-  created_at: string // From GitHub API (snake_case)
+  createdAt: string
 }
 
 // Comment format for sending to backend (camelCase)
@@ -84,7 +84,7 @@ export interface GitHubPullRequest {
   headRefName: string
   baseRefName: string
   isDraft: boolean
-  created_at: string // From GitHub API (snake_case)
+  createdAt: string
   author: GitHubAuthor
   labels: GitHubLabel[]
   /** `owner/name` when the pull request was listed from a linked GitHub remote. */

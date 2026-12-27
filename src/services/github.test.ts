@@ -12,6 +12,8 @@ vi.mock('./projects', () => ({
 
 import {
   attachSessionReference,
+  fetchIssueContext,
+  fetchPullRequestContext,
   filterDiscussions,
   filterIssues,
   githubItemKey,
@@ -37,7 +39,7 @@ describe('GitHub issue search', () => {
       body: 'The sign-in button stays disabled',
       state: 'open',
       labels: [],
-      created_at: '2026-01-01',
+      createdAt: '2026-01-01',
       author: { login: 'alice' },
     },
     {
@@ -46,7 +48,7 @@ describe('GitHub issue search', () => {
       body: 'Update the project list',
       state: 'open',
       labels: [],
-      created_at: '2026-01-01',
+      createdAt: '2026-01-01',
       author: { login: 'bob' },
     },
   ]
@@ -234,5 +236,28 @@ describe('sortAdvisoriesByState', () => {
       'p2',
       'c1',
     ])
+  })
+})
+
+describe('new worktree context', () => {
+  // Shape of `Comment` in internal/integrations/github/types.go
+  const comments = [
+    {
+      body: 'Repro steps',
+      author: { login: 'alice' },
+      createdAt: '2026-01-02T00:00:00Z',
+    },
+  ]
+
+  it('keeps issue comments', async () => {
+    mockInvoke.mockResolvedValueOnce({ number: 1, title: 'Bug', comments })
+    const context = await fetchIssueContext('/repo', 'p1', { number: 1 })
+    expect(context.comments).toEqual(comments)
+  })
+
+  it('keeps pull request comments', async () => {
+    mockInvoke.mockResolvedValueOnce({ number: 2, title: 'Fix', comments })
+    const context = await fetchPullRequestContext('/repo', 'p1', { number: 2 })
+    expect(context.comments).toEqual(comments)
   })
 })

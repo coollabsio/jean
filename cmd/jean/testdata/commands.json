@@ -575,6 +575,7 @@
     "args": [
       "customProfileName",
       "customPrompt",
+      "draft",
       "model",
       "reasoningEffort",
       "sessionId",
@@ -1440,6 +1441,7 @@
   },
   "get_session": {
     "args": [
+      "holdBackSubagentCalls",
       "limit",
       "previewToolOutputs",
       "sessionId",
@@ -1463,6 +1465,12 @@
     "args": [
       "includeMessageCounts",
       "worktreeId"
+    ]
+  },
+  "get_subagent_tool_calls": {
+    "args": [
+      "sessionId",
+      "toolCallId"
     ]
   },
   "get_terminal_listening_ports": {
@@ -1709,6 +1717,9 @@
     "args": [
       "worktreePath"
     ]
+  },
+  "list_cli_updates": {
+    "args": []
   },
   "list_codex_skills": {
     "args": [
@@ -2121,6 +2132,11 @@
   "list_unread_sessions": {
     "args": []
   },
+  "list_update_notices": {
+    "args": [
+      "since"
+    ]
+  },
   "list_workflow_runs": {
     "args": [
       "after",
@@ -2215,6 +2231,7 @@
   "load_older_session_messages": {
     "args": [
       "beforeRunIndex",
+      "holdBackSubagentCalls",
       "limit",
       "previewToolOutputs",
       "sessionId"
@@ -3085,6 +3102,13 @@
   "set_app_focus_state": {
     "args": null
   },
+  "set_auto_fix_issue_skipped": {
+    "args": [
+      "issueNumber",
+      "projectId",
+      "skipped"
+    ]
+  },
   "set_diff_file_viewed": {
     "args": [
       "diffType",
@@ -3273,6 +3297,12 @@
       "publicKey",
       "rootUser",
       "user"
+    ]
+  },
+  "start_auto_fix_issue": {
+    "args": [
+      "issueNumber",
+      "projectId"
     ]
   },
   "start_background_investigation": {

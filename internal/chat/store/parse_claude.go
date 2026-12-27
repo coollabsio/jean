@@ -2,6 +2,7 @@ package store
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -286,241 +287,258 @@ func (a *monitorArms) anyFinished() bool {
 }
 
 // isClaudeStreamEventLine reports a partial-message line ({"type":
-// "stream_event"}) without decoding it. History has no use for them, and
-// they are most of the lines of a long run. A line with a timestamp is still
-// decoded: timestamps date Monitor events.
+// "stream_event"}) or a subagent heartbeat ("tool_progress") without decoding
+// it. History has no use for them, and they are most of the lines of a long
+// run. A line with a timestamp is still decoded: timestamps date Monitor
+// events.
 func isClaudeStreamEventLine(line string) bool {
-	return strings.HasPrefix(line, `{"type":"stream_event"`) && !strings.Contains(line, `"timestamp"`)
+	return (strings.HasPrefix(line, `{"type":"stream_event"`) || strings.HasPrefix(line, `{"type":"tool_progress"`)) &&
+		!strings.Contains(line, `"timestamp"`)
 }
 
-// ParseRunToMessage rebuilds the assistant message of a Claude run (and of
-// any run in Claude's stream-json shape) from its JSONL lines, as the live
-// Claude parser built it. The session id is left empty for the caller.
-func ParseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, error) {
-	content := ""
-	toolCalls := []model.ToolCall{}
-	seenToolUseIDs := map[string]bool{}
-	blocks := []model.ContentBlock{}
+// claudeRunParser rebuilds the assistant message of a Claude run line by
+// line, as the live Claude parser built it. message can be called between
+// lines: a run that still streams is parsed further from where the last load
+// stopped (runparse.go).
+type claudeRunParser struct {
+	userMessage string
+	content     string
+	toolCalls   []model.ToolCall
+	toolIndex   map[string]int // first call with an id -> index in toolCalls
+	blocks      []model.ContentBlock
 	// Tool IDs that got error results: denied blocking tools that Claude
-	// retried are filtered out below.
-	erroredIDs := map[string]bool{}
-	erroredOutputs := map[string]string{}
+	// retried are filtered out by message.
+	erroredIDs     map[string]bool
+	erroredOutputs map[string]string
 	// OpenCode echoes the prompt as the first text block; skip it once.
-	skippedPromptEcho := false
+	skippedPromptEcho bool
 	// Monitor gating, as in the live stream: once an armed Monitor's first
 	// turn finished, assistant text is a per-notification wake-up and goes
 	// to the Monitor's event log ("<unix_ms>|<text>" lines, which the UI
 	// reads from tool_call.output after a reload), not into the reply.
-	arms := monitorArms{finished: map[string]bool{}}
-	eventLog := map[string][]string{}
+	arms     monitorArms
+	eventLog map[string][]string
+	lastMs   uint64
+}
+
+func newClaudeRunParser(run *model.RunEntry) *claudeRunParser {
 	lastMs := run.StartedAt * 1000
 	if run.StartedAt > math.MaxUint64/1000 {
 		lastMs = math.MaxUint64
 	}
-	addEvent := func(id, line string) {
-		eventLog[id] = append(eventLog[id], strconv.FormatUint(lastMs, 10)+"|"+line)
+	return &claudeRunParser{
+		userMessage:    run.UserMessage,
+		toolCalls:      []model.ToolCall{},
+		toolIndex:      map[string]int{},
+		blocks:         []model.ContentBlock{},
+		erroredIDs:     map[string]bool{},
+		erroredOutputs: map[string]string{},
+		arms:           monitorArms{finished: map[string]bool{}},
+		eventLog:       map[string][]string{},
+		lastMs:         lastMs,
 	}
+}
 
-	for _, line := range lines {
-		if strings.TrimSpace(line) == "" || isClaudeStreamEventLine(line) {
-			continue
+func (p *claudeRunParser) addEvent(id, line string) {
+	p.eventLog[id] = append(p.eventLog[id], strconv.FormatUint(p.lastMs, 10)+"|"+line)
+}
+
+// line applies one line of the run log.
+func (p *claudeRunParser) line(line string) {
+	if strings.TrimSpace(line) == "" || isClaudeStreamEventLine(line) {
+		return
+	}
+	msg, ok := parseLine(line)
+	if !ok {
+		return
+	}
+	if jsonTrue(msg, "_run_meta") {
+		return
+	}
+	// Reset per line: parallel Tasks would get the wrong parent otherwise.
+	parent, hasParent := jsonStr(msg, "parent_tool_use_id")
+	if ts, ok := jsonStr(msg, "timestamp"); ok {
+		if ms, ok := parseISO8601Ms(ts); ok {
+			p.lastMs = ms
 		}
-		msg, ok := parseLine(line)
-		if !ok {
-			continue
+	}
+	msgType := jsonStrOr(msg, "type", "")
+	ApplyClaudeSubagentUsage(p.toolCalls, msg)
+
+	switch msgType {
+	case "steered_user_message":
+		if text, ok := jsonStr(msg, "text"); ok {
+			p.blocks = append(p.blocks, model.UserInputBlock(text))
 		}
-		if jsonTrue(msg, "_run_meta") {
-			continue
+	case "assistant":
+		// A synthetic API-error message (top-level error code, not a
+		// subagent): live streaming reports it as chat:error.
+		if _, isErr := jsonStr(msg, "error"); isErr && !hasParent {
+			return
 		}
-		// Reset per line: parallel Tasks would get the wrong parent otherwise.
-		parent, hasParent := jsonStr(msg, "parent_tool_use_id")
-		if ts, ok := jsonStr(msg, "timestamp"); ok {
-			if ms, ok := parseISO8601Ms(ts); ok {
-				lastMs = ms
+		// Subagent text and thinking are not part of the reply; its
+		// tool calls are.
+		isSubagent := hasParent
+		inWakeup := p.arms.anyFinished()
+		items, _ := jsonArr(jsonField(msg, "message"), "content")
+		for _, block := range items {
+			switch jsonStrOr(block, "type", "") {
+			case "text":
+				if isSubagent {
+					continue
+				}
+				text, ok := jsonStr(block, "text")
+				if !ok || text == "(no content)" || model.IsClaudeCompactionSummaryText(text) {
+					continue
+				}
+				if !p.skippedPromptEcho && len(p.blocks) == 0 && strings.TrimSpace(text) == strings.TrimSpace(p.userMessage) {
+					p.skippedPromptEcho = true
+					continue
+				}
+				// Peel "[Monitor notification..." lines the CLI bakes
+				// into assistant text off to the Monitor's event log.
+				target, hasTarget := "", len(p.arms.order) > 0
+				if hasTarget {
+					target = p.arms.order[0]
+				}
+				chatBuf := ""
+				flush := func() {
+					if chatBuf != "" {
+						p.content += chatBuf
+						p.blocks = append(p.blocks, model.TextBlock(chatBuf))
+						chatBuf = ""
+					}
+				}
+				for _, raw := range strings.SplitAfter(text, "\n") {
+					if raw == "" {
+						continue
+					}
+					trimmed := strings.TrimSuffix(raw, "\n")
+					notification := strings.HasPrefix(strings.TrimLeftFunc(trimmed, isWhitespaceChar), "[Monitor notification")
+					if notification || inWakeup {
+						flush()
+						if hasTarget {
+							if l := strings.TrimSpace(trimmed); l != "" {
+								p.addEvent(target, l)
+							}
+						}
+					} else {
+						chatBuf += raw
+					}
+				}
+				flush()
+			case "tool_use":
+				id := jsonStrOr(block, "id", "")
+				// The same tool_use can appear in more than one line;
+				// keep the first, like the live parser.
+				if _, seen := p.toolIndex[id]; seen && id != "" {
+					continue
+				}
+				name := jsonStrOr(block, "name", "")
+				if name == "Monitor" {
+					p.arms.arm(id)
+				}
+				var parentID *string
+				if hasParent {
+					parentID = core.Ptr(parent)
+				}
+				if _, ok := p.toolIndex[id]; !ok {
+					p.toolIndex[id] = len(p.toolCalls)
+				}
+				p.toolCalls = append(p.toolCalls, model.ToolCall{
+					ID:              id,
+					Name:            name,
+					Input:           toValue(jsonField(block, "input")),
+					ParentToolUseID: parentID,
+				})
+				p.blocks = append(p.blocks, model.ToolUseBlock(id))
+			case "thinking":
+				// Newer models emit an empty thinking block before the
+				// real one; live streaming skips it.
+				if t, ok := jsonStr(block, "thinking"); ok && t != "" && !isSubagent {
+					p.blocks = append(p.blocks, model.ThinkingBlock(t))
+				}
 			}
 		}
-		msgType := jsonStrOr(msg, "type", "")
-		ApplyClaudeSubagentUsage(toolCalls, msg)
-
-		switch msgType {
-		case "steered_user_message":
-			if text, ok := jsonStr(msg, "text"); ok {
-				blocks = append(blocks, model.UserInputBlock(text))
-			}
-		case "assistant":
-			// A synthetic API-error message (top-level error code, not a
-			// subagent): live streaming reports it as chat:error.
-			if _, isErr := jsonStr(msg, "error"); isErr && !hasParent {
+	case "user":
+		items, _ := jsonArr(jsonField(msg, "message"), "content")
+		for _, block := range items {
+			if jsonStrOr(block, "type", "") != "tool_result" {
 				continue
 			}
-			// Subagent text and thinking are not part of the reply; its
-			// tool calls are.
-			isSubagent := hasParent
-			inWakeup := arms.anyFinished()
-			items, _ := jsonArr(jsonField(msg, "message"), "content")
-			for _, block := range items {
-				switch jsonStrOr(block, "type", "") {
-				case "text":
-					if isSubagent {
-						continue
-					}
-					text, ok := jsonStr(block, "text")
-					if !ok || text == "(no content)" || model.IsClaudeCompactionSummaryText(text) {
-						continue
-					}
-					if !skippedPromptEcho && len(blocks) == 0 && strings.TrimSpace(text) == strings.TrimSpace(run.UserMessage) {
-						skippedPromptEcho = true
-						continue
-					}
-					// Peel "[Monitor notification..." lines the CLI bakes
-					// into assistant text off to the Monitor's event log.
-					target, hasTarget := "", len(arms.order) > 0
-					if hasTarget {
-						target = arms.order[0]
-					}
-					chatBuf := ""
-					flush := func() {
-						if chatBuf != "" {
-							content += chatBuf
-							blocks = append(blocks, model.TextBlock(chatBuf))
-							chatBuf = ""
-						}
-					}
-					for _, raw := range strings.SplitAfter(text, "\n") {
-						if raw == "" {
-							continue
-						}
-						trimmed := strings.TrimSuffix(raw, "\n")
-						notification := strings.HasPrefix(strings.TrimLeftFunc(trimmed, isWhitespaceChar), "[Monitor notification")
-						if notification || inWakeup {
-							flush()
-							if hasTarget {
-								if l := strings.TrimSpace(trimmed); l != "" {
-									addEvent(target, l)
-								}
-							}
-						} else {
-							chatBuf += raw
-						}
-					}
-					flush()
-				case "tool_use":
-					id := jsonStrOr(block, "id", "")
-					// The same tool_use can appear in more than one line;
-					// keep the first, like the live parser.
-					if id != "" {
-						if seenToolUseIDs[id] {
-							continue
-						}
-						seenToolUseIDs[id] = true
-					}
-					name := jsonStrOr(block, "name", "")
-					if name == "Monitor" {
-						arms.arm(id)
-					}
-					var parentID *string
-					if hasParent {
-						parentID = core.Ptr(parent)
-					}
-					toolCalls = append(toolCalls, model.ToolCall{
-						ID:              id,
-						Name:            name,
-						Input:           toValue(jsonField(block, "input")),
-						ParentToolUseID: parentID,
-					})
-					blocks = append(blocks, model.ToolUseBlock(id))
-				case "thinking":
-					// Newer models emit an empty thinking block before the
-					// real one; live streaming skips it.
-					if t, ok := jsonStr(block, "thinking"); ok && t != "" && !isSubagent {
-						blocks = append(blocks, model.ThinkingBlock(t))
-					}
-				}
+			toolID := jsonStrOr(block, "tool_use_id", "")
+			output := ""
+			if jsonHas(block, "content") {
+				output = ToolResultContentToString(jsonField(block, "content"))
 			}
-		case "user":
-			items, _ := jsonArr(jsonField(msg, "message"), "content")
-			for _, block := range items {
-				if jsonStrOr(block, "type", "") != "tool_result" {
-					continue
-				}
-				toolID := jsonStrOr(block, "tool_use_id", "")
-				output := ""
-				if jsonHas(block, "content") {
-					output = ToolResultContentToString(jsonField(block, "content"))
-				}
-				isError := jsonTrue(block, "is_error")
-				if isError && toolID != "" {
-					erroredIDs[toolID] = true
-					erroredOutputs[toolID] = output
-				}
-				// An armed Monitor's results go to its event log; its output
-				// is filled from that log at the end.
-				if arms.has(toolID) {
-					if output != "" {
-						addEvent(toolID, output)
-					}
-					continue
-				}
-				for i := range toolCalls {
-					if toolCalls[i].ID == toolID {
-						toolCalls[i].Output = core.Ptr(output)
-						toolCalls[i].IsError = nil
-						if isError {
-							toolCalls[i].IsError = core.Ptr(true)
-						}
-						break
-					}
-				}
+			isError := jsonTrue(block, "is_error")
+			if isError && toolID != "" {
+				p.erroredIDs[toolID] = true
+				p.erroredOutputs[toolID] = output
 			}
-		case "result":
-			// Each result closes a turn: later text from armed Monitors is
-			// wake-up text.
-			for id := range arms.finished {
-				arms.finished[id] = true
-			}
-			if d, ok := jsonU64(msg, "duration_ms"); ok {
-				lastMs = saturatingAdd(lastMs, d)
-			}
-			// Use the result text if the content was missed. Error results
-			// are failures, not reply text.
-			if content == "" && !jsonTrue(msg, "is_error") {
-				if r, ok := jsonStr(msg, "result"); ok {
-					content = r
+			// An armed Monitor's results go to its event log; its output
+			// is filled from that log at the end.
+			if p.arms.has(toolID) {
+				if output != "" {
+					p.addEvent(toolID, output)
 				}
+				continue
 			}
-		case "system":
-			subtype := jsonStrOr(msg, "subtype", "")
-			toolID, hasToolID := jsonStr(msg, "tool_use_id")
-			if hasToolID && arms.has(toolID) {
-				if line := monitorLifecycleLine(subtype, msg); line != "" {
-					addEvent(toolID, line)
-				}
-			}
-			// A finished Monitor is disarmed, so a final summary turn after
-			// it lands in the chat.
-			if subtype == "task_notification" && hasToolID {
-				switch jsonStrOr(msg, "status", "") {
-				case "completed", "error", "timeout":
-					arms.disarm(toolID)
+			if i, ok := p.toolIndex[toolID]; ok {
+				p.toolCalls[i].Output = core.Ptr(output)
+				p.toolCalls[i].IsError = nil
+				if isError {
+					p.toolCalls[i].IsError = core.Ptr(true)
 				}
 			}
 		}
+	case "result":
+		// Each result closes a turn: later text from armed Monitors is
+		// wake-up text.
+		for id := range p.arms.finished {
+			p.arms.finished[id] = true
+		}
+		if d, ok := jsonU64(msg, "duration_ms"); ok {
+			p.lastMs = saturatingAdd(p.lastMs, d)
+		}
+		// Use the result text if the content was missed. Error results
+		// are failures, not reply text.
+		if p.content == "" && !jsonTrue(msg, "is_error") {
+			if r, ok := jsonStr(msg, "result"); ok {
+				p.content = r
+			}
+		}
+	case "system":
+		subtype := jsonStrOr(msg, "subtype", "")
+		toolID, hasToolID := jsonStr(msg, "tool_use_id")
+		if hasToolID && p.arms.has(toolID) {
+			if line := monitorLifecycleLine(subtype, msg); line != "" {
+				p.addEvent(toolID, line)
+			}
+		}
+		// A finished Monitor is disarmed, so a final summary turn after
+		// it lands in the chat.
+		if subtype == "task_notification" && hasToolID {
+			switch jsonStrOr(msg, "status", "") {
+			case "completed", "error", "timeout":
+				p.arms.disarm(toolID)
+			}
+		}
 	}
+}
 
+// message is the message of the lines so far. It does not change the parser,
+// and the caller owns the returned slices.
+func (p *claudeRunParser) message(run *model.RunEntry) model.ChatMessage {
+	toolCalls, blocks := slices.Clone(p.toolCalls), slices.Clone(p.blocks)
 	for i := range toolCalls {
 		tc := &toolCalls[i]
-		if tc.Name != "Monitor" {
-			continue
-		}
-		if events, ok := eventLog[tc.ID]; ok {
-			delete(eventLog, tc.ID)
-			if len(events) > 0 {
-				tc.Output = core.Ptr(strings.Join(events, "\n"))
-			}
+		if tc.Name == "Monitor" && p.toolIndex[tc.ID] == i && len(p.eventLog[tc.ID]) > 0 {
+			tc.Output = core.Ptr(strings.Join(p.eventLog[tc.ID], "\n"))
 		}
 	}
 
-	toolCalls, blocks = dropErroredBlockingTools(toolCalls, blocks, erroredIDs, erroredOutputs)
+	toolCalls, blocks = dropErroredBlockingTools(toolCalls, blocks, p.erroredIDs, p.erroredOutputs)
 
 	id := core.NewUUID()
 	if run.AssistantMessageID != nil {
@@ -533,14 +551,25 @@ func ParseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, 
 	return model.ChatMessage{
 		ID:            id,
 		Role:          model.RoleAssistant,
-		Content:       content,
+		Content:       p.content,
 		Timestamp:     timestamp,
 		ToolCalls:     toolCalls,
 		ContentBlocks: blocks,
 		Cancelled:     run.Cancelled,
 		Recovered:     run.Recovered,
 		Usage:         clonePtr(run.Usage),
-	}, nil
+	}
+}
+
+// ParseRunToMessage rebuilds the assistant message of a Claude run (and of
+// any run in Claude's stream-json shape) from its JSONL lines. The session id
+// is left empty for the caller.
+func ParseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, error) {
+	p := newClaudeRunParser(run)
+	for _, line := range lines {
+		p.line(line)
+	}
+	return p.message(run), nil
 }
 
 // monitorLifecycleLine is the Monitor event-log line of a task_* system

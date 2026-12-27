@@ -88,16 +88,6 @@ function isEditableTarget(target: EventTarget | null): boolean {
   )
 }
 
-function getCreatedAt(
-  obj: { created_at?: string; createdAt?: string } & Record<string, unknown>
-): string {
-  return (
-    ((obj as Record<string, unknown>).createdAt as string) ||
-    ((obj as Record<string, unknown>).created_at as string) ||
-    ''
-  )
-}
-
 function getDateMs(dateStr: string): number {
   const ms = new Date(dateStr).getTime()
   return Number.isFinite(ms) ? ms : 0
@@ -118,7 +108,7 @@ function formatCommentDate(dateStr: string): string {
 function getConversationItemDate(item: ConversationItem): string {
   return item.kind === 'review'
     ? (item.data.submittedAt ?? '')
-    : getCreatedAt(item.data as unknown as Record<string, unknown>)
+    : item.data.createdAt
 }
 
 function sortByNewestDate<T>(items: T[], getDate: (item: T) => string): T[] {
@@ -232,7 +222,7 @@ ${r.body}`
   }
 
   const c = item.data
-  const date = getCreatedAt(c as unknown as Record<string, unknown>)
+  const date = c.createdAt
   return `### PR Comment
 **@${c.author.login}** — ${date}:
 ${c.body}`
@@ -1206,7 +1196,7 @@ export function ReviewCommentsDialog() {
                     const isActive = safeActiveIndex === index
                     const conversationKey =
                       item.kind === 'comment'
-                        ? `comment:${item.data.author.login}:${item.data.created_at}:${body.slice(0, 80)}`
+                        ? `comment:${item.data.author.login}:${item.data.createdAt}:${body.slice(0, 80)}`
                         : `review:${item.data.author.login}:${item.data.submittedAt ?? ''}:${item.data.state}:${body.slice(0, 80)}`
 
                     return (

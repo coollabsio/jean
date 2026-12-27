@@ -40,6 +40,36 @@ describe('hydrateRunningSnapshot', () => {
     })
   })
 
+  it('keeps deduplicating a replay past held-back subagent calls', () => {
+    hydrateRunningSnapshot(
+      'session-1',
+      assistantMessage({
+        tool_calls: [
+          { id: 'agent', name: 'Agent', input: {}, sub_tool_count: 1 },
+        ],
+        content_blocks: [
+          { type: 'tool_use', tool_call_id: 'agent' },
+          { type: 'text', text: 'Done.' },
+        ],
+      }),
+      { dedupeReplayedOutput: true }
+    )
+    const store = useChatStore.getState()
+    expect(store.consumeStreamingReplayToolBlock('session-1', 'agent')).toBe(
+      true
+    )
+    store.addToolCall('session-1', {
+      id: 'child',
+      name: 'Bash',
+      input: {},
+      parent_tool_use_id: 'agent',
+    })
+    expect(store.consumeStreamingReplayToolBlock('session-1', 'child')).toBe(
+      true
+    )
+    expect(store.consumeStreamingReplayText('session-1', 'Done.')).toBeFalsy()
+  })
+
   it('ignores empty thinking blocks so live blocks are not duplicated', () => {
     // Live streaming skips Claude's empty thinking placeholder.
     useChatStore.setState({

@@ -44,6 +44,8 @@ import {
   type CliLoginModalType,
   type McpLoginContext,
 } from '@/store/ui-store'
+import { checkCliUpdates } from '@/hooks/useCliVersionCheck'
+import { LOCAL_SERVER_ID } from '@/types/server-resource'
 import { refreshMcpLoginHealth } from '@/services/mcp-auth'
 import { serverResourceKey } from '@/lib/server-resource'
 import { useShallow } from 'zustand/react/shallow'
@@ -273,11 +275,24 @@ function CliLoginModalContent({
 
         // Dismiss any lingering update toast for this CLI type
         toast.dismiss(`cli-update-${cliType}`)
+        if (action !== 'login') {
+          void checkCliUpdates(ownerServerId ?? LOCAL_SERVER_ID).catch(
+            () => undefined
+          )
+        }
 
         onClose()
       }
     },
-    [terminalId, onClose, cliType, queryClient, mcpContext]
+    [
+      terminalId,
+      onClose,
+      cliType,
+      queryClient,
+      mcpContext,
+      action,
+      ownerServerId,
+    ]
   )
 
   // Auto-close modal on success, show error on failure

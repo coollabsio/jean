@@ -151,9 +151,9 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 	// (sessions from before selected_model was saved).
 	if turnModel == nil {
 		if effectiveBackend == model.BackendCodex && customProfileName != nil {
-			turnModel = sessions.DefaultModelForBackend(effectiveBackend, prefs)
+			turnModel = backend.DefaultModelForBackend(effectiveBackend, prefs)
 		} else {
-			turnModel = sessions.ResolveDefaultModelForBackend(ctx, rt, effectiveBackend, prefs)
+			turnModel = backend.ResolveDefaultModelForBackend(ctx, rt, effectiveBackend, prefs)
 		}
 		if effectiveBackend == model.BackendCodex && turnModel != nil {
 			resolved := *turnModel

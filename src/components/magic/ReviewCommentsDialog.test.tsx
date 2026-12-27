@@ -177,7 +177,7 @@ describe('ReviewCommentsDialog', () => {
             comments: [
               {
                 body: 'Conversation comment body',
-                created_at: '2026-05-23T10:00:00Z',
+                createdAt: '2026-05-23T10:00:00Z',
                 author: { login: 'commenter' },
               },
             ],

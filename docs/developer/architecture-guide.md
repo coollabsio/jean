@@ -469,7 +469,9 @@ Project settings still use `src/components/preferences/SettingsPage.tsx`. That
 full-window surface uses a non-modal Radix root and content portal, without an
 overlay or focus trap. Radix still manages initial focus, focus restoration, and
 Escape. Native window controls and macOS traffic-light spacing stay on that
-shell because it covers the title bar.
+shell because it covers the title bar. On mobile, both settings surfaces fill
+the screen. Their header stays below the top safe area, and the pane selector
+in the header is the page title.
 
 Keep navigation in the left sidebar, Back at its bottom, and pane content in a
 centered, scrollable `max-w-4xl` column. Below the `md` breakpoint, use the pane
@@ -603,7 +605,12 @@ Additional systems (no dedicated docs yet):
 - **Agent integrations** - Jean MCP is a mandatory runtime service. Startup
   always enables the Jean MCP socket and repairs the supported CLI config
   entries (`internal/jeanmcp`). Legacy `jean_mcp_enabled: false` values are
-  migrated to `true`. These global entries carry only a
+  migrated to `true`. The automatic writes (startup and the 5-minute repair)
+  leave the entries alone when the Jean of the default data directory runs and
+  this Jean uses another one, or when the data directory is in the temp folder
+  and `HOME` is not (`foreignConfigReason` in
+  `internal/mcpserver/configowner.go`). The Install buttons in Settings always
+  write. These global entries carry only a
   `manual-dev`/`manual-prod` session label. Native CLI sessions (terminal
   sessions with a `session_id`) get the real session: the PTY sets
   `JEAN_SESSION_ID`, and the stdio helper uses it in place of a manual label

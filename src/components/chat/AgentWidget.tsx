@@ -10,6 +10,7 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { TaskCallDetails } from './ToolCallInline'
+import { ToolOutputSessionContext } from './ToolOutputText'
 import { formatSubagentModel } from './hooks/useActiveTodosAndAgents'
 import { formatTokens } from '@/lib/session-debug'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -17,6 +18,8 @@ import { useVisibilityAwareTicker } from '@/hooks/useVisibilityAwareTicker'
 import { COMPOSER_SURFACE_CLASS } from './composer-surface'
 
 interface AgentWidgetProps {
+  /** Session of the agents, to load their tool calls and full outputs */
+  sessionId?: string | null
   agents: SubAgent[]
   className?: string
   /** Callback to dismiss the widget */
@@ -61,6 +64,7 @@ export function formatAgentElapsed(ms: number): string {
  * Lists Claude Task/Agent and Codex multi-agent runs with live status.
  */
 export function AgentWidget({
+  sessionId = null,
   agents,
   className,
   onClose,
@@ -109,15 +113,17 @@ export function AgentWidget({
           )}
         </div>
         <CollapsibleContent>
-          <ul className="max-h-[50vh] overflow-y-auto px-3 pb-2 space-y-1.5">
-            {sortedAgents.map(agent => (
-              <AgentItem
-                key={agent.id}
-                agent={agent}
-                onFileClick={onFileClick}
-              />
-            ))}
-          </ul>
+          <ToolOutputSessionContext.Provider value={sessionId}>
+            <ul className="max-h-[50vh] overflow-y-auto px-3 pb-2 space-y-1.5">
+              {sortedAgents.map(agent => (
+                <AgentItem
+                  key={agent.id}
+                  agent={agent}
+                  onFileClick={onFileClick}
+                />
+              ))}
+            </ul>
+          </ToolOutputSessionContext.Provider>
         </CollapsibleContent>
       </div>
     </Collapsible>
@@ -240,6 +246,8 @@ const AgentItem = memo(function AgentItem({
             className="mt-1.5 mb-1 ml-3.5 rounded-md border border-border/50 bg-muted/30 px-3 py-2"
             prompt={agent.fullPrompt}
             report={agent.report ?? agent.message}
+            agentId={agent.id}
+            subToolCount={agent.subToolCount}
             subToolCalls={agent.toolCalls ?? []}
             allToolCalls={agent.allToolCalls}
             onFileClick={onFileClick}

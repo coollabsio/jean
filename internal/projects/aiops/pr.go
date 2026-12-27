@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -59,6 +60,12 @@ const prContentPrompt = "<task>Generate a pull request title and description</ta
 	"- Do not invent pull request numbers or issue references; only use detected metadata.\n" +
 	"- Keep the description concise and user-facing; avoid internal implementation details unless needed for review.\n" +
 	"</instructions>"
+
+// closesIssue reports whether the text already closes the issue with a GitHub
+// keyword, for example "fixes #12".
+func closesIssue(body string, issue uint32) bool {
+	return regexp.MustCompile(fmt.Sprintf(`(?i)\b(close[sd]?|fix(es|ed)?|resolve[sd]?):?\s+#%d\b`, issue)).MatchString(body)
+}
 
 // CreatePRResponse is the result of create_pr_with_ai_content.
 type CreatePRResponse struct {
@@ -359,6 +366,7 @@ type createPRArgs struct {
 	Model             *string `json:"model"`
 	CustomProfileName *string `json:"customProfileName"`
 	ReasoningEffort   *string `json:"reasoningEffort"`
+	Draft             bool    `json:"draft"`
 }
 
 // saveWorktreePRLinkByPath stores the PR link on the worktree at path; best
@@ -527,7 +535,9 @@ func createPRWithAIContent(ctx context.Context, rt *core.Runtime, a createPRArgs
 	}
 	var refs []string
 	for _, n := range issueNums {
-		refs = append(refs, fmt.Sprintf("Fixes #%d", n))
+		if !closesIssue(content.Body, n) {
+			refs = append(refs, fmt.Sprintf("Fixes #%d", n))
+		}
 	}
 	for _, n := range prNums {
 		refs = append(refs, fmt.Sprintf("Related to #%d", n))
@@ -543,6 +553,9 @@ func createPRWithAIContent(ctx context.Context, rt *core.Runtime, a createPRArgs
 	}
 
 	if forge != nil {
+		if a.Draft {
+			return nil, errors.New("Draft pull requests are only supported for GitHub projects")
+		}
 		noun := forge.Provider().PRNoun()
 		created, err := forge.CreatePR(runCtx, rt, path, current, target, content.Title, content.Body)
 		if err := creation.check(); err != nil {
@@ -562,7 +575,11 @@ func createPRWithAIContent(ctx context.Context, rt *core.Runtime, a createPRArgs
 		return &CreatePRResponse{PRNumber: created.Number, PRURL: created.URL, Title: content.Title}, nil
 	}
 
-	r, err := runGh(rt, path, "pr", "create", "--base", target, "--title", content.Title, "--body", content.Body)
+	createArgs := []string{"pr", "create", "--base", target, "--title", content.Title, "--body", content.Body}
+	if a.Draft {
+		createArgs = append(createArgs, "--draft")
+	}
+	r, err := runGh(rt, path, createArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("Failed to run gh pr create: %v", err)
 	}
@@ -583,6 +600,7 @@ func createPRWithAIContent(ctx context.Context, rt *core.Runtime, a createPRArgs
 	if err != nil {
 		return nil, err
 	}
+	saveWorktreePRLinkByPath(rt, path, number, url)
 	return &CreatePRResponse{PRNumber: number, PRURL: url, Title: content.Title}, nil
 }
 

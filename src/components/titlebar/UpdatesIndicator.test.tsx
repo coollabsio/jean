@@ -12,7 +12,8 @@ vi.mock('@/hooks/useServerUpdateCheck', () => ({
 }))
 vi.mock('@/lib/environment', async importOriginal => ({
   ...(await importOriginal<typeof EnvironmentModule>()),
-  updateTargetLabel: () => 'Local',
+  updateTargetLabel: (id?: string) =>
+    id && id !== 'local' ? `Remote: ${id}` : 'Local',
 }))
 
 const openMenu = () => userEvent.click(screen.getByTestId('updates-indicator'))
@@ -49,7 +50,12 @@ describe('UpdatesIndicator', () => {
         },
       },
       availableCliUpdates: [
-        { type: 'codex', currentVersion: '0.1.0', latestVersion: '0.2.0' },
+        {
+          type: 'codex',
+          serverId: 'local',
+          currentVersion: '0.1.0',
+          latestVersion: '0.2.0',
+        },
       ],
     })
     render(<UpdatesIndicator />)
@@ -127,6 +133,7 @@ describe('UpdatesIndicator', () => {
       availableCliUpdates: [
         {
           type: 'codex',
+          serverId: 'mac',
           currentVersion: '0.1.0',
           latestVersion: '0.2.0',
           cliSource: 'jean',
@@ -136,16 +143,22 @@ describe('UpdatesIndicator', () => {
     render(<UpdatesIndicator />)
 
     await openMenu()
-    await userEvent.click(screen.getByText('Local · v0.1.0 → v0.2.0'))
+    await userEvent.click(screen.getByText('Remote: mac · v0.1.0 → v0.2.0'))
 
     expect(useUIStore.getState().cliUpdateModalType).toBe('codex')
+    expect(useUIStore.getState().cliUpdateModalServerId).toBe('mac')
     expect(useUIStore.getState().availableCliUpdates).toEqual([])
   })
 
   it('dismisses a CLI update without opening the modal', async () => {
     useUIStore.setState({
       availableCliUpdates: [
-        { type: 'codex', currentVersion: '0.1.0', latestVersion: '0.2.0' },
+        {
+          type: 'codex',
+          serverId: 'local',
+          currentVersion: '0.1.0',
+          latestVersion: '0.2.0',
+        },
       ],
     })
     render(<UpdatesIndicator />)

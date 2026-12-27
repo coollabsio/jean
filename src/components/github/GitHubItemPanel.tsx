@@ -91,13 +91,6 @@ interface GitHubItemPanelProps extends Omit<
   onOpenChange: (open: boolean) => void
 }
 
-// Detail endpoints use serde rename_all = "camelCase", so created_at becomes createdAt at runtime
-function getCreatedAt(obj: { created_at: string }): string {
-  return (
-    obj.created_at || (obj as unknown as { createdAt: string }).createdAt || ''
-  )
-}
-
 function timeAgo(dateStr: string | undefined): string {
   const ms = dateStr ? new Date(dateStr).getTime() : NaN
   return isNaN(ms) ? '' : formatRelative(ms / 1000)
@@ -284,7 +277,7 @@ function buildActivity(
   return [
     ...comments.map(
       comment =>
-        ({ kind: 'comment', date: getCreatedAt(comment), comment }) as const
+        ({ kind: 'comment', date: comment.createdAt, comment }) as const
     ),
     ...reviews
       .filter(review => review.body?.trim() || review.state !== 'COMMENTED')
@@ -453,7 +446,7 @@ function PRContent({
         title={detail.title}
         author={detail.author.login}
         reference={reference}
-        createdAt={getCreatedAt(detail)}
+        createdAt={detail.createdAt}
         github={github}
       />
 
@@ -612,7 +605,7 @@ function IssueContent({
         title={detail.title}
         author={detail.author.login}
         reference={reference}
-        createdAt={getCreatedAt(detail)}
+        createdAt={detail.createdAt}
         github={github}
       />
 

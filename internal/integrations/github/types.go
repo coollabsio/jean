@@ -33,6 +33,8 @@ type Comment struct {
 	Body      string `json:"body"`
 	Author    Author `json:"author"`
 	CreatedAt string `json:"createdAt"`
+	// AuthorAssociation is the author's role in the repository (GitHub only).
+	AuthorAssociation string `json:"authorAssociation,omitempty"`
 }
 
 // IssueDetail is `gh issue view` with comments.

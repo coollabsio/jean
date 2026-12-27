@@ -143,11 +143,13 @@ export function rehypeRecap(options?: { bodyOnly: boolean }) {
       summary.push(node)
     }
     const sections: Element[] = []
-    for (const title of titles) {
+    const addGroup = (title: 'Open' | 'Fixed') => {
       const { count, tables } = groups[title]
-      if (count) sections.push(disclosure(`${title} (${count})`, tables))
+      if (count) sections.push(disclosure(`${title} issues (${count})`, tables))
     }
+    addGroup('Fixed')
     if (tests.length) sections.push(disclosure('How to test', tests))
+    addGroup('Open')
     tree.children.splice(start + 1, end - start - 1, ...sections, ...summary)
   }
 }

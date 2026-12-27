@@ -160,8 +160,8 @@ func TestInitScopesToSelectedProjectAndRepairsStaleActiveSessions(t *testing.T) 
 		t.Errorf("cache invalidations = %v", invalidated)
 	}
 	for _, limit := range chat.limits {
-		if limit != 50 {
-			t.Errorf("session window = %d, want 50", limit)
+		if limit != 1 {
+			t.Errorf("session window = %d, want 1", limit)
 		}
 	}
 

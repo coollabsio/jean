@@ -108,3 +108,75 @@ func PreviewToolOutputs(calls []ToolCall) []ToolCall {
 	}
 	return out
 }
+
+// heldBackTool reports a subagent call that a client only lists under its
+// agent. Calls that a client reads elsewhere (file changes, questions,
+// todos, nested agents, Jean's own MCP tools) stay in the message.
+func heldBackTool(name string) bool {
+	return previewedTool(name) && !strings.HasPrefix(name, "mcp__jean")
+}
+
+// HoldBackSubagentCalls removes the calls that a subagent made from msg and
+// sets SubToolCount on its Task/Agent call. A call without a result stays:
+// its live result needs it. One turn that runs many subagents
+// can hold 10,000 calls (35 MB with previews) under a few collapsed rows. It
+// copies the slices before it changes them: msg can be a cached parsed run.
+func HoldBackSubagentCalls(msg *ChatMessage) {
+	agents := map[string]int{} // Task/Agent call id -> its calls
+	for i := range msg.ToolCalls {
+		if call := &msg.ToolCalls[i]; call.Name == "Task" || call.Name == "Agent" {
+			agents[call.ID] = 0
+		}
+	}
+	held := map[string]bool{}
+	for i := range msg.ToolCalls {
+		call := &msg.ToolCalls[i]
+		if call.ParentToolUseID == nil {
+			continue
+		}
+		if _, ok := agents[*call.ParentToolUseID]; !ok {
+			continue
+		}
+		agents[*call.ParentToolUseID]++
+		if heldBackTool(call.Name) && call.Output != nil {
+			held[call.ID] = true
+		}
+	}
+	if len(held) == 0 {
+		return
+	}
+	calls := make([]ToolCall, 0, len(msg.ToolCalls)-len(held))
+	for _, call := range msg.ToolCalls {
+		if !held[call.ID] {
+			call.SubToolCount = agents[call.ID]
+			calls = append(calls, call)
+		}
+	}
+	blocks := make([]ContentBlock, 0, len(msg.ContentBlocks))
+	for _, block := range msg.ContentBlocks {
+		if block.Type != BlockToolUse || !held[block.ToolCallID] {
+			blocks = append(blocks, block)
+		}
+	}
+	msg.ToolCalls, msg.ContentBlocks = calls, blocks
+}
+
+// SubagentCalls returns the calls that the Task/Agent call agentID made. A
+// nested agent has its SubToolCount.
+func SubagentCalls(calls []ToolCall, agentID string) []ToolCall {
+	counts := map[string]int{}
+	out := []ToolCall{}
+	for _, call := range calls {
+		if call.ParentToolUseID == nil {
+			continue
+		}
+		counts[*call.ParentToolUseID]++
+		if *call.ParentToolUseID == agentID {
+			out = append(out, call)
+		}
+	}
+	for i := range out {
+		out[i].SubToolCount = counts[out[i].ID]
+	}
+	return out
+}

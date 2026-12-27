@@ -1,4 +1,12 @@
-import type { AutoFixStatus, Worktree } from '@/types/projects'
+import type {
+  AutoFixFailedIssue,
+  AutoFixHeldPlan,
+  AutoFixIssuePreview,
+  AutoFixRun,
+  AutoFixStatus,
+  ProjectAutoFixSettings,
+  Worktree,
+} from '@/types/projects'
 import {
   isActionableWaitingStatus,
   type SessionCardData,
@@ -6,20 +14,36 @@ import {
 
 export interface RobotWorktreeState {
   label: string
-  action: string
   active: boolean
   needsAttention: boolean
   card?: SessionCardData
 }
 
+const RUN_LABELS: Partial<Record<AutoFixRun['stage'], string>> = {
+  building: 'Building',
+  reviewing: 'Reviewing changes',
+  fixing: 'Fixing review findings',
+  opening_pr: 'Opening draft PR',
+}
+
+const HELD_LABELS: Record<AutoFixHeldPlan['verdict'], string> = {
+  'needs-info': 'Issue needs more information',
+  'too-large': 'Too large for one PR',
+}
+
 export function getRobotWorktreeState(
   worktree: Worktree,
-  cards: SessionCardData[]
+  cards: SessionCardData[],
+  settings?: ProjectAutoFixSettings | null,
+  heldPlans?: AutoFixHeldPlan[]
 ): RobotWorktreeState {
+  const held = heldPlans?.find(
+    plan => plan.issueNumber === worktree.issue_number
+  )
+  const heldLabel = held && HELD_LABELS[held.verdict]
   if (worktree.status === 'pending') {
     return {
       label: 'Creating worktree',
-      action: 'Open worktree',
       active: true,
       needsAttention: false,
     }
@@ -34,10 +58,8 @@ export function getRobotWorktreeState(
     return {
       label:
         waiting.status === 'plan_approval'
-          ? 'Awaiting approval'
+          ? (heldLabel ?? 'Awaiting approval')
           : 'Needs input',
-      action:
-        waiting.status === 'plan_approval' ? 'Review plan' : 'Open session',
       active,
       needsAttention: true,
       card: waiting,
@@ -56,7 +78,6 @@ export function getRobotWorktreeState(
           : running.status === 'scheduled'
             ? 'Queued'
             : 'Building',
-      action: 'Open session',
       active: true,
       needsAttention: false,
       card: running,
@@ -66,10 +87,25 @@ export function getRobotWorktreeState(
   if (worktree.status === 'error' || failed) {
     return {
       label: 'Needs attention',
-      action: 'Open details',
       active: false,
       needsAttention: true,
       card: failed,
+    }
+  }
+  const run = worktree.auto_fix_run
+  const runLabel = run && RUN_LABELS[run.stage]
+  // The run waits while one of these settings is off.
+  if (
+    runLabel &&
+    settings?.enabled &&
+    settings.auto_yolo_enabled &&
+    settings.auto_pr_enabled
+  ) {
+    return {
+      label: runLabel,
+      active: true,
+      needsAttention: false,
+      card: cards[0],
     }
   }
   if (worktree.pr_url) {
@@ -80,9 +116,16 @@ export function getRobotWorktreeState(
           : worktree.cached_pr_status === 'CLOSED'
             ? 'PR closed'
             : 'PR ready',
-      action: 'Open PR',
       active: false,
       needsAttention: false,
+    }
+  }
+  if (run?.stage === 'stopped') {
+    return {
+      label: `No PR: ${run.message ?? 'stopped'}`,
+      active: false,
+      needsAttention: true,
+      card: cards[0],
     }
   }
   const review = cards.find(
@@ -90,16 +133,15 @@ export function getRobotWorktreeState(
   )
   if (review) {
     return {
-      label: 'Ready for review',
-      action: 'Review result',
+      // The agent can give its verdict as text, without a plan to approve.
+      label: heldLabel ?? 'Ready for review',
       active: false,
-      needsAttention: false,
+      needsAttention: Boolean(heldLabel),
       card: review,
     }
   }
   return {
     label: cards.length ? 'Idle' : 'Waiting for planning',
-    action: 'Open worktree',
     active: false,
     needsAttention: false,
     card: cards[0],
@@ -121,12 +163,52 @@ export function getRobotStatus(
     return 'Needs attention'
   if (status?.rateLimitedUntil && status.rateLimitedUntil > now)
     return 'Rate limited'
+  if (status?.quotaPausedUntil && status.quotaPausedUntil > now)
+    return 'Usage limit'
   if (status?.scanning) return 'Scanning'
   if (states.some(state => state.label === 'Planning')) return 'Planning'
   if (states.some(state => state.active) || status?.startingIssues.length)
     return 'Working'
   if (status?.activeNow === false) return 'Outside active hours'
   return status ? 'Idle' : 'Loading status'
+}
+
+/**
+ * Splits the issue preview into the groups of the Mr. Robot tab. Issues with a
+ * worktree are left out: the worktree list shows them.
+ */
+export function groupRobotIssues(
+  preview: AutoFixIssuePreview[] | undefined,
+  status: AutoFixStatus | undefined,
+  searchQuery: string
+) {
+  const query = searchQuery.trim().toLowerCase()
+  const matches = (issueNumber: number, title = '') =>
+    !query || `#${issueNumber} ${title}`.toLowerCase().includes(query)
+  const byNumber = new Map(preview?.map(issue => [issue.issueNumber, issue]))
+  const failed: {
+    failure: AutoFixFailedIssue
+    issue?: AutoFixIssuePreview
+  }[] = []
+  for (const failure of status?.failedIssues ?? []) {
+    const issue = byNumber.get(failure.issueNumber)
+    if (matches(failure.issueNumber, issue?.title))
+      failed.push({ failure, issue })
+  }
+  const failedNumbers = new Set(failed.map(f => f.failure.issueNumber))
+  const upNext: AutoFixIssuePreview[] = []
+  const notEligible: AutoFixIssuePreview[] = []
+  for (const issue of preview ?? []) {
+    if (
+      issue.reason === 'Worktree already exists' ||
+      failedNumbers.has(issue.issueNumber) ||
+      !matches(issue.issueNumber, issue.title)
+    )
+      continue
+    const next = issue.selected || issue.canStart || issue.reason === 'Starting'
+    ;(next ? upNext : notEligible).push(issue)
+  }
+  return { failed, upNext, notEligible }
 }
 
 export function formatRobotTime(

@@ -95,7 +95,9 @@ func (initChat) WorktreeSessions(_ context.Context, rt *core.Runtime, worktreeID
 
 func (initChat) Session(_ context.Context, rt *core.Runtime, worktreeID, worktreePath, sessionID string, messageLimit uint32) (model.Session, error) {
 	limit := int(messageLimit)
-	return sessions.GetSession(rt, worktreeID, worktreePath, sessionID, &limit)
+	session, err := sessions.GetSession(rt, worktreeID, worktreePath, sessionID, &limit)
+	sessions.TrimHistory(session.Messages)
+	return session, err
 }
 
 func (initChat) RunStates(_ context.Context, rt *core.Runtime) ([]model.RunState, error) {

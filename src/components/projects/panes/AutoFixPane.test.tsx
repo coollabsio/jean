@@ -1,16 +1,11 @@
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@/test/test-utils'
-import type {
-  AutoFixStatus,
-  Project,
-  ProjectAutoFixSettings,
-} from '@/types/projects'
+import { render, screen, waitFor, within } from '@/test/test-utils'
+import type { Project, ProjectAutoFixSettings } from '@/types/projects'
 import {
   AutoFixPane,
   buildAutoFixSettings,
   firstAvailableBackend,
-  formatAutoFixRelativeTime,
   hasAutoFixSettingsChanges,
   normalizeAutoFixProvider,
   resolveAutoFixBackend,
@@ -36,47 +31,14 @@ class ResizeObserverMock {
 vi.stubGlobal('ResizeObserver', ResizeObserverMock)
 Element.prototype.scrollIntoView = vi.fn()
 
-const { invokeForServerMock, toastSuccessMock, toastErrorMock } = vi.hoisted(
-  () => ({
-    invokeForServerMock: vi.fn(),
-    toastSuccessMock: vi.fn(),
-    toastErrorMock: vi.fn(),
-  })
-)
-
-vi.mock('@/lib/transport', async () => {
-  const actual = await vi.importActual('@/lib/transport')
-  return { ...actual, invokeForServer: invokeForServerMock }
-})
-
-vi.mock('sonner', async () => {
-  const actual = await vi.importActual('sonner')
-  return {
-    ...actual,
-    toast: { success: toastSuccessMock, error: toastErrorMock },
-  }
-})
-
-// Keep the real Mr. Robot status hooks so tests exercise backend commands.
 vi.mock('@/services/projects', async () => {
   const actual = await vi.importActual('@/services/projects')
   return {
     ...actual,
     useProjects: () => ({ data: projectsMock }),
-    useUpdateProjectSettings: () => ({ mutate: mutateMock, isPending: false }),
+    useUpdateProjectSettings: () => ({ mutateAsync: mutateMock }),
   }
 })
-
-const emptyAutoFixStatus: AutoFixStatus = {
-  lastScanAt: null,
-  nextScanAt: null,
-  rateLimitedUntil: null,
-  lastError: null,
-  failedIssues: [],
-  startingIssues: [],
-  pendingYoloSessions: 0,
-}
-let autoFixStatusMock: AutoFixStatus = emptyAutoFixStatus
 
 vi.mock('@/services/github', () => ({
   useGitHubLabels: () => ({
@@ -213,12 +175,6 @@ function renderPane() {
   return render(<AutoFixPane projectId="project-id" />)
 }
 
-function getElementAt<T>(items: T[], index: number): T {
-  const item = items[index]
-  if (!item) throw new Error(`Expected element at index ${index}`)
-  return item
-}
-
 describe('auto-fix backend defaults', () => {
   it('picks the first installed backend as the default', () => {
     expect(firstAvailableBackend(['codex', 'cursor'])).toBe('codex')
@@ -241,16 +197,7 @@ describe('auto-fix backend defaults', () => {
 describe('AutoFixPane', () => {
   beforeEach(() => {
     mutateMock.mockReset()
-    invokeForServerMock.mockReset()
-    invokeForServerMock.mockImplementation(
-      async (_serverId: string, command: string) => {
-        if (command === 'get_auto_fix_status') return autoFixStatusMock
-        return null
-      }
-    )
-    toastSuccessMock.mockReset()
-    toastErrorMock.mockReset()
-    autoFixStatusMock = emptyAutoFixStatus
+    mutateMock.mockResolvedValue(undefined)
     projectsMock = [project()]
     installedBackendsMock = ['claude', 'codex', 'cursor']
     preferencesMock.favorite_models = []
@@ -279,37 +226,6 @@ describe('AutoFixPane', () => {
     )
   })
 
-  it('renders with project auto-fix settings', () => {
-    renderPane()
-
-    expect(screen.getByText('Mr. Robot')).toBeInTheDocument()
-    expect(screen.getByText('Mr. Robot issue sweeps')).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Save settings' })
-    ).toBeInTheDocument()
-  })
-
-  it('disables save until settings change', () => {
-    renderPane()
-
-    const button = screen.getByRole('button', { name: 'Save settings' })
-    expect(button).toBeDisabled()
-
-    fireEvent.change(getElementAt(screen.getAllByRole('spinbutton'), 0), {
-      target: { value: '45' },
-    })
-
-    expect(button).not.toBeDisabled()
-  })
-
-  it('does not submit unchanged settings', () => {
-    renderPane()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
-
-    expect(mutateMock).not.toHaveBeenCalled()
-  })
-
   it('detects deep settings changes', () => {
     expect(
       hasAutoFixSettingsChanges(baseAutoFixSettings, baseAutoFixSettings)
@@ -322,54 +238,88 @@ describe('AutoFixPane', () => {
     ).toBe(true)
   })
 
-  it('saves when toggles change', async () => {
+  it('keeps the first change when a second one comes during the save', async () => {
     const user = userEvent.setup()
+    let finishFirst: () => void = () => undefined
+    mutateMock.mockImplementationOnce(
+      () => new Promise<void>(resolve => (finishFirst = resolve))
+    )
     renderPane()
 
-    const switches = screen.getAllByRole('switch')
-    await user.click(getElementAt(switches, 0))
-    await user.click(getElementAt(switches, 1))
+    await user.click(screen.getByLabelText('Enable Mr. Robot'))
+    await user.click(screen.getByLabelText('Active hours'))
+    expect(mutateMock).toHaveBeenCalledTimes(1)
+    finishFirst()
 
-    expect(mutateMock).toHaveBeenNthCalledWith(1, {
-      projectId: 'project-id',
-      autoFixSettings: expect.objectContaining({ enabled: true }),
-    })
-    expect(mutateMock).toHaveBeenNthCalledWith(2, {
+    await waitFor(() => expect(mutateMock).toHaveBeenCalledTimes(2))
+    expect(mutateMock).toHaveBeenLastCalledWith({
       projectId: 'project-id',
       autoFixSettings: expect.objectContaining({
+        enabled: true,
         active_hours_enabled: true,
       }),
     })
   })
 
-  it('clamps numeric inputs to at least one before saving', async () => {
+  it('shows the saved value again when a save fails', async () => {
+    const user = userEvent.setup()
+    mutateMock.mockRejectedValueOnce(new Error('offline'))
+    renderPane()
+
+    const enabled = screen.getByLabelText('Enable Mr. Robot')
+    await user.click(enabled)
+
+    await waitFor(() => expect(enabled).not.toBeChecked())
+  })
+
+  it('saves a number on blur, not on each key, and at least one', async () => {
     const user = userEvent.setup()
     renderPane()
 
-    fireEvent.change(getElementAt(screen.getAllByRole('spinbutton'), 0), {
-      target: { value: '0' },
-    })
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
-
-    expect(mutateMock).toHaveBeenCalledWith({
+    const interval = screen.getByLabelText('Scan interval')
+    await user.clear(interval)
+    await user.type(interval, '45')
+    expect(mutateMock).not.toHaveBeenCalled()
+    await user.tab()
+    expect(mutateMock).toHaveBeenLastCalledWith({
       projectId: 'project-id',
-      autoFixSettings: expect.objectContaining({ interval_minutes: 1 }),
+      autoFixSettings: expect.objectContaining({ interval_minutes: 45 }),
     })
+
+    await user.clear(interval)
+    await user.type(interval, '0{Enter}')
+    await waitFor(() =>
+      expect(mutateMock).toHaveBeenLastCalledWith({
+        projectId: 'project-id',
+        autoFixSettings: expect.objectContaining({ interval_minutes: 1 }),
+      })
+    )
+  })
+
+  it('does not save an unchanged number', async () => {
+    const user = userEvent.setup()
+    renderPane()
+
+    const interval = screen.getByLabelText('Scan interval')
+    await user.clear(interval)
+    await user.type(interval, '30{Enter}')
+
+    expect(mutateMock).not.toHaveBeenCalled()
   })
 
   it('saves selected excluded GitHub labels', async () => {
     const user = userEvent.setup()
     renderPane()
 
-    await user.click(
-      screen.getByRole('button', { name: 'Excluded GitHub labels' })
-    )
+    await user.click(screen.getByRole('button', { name: 'Excluded labels' }))
     await user.click(await screen.findByText('wontfix'))
     await user.click(await screen.findByText('blocked'))
     await user.click(await screen.findByText('do not fix'))
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(mutateMock).not.toHaveBeenCalled()
+    await user.keyboard('{Escape}')
+    expect(mutateMock).toHaveBeenCalledTimes(1)
 
-    expect(mutateMock).toHaveBeenCalledWith({
+    expect(mutateMock).toHaveBeenLastCalledWith({
       projectId: 'project-id',
       autoFixSettings: expect.objectContaining({
         excluded_labels: ['wontfix', 'blocked', 'do not fix'],
@@ -381,14 +331,14 @@ describe('AutoFixPane', () => {
     const user = userEvent.setup()
     renderPane()
 
-    await user.click(
-      screen.getByRole('button', { name: 'Included GitHub labels' })
-    )
+    await user.click(screen.getByRole('button', { name: 'Included labels' }))
     await user.click(await screen.findByText('bug'))
     await user.click(await screen.findByText('enhancement'))
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(mutateMock).not.toHaveBeenCalled()
+    await user.keyboard('{Escape}')
+    expect(mutateMock).toHaveBeenCalledTimes(1)
 
-    expect(mutateMock).toHaveBeenCalledWith({
+    expect(mutateMock).toHaveBeenLastCalledWith({
       projectId: 'project-id',
       autoFixSettings: expect.objectContaining({
         included_labels: ['bug', 'enhancement'],
@@ -418,7 +368,7 @@ describe('AutoFixPane', () => {
     ).toHaveTextContent('Codex')
     expect(
       screen.getByRole('button', { name: 'Choose planning backend and model' })
-    ).toHaveTextContent('Backend default')
+    ).toHaveTextContent('Default')
   })
 
   it('selects a planning backend and model from the combined picker', async () => {
@@ -464,14 +414,18 @@ describe('AutoFixPane', () => {
     ).toHaveTextContent('Auto')
   })
 
-  it('keeps the yolo picker disabled when auto-yolo is off', () => {
+  it('shows the build settings only with automatic approval', async () => {
+    const user = userEvent.setup()
     renderPane()
 
-    expect(
-      screen.getByRole('button', {
-        name: 'Choose Full access backend and model',
-      })
-    ).toBeDisabled()
+    const picker = { name: 'Choose Full access backend and model' }
+    expect(screen.queryByRole('button', picker)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Open draft PRs')).not.toBeInTheDocument()
+
+    await user.click(screen.getByLabelText('Approve plans automatically'))
+
+    expect(screen.getByRole('button', picker)).toBeInTheDocument()
+    expect(screen.getByLabelText('Open draft PRs')).toBeInTheDocument()
   })
 
   it('shows backend default when an auto-fix model is null', () => {
@@ -486,12 +440,12 @@ describe('AutoFixPane', () => {
 
     expect(
       screen.getByRole('button', { name: 'Choose planning backend and model' })
-    ).toHaveTextContent('Backend default')
+    ).toHaveTextContent('Default')
     expect(
       screen.getByRole('button', {
         name: 'Choose Full access backend and model',
       })
-    ).toHaveTextContent('Backend default')
+    ).toHaveTextContent('Default')
   })
 
   it('defaults to the first installed backend when Claude is not available', () => {
@@ -512,11 +466,29 @@ describe('AutoFixPane', () => {
     expect(
       screen.getByRole('button', { name: 'Choose planning backend and model' })
     ).toHaveTextContent('Codex')
-    expect(
-      screen.getByRole('button', {
-        name: 'Choose Full access backend and model',
-      })
-    ).toHaveTextContent('Codex')
+  })
+
+  it('saves the efforts and the daily limit, and shows a blank for no limit', async () => {
+    const user = userEvent.setup()
+    projectsMock = [project({ auto_yolo_enabled: true })]
+    renderPane()
+
+    const daily = screen.getByLabelText('Issues per day')
+    expect(daily).toHaveValue(null)
+    await user.type(daily, '4')
+    await user.click(
+      screen.getByRole('combobox', { name: 'Choose Full access effort' })
+    )
+    await user.click(await screen.findByRole('option', { name: 'High' }))
+
+    expect(mutateMock).toHaveBeenLastCalledWith({
+      projectId: 'project-id',
+      autoFixSettings: expect.objectContaining({
+        max_issues_per_day: 4,
+        yolo_effort: 'high',
+        planning_effort: null,
+      }),
+    })
   })
 
   it('remaps a saved Claude backend when Claude is not installed', () => {
@@ -613,9 +585,7 @@ describe('AutoFixPane', () => {
     await user.click(await screen.findByRole('tab', { name: 'Cursor' }))
     await user.click(await screen.findByText('Backend default'))
 
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
-
-    expect(mutateMock).toHaveBeenCalledWith({
+    expect(mutateMock).toHaveBeenLastCalledWith({
       projectId: 'project-id',
       autoFixSettings: expect.objectContaining({
         planning_backend: 'codex',
@@ -624,17 +594,6 @@ describe('AutoFixPane', () => {
         yolo_model: null,
       }),
     })
-  })
-
-  it('legacy: no separate backend and model comboboxes remain', () => {
-    renderPane()
-
-    expect(
-      screen.queryByRole('combobox', { name: /backend/i })
-    ).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('combobox', { name: /model/i })
-    ).not.toBeInTheDocument()
   })
 
   it('trims model strings and saves blank models as null', async () => {
@@ -647,12 +606,11 @@ describe('AutoFixPane', () => {
     ]
     renderPane()
 
-    fireEvent.change(getElementAt(screen.getAllByRole('spinbutton'), 0), {
-      target: { value: '31' },
-    })
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    const interval = screen.getByLabelText('Scan interval')
+    await user.clear(interval)
+    await user.type(interval, '31{Enter}')
 
-    expect(mutateMock).toHaveBeenCalledWith({
+    expect(mutateMock).toHaveBeenLastCalledWith({
       projectId: 'project-id',
       autoFixSettings: expect.objectContaining({
         interval_minutes: 31,
@@ -698,12 +656,11 @@ describe('AutoFixPane', () => {
     )
     await user.click(await screen.findByRole('option', { name: 'MiniMax' }))
 
-    fireEvent.change(getElementAt(screen.getAllByRole('spinbutton'), 0), {
-      target: { value: '32' },
-    })
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    const interval = screen.getByLabelText('Scan interval')
+    await user.clear(interval)
+    await user.type(interval, '32{Enter}')
 
-    expect(mutateMock).toHaveBeenCalledWith({
+    expect(mutateMock).toHaveBeenLastCalledWith({
       projectId: 'project-id',
       autoFixSettings: expect.objectContaining({
         planning_provider: 'MiniMax',
@@ -738,9 +695,8 @@ describe('AutoFixPane', () => {
     )
     await user.click(await screen.findByRole('tab', { name: 'Codex' }))
     await user.click(await screen.findByText('Backend default'))
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
 
-    expect(mutateMock).toHaveBeenCalledWith({
+    expect(mutateMock).toHaveBeenLastCalledWith({
       projectId: 'project-id',
       autoFixSettings: expect.objectContaining({
         planning_backend: 'codex',
@@ -748,147 +704,6 @@ describe('AutoFixPane', () => {
         planning_model: null,
       }),
     })
-  })
-})
-
-describe('AutoFixPane status', () => {
-  beforeEach(() => {
-    invokeForServerMock.mockReset()
-    invokeForServerMock.mockImplementation(
-      async (_serverId: string, command: string) => {
-        if (command === 'get_auto_fix_status') return autoFixStatusMock
-        return null
-      }
-    )
-    toastSuccessMock.mockReset()
-    toastErrorMock.mockReset()
-    autoFixStatusMock = emptyAutoFixStatus
-    installedBackendsMock = ['claude', 'codex', 'cursor']
-  })
-
-  it('does not poll status when Mr. Robot is disabled', async () => {
-    projectsMock = [project({ enabled: false })]
-    renderPane()
-
-    // Give any stray query a chance to fire.
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(invokeForServerMock).not.toHaveBeenCalledWith(
-      expect.anything(),
-      'get_auto_fix_status',
-      expect.anything()
-    )
-    expect(screen.queryByText('Status')).not.toBeInTheDocument()
-  })
-
-  it('renders last error and failed issues with a gave-up badge', async () => {
-    const nowSeconds = Math.floor(Date.now() / 1000)
-    autoFixStatusMock = {
-      lastScanAt: nowSeconds - 180,
-      nextScanAt: nowSeconds + 630,
-      rateLimitedUntil: nowSeconds + 1200,
-      lastError: {
-        message: 'gh: API rate limit exceeded',
-        at: nowSeconds - 60,
-      },
-      failedIssues: [
-        {
-          issueNumber: 123,
-          attempts: 3,
-          error: 'worktree create failed',
-          failedAt: nowSeconds - 30,
-          gaveUp: true,
-        },
-        {
-          issueNumber: 456,
-          attempts: 1,
-          error: 'planning crashed',
-          failedAt: nowSeconds - 30,
-          gaveUp: false,
-        },
-      ],
-      startingIssues: [789],
-      pendingYoloSessions: 2,
-    }
-    projectsMock = [project({ enabled: true })]
-    renderPane()
-
-    expect(
-      await screen.findByText('gh: API rate limit exceeded', { exact: false })
-    ).toBeInTheDocument()
-    expect(invokeForServerMock).toHaveBeenCalledWith(
-      'local',
-      'get_auto_fix_status',
-      { projectId: 'project-id' }
-    )
-    expect(screen.getByText('3 min ago')).toBeInTheDocument()
-    expect(screen.getByText('in 10 min')).toBeInTheDocument()
-    expect(
-      screen.getByText(/Waiting for GitHub rate limit until/)
-    ).toBeInTheDocument()
-    expect(screen.getByText('#123')).toBeInTheDocument()
-    expect(screen.getByText('worktree create failed')).toBeInTheDocument()
-    expect(screen.getByText('#456')).toBeInTheDocument()
-    expect(screen.getAllByText('Gave up')).toHaveLength(1)
-    expect(
-      screen.getByRole('button', { name: 'Retry failed issues' })
-    ).toBeInTheDocument()
-  })
-
-  it('hides retry when there are no failures or errors', async () => {
-    projectsMock = [project({ enabled: true })]
-    renderPane()
-
-    expect(await screen.findByText('Not yet')).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Retry failed issues' })
-    ).not.toBeInTheDocument()
-  })
-
-  it('clears failures and refetches status when retrying', async () => {
-    autoFixStatusMock = {
-      ...emptyAutoFixStatus,
-      failedIssues: [
-        {
-          issueNumber: 7,
-          attempts: 1,
-          error: 'boom',
-          failedAt: Math.floor(Date.now() / 1000),
-          gaveUp: false,
-        },
-      ],
-    }
-    projectsMock = [project({ enabled: true })]
-    const user = userEvent.setup()
-    renderPane()
-
-    await user.click(
-      await screen.findByRole('button', { name: 'Retry failed issues' })
-    )
-
-    await waitFor(() =>
-      expect(invokeForServerMock).toHaveBeenCalledWith(
-        'local',
-        'clear_auto_fix_failures',
-        { projectId: 'project-id' }
-      )
-    )
-    await waitFor(() => expect(toastSuccessMock).toHaveBeenCalled())
-    const statusCalls = invokeForServerMock.mock.calls.filter(
-      ([, command]) => command === 'get_auto_fix_status'
-    )
-    expect(statusCalls.length).toBeGreaterThanOrEqual(2)
-  })
-})
-
-describe('formatAutoFixRelativeTime', () => {
-  it('formats past and future unix-second timestamps', () => {
-    const nowMs = 1_700_000_000_000
-    const now = nowMs / 1000
-    expect(formatAutoFixRelativeTime(now - 10, nowMs)).toBe('just now')
-    expect(formatAutoFixRelativeTime(now - 180, nowMs)).toBe('3 min ago')
-    expect(formatAutoFixRelativeTime(now + 600, nowMs)).toBe('in 10 min')
-    expect(formatAutoFixRelativeTime(now - 7200, nowMs)).toBe('2 h ago')
-    expect(formatAutoFixRelativeTime(now + 2 * 86_400, nowMs)).toBe('in 2 d')
   })
 })
 

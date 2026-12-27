@@ -12,7 +12,7 @@ const issues: GitHubIssue[] = [
     body: 'Body 1',
     state: 'OPEN',
     labels: [],
-    created_at: '2026-01-01T00:00:00Z',
+    createdAt: '2026-01-01T00:00:00Z',
     author: { login: 'alice' },
   },
   {
@@ -21,7 +21,7 @@ const issues: GitHubIssue[] = [
     body: 'Body 2',
     state: 'OPEN',
     labels: [],
-    created_at: '2026-01-02T00:00:00Z',
+    createdAt: '2026-01-02T00:00:00Z',
     author: { login: 'bob' },
   },
   {
@@ -30,12 +30,14 @@ const issues: GitHubIssue[] = [
     body: 'Body 3',
     state: 'OPEN',
     labels: [],
-    created_at: '2026-01-03T00:00:00Z',
+    createdAt: '2026-01-03T00:00:00Z',
     author: { login: 'carol' },
   },
 ]
 
-function renderTab(overrides: Partial<ComponentProps<typeof GitHubIssuesTab>> = {}) {
+function renderTab(
+  overrides: Partial<ComponentProps<typeof GitHubIssuesTab>> = {}
+) {
   const searchInputRef = { current: null }
   return render(
     <GitHubIssuesTab
@@ -218,7 +220,9 @@ describe('GitHubIssuesTab provider-aware auth errors', () => {
     vi.clearAllMocks()
   })
 
-  const authError = new Error('GitLab CLI not authenticated. Run glab auth login')
+  const authError = new Error(
+    'GitLab CLI not authenticated. Run glab auth login'
+  )
 
   it('renders the GitLab auth error (not GitHub) for a gitlab provider', () => {
     renderTab({ error: authError, provider: 'gitlab' })
@@ -286,7 +290,7 @@ describe('GitHubIssuesTab multi-remote', () => {
           body: '',
           state: 'OPEN',
           labels: [],
-          created_at: '2026-01-01T00:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           author: { login: 'alice' },
           repo: 'coollabsio/jean',
           remote: 'origin',
@@ -297,7 +301,7 @@ describe('GitHubIssuesTab multi-remote', () => {
           body: '',
           state: 'OPEN',
           labels: [],
-          created_at: '2026-01-02T00:00:00Z',
+          createdAt: '2026-01-02T00:00:00Z',
           author: { login: 'bob' },
           repo: 'octocat/jean',
           remote: 'fork',

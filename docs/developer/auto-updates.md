@@ -105,6 +105,23 @@ Keep the bridge job until most users have moved, then remove it, `scripts/tauri-
 
 ## CLI and Opinionated updates
 
-Jean automatically updates CLIs that it manages. The update indicator also lists system tools for manual updates. Agent Browser reports `managedInstall` with its update status. On Unix, Jean records its RTK installs because other installers can use the same directory. Older Unix RTK installs need one manual install through Jean before automatic updates can start.
+Each Jean server updates its own tools. No app has to be connected, so this also works for headless servers.
 
-The server checks the installed Opinionated tools in `opinionated_auto_update`. A missing preference enables the six current tools. An empty list disables all of them. Background updates refresh registered plugins and existing skill copies. Use the manual installer to add skills or install a pack for another backend.
+- **CLIs and Agent Browser** (`internal/cliupdate/autoupdate.go`): 30 seconds after start and then each hour, when `auto_update_ai_backends` is on. Only installs that Jean manages are updated. CLIs on `PATH` and disabled backends are not. An install that fails while a session runs is tried again at the next check. Another failed release is not tried again until Jean restarts.
+- **Opinionated tools** (`internal/opinionated/autoupdate.go`): 2 minutes after start and then each hour, for the tools in `opinionated_auto_update`. A missing preference enables the six current tools. An empty list disables all of them. Background updates refresh registered plugins and existing skill copies. Use the manual installer to add skills or install a pack for another backend.
+
+### Updates that the user starts
+
+`checkServersRegularly` (`src/lib/server-checks.ts`) runs each check for all connected servers: the local machine, online remote servers, or the server of a web access page. The settings of that server decide, not the settings of the app, and the update runs on that server.
+
+- **CLIs** (`src/hooks/useCliVersionCheck.ts`): the server command `list_cli_updates` returns the newer releases of Jean-managed and `PATH` CLIs, without disabled backends. The updates indicator lists them for each server.
+- **Agent Browser** (`src/hooks/useAgentBrowserUpdateCheck.ts`): a toast for an install on `PATH`, or for any install with auto-update off.
+- **pstack and Caveman** with auto-update off (`src/hooks/useSkillPackUpdateCheck.ts`): a toast.
+
+Agent Browser reports `managedInstall` with its update status. On Unix, Jean records its RTK installs because other installers can use the same directory. Older Unix RTK installs need one manual install through Jean before automatic updates can start.
+
+### Update notices
+
+`internal/updatenotice` stores the last 50 results in `update-notices.json` in the app data folder and emits `opinionated:auto-updated`. The event keeps its old name because released apps listen for it.
+
+`src/hooks/useUpdateNotices.ts` keeps the last notice id of each server in `localStorage`. It calls `list_update_notices {since}` when a server comes online and when the event arrives. Thus an update that ran while the app was closed, or suspended by iOS, shows at the next connect. A client without a stored id gets only the latest id, not the old notices. A server without this command sends the event without an id, and the app shows that event directly.
