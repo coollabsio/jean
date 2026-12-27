@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/integrations/github"
@@ -17,6 +18,8 @@ func init() {
 	register("request_auto_fix_scan", requestScan)
 	register("preview_auto_fix_issues", previewIssues)
 	register("clear_auto_fix_failures", clearFailures)
+	core.CommandRequired("set_auto_fix_issue_skipped", []string{"project_id", "issue_number", "skipped"}, setIssueSkipped)
+	core.CommandRequired("start_auto_fix_issue", []string{"project_id", "issue_number"}, startIssueNow)
 	core.OnStart(start)
 	core.OnStop(stop)
 }
@@ -45,6 +48,7 @@ func getStatus(_ context.Context, rt *core.Runtime, projectID string) (status, e
 		return status{}, errors.New("Project not found")
 	}
 	st := robot.status(projectID)
+	st.StartedToday = startedToday(project)
 	st.ActiveNow = project.AutoFixSettings != nil && activeNow(project.AutoFixSettings)
 	return st, nil
 }
@@ -87,7 +91,7 @@ func previewIssues(_ context.Context, rt *core.Runtime, projectID string) ([]iss
 	if robot.status(projectID).RateLimitedUntil != nil {
 		return nil, errors.New("Waiting for the GitHub rate limit to reset")
 	}
-	issues, err := github.ListOpenIssueLabels(rt, project.Path)
+	issues, err := github.ListOpenIssues(rt, project.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -97,11 +101,63 @@ func previewIssues(_ context.Context, rt *core.Runtime, projectID string) ([]iss
 			worktrees = append(worktrees, w)
 		}
 	}
-	return buildIssuePreview(issues, worktrees, &settings, robot.startingIssues(projectID), robot.gaveUpIssues(projectID)), nil
+	known := robot.issueState(project)
+	inactive := inactiveWorktreeIDs(worktrees, issues, &settings, known.skipped)
+	var active []*projects.Worktree
+	for i := range worktrees {
+		if isLiveAutoFix(&worktrees[i]) && !inactive[worktrees[i].ID] {
+			active = append(active, &worktrees[i])
+		}
+	}
+	return buildIssuePreview(issues, worktrees, &settings, known, robot.projectCapacity(rt, &settings, active, known)), nil
 }
 
 func clearFailures(_ context.Context, rt *core.Runtime, projectID string) (any, error) {
 	robot.clearFailures(projectID)
+	rt.EmitCacheInvalidation("projects")
+	return nil, nil
+}
+
+type setIssueSkippedArgs struct {
+	ProjectID   string `json:"projectId"`
+	IssueNumber uint32 `json:"issueNumber"`
+	Skipped     bool   `json:"skipped"`
+}
+
+// setIssueSkipped saves whether Mr. Robot leaves an issue alone. Skipping also
+// stops its planning; a Full access turn that edits files continues.
+func setIssueSkipped(ctx context.Context, rt *core.Runtime, a setIssueSkippedArgs) (any, error) {
+	var stopped []projects.Worktree
+	err := projects.UpdateProjectsData(rt, func(data *projects.ProjectsData) error {
+		project := data.FindProject(a.ProjectID)
+		if project == nil {
+			return errors.New("Project not found")
+		}
+		project.AutoFixSkippedIssues = slices.DeleteFunc(project.AutoFixSkippedIssues, func(n uint32) bool { return n == a.IssueNumber })
+		if !a.Skipped {
+			return nil
+		}
+		project.AutoFixSkippedIssues = append(project.AutoFixSkippedIssues, a.IssueNumber)
+		for i := range data.Worktrees {
+			w := &data.Worktrees[i]
+			if w.ProjectID == a.ProjectID && isLiveAutoFix(w) && w.IssueNumber != nil && *w.IssueNumber == a.IssueNumber {
+				stopped = append(stopped, *w)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	message := "Issue skipped"
+	if !a.Skipped {
+		message = "Issue no longer skipped"
+	}
+	robot.recordActivity(a.ProjectID, message, &a.IssueNumber)
+	for i := range stopped {
+		robot.clearPendingForWorktrees(map[string]bool{stopped[i].ID: true})
+		stopInvestigation(ctx, rt, &stopped[i])
+	}
 	rt.EmitCacheInvalidation("projects")
 	return nil, nil
 }

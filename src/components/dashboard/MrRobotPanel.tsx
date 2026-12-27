@@ -1,122 +1,219 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import {
-  useAutoFixStatus,
+  AlertTriangle,
+  Bot,
+  ChevronRight,
+  CircleDot,
+  EyeOff,
+  Loader2,
+  PauseCircle,
+  Play,
+  RefreshCw,
+  Undo2,
+} from '@/components/icons/reicon'
+import { Button } from '@/components/ui/button'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
+import { GitHubItemPanel } from '@/components/github/GitHubItemPanel'
+import {
+  ListGroupHeader,
+  ROW_ACTION_BUTTON,
+  ROW_TYPE_ICON,
+  RowActions,
+  RowNumber,
+  compactRowClass,
+} from '@/components/worktree/compact-list'
+import {
   useAutoFixPreview,
-  useRequestAutoFixScan,
+  useAutoFixStatus,
   useClearAutoFixFailures,
+  useRequestAutoFixScan,
+  useSetAutoFixIssueSkipped,
+  useStartAutoFixIssue,
   useUpdateProjectSettings,
 } from '@/services/projects'
+import { useGitHubLabels } from '@/services/github'
 import { useProjectsStore } from '@/store/projects-store'
-import { invokeForServer } from '@/lib/transport'
-import { parseServerResourceKey } from '@/lib/server-resource'
-import { LOCAL_SERVER_ID } from '@/types/server-resource'
-import { openExternal, preOpenWindow } from '@/lib/platform'
-import type { Project, Worktree } from '@/types/projects'
+import { labelPillStyle } from '@/lib/label-colors'
+import { cn } from '@/lib/utils'
+import type {
+  AutoFixIssuePreview,
+  AutoFixStatus,
+  Project,
+  Worktree,
+} from '@/types/projects'
 import type { SessionCardData } from '@/components/chat/session-card-utils'
 import {
   formatRobotTime,
   getRobotStatus,
   getRobotWorktreeState,
+  groupRobotIssues,
 } from './mr-robot-state'
+
+/** Rows of a group before "Show all"; a repository can have 1,000 issues. */
+const GROUP_ROW_LIMIT = 20
 
 export interface RobotWorktree {
   worktree: Worktree
   cards: SessionCardData[]
 }
 
-export function MrRobotProgress({
-  row,
-  onOpen,
+function useNowSeconds() {
+  const [now, setNow] = useState(() => Date.now() / 1000)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now() / 1000), 10_000)
+    return () => clearInterval(timer)
+  }, [])
+  return now
+}
+
+const isLater = (time: number | null | undefined, now: number) =>
+  time != null && time > now
+
+function IconAction({
+  label,
+  disabled,
+  onClick,
+  className,
+  children,
 }: {
-  row: RobotWorktree
-  onOpen: (worktree: Worktree, card?: SessionCardData) => void
+  label: string
+  disabled?: boolean
+  onClick: () => void
+  className?: string
+  children: ReactNode
 }) {
-  const state = getRobotWorktreeState(row.worktree, row.cards)
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-2 text-xs">
-      <span
-        className={
-          state.needsAttention ? 'text-warning' : 'text-muted-foreground'
-        }
-      >
-        {row.worktree.issue_number != null &&
-          `#${row.worktree.issue_number} · `}
-        {state.label}
-      </span>
-      <Button
-        size="sm"
-        variant="ghost"
-        className="h-7 text-xs"
-        onClick={() => {
-          if (state.action === 'Open PR' && row.worktree.pr_url) {
-            void openExternal(row.worktree.pr_url).catch(error =>
-              toast.error(String(error))
-            )
-          } else onOpen(row.worktree, state.card)
-        }}
-      >
-        {state.action}
-      </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          disabled={disabled}
+          onClick={event => {
+            event.stopPropagation()
+            onClick()
+          }}
+          className={cn(ROW_ACTION_BUTTON, className)}
+        >
+          {children}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+function Notice({
+  children,
+  action,
+}: {
+  children: ReactNode
+  action?: ReactNode
+}) {
+  return (
+    <div className="flex min-h-8 items-center gap-2 rounded-md bg-warning/10 px-2 py-1 text-xs">
+      <AlertTriangle className="size-3.5 shrink-0 text-warning" />
+      <span className="min-w-0 flex-1 break-words">{children}</span>
+      {action}
     </div>
   )
 }
 
-export function MrRobotPanel({
+/** The status line above the Mr. Robot worktrees. */
+export function MrRobotStatusBar({
   project,
   rows,
 }: {
   project: Project
   rows: RobotWorktree[]
 }) {
-  const enabled = project.auto_fix_settings?.enabled ?? false
+  const settings = project.auto_fix_settings
+  const enabled = settings?.enabled ?? false
   const query = useAutoFixStatus(project.id, !project.offline)
   const scan = useRequestAutoFixScan()
   const clear = useClearAutoFixFailures()
   const update = useUpdateProjectSettings()
-  const [previewOpen, setPreviewOpen] = useState(false)
-  const [now, setNow] = useState(() => Date.now() / 1000)
-  const preview = useAutoFixPreview(project.id, previewOpen && !project.offline)
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now() / 1000), 10_000)
-    return () => clearInterval(timer)
-  }, [])
+  const now = useNowSeconds()
   const status = query.data
-  const states = rows.map(row => getRobotWorktreeState(row.worktree, row.cards))
+
+  if (!settings) {
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <Bot />
+          </EmptyMedia>
+          <EmptyTitle>Mr. Robot is not set up</EmptyTitle>
+          <EmptyDescription>
+            It plans open GitHub issues on its own, one worktree per issue.
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button
+            size="sm"
+            onClick={() =>
+              useProjectsStore
+                .getState()
+                .openProjectSettings(project.id, 'auto-fix')
+            }
+          >
+            Set up
+          </Button>
+        </EmptyContent>
+      </Empty>
+    )
+  }
+
+  const states = rows.map(row =>
+    getRobotWorktreeState(row.worktree, row.cards, settings)
+  )
   const label = getRobotStatus(enabled, status, states, now)
-  const starting =
-    status?.startingIssues.filter(
-      number => !rows.some(row => row.worktree.issue_number === number)
-    ).length ?? 0
-  const active = states.filter(state => state.active).length + starting
-  const attention =
-    states.filter(state => state.needsAttention).length +
-    (status?.failedIssues.filter(
-      issue =>
-        !rows.some(
-          row =>
-            row.worktree.issue_number === issue.issueNumber &&
-            getRobotWorktreeState(row.worktree, row.cards).needsAttention
-        )
-    ).length ?? 0)
-  const configure = () =>
-    useProjectsStore.getState().openProjectSettings(project.id, 'auto-fix')
+  const quotaPaused = isLater(status?.quotaPausedUntil, now)
+  const rateLimited = isLater(status?.rateLimitedUntil, now)
+  const facts = query.isError
+    ? ['Cannot load the status']
+    : [
+        enabled && status?.activeNow !== false && !quotaPaused && !rateLimited
+          ? status?.nextScanAt === 0
+            ? 'Scan starts soon'
+            : status?.nextScanAt != null
+              ? `Next scan ${formatRobotTime(status.nextScanAt, now)}`
+              : null
+          : null,
+        status?.lastScanAt != null
+          ? `Last scan ${formatRobotTime(status.lastScanAt, now)}`
+          : null,
+        settings.max_issues_per_day
+          ? `${status?.startedToday ?? 0} of ${settings.max_issues_per_day} started today`
+          : null,
+      ].filter(Boolean)
+
   const toggle = async () => {
-    if (!project.auto_fix_settings) {
-      configure()
-      return
-    }
     const id = toast.loading(
-      enabled ? 'Pausing new work...' : 'Resuming new work...'
+      enabled ? 'Pausing Mr. Robot...' : 'Resuming Mr. Robot...'
     )
     try {
       await update.mutateAsync({
         projectId: project.id,
-        autoFixSettings: { ...project.auto_fix_settings, enabled: !enabled },
+        autoFixSettings: { ...settings, enabled: !enabled },
       })
-      toast.success(enabled ? 'New work paused' : 'New work enabled', { id })
+      toast.success(enabled ? 'Mr. Robot paused' : 'Mr. Robot resumed', {
+        id,
+        description: enabled ? 'Active sessions continue.' : undefined,
+      })
     } catch (error) {
       toast.error('Cannot change Mr. Robot settings', {
         id,
@@ -124,275 +221,471 @@ export function MrRobotPanel({
       })
     }
   }
-  const openIssue = async (number: number) => {
-    const window = preOpenWindow()
-    try {
-      const owner = parseServerResourceKey(project.id)
-      const issue = await invokeForServer<{ url: string }>(
-        owner?.serverId ?? LOCAL_SERVER_ID,
-        'get_github_issue',
-        { projectPath: project.path, issueNumber: number }
-      )
-      if (!issue.url) throw new Error('Issue URL is not available')
-      await openExternal(issue.url, window)
-    } catch (error) {
-      window?.close()
-      toast.error('Cannot open issue', { description: String(error) })
-    }
-  }
+
   return (
     <section
       aria-label="Mr. Robot status"
-      className="mx-4 mt-4 space-y-3 rounded-lg border bg-muted/20 p-4 text-sm"
+      className="space-y-1 px-2 pt-2 md:px-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-medium">Mr. Robot</h2>
-          <Badge variant="outline">{label}</Badge>
-          <span className="text-xs text-muted-foreground">
-            {active} active · {attention} need attention · {rows.length}{' '}
-            worktrees
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={
-              !enabled ||
-              project.offline ||
-              scan.isPending ||
-              query.isPending ||
-              Boolean(status?.scanning) ||
-              status?.activeNow === false ||
-              Boolean(status?.rateLimitedUntil && status.rateLimitedUntil > now)
-            }
-            onClick={() => scan.mutate(project.id)}
-          >
-            Scan now
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={project.offline || update.isPending}
-            onClick={() => void toggle()}
-          >
-            {!project.auto_fix_settings
-              ? 'Set up'
-              : enabled
-                ? 'Pause new work'
-                : 'Resume new work'}
-          </Button>
-          {project.auto_fix_settings && (
-            <Button size="sm" variant="ghost" onClick={configure}>
-              Settings
-            </Button>
+      <div className="flex min-h-8 items-center gap-2 px-2 text-xs">
+        <span
+          className={cn(
+            'mx-0.5 size-2 shrink-0 rounded-full',
+            !enabled || label === 'Loading status'
+              ? 'bg-muted-foreground/50'
+              : ['Needs attention', 'Rate limited', 'Usage limit'].includes(
+                    label
+                  )
+                ? 'bg-warning'
+                : 'bg-success'
           )}
-        </div>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Pause prevents new scans and automatic plan approval. Active sessions
-        continue.
-      </p>
-      {query.isError ? (
-        <div className="flex flex-wrap items-center gap-2 text-destructive">
-          <span>Cannot load status: {String(query.error)}</span>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void query.refetch()}
-          >
-            Retry status
-          </Button>
-        </div>
-      ) : (
-        <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-          <span>Last scan: {formatRobotTime(status?.lastScanAt, now)}</span>
-          <span>
-            Next scan:{' '}
-            {!enabled
-              ? 'Off'
-              : status?.activeNow === false
-                ? 'During active hours on the server'
-                : status?.nextScanAt === 0
-                  ? 'Next scheduler tick'
-                  : formatRobotTime(status?.nextScanAt, now)}
-          </span>
-          {status?.lastScanSummary && <span>{status.lastScanSummary}</span>}
-        </div>
-      )}
-      {status?.rateLimitedUntil != null && status.rateLimitedUntil > now && (
-        <p className="text-xs text-warning">
-          GitHub rate limit resets{' '}
-          {formatRobotTime(status.rateLimitedUntil, now)}. Scan now cannot
-          bypass this limit.
-        </p>
-      )}
-      {status?.lastError && (
-        <p className="break-words text-xs text-destructive">
-          {status.lastError.message}
-        </p>
-      )}
-      {Boolean(status?.failedIssues.length) && (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-medium">Failed starts</h3>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={project.offline || clear.isPending}
-              onClick={() => clear.mutate(project.id)}
+        />
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+          <span className="font-medium">{enabled ? label : 'Paused'}</span>
+          {facts.map((fact, index) => (
+            <span
+              key={fact as string}
+              className={cn(
+                'text-muted-foreground',
+                // Mobile has room for one fact.
+                index > 0 && 'hidden md:inline'
+              )}
             >
-              Retry failed issues
-            </Button>
-          </div>
-          <ul className="space-y-1 text-xs">
-            {status?.failedIssues.map(issue => (
-              <li key={issue.issueNumber} className="break-words">
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() => void openIssue(issue.issueNumber)}
-                >
-                  #{issue.issueNumber}
-                </button>{' '}
-                ·{' '}
-                {issue.gaveUp
-                  ? 'Retry required'
-                  : `${issue.attempts}/3 attempts`}{' '}
-                · {issue.error}
-              </li>
-            ))}
-          </ul>
-          <p className="text-xs text-muted-foreground">
-            Retry clears failed starts. They can start on the next scan while
-            Mr. Robot is enabled.
-          </p>
+              {fact}
+            </span>
+          ))}
         </div>
-      )}
-      {rows.length === 0 && (
-        <div className="space-y-1 rounded-md bg-background/60 p-3">
-          <h3 className="text-sm font-medium">
-            {!enabled
-              ? 'Mr. Robot is off'
-              : status?.activeNow === false
-                ? 'Waiting for active hours'
-                : status?.scanning
-                  ? 'Checking GitHub issues'
-                  : status?.lastScanAt
-                    ? 'No automation worktrees yet'
-                    : 'Waiting for the first scan'}
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            {!enabled
-              ? 'Set up or resume Mr. Robot to plan matching GitHub issues.'
-              : 'Preview issues to check labels and capacity. Mr. Robot worktrees and sessions stay in this tab.'}
-          </p>
-        </div>
-      )}
-      <div className="border-t pt-3">
         <Button
           size="sm"
           variant="ghost"
-          aria-expanded={previewOpen}
-          disabled={!project.auto_fix_settings || project.offline}
-          onClick={() => setPreviewOpen(!previewOpen)}
+          aria-label="Scan now"
+          className="h-7 px-2 text-xs text-muted-foreground"
+          disabled={
+            !enabled ||
+            project.offline ||
+            scan.isPending ||
+            query.isPending ||
+            Boolean(status?.scanning) ||
+            status?.activeNow === false ||
+            quotaPaused ||
+            rateLimited
+          }
+          onClick={() => scan.mutate(project.id)}
         >
-          {previewOpen ? 'Hide issue preview' : 'Preview issues'}
+          <RefreshCw
+            className={cn('size-3.5', status?.scanning && 'animate-spin')}
+          />
+          <span className="hidden md:inline">Scan now</span>
         </Button>
-        {previewOpen && (
-          <div className="mt-2 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">
-                Open issues only, up to 1,000. Preview does not start work.
-                Candidates still depend on active hours, enabled state, and
-                available capacity.
-              </p>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={preview.isFetching}
-                onClick={() => void preview.refetch()}
-              >
-                Refresh preview
-              </Button>
-            </div>
-            {preview.isPending ? (
-              <p className="text-xs">Loading issues...</p>
-            ) : preview.isError ? (
-              <p className="text-xs text-destructive">
-                {String(preview.error)}
-              </p>
-            ) : preview.data?.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                No open GitHub issues found.
-              </p>
-            ) : (
-              <ul className="max-h-64 space-y-2 overflow-y-auto text-xs">
-                {preview.data?.map(issue => (
-                  <li
-                    key={issue.issueNumber}
-                    className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-2"
-                  >
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() => void openIssue(issue.issueNumber)}
-                    >
-                      #{issue.issueNumber}
-                    </button>
-                    <Badge variant="outline">{issue.reason}</Badge>
-                    <span className="break-words text-muted-foreground">
-                      {issue.labels.join(', ') || 'No labels'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={enabled ? 'Pause' : 'Resume'}
+          className="h-7 px-2 text-xs text-muted-foreground"
+          disabled={project.offline || update.isPending}
+          onClick={() => void toggle()}
+        >
+          {enabled ? (
+            <PauseCircle className="size-3.5" />
+          ) : (
+            <Play className="size-3.5" />
+          )}
+          <span className="hidden md:inline">
+            {enabled ? 'Pause' : 'Resume'}
+          </span>
+        </Button>
       </div>
-      <details className="border-t pt-3">
-        <summary className="cursor-pointer text-xs font-medium">
-          Recent activity
-        </summary>
-        <p className="my-2 text-xs text-muted-foreground">
-          Latest 30 events on this server. History resets when the server
-          restarts.
-        </p>
-        {status?.activity?.length ? (
-          <ul className="max-h-48 space-y-2 overflow-y-auto text-xs">
-            {status.activity.map((entry, index) => (
-              // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- stateless text rows; timestamps can collide so the index disambiguates
-              <li key={`${entry.at}-${index}`} className="break-words">
-                <span className="text-muted-foreground">
-                  {formatRobotTime(entry.at, now)} ·{' '}
-                </span>
-                {entry.issueNumber != null && (
-                  <>
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() => {
-                        if (entry.issueNumber != null)
-                          void openIssue(entry.issueNumber)
-                      }}
-                    >
-                      #{entry.issueNumber}
-                    </button>{' '}
-                    ·{' '}
-                  </>
-                )}
-                {entry.message}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-xs text-muted-foreground">
-            No activity recorded yet.
-          </p>
-        )}
-      </details>
+      {rateLimited && (
+        <Notice>
+          GitHub limits requests. Mr. Robot continues{' '}
+          {formatRobotTime(status?.rateLimitedUntil, now)}.
+        </Notice>
+      )}
+      {quotaPaused && (
+        <Notice
+          action={
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 px-2 text-xs"
+              disabled={project.offline || clear.isPending}
+              onClick={() => clear.mutate(project.id)}
+            >
+              Continue now
+            </Button>
+          }
+        >
+          Paused by the {status?.quotaBackend} usage limit. Mr. Robot continues{' '}
+          {formatRobotTime(status?.quotaPausedUntil, now)}.
+        </Notice>
+      )}
+      {status?.lastError && <Notice>{status.lastError.message}</Notice>}
     </section>
+  )
+}
+
+/** A list group with the header that other lists use. */
+function IssueGroup({
+  label,
+  count,
+  trailing,
+  collapsible = false,
+  children,
+}: {
+  label: string
+  count?: number
+  trailing?: ReactNode
+  /** Starts closed; the user opens it. */
+  collapsible?: boolean
+  children: ReactNode[]
+}) {
+  const [open, setOpen] = useState(!collapsible)
+  const [showAll, setShowAll] = useState(false)
+  const shown = showAll ? children : children.slice(0, GROUP_ROW_LIMIT)
+  return (
+    <section aria-label={label} className="mt-1">
+      <ListGroupHeader
+        label={label}
+        count={count}
+        leading={
+          collapsible && (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-label={`${open ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+              className="-ml-1 inline-flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+              onClick={() => setOpen(!open)}
+            >
+              <ChevronRight
+                className={cn(
+                  'size-3.5 transition-transform',
+                  open && 'rotate-90'
+                )}
+              />
+            </button>
+          )
+        }
+        trailing={trailing}
+      />
+      {open && shown}
+      {open && shown.length < children.length && (
+        <button
+          type="button"
+          className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+          onClick={() => setShowAll(true)}
+        >
+          Show all {children.length}
+        </button>
+      )}
+    </section>
+  )
+}
+
+function IssueRow({
+  number,
+  title,
+  labels = [],
+  labelColors,
+  note,
+  noteClassName,
+  busy = false,
+  onOpen,
+  actions,
+}: {
+  number: number
+  title?: string
+  labels?: string[]
+  labelColors: Map<string, string>
+  note: string
+  noteClassName?: string
+  busy?: boolean
+  onOpen: () => void
+  actions?: ReactNode
+}) {
+  return (
+    // react-doctor-disable-next-line react-doctor/no-static-element-interactions -- pointer shortcut for the title button inside the row
+    <div className={compactRowClass(false, false, false)} onClick={onOpen}>
+      {busy ? (
+        <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+      ) : (
+        <CircleDot className={cn(ROW_TYPE_ICON, 'text-success')} />
+      )}
+      <RowNumber>#{number}</RowNumber>
+      <button
+        type="button"
+        title={title}
+        aria-label={`Open issue #${number}${title ? `: ${title}` : ''}`}
+        className="min-w-0 truncate text-left font-medium hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/50"
+      >
+        {title || `Issue #${number}`}
+      </button>
+      <span className="hidden min-w-0 shrink items-center gap-1 overflow-hidden sm:flex">
+        {labels.map(label => (
+          <span
+            key={label}
+            className="shrink-0 rounded-full bg-muted px-1.5 text-2xs font-medium leading-4 text-muted-foreground"
+            style={
+              labelColors.has(label)
+                ? labelPillStyle(labelColors.get(label) ?? '')
+                : undefined
+            }
+          >
+            {label}
+          </span>
+        ))}
+      </span>
+      <span className="flex-1" />
+      <span
+        title={note}
+        className={cn(
+          'max-w-[45%] shrink-0 truncate text-xs text-muted-foreground',
+          noteClassName
+        )}
+      >
+        {note}
+      </span>
+      {actions && <RowActions shown={false}>{actions}</RowActions>}
+    </div>
+  )
+}
+
+/** The issues Mr. Robot can start, leaves alone, or failed to start. */
+export function MrRobotQueue({
+  project,
+  searchQuery,
+}: {
+  project: Project
+  searchQuery: string
+}) {
+  const settings = project.auto_fix_settings
+  const { data: status } = useAutoFixStatus(project.id, !project.offline)
+  const preview = useAutoFixPreview(
+    project.id,
+    Boolean(settings) && !project.offline
+  )
+  const { data: githubLabels } = useGitHubLabels(project.path, project.id, {
+    enabled: Boolean(settings) && !project.offline,
+  })
+  const skip = useSetAutoFixIssueSkipped()
+  const startNow = useStartAutoFixIssue()
+  const clear = useClearAutoFixFailures()
+  const now = useNowSeconds()
+  const [openIssue, setOpenIssue] = useState<number | null>(null)
+
+  const labelColors = useMemo(
+    () => new Map((githubLabels ?? []).map(l => [l.name, l.color])),
+    [githubLabels]
+  )
+  const groups = useMemo(
+    () => groupRobotIssues(preview.data, status, searchQuery),
+    [preview.data, status, searchQuery]
+  )
+  if (!settings) return null
+
+  const canStart =
+    settings.enabled &&
+    !isLater(status?.quotaPausedUntil, now) &&
+    !isLater(status?.rateLimitedUntil, now)
+
+  const startAction = (issue: AutoFixIssuePreview) =>
+    issue.canStart && (
+      <IconAction
+        label={`Start issue #${issue.issueNumber} now`}
+        disabled={!canStart || startNow.isPending}
+        onClick={() =>
+          startNow.mutate({
+            projectId: project.id,
+            issueNumber: issue.issueNumber,
+          })
+        }
+      >
+        <Play className="size-3.5" />
+      </IconAction>
+    )
+  const skipAction = (issueNumber: number, skipped: boolean) => (
+    <IconAction
+      label={`${skipped ? 'Allow' : 'Skip'} issue #${issueNumber}`}
+      disabled={skip.isPending}
+      onClick={() =>
+        skip.mutate({ projectId: project.id, issueNumber, skipped: !skipped })
+      }
+    >
+      {skipped ? (
+        <Undo2 className="size-3.5" />
+      ) : (
+        <EyeOff className="size-3.5" />
+      )}
+    </IconAction>
+  )
+  const issueRow = (issue: AutoFixIssuePreview) => (
+    <IssueRow
+      key={issue.issueNumber}
+      number={issue.issueNumber}
+      title={issue.title}
+      labels={issue.labels}
+      labelColors={labelColors}
+      note={issue.selected ? 'Next scan' : issue.reason}
+      // The order already shows this; mobile needs the room for the title.
+      noteClassName={issue.selected ? 'hidden md:inline' : undefined}
+      busy={issue.reason === 'Starting'}
+      onOpen={() => setOpenIssue(issue.issueNumber)}
+      actions={
+        <>
+          {startAction(issue)}
+          {skipAction(issue.issueNumber, issue.reason === 'Skipped')}
+        </>
+      }
+    />
+  )
+
+  return (
+    <>
+      {groups.failed.length > 0 && (
+        <IssueGroup
+          label="Failed to start"
+          count={groups.failed.length}
+          trailing={
+            <IconAction
+              label="Retry failed issues"
+              disabled={project.offline || clear.isPending}
+              onClick={() => clear.mutate(project.id)}
+            >
+              <RefreshCw className="size-3.5" />
+            </IconAction>
+          }
+        >
+          {groups.failed.map(({ failure, issue }) => (
+            <IssueRow
+              key={failure.issueNumber}
+              number={failure.issueNumber}
+              title={issue?.title}
+              labels={issue?.labels}
+              labelColors={labelColors}
+              note={
+                failure.gaveUp ? `Gave up: ${failure.error}` : failure.error
+              }
+              noteClassName="text-destructive"
+              onOpen={() => setOpenIssue(failure.issueNumber)}
+              actions={
+                <>
+                  {issue && startAction(issue)}
+                  {skipAction(failure.issueNumber, false)}
+                </>
+              }
+            />
+          ))}
+        </IssueGroup>
+      )}
+
+      <IssueGroup
+        label="Up next"
+        count={preview.data && groups.upNext.length}
+        trailing={
+          <IconAction
+            label="Refresh issues"
+            disabled={preview.isFetching || project.offline}
+            onClick={() => void preview.refetch()}
+          >
+            <RefreshCw
+              className={cn('size-3.5', preview.isFetching && 'animate-spin')}
+            />
+          </IconAction>
+        }
+      >
+        {groups.upNext.length > 0
+          ? groups.upNext.map(issueRow)
+          : [
+              <p
+                key="empty"
+                className={cn(
+                  'px-2 py-2 text-xs text-muted-foreground',
+                  preview.isError && 'text-destructive'
+                )}
+              >
+                {preview.isError
+                  ? String(preview.error)
+                  : preview.isPending
+                    ? project.offline
+                      ? 'The server is offline'
+                      : 'Loading issues...'
+                    : searchQuery
+                      ? 'No issues match your search'
+                      : 'No issue can start. Check the labels in the settings.'}
+              </p>,
+            ]}
+      </IssueGroup>
+
+      {groups.notEligible.length > 0 && (
+        <IssueGroup
+          label="Not eligible"
+          count={groups.notEligible.length}
+          collapsible
+        >
+          {groups.notEligible.map(issueRow)}
+        </IssueGroup>
+      )}
+
+      {Boolean(status?.activity?.length) && !searchQuery && (
+        <RobotActivity
+          activity={status?.activity ?? []}
+          now={now}
+          onOpenIssue={setOpenIssue}
+        />
+      )}
+
+      {openIssue !== null && (
+        <GitHubItemPanel
+          open
+          onOpenChange={open => {
+            if (!open) setOpenIssue(null)
+          }}
+          projectPath={project.path}
+          projectId={project.id}
+          type="issue"
+          number={openIssue}
+        />
+      )}
+    </>
+  )
+}
+
+function RobotActivity({
+  activity,
+  now,
+  onOpenIssue,
+}: {
+  activity: NonNullable<AutoFixStatus['activity']>
+  now: number
+  onOpenIssue: (issueNumber: number) => void
+}) {
+  return (
+    <IssueGroup label="Recent activity" collapsible>
+      {activity.map((entry, index) => {
+        const { issueNumber } = entry
+        return (
+          <div
+            // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- stateless text rows; timestamps can collide so the index disambiguates
+            key={`${entry.at}-${index}`}
+            className="flex min-h-8 items-center gap-2 px-2 py-1 text-xs"
+          >
+            {issueNumber != null ? (
+              <button
+                type="button"
+                className="min-w-10 shrink-0 text-left tabular-nums text-muted-foreground hover:text-foreground"
+                onClick={() => onOpenIssue(issueNumber)}
+              >
+                #{issueNumber}
+              </button>
+            ) : (
+              <span className="min-w-10 shrink-0" />
+            )}
+            <span className="min-w-0 flex-1 break-words">{entry.message}</span>
+            <span className="shrink-0 text-muted-foreground">
+              {formatRobotTime(entry.at, now)}
+            </span>
+          </div>
+        )
+      })}
+    </IssueGroup>
   )
 }

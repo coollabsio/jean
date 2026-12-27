@@ -143,7 +143,7 @@ func TestPreviewListsOpenIssuesWithReasons(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `[{"issueNumber":1,"labels":["bug"],"reason":"Next scan candidate","selected":true},{"issueNumber":2,"labels":["hold"],"reason":"Excluded label","selected":false}]`
+	want := `[{"issueNumber":1,"title":"","labels":["bug"],"reason":"Next scan candidate","selected":true,"canStart":true},{"issueNumber":2,"title":"","labels":["hold"],"reason":"Excluded label","selected":false,"canStart":false}]`
 	if out != want {
 		t.Fatalf("got  %s\nwant %s", out, want)
 	}
@@ -174,5 +174,44 @@ func TestStartRecordsSessionActivityUntilStop(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	if hasActivity(robot, "life", "Turn completed") {
 		t.Fatal("events handled after stop")
+	}
+}
+
+func TestSkipIssueIsSavedAndStopsItsPlan(t *testing.T) {
+	rt := newCommandRuntime(t)
+	installFakes(t, nil)
+	on := testSettings(true)
+	project := testProject("p", &on, false)
+	w := testWorktree("wt-s", u32(9), projects.OriginAutoFix, nil)
+	w.ProjectID = "p"
+	w.Path = t.TempDir()
+	saveProjects(t, rt, &projects.ProjectsData{Projects: []projects.Project{project}, Worktrees: []projects.Worktree{w}})
+	robot.queueYolo(pendingYolo{projectID: "p", worktreeID: "wt-s", sessionID: "sess-s"})
+	skipped := func() []uint32 {
+		data, err := projects.LoadProjectsData(rt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data.FindProject("p").AutoFixSkippedIssues
+	}
+	for range 2 { // idempotent
+		if _, err := invoke(t, rt, "set_auto_fix_issue_skipped", `{"projectId":"p","issueNumber":9,"skipped":true}`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := skipped(); len(got) != 1 || got[0] != 9 {
+		t.Fatalf("skipped %v", got)
+	}
+	if _, ok := robot.pendingYolo("sess-s"); ok {
+		t.Fatal("skipped issue's plan can still be approved")
+	}
+	if _, err := invoke(t, rt, "set_auto_fix_issue_skipped", `{"projectId":"p","issueNumber":9,"skipped":false}`); err != nil {
+		t.Fatal(err)
+	}
+	if got := skipped(); len(got) != 0 {
+		t.Fatalf("still skipped %v", got)
+	}
+	if _, err := invoke(t, rt, "set_auto_fix_issue_skipped", `{"projectId":"nope","issueNumber":9,"skipped":true}`); err == nil {
+		t.Fatal("unknown project accepted")
 	}
 }

@@ -1,6 +1,7 @@
 package autofix
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -60,8 +61,40 @@ func matchesIncludedLabels(issue github.OpenIssue, included labelSet) bool {
 	return false
 }
 
-func isLabelEligible(issue github.OpenIssue, included, excluded labelSet) bool {
-	return matchesIncludedLabels(issue, included) && !hasExcludedLabel(issue, excluded)
+// isTrusted decides if the issue text may reach an agent. Anyone can write an
+// issue on a public repository, so it needs a trusted author, or an included
+// label that somebody else added to the current text.
+func isTrusted(issue github.OpenIssue, included labelSet) bool {
+	if issue.TrustedAuthor {
+		return true
+	}
+	for _, label := range issue.ConfirmedLabels {
+		if included[normalizedLabelName(label)] {
+			return true
+		}
+	}
+	return false
+}
+
+func isEligible(issue github.OpenIssue, included, excluded labelSet) bool {
+	return matchesIncludedLabels(issue, included) && !hasExcludedLabel(issue, excluded) && isTrusted(issue, included)
+}
+
+// issueState is what Mr. Robot and the user already decided per issue.
+type issueState struct {
+	starting map[uint32]bool
+	gaveUp   map[uint32]bool
+	skipped  map[uint32]bool
+	// startedToday counts against the daily limit; it includes starting.
+	startedToday uint32
+}
+
+func (s *state) issueState(project *projects.Project) issueState {
+	skipped := map[uint32]bool{}
+	for _, n := range project.AutoFixSkippedIssues {
+		skipped[n] = true
+	}
+	return issueState{starting: s.startingIssues(project.ID), gaveUp: s.gaveUpIssues(project.ID), skipped: skipped, startedToday: startedToday(project)}
 }
 
 // selectIssueNumbersToStart returns up to limit eligible, unhandled issues in
@@ -74,7 +107,7 @@ func selectIssueNumbersToStart(issues []github.OpenIssue, handled map[uint32]boo
 		if len(out) >= limit {
 			break
 		}
-		if !handled[issue.Number] && isLabelEligible(issue, included, excluded) {
+		if !handled[issue.Number] && !issue.HasOpenPR && isEligible(issue, included, excluded) {
 			out = append(out, issue.Number)
 		}
 	}
@@ -99,7 +132,7 @@ func closedIssueWorktreeIDs(worktrees []projects.Worktree, open map[uint32]bool)
 }
 
 // ineligibleIssueWorktreeIDs are live Mr. Robot worktrees whose (open) issue
-// no longer passes the label filters.
+// no longer passes the label and author rules.
 func ineligibleIssueWorktreeIDs(worktrees []projects.Worktree, issues []github.OpenIssue, includedLabels, excludedLabels []string) []string {
 	included := normalizedLabelSet(includedLabels)
 	excluded := normalizedLabelSet(excludedLabels)
@@ -113,7 +146,7 @@ func ineligibleIssueWorktreeIDs(worktrees []projects.Worktree, issues []github.O
 		if !isLiveAutoFix(w) || w.IssueNumber == nil {
 			continue
 		}
-		if issue, ok := byNumber[*w.IssueNumber]; ok && !isLabelEligible(issue, included, excluded) {
+		if issue, ok := byNumber[*w.IssueNumber]; ok && !isEligible(issue, included, excluded) {
 			out = append(out, w.ID)
 		}
 	}
@@ -121,8 +154,8 @@ func ineligibleIssueWorktreeIDs(worktrees []projects.Worktree, issues []github.O
 }
 
 // inactiveWorktreeIDs are the Mr. Robot worktrees that stop using capacity:
-// their issue closed or no longer matches the label filters.
-func inactiveWorktreeIDs(worktrees []projects.Worktree, issues []github.OpenIssue, settings *projects.ProjectAutoFixSettings) map[string]bool {
+// their issue closed, is no longer eligible, or was skipped by the user.
+func inactiveWorktreeIDs(worktrees []projects.Worktree, issues []github.OpenIssue, settings *projects.ProjectAutoFixSettings, skipped map[uint32]bool) map[string]bool {
 	open := make(map[uint32]bool, len(issues))
 	for _, issue := range issues {
 		open[issue.Number] = true
@@ -134,91 +167,98 @@ func inactiveWorktreeIDs(worktrees []projects.Worktree, issues []github.OpenIssu
 	for _, id := range ineligibleIssueWorktreeIDs(worktrees, issues, settings.IncludedLabels, settings.ExcludedLabels) {
 		inactive[id] = true
 	}
+	for i := range worktrees {
+		if w := &worktrees[i]; isLiveAutoFix(w) && w.IssueNumber != nil && skipped[*w.IssueNumber] {
+			inactive[w.ID] = true
+		}
+	}
 	return inactive
 }
 
-// buildIssuePreview explains, per open issue, what the next scan does with it.
+// buildIssuePreview explains, per open issue, what the next scan does with it,
+// in start order.
 // The selection is the scheduler's own.
-func buildIssuePreview(issues []github.OpenIssue, worktrees []projects.Worktree, settings *projects.ProjectAutoFixSettings, starting, gaveUp map[uint32]bool) []issuePreview {
+func buildIssuePreview(issues []github.OpenIssue, worktrees []projects.Worktree, settings *projects.ProjectAutoFixSettings, state issueState, room capacity) []issuePreview {
 	included := normalizedLabelSet(settings.IncludedLabels)
 	excluded := normalizedLabelSet(settings.ExcludedLabels)
-	inactive := inactiveWorktreeIDs(worktrees, issues, settings)
-	active := len(starting)
-	for i := range worktrees {
-		if isLiveAutoFix(&worktrees[i]) && !inactive[worktrees[i].ID] {
-			active++
-		}
-	}
-	capacity := max(int(max(settings.MaxParallelWorktrees, 1))-active, 0)
-	handled := handledIssueNumbers(worktrees, starting, gaveUp)
+	issues = startOrder(issues, settings.PriorityLabels)
+	handled := handledIssueNumbers(worktrees, state)
 	selected := map[uint32]bool{}
 	for _, n := range selectIssueNumbersToStart(issues, handled, settings.IncludedLabels, settings.ExcludedLabels,
-		min(capacity, int(max(settings.IssueLimit, 1)))) {
+		min(room.slots, int(max(settings.IssueLimit, 1)))) {
 		selected[n] = true
 	}
 	out := make([]issuePreview, 0, len(issues))
 	for _, issue := range issues {
 		var reason string
+		canStart := false
 		switch {
+		case state.skipped[issue.Number]:
+			reason = "Skipped"
 		case hasExcludedLabel(issue, excluded):
 			reason = "Excluded label"
 		case !matchesIncludedLabels(issue, included):
 			reason = "No included label"
-		case starting[issue.Number]:
+		case !isTrusted(issue, included) && len(included) > 0:
+			reason = "A maintainer must add the label again"
+		case !isTrusted(issue, included):
+			reason = "Author not trusted"
+		case state.starting[issue.Number]:
 			reason = "Starting"
-		case gaveUp[issue.Number]:
+		case state.gaveUp[issue.Number]:
 			reason = "Retry required"
+			canStart = !hasWorktree(worktrees, issue.Number) && !issue.HasOpenPR
 		case handled[issue.Number]:
 			reason = "Worktree already exists"
+		case issue.HasOpenPR:
+			reason = "Open PR exists"
 		case selected[issue.Number]:
 			reason = "Next scan candidate"
-		case capacity == 0:
+			canStart = true
+		case room.reviewFull:
+			reason = "Waiting for your review"
+			canStart = true
+		case room.dayFull:
+			reason = "Daily limit reached"
+			canStart = true
+		case room.slots == 0:
 			reason = "Waiting for capacity"
+			canStart = true
 		default:
 			reason = "Waiting for a later scan"
+			canStart = true
 		}
 		labels := issue.Labels
 		if labels == nil {
 			labels = []string{}
 		}
-		out = append(out, issuePreview{IssueNumber: issue.Number, Labels: labels, Reason: reason, Selected: selected[issue.Number]})
+		out = append(out, issuePreview{
+			IssueNumber: issue.Number, Title: issue.Title, Labels: labels, Reason: reason,
+			Selected: selected[issue.Number], CanStart: canStart,
+		})
 	}
 	return out
 }
 
+func hasWorktree(worktrees []projects.Worktree, number uint32) bool {
+	return slices.ContainsFunc(worktrees, func(w projects.Worktree) bool { return w.IssueNumber != nil && *w.IssueNumber == number })
+}
+
 // handledIssueNumbers are issues that already have a worktree (any origin),
-// are starting, or gave up.
-func handledIssueNumbers(worktrees []projects.Worktree, starting, gaveUp map[uint32]bool) map[uint32]bool {
+// are starting, gave up, or were skipped.
+func handledIssueNumbers(worktrees []projects.Worktree, state issueState) map[uint32]bool {
 	handled := map[uint32]bool{}
 	for i := range worktrees {
 		if n := worktrees[i].IssueNumber; n != nil {
 			handled[*n] = true
 		}
 	}
-	for n := range starting {
-		handled[n] = true
-	}
-	for n := range gaveUp {
-		handled[n] = true
-	}
-	return handled
-}
-
-// isBackendQuotaOrAuthError detects backend failures that stop Mr. Robot for
-// the project: quota, rate limits, and expired or missing logins.
-func isBackendQuotaOrAuthError(errText string) bool {
-	lower := strings.ToLower(errText)
-	for _, s := range []string{
-		"quota", "rate limit", "usage limit", "out of tokens", "token expired",
-		"not authenticated", "authrequired",
-		// Claude CLI headless auth prompts (issue #387)
-		"not logged in", "please run /login", "session expired",
-	} {
-		if strings.Contains(lower, s) {
-			return true
+	for _, set := range []map[uint32]bool{state.starting, state.gaveUp, state.skipped} {
+		for n := range set {
+			handled[n] = true
 		}
 	}
-	return strings.Contains(lower, "isn't available in this environment") && strings.Contains(lower, "login")
+	return handled
 }
 
 func withinActiveWindow(start, end, hour uint8) bool {
@@ -323,5 +363,5 @@ func investigationPrompt(investigateIssue *string, defaultPrompt string, issueNu
 		template = *investigateIssue
 	}
 	template = strings.ReplaceAll(template, "{issueWord}", "issue")
-	return strings.ReplaceAll(template, "{issueRefs}", refs)
+	return strings.ReplaceAll(template, "{issueRefs}", refs) + verdictPrompt
 }

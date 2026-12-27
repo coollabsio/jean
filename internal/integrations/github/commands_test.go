@@ -596,3 +596,81 @@ exit 1
 		t.Errorf("404: %v", err)
 	}
 }
+
+func TestListOpenIssuesReadsEveryPageAndTheAuthorRole(t *testing.T) {
+	h := newHarness(t)
+	fakeGh(t, func(args []string) procOutput {
+		if slices.Contains(args, "cursor=c1") {
+			return ok(`{"data":{"repository":{"issues":{"nodes":[{"number":1,"authorAssociation":"MEMBER","labels":{"nodes":[]}}],"pageInfo":{"hasNextPage":false,"endCursor":"c2"}}}}}`)
+		}
+		return ok(`{"data":{"repository":{"issues":{"nodes":[{"number":2,"authorAssociation":"CONTRIBUTOR","labels":{"nodes":[{"name":"bug"}]}}],"pageInfo":{"hasNextPage":true,"endCursor":"c1"}}}}}`)
+	})
+	got, err := ListOpenIssues(h.rt, t.TempDir())
+	want := []OpenIssue{{Number: 2, Labels: []string{"bug"}}, {Number: 1, Labels: []string{}, TrustedAuthor: true}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v (%v)", got, err)
+	}
+}
+
+// A label is an approval only when another person added it to the text as it is
+// now.
+func TestLabelConfirmsOnlyTheCurrentText(t *testing.T) {
+	label := func(actor, at string) string {
+		return `{"__typename":"LabeledEvent","createdAt":"` + at + `","actor":` + actor + `,"label":{"name":"bug"}}`
+	}
+	const (
+		maintainer = `{"__typename":"User","login":"m"}`
+		author     = `{"__typename":"User","login":"a"}`
+		bot        = `{"__typename":"Bot","login":"triage"}`
+		t1         = "2026-01-01T00:00:00Z"
+		t2         = "2026-01-02T00:00:00Z"
+	)
+	rename := func(actor, at string) string {
+		return `{"__typename":"RenamedTitleEvent","createdAt":"` + at + `","actor":` + actor + `}`
+	}
+	edit := func(editor, at string) string { return `"editor":` + editor + `,"lastEditedAt":"` + at + `",` }
+	for name, c := range map[string]struct {
+		edit, events string
+		want         bool
+	}{
+		"maintainer":                      {"", label(maintainer, t1), true},
+		"author":                          {"", label(author, t1), false},
+		"bot":                             {"", label(bot, t1), false},
+		"deleted account":                 {"", label("null", t1), false},
+		"no event (issue template)":       {"", "", false},
+		"author edits after the label":    {edit(author, t2), label(maintainer, t1), false},
+		"author edits at the same time":   {edit(author, t1), label(maintainer, t1), false},
+		"unknown editor after the label":  {edit("null", t2), label(maintainer, t1), false},
+		"maintainer edits after":          {edit(maintainer, t2), label(maintainer, t1), true},
+		"label added again after an edit": {edit(author, t1), label(maintainer, t1) + "," + label(maintainer, t2), true},
+		"author renames after the label":  {"", label(maintainer, t1) + "," + rename(author, t2), false},
+		"maintainer renames after":        {"", label(maintainer, t1) + "," + rename(maintainer, t2), true},
+		"bot adds a removed label again":  {"", label(maintainer, t1) + "," + label(bot, t2), false},
+	} {
+		h := newHarness(t)
+		fakeGh(t, func(args []string) procOutput {
+			if !slices.Contains(args, "number=4") {
+				t.Errorf("args %v", args)
+			}
+			return ok(`{"data":{"repository":{"issue":{"number":4,"state":"OPEN","authorAssociation":"NONE","author":{"__typename":"User","login":"a"},` + c.edit +
+				`"labels":{"nodes":[{"name":"bug"}]},"closedByPullRequestsReferences":{"nodes":[{"state":"OPEN"}]},"timelineItems":{"nodes":[` + c.events + `]}}}}}`)
+		})
+		got, err := GetOpenIssue(h.rt, t.TempDir(), 4)
+		if err != nil || got == nil || !got.HasOpenPR {
+			t.Fatalf("%s: %+v (%v)", name, got, err)
+		}
+		if confirmed := slices.Contains(got.ConfirmedLabels, "bug"); confirmed != c.want {
+			t.Errorf("%s: confirmed %v", name, confirmed)
+		}
+	}
+}
+
+func TestGetOpenIssueIsNilForAClosedIssue(t *testing.T) {
+	h := newHarness(t)
+	fakeGh(t, func([]string) procOutput {
+		return ok(`{"data":{"repository":{"issue":{"number":4,"state":"CLOSED"}}}}`)
+	})
+	if got, err := GetOpenIssue(h.rt, t.TempDir(), 4); err != nil || got != nil {
+		t.Fatalf("got %+v (%v)", got, err)
+	}
+}

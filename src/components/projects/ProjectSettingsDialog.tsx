@@ -230,7 +230,7 @@ function ProjectSettingsDialogContent({
                   <IntegrationsPane projectId={safeProjectId} />
                 )}
                 {activePane === 'auto-fix' && (
-                  <AutoFixPane projectId={safeProjectId} />
+                  <AutoFixPane key={safeProjectId} projectId={safeProjectId} />
                 )}
                 {activePane === 'magic-prompts' && (
                   <MagicPromptsPane projectId={safeProjectId} />

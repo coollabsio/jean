@@ -184,41 +184,184 @@ func issueTotalCount(rt *core.Runtime, projectPath, state, repo string) (uint32,
 	return uint32(*resp.TotalCount), true
 }
 
-// OpenIssue is an open issue's number and label names, for Mr. Robot scans.
+// OpenIssue is an open issue as Mr. Robot scans see it.
 type OpenIssue struct {
 	Number uint32
+	// Title is text from any GitHub user: show it, but do not send it to an agent.
+	Title  string
 	Labels []string
+	// TrustedAuthor: the author can write to the repository.
+	TrustedAuthor bool
+	// ConfirmedLabels are the labels that a person other than the author
+	// added after the author's last change of the title or text.
+	ConfirmedLabels []string
+	// HasOpenPR: an open pull request closes the issue.
+	HasOpenPR bool
 }
 
-// ListOpenIssueLabels returns the numbers and labels of open issues, without
-// bodies or the search-API total.
-func ListOpenIssueLabels(rt *core.Runtime, projectPath string) ([]OpenIssue, error) {
-	out, err := runGh(rt, projectPath, "gh issue list", "issue", "list", "--json", "number,labels", "-L", "1000", "--state", "open")
+// IsTrustedAssociation reports a GitHub author association that only people
+// with a role in the repository have. "CONTRIBUTOR" is not one: any merged
+// pull request gives it.
+func IsTrustedAssociation(association string) bool {
+	switch association {
+	case "OWNER", "MEMBER", "COLLABORATOR":
+		return true
+	}
+	return false
+}
+
+// openIssueFields: `gh issue list` has no author association or label history.
+const openIssueFields = `number title state authorAssociation author{login} editor{login} lastEditedAt labels(first:100){nodes{name}} closedByPullRequestsReferences(first:10,includeClosedPrs:false){nodes{state}} timelineItems(last:50,itemTypes:[LABELED_EVENT,RENAMED_TITLE_EVENT]){nodes{__typename ... on LabeledEvent{createdAt actor{__typename login} label{name}} ... on RenamedTitleEvent{createdAt actor{__typename login}}}}`
+
+const openIssuesQuery = `query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){issues(first:100,after:$cursor,states:OPEN,orderBy:{field:CREATED_AT,direction:DESC}){nodes{` + openIssueFields + `} pageInfo{hasNextPage endCursor}}}}`
+
+const openIssueQuery = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){` + openIssueFields + `}}}`
+
+// openIssuesPages limits a listing to 1,000 issues.
+const openIssuesPages = 10
+
+type issueActor struct {
+	Type  string `json:"__typename"`
+	Login string `json:"login"`
+}
+
+// openIssueNode is openIssueFields. A deleted account is a null actor.
+type openIssueNode struct {
+	Number            uint32      `json:"number"`
+	Title             string      `json:"title"`
+	State             string      `json:"state"`
+	AuthorAssociation string      `json:"authorAssociation"`
+	Author            *issueActor `json:"author"`
+	Editor            *issueActor `json:"editor"`
+	LastEditedAt      string      `json:"lastEditedAt"`
+	Labels            struct {
+		Nodes []struct {
+			Name string `json:"name"`
+		} `json:"nodes"`
+	} `json:"labels"`
+	ClosedBy struct {
+		Nodes []struct {
+			State string `json:"state"`
+		} `json:"nodes"`
+	} `json:"closedByPullRequestsReferences"`
+	Timeline struct {
+		Nodes []struct {
+			Type      string      `json:"__typename"`
+			CreatedAt string      `json:"createdAt"`
+			Actor     *issueActor `json:"actor"`
+			Label     struct {
+				Name string `json:"name"`
+			} `json:"label"`
+		} `json:"nodes"`
+	} `json:"timelineItems"`
+}
+
+func (n *openIssueNode) issue() OpenIssue {
+	issue := OpenIssue{Number: n.Number, Title: n.Title, Labels: []string{}, TrustedAuthor: IsTrustedAssociation(n.AuthorAssociation)}
+	for _, l := range n.Labels.Nodes {
+		issue.Labels = append(issue.Labels, l.Name)
+	}
+	for _, pr := range n.ClosedBy.Nodes {
+		issue.HasOpenPR = issue.HasOpenPR || pr.State == "OPEN"
+	}
+	// An unknown account counts as the author.
+	byOther := func(a *issueActor) bool { return a != nil && (n.Author == nil || a.Login != n.Author.Login) }
+
+	// The timestamps are RFC 3339 in UTC, so they sort as text.
+	changedAt := ""
+	if n.LastEditedAt != "" && !byOther(n.Editor) {
+		changedAt = n.LastEditedAt
+	}
+	confirmedAt := map[string]string{}
+	for _, e := range n.Timeline.Nodes {
+		switch {
+		case e.Type == "RenamedTitleEvent" && !byOther(e.Actor):
+			changedAt = max(changedAt, e.CreatedAt)
+		case e.Type == "LabeledEvent" && byOther(e.Actor) && e.Actor.Type == "User":
+			confirmedAt[e.Label.Name] = e.CreatedAt
+		case e.Type == "LabeledEvent":
+			// Bots add labels by content, which the author controls. This event
+			// also means that an earlier label was removed.
+			delete(confirmedAt, e.Label.Name)
+		}
+	}
+	for _, label := range issue.Labels {
+		if at := confirmedAt[label]; at != "" && at > changedAt {
+			issue.ConfirmedLabels = append(issue.ConfirmedLabels, label)
+		}
+	}
+	return issue
+}
+
+// queryRepository runs a GraphQL query on the project's repository and
+// decodes data.repository.
+func queryRepository(rt *core.Runtime, projectPath, query string, into any, args ...string) error {
+	args = append([]string{"api", "graphql", "-F", "owner={owner}", "-F", "name={repo}", "-f", "query=" + query}, args...)
+	out, err := runGh(rt, projectPath, "gh api graphql", args...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if !out.ok {
 		if IsGhCLIAuthError(out.stderr) {
-			return nil, errors.New(errGhNotAuthenticated)
+			return errors.New(errGhNotAuthenticated)
 		}
-		return nil, fmt.Errorf("gh issue list failed: %s", strings.TrimSpace(out.stderr))
+		return fmt.Errorf("gh api graphql failed: %s", strings.TrimSpace(out.stderr))
 	}
-	var entries []struct {
-		Number uint32  `json:"number"`
-		Labels []Label `json:"labels"`
+	var resp struct {
+		Data struct {
+			Repository json.RawMessage `json:"repository"`
+		} `json:"data"`
 	}
-	if err := json.Unmarshal([]byte(out.stdout), &entries); err != nil {
-		return nil, fmt.Errorf("Failed to parse gh issue list output: %v", err)
+	if err = json.Unmarshal([]byte(out.stdout), &resp); err == nil {
+		err = json.Unmarshal(resp.Data.Repository, into)
 	}
-	issues := make([]OpenIssue, 0, len(entries))
-	for _, e := range entries {
-		names := make([]string, 0, len(e.Labels))
-		for _, l := range e.Labels {
-			names = append(names, l.Name)
+	if err != nil {
+		return fmt.Errorf("Failed to parse gh issues response: %v", err)
+	}
+	return nil
+}
+
+// ListOpenIssues returns the open issues, newest first, without bodies.
+func ListOpenIssues(rt *core.Runtime, projectPath string) ([]OpenIssue, error) {
+	issues := []OpenIssue{}
+	var cursor []string
+	for range openIssuesPages {
+		var repo struct {
+			Issues struct {
+				Nodes    []openIssueNode `json:"nodes"`
+				PageInfo struct {
+					HasNextPage bool   `json:"hasNextPage"`
+					EndCursor   string `json:"endCursor"`
+				} `json:"pageInfo"`
+			} `json:"issues"`
 		}
-		issues = append(issues, OpenIssue{Number: e.Number, Labels: names})
+		if err := queryRepository(rt, projectPath, openIssuesQuery, &repo, cursor...); err != nil {
+			return nil, err
+		}
+		for i := range repo.Issues.Nodes {
+			issues = append(issues, repo.Issues.Nodes[i].issue())
+		}
+		if !repo.Issues.PageInfo.HasNextPage {
+			break
+		}
+		cursor = []string{"-f", "cursor=" + repo.Issues.PageInfo.EndCursor}
 	}
 	return issues, nil
+}
+
+// GetOpenIssue returns one issue, nil when it is closed.
+func GetOpenIssue(rt *core.Runtime, projectPath string, number uint32) (*OpenIssue, error) {
+	var repo struct {
+		Issue *openIssueNode `json:"issue"`
+	}
+	if err := queryRepository(rt, projectPath, openIssueQuery, &repo, "-F", fmt.Sprintf("number=%d", number)); err != nil {
+		return nil, err
+	}
+	if repo.Issue == nil || repo.Issue.State != "OPEN" {
+		return nil, nil
+	}
+	issue := repo.Issue.issue()
+	return &issue, nil
 }
 
 func searchIssuesOnce(rt *core.Runtime, projectPath, query string, source *LinkedRepo) ([]Issue, error) {

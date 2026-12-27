@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"strings"
 	"sync"
 	"time"
 
@@ -32,7 +31,7 @@ const (
 	// recovered by the scan.
 	worktreeCreationTimeout = 30 * time.Minute
 
-	yoloPrompt = "[Mr. Robot Full access]\nPlan approved automatically. Begin a new Full access execution turn now. Execute the approved plan, implement the fixes immediately, and do not continue planning or ask for confirmation."
+	yoloPrompt = "[Mr. Robot Full access]\nPlan approved automatically. Begin a new Full access execution turn now. Execute the approved plan, implement the fixes immediately, and do not continue planning or ask for confirmation. Then run the project's checks that cover the change (tests, typecheck, lint) and fix the failures. Do not commit, push, or open a pull request."
 )
 
 // robot is the process-wide Mr. Robot state the commands and the loop share.
@@ -80,9 +79,7 @@ func (s *state) onEvent(ctx context.Context, rt *core.Runtime, event string, pay
 		}
 		go func() {
 			s.recordSessionActivity(rt, *p.SessionID, "Session failed: "+*p.Error)
-			if isBackendQuotaOrAuthError(*p.Error) {
-				s.stopForSessionError(rt, *p.SessionID, *p.Error)
-			}
+			s.handleSessionError(ctx, rt, *p.SessionID, *p.Error)
 		}()
 	case "chat:done", "chat:cancelled":
 		var p struct {
@@ -113,6 +110,7 @@ func (s *state) run(ctx context.Context, rt *core.Runtime) {
 		s.runYoloWatch(ctx, rt)
 		if gate.mayBeNeeded(rt) {
 			gate.observe(s.scan(ctx, rt))
+			s.advancePipelines(ctx, rt)
 		}
 		select {
 		case <-ctx.Done():
@@ -210,7 +208,7 @@ func (s *state) scanProject(ctx context.Context, rt *core.Runtime, data *project
 		}
 	}
 
-	issues, err := github.ListOpenIssueLabels(rt, project.Path)
+	issues, err := github.ListOpenIssues(rt, project.Path)
 	if err != nil {
 		log.Printf("Mr. Robot: failed to list issues for %s: %v", project.Name, err)
 		if until, paused := gh.RecordFailure(gh.GraphQL, err.Error()); paused {
@@ -219,20 +217,12 @@ func (s *state) scanProject(ctx context.Context, rt *core.Runtime, data *project
 		s.recordProjectError(project.ID, "Failed to list GitHub issues: "+err.Error())
 		return
 	}
-	candidates := 0
-	for _, p := range buildIssuePreview(issues, worktrees, &settings, s.startingIssues(project.ID), s.gaveUpIssues(project.ID)) {
-		if p.Selected {
-			candidates++
-		}
-	}
-	summary := fmt.Sprintf("%d open issues · %d next scan candidates", len(issues), candidates)
-	s.setScanSummary(project.ID, summary)
-	s.recordActivity(project.ID, summary, nil)
+	known := s.issueState(project)
 
-	// Worktrees whose issue closed or no longer matches the label filters are
+	// Worktrees whose issue closed, is no longer eligible, or was skipped are
 	// left in place (they may hold uncommitted work), but they stop using
 	// capacity, their investigation is stopped, and they never go to yolo.
-	inactive := inactiveWorktreeIDs(worktrees, issues, &settings)
+	inactive := inactiveWorktreeIDs(worktrees, issues, &settings, known.skipped)
 	s.clearPendingForWorktrees(inactive)
 	for i := range worktrees {
 		if inactive[worktrees[i].ID] {
@@ -240,27 +230,29 @@ func (s *state) scanProject(ctx context.Context, rt *core.Runtime, data *project
 		}
 	}
 
-	starting := s.startingIssues(project.ID)
-	gaveUp := s.gaveUpIssues(project.ID)
 	var active []*projects.Worktree
 	for i := range worktrees {
 		if isLiveAutoFix(&worktrees[i]) && !inactive[worktrees[i].ID] {
 			active = append(active, &worktrees[i])
 		}
 	}
-	s.recoverWorktrees(ctx, rt, project, &settings, active, starting, gaveUp)
+	s.resumeInterrupted(ctx, rt, project, &settings, active)
+	s.recoverWorktrees(ctx, rt, project, &settings, active, known.starting, known.gaveUp)
 
-	activeCount := len(active) + len(starting)
-	maxParallel := int(max(settings.MaxParallelWorktrees, 1))
-	if activeCount >= maxParallel {
-		return
+	var start []uint32
+	for _, p := range buildIssuePreview(issues, worktrees, &settings, known, s.projectCapacity(rt, &settings, active, known)) {
+		if p.Selected {
+			start = append(start, p.IssueNumber)
+		}
 	}
-	limit := min(int(max(settings.IssueLimit, 1)), maxParallel-activeCount)
-	handled := handledIssueNumbers(worktrees, starting, gaveUp)
-	for _, number := range selectIssueNumbersToStart(issues, handled, settings.IncludedLabels, settings.ExcludedLabels, limit) {
-		key := startingKey{projectID: project.ID, issueNumber: number}
-		s.setStarting(key, true)
-		go s.startIssue(ctx, rt, *project, settings, key)
+	summary := fmt.Sprintf("%d open issues · %d next scan candidates", len(issues), len(start))
+	s.setScanSummary(project.ID, summary)
+	s.recordActivity(project.ID, summary, nil)
+	for _, number := range start {
+		if err := s.beginStart(ctx, rt, *project, settings, number, false); err != nil {
+			// The user started this or another issue during the scan.
+			s.recordActivity(project.ID, "Not started: "+err.Error(), &number)
+		}
 	}
 }
 
@@ -268,12 +260,16 @@ func (s *state) scanProject(ctx context.Context, rt *core.Runtime, data *project
 // git, or session storage; backend quota/auth failures arrive later through
 // chat:error.
 func (s *state) startIssue(ctx context.Context, rt *core.Runtime, project projects.Project, settings projects.ProjectAutoFixSettings, key startingKey) {
-	defer s.setStarting(key, false)
+	defer s.releaseStarting(key)
 	number := key.issueNumber
 	err := s.startIssueAutoFix(ctx, rt, &project, &settings, number)
-	if err == nil {
+	if err == nil || errors.Is(err, errNotEligible) {
 		s.clearIssueFailure(project.ID, number)
-		s.recordActivity(project.ID, "Planning started", &number)
+		message := "Planning started"
+		if err != nil {
+			message = "Not started: " + err.Error()
+		}
+		s.recordActivity(project.ID, message, &number)
 		return
 	}
 	log.Printf("Mr. Robot: issue #%d failed for %s: %v", number, project.Name, err)
@@ -286,19 +282,35 @@ func (s *state) startIssue(ctx context.Context, rt *core.Runtime, project projec
 	s.recordIssueFailure(project.ID, number, err.Error())
 }
 
+var errNotEligible = errors.New("the issue changed, closed, or got a pull request after the scan")
+
 func (s *state) startIssueAutoFix(ctx context.Context, rt *core.Runtime, project *projects.Project, settings *projects.ProjectAutoFixSettings, number uint32) error {
+	created := false
+	defer func() {
+		if !created {
+			releaseStart(rt, project.ID)
+		}
+	}()
 	issue, err := github.GetIssue(rt, project.Path, number, "")
 	if err != nil {
 		return err
 	}
-	// The issue may have closed between the scan and this fetch.
-	if !strings.EqualFold(issue.State, "open") {
-		log.Printf("Mr. Robot: skipping issue #%d because it is no longer open", number)
-		return nil
+	// Check again after the text was read: the author may have edited it since
+	// the scan.
+	current, err := github.GetOpenIssue(rt, project.Path, number)
+	if err != nil {
+		return err
 	}
-	comments := issue.Comments
-	if comments == nil {
-		comments = []github.Comment{}
+	if current == nil || current.HasOpenPR ||
+		!isEligible(*current, normalizedLabelSet(settings.IncludedLabels), normalizedLabelSet(settings.ExcludedLabels)) {
+		return errNotEligible
+	}
+	// Anyone can comment on a public issue, also after a label made it eligible.
+	comments := []github.Comment{}
+	for _, c := range issue.Comments {
+		if github.IsTrustedAssociation(c.AuthorAssociation) {
+			comments = append(comments, c)
+		}
 	}
 	worktree, err := createWorktree(ctx, rt, project.ID, github.IssueContext{
 		Number: issue.Number, Title: issue.Title, Body: issue.Body, Comments: comments,
@@ -306,6 +318,7 @@ func (s *state) startIssueAutoFix(ctx context.Context, rt *core.Runtime, project
 	if err != nil {
 		return err
 	}
+	created = true
 	return s.startInvestigation(ctx, rt, project, settings, worktree)
 }
 
@@ -417,6 +430,7 @@ func (s *state) startInvestigation(ctx context.Context, rt *core.Runtime, projec
 		"worktreePath":      worktree.Path,
 		"message":           prompt,
 		"model":             planModel,
+		"effortLevel":       settings.PlanningEffort,
 		"backend":           settings.PlanningBackend,
 		"provider":          provider,
 		"customProfileName": provider,
@@ -446,8 +460,11 @@ func newPendingYolo(project *projects.Project, settings *projects.ProjectAutoFix
 		worktreeID:   worktree.ID,
 		worktreePath: worktree.Path,
 		sessionID:    sessionID,
+		issueNumber:  clonePtr(worktree.IssueNumber),
+		openPR:       settings.AutoPREnabled,
 		backend:      settings.YoloBackend,
 		model:        clonePtr(settings.YoloModel),
+		effort:       clonePtr(settings.YoloEffort),
 		provider:     normalizeClaudeProvider(settings.YoloBackend, settings.YoloProvider),
 	}
 }
@@ -487,8 +504,8 @@ func (s *state) recoverWorktrees(ctx context.Context, rt *core.Runtime, project 
 		}
 		for i := range sessions.Sessions {
 			session := &sessions.Sessions[i]
-			if session.ArchivedAt == nil && session.WaitingForInputType != nil &&
-				*session.WaitingForInputType == "plan" && session.PendingPlanMessageID != nil {
+			if session.ArchivedAt == nil && waitsForPlanApproval(session.WaitingForInputType) &&
+				session.PendingPlanMessageID != nil && !s.heldForUser(rt, settings, session.ID) {
 				s.queueYolo(newPendingYolo(project, settings, worktree, session.ID))
 			}
 		}
@@ -553,11 +570,20 @@ func (s *state) watchPendingYolo(ctx context.Context, rt *core.Runtime, sessionI
 // approval.
 func (s *state) tryStartYolo(ctx context.Context, rt *core.Runtime, sessionID string) {
 	entry, ok := s.pendingYolo(sessionID)
-	if !ok {
+	if !ok || s.isQuotaPaused(entry.projectID) {
 		return
 	}
 	metadata, err := store.LoadMetadata(rt, sessionID)
-	if err != nil || metadata == nil || metadata.WaitingForInputType == nil || *metadata.WaitingForInputType != "plan" {
+	if err != nil || metadata == nil {
+		return
+	}
+	if !waitsForPlanApproval(metadata.WaitingForInputType) {
+		// An agent can answer needs-info as text, without a plan to approve.
+		if n := len(metadata.Runs); n > 0 && metadata.Runs[n-1].Status == model.RunCompleted && !metadata.WaitingForInput {
+			if verdict := s.sessionVerdict(rt, metadata); verdict == verdictNeedInfo || verdict == verdictTooLarge {
+				s.holdForUser(entry, verdict)
+			}
+		}
 		return
 	}
 	// Mr. Robot (or its auto-yolo option) may have been switched off while
@@ -567,22 +593,45 @@ func (s *state) tryStartYolo(ctx context.Context, rt *core.Runtime, sessionID st
 		s.dropPendingYolo(sessionID)
 		return
 	}
+	if verdict := s.sessionVerdict(rt, metadata); verdict != verdictReady {
+		if registry.IsSessionActivelyManaged(sessionID) {
+			return // the reply may not be saved yet
+		}
+		s.holdForUser(entry, verdict)
+		return
+	}
 	if !s.claimYolo(sessionID) {
 		return
 	}
-	s.recordActivity(entry.projectID, "Building started", nil)
+	s.recordActivity(entry.projectID, "Building started", clonePtr(entry.issueNumber))
 	go s.runYoloStart(ctx, rt, entry)
+}
+
+// holdForUser stops waiting for the plan. The next scan queues the session
+// again when a new plan is ready.
+func (s *state) holdForUser(entry pendingYolo, verdict planVerdict) {
+	if s.dropPendingYolo(entry.sessionID) {
+		s.recordActivity(entry.projectID, "Waits for you: "+verdict.explain(), clonePtr(entry.issueNumber))
+	}
 }
 
 func (s *state) runYoloStart(ctx context.Context, rt *core.Runtime, entry pendingYolo) {
 	err := approvePlanAndStartYolo(ctx, rt, entry)
+	if err != nil && isBackendQuotaError(err.Error()) {
+		// Before the release, so that the pipeline does not see a failed turn.
+		if metadata, loadErr := store.LoadMetadata(rt, entry.sessionID); loadErr == nil && metadata != nil {
+			s.interrupt(entry.projectID, len(metadata.Runs), yoloRequest(entry))
+		}
+	}
 	s.releaseYolo(entry.sessionID)
 	if err == nil {
 		return
 	}
 	log.Printf("Mr. Robot: yolo start failed: %v", err)
 	switch {
-	case isBackendQuotaOrAuthError(err.Error()):
+	case isBackendQuotaError(err.Error()):
+		s.pauseForQuota(ctx, rt, entry.projectID, entry.backend, entry.provider)
+	case isBackendAuthError(err.Error()):
 		s.emitStopped(rt, entry.projectID, entry.projectName, entry.backend, err.Error())
 	case entry.attempts+1 >= maxAttempts:
 		s.recordProjectError(entry.projectID, fmt.Sprintf(
@@ -621,17 +670,14 @@ func approvePlanAndStartYolo(ctx context.Context, rt *core.Runtime, entry pendin
 		}
 	}
 
-	yoloModel := defaultModelForBackend(entry.backend)
-	if entry.model != nil {
-		yoloModel = *entry.model
-	}
+	request := yoloRequest(entry)
 	for _, step := range []struct {
 		command string
 		key     string
 		value   any
 	}{
 		{"set_session_backend", "backend", entry.backend},
-		{"set_session_model", "model", yoloModel},
+		{"set_session_model", "model", *request.Model},
 		{"set_session_provider", "provider", entry.provider},
 	} {
 		if _, err := dispatch(ctx, rt, step.command, with(step.key, step.value)); err != nil {
@@ -647,10 +693,28 @@ func approvePlanAndStartYolo(ctx context.Context, rt *core.Runtime, entry pendin
 		})
 	}
 
+	if entry.openPR {
+		run := projects.AutoFixRun{Stage: projects.StageBuilding, SessionID: entry.sessionID, Runs: len(metadata.Runs)}
+		if err := saveRun(rt, entry.worktreeID, &run); err != nil {
+			return err
+		}
+	}
+	_, err = backend.Send(context.WithoutCancel(ctx), rt, request)
+	return err
+}
+
+func yoloRequest(entry pendingYolo) backend.SendRequest {
+	yoloModel := defaultModelForBackend(entry.backend)
+	if entry.model != nil {
+		yoloModel = *entry.model
+	}
 	mode := "yolo"
 	thinking := model.ThinkingOff
 	effort := model.EffortMedium
-	_, err = backend.Send(context.WithoutCancel(ctx), rt, backend.SendRequest{
+	if entry.effort != nil {
+		effort = model.EffortLevel(*entry.effort)
+	}
+	return backend.SendRequest{
 		SessionID:         entry.sessionID,
 		WorktreeID:        entry.worktreeID,
 		WorktreePath:      entry.worktreePath,
@@ -661,8 +725,7 @@ func approvePlanAndStartYolo(ctx context.Context, rt *core.Runtime, entry pendin
 		EffortLevel:       &effort,
 		CustomProfileName: clonePtr(entry.provider),
 		Backend:           &entry.backend,
-	})
-	return err
+	}
 }
 
 // enterYoloState is the update_session_state call of
@@ -727,23 +790,10 @@ func (s *state) recordSessionActivity(rt *core.Runtime, sessionID, message strin
 	}
 }
 
-// stopForSessionError stops Mr. Robot for the project owning the session
-// when a backend quota/auth error hits one of its worktrees.
-func (s *state) stopForSessionError(rt *core.Runtime, sessionID, errText string) {
-	metadata, data, worktree := autoFixWorktree(rt, sessionID)
-	if worktree == nil {
-		return
-	}
-	project := data.FindProject(worktree.ProjectID)
-	if project == nil {
-		return
-	}
-	s.emitStopped(rt, project.ID, project.Name, metadata.Backend.String(), errText)
-}
-
+// emitStopped switches Mr. Robot off for the project after a login error.
 func (s *state) emitStopped(rt *core.Runtime, projectID, projectName, backendName, errText string) {
 	s.clearPendingForProject(projectID)
-	s.recordProjectError(projectID, fmt.Sprintf("Stopped after a %s quota/auth error: %s", backendName, errText))
+	s.recordProjectError(projectID, fmt.Sprintf("Stopped after a %s login error: %s", backendName, errText))
 	// chat:error and the yolo start path can report the same failure. Only
 	// notify when this call switched Mr. Robot off.
 	if !disableProjectAutoFix(rt, projectID) {

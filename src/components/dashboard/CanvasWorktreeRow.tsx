@@ -4,6 +4,7 @@ import {
   ArrowUpDown,
   CircleDot,
   Code,
+  EyeOff,
   GitBranch,
   GitBranchPlus,
   GitMerge,
@@ -11,6 +12,7 @@ import {
   GitPullRequestArrow,
   ShieldAlert,
   Tag,
+  Undo2,
 } from '@/components/icons/reicon'
 import { WorkingWaveform } from '@/components/ui/status-indicator'
 import { GitStatusBadges } from '@/components/ui/git-status-badges'
@@ -21,7 +23,12 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
-import { compactRowClass, RowAge } from '@/components/worktree/compact-list'
+import {
+  compactRowClass,
+  ROW_ACTION_BUTTON,
+  RowActions,
+  RowAge,
+} from '@/components/worktree/compact-list'
 import { ServerTag } from '@/components/projects/ServerTag'
 import { canCreateWorktreeFromBranch } from '@/components/projects/useNewWorktreeFromBranch'
 import {
@@ -60,7 +67,7 @@ import {
   isStaleActivity,
   toMilliseconds,
 } from './worktree-row-status'
-import { getCanvasRowAttention } from './canvas-row-state'
+import { getCanvasRowAttention, type CanvasRowState } from './canvas-row-state'
 import { getCanvasDiffRequest } from './canvas-diff-request'
 
 function useCanvasRowVisibility() {
@@ -177,6 +184,10 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
   onNewWorktreeFromBranch,
   onResolveConflicts,
   disableTextSelection = false,
+  statusText,
+  statusState,
+  issueSkipped = false,
+  onToggleIssueSkipped,
 }: {
   worktree: Worktree
   projectId: string
@@ -200,6 +211,13 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
   onNewWorktreeFromBranch?: (worktree: Worktree) => void
   onResolveConflicts?: (worktree: Worktree) => void
   disableTextSelection?: boolean
+  /** Replaces the branch, for example the Mr. Robot step */
+  statusText?: string
+  /** State of that step; it applies also while no session runs */
+  statusState?: CanvasRowState
+  issueSkipped?: boolean
+  /** Shows a button that makes Mr. Robot skip or allow the issue */
+  onToggleIssueSkipped?: (issueNumber: number, skipped: boolean) => void
 }) {
   const { elementRef: rowVisibilityRef, isVisible } = useCanvasRowVisibility()
   // The right panel's GitHub tab follows the selected row
@@ -349,8 +367,10 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
   const labels = [...getWorktreeLabels(worktree), ...uniqueSessionLabels].sort(
     (a, b) => a.name.localeCompare(b.name)
   )
-  const waitingCount = sessionMetrics?.waitingCount ?? 0
-  const runningCount = sessionMetrics?.runningCount ?? 0
+  const waitingCount =
+    sessionMetrics?.waitingCount || (statusState === 'waiting' ? 1 : 0)
+  const runningCount =
+    sessionMetrics?.runningCount || (statusState === 'running' ? 1 : 0)
   const isStale =
     !isBase &&
     runningCount === 0 &&
@@ -434,7 +454,18 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
       >
         {rowTitle}
       </span>
-      {!compact && branchText && (
+      {statusText && (
+        <span
+          title={statusText}
+          className={cn(
+            'min-w-0 truncate text-xs',
+            statusState === 'waiting' ? 'text-warning' : 'text-muted-foreground'
+          )}
+        >
+          {statusText}
+        </span>
+      )}
+      {!compact && branchText && !statusText && (
         <span
           title={branchText}
           className="hidden min-w-0 max-w-52 truncate text-xs text-muted-foreground/70 md:inline"
@@ -485,6 +516,26 @@ export const CanvasWorktreeRow = memo(function CanvasWorktreeRow({
           </span>
         ))}
       <span className="flex-1" />
+      {onToggleIssueSkipped && worktree.issue_number && (
+        <RowActions shown={issueSkipped}>
+          <button
+            type="button"
+            title={issueSkipped ? 'Allow issue' : 'Skip issue'}
+            aria-label={issueSkipped ? 'Allow issue' : 'Skip issue'}
+            className={ROW_ACTION_BUTTON}
+            onKeyDown={e => e.stopPropagation()}
+            onClick={() =>
+              onToggleIssueSkipped(worktree.issue_number ?? 0, !issueSkipped)
+            }
+          >
+            {issueSkipped ? (
+              <Undo2 className="size-3.5" />
+            ) : (
+              <EyeOff className="size-3.5" />
+            )}
+          </button>
+        </RowActions>
+      )}
       {/* With several servers listed, each row names its server. */}
       {serverProject && (
         // Fixed width so the badges line up; long names truncate.

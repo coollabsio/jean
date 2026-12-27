@@ -39,7 +39,7 @@ func str(s string) *string { return &s }
 func issues(spec ...any) []github.OpenIssue {
 	var out []github.OpenIssue
 	for i := 0; i < len(spec); i += 2 {
-		out = append(out, github.OpenIssue{Number: uint32(spec[i].(int)), Labels: spec[i+1].([]string)})
+		out = append(out, github.OpenIssue{Number: uint32(spec[i].(int)), Labels: spec[i+1].([]string), TrustedAuthor: true})
 	}
 	return out
 }
@@ -113,19 +113,25 @@ func TestActiveWindow(t *testing.T) {
 	}
 }
 
-func TestDetectsBackendQuotaOrAuthErrors(t *testing.T) {
+func TestSeparatesUsageLimitsFromLoginErrors(t *testing.T) {
 	for _, e := range []string{
-		"Codex token expired. Run `codex` to log in again.",
-		"Claude usage limit reached for this plan",
-		"Not logged in · Please run /login",
-		"/login isn't available in this environment.",
+		"You have hit your usage limit", "quota exceeded", "Rate limit reached", "out of tokens",
+		"You've hit your session limit", "Too Many Requests",
 	} {
-		if !isBackendQuotaOrAuthError(e) {
-			t.Errorf("%q not detected", e)
+		if !isBackendQuotaError(e) || isBackendAuthError(e) {
+			t.Errorf("%q is not only a usage limit", e)
 		}
 	}
-	if isBackendQuotaOrAuthError("worktree path already exists") {
-		t.Error("false positive")
+	for _, e := range []string{
+		"Codex token expired", "not authenticated", "AuthRequired", "Not logged in · Please run /login",
+		"session expired", "/login isn't available in this environment",
+	} {
+		if !isBackendAuthError(e) || isBackendQuotaError(e) {
+			t.Errorf("%q is not only a login error", e)
+		}
+	}
+	if e := "worktree path already exists"; isBackendAuthError(e) || isBackendQuotaError(e) {
+		t.Error("unrelated error detected")
 	}
 }
 
@@ -177,7 +183,7 @@ func TestSelectsAutoFixWorktreesWhoseIssueIsNoLongerLabelEligibleAsInactive(t *t
 
 func TestInvestigationPromptReusesInvestigateIssuePrompt(t *testing.T) {
 	custom := "Custom investigate {issueWord} prompt for {issueRefs}"
-	if got := investigationPrompt(&custom, preferences.DefaultInvestigateIssuePrompt, u32(42)); got != "Custom investigate issue prompt for #42" {
+	if got := investigationPrompt(&custom, preferences.DefaultInvestigateIssuePrompt, u32(42)); got != "Custom investigate issue prompt for #42"+verdictPrompt {
 		t.Fatalf("got %q", got)
 	}
 	blank := "  "
@@ -270,7 +276,8 @@ func TestPreviewMatchesSchedulerSelectionAndExplainsExclusions(t *testing.T) {
 	list := issues(1, []string{"BUG"}, 2, []string{"bug", "hold"}, 3, []string{"feature"},
 		4, []string{"bug"}, 5, []string{"bug"}, 6, []string{"bug"}, 7, []string{"bug"})
 	worktrees := []projects.Worktree{testWorktree("normal", u32(4), projects.OriginManual, nil)}
-	preview := buildIssuePreview(list, worktrees, &settings, map[uint32]bool{5: true}, map[uint32]bool{6: true})
+	preview := buildIssuePreview(list, worktrees, &settings,
+		issueState{starting: map[uint32]bool{5: true}, gaveUp: map[uint32]bool{6: true}}, capacity{slots: 8})
 	var selected []uint32
 	var reasons []string
 	for _, p := range preview {
@@ -291,31 +298,126 @@ func TestPreviewMatchesSchedulerSelectionAndExplainsExclusions(t *testing.T) {
 	}
 }
 
-func TestPreviewCapacityIgnoresClosedIneligibleAndArchivedRobotWorktrees(t *testing.T) {
+func TestUntrustedAuthorNeedsAnIncludedLabel(t *testing.T) {
+	outsider := github.OpenIssue{Number: 1, Labels: []string{"bug"}}
+	robot := []projects.Worktree{testWorktree("robot", u32(1), projects.OriginAutoFix, nil)}
 	settings := testSettings(true)
-	one := issues(1, []string{})
-	active := []projects.Worktree{testWorktree("robot", u32(1), projects.OriginAutoFix, nil)}
-	preview := buildIssuePreview(issues(2, []string{}, 1, []string{}), active, &settings, nil, nil)
-	if preview[0].Reason != "Waiting for capacity" || preview[0].Selected {
-		t.Fatalf("got %+v", preview[0])
+	got := buildIssuePreview([]github.OpenIssue{outsider}, nil, &settings, issueState{}, capacity{slots: 1})[0]
+	if got.Selected || got.Reason != "Author not trusted" {
+		t.Fatalf("no required label: %+v", got)
 	}
-	closed := []projects.Worktree{testWorktree("closed", u32(999), projects.OriginAutoFix, nil)}
-	if !buildIssuePreview(one, closed, &settings, nil, nil)[0].Selected {
-		t.Fatal("closed issue worktree used capacity")
+	if !inactiveWorktreeIDs(robot, []github.OpenIssue{outsider}, &settings, nil)["robot"] {
+		t.Fatal("existing worktree of an untrusted issue stays active")
 	}
-	archived := []projects.Worktree{testWorktree("archived", u32(999), projects.OriginAutoFix, u64(1))}
-	if !buildIssuePreview(one, archived, &settings, nil, nil)[0].Selected {
-		t.Fatal("archived worktree used capacity")
+	settings.IncludedLabels = []string{"bug"}
+	if got := buildIssuePreview([]github.OpenIssue{outsider}, nil, &settings, issueState{}, capacity{slots: 1})[0]; got.Selected || got.Reason != "A maintainer must add the label again" {
+		t.Fatalf("label not confirmed: %+v", got)
+	}
+	outsider.ConfirmedLabels = []string{"Bug"}
+	if got := buildIssuePreview([]github.OpenIssue{outsider}, nil, &settings, issueState{}, capacity{slots: 1})[0]; !got.Selected {
+		t.Fatalf("required label: %+v", got)
+	}
+}
+
+func TestSkippedIssueNeverStartsAndReleasesItsWorktree(t *testing.T) {
+	settings := testSettings(true)
+	list := issues(1, []string{}, 2, []string{})
+	skipped := issueState{skipped: map[uint32]bool{1: true}}
+	preview := buildIssuePreview(list, nil, &settings, skipped, capacity{slots: 1})
+	if preview[0].Reason != "Skipped" || preview[0].Selected || !preview[1].Selected {
+		t.Fatalf("got %+v", preview)
+	}
+	robot := []projects.Worktree{testWorktree("robot", u32(1), projects.OriginAutoFix, nil)}
+	if !inactiveWorktreeIDs(robot, list, &settings, skipped.skipped)["robot"] {
+		t.Fatal("skipped issue's worktree stays active")
+	}
+}
+
+func TestPreviewExplainsWhyNothingStarts(t *testing.T) {
+	settings := testSettings(true)
+	for want, room := range map[string]capacity{"Waiting for capacity": {}, "Waiting for your review": {reviewFull: true}} {
+		if got := buildIssuePreview(issues(1, []string{}), nil, &settings, issueState{}, room)[0]; got.Reason != want || got.Selected {
+			t.Fatalf("got %+v, want %s", got, want)
+		}
 	}
 }
 
 func TestPreviewJSONShape(t *testing.T) {
 	settings := testSettings(true)
-	data, err := json.Marshal(buildIssuePreview([]github.OpenIssue{{Number: 3}}, nil, &settings, nil, nil))
+	data, err := json.Marshal(buildIssuePreview([]github.OpenIssue{{Number: 3, Title: "Crash", TrustedAuthor: true}}, nil, &settings, issueState{}, capacity{slots: 1}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := string(data); got != `[{"issueNumber":3,"labels":[],"reason":"Next scan candidate","selected":true}]` {
+	if got := string(data); got != `[{"issueNumber":3,"title":"Crash","labels":[],"reason":"Next scan candidate","selected":true,"canStart":true}]` {
 		t.Fatalf("got %s", got)
+	}
+}
+
+// Mr. Robot's own pull request also links the issue: it must not stop the
+// worktree.
+func TestOpenPRStopsANewStartOnly(t *testing.T) {
+	settings := testSettings(true)
+	issue := []github.OpenIssue{{Number: 1, Labels: []string{}, TrustedAuthor: true, HasOpenPR: true}}
+	if got := buildIssuePreview(issue, nil, &settings, issueState{}, capacity{slots: 1})[0]; got.Selected || got.Reason != "Open PR exists" {
+		t.Fatalf("got %+v", got)
+	}
+	robot := []projects.Worktree{testWorktree("robot", u32(1), projects.OriginAutoFix, nil)}
+	if inactiveWorktreeIDs(robot, issue, &settings, nil)["robot"] {
+		t.Fatal("own pull request made the worktree inactive")
+	}
+}
+
+func TestParseVerdictTakesTheLastOne(t *testing.T) {
+	for text, want := range map[string]planVerdict{
+		"plan\nMR_ROBOT_VERDICT: ready":                               verdictReady,
+		"MR_ROBOT_VERDICT: ready\nplan\nMR_ROBOT_VERDICT: needs-info": verdictNeedInfo,
+		`{"plan":"x\nMR_ROBOT_VERDICT: too-large"}`:                   verdictTooLarge,
+		"MR_ROBOT_VERDICT: maybe":                                     verdictMissing,
+		"ready":                                                       verdictMissing,
+	} {
+		if got := parseVerdict(text); got != want {
+			t.Errorf("%q: got %q", text, got)
+		}
+	}
+}
+
+func TestFixPromptListsOnlyBlockingFindingsOfThisChange(t *testing.T) {
+	yes, no := true, false
+	prompt, n := fixPrompt([]reviewFinding{
+		{Severity: "critical", Title: "Crash", File: "a.go", Line: u32(3), Suggestion: str("Check nil")},
+		{Severity: "warning", Blocking: &yes, Title: "Leak", File: "b.go"},
+		{Severity: "critical", IntroducedByDiff: &no, Title: "Old bug", File: "c.go"},
+		{Severity: "suggestion", Title: "Rename", File: "d.go"},
+	})
+	if n != 2 || !strings.Contains(prompt, "1. Crash (a.go:3)") || !strings.Contains(prompt, "Suggestion: Check nil") ||
+		!strings.Contains(prompt, "2. Leak (b.go)") || strings.Contains(prompt, "Old bug") || strings.Contains(prompt, "Rename") {
+		t.Fatalf("%d findings in %s", n, prompt)
+	}
+}
+
+func TestStartOrderIsPriorityLabelThenOldest(t *testing.T) {
+	list := issues(9, []string{}, 8, []string{"P2"}, 7, []string{"p1", "p2"}, 6, []string{"P1"}, 2, []string{})
+	var got []uint32
+	for _, issue := range startOrder(list, []string{"P1", "P2"}) {
+		got = append(got, issue.Number)
+	}
+	if !slices.Equal(got, []uint32{6, 7, 8, 2, 9}) || list[0].Number != 9 {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestDailyLimitBoundsTheFreeSlots(t *testing.T) {
+	settings := testSettings(true)
+	settings.MaxParallelWorktrees = 5
+	settings.MaxIssuesPerDay = 3
+	if got := newCapacity(&settings, 0, 0, 1); got != (capacity{slots: 2}) {
+		t.Fatalf("one started: %+v", got)
+	}
+	full := newCapacity(&settings, 0, 0, 3)
+	if full != (capacity{dayFull: true}) {
+		t.Fatalf("all started: %+v", full)
+	}
+	if got := buildIssuePreview(issues(1, []string{}), nil, &settings, issueState{}, full)[0]; got.Reason != "Daily limit reached" || got.Selected || !got.CanStart {
+		t.Fatalf("got %+v", got)
 	}
 }

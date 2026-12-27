@@ -359,6 +359,7 @@ type createPRArgs struct {
 	Model             *string `json:"model"`
 	CustomProfileName *string `json:"customProfileName"`
 	ReasoningEffort   *string `json:"reasoningEffort"`
+	Draft             bool    `json:"draft"`
 }
 
 // saveWorktreePRLinkByPath stores the PR link on the worktree at path; best
@@ -543,6 +544,9 @@ func createPRWithAIContent(ctx context.Context, rt *core.Runtime, a createPRArgs
 	}
 
 	if forge != nil {
+		if a.Draft {
+			return nil, errors.New("Draft pull requests are only supported for GitHub projects")
+		}
 		noun := forge.Provider().PRNoun()
 		created, err := forge.CreatePR(runCtx, rt, path, current, target, content.Title, content.Body)
 		if err := creation.check(); err != nil {
@@ -562,7 +566,11 @@ func createPRWithAIContent(ctx context.Context, rt *core.Runtime, a createPRArgs
 		return &CreatePRResponse{PRNumber: created.Number, PRURL: created.URL, Title: content.Title}, nil
 	}
 
-	r, err := runGh(rt, path, "pr", "create", "--base", target, "--title", content.Title, "--body", content.Body)
+	createArgs := []string{"pr", "create", "--base", target, "--title", content.Title, "--body", content.Body}
+	if a.Draft {
+		createArgs = append(createArgs, "--draft")
+	}
+	r, err := runGh(rt, path, createArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("Failed to run gh pr create: %v", err)
 	}
@@ -583,6 +591,7 @@ func createPRWithAIContent(ctx context.Context, rt *core.Runtime, a createPRArgs
 	if err != nil {
 		return nil, err
 	}
+	saveWorktreePRLinkByPath(rt, path, number, url)
 	return &CreatePRResponse{PRNumber: number, PRURL: url, Title: content.Title}, nil
 }
 

@@ -12,13 +12,17 @@ type stoppedEvent struct {
 
 // status is get_auto_fix_status' result: one project's runtime state.
 type status struct {
-	LastScanAt          *uint64       `json:"lastScanAt"`
-	NextScanAt          *uint64       `json:"nextScanAt"`
-	RateLimitedUntil    *uint64       `json:"rateLimitedUntil"`
+	LastScanAt       *uint64 `json:"lastScanAt"`
+	NextScanAt       *uint64 `json:"nextScanAt"`
+	RateLimitedUntil *uint64 `json:"rateLimitedUntil"`
+	// QuotaPausedUntil is set while a backend usage limit pauses the project.
+	QuotaPausedUntil    *uint64       `json:"quotaPausedUntil"`
+	QuotaBackend        string        `json:"quotaBackend,omitempty"`
 	LastError           *statusError  `json:"lastError"`
 	FailedIssues        []failedIssue `json:"failedIssues"`
 	StartingIssues      []uint32      `json:"startingIssues"`
 	PendingYoloSessions int           `json:"pendingYoloSessions"`
+	StartedToday        uint32        `json:"startedToday"`
 	Scanning            bool          `json:"scanning"`
 	ActiveNow           bool          `json:"activeNow"`
 	LastScanSummary     *string       `json:"lastScanSummary"`
@@ -47,7 +51,10 @@ type activity struct {
 // issuePreview is one entry of preview_auto_fix_issues.
 type issuePreview struct {
 	IssueNumber uint32   `json:"issueNumber"`
+	Title       string   `json:"title"`
 	Labels      []string `json:"labels"`
 	Reason      string   `json:"reason"`
 	Selected    bool     `json:"selected"`
+	// CanStart: start_auto_fix_issue accepts the issue.
+	CanStart bool `json:"canStart"`
 }

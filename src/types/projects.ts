@@ -53,20 +53,38 @@ export interface ProjectAutoFixSettings {
   interval_minutes: number
   issue_limit: number
   max_parallel_worktrees: number
+  /** Finished results that can wait for the user before new work stops. */
+  max_unreviewed_worktrees?: number
+  /** Automatic starts per day. 0 or undefined = no limit. */
+  max_issues_per_day?: number
   included_labels?: string[]
   excluded_labels?: string[]
+  /** Issues with these labels start first, in this order. */
+  priority_labels?: string[]
   planning_backend: string
   planning_model?: string | null
   /** Claude custom CLI profile name for planning (null/undefined = Anthropic). */
   planning_provider?: string | null
+  /** Reasoning effort (null/undefined = default). */
+  planning_effort?: string | null
   auto_yolo_enabled?: boolean
+  /** Review an automatic build, then open a draft pull request. */
+  auto_pr_enabled?: boolean
   yolo_backend: string
   yolo_model?: string | null
   /** Claude custom CLI profile name for yolo (null/undefined = Anthropic). */
   yolo_provider?: string | null
+  /** Reasoning effort (null/undefined = medium). */
+  yolo_effort?: string | null
   active_hours_enabled?: boolean
   active_hours_start?: number
   active_hours_end?: number
+}
+
+export interface AutoFixRun {
+  stage: 'building' | 'reviewing' | 'fixing' | 'opening_pr' | 'done' | 'stopped'
+  /** Why the run stopped. */
+  message?: string
 }
 
 /** A GitHub issue Mr. Robot failed to start (in-memory backend state). */
@@ -88,10 +106,15 @@ export interface AutoFixStatus {
   nextScanAt: number | null
   /** GitHub rate limit backoff */
   rateLimitedUntil: number | null
+  /** Set while a backend usage limit pauses the project. Older servers omit it. */
+  quotaPausedUntil?: number | null
+  quotaBackend?: string
   lastError: { message: string; at: number } | null
   failedIssues: AutoFixFailedIssue[]
   startingIssues: number[]
   pendingYoloSessions: number
+  /** Issues started today. Older servers omit it. */
+  startedToday?: number
   scanning?: boolean
   /** Active hours use the owning server's clock, not the browser clock. */
   activeNow?: boolean
@@ -107,9 +130,13 @@ export interface AutoFixActivity {
 
 export interface AutoFixIssuePreview {
   issueNumber: number
+  /** Older servers omit it. */
+  title?: string
   labels: string[]
   reason: string
   selected: boolean
+  /** `start_auto_fix_issue` accepts the issue. Older servers omit it. */
+  canStart?: boolean
 }
 
 /**
@@ -210,6 +237,8 @@ export interface Project {
   linked_project_ids?: string[]
   /** Per-project automated issue fixing settings */
   auto_fix_settings?: ProjectAutoFixSettings | null
+  /** Issues Mr. Robot leaves alone. Change with `set_auto_fix_issue_skipped`. */
+  auto_fix_skipped_issues?: number[]
   /** Number of active worktrees, included in the lightweight project list response */
   worktree_count?: number
   /** Whether an active base-branch session exists */
@@ -386,6 +415,8 @@ export interface Worktree {
   order: number
   /** Origin/category for this worktree */
   origin?: WorktreeOrigin
+  /** Mr. Robot's way from an automatic build to a draft pull request */
+  auto_fix_run?: AutoFixRun
   /** Unix timestamp when the worktree was deleted (undefined = live) */
   archived_at?: number
   /** Unix timestamp when worktree was last opened/viewed by the user */

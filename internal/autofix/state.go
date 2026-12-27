@@ -3,6 +3,7 @@ package autofix
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 
@@ -26,12 +27,16 @@ type projectRuntime struct {
 	nextScanAt       uint64
 	scheduledWith    string // Snapshot of the settings used for the last scan.
 	rateLimitedUntil *uint64
+	quotaPausedUntil uint64 // backend usage limit; 0 = never paused
+	quotaBackend     string
 	lastError        *statusError
 	failedIssues     map[uint32]*failedIssue
 	scanning         bool
 	lastScanSummary  *string
 	activity         []activity // newest first
 }
+
+func (p *projectRuntime) quotaPaused(now uint64) bool { return now < p.quotaPausedUntil }
 
 // pendingYolo is a planning session waiting for its plan, to be approved and
 // run with Full access.
@@ -43,8 +48,11 @@ type pendingYolo struct {
 	sessionID    string
 	backend      string
 	model        *string
+	effort       *string // nil = medium
 	provider     *string // Claude custom CLI profile name (nil = Anthropic direct)
 	attempts     uint32  // failed yolo start attempts so far
+	issueNumber  *uint32
+	openPR       bool // review the build and open a draft pull request
 }
 
 type startingKey struct {
@@ -57,7 +65,11 @@ type state struct {
 	mu       sync.Mutex
 	projects map[string]*projectRuntime
 	pending  map[string]pendingYolo // by session id
-	inFlight map[string]bool        // sessions whose yolo start is running
+	inFlight map[string]bool        // sessions with a turn that Mr. Robot is sending
+	// interrupted are turns that a usage limit stopped, by session id.
+	interrupted map[string]interruptedTurn
+	verdicts    map[string]cachedVerdict // by session id
+	pipelines   map[string]bool          // worktrees with a running step
 	// starting are issues whose worktree/session start is in progress.
 	// Worktrees are persisted only after `git worktree add` finishes, so
 	// without this a scan during creation would start the same issue twice.
@@ -66,10 +78,13 @@ type state struct {
 
 func newState() *state {
 	return &state{
-		projects: map[string]*projectRuntime{},
-		pending:  map[string]pendingYolo{},
-		inFlight: map[string]bool{},
-		starting: map[startingKey]bool{},
+		projects:    map[string]*projectRuntime{},
+		pending:     map[string]pendingYolo{},
+		inFlight:    map[string]bool{},
+		interrupted: map[string]interruptedTurn{},
+		verdicts:    map[string]cachedVerdict{},
+		pipelines:   map[string]bool{},
+		starting:    map[startingKey]bool{},
 	}
 }
 
@@ -105,6 +120,9 @@ func (s *state) requestScan(projectID string) error {
 	if p.rateLimitedUntil != nil && *p.rateLimitedUntil > core.NowSecs() {
 		return errors.New("Waiting for the GitHub rate limit to reset")
 	}
+	if p.quotaPaused(core.NowSecs()) {
+		return fmt.Errorf("Waiting for the %s usage limit to reset", p.quotaBackend)
+	}
 	p.nextScanAt = 0
 	return nil
 }
@@ -120,7 +138,7 @@ func (s *state) beginScanIfDue(projectID string, settings *projects.ProjectAutoF
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p := s.project(projectID)
-	if p.scanning || (p.rateLimitedUntil != nil && now < *p.rateLimitedUntil) {
+	if p.scanning || p.quotaPaused(now) || (p.rateLimitedUntil != nil && now < *p.rateLimitedUntil) {
 		return false
 	}
 	// A settings change can skip the old interval only once.
@@ -199,12 +217,16 @@ func (s *state) deferForRateLimit(projectID string, until uint64) {
 }
 
 // clearFailures forgets failed issues and the last error so failed issues
-// are retried.
+// are retried. It also ends a usage limit pause.
 func (s *state) clearFailures(projectID string) {
 	s.mu.Lock()
 	p := s.project(projectID)
 	clear(p.failedIssues)
 	p.lastError = nil
+	if p.quotaPaused(core.NowSecs()) {
+		p.quotaPausedUntil = 0
+		p.nextScanAt = 0
+	}
 	s.mu.Unlock()
 	s.recordActivity(projectID, "Failed issues cleared for retry", nil)
 }
@@ -251,6 +273,10 @@ func (s *state) status(projectID string) status {
 	if p.rateLimitedUntil != nil && *p.rateLimitedUntil > now {
 		st.RateLimitedUntil = clonePtr(p.rateLimitedUntil)
 	}
+	if p.quotaPaused(now) {
+		st.QuotaPausedUntil = core.Ptr(p.quotaPausedUntil)
+		st.QuotaBackend = p.quotaBackend
+	}
 	if p.lastError != nil {
 		e := *p.lastError
 		st.LastError = &e
@@ -270,14 +296,21 @@ func (s *state) startingIssues(projectID string) map[uint32]bool {
 	return out
 }
 
-func (s *state) setStarting(key startingKey, on bool) {
+// claimStarting returns false when the issue is already starting.
+func (s *state) claimStarting(key startingKey) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if on {
-		s.starting[key] = true
-	} else {
-		delete(s.starting, key)
+	if s.starting[key] {
+		return false
 	}
+	s.starting[key] = true
+	return true
+}
+
+func (s *state) releaseStarting(key startingKey) {
+	s.mu.Lock()
+	delete(s.starting, key)
+	s.mu.Unlock()
 }
 
 // queueYolo queues a session for automatic plan approval and yolo. It
@@ -320,10 +353,13 @@ func (s *state) pendingSessionIDs() []string {
 	return ids
 }
 
-func (s *state) dropPendingYolo(sessionID string) {
+// dropPendingYolo returns false when the session was not pending.
+func (s *state) dropPendingYolo(sessionID string) bool {
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, ok := s.pending[sessionID]
 	delete(s.pending, sessionID)
-	s.mu.Unlock()
+	return ok
 }
 
 // claimYolo moves a pending session to in flight. It returns false when the
@@ -343,6 +379,21 @@ func (s *state) releaseYolo(sessionID string) {
 	s.mu.Lock()
 	delete(s.inFlight, sessionID)
 	s.mu.Unlock()
+}
+
+// markInFlight keeps the session in its slot while Mr. Robot sends a turn.
+func (s *state) markInFlight(sessionID string) {
+	s.mu.Lock()
+	s.inFlight[sessionID] = true
+	s.mu.Unlock()
+}
+
+// ownsSession is true while Mr. Robot is about to send a turn.
+func (s *state) ownsSession(sessionID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, interrupted := s.interrupted[sessionID]
+	return interrupted || s.inFlight[sessionID]
 }
 
 func (s *state) isYoloWatched(sessionID string) bool {

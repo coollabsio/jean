@@ -3259,7 +3259,86 @@ export function useRequestAutoFixScan() {
   })
 }
 
-/** Clear Mr. Robot failed issues (so they are retried) and the last error. */
+/** Make Mr. Robot leave an issue alone, or allow it again. */
+export function useSetAutoFixIssueSkipped() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      projectId,
+      issueNumber,
+      skipped,
+    }: {
+      projectId: string
+      issueNumber: number
+      skipped: boolean
+    }) => {
+      const { serverId, resourceId } = resolveProjectServer(projectId)
+      await invokeForServer<null>(serverId, 'set_auto_fix_issue_skipped', {
+        projectId: resourceId,
+        issueNumber,
+        skipped,
+      })
+    },
+    onSuccess: (_data, { projectId, issueNumber, skipped }) => {
+      queryClient.invalidateQueries({ queryKey: projectsQueryKeys.list() })
+      queryClient.invalidateQueries({
+        queryKey: projectsQueryKeys.autoFixStatus(projectId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: ['auto-fix-preview', projectId],
+      })
+      toast.success(
+        skipped
+          ? `Mr. Robot skips #${issueNumber}`
+          : `Mr. Robot can start #${issueNumber}`
+      )
+    },
+    onError: error => {
+      toast.error('Cannot change the issue', { description: String(error) })
+    },
+  })
+}
+
+/** Start one issue now. The label and author rules still apply. */
+export function useStartAutoFixIssue() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      projectId,
+      issueNumber,
+    }: {
+      projectId: string
+      issueNumber: number
+    }) => {
+      const { serverId, resourceId } = resolveProjectServer(projectId)
+      await invokeForServer<null>(serverId, 'start_auto_fix_issue', {
+        projectId: resourceId,
+        issueNumber,
+      })
+    },
+    onSuccess: (_data, { issueNumber }) => {
+      toast.success(`Mr. Robot starts #${issueNumber}`)
+    },
+    onError: (error, { issueNumber }) => {
+      toast.error(`Cannot start #${issueNumber}`, {
+        description: String(error),
+      })
+    },
+    onSettled: (_data, _error, { projectId }) => {
+      queryClient.invalidateQueries({
+        queryKey: projectsQueryKeys.autoFixStatus(projectId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: ['auto-fix-preview', projectId],
+      })
+    },
+  })
+}
+
+/**
+ * Clear Mr. Robot failed issues (so they are retried) and the last error. It
+ * also ends a usage limit pause.
+ */
 export function useClearAutoFixFailures() {
   const queryClient = useQueryClient()
 
@@ -3274,8 +3353,8 @@ export function useClearAutoFixFailures() {
       queryClient.invalidateQueries({
         queryKey: projectsQueryKeys.autoFixStatus(projectId),
       })
-      toast.success('Failed issues cleared', {
-        description: 'Mr. Robot will retry them on the next scan.',
+      toast.success('Mr. Robot will try again', {
+        description: 'It continues on the next scan.',
       })
     },
     onError: error => {
@@ -3286,7 +3365,7 @@ export function useClearAutoFixFailures() {
             ? error.message
             : 'Unknown error occurred'
       logger.error('Failed to clear Mr. Robot failures', { error })
-      toast.error('Failed to clear failed issues', { description: message })
+      toast.error('Mr. Robot cannot try again', { description: message })
     },
   })
 }

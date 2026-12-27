@@ -575,6 +575,7 @@
     "args": [
       "customProfileName",
       "customPrompt",
+      "draft",
       "model",
       "reasoningEffort",
       "sessionId",
@@ -3101,6 +3102,13 @@
   "set_app_focus_state": {
     "args": null
   },
+  "set_auto_fix_issue_skipped": {
+    "args": [
+      "issueNumber",
+      "projectId",
+      "skipped"
+    ]
+  },
   "set_diff_file_viewed": {
     "args": [
       "diffType",
@@ -3289,6 +3297,12 @@
       "publicKey",
       "rootUser",
       "user"
+    ]
+  },
+  "start_auto_fix_issue": {
+    "args": [
+      "issueNumber",
+      "projectId"
     ]
   },
   "start_background_investigation": {

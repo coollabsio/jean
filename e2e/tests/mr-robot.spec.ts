@@ -18,7 +18,7 @@ const robot = {
   origin: 'auto_fix',
   issue_number: 42,
   name: 'robot-only-worktree',
-  labels: [{ name: 'Robot only', color: '#fff', pinned: true }],
+  labels: [{ name: 'Robot only', color: '#3b82f6', pinned: true }],
   sessions: [createSession({ id: 'robot-session', name: 'Robot session' })],
 }
 const robotStatus = {
@@ -44,6 +44,10 @@ test.use({
     get_auto_fix_status: robotStatus,
     get_package_scripts: [],
     list_pending_wakeups: [],
+    list_github_labels: [
+      { name: 'bug', color: 'd73a4a' },
+      { name: 'hold', color: 'fbca04' },
+    ],
     preview_auto_fix_issues: [
       {
         issueNumber: 42,
@@ -53,8 +57,10 @@ test.use({
       },
       {
         issueNumber: 43,
+        title: 'Search crashes when the query is empty',
         labels: ['bug'],
         selected: true,
+        canStart: true,
         reason: 'Next scan candidate',
       },
       {
@@ -91,20 +97,22 @@ for (const viewport of [
     await expect(robotSection).toBeVisible()
     await expect(normalSection).toHaveCount(0)
     const panel = mockPage.getByRole('region', { name: 'Mr. Robot status' })
-    await panel.getByRole('button', { name: 'Preview issues' }).click()
     await expect(
-      panel.getByText('Excluded label', { exact: true })
+      mockPage
+        .getByRole('region', { name: 'Up next' })
+        .getByRole('button', { name: /^Open issue #/ })
     ).toBeVisible()
+    await mockPage.getByRole('button', { name: 'Show not eligible' }).click()
     await expect(
-      panel.getByText('Next scan candidate', { exact: true })
+      mockPage.getByText('Excluded label', { exact: true })
     ).toBeVisible()
     await panel.getByRole('button', { name: 'Scan now' }).click()
     await expect(
       mockPage.getByText('Scan requested', { exact: true })
     ).toBeVisible()
-    await panel.getByText('Recent activity', { exact: true }).click()
+    await mockPage.getByRole('button', { name: 'Show recent activity' }).click()
     await expect(
-      panel.getByText('Planning started', { exact: false })
+      mockPage.getByText('Planning started', { exact: false })
     ).toBeVisible()
     await mockPage.screenshot({
       path: `/tmp/mr-robot-${viewport.width}.png`,
@@ -152,10 +160,8 @@ test('pause and resume change only the enabled setting and keep the automation w
       )
     }
   })
-  await panel.getByRole('button', { name: 'Pause new work' }).click()
-  await expect(
-    panel.getByRole('button', { name: 'Resume new work' })
-  ).toBeVisible()
+  await panel.getByRole('button', { name: 'Pause' }).click()
+  await expect(panel.getByRole('button', { name: 'Resume' })).toBeVisible()
   await expect(panel.getByRole('button', { name: 'Scan now' })).toBeDisabled()
   const pausedSettings = await mockPage.evaluate(
     () =>
@@ -168,7 +174,7 @@ test('pause and resume change only the enabled setting and keep the automation w
       `[data-pdnd-worktree-scope="canvas-worktree-list"][data-pdnd-worktree-id="${robot.id}"]`
     )
   ).toBeVisible()
-  await panel.getByRole('button', { name: 'Resume new work' }).click()
+  await panel.getByRole('button', { name: 'Resume' }).click()
   await expect(panel.getByRole('button', { name: 'Scan now' })).toBeEnabled()
   const resumedSettings = await mockPage.evaluate(
     () =>
@@ -176,4 +182,137 @@ test('pause and resume change only the enabled setting and keep the automation w
         .auto_fix_settings
   )
   expect(resumedSettings).toEqual(settings)
+})
+
+for (const width of [1280, 390]) {
+  test(`usage limit pause and skipped issues at ${width}px`, async ({
+    mockPage,
+  }) => {
+    await mockPage.setViewportSize({ width, height: 900 })
+    await mockPage.evaluate(() => {
+      const mock = (window as any).__JEAN_E2E_MOCK__
+      const status = mock.invokeHandlers.get_auto_fix_status()
+      mock.invokeHandlers.get_auto_fix_status = () => ({
+        ...status,
+        quotaPausedUntil: Date.now() / 1000 + 5400,
+        quotaBackend: 'claude',
+      })
+      const projects = mock.invokeHandlers.list_projects()
+      mock.skipCalls = []
+      mock.invokeHandlers.set_auto_fix_issue_skipped = (args: any) => {
+        mock.skipCalls.push(args)
+        projects[0].auto_fix_skipped_issues = args.skipped
+          ? [args.issueNumber]
+          : []
+        return null
+      }
+      mock.invokeHandlers.list_projects = () => structuredClone(projects)
+    })
+    await mockPage.getByRole('tab', { name: /Mr. Robot/ }).click()
+    const panel = mockPage.getByRole('region', { name: 'Mr. Robot status' })
+    await expect(
+      panel.getByText('Paused by the claude usage limit', { exact: false })
+    ).toBeVisible({ timeout: 15_000 })
+    await expect(panel.getByRole('button', { name: 'Scan now' })).toBeDisabled()
+    await expect(
+      panel.getByRole('button', { name: 'Continue now' })
+    ).toBeVisible()
+    await mockPage
+      .getByRole('button', { name: 'Skip issue', exact: true })
+      .click()
+    await expect(
+      mockPage.getByRole('button', { name: 'Allow issue', exact: true })
+    ).toBeVisible()
+    await mockPage.getByRole('button', { name: 'Skip issue #43' }).click()
+    await expect
+      .poll(() =>
+        mockPage.evaluate(() => (window as any).__JEAN_E2E_MOCK__.skipCalls)
+      )
+      .toEqual([
+        { projectId: project.id, issueNumber: 42, skipped: true },
+        { projectId: project.id, issueNumber: 43, skipped: true },
+      ])
+  })
+}
+
+for (const width of [1280, 390]) {
+  test(`start an issue from the preview at ${width}px`, async ({
+    mockPage,
+  }) => {
+    await mockPage.setViewportSize({ width, height: 900 })
+    await mockPage.evaluate(() => {
+      const mock = (window as any).__JEAN_E2E_MOCK__
+      mock.startCalls = []
+      mock.invokeHandlers.start_auto_fix_issue = (args: any) => {
+        mock.startCalls.push(args)
+        return null
+      }
+    })
+    await mockPage.getByRole('tab', { name: /Mr. Robot/ }).click()
+    const panel = mockPage.getByRole('region', { name: 'Mr. Robot status' })
+    await expect(
+      mockPage.getByText('Search crashes when the query is empty')
+    ).toBeVisible()
+    await expect(
+      mockPage.getByRole('button', { name: /Start issue/ })
+    ).toHaveCount(1)
+    await mockPage.getByRole('button', { name: 'Start issue #43 now' }).click()
+    await expect(mockPage.getByText('Mr. Robot starts #43')).toBeVisible()
+    expect(
+      await mockPage.evaluate(
+        () => (window as any).__JEAN_E2E_MOCK__.startCalls
+      )
+    ).toEqual([{ projectId: project.id, issueNumber: 43 }])
+  })
+}
+
+test.describe('draft PR stages', () => {
+  test.use({
+    responseOverrides: {
+      list_projects: [
+        {
+          ...project,
+          auto_fix_settings: {
+            ...settings,
+            auto_yolo_enabled: true,
+            auto_pr_enabled: true,
+          },
+        },
+      ],
+      list_worktrees: [
+        { ...robot, auto_fix_run: { stage: 'reviewing' } },
+        {
+          ...robot,
+          id: 'robot-stopped',
+          name: 'robot-stopped',
+          issue_number: 43,
+          auto_fix_run: { stage: 'stopped', message: 'the issue is closed' },
+        },
+      ],
+      get_auto_fix_status: robotStatus,
+      get_package_scripts: [],
+      list_pending_wakeups: [],
+      preview_auto_fix_issues: [],
+      list_github_labels: [],
+    },
+  })
+
+  test('show the current step and why a run stopped', async ({ mockPage }) => {
+    await mockPage.getByRole('tab', { name: /Mr. Robot/ }).click()
+    await expect(mockPage.getByText('Reviewing changes')).toBeVisible()
+    await expect(mockPage.getByText('No PR: the issue is closed')).toBeVisible()
+    await mockPage.getByRole('button', { name: 'Configure Mr. Robot' }).click()
+    for (const [width, height] of [
+      [1280, 900],
+      [390, 844],
+    ] as const) {
+      await mockPage.setViewportSize({ width, height })
+      const openPRs = mockPage.getByRole('switch', { name: 'Open draft PRs' })
+      await openPRs.scrollIntoViewIfNeeded()
+      await expect(openPRs).toBeChecked()
+      await expect(
+        mockPage.getByRole('spinbutton', { name: 'Issues per day' })
+      ).toBeVisible()
+    }
+  })
 })

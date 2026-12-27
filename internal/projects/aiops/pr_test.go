@@ -127,6 +127,24 @@ esac`)
 	}
 }
 
+func TestCreateDraftPRSavesTheLink(t *testing.T) {
+	h := newHarness(t)
+	repo := prRepo(t, h)
+	calls := fakeGh(t, h.rt, `case "$1 $2" in
+"pr create") echo 'https://github.com/acme/app/pull/12' ;;
+*) exit 1 ;;
+esac`)
+	setOneShot(t, prReply)
+	h.mustCall("create_pr_with_ai_content", map[string]any{"worktreePath": repo, "draft": true})
+	if lines := strings.Join(readLines(t, calls), "\n"); !strings.Contains(lines, "--draft") {
+		t.Errorf("not a draft: %q", lines)
+	}
+	data, _ := projects.LoadProjectsData(h.rt)
+	if wt := data.FindWorktree("wt1"); wt.PRNumber == nil || *wt.PRNumber != 12 || *wt.PRURL != "https://github.com/acme/app/pull/12" {
+		t.Errorf("link not saved: %+v", wt)
+	}
+}
+
 func TestCreatePRLinksExistingPR(t *testing.T) {
 	h := newHarness(t)
 	repo := prRepo(t, h)

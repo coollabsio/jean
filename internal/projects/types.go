@@ -148,22 +148,67 @@ func (s ProjectServer) IdentityArgs() []string {
 
 // ProjectAutoFixSettings are the per-project automated issue fixing settings.
 type ProjectAutoFixSettings struct {
-	Enabled              bool     `json:"enabled"`
-	IntervalMinutes      uint64   `json:"interval_minutes"`
-	IssueLimit           uint32   `json:"issue_limit"`
-	MaxParallelWorktrees uint32   `json:"max_parallel_worktrees"`
-	IncludedLabels       []string `json:"included_labels"`
-	ExcludedLabels       []string `json:"excluded_labels"`
-	PlanningBackend      string   `json:"planning_backend"`
-	PlanningModel        *string  `json:"planning_model,omitempty"`
-	PlanningProvider     *string  `json:"planning_provider,omitempty"`
-	AutoYoloEnabled      bool     `json:"auto_yolo_enabled"`
-	YoloBackend          string   `json:"yolo_backend"`
-	YoloModel            *string  `json:"yolo_model,omitempty"`
-	YoloProvider         *string  `json:"yolo_provider,omitempty"`
-	ActiveHoursEnabled   bool     `json:"active_hours_enabled"`
-	ActiveHoursStart     uint8    `json:"active_hours_start"` // 0-23 local hour, inclusive
-	ActiveHoursEnd       uint8    `json:"active_hours_end"`   // 0-23 local hour, exclusive
+	Enabled              bool   `json:"enabled"`
+	IntervalMinutes      uint64 `json:"interval_minutes"`
+	IssueLimit           uint32 `json:"issue_limit"`
+	MaxParallelWorktrees uint32 `json:"max_parallel_worktrees"`
+	// MaxUnreviewedWorktrees stops new work while this many finished results
+	// wait for the user. 0 = the default.
+	MaxUnreviewedWorktrees uint32   `json:"max_unreviewed_worktrees,omitempty"`
+	IncludedLabels         []string `json:"included_labels"`
+	ExcludedLabels         []string `json:"excluded_labels"`
+	PlanningBackend        string   `json:"planning_backend"`
+	PlanningModel          *string  `json:"planning_model,omitempty"`
+	PlanningProvider       *string  `json:"planning_provider,omitempty"`
+	// PlanningEffort and YoloEffort are reasoning efforts; nil = the default.
+	PlanningEffort *string `json:"planning_effort,omitempty"`
+	YoloEffort     *string `json:"yolo_effort,omitempty"`
+	// PriorityLabels start first, in this order.
+	PriorityLabels []string `json:"priority_labels,omitempty"`
+	// MaxIssuesPerDay limits automatic starts per day. 0 = no limit.
+	MaxIssuesPerDay uint32 `json:"max_issues_per_day,omitempty"`
+	AutoYoloEnabled bool   `json:"auto_yolo_enabled"`
+	// AutoPREnabled reviews an automatic build and opens a draft pull request.
+	AutoPREnabled      bool    `json:"auto_pr_enabled,omitempty"`
+	YoloBackend        string  `json:"yolo_backend"`
+	YoloModel          *string `json:"yolo_model,omitempty"`
+	YoloProvider       *string `json:"yolo_provider,omitempty"`
+	ActiveHoursEnabled bool    `json:"active_hours_enabled"`
+	ActiveHoursStart   uint8   `json:"active_hours_start"` // 0-23 local hour, inclusive
+	ActiveHoursEnd     uint8   `json:"active_hours_end"`   // 0-23 local hour, exclusive
+}
+
+// AutoFixDaily counts the issues that Mr. Robot started on one day.
+type AutoFixDaily struct {
+	Day     string `json:"day"` // YYYY-MM-DD in the server's local time
+	Started uint32 `json:"started"`
+}
+
+// AutoFixStage is a step of the work after an automatic Mr. Robot build.
+type AutoFixStage string
+
+const (
+	StageBuilding  AutoFixStage = "building"
+	StageReviewing AutoFixStage = "reviewing"
+	StageFixing    AutoFixStage = "fixing"
+	StageOpeningPR AutoFixStage = "opening_pr"
+	StageDone      AutoFixStage = "done"
+	StageStopped   AutoFixStage = "stopped"
+)
+
+// AutoFixRun is a worktree's way from the build to a draft pull request.
+type AutoFixRun struct {
+	Stage     AutoFixStage `json:"stage"`
+	SessionID string       `json:"session_id"`
+	// Runs is the session's run count before the turn of the stage.
+	Runs int `json:"runs"`
+	// Message says why the run stopped.
+	Message string `json:"message,omitempty"`
+}
+
+// Active is true until the run is done or stopped.
+func (r *AutoFixRun) Active() bool {
+	return r != nil && r.Stage != StageDone && r.Stage != StageStopped
 }
 
 // MarshalJSON writes the label lists as [] when empty: earlier Jean versions
@@ -339,35 +384,39 @@ func NormalizeSentryProjectLinks(links []SentryProjectLink) []SentryProjectLink 
 
 // Project is a git project added to Jean, or a folder that groups projects.
 type Project struct {
-	ID                     string                      `json:"id"`
-	Name                   string                      `json:"name"`
-	Path                   string                      `json:"path"`
-	DefaultBranch          string                      `json:"default_branch"`
-	AddedAt                uint64                      `json:"added_at"`
-	Order                  uint32                      `json:"order"`
-	ParentID               *string                     `json:"parent_id,omitempty"`
-	IsFolder               bool                        `json:"is_folder"`
-	AvatarPath             *string                     `json:"avatar_path,omitempty"`
-	DefaultAvatarPath      *string                     `json:"default_avatar_path,omitempty"`
-	EnabledMCPServers      []string                    `json:"enabled_mcp_servers,omitzero"`
-	KnownMCPServers        []string                    `json:"known_mcp_servers,omitempty"`
-	CustomSystemPrompt     *string                     `json:"custom_system_prompt,omitempty"`
-	DefaultProvider        *string                     `json:"default_provider,omitempty"`
-	DefaultBackend         *string                     `json:"default_backend,omitempty"`
-	WorktreesDir           *string                     `json:"worktrees_dir,omitempty"`
-	LinearAPIKey           *string                     `json:"linear_api_key,omitempty"`
-	LinearTeamID           *string                     `json:"linear_team_id,omitempty"`
-	Plane                  *PlaneProjectSettings       `json:"plane,omitempty"`
-	Orbit                  *OrbitProjectSettings       `json:"orbit,omitempty"`
-	SentryAuthToken        *string                     `json:"sentry_auth_token,omitempty"`
-	SentryOrganizationSlug *string                     `json:"sentry_organization_slug,omitempty"`
-	SentryProjectSlug      *string                     `json:"sentry_project_slug,omitempty"`
-	SentryProjects         []SentryProjectLink         `json:"sentry_projects,omitempty"`
-	SentryBaseURL          *string                     `json:"sentry_base_url,omitempty"`
-	LinkedProjectIDs       []string                    `json:"linked_project_ids,omitempty"`
-	AutoFixSettings        *ProjectAutoFixSettings     `json:"auto_fix_settings,omitempty"`
-	Server                 *ProjectServer              `json:"server,omitempty"`
-	Magic                  *preferences.MagicOverrides `json:"magic,omitempty"`
+	ID                     string                  `json:"id"`
+	Name                   string                  `json:"name"`
+	Path                   string                  `json:"path"`
+	DefaultBranch          string                  `json:"default_branch"`
+	AddedAt                uint64                  `json:"added_at"`
+	Order                  uint32                  `json:"order"`
+	ParentID               *string                 `json:"parent_id,omitempty"`
+	IsFolder               bool                    `json:"is_folder"`
+	AvatarPath             *string                 `json:"avatar_path,omitempty"`
+	DefaultAvatarPath      *string                 `json:"default_avatar_path,omitempty"`
+	EnabledMCPServers      []string                `json:"enabled_mcp_servers,omitzero"`
+	KnownMCPServers        []string                `json:"known_mcp_servers,omitempty"`
+	CustomSystemPrompt     *string                 `json:"custom_system_prompt,omitempty"`
+	DefaultProvider        *string                 `json:"default_provider,omitempty"`
+	DefaultBackend         *string                 `json:"default_backend,omitempty"`
+	WorktreesDir           *string                 `json:"worktrees_dir,omitempty"`
+	LinearAPIKey           *string                 `json:"linear_api_key,omitempty"`
+	LinearTeamID           *string                 `json:"linear_team_id,omitempty"`
+	Plane                  *PlaneProjectSettings   `json:"plane,omitempty"`
+	Orbit                  *OrbitProjectSettings   `json:"orbit,omitempty"`
+	SentryAuthToken        *string                 `json:"sentry_auth_token,omitempty"`
+	SentryOrganizationSlug *string                 `json:"sentry_organization_slug,omitempty"`
+	SentryProjectSlug      *string                 `json:"sentry_project_slug,omitempty"`
+	SentryProjects         []SentryProjectLink     `json:"sentry_projects,omitempty"`
+	SentryBaseURL          *string                 `json:"sentry_base_url,omitempty"`
+	LinkedProjectIDs       []string                `json:"linked_project_ids,omitempty"`
+	AutoFixSettings        *ProjectAutoFixSettings `json:"auto_fix_settings,omitempty"`
+	// AutoFixSkippedIssues are the issues Mr. Robot leaves alone.
+	AutoFixSkippedIssues []uint32 `json:"auto_fix_skipped_issues,omitempty"`
+	// AutoFixDaily is not in AutoFixSettings: clients save those as a whole.
+	AutoFixDaily *AutoFixDaily               `json:"auto_fix_daily,omitempty"`
+	Server       *ProjectServer              `json:"server,omitempty"`
+	Magic        *preferences.MagicOverrides `json:"magic,omitempty"`
 }
 
 // EffectiveSentryLinks returns the assigned Sentry projects. A stored list
@@ -446,6 +495,7 @@ type Worktree struct {
 	PRPushBranch                *string         `json:"pr_push_branch,omitempty"`
 	Order                       uint32          `json:"order"`
 	Origin                      *WorktreeOrigin `json:"origin,omitempty"`
+	AutoFixRun                  *AutoFixRun     `json:"auto_fix_run,omitempty"`
 	Labels                      []LabelData     `json:"labels,omitempty"`
 	// Label is the legacy single-label field: read for migration, never written.
 	Label        *LabelData `json:"-"`
