@@ -257,6 +257,13 @@
       "worktreePath"
     ]
   },
+  "cancel_workflow_run": {
+    "args": [
+      "failedOnly",
+      "projectPath",
+      "runId"
+    ]
+  },
   "check_agent_browser_update": {
     "args": []
   },
@@ -2730,6 +2737,13 @@
   },
   "request_auto_fix_scan": {
     "args": null
+  },
+  "rerun_workflow_run": {
+    "args": [
+      "failedOnly",
+      "projectPath",
+      "runId"
+    ]
   },
   "resolve_claude_command": {
     "args": [
