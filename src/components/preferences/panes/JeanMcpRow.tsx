@@ -27,7 +27,6 @@ interface JeanMcpSnippet {
   mode: 'dev' | 'prod'
   serverName: string
   url: string | null
-  token: string | null
   claude: string | null
   cursor: string | null
   codexToml: string | null

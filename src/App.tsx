@@ -93,6 +93,7 @@ import { useExternalDisplayZoomTip } from './hooks/use-external-display-zoom-tip
 import { useImmediateSessionStateSave } from './hooks/useImmediateSessionStateSave'
 import { useCliVersionCheck } from './hooks/useCliVersionCheck'
 import { useAgentBrowserUpdateCheck } from './hooks/useAgentBrowserUpdateCheck'
+import { useWebAccessTokenNotice } from './hooks/useWebAccessTokenNotice'
 import { useSkillPackUpdateCheck } from './hooks/useSkillPackUpdateCheck'
 import { useServerUpdateCheck } from './hooks/useServerUpdateCheck'
 import { useUpdateNotices } from './hooks/useUpdateNotices'
@@ -920,6 +921,7 @@ function App() {
 
   // Ask before updating the required Agent Browser integration.
   useAgentBrowserUpdateCheck()
+  useWebAccessTokenNotice()
 
   // Offer pstack and Caveman updates; the user starts each update.
   useSkillPackUpdateCheck()

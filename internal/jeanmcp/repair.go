@@ -81,6 +81,9 @@ func repairBackend(ctx context.Context, rt *core.Runtime, backend string, jean E
 		}
 		_, err = platform.WriteFileAtomicallyWithBackup(target, []byte(updated))
 		changed = err == nil
+		if changed {
+			redactLegacyTokenBackups(target)
+		}
 		return err
 	})
 	return changed, err

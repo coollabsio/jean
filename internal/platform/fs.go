@@ -143,11 +143,7 @@ func WriteFileAtomicallyWithBackup(path string, data []byte) (string, error) {
 	}
 	backup := ""
 	if _, err := os.Stat(path); err == nil {
-		ext := pathExtension(path)
-		if ext == "" {
-			ext = "config"
-		}
-		backup = withExtension(path, fmt.Sprintf("%s.bak.%d", ext, time.Now().Unix()))
+		backup = backupPath(path, fmt.Sprint(time.Now().Unix()))
 		if err := copyFile(path, backup); err != nil {
 			return "", fmt.Errorf("Failed to create backup %s: %w", backup, err)
 		}
@@ -156,6 +152,20 @@ func WriteFileAtomicallyWithBackup(path string, data []byte) (string, error) {
 		return "", err
 	}
 	return backup, nil
+}
+
+// BackupGlob is the filepath.Match pattern of the backups that
+// WriteFileAtomicallyWithBackup makes of path.
+func BackupGlob(path string) string {
+	return backupPath(path, "*")
+}
+
+func backupPath(path, stamp string) string {
+	ext := pathExtension(path)
+	if ext == "" {
+		ext = "config"
+	}
+	return withExtension(path, ext+".bak."+stamp)
 }
 
 func copyFile(src, dst string) error {

@@ -23,33 +23,23 @@ import {
   TooltipContent,
 } from '@/components/ui/tooltip'
 import { usePreferences, usePatchPreferences } from '@/services/preferences'
-import type { AppPreferences } from '@/types/preferences'
 import { invokeForOptionalServer } from '@/lib/transport'
 import { useOptionalSettingsTargetServerId } from '@/lib/settings-target'
 import { toast } from 'sonner'
 import { openExternal } from '@/lib/platform'
 import { copyToClipboard } from '@/lib/clipboard'
 import { isNativeApp } from '@/lib/environment'
+import { hasLocalMachine } from '@/lib/mobile-shell'
+import {
+  getConfiguredBindHost,
+  isLoopbackBindHost,
+  needsTokenRegeneration,
+} from '@/lib/web-access-token'
 import { SettingsSection } from '../SettingsSection'
 import { InlineField } from '../InlineField'
 import { PairPhoneField } from './PairPhoneField'
 
-const LOOPBACK_BIND_HOSTS = new Set(['localhost', '127.0.0.1', '::1'])
 const WILDCARD_BIND_HOSTS = new Set(['0.0.0.0', '::'])
-
-function getConfiguredBindHost(
-  preferences: AppPreferences | undefined
-): string {
-  const explicit = preferences?.http_server_bind_host?.trim()
-  if (explicit) return explicit
-  return (preferences?.http_server_localhost_only ?? true)
-    ? '127.0.0.1'
-    : '0.0.0.0'
-}
-
-function isLoopbackBindHost(host: string | null | undefined): boolean {
-  return host != null && LOOPBACK_BIND_HOSTS.has(host.trim().toLowerCase())
-}
 
 function isWildcardBindHost(host: string | null | undefined): boolean {
   return host != null && WILDCARD_BIND_HOSTS.has(host.trim().toLowerCase())
@@ -94,6 +84,11 @@ export const WebAccessPane: React.FC = () => {
   // A web client or a remote target that changes them would disconnect itself.
   const serverId = useOptionalSettingsTargetServerId()
   const readOnly = !isNativeApp() || serverId !== undefined
+  // Web access is the only UI of a headless server, so its own web page may
+  // regenerate the token too (the browser stays signed in). The phone app
+  // may not: it holds the token and would sign itself out.
+  const canRegenerateToken =
+    !readOnly || (serverId === undefined && hasLocalMachine())
   const { data: preferences } = usePreferences()
   const patchPreferences = usePatchPreferences()
   const [serverStatus, setServerStatus] = useState<ServerStatus | null>(null)
@@ -196,9 +191,15 @@ export const WebAccessPane: React.FC = () => {
         serverId,
         'regenerate_http_token'
       )
-      patchPreferences.mutate({ http_server_token: newToken })
+      patchPreferences.mutate({
+        http_server_token: newToken,
+        http_server_token_exposed: false,
+      })
       await refreshStatus()
-      toast.success('Token regenerated')
+      toast.success('Token regenerated', {
+        description:
+          'Signed-in browsers stay signed in. Pair phones and other Jean apps again.',
+      })
     } catch (error) {
       toast.error(`Failed to regenerate token: ${error}`)
     }
@@ -222,18 +223,21 @@ export const WebAccessPane: React.FC = () => {
     [serverStatus?.token, tokenRequired]
   )
 
-  const validateBindHost = useCallback(async (host: string) => {
-    const trimmed = host.trim()
-    if (!trimmed) {
-      throw new Error('Bind address cannot be empty')
-    }
+  const validateBindHost = useCallback(
+    async (host: string) => {
+      const trimmed = host.trim()
+      if (!trimmed) {
+        throw new Error('Bind address cannot be empty')
+      }
 
-    return invokeForOptionalServer<string>(
-      serverId,
-      'validate_http_bind_host',
-      { host: trimmed }
-    )
-  }, [serverId])
+      return invokeForOptionalServer<string>(
+        serverId,
+        'validate_http_bind_host',
+        { host: trimmed }
+      )
+    },
+    [serverId]
+  )
 
   const applyBindHost = useCallback(
     async (nextHost: string) => {
@@ -482,6 +486,33 @@ export const WebAccessPane: React.FC = () => {
               <strong>Security Warning:</strong> Anyone on your network can
               access Jean without authentication. Only disable this on trusted
               networks.
+            </div>
+          </div>
+        )}
+
+        {needsTokenRegeneration(preferences) && (
+          <div className="flex items-start gap-2">
+            <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" />
+            <div className="flex flex-col gap-2 text-sm text-warning">
+              <div>
+                <strong>Regenerate this token.</strong> Earlier Jean versions
+                wrote it into the config files of your coding agents, so it can
+                be in agent logs. Signed-in browsers stay signed in; pair phones
+                and other Jean apps again.
+              </div>
+              {!canRegenerateToken ? (
+                <div>Regenerate it in the Jean app that hosts this server.</div>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="self-start"
+                  onClick={handleRegenerateToken}
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  Regenerate token
+                </Button>
+              )}
             </div>
           </div>
         )}

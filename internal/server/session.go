@@ -201,3 +201,35 @@ func validateToken(provided, expected string) bool {
 
 // GenerateToken returns a new random access token.
 func GenerateToken() string { return generateToken() }
+
+// hasLive reports whether a session of token is still live.
+func (s *webSessions) hasLive(token string, now uint64) bool {
+	fp := sha256Hex(token)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.sessions {
+		if isLive(r, fp, now) {
+			return true
+		}
+	}
+	return false
+}
+
+// retarget moves the sessions of oldToken to newToken: a token rotation
+// keeps signed-in browsers signed in.
+func (s *webSessions) retarget(oldToken, newToken string) {
+	oldFP, newFP := sha256Hex(oldToken), sha256Hex(newToken)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed := false
+	for k, r := range s.sessions {
+		if r.TokenFingerprint == oldFP {
+			r.TokenFingerprint = newFP
+			s.sessions[k] = r
+			changed = true
+		}
+	}
+	if changed {
+		s.persist()
+	}
+}

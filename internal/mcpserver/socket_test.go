@@ -15,14 +15,26 @@ import (
 	"testing"
 	"time"
 
+	"github.com/coollabsio/jean/internal/chat/model"
+	"github.com/coollabsio/jean/internal/chat/store"
+	"github.com/coollabsio/jean/internal/jeanmcp"
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
-func prefsWithToken(token string, enabled bool) preferences.AppPreferences {
+func mcpPrefs(enabled bool) preferences.AppPreferences {
 	p := preferences.Default()
 	p.JeanMCPEnabled = enabled
-	p.HTTPServerToken = &token
 	return p
+}
+
+// socketToken is the token the running socket wrote for the helper.
+func socketToken(t *testing.T, socketPath string) string {
+	t.Helper()
+	data, err := os.ReadFile(TokenPath(socketPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
 }
 
 // socketRoundTrip sends one raw line and returns the one-line answer.
@@ -47,9 +59,9 @@ func socketRoundTrip(t *testing.T, path, line string) string {
 	return strings.TrimSuffix(resp, "\n")
 }
 
-func startTestSocket(t *testing.T, f *fixture, token string) string {
+func startTestSocket(t *testing.T, f *fixture) string {
 	t.Helper()
-	if err := SyncSocket(f.rt, prefsWithToken(token, true)); err != nil {
+	if err := SyncSocket(f.rt, mcpPrefs(true)); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(stopSocket)
@@ -65,28 +77,32 @@ func TestSocketAcceptsOnlyTheToken(t *testing.T) {
 		events = append(events, event+" "+string(payload))
 		mu.Unlock()
 	})
-	path := startTestSocket(t, f, "tok-123")
+	path := startTestSocket(t, f)
+	token := socketToken(t, path)
+	if len(token) != 43 {
+		t.Fatalf("generated token %q", token)
+	}
 
 	call := `"name":"get_session_capabilities","arguments":{"backend":"Claude"}`
 	for _, body := range []string{
 		`{` + call + `}`,
 		`{"token":"","` + call[1:] + `}`,
-		`{"token":"tok-12","` + call[1:] + `}`,
-		`{"token":"tok-124","` + call[1:] + `}`,
+		`{"token":"` + token[:42] + `","` + call[1:] + `}`,
+		`{"token":"` + token + `x","` + call[1:] + `}`,
 		`{"token":null,"` + call[1:] + `}`,
 	} {
 		if got := socketRoundTrip(t, path, body+"\n"); got != `{"error":"unauthorized"}` {
 			t.Errorf("%s -> %s", body, got)
 		}
 	}
-	got := socketRoundTrip(t, path, `{"token":"tok-123",`+call+"}\n")
+	got := socketRoundTrip(t, path, `{"token":"`+token+`",`+call+"}\n")
 	if !strings.HasPrefix(got, `{"id":null,"jsonrpc":"2.0","result":{"content":[{"text":"{\n  \"backend\": \"claude\",`) {
 		t.Errorf("authorized call: %s", got)
 	}
-	if got := socketRoundTrip(t, path, `{"token":"tok-123","name":"nope"}`+"\n"); got != `{"error":{"code":-32602,"message":"Unknown tool: nope"},"id":null,"jsonrpc":"2.0"}` {
+	if got := socketRoundTrip(t, path, `{"token":"`+token+`","name":"nope"}`+"\n"); got != `{"error":{"code":-32602,"message":"Unknown tool: nope"},"id":null,"jsonrpc":"2.0"}` {
 		t.Errorf("unknown tool: %s", got)
 	}
-	if got := socketRoundTrip(t, path, `{"token":"tok-123"}`+"\n"); got != `{"error":{"code":-32602,"message":"missing 'name'"},"id":null,"jsonrpc":"2.0"}` {
+	if got := socketRoundTrip(t, path, `{"token":"`+token+`"}`+"\n"); got != `{"error":{"code":-32602,"message":"missing 'name'"},"id":null,"jsonrpc":"2.0"}` {
 		t.Errorf("missing name: %s", got)
 	}
 	if got := socketRoundTrip(t, path, "{nope\n"); !strings.HasPrefix(got, `{"error":"invalid json: `) {
@@ -100,32 +116,35 @@ func TestSocketAcceptsOnlyTheToken(t *testing.T) {
 	}
 
 	status := SocketStatus(nil, f.rt)
-	if !status.Running || *status.SocketPath != path || *status.Token != "tok-123" {
+	if !status.Running || *status.SocketPath != path {
 		t.Fatalf("status = %+v", status)
 	}
 	if runtime.GOOS != "windows" {
-		info, err := os.Stat(path)
-		if err != nil || info.Mode().Perm() != 0o600 {
-			t.Fatalf("socket must be owner-only: %v %v", info.Mode(), err)
+		for _, p := range []string{path, TokenPath(path)} {
+			info, err := os.Stat(p)
+			if err != nil || info.Mode().Perm() != 0o600 {
+				t.Fatalf("%s must be owner-only: %v %v", p, info.Mode(), err)
+			}
 		}
 	}
 
-	// Same preferences: no restart. New token: the old one stops working.
-	if err := SyncSocket(f.rt, prefsWithToken("tok-123", true)); err != nil {
+	// A preferences save (even a new HTTP server token) keeps the socket
+	// and its token: the MCP token is not the HTTP token.
+	p := mcpPrefs(true)
+	http := "http-token"
+	p.HTTPServerToken = &http
+	if err := SyncSocket(f.rt, p); err != nil {
 		t.Fatal(err)
 	}
-	if err := SyncSocket(f.rt, prefsWithToken("tok-456", true)); err != nil {
-		t.Fatal(err)
+	if socketToken(t, path) != token {
+		t.Fatal("a preferences save must not rotate the token")
 	}
-	if got := socketRoundTrip(t, path, `{"token":"tok-123",`+call+"}\n"); got != `{"error":"unauthorized"}` {
-		t.Errorf("old token after rotation: %s", got)
-	}
-	if got := socketRoundTrip(t, path, `{"token":"tok-456",`+call+"}\n"); strings.Contains(got, `"error"`) {
-		t.Errorf("new token: %s", got)
+	if got := socketRoundTrip(t, path, `{"token":"http-token",`+call+"}\n"); got != `{"error":"unauthorized"}` {
+		t.Errorf("HTTP server token accepted: %s", got)
 	}
 
 	// Disabled: the socket goes away.
-	if err := SyncSocket(f.rt, prefsWithToken("tok-456", false)); err != nil {
+	if err := SyncSocket(f.rt, mcpPrefs(false)); err != nil {
 		t.Fatal(err)
 	}
 	if SocketStatus(nil, f.rt).Running {
@@ -136,30 +155,74 @@ func TestSocketAcceptsOnlyTheToken(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	want := []string{`jean-mcp-socket-status {"running":true}`, `jean-mcp-socket-status {"running":true}`, `jean-mcp-socket-status {"running":false}`}
+	want := []string{`jean-mcp-socket-status {"running":true}`, `jean-mcp-socket-status {"running":false}`}
 	if strings.Join(events, "|") != strings.Join(want, "|") {
 		t.Fatalf("events = %v", events)
 	}
 }
 
-func TestSocketWithoutPreferenceTokenKeepsItsToken(t *testing.T) {
+func TestSocketRestartRotatesTheToken(t *testing.T) {
 	f := newFixture(t)
-	p := preferences.Default()
-	p.JeanMCPEnabled = true
-	p.HTTPServerToken = nil
-	if err := SyncSocket(f.rt, p); err != nil {
+	path := startTestSocket(t, f)
+	first := socketToken(t, path)
+	stopSocket()
+	startTestSocket(t, f)
+	if second := socketToken(t, path); second == first || len(second) != 43 {
+		t.Fatalf("token after restart = %q (before %q)", second, first)
+	}
+}
+
+// addRun adds a run with the given status and a run token to sess-1, and
+// returns the token.
+func addRun(t *testing.T, f *fixture, runID string, status model.RunStatus) string {
+	t.Helper()
+	secret, hash := jeanmcp.NewRunSecret()
+	f.addSession(t, "sess-1", "wt-1", func(m *model.SessionMetadata) {
+		m.Runs = append(m.Runs, model.RunEntry{RunID: runID, Status: status, JeanMCPTokenHash: hash})
+	})
+	return jeanmcp.RunToken("sess-1", runID, secret)
+}
+
+func TestSocketAcceptsARunTokenOnlyWhileItsRunRuns(t *testing.T) {
+	f := newFixture(t)
+	f.addSession(t, "sess-2", "wt-2", nil)
+	path := startTestSocket(t, f)
+	token := addRun(t, f, "run-1", model.RunRunning)
+	call := func(token string) string {
+		// The claimed source is ignored: the run's session is the caller.
+		return socketRoundTrip(t, path, `{"token":"`+token+`","source":"sess-2","name":"get_current_context","arguments":{}}`+"\n")
+	}
+
+	if got := call(token); !strings.Contains(got, `\"sessionId\": \"sess-1\"`) {
+		t.Fatalf("running run: %s", got)
+	}
+	sessionID, runID, secret, _ := jeanmcp.ParseRunToken(token)
+	for _, bad := range []string{
+		jeanmcp.RunToken(sessionID, runID, secret+"x"),
+		jeanmcp.RunToken(sessionID, "run-2", secret),
+		jeanmcp.RunToken("sess-2", runID, secret),
+		jeanmcp.RunToken("../sess-1", runID, secret),
+	} {
+		if got := call(bad); got != `{"error":"unauthorized"}` {
+			t.Errorf("%s -> %s", bad, got)
+		}
+	}
+
+	// The run ends: its token stops working.
+	if err := store.WithExistingMetadataMut(f.rt, "sess-1", func(m *model.SessionMetadata) {
+		m.Runs[0].Status = model.RunCompleted
+	}); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(stopSocket)
-	first := *SocketStatus(nil, f.rt).Token
-	if len(first) != 43 {
-		t.Fatalf("generated token %q", first)
+	if got := call(token); got != `{"error":"unauthorized"}` {
+		t.Fatalf("ended run: %s", got)
 	}
-	if err := SyncSocket(f.rt, p); err != nil {
-		t.Fatal(err)
-	}
-	if *SocketStatus(nil, f.rt).Token != first {
-		t.Fatal("a preferences save must not rotate the generated token")
+	// A run without a token hash accepts no token.
+	f.addSession(t, "sess-1", "wt-1", func(m *model.SessionMetadata) {
+		m.Runs = append(m.Runs, model.RunEntry{RunID: "run-3", Status: model.RunRunning})
+	})
+	if got := call(jeanmcp.RunToken("sess-1", "run-3", secret)); got != `{"error":"unauthorized"}` {
+		t.Fatalf("run without hash: %s", got)
 	}
 }
 
@@ -182,8 +245,9 @@ func helperSession(t *testing.T, env []string, lines ...string) []string {
 func TestStdioHelperBridgesToTheSocket(t *testing.T) {
 	f := newFixture(t)
 	f.addSession(t, "sess-1", "wt-1", nil)
-	path := startTestSocket(t, f, "tok-bridge")
-	env := []string{SocketEnv + "=" + path, TokenEnv + "=tok-bridge", SessionEnv + "=manual-dev", SessionIDEnv + "=", DepthEnv + "="}
+	path := startTestSocket(t, f)
+	// No token in the environment: the helper reads the token file.
+	env := []string{SocketEnv + "=" + path, "JEAN_MCP_TOKEN=", SessionEnv + "=manual-dev", SessionIDEnv + "=", DepthEnv + "="}
 
 	got := helperSession(t, env,
 		`{"jsonrpc":"2.0","id":1,"method":"initialize"}`,
@@ -213,18 +277,31 @@ func TestStdioHelperBridgesToTheSocket(t *testing.T) {
 		t.Errorf("inherited session: %s", got[0])
 	}
 
+	// A chat run's helper uses its run token, not the file.
+	runToken := addRun(t, f, "run-1", model.RunRunning)
+	if err := os.WriteFile(TokenPath(path), []byte("wrong"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got = helperSession(t, append(env, SessionEnv+"=manual-dev", SessionIDEnv+"=", RunTokenEnv+"="+runToken),
+		`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"get_current_context","arguments":{}}}`)
+	if !strings.Contains(got[0], `\"sessionId\": \"sess-1\"`) {
+		t.Errorf("run token: %s", got[0])
+	}
+
 	// A wrong token is refused by the parent.
-	bad := append(env, TokenEnv+"=wrong")
-	got = helperSession(t, bad, `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"list_projects"}}`)
+	if err := os.WriteFile(TokenPath(path), []byte("wrong"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got = helperSession(t, env, `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"list_projects"}}`)
 	if got[0] != `{"error":{"code":-32000,"message":"unauthorized"},"id":6,"jsonrpc":"2.0"}` {
 		t.Errorf("wrong token: %s", got[0])
 	}
 }
 
 func TestStdioHelperWithoutParentReportsIt(t *testing.T) {
-	got := helperSession(t, []string{SocketEnv + "=" + t.TempDir() + "/none.sock", TokenEnv + "=x"},
+	got := helperSession(t, []string{SocketEnv + "=" + t.TempDir() + "/none.sock"},
 		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_projects"}}`)
-	if !strings.Contains(got[0], "Failed to connect Jean MCP socket") {
+	if !strings.Contains(got[0], "Failed to read Jean MCP token") {
 		t.Errorf("no parent: %s", got[0])
 	}
 }
