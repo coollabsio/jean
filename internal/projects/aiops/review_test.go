@@ -191,7 +191,7 @@ func TestRunReviewWithAI(t *testing.T) {
 		t.Fatalf("calls %d", len(calls))
 	}
 	req := calls[0].req
-	if calls[0].backend != model.BackendCursor || req.Model != "m" || req.Effort != "high" || req.JSONSchema != reviewSchema || req.WorkingDir != repo ||
+	if calls[0].backend != model.BackendCursor || req.Model != "m" || req.Effort != "high" || req.JSONSchema != reviewSchema || req.WorkingDir != repo || req.ExecutionMode != "plan" ||
 		req.Claude.Tools == nil || *req.Claude.Tools != "Read,Grep,Glob" || req.Claude.MaxTurns != 50 {
 		t.Errorf("request on %s: %+v", calls[0].backend, req)
 	}

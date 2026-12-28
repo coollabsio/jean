@@ -2396,9 +2396,12 @@ export default function useStreamingEvents({
           event.payload
         const store = useChatStore.getState()
         store.markScheduledWakeupStatus(tool_call_id, 'fired')
-        const model = store.selectedModels[session_id] ?? 'sonnet'
-        const executionMode = store.executionModes[session_id] ?? 'yolo'
-        const thinkingLevel = store.thinkingLevels[session_id] ?? 'off'
+        // The store knows only sessions opened here. Unknown settings stay
+        // unset, so the backend uses the ones saved with the session.
+        const model = store.selectedModels[session_id]
+        const executionMode =
+          event.payload.execution_mode ?? store.executionModes[session_id]
+        const thinkingLevel = store.thinkingLevels[session_id]
         const backend = store.selectedBackends[session_id]
         const provider = store.selectedProviders?.[session_id] ?? null
         const queuedMessage: QueuedMessage = {

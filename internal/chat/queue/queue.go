@@ -181,13 +181,25 @@ func lastRun(m *model.SessionMetadata) *model.RunEntry {
 	return &m.Runs[len(m.Runs)-1]
 }
 
-func heldByProviderRejection(rt *core.Runtime, sessionID string) bool {
+// holdQueue reports whether the session's queued prompts wait for an explicit
+// user action, and tells the clients why.
+func holdQueue(rt *core.Runtime, sessionID, worktreeID string) bool {
 	m, err := store.LoadMetadata(rt, sessionID)
-	return err == nil && m != nil && len(m.QueuedMessages) > 0 && runHoldsQueue(lastRun(m))
-}
-
-func emitHeld(rt *core.Runtime, sessionID, worktreeID string) {
-	emit(rt, eventQueueHeld, queueHeldEvent{Reason: "provider_rejected", SessionID: sessionID, WorktreeID: worktreeID})
+	if err != nil || m == nil || len(m.QueuedMessages) == 0 {
+		return false
+	}
+	reason := ""
+	switch {
+	case runHoldsQueue(lastRun(m)):
+		reason = "provider_rejected"
+	case m.DelegatedBy != nil && m.DelegatedBy.Stopped:
+		reason = "stopped_with_lead"
+	default:
+		return false
+	}
+	log.Printf("[QueueDrain] holding queue session=%s reason=%s", sessionID, reason)
+	emit(rt, eventQueueHeld, queueHeldEvent{Reason: reason, SessionID: sessionID, WorktreeID: worktreeID})
+	return true
 }
 
 // startDrain sends the session's queued prompts one by one in the
@@ -195,9 +207,7 @@ func emitHeld(rt *core.Runtime, sessionID, worktreeID string) {
 // queue head even after a provider rejection; a second rejection holds the
 // queue again.
 func startDrain(rt *core.Runtime, worktreeID, worktreePath, sessionID string, releaseHold bool) {
-	if !releaseHold && heldByProviderRejection(rt, sessionID) {
-		log.Printf("[QueueDrain] holding queue after provider rejection session=%s", sessionID)
-		emitHeld(rt, sessionID, worktreeID)
+	if !releaseHold && holdQueue(rt, sessionID, worktreeID) {
 		return
 	}
 	drains.Lock()
@@ -235,9 +245,11 @@ func startDrain(rt *core.Runtime, worktreeID, worktreePath, sessionID string, re
 // drain is the drain loop.
 func drain(rt *core.Runtime, worktreeID, worktreePath, sessionID string, releaseHold bool) {
 	for {
-		if !releaseHold && heldByProviderRejection(rt, sessionID) {
-			log.Printf("[QueueDrain] holding queue mid-drain session=%s", sessionID)
-			emitHeld(rt, sessionID, worktreeID)
+		if releaseHold {
+			if err := store.ReleaseStoppedChild(rt, sessionID); err != nil {
+				log.Printf("[QueueDrain] releasing session=%s failed: %v", sessionID, err)
+			}
+		} else if holdQueue(rt, sessionID, worktreeID) {
 			return
 		}
 		releaseHold = false

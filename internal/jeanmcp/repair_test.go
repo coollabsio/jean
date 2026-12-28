@@ -50,7 +50,7 @@ func TestRepairMissing(t *testing.T) {
 		}
 	})
 	RepairMissing(t.Context(), rt, prefs)
-	if _, _, ok := CodexSessionConfigOverride("session"); !ok {
+	if CodexSessionConfigOverrides("session") == nil {
 		t.Fatal("missing Jean in Codex")
 	}
 	if _, _, ok := agentbrowser.CodexSessionConfigOverride("session"); ok {
@@ -65,7 +65,7 @@ func TestRepairMissing(t *testing.T) {
 	if _, _, ok := agentbrowser.CodexSessionConfigOverride("session"); !ok {
 		t.Fatal("missing Agent Browser in Codex")
 	}
-	if _, _, ok := CodexSessionConfigOverride("session"); !ok {
+	if CodexSessionConfigOverrides("session") == nil {
 		t.Fatal("lost Jean in Codex")
 	}
 	if readFile(t, claude) != before || readFile(t, grok) != "[invalid" || !strings.Contains(readFile(t, codex), "# keep") {

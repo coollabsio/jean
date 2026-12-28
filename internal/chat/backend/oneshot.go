@@ -28,8 +28,9 @@ type OneShotRequest struct {
 	Effort string
 	// CustomProfileName is the Claude CLI custom provider profile.
 	CustomProfileName string
-	// ExecutionMode is passed to backends that need one; Command Code
-	// naming uses "plan".
+	// ExecutionMode "plan" makes the run read-only (Claude, Command Code).
+	// The other backends always run one-shots read-only, except Kimi: its
+	// print mode has no read-only switch and runs every tool.
 	ExecutionMode string
 	Claude        ClaudeOneShotOptions
 }

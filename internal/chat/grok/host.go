@@ -23,6 +23,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/model"
 	"github.com/coollabsio/jean/internal/chat/proc"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/preferences"
 )
@@ -264,7 +265,7 @@ func spawnHost(rt *core.Runtime, o hostOptions, socket string, keepWarm bool, fi
 	for _, arg := range o.args {
 		args = append(args, "--grok-arg", arg)
 	}
-	pid, err := proc.SpawnDetachedProcess(executable, args, logFile, appData, nil)
+	pid, err := proc.SpawnDetachedProcess(executable, args, logFile, appData, mcpauth.SessionEnv(o.sessionID))
 	if err != nil {
 		return 0, "", err
 	}

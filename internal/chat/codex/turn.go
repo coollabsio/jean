@@ -211,7 +211,7 @@ func executeViaServer(rt *core.Runtime, p turnParams) (codexResponse, error) {
 	}
 	// Yolo turns and a mid-turn Approve (yolo) both auto-accept residual
 	// command and permission prompts (issue #328).
-	registry.SetCodexYoloAutoApprove(p.sessionID, isYoloMode)
+	registry.SetYoloAutoApprove(p.sessionID, isYoloMode)
 
 	if err := server.EnsureRunning(rt); err != nil {
 		return codexResponse{}, err

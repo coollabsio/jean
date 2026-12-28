@@ -30,20 +30,13 @@ const (
 )
 
 // shouldAutoApproveCommands reports whether command and permission prompts
-// are accepted without asking: the turn started in yolo, the user chose
-// Approve (yolo) or acceptForSession mid-turn, or the session's mode is now
-// yolo. A running turn's sandbox cannot change, so Jean accepts the
-// residual prompts itself (issue #328).
-func shouldAutoApproveCommands(rt *core.Runtime, sessionID string, isYoloMode bool) bool {
-	if isYoloMode || registry.IsCodexYoloAutoApprove(sessionID) {
-		return true
-	}
-	metadata, err := store.LoadMetadata(rt, sessionID)
-	if err == nil && metadata != nil && metadata.SelectedExecutionMode != nil && *metadata.SelectedExecutionMode == "yolo" {
-		registry.SetCodexYoloAutoApprove(sessionID, true)
-		return true
-	}
-	return false
+// are accepted without asking: the turn started in yolo, or the user chose
+// yolo mid-turn (mode switch, Approve (yolo), acceptForSession). A running
+// turn's sandbox cannot change, so Jean accepts the residual prompts itself
+// (issue #328). The session's saved mode does not count: a lead session can
+// run a yolo session in a lower mode.
+func shouldAutoApproveCommands(sessionID string, isYoloMode bool) bool {
+	return isYoloMode || registry.IsYoloAutoApprove(sessionID)
 }
 
 func optStr(v any, key string) *string {
@@ -117,7 +110,7 @@ func handleApprovalRequest(rt *core.Runtime, sessionID, worktreeID string, rpcID
 			return
 		}
 		// Yolo also accepts "command failed; retry without sandbox?" prompts.
-		if shouldAutoApproveCommands(rt, sessionID, isYoloMode) {
+		if shouldAutoApproveCommands(sessionID, isYoloMode) {
 			// acceptForSession caches similar prompts for the thread.
 			respond(map[string]any{"decision": "acceptForSession"}, "auto-accept command approval in yolo mode")
 			return
@@ -160,7 +153,7 @@ func handleApprovalRequest(rt *core.Runtime, sessionID, worktreeID string, rpcID
 			respond(map[string]any{"permissions": map[string]any{}, "scope": "turn"}, "deny permissions request in plan mode")
 			return
 		}
-		if shouldAutoApproveCommands(rt, sessionID, isYoloMode) {
+		if shouldAutoApproveCommands(sessionID, isYoloMode) {
 			permissions := jv.Get(params, "permissions")
 			if !jv.Has(params, "permissions") {
 				permissions = map[string]any{}

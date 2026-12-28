@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/platform"
 )
 
@@ -17,10 +18,6 @@ type launch struct {
 	dir  string
 	env  []string
 }
-
-// jeanSessionIDEnv is the environment variable the Jean MCP server reads to
-// find the session of a native CLI running in a terminal.
-const jeanSessionIDEnv = "JEAN_SESSION_ID"
 
 // effectivePTYSize normalizes cols/rows before the PTY opens.
 // Degenerate sizes (< 2) become 80x24. Command PTYs floor at 80x24 so TUI
@@ -94,7 +91,7 @@ func buildLaunch(worktreePath string, command *string, commandArgs []string, ses
 	}
 	l.env = append(l.env, "JEAN_WORKTREE_PATH="+worktreePath)
 	if sessionID != nil {
-		l.env = append(l.env, jeanSessionIDEnv+"="+*sessionID)
+		l.env = append(l.env, mcpauth.SessionEnv(*sessionID)...)
 	}
 	return l, nil
 }

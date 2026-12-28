@@ -73,9 +73,9 @@ func TestNotifyOverrideIsInsertedBeforeResumeSubcommand(t *testing.T) {
 }
 
 func TestCodexTerminalGetsJeanMCPSessionOverrideOnce(t *testing.T) {
-	key := "mcp_servers.jean.env.JEAN_MCP_SESSION"
-	args := codexJeanMCPSessionArgs(key, "sess-1", true, []string{"resume", "thread"})
-	want := []string{"-c", `mcp_servers.jean.env.JEAN_MCP_SESSION="sess-1"`, "resume", "thread"}
+	key := "mcp_servers.jean.env_vars"
+	args := codexJeanMCPSessionArgs(key, []string{"A", "B"}, true, []string{"resume", "thread"})
+	want := []string{"-c", `mcp_servers.jean.env_vars=["A","B"]`, "resume", "thread"}
 	if !slices.Equal(args, want) {
 		t.Fatalf("got %q", args)
 	}

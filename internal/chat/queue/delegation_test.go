@@ -9,6 +9,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/chat/model"
 	"github.com/coollabsio/jean/internal/chat/store"
+	"github.com/coollabsio/jean/internal/projects"
 )
 
 // Delegation tests. Leads wait for input, so their queued updates stay
@@ -61,7 +62,7 @@ func block(id, status, body string) string {
 
 func update(blocks ...string) string { return strings.Join(blocks, "\n\n") + "\n\n" + updateFooter }
 
-func (e *env) arm(origin, target string) error { return Arm(e.rt, e.metadata(origin), target) }
+func (e *env) arm(origin, target string) error { return Arm(e.rt, e.metadata(origin), target, false) }
 
 func (e *env) startupSweep() {
 	var links []DelegationLink
@@ -378,7 +379,7 @@ func TestStartupSweepSendsOutcomesRecordedBeforeACrash(t *testing.T) {
 		e.completedRun(id)
 	}
 	for _, id := range []string{"a", "b"} {
-		must(t, store.WithExistingMetadataMut(e.rt, id, func(m *model.SessionMetadata) { recordRunEnd(m, nil, "Fixed the bug.") }))
+		must(t, store.WithExistingMetadataMut(e.rt, id, func(m *model.SessionMetadata) { recordRunEnd(m, nil, "Fixed the bug.", false) }))
 	}
 	e.startupSweep()
 	e.startupSweep()
@@ -390,12 +391,207 @@ func TestStartupSweepSendsOutcomesRecordedBeforeACrash(t *testing.T) {
 func TestReplyIsTruncatedToTheLimit(t *testing.T) {
 	m := model.NewSessionMetadata("child", "wt", "Child", 1)
 	m.DelegatedBy = &model.SessionDelegation{OriginSessionID: "root", OriginWorktreeID: "wt", Hop: 1, Armed: true, CreatedAt: 1}
-	if _, _, ok := recordRunEnd(&m, nil, truncate(strings.Repeat("é", replyChars+10), replyChars)); !ok {
+	if _, _, ok := recordRunEnd(&m, nil, truncate(strings.Repeat("é", replyChars+10), replyChars), false); !ok {
 		t.Fatal("not recorded")
 	}
 	text := updateText([]*model.SessionMetadata{&m})
 	_, body, _ := strings.Cut(text, "---\n")
-	if !strings.HasPrefix(body, strings.Repeat("é", replyChars)+"…\n\n"+updateFooter) {
+	if !strings.HasPrefix(body, strings.Repeat("é", replyChars)+fmt.Sprintf("…\n[Cut: first %d of %d characters]\n\n", replyChars, replyChars+10)+updateFooter) {
 		t.Fatalf("body = %q", body[:40])
+	}
+}
+
+func TestStoppingALeadSettlesItsWorkingChildrenWithoutAnUpdate(t *testing.T) {
+	e := newEnv(t)
+	e.lead("root")
+	for _, id := range []string{"finished", "working", "asking", "grandchild"} {
+		e.child(id)
+	}
+	must(t, e.arm("root", "finished"))
+	must(t, e.arm("root", "working"))
+	must(t, e.arm("working", "grandchild"))
+	e.completedRun("finished")
+	reportRunEnd(e.rt, "finished", nil) // held: "working" still works
+	must(t, e.arm("root", "asking"))
+	e.waitFor("asking", ptr("question"))
+
+	must(t, CancelChildren(e.rt, "root"))
+
+	for _, id := range []string{"working", "grandchild"} {
+		if l := e.link(id); l.Armed || l.Outcome == nil || l.Outcome.Status != model.DelegationCancelled || l.Outcome.ReportedAt == nil {
+			t.Errorf("%s link = %+v", id, l)
+		}
+	}
+	if !e.link("asking").Armed {
+		t.Error("a child that waits for the user must keep its link")
+	}
+	// The end of the stopped run, and a restart, must not wake the lead for
+	// the stopped children.
+	reportRunEnd(e.rt, "working", nil)
+	e.startupSweep()
+	if got := e.messages("root"); !slices.Equal(got, []string{update(block("asking", "question", ""))}) {
+		t.Fatalf("stopped lead got %q", got)
+	}
+}
+
+func TestReplyIncludesThePlanOfAPlanTool(t *testing.T) {
+	input, err := model.NewValue(map[string]any{"plan": "1. Do it"})
+	must(t, err)
+	call := []model.ToolCall{{Name: "ExitPlanMode", Input: input}}
+	for content, want := range map[string]string{"": "1. Do it", "Intro": "Intro\n\n1. Do it", "All: 1. Do it": "All: 1. Do it"} {
+		if got := replyText(&model.ChatMessage{Content: content, ToolCalls: call}); got != want {
+			t.Errorf("replyText(%q) = %q, want %q", content, got, want)
+		}
+	}
+}
+
+func TestSubSessionWorktreesListsOpenWorktreesWithChildren(t *testing.T) {
+	e := newEnv(t)
+	archived := uint64(5)
+	worktree := func(id string, archivedAt *uint64) projects.Worktree {
+		return projects.Worktree{ID: id, ProjectID: "project", Name: id, Path: e.path, Branch: id, CreatedAt: 1, ArchivedAt: archivedAt}
+	}
+	must(t, projects.SaveProjectsData(e.rt, &projects.ProjectsData{Worktrees: []projects.Worktree{
+		worktree("wt", nil), worktree("other", nil), worktree("closed", &archived), worktree("unrelated", nil),
+	}}))
+	e.lead("lead")
+	for id, worktree := range map[string]string{"a": "wt", "b": "other", "c": "other", "d": "closed", "e": "unrelated"} {
+		e.session(id, func(m *model.SessionMetadata) { m.WorktreeID = worktree })
+		if id != "e" {
+			must(t, e.arm("lead", id))
+		}
+	}
+	got, err := subSessionWorktrees(e.rt, "lead")
+	must(t, err)
+	ids := []string{}
+	for _, w := range got {
+		ids = append(ids, w.ID)
+	}
+	if !slices.Equal(ids, []string{"wt", "other"}) {
+		t.Fatalf("worktrees = %v", ids)
+	}
+}
+
+// A lead can limit a child's run below the child's saved mode. The turns
+// Jean starts to continue that run keep the limit.
+func TestContinuationKeepsTheLimitOfTheLastRun(t *testing.T) {
+	run := func(mode string) []model.RunEntry { return []model.RunEntry{{ExecutionMode: &mode}} }
+	link := &model.SessionDelegation{OriginSessionID: "root"}
+	cases := map[string]struct {
+		m    model.SessionMetadata
+		want string
+	}{
+		"limited run":        {model.SessionMetadata{DelegatedBy: link, SelectedExecutionMode: ptr("yolo"), Runs: run("plan")}, "plan"},
+		"no saved mode":      {model.SessionMetadata{DelegatedBy: link, Runs: run("build")}, "build"},
+		"saved mode lower":   {model.SessionMetadata{DelegatedBy: link, SelectedExecutionMode: ptr("plan"), Runs: run("yolo")}, ""},
+		"same mode":          {model.SessionMetadata{DelegatedBy: link, SelectedExecutionMode: ptr("yolo"), Runs: run("yolo")}, ""},
+		"not delegated":      {model.SessionMetadata{SelectedExecutionMode: ptr("yolo"), Runs: run("plan")}, ""},
+		"mode not supported": {model.SessionMetadata{DelegatedBy: link, Backend: model.BackendPi, SelectedExecutionMode: ptr("yolo"), Runs: run("auto")}, "plan"},
+	}
+	for name, c := range cases {
+		if got := continuationMode(&c.m); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
+}
+
+func TestUpdateToALimitedLeadCarriesTheLimit(t *testing.T) {
+	e := newEnv(t)
+	e.lead("root")
+	e.lead("middle")
+	e.child("child")
+	must(t, e.arm("root", "middle"))
+	must(t, store.WithExistingMetadataMut(e.rt, "middle", func(m *model.SessionMetadata) {
+		m.SelectedExecutionMode = ptr("yolo")
+		m.Runs = []model.RunEntry{{RunID: "r1", Status: model.RunCompleted, ExecutionMode: ptr("plan")}}
+	}))
+	must(t, e.arm("middle", "child"))
+	e.completedRun("child")
+	reportRunEnd(e.rt, "child", nil)
+	queued := e.metadata("middle").QueuedMessages
+	if len(queued) != 1 {
+		t.Fatalf("queued = %v", queued)
+	}
+	if mode, _ := getStr(object(queued[0]), "executionMode"); mode != "plan" {
+		t.Fatalf("update runs in %q, want plan", mode)
+	}
+}
+
+func TestAChildReportsAfterItsOwnChildrenDid(t *testing.T) {
+	e := newEnv(t)
+	e.lead("root")
+	e.child("child")
+	e.child("grandchild")
+	must(t, e.arm("root", "child"))
+	must(t, e.arm("child", "grandchild"))
+	e.completedRun("child")
+	reportRunEnd(e.rt, "child", nil)
+	if l := e.link("child"); !l.Armed || l.Outcome != nil || len(e.messages("root")) != 0 {
+		t.Fatalf("child reported while its own child works: %+v", l)
+	}
+
+	// The grandchild's update is in the child's queue, not yet in a run.
+	e.waitFor("child", ptr("question"))
+	e.completedRun("grandchild")
+	reportRunEnd(e.rt, "grandchild", nil)
+	waitIdle(t)
+	e.waitFor("child", nil)
+	if got := e.messages("child"); len(got) != 1 {
+		t.Fatalf("child queue = %q", got)
+	}
+	reportRunEnd(e.rt, "child", nil)
+	if !e.link("child").Armed {
+		t.Fatal("child reported before it read the update")
+	}
+
+	must(t, store.WithExistingMetadataMut(e.rt, "child", func(m *model.SessionMetadata) { m.QueuedMessages = nil }))
+	reportRunEnd(e.rt, "child", nil)
+	if got := e.messages("root"); e.link("child").Armed || len(got) != 1 {
+		t.Fatalf("root got %q", got)
+	}
+}
+
+func TestStoppingALeadReachesChildrenOfAWaitingChildAndEndsOnACycle(t *testing.T) {
+	e := newEnv(t)
+	e.lead("root")
+	e.child("asking")
+	e.child("grandchild")
+	must(t, e.arm("root", "asking"))
+	must(t, e.arm("asking", "grandchild"))
+	must(t, e.arm("grandchild", "root"))
+	e.waitFor("asking", ptr("question"))
+	stops := StopCount("root")
+	must(t, CancelChildren(e.rt, "root"))
+	if l := e.link("grandchild"); l.Armed || !l.Stopped {
+		t.Errorf("grandchild link = %+v", l)
+	}
+	if !e.link("asking").Armed {
+		t.Error("the waiting child lost its link")
+	}
+	if StopCount("root") == stops {
+		t.Error("the stop was not counted")
+	}
+}
+
+func TestAStoppedChildHoldsItsQueueUntilSendNow(t *testing.T) {
+	e := newEnv(t)
+	sender.reset(t, nil)
+	e.lead("root")
+	e.session("stopped", func(m *model.SessionMetadata) {
+		m.QueuedMessages = []model.Value{queued(t, "q1", "next")}
+	})
+	must(t, e.arm("root", "stopped"))
+	must(t, CancelChildren(e.rt, "root"))
+
+	startDrain(e.rt, "wt", e.path, "stopped", false)
+	waitIdle(t)
+	if len(sender.sent()) != 0 {
+		t.Fatal("a stopped child started its next prompt")
+	}
+	e.mustCall("native", "move_queued_message_front", args("stopped", `"messageId":"q1"`))
+	eventually(t, "the prompt to be sent", func() bool { return len(sender.sent()) == 1 })
+	waitIdle(t)
+	if e.link("stopped").Stopped {
+		t.Fatal("still marked as stopped")
 	}
 }

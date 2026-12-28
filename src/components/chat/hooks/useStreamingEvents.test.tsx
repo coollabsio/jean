@@ -2883,6 +2883,56 @@ describe('useStreamingEvents backend retry', () => {
   })
 })
 
+describe('useStreamingEvents fired wakeups', () => {
+  beforeEach(() => {
+    setupListenMock()
+    useChatStore.setState({
+      messageQueues: {},
+      selectedModels: {},
+      executionModes: {},
+      thinkingLevels: {},
+    })
+  })
+
+  async function fireWakeup(execution_mode?: string) {
+    const queryClient = createQueryClient()
+    renderHook(() => useStreamingEvents({ queryClient }), {
+      wrapper: createWrapper(queryClient),
+    })
+    await waitFor(() =>
+      expect(registeredListeners.has('chat:wakeup_fired')).toBe(true)
+    )
+    registeredListeners.get('chat:wakeup_fired')?.({
+      payload: {
+        session_id: 'session-1',
+        worktree_id: 'worktree-1',
+        worktree_path: '/tmp/worktree-1',
+        prompt: 'Continue',
+        tool_call_id: 'tool-1',
+        execution_mode,
+      },
+    })
+    const call = mockInvoke.mock.calls.find(
+      ([command]) => command === 'enqueue_message'
+    )
+    // What the backend receives: JSON drops unset fields
+    return JSON.parse(JSON.stringify(call?.[1])).message
+  }
+
+  it('leaves the settings of an unopened session to the backend', async () => {
+    const message = await fireWakeup()
+    expect(message.message).toBe('Continue')
+    expect(message).not.toHaveProperty('executionMode')
+    expect(message).not.toHaveProperty('model')
+    expect(message).not.toHaveProperty('thinkingLevel')
+  })
+
+  it('prefers the mode of the event over the store', async () => {
+    useChatStore.setState({ executionModes: { 'session-1': 'yolo' } })
+    expect(await fireWakeup('plan')).toMatchObject({ executionMode: 'plan' })
+  })
+})
+
 describe('useStreamingEvents run-state versions', () => {
   beforeEach(() => {
     setupListenMock()

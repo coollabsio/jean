@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -131,6 +132,10 @@ func finishTemp(tmp *os.File, path string) error {
 	}
 	return syncParentDirectory(path)
 }
+
+// CLIConfigMu guards each read-modify-write of the user's CLI config files.
+// Several packages edit the same files, so the lock is not per package.
+var CLIConfigMu sync.Mutex
 
 // WriteFileAtomicallyWithBackup copies the existing file to a timestamped
 // ".bak" sibling, then writes atomically. It returns the backup path, or ""

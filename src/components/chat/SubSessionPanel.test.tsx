@@ -1,10 +1,23 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@/test/test-utils'
 import { useChatStore } from '@/store/chat-store'
+import { useProjectsStore } from '@/store/projects-store'
 import { useSubSessionStore } from '@/store/sub-session-store'
+import type * as Environment from '@/lib/environment'
+import type * as Transport from '@/lib/transport'
 import type { Session } from '@/types/chat'
 import { SubSessionPanel, SubSessionStrip } from './SubSessionPanel'
+
+const invoke = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/transport', async importOriginal => ({
+  ...(await importOriginal<typeof Transport>()),
+  invoke,
+}))
+vi.mock('@/lib/environment', async importOriginal => ({
+  ...(await importOriginal<typeof Environment>()),
+  hasBackendTransport: () => true,
+}))
 
 const now = Math.floor(Date.now() / 1000)
 
@@ -47,6 +60,7 @@ const unrelated = session({ id: 'other', name: 'Fix flaky test' })
 const sessions = [lead, running, finished, unrelated]
 
 beforeEach(() => {
+  invoke.mockResolvedValue([])
   useChatStore.setState({
     sendingSessionIds: { 'child-a': true },
     executingModes: { 'child-a': 'build' },
@@ -91,6 +105,43 @@ describe('SubSessionPanel', () => {
     await userEvent.click(screen.getByText('Check CI'))
 
     expect(useChatStore.getState().activeSessionIds['wt']).toBe('child-b')
+  })
+
+  it('shows a sub-session of another worktree with its name and opens it there', async () => {
+    const away = session({
+      id: 'child-c',
+      name: 'Fix the login bug',
+      delegated_by: { origin_session_id: 'lead', origin_worktree_id: 'wt' },
+    })
+    const worktree = (id: string, name: string) => ({
+      id,
+      name,
+      path: `/tmp/${id}`,
+      project_id: 'project',
+    })
+    invoke.mockImplementation(
+      async (command: string, args: { worktreeId?: string }) => {
+        if (command === 'list_sub_session_worktrees') {
+          return [worktree('wt', 'base'), worktree('wt-2', 'fuzzy-tiger')]
+        }
+        if (command === 'get_sessions' && args.worktreeId === 'wt-2') {
+          return { worktree_id: 'wt-2', sessions: [away, unrelated] }
+        }
+        throw new Error(`unexpected ${command}`)
+      }
+    )
+    render(
+      <SubSessionPanel leadId="lead" sessions={sessions} worktreeId="wt" />
+    )
+
+    await userEvent.click(await screen.findByText('Fix the login bug'))
+
+    const cards = screen.getAllByTestId('sub-session-card')
+    expect(cards).toHaveLength(3)
+    expect(cards[2]).toHaveTextContent('fuzzy-tiger')
+    expect(cards[0]).not.toHaveTextContent('base')
+    expect(useChatStore.getState().activeSessionIds['wt-2']).toBe('child-c')
+    expect(useProjectsStore.getState().selectedWorktreeId).toBe('wt-2')
   })
 
   it('folds to a rail with one status dot per sub-session', async () => {

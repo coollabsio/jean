@@ -3,9 +3,6 @@ package mcpserver
 import (
 	"bufio"
 	"context"
-	"crypto/rand"
-	"crypto/subtle"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,12 +17,14 @@ import (
 
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/jeanmcp"
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
 // The parent side of the Jean MCP bridge: a local socket that the stdio
 // helpers (StdioArg) send one tools/call per connection to. Each request
-// carries the token; the socket answers anything else with "unauthorized".
+// carries a token that says who the caller is (authenticate); the socket answers
+// anything else with "unauthorized".
 //
 // Every platform uses an AF_UNIX socket file in the app data dir, Windows
 // included (Windows 10 1803+ has AF_UNIX): Go has no named pipes in the
@@ -40,7 +39,6 @@ const (
 type socketServer struct {
 	ln    net.Listener
 	path  string
-	token string
 	rt    *core.Runtime
 	conns sync.WaitGroup
 }
@@ -56,20 +54,20 @@ func SocketPath(rt *core.Runtime) string {
 	return filepath.Join(rt.DataDir, "jean-mcp.sock")
 }
 
-// SocketStatus reports whether the socket runs, and its path and token.
+// SocketStatus reports whether the socket runs, its path, and the token for CLI
+// configs.
 func SocketStatus(context.Context, *core.Runtime) jeanmcp.SocketStatus {
 	socketMu.Lock()
 	defer socketMu.Unlock()
 	if current == nil {
 		return jeanmcp.SocketStatus{}
 	}
-	path, token := current.path, current.token
+	path, token := current.path, mcpauth.ClientToken()
 	return jeanmcp.SocketStatus{Running: true, SocketPath: &path, Token: &token}
 }
 
 // SyncSocket starts, restarts or stops the socket to match prefs: off when
-// Jean MCP is disabled, otherwise listening at SocketPath with the HTTP
-// server token.
+// Jean MCP is disabled, otherwise listening at SocketPath.
 func SyncSocket(rt *core.Runtime, prefs preferences.AppPreferences) error {
 	running, changed, err := syncSocketLocked(rt, prefs)
 	// Emit outside the lock: a listener may read SocketStatus.
@@ -94,29 +92,19 @@ func syncSocketLocked(rt *core.Runtime, prefs preferences.AppPreferences) (runni
 		return false, true, nil
 	}
 
-	token := ""
-	if prefs.HTTPServerToken != nil {
-		token = *prefs.HTTPServerToken
-	}
-	if token == "" && current != nil {
-		// Keep the current token. A fresh token on every sync would restart
-		// the socket (and break installed configs) on each preferences save.
-		token = current.token
-	}
-	if token == "" {
-		token = generateToken()
-	}
 	path := SocketPath(rt)
 	if current != nil {
-		if current.path == path && current.token == token {
+		if current.path == path {
 			return true, false, nil
 		}
 		current.close()
 		current = nil
-		log.Printf("Jean MCP proxy socket restarting due to preference changes")
 	}
 
-	srv, err := startSocketServer(rt, path, token)
+	if err := mcpauth.LoadKey(rt.DataDir); err != nil {
+		return false, false, err
+	}
+	srv, err := startSocketServer(rt, path)
 	if err != nil {
 		return false, false, err
 	}
@@ -141,16 +129,7 @@ func emitSocketStatus(rt *core.Runtime, running bool) {
 	}
 }
 
-// generateToken returns 32 random bytes as URL-safe base64 without padding.
-func generateToken() string {
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
-		panic(err)
-	}
-	return base64.RawURLEncoding.EncodeToString(b)
-}
-
-func startSocketServer(rt *core.Runtime, path, token string) (*socketServer, error) {
+func startSocketServer(rt *core.Runtime, path string) (*socketServer, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("Failed to create Jean MCP socket dir: %w", err)
 	}
@@ -165,7 +144,7 @@ func startSocketServer(rt *core.Runtime, path, token string) (*socketServer, err
 			return nil, fmt.Errorf("Failed to lock down Jean MCP socket perms: %w", err)
 		}
 	}
-	s := &socketServer{ln: ln, path: path, token: token, rt: rt}
+	s := &socketServer{ln: ln, path: path, rt: rt}
 	log.Printf("Jean MCP proxy socket listening at %s", path)
 	go s.acceptLoop()
 	return s, nil
@@ -205,7 +184,7 @@ func (s *socketServer) serveConn(conn net.Conn) {
 		response = map[string]any{"error": "read failed: " + err.Error()}
 	default:
 		_ = conn.SetReadDeadline(time.Time{})
-		response = handleSocketRequest(context.Background(), s.rt, s.token, line)
+		response = handleSocketRequest(context.Background(), s.rt, line)
 	}
 	encoded, err := canonical(response, "")
 	if err != nil {
@@ -236,29 +215,27 @@ func (s *socketServer) close() {
 }
 
 // handleSocketRequest checks the token and runs the tool call in line:
-// {"token","source","depth","name","arguments"}.
-func handleSocketRequest(ctx context.Context, rt *core.Runtime, expectedToken string, line []byte) any {
+// {"token","source","depth","name","arguments","_meta"}.
+func handleSocketRequest(ctx context.Context, rt *core.Runtime, line []byte) any {
 	body, err := decodeObject(line)
 	if err != nil {
 		return map[string]any{"error": "invalid json: " + err.Error()}
 	}
-	var provided string
-	_ = json.Unmarshal(body["token"], &provided)
-	if !validateToken(provided, expectedToken) {
-		return map[string]any{"error": "unauthorized"}
+	var token, claimed string
+	_ = json.Unmarshal(body["token"], &token)
+	_ = json.Unmarshal(body["source"], &claimed)
+	if claimed == "" {
+		claimed = "anon"
 	}
-
-	source := "anon"
-	var s any
-	if json.Unmarshal(body["source"], &s) == nil {
-		if str, ok := s.(string); ok {
-			source = str
-		}
+	source, ok := authenticate(token, claimed)
+	if !ok {
+		return map[string]any{"error": "unauthorized"}
 	}
 	call, terr := extractToolCall(body)
 	if terr != nil {
 		return jsonrpcError(nil, terr.Code, terr.Message)
 	}
+	source = callingOpenCodeSession(source, call.openCodeSession)
 	var depth uint64
 	_ = json.Unmarshal(body["depth"], &depth)
 
@@ -267,13 +244,4 @@ func handleSocketRequest(ctx context.Context, rt *core.Runtime, expectedToken st
 		return jsonrpcError(nil, terr.Code, terr.Message)
 	}
 	return jsonrpcOK(nil, result)
-}
-
-// validateToken compares in constant time. An empty expected token never
-// matches.
-func validateToken(provided, expected string) bool {
-	if expected == "" || len(provided) != len(expected) {
-		return false
-	}
-	return subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) == 1
 }

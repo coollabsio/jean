@@ -22,6 +22,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/model"
 	"github.com/coollabsio/jean/internal/chat/proc"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/platform"
 )
 
@@ -135,7 +136,7 @@ func spawnHost(rt *core.Runtime, o hostOptions) (int, string, error) {
 	for _, value := range extra {
 		args = append(args, "--kimi-arg", value)
 	}
-	pid, err := proc.SpawnDetachedProcess(executable, args, logFile, appData, nil)
+	pid, err := proc.SpawnDetachedProcess(executable, args, logFile, appData, mcpauth.SessionEnv(o.sessionID))
 	if err != nil {
 		return 0, "", err
 	}
@@ -229,7 +230,8 @@ func runHost(argv []string) error {
 	cmd.Dir = cwd
 	cmd.Env = os.Environ()
 	if jeanSession != "" {
-		cmd.Env = append(cmd.Env, agentbrowser.SessionEnv+"="+agentbrowser.SessionName(jeanSession), "JEAN_SESSION_ID="+jeanSession)
+		// The host inherits the Jean MCP identity (mcpauth.SessionEnv).
+		cmd.Env = append(cmd.Env, agentbrowser.SessionEnv+"="+agentbrowser.SessionName(jeanSession))
 	}
 	if worktreeID != "" {
 		cmd.Env = append(cmd.Env, "JEAN_WORKTREE_ID="+worktreeID)

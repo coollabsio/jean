@@ -48,6 +48,9 @@ func oneShotV1(ctx context.Context, server opencodeserver.Server, prompt, modelN
 	if err != nil {
 		return "", err
 	}
+	if err := v1ApplyPermissionRules(ctx, baseURL, dir, sessionID, oneShotPermissionRules()); err != nil {
+		return "", err
+	}
 	// Same model resolution as chat: multi-slash local ids survive intact.
 	provider, modelID, err := v1ResolveSelectedModel(ctx, v1OneShotTimeout, baseURL, dir, modelName)
 	if err != nil {

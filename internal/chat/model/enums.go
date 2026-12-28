@@ -438,3 +438,6 @@ func asciiLower(s string) string {
 func trimStartSpace(s string) string {
 	return strings.TrimLeftFunc(s, unicode.IsSpace)
 }
+
+// ExecutionModeRank orders the execution modes by how much they allow.
+var ExecutionModeRank = map[string]int{"plan": 0, "supervised": 1, "build": 2, "auto": 3, "yolo": 4}

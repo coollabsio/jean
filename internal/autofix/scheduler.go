@@ -755,7 +755,7 @@ func enterYoloState(rt *core.Runtime, entry pendingYolo) error {
 		session.WaitingForInput = false
 		session.WaitingForInputType = nil
 		session.PendingPlanMessageID = nil
-		registry.SetCodexYoloAutoApprove(entry.sessionID, true)
+		registry.SetYoloAutoApprove(entry.sessionID, true)
 		mode := "yolo"
 		session.SetExecutionPolicy(&mode)
 		return nil

@@ -9,6 +9,7 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
+import { isLivePermissionRequest } from './permission-approval-utils'
 import type { PermissionDenial } from '@/types/chat'
 
 interface PermissionApprovalProps {
@@ -84,6 +85,15 @@ function getToolDescription(denial: PermissionDenial): string {
     return input.file_path ? `Edit ${input.file_path}` : 'Edit file'
   }
 
+  if (
+    tool_name === 'start_run_environment' &&
+    typeof tool_input === 'object' &&
+    tool_input !== null
+  ) {
+    const input = tool_input as { worktreePath?: string }
+    return `Start the Run command in ${input.worktreePath ?? 'the worktree'}. The agent can edit the files that this command runs.`
+  }
+
   return `Use ${tool_name} tool`
 }
 
@@ -94,7 +104,7 @@ function getToolCommand(denial: PermissionDenial): string | null {
   const { tool_name, tool_input } = denial
 
   if (
-    tool_name === 'Bash' &&
+    (tool_name === 'Bash' || tool_name === 'start_run_environment') &&
     typeof tool_input === 'object' &&
     tool_input !== null
   ) {
@@ -133,6 +143,12 @@ export function PermissionApproval({
 
     for (let i = 0; i < denials.length; i++) {
       let shouldKeep = true
+      // Approve answers every live request, so the card must show each one
+      const denial = denials[i]
+      if (denial && isLivePermissionRequest(denial)) {
+        keep.add(i)
+        continue
+      }
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       const itemI = innerContent[i]!
 
@@ -221,7 +237,7 @@ export function PermissionApproval({
   // Interactive approval UI (matches CodexCommandApprovalRequestCard styling)
   return (
     <ApprovalCard
-      title={`Claude wants to use ${uniqueDenials.length} tool${uniqueDenials.length !== 1 ? 's' : ''}`}
+      title={`The agent wants to use ${uniqueDenials.length} tool${uniqueDenials.length !== 1 ? 's' : ''}`}
       actions={
         <>
           <Button size="sm" onClick={handleApprove}>

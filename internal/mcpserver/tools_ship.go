@@ -1,8 +1,12 @@
 package mcpserver
 
 import (
+	"github.com/coollabsio/jean/internal/chat/backend"
+	"github.com/coollabsio/jean/internal/chat/model"
 	"github.com/coollabsio/jean/internal/chat/secrets"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/preferences"
+	"github.com/coollabsio/jean/internal/projects"
 )
 
 // Worktree diff, ship-loop, run-environment, current-context and secret
@@ -47,7 +51,7 @@ func init() {
 			})
 		},
 		"create_commit": func(c *call) (any, error) {
-			_, path, err := activeWorktree(c)
+			id, path, err := activeWorktree(c)
 			if err != nil {
 				return nil, err
 			}
@@ -60,7 +64,9 @@ func init() {
 			if files := stringArray(c.args, "specificFiles", "specific_files"); len(files) > 0 {
 				payload["specificFiles"] = files
 			}
-			setAIOptions(payload, c.args)
+			if err := setAIOptions(c, payload, id, "", func(m preferences.MagicPromptBackends) *string { return m.CommitMessageBackend }); err != nil {
+				return nil, err
+			}
 			return dispatch(c.ctx, c.rt, "create_commit_with_ai", payload)
 		},
 		"push_worktree": func(c *call) (any, error) {
@@ -154,13 +160,16 @@ func init() {
 			return dispatch(c.ctx, c.rt, "merge_github_pr", map[string]any{"worktreePath": path})
 		},
 		"run_review": func(c *call) (any, error) {
-			_, path, err := activeWorktree(c)
+			id, path, err := activeWorktree(c)
 			if err != nil {
 				return nil, err
 			}
 			payload := map[string]any{"worktreePath": path}
-			setAIOptions(payload, c.args)
-			setOptional(payload, "backend", c.args.optionalStr("backend"))
+			named := c.args.optionalStr("backend")
+			if err := setAIOptions(c, payload, id, named, func(m preferences.MagicPromptBackends) *string { return m.CodeReviewBackend }); err != nil {
+				return nil, err
+			}
+			setOptional(payload, "backend", named)
 			return dispatch(c.ctx, c.rt, "run_review_with_ai", payload)
 		},
 		"get_run_environments": func(c *call) (any, error) {
@@ -171,7 +180,7 @@ func init() {
 		},
 		"start_run_environment": startRunEnvironment,
 		"get_current_context": func(c *call) (any, error) {
-			if c.source == "anon" {
+			if !isSessionID(c.source) {
 				return nil, noCurrentContextError(c.source)
 			}
 			worktreeID, path, err := resolveSessionWorktree(c.rt, c.source)
@@ -192,7 +201,7 @@ func init() {
 			}, nil
 		},
 		"request_secret": func(c *call) (any, error) {
-			if c.source == "anon" {
+			if !isSessionID(c.source) {
 				return nil, invalidParams("request_secret works only in a Jean chat session.")
 			}
 			for _, limit := range []struct {
@@ -213,7 +222,7 @@ func init() {
 			}, nil
 		},
 		"get_secret": func(c *call) (any, error) {
-			if c.source == "anon" {
+			if !isSessionID(c.source) {
 				return nil, invalidParams("get_secret works only in a Jean chat session.")
 			}
 			label, err := c.args.requireNonEmptyStr("label")
@@ -234,7 +243,7 @@ func init() {
 			}, nil
 		},
 		"list_secrets": func(c *call) (any, error) {
-			if c.source == "anon" {
+			if !isSessionID(c.source) {
 				return nil, invalidParams("list_secrets works only in a Jean chat session.")
 			}
 			entries, err := secrets.ListSecrets(c.rt, c.source, false)
@@ -287,15 +296,32 @@ func optionalEither(a args, key, alt string) any {
 }
 
 // setAIOptions copies the magic-prompt overrides that commit, PR and review
-// tools accept.
-func setAIOptions(payload map[string]any, a args) {
+// tools accept. The request runs on the named backend, else on the one the
+// settings give the operation. Each backend runs it read-only, except Kimi:
+// its CLI approves every tool, so a prompt of the caller needs yolo there.
+func setAIOptions(c *call, payload map[string]any, worktreeID, named string, pick func(preferences.MagicPromptBackends) *string) error {
+	a := c.args
 	if v := optionalEither(a, "customPrompt", "custom_prompt"); v != nil {
+		if mode, ok := callerExecutionMode(c.rt, c.source); ok && mode != "yolo" {
+			prefs, err := preferences.Load(c.rt)
+			if err != nil {
+				return internalErr("%s", err.Error())
+			}
+			projects.ApplyEffectiveMagic(c.rt, &prefs, worktreeID, "")
+			if saved := pick(prefs.MagicPromptBackends); named == "" && saved != nil {
+				named = *saved
+			}
+			if backend.ResolveMagicPromptBackend(c.rt, named, &worktreeID) == model.BackendKimi {
+				return invalidParams("customPrompt is not possible on Kimi in %s mode: Kimi cannot run it read-only. Omit customPrompt.", mode)
+			}
+		}
 		payload["customPrompt"] = v
 	}
 	setOptional(payload, "model", a.optionalStr("model"))
 	if v := optionalEither(a, "reasoningEffort", "reasoning_effort"); v != nil {
 		payload["reasoningEffort"] = v
 	}
+	return nil
 }
 
 // either is args.get(key).or_else(|| args.get(alt)).
@@ -347,7 +373,9 @@ func createPullRequest(c *call) (any, error) {
 	if v := optionalEither(c.args, "sessionId", "session_id"); v != nil {
 		payload["sessionId"] = v
 	}
-	setAIOptions(payload, c.args)
+	if err := setAIOptions(c, payload, id, "", func(m preferences.MagicPromptBackends) *string { return m.PRContentBackend }); err != nil {
+		return nil, err
+	}
 	result, err := dispatch(c.ctx, c.rt, "create_pr_with_ai_content", payload)
 	if err != nil {
 		return nil, err
@@ -368,7 +396,8 @@ func createPullRequest(c *call) (any, error) {
 
 // startRunEnvironment reuses a running environment, else starts a run
 // command from the worktree's jean.json in a new terminal. Only configured
-// commands run: an MCP client can not start an arbitrary command.
+// commands run, and a session below yolo needs the user's approval, because it
+// can edit jean.json (approveRunCommand).
 func startRunEnvironment(c *call) (any, error) {
 	worktreeID, path, err := activeWorktree(c)
 	if err != nil {
@@ -414,6 +443,9 @@ func startRunEnvironment(c *call) (any, error) {
 			return nil, invalidParams("No run command configured in jean.json for this worktree")
 		}
 		command = first
+	}
+	if err := approveRunCommand(c, worktreeID, path, command); err != nil {
+		return nil, err
 	}
 
 	terminalID := "run-" + core.NewUUID()

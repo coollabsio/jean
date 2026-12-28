@@ -150,7 +150,7 @@ func installRemoteAt(path, key, backend, name, endpoint string, headers map[stri
 	if err != nil {
 		return err
 	}
-	return withConfigLock(target, func() error {
+	return withConfigLock(func() error {
 		content, err := readOptional(target)
 		if err != nil {
 			return err
@@ -281,7 +281,7 @@ func removeServerAt(path, key, backend, name string) error {
 		return err
 	}
 	notFound := fmt.Errorf("Server %s is not in %s. Remove it with the %s CLI.", name, target, backend)
-	return withConfigLock(target, func() error {
+	return withConfigLock(func() error {
 		content, err := readOptional(target)
 		if err != nil {
 			return err

@@ -502,6 +502,8 @@ export interface WakeupFiredEvent {
   worktree_path: string
   prompt: string
   tool_call_id: string
+  /** Set when the turn must not use the session's own mode */
+  execution_mode?: ExecutionMode
 }
 
 /** Emitted by Rust when a ScheduleWakeup is newly scheduled (UI countdown). */
@@ -1833,14 +1835,17 @@ export interface QueuedMessage {
   pendingSkills: PendingSkill[]
   /** Snapshot of pending text files at time of queue */
   pendingTextFiles: PendingTextFile[]
-  /** Model to use for this message (snapshot at queue time) */
-  model: string
+  /**
+   * Model to use for this message (snapshot at queue time). When unset, the
+   * backend uses the session's saved model; same for mode and thinking level.
+   */
+  model?: string
   /** Provider profile name to use (snapshot at queue time, null = default) */
   provider: string | null
   /** Execution mode setting (snapshot at queue time) */
-  executionMode: ExecutionMode
+  executionMode?: ExecutionMode
   /** Thinking level setting (snapshot at queue time) */
-  thinkingLevel: ThinkingLevel
+  thinkingLevel?: ThinkingLevel
   /** Effort level for Opus 4.6 adaptive thinking (snapshot at queue time) */
   effortLevel?: EffortLevel
   /** MCP config JSON to pass to CLI (snapshot at queue time) */

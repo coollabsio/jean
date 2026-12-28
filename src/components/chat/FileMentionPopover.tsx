@@ -29,7 +29,16 @@ import { cn } from '@/lib/utils'
 import { generateId } from '@/lib/uuid'
 import { getExtensionColor } from '@/lib/file-colors'
 import { fuzzySearchFiles } from '@/lib/fuzzy-search'
+import { getBackendIcon, getBackendLabel } from '@/components/ui/backend-label'
+import { usePreferences } from '@/services/preferences'
+import type { CliBackend, CustomCliProfile } from '@/types/preferences'
 import { BOTTOM_UP_LIST_CLASS } from './mention-list'
+import {
+  matchModelMentions,
+  modelsRankFirst,
+  type ModelMention,
+} from './model-mention'
+import { useBackendModelSections } from './toolbar/useBackendModelSections'
 
 export interface FileMentionPopoverHandle {
   moveUp: () => void
@@ -52,6 +61,10 @@ interface FileMentionPopoverProps {
   onOpenChange: (open: boolean) => void
   /** Callback when a file is selected */
   onSelectFile: (file: PendingFile) => void
+  /** Callback when a model to delegate to is selected */
+  onSelectModel: (model: string) => void
+  /** Backends whose models can be mentioned */
+  installedBackends?: CliBackend[]
   /** Current search query (text after @) */
   searchQuery: string
   /** Position for the anchor (relative to textarea container) */
@@ -70,6 +83,9 @@ interface FileMentionScope {
   isCurrent: boolean
 }
 
+const NO_BACKENDS: CliBackend[] = []
+const NO_PROFILES: CustomCliProfile[] = []
+
 export function FileMentionPopover({
   worktreePath,
   worktreeId,
@@ -77,6 +93,8 @@ export function FileMentionPopover({
   open,
   onOpenChange,
   onSelectFile,
+  onSelectModel,
+  installedBackends = NO_BACKENDS,
   searchQuery,
   anchorPosition,
   containerWidth,
@@ -162,10 +180,34 @@ export function FileMentionPopover({
     [files, searchQuery]
   )
 
+  const { data: preferences } = usePreferences()
+  // A mention reaches the lead as a Jean MCP delegation, so no MCP, no models.
+  const mentionBackends =
+    open && preferences?.jean_mcp_enabled ? installedBackends : NO_BACKENDS
+  const modelSections = useBackendModelSections({
+    selectedBackend: mentionBackends[0] ?? 'claude',
+    selectedProvider: null,
+    selectedModel: '',
+    installedBackends: mentionBackends,
+    customCliProfiles: preferences?.custom_cli_profiles ?? NO_PROFILES,
+  })
+  const filteredModels = useMemo(
+    () =>
+      mentionBackends.length > 0
+        ? matchModelMentions(modelSections, searchQuery)
+        : [],
+    [mentionBackends, modelSections, searchQuery]
+  )
+  const modelsFirst = modelsRankFirst(filteredFiles, searchQuery)
+  // Row index of the first item of each group
+  const fileOffset = modelsFirst ? filteredModels.length : 0
+  const modelOffset = modelsFirst ? 0 : filteredFiles.length
+  const itemCount = filteredFiles.length + filteredModels.length
+
   // Clamp selectedIndex to valid range (handles case when filter reduces results)
   const clampedSelectedIndex = Math.min(
     selectedIndex,
-    Math.max(0, filteredFiles.length - 1)
+    Math.max(0, itemCount - 1)
   )
 
   const handleScopeSelect = useCallback(
@@ -213,28 +255,44 @@ export function FileMentionPopover({
     [onSelectFile, onOpenChange, selectedScope]
   )
 
+  const handleModelSelect = useCallback(
+    (model: ModelMention) => {
+      onSelectModel(model.value)
+      onOpenChange(false)
+    },
+    [onSelectModel, onOpenChange]
+  )
+
   // Expose navigation methods via ref for parent to call
   useImperativeHandle(handleRef, () => {
     return {
       // List renders bottom-up: ArrowUp moves to the next (worse) match.
       moveUp: () => {
-        setSelectedIndex(i =>
-          Math.min(i + 1, Math.max(0, filteredFiles.length - 1))
-        )
+        setSelectedIndex(i => Math.min(i + 1, Math.max(0, itemCount - 1)))
       },
       moveDown: () => {
         setSelectedIndex(i => Math.max(i - 1, 0))
       },
       selectCurrent: () => {
-        const file = filteredFiles[clampedSelectedIndex]
-        if (file) {
-          handleSelect(file)
-        }
+        const model = filteredModels[clampedSelectedIndex - modelOffset]
+        const file = filteredFiles[clampedSelectedIndex - fileOffset]
+        if (model) handleModelSelect(model)
+        else if (file) handleSelect(file)
       },
       selectPreviousScope: () => handleScopeCycle(-1),
       selectNextScope: () => handleScopeCycle(1),
     }
-  }, [filteredFiles, clampedSelectedIndex, handleSelect, handleScopeCycle])
+  }, [
+    filteredFiles,
+    filteredModels,
+    fileOffset,
+    modelOffset,
+    itemCount,
+    clampedSelectedIndex,
+    handleSelect,
+    handleModelSelect,
+    handleScopeCycle,
+  ])
 
   // Scroll selected item into view
   useEffect(() => {
@@ -263,6 +321,35 @@ export function FileMentionPopover({
 
   if (!open || !anchorPosition) return null
 
+  const modelGroup = filteredModels.length > 0 && (
+    <CommandGroup heading="Delegate to a model">
+      {filteredModels.map((model, modelIndex) => {
+        const index = modelOffset + modelIndex
+        const Icon = getBackendIcon(model.backend)
+        return (
+          <CommandItem
+            key={`${model.backend}:${model.value}`}
+            data-index={index}
+            value={`model:${model.backend}:${model.value}`}
+            onSelect={() => handleModelSelect(model)}
+            className={cn(
+              'flex items-center gap-2 cursor-pointer',
+              'data-[selected=true]:bg-transparent data-[selected=true]:text-foreground',
+              index === clampedSelectedIndex &&
+                '!bg-accent !text-accent-foreground'
+            )}
+          >
+            <Icon className="h-4 w-4 shrink-0" />
+            <span className="truncate text-sm">{model.label}</span>
+            <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+              {getBackendLabel(model.backend)}
+            </span>
+          </CommandItem>
+        )
+      })}
+    </CommandGroup>
+  )
+
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverAnchor
@@ -288,7 +375,9 @@ export function FileMentionPopover({
         <div className="space-y-2 border-b px-3 py-2">
           <div className="flex min-h-5 items-center justify-between gap-3">
             <span className="text-xs font-medium text-muted-foreground">
-              File links
+              {mentionBackends.length > 0
+                ? 'Files, or type a model name to delegate'
+                : 'File links'}
             </span>
             {scopes.length > 1 && (
               <KbdGroup
@@ -349,15 +438,18 @@ export function FileMentionPopover({
               BOTTOM_UP_LIST_CLASS
             )}
           >
-            {filteredFiles.length === 0 ? (
+            {itemCount === 0 && (
               <CommandEmpty>
                 {scopes.length === 0
                   ? 'No files found'
                   : 'No files found in selected project'}
               </CommandEmpty>
-            ) : (
+            )}
+            {modelsFirst && modelGroup}
+            {filteredFiles.length > 0 && (
               <CommandGroup heading="Files">
-                {filteredFiles.map((file, index) => {
+                {filteredFiles.map((file, fileIndex) => {
+                  const index = fileOffset + fileIndex
                   const isSelected = index === clampedSelectedIndex
                   return (
                     <CommandItem
@@ -392,6 +484,7 @@ export function FileMentionPopover({
                 })}
               </CommandGroup>
             )}
+            {!modelsFirst && modelGroup}
           </CommandList>
         </Command>
       </PopoverContent>

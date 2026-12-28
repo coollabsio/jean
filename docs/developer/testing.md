@@ -73,6 +73,7 @@ The dev server starts automatically on port 1421. If you already have it running
 
 - `/?fixture=delegation`: a lead session with one running and one finished sub-session (the finished one carries a reported `delegated_by.outcome`, shown in the lead's sub-session panel), plus one normal session. Also mocks `get_recent_worktrees` so Recent shows the rows.
 - `/?fixture=delegation-finished`: the same, with both sub-sessions finished, so the lead can collapse.
+- `/?fixture=delegation-worktree`: the `delegation` fixture plus a finished sub-session of the same lead in the second worktree.
 
 Without the parameter the worktree starts empty, so specs that count sessions are not affected. See `e2e/tests/sub-sessions.spec.ts`.
 

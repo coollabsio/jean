@@ -385,6 +385,9 @@ func startAutoinvestigating(c *call, pendingWorktree any, kind InvestigationKind
 	}
 	projects.ApplyEffectiveMagic(c.rt, &prefs, worktreeID, "")
 	sel := resolveInvestigationSelection(c.rt, prefs, ready, kind)
+	if lead, ok := callerExecutionMode(c.rt, c.source); ok {
+		sel.executionMode = capExecutionMode(lead, sel.backend, sel.executionMode)
+	}
 	prompt := BuildInvestigationPrompt(prefs, ready, kind)
 	var customProfile *string
 	if sel.provider != nil && *sel.provider != "__anthropic__" && sel.backend == "claude" {

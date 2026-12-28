@@ -70,6 +70,7 @@ func executeTurn(ctx context.Context, rt *core.Runtime, req turnRequest) (respon
 	if ctx.Err() != nil {
 		return response{SessionID: req.ExistingSessionID, Cancelled: true}, nil
 	}
+	registry.SetYoloAutoApprove(req.SessionID, req.ExecutionMode == "yolo")
 	server, err := acquireServer(rt)
 	if err != nil {
 		return response{}, err
@@ -214,6 +215,7 @@ func (openCode) Resume(_ context.Context, rt *core.Runtime, req backend.ResumeRe
 // resumeTurn re-attaches to the turn, then saves its reply like a normal
 // turn and emits chat:done or chat:error.
 func resumeTurn(ctx context.Context, rt *core.Runtime, sessionID, worktreeID, runID string, turn model.OpenCodeTurnRef, executionMode, outputFile string) {
+	registry.SetYoloAutoApprove(sessionID, executionMode == "yolo")
 	workingDir := ""
 	if data, err := projects.LoadProjectsData(rt); err == nil {
 		if wt := data.FindWorktree(worktreeID); wt != nil {

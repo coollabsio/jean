@@ -111,7 +111,7 @@ func TestFireDueEmitsAndClearsOnlyTheMatchingWakeup(t *testing.T) {
 	fireDue(e.rt)
 
 	fired := e.named(eventWakeupFired)
-	want := fmt.Sprintf(`{"session_id":"due","worktree_id":"wt","worktree_path":%q,"prompt":"wake","tool_call_id":"t-due"}`, e.path)
+	want := fmt.Sprintf(`{"session_id":"due","worktree_id":"wt","worktree_path":%q,"prompt":"wake","tool_call_id":"t-due","execution_mode":"plan"}`, e.path)
 	if len(fired) != 2 || string(fired[0]) != want {
 		t.Fatalf("fired = %s", fired)
 	}

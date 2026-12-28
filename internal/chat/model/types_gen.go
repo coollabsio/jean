@@ -1075,6 +1075,12 @@ type SessionDelegation struct {
 	Hop       uint8  `json:"hop"`
 	Armed     bool   `json:"armed"`
 	CreatedAt uint64 `json:"created_at"`
+	// The child runs in plan mode only to stay read-only: its answer is the
+	// result, not a plan that waits for approval.
+	ReadOnly bool `json:"read_only,omitempty"`
+	// The child was stopped together with its lead. Its queue waits for an
+	// explicit user action.
+	Stopped bool `json:"stopped,omitempty"`
 	// End of the last armed run. Stays until a lead update carried it.
 	Outcome *DelegationOutcome `json:"outcome,omitempty"`
 }
@@ -1092,6 +1098,8 @@ func (x *SessionDelegation) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "hop", alias: "", required: true, option: false, nullOK: false}, &x.Hop),
 		decodeField(obj, fieldSpec{key: "armed", alias: "", required: true, option: false, nullOK: false}, &x.Armed),
 		decodeField(obj, fieldSpec{key: "created_at", alias: "", required: true, option: false, nullOK: false}, &x.CreatedAt),
+		decodeField(obj, fieldSpec{key: "read_only", alias: "", required: false, option: false, nullOK: false}, &x.ReadOnly),
+		decodeField(obj, fieldSpec{key: "stopped", alias: "", required: false, option: false, nullOK: false}, &x.Stopped),
 		decodeField(obj, fieldSpec{key: "outcome", alias: "", required: false, option: true, nullOK: false}, &x.Outcome),
 	)
 }

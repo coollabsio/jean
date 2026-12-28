@@ -12,6 +12,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/chat/backend"
 	"github.com/coollabsio/jean/internal/chat/model"
+	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/opencodeserver"
@@ -349,6 +350,20 @@ func permissionRulesForMode(mode string) []permissionRule {
 	return nil
 }
 
+// oneShotPermissionRules is the plan ruleset for a request with no UI: what
+// plan mode would ask is denied, because nobody can answer. The plan agent
+// alone still allows the shell. StructuredOutput is the 1.x tool that
+// returns the JSON schema answer.
+func oneShotPermissionRules() []permissionRule {
+	rules := permissionRulesForMode("plan")
+	for i := range rules {
+		if rules[i].Action == "ask" {
+			rules[i].Action = "deny"
+		}
+	}
+	return append(rules, permissionRule{Permission: "StructuredOutput", Pattern: "*", Action: "allow"})
+}
+
 // agentForExecutionMode is the OpenCode agent of a mode ("" is build).
 func agentForExecutionMode(mode string) string {
 	if mode == "plan" {
@@ -540,13 +555,10 @@ func textContent(blocks []model.ContentBlock) string {
 }
 
 // shouldAutoApprove reports whether Jean answers OpenCode permission prompts
-// itself: the turn runs in yolo mode, or the session's selected mode is
-// yolo. Mirrors Codex auto-accept, so yolo never stalls on an
-// external_directory ask.
-func shouldAutoApprove(rt *core.Runtime, sessionID, turnMode string) bool {
-	if turnMode == "yolo" {
-		return true
-	}
-	meta, err := store.LoadMetadata(rt, sessionID)
-	return err == nil && meta != nil && meta.SelectedExecutionMode != nil && *meta.SelectedExecutionMode == "yolo"
+// itself: the turn runs in yolo mode, or the user switched to yolo mid-turn.
+// Mirrors Codex auto-accept, so yolo never stalls on an external_directory
+// ask. The session's saved mode does not count: a lead session can run a
+// yolo session in a lower mode.
+func shouldAutoApprove(sessionID, turnMode string) bool {
+	return turnMode == "yolo" || registry.IsYoloAutoApprove(sessionID)
 }

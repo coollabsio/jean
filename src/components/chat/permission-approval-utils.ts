@@ -5,11 +5,11 @@ interface PermissionApprovalVisibilityParams {
   isSending: boolean
   executionMode: ExecutionMode
   isCodexBackend: boolean
-  /** A Claude Supervised run is waiting for the answer (live request). */
+  /** A run is waiting for the answer (live request). */
   hasLiveRequest: boolean
 }
 
-/** Claude live request: the run waits on Jean MCP until the user answers. */
+/** Live request: the run waits on Jean MCP until the user answers. */
 export function isLivePermissionRequest(denial: PermissionDenial): boolean {
   return denial.rpc_id != null
 }
@@ -22,9 +22,11 @@ export function shouldShowPermissionApproval({
   hasLiveRequest,
 }: PermissionApprovalVisibilityParams): boolean {
   if (pendingDenialsCount === 0) return false
+  // The run waits in its own mode, whatever the user selects for the next turn
+  if (hasLiveRequest) return true
   if (executionMode === 'yolo') return false
 
-  return !isSending || isCodexBackend || hasLiveRequest
+  return !isSending || isCodexBackend
 }
 
 export function getCodexPermissionApprovalMode(

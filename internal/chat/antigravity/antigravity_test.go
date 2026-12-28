@@ -465,7 +465,7 @@ echo '{"response":"ok"}'`)
 	if err != nil || got != "ok" {
 		t.Fatalf("%q %v", got, err)
 	}
-	if flags := readArgs(t, args); !slices.Equal(flags, []string{"--input-format", "text", "--output-format", "json", "--mode", "plan", "--model", "gemini-pro-orchestrator-neon"}) {
+	if flags := readArgs(t, args); !slices.Equal(flags, []string{"--input-format", "text", "--output-format", "json", "--mode", "plan", "--sandbox", "--model", "gemini-pro-orchestrator-neon"}) {
 		t.Errorf("unexpected arguments (%d)", len(flags))
 	}
 	checkStdin(t, args, prompt)
@@ -477,7 +477,7 @@ func TestOneShot(t *testing.T) {
 	if err != nil || got != `{"a":1.5,"slug":"x"}` {
 		t.Fatalf("got %q %v", got, err)
 	}
-	if args := readArgs(t, argsFile); !slices.Equal(args, []string{"--input-format", "text", "--output-format", "json", "--mode", "plan", "--json-schema", `{"type":"object"}`, "--effort", "max"}) {
+	if args := readArgs(t, argsFile); !slices.Equal(args, []string{"--input-format", "text", "--output-format", "json", "--mode", "plan", "--sandbox", "--json-schema", `{"type":"object"}`, "--effort", "max"}) {
 		t.Errorf("args %q", args)
 	}
 

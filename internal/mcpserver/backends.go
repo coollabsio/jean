@@ -49,6 +49,17 @@ func inferBackendFromModel(m string) string {
 	return "claude"
 }
 
+// runBackend is the backend a run of model m uses when the session or the
+// caller names backend: the same rule as the chat send. An OpenCode id is
+// "<provider>/<model>", as in openai/gpt-5.3-codex.
+func runBackend(m, backend string) string {
+	inferred := inferBackendFromModel(m)
+	if inferred == "claude" || (inferred == "codex" && backend == "opencode" && strings.Contains(m, "/")) {
+		return backend
+	}
+	return inferred
+}
+
 // normalizeBackendName lowercases and checks a backend an MCP client names.
 func normalizeBackendName(backend string) (string, error) {
 	n := strings.ToLower(strings.TrimSpace(backend))

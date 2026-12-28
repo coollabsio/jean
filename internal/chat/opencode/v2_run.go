@@ -64,9 +64,8 @@ type v2PermissionRule struct {
 
 // v2PermissionRules converts Jean's 1.x rules (permission/pattern/action)
 // to the 2.x shape (action/resource/effect); action names are the same in
-// both. nil for an unknown mode.
-func v2PermissionRules(mode string) []v2PermissionRule {
-	rules := permissionRulesForMode(mode)
+// both. nil for no rules.
+func v2PermissionRules(rules []permissionRule) []v2PermissionRule {
 	if rules == nil {
 		return nil
 	}
@@ -133,7 +132,7 @@ func v2Response(sessionID string, result v2TurnResult, cancelled bool) response 
 func v2PrepareSession(client *v2Client, req turnRequest) (string, error) {
 	agent := agentForExecutionMode(req.ExecutionMode)
 	m := v2SelectModel(client, req.Model, req.ReasoningEffort, req.WorkingDir)
-	rules := v2PermissionRules(req.mode())
+	rules := v2PermissionRules(permissionRulesForMode(req.mode()))
 
 	if existing := req.ExistingSessionID; existing != "" {
 		err := client.setAgent(existing, agent)
@@ -670,7 +669,7 @@ func v2HandleEmit(rt *core.Runtime, em emitter, client *v2Client, req turnReques
 			dir := req.WorkingDir
 			request.WorkingDir = &dir
 		}
-		if shouldAutoApprove(rt, req.SessionID, req.ExecutionMode) {
+		if shouldAutoApprove(req.SessionID, req.ExecutionMode) {
 			err := client.replyPermission(request.OpencodeSessionID, request.RequestID, "always", "")
 			if err == nil {
 				return
@@ -705,8 +704,9 @@ func v2CancelForm(client *v2Client, sessionID, formID string) {
 func oneShotV2(ctx context.Context, server opencodeserver.Server, prompt, modelName, schema, dir, effort string) (string, error) {
 	client := newV2Client(server, 60*time.Second)
 	body := map[string]any{
-		"location": map[string]any{"directory": dir},
-		"agent":    "plan",
+		"location":    map[string]any{"directory": dir},
+		"agent":       "plan",
+		"permissions": v2PermissionRules(oneShotPermissionRules()),
 	}
 	if m := v2SelectModel(client, modelName, effort, dir); m != nil {
 		body["model"] = m

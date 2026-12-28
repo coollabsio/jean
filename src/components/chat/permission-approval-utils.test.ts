@@ -54,6 +54,18 @@ describe('permission approval utils', () => {
     ).toBe(true)
   })
 
+  it('shows a live request after the user selects yolo for the next turn', () => {
+    expect(
+      shouldShowPermissionApproval({
+        pendingDenialsCount: 1,
+        isSending: true,
+        executionMode: 'yolo',
+        isCodexBackend: false,
+        hasLiveRequest: true,
+      })
+    ).toBe(true)
+  })
+
   it('marks only denials with rpc_id as live requests', () => {
     const denial = { tool_name: 'Bash', tool_use_id: 't1', tool_input: {} }
     expect(isLivePermissionRequest(denial)).toBe(false)

@@ -592,6 +592,7 @@
   "create_session": {
     "args": [
       "backend",
+      "background",
       "name",
       "nativeSessionId",
       "primarySurface",
@@ -2134,6 +2135,16 @@
     "local": true,
     "args": []
   },
+  "list_sub_session_worktrees": {
+    "args": [
+      "edit",
+      "message",
+      "messageId",
+      "sessionId",
+      "worktreeId",
+      "worktreePath"
+    ]
+  },
   "list_unmanaged_worktrees": {
     "args": [
       "projectId"
@@ -3077,6 +3088,7 @@
       "chromeEnabled",
       "customProfileName",
       "defaultMcpConfig",
+      "delegated",
       "effortLevel",
       "executionMode",
       "includeRecap",

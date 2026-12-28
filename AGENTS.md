@@ -428,14 +428,16 @@ Images pasted or dropped into chat are processed before saving (`processImage()`
 
 #### Adding a New Claude Model
 
-Two files need updating when adding a new model option:
+Three files need updating when adding a new model option:
 
 1. **`src/types/preferences.ts`** — Add to `ClaudeModel` type union and `modelOptions` array (full labels like "Claude Fable 5.2" or "Claude Sonnet 4.6"). Current first-party Claude Code model IDs use API-style names such as `claude-fable-5-2`, `claude-opus-4-8[1m]`, and `claude-sonnet-4-6[1m]`; legacy/provider aliases may still use `opus`, `sonnet`, or `haiku`.
 2. **`src/components/chat/toolbar/toolbar-options.ts`** — Add to `MODEL_OPTIONS` array (short labels like "Sonnet 4.6")
 
 `src/store/chat-store.ts` re-exports `ClaudeModel` from `src/types/preferences.ts`; no change needed there.
 
-No Go changes needed — model is stored as `string` in `AppPreferences` and passed directly to `--model` CLI flag.
+3. **`internal/mcpserver/tools_models.go`** — Add to `bundledModels`, which the Jean MCP `list_models` tool returns (a test compares it with `preferences.ts`)
+
+No other Go changes needed — model is stored as `string` in `AppPreferences` and passed directly to `--model` CLI flag.
 
 #### Adding a New AI Backend
 

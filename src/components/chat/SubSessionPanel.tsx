@@ -1,5 +1,10 @@
 import { memo, useCallback, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, GitFork } from '@/components/icons/reicon'
+import {
+  ChevronLeft,
+  ChevronRight,
+  FolderGit2,
+  GitFork,
+} from '@/components/icons/reicon'
 import {
   Collapsible,
   CollapsibleContent,
@@ -12,12 +17,15 @@ import {
 import { useVisibilityAwareTicker } from '@/hooks/useVisibilityAwareTicker'
 import { formatRelative } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
+import { directSubSessions, useRemoteSubSessions } from '@/services/chat'
 import { useChatStore } from '@/store/chat-store'
 import { useSubSessionStore } from '@/store/sub-session-store'
 import type { Session } from '@/types/chat'
+import type { Worktree } from '@/types/projects'
 import { formatAgentElapsed } from './AgentWidget'
 import { COMPOSER_SURFACE_CLASS } from './composer-surface'
 import { useCanvasStoreState } from './hooks/useCanvasStoreState'
+import { openSessionInWorktree } from './open-session'
 import {
   createSessionCardDataCache,
   statusConfig,
@@ -26,40 +34,61 @@ import {
 
 interface SubSessionsProps {
   leadId: string
-  /** Sessions of the lead's worktree; sub-sessions elsewhere are not shown */
+  /** Sessions of the lead's worktree */
   sessions: readonly Session[]
   worktreeId: string
   className?: string
 }
 
-function directSubSessions(
-  sessions: readonly Session[],
-  leadId: string
-): Session[] {
-  return sessions.filter(
-    session =>
-      session.id !== leadId &&
-      session.delegated_by?.origin_session_id === leadId &&
-      !session.archived_at
+interface SubSession {
+  session: Session
+  /** Set when the sub-session is not in the lead's worktree */
+  worktree?: Worktree
+}
+
+interface SubSessionCard {
+  card: SessionCardData
+  worktree?: Worktree
+}
+
+/** The lead's sub-sessions: those in its own worktree first. */
+function useSubSessions({
+  leadId,
+  sessions,
+  worktreeId,
+}: SubSessionsProps): SubSession[] {
+  const remote = useRemoteSubSessions(leadId, worktreeId)
+  return useMemo(
+    () => [
+      ...directSubSessions(sessions, leadId).map(session => ({ session })),
+      ...remote,
+    ],
+    [sessions, leadId, remote]
   )
 }
 
 /** Live status for each sub-session, the same derivation the tab bar uses. */
-function useSubSessionCards(subSessions: Session[]): SessionCardData[] {
+function useSubSessionCards(subSessions: SubSession[]): SubSessionCard[] {
   const storeState = useCanvasStoreState()
   const cache = useMemo(() => createSessionCardDataCache(), [])
   return useMemo(
-    () => subSessions.map(session => cache(session, storeState)),
+    () =>
+      subSessions.map(({ session, worktree }) => ({
+        card: cache(session, storeState),
+        worktree,
+      })),
     [cache, storeState, subSessions]
   )
 }
 
-/** Sub-sessions share the lead's worktree, so opening one is a tab switch. */
-function useOpenSubSession(worktreeId: string) {
+/** A tab switch in the lead's worktree; elsewhere it opens that worktree. */
+function useOpenSubSession(leadWorktreeId: string) {
   return useCallback(
-    (sessionId: string) =>
-      useChatStore.getState().setActiveSession(worktreeId, sessionId),
-    [worktreeId]
+    (sessionId: string, worktree?: Worktree) => {
+      if (worktree) openSessionInWorktree(worktree, sessionId)
+      else useChatStore.getState().setActiveSession(leadWorktreeId, sessionId)
+    },
+    [leadWorktreeId]
   )
 }
 
@@ -78,10 +107,10 @@ function LiveElapsed({ startedAt }: { startedAt: number | undefined }) {
 
 const SubSessionRow = memo(function SubSessionRow({
   card,
+  worktree,
   onOpen,
-}: {
-  card: SessionCardData
-  onOpen: (sessionId: string) => void
+}: SubSessionCard & {
+  onOpen: (sessionId: string, worktree?: Worktree) => void
 }) {
   const { session } = card
   const config = statusConfig[card.status]
@@ -94,7 +123,7 @@ const SubSessionRow = memo(function SubSessionRow({
     // unclamped preview text, which leaves a large gap below the card
     <button
       type="button"
-      onClick={() => onOpen(session.id)}
+      onClick={() => onOpen(session.id, worktree)}
       data-testid="sub-session-card"
       className="block w-full min-w-0 rounded-md border border-border/40 bg-muted/20 px-2.5 py-2 text-left text-xs transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
     >
@@ -116,6 +145,12 @@ const SubSessionRow = memo(function SubSessionRow({
           )}
         </span>
       </span>
+      {worktree && (
+        <span className="mt-1 flex min-w-0 items-center gap-1 text-muted-foreground">
+          <FolderGit2 className="size-3 shrink-0" aria-hidden />
+          <span className="truncate">{worktree.name}</span>
+        </span>
+      )}
       {preview && (
         <span className="mt-1 line-clamp-2 break-words text-muted-foreground">
           {preview}
@@ -131,10 +166,7 @@ const SubSessionRow = memo(function SubSessionRow({
  * no sub-sessions.
  */
 export function SubSessionPanel(props: SubSessionsProps) {
-  const subSessions = useMemo(
-    () => directSubSessions(props.sessions, props.leadId),
-    [props.sessions, props.leadId]
-  )
+  const subSessions = useSubSessions(props)
   if (subSessions.length === 0) return null
   return <SubSessionPanelBody {...props} subSessions={subSessions} />
 }
@@ -144,7 +176,7 @@ function SubSessionPanelBody({
   subSessions,
   worktreeId,
   className,
-}: SubSessionsProps & { subSessions: Session[] }) {
+}: SubSessionsProps & { subSessions: SubSession[] }) {
   const cards = useSubSessionCards(subSessions)
   const rail = useSubSessionStore(state =>
     state.railPanelSessionIds.has(leadId)
@@ -172,15 +204,19 @@ function SubSessionPanelBody({
         >
           <ChevronLeft className="size-3.5" />
         </button>
-        {cards.map(card => {
+        {cards.map(({ card, worktree }) => {
           const config = statusConfig[card.status]
           return (
             <button
               key={card.session.id}
               type="button"
               aria-label={`${card.session.name}: ${config.label}`}
-              title={card.session.name}
-              onClick={() => open(card.session.id)}
+              title={
+                worktree
+                  ? `${card.session.name} (${worktree.name})`
+                  : card.session.name
+              }
+              onClick={() => open(card.session.id, worktree)}
               className="flex size-5 items-center justify-center rounded transition-colors hover:bg-muted"
             >
               <StatusIndicator
@@ -215,9 +251,9 @@ function SubSessionPanelBody({
         </button>
       </div>
       <ul className="flex flex-col gap-1.5">
-        {cards.map(card => (
+        {cards.map(({ card, worktree }) => (
           <li key={card.session.id}>
-            <SubSessionRow card={card} onOpen={open} />
+            <SubSessionRow card={card} worktree={worktree} onOpen={open} />
           </li>
         ))}
       </ul>
@@ -230,10 +266,7 @@ function SubSessionPanelBody({
  * areas too narrow for the docked panel. Expands to the same cards.
  */
 export function SubSessionStrip(props: SubSessionsProps) {
-  const subSessions = useMemo(
-    () => directSubSessions(props.sessions, props.leadId),
-    [props.sessions, props.leadId]
-  )
+  const subSessions = useSubSessions(props)
   if (subSessions.length === 0) return null
   return <SubSessionStripBody {...props} subSessions={subSessions} />
 }
@@ -243,7 +276,7 @@ function SubSessionStripBody({
   subSessions,
   worktreeId,
   className,
-}: SubSessionsProps & { subSessions: Session[] }) {
+}: SubSessionsProps & { subSessions: SubSession[] }) {
   const cards = useSubSessionCards(subSessions)
   const isOpen = useSubSessionStore(state =>
     state.openStripSessionIds.has(leadId)
@@ -253,7 +286,7 @@ function SubSessionStripBody({
     [leadId]
   )
   const open = useOpenSubSession(worktreeId)
-  const runningCount = cards.filter(isLive).length
+  const runningCount = cards.filter(({ card }) => isLive(card)).length
 
   return (
     <Collapsible
@@ -283,9 +316,9 @@ function SubSessionStripBody({
           {/* will-change-scroll: WebKit leaves rows of a scroll list inside an
               animated Collapsible unpainted until the user scrolls it */}
           <ul className="will-change-scroll flex max-h-[40vh] flex-col gap-1.5 overflow-y-auto px-2 pb-2">
-            {cards.map(card => (
+            {cards.map(({ card, worktree }) => (
               <li key={card.session.id}>
-                <SubSessionRow card={card} onOpen={open} />
+                <SubSessionRow card={card} worktree={worktree} onOpen={open} />
               </li>
             ))}
           </ul>

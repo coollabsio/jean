@@ -254,14 +254,13 @@ func TestCodexSessionOverrideTargetsExistingJeanEntryOnly(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
 	writeFile(t, path, "[mcp_servers.jean]\ncommand = \"jean\"\n")
-	key, value, ok := codexSessionConfigOverrideAt(path, "jean", "s-1")
-	if !ok || key != "mcp_servers.jean.env.JEAN_MCP_SESSION" || value != "s-1" {
-		t.Errorf("got %q %v %v", key, value, ok)
+	if key := codexServerKeyAt(path, "jean"); key != "mcp_servers.jean" {
+		t.Errorf("got %q", key)
 	}
-	if _, _, ok := codexSessionConfigOverrideAt(path, "jean-dev", "s-1"); ok {
+	if codexServerKeyAt(path, "jean-dev") != "" {
 		t.Error("override for a missing server")
 	}
-	if _, _, ok := codexSessionConfigOverrideAt(filepath.Join(dir, "missing.toml"), "jean", "s-1"); ok {
+	if codexServerKeyAt(filepath.Join(dir, "missing.toml"), "jean") != "" {
 		t.Error("override for a missing file")
 	}
 }
@@ -697,8 +696,8 @@ func TestInstallCommandWritesEveryRequestedBackend(t *testing.T) {
 			t.Errorf("%s has no entry", path)
 		}
 	}
-	if key, _, ok := CodexSessionConfigOverride("s"); ok {
-		t.Errorf("prod build found the dev entry: %s", key)
+	if got := CodexSessionConfigOverrides("s"); got != nil {
+		t.Errorf("prod build found the dev entry: %v", got)
 	}
 	if len(invalidated) != 1 || !strings.Contains(invalidated[0], `"jean-mcp-snippet"`) {
 		t.Errorf("events = %v", invalidated)

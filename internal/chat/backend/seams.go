@@ -63,6 +63,9 @@ type SendRequest struct {
 	// FromQueueDrain runs the turn only. The queue drain reports the run end
 	// and starts the next drain itself. Every other caller leaves it false.
 	FromQueueDrain bool
+	// Delegated: another session sends the work. It does not start when that
+	// session was stopped meanwhile.
+	Delegated bool
 }
 
 // SendError is a failed send. The queue drain branches on Busy; UserTurn says

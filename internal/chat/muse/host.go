@@ -207,9 +207,8 @@ func runHost(config hostConfig) error {
 	mode := cli.ModeFor(config.executionMode)
 	var env []string
 	if config.jeanSessionID != "" {
-		env = append(env,
-			agentbrowser.SessionEnv+"="+agentbrowser.SessionName(config.jeanSessionID),
-			"JEAN_SESSION_ID="+config.jeanSessionID)
+		// The host inherits the Jean MCP identity (mcpauth.SessionEnv).
+		env = append(env, agentbrowser.SessionEnv+"="+agentbrowser.SessionName(config.jeanSessionID))
 	}
 	if config.worktreeID != "" {
 		env = append(env, "JEAN_WORKTREE_ID="+config.worktreeID)

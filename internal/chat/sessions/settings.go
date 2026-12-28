@@ -203,10 +203,14 @@ func UpdateSessionState(rt *core.Runtime, a UpdateSessionStateArgs) error {
 			s.EnabledMCPServers = *a.EnabledMCPServers
 		}
 		if a.SelectedExecutionMode != nil {
-			// Keep mid-turn Codex auto-approve in step with Jean's mode
-			// (issue #328): Full access stops residual sandbox prompts of
-			// the active turn at once.
-			registry.SetCodexYoloAutoApprove(a.SessionID, *a.SelectedExecutionMode == "yolo")
+			// Keep mid-turn Codex and OpenCode auto-approve in step with
+			// Jean's mode (issue #328): Full access stops residual prompts
+			// of the active turn at once. Only a changed mode counts: the
+			// client also re-sends the saved mode with other UI state, and
+			// the running turn can have a lower mode than the saved one.
+			if s.SelectedExecutionMode == nil || *s.SelectedExecutionMode != *a.SelectedExecutionMode {
+				registry.SetYoloAutoApprove(a.SessionID, *a.SelectedExecutionMode == "yolo")
+			}
 			s.SetExecutionPolicy(a.SelectedExecutionMode)
 		}
 		if a.SelectedPermissionMode != nil {

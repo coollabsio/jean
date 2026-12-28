@@ -11,6 +11,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/proc"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/jeanmcp"
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/preferences"
 )
 
@@ -19,17 +20,17 @@ import (
 
 // jeanMCPSocketStatus reads the Jean MCP socket. jeanmcp keeps its status
 // reader unexported, so this goes through the public snippet command, which
-// reports the same running flag, socket path and token.
-func jeanMCPSocketStatus(ctx context.Context, rt *core.Runtime) (socketPath, token string, ok bool) {
+// reports the same running flag and socket path.
+func jeanMCPSocketStatus(ctx context.Context, rt *core.Runtime) (socketPath string, ok bool) {
 	raw, err := core.Dispatch(ctx, rt, "get_jean_mcp_config_snippet", nil)
 	if err != nil {
-		return "", "", false
+		return "", false
 	}
 	var snippet jeanmcp.Snippet
-	if json.Unmarshal(raw, &snippet) != nil || !snippet.ServerRunning || snippet.URL == nil || snippet.Token == nil {
-		return "", "", false
+	if json.Unmarshal(raw, &snippet) != nil || !snippet.ServerRunning || snippet.URL == nil {
+		return "", false
 	}
-	return *snippet.URL, *snippet.Token, true
+	return *snippet.URL, true
 }
 
 // buildJeanMCPEntry is {"<server>": {stdio launcher of the Jean MCP proxy}}
@@ -39,7 +40,7 @@ func buildJeanMCPEntry(ctx context.Context, rt *core.Runtime, sessionID string) 
 	if err != nil || !prefs.JeanMCPEnabled {
 		return nil
 	}
-	socketPath, token, ok := jeanMCPSocketStatus(ctx, rt)
+	socketPath, ok := jeanMCPSocketStatus(ctx, rt)
 	if !ok {
 		return nil
 	}
@@ -51,7 +52,7 @@ func buildJeanMCPEntry(ctx context.Context, rt *core.Runtime, sessionID string) 
 			"args":    []string{jeanmcp.JEAN_MCP_STDIO_ARG},
 			"env": map[string]string{
 				jeanmcp.JEAN_MCP_SOCKET_ENV:  socketPath,
-				jeanmcp.JEAN_MCP_TOKEN_ENV:   token,
+				jeanmcp.JEAN_MCP_TOKEN_ENV:   mcpauth.SessionToken(sessionID),
 				jeanmcp.JEAN_MCP_SESSION_ENV: sessionID,
 				jeanmcp.JEAN_MCP_DEPTH_ENV:   depth,
 			},

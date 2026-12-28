@@ -11,6 +11,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/backend"
 	"github.com/coollabsio/jean/internal/chat/model"
 	"github.com/coollabsio/jean/internal/chat/proc"
+	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/platform"
 )
@@ -66,6 +67,7 @@ type grokDoneEvent struct {
 
 // done emits chat:done; finalContent "" sends content: null.
 func (e *grokEvents) done(waitingForPlan bool, finalContent string) {
+	waitingForPlan = waitingForPlan && !store.IsReadOnlyChild(e.rt, e.sessionID)
 	var content *string
 	if finalContent != "" {
 		content = &finalContent

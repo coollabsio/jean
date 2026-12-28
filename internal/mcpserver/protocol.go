@@ -23,9 +23,6 @@ const (
 	TokenEnv   = "JEAN_MCP_TOKEN"
 	SessionEnv = "JEAN_MCP_SESSION"
 	DepthEnv   = "JEAN_MCP_DEPTH"
-	// SessionIDEnv is the Jean session id that Jean sets on the processes of
-	// a session (chat CLIs and native terminal sessions).
-	SessionIDEnv = "JEAN_SESSION_ID"
 	// ClaudePermissionPromptTool is the tool Claude CLI calls through
 	// --permission-prompt-tool (Supervised, and YOLO with Chrome).
 	ClaudePermissionPromptTool = "claude_permission_prompt"
@@ -102,6 +99,8 @@ func initializeResult() map[string]any {
 			"name":    "jean",
 			"version": preferences.GetServerCapabilities().AppVersion,
 		},
+		// Clients that load tool descriptions on demand still see this.
+		"instructions": "When the user writes @ followed by a model id (for example @claude-opus-5-6), they want that model to do the work: call delegate_task with one target per mentioned model. Copy the text after @ to the target's model field unchanged, also when it has a backend in front (@opencode:anthropic/claude-sonnet-4-6).",
 	}
 }
 
@@ -109,7 +108,13 @@ func initializeResult() map[string]any {
 type toolCallRequest struct {
 	Name      string
 	Arguments json.RawMessage
+	// openCodeSession is the calling session on OpenCode 2.x, "" for others.
+	openCodeSession string
 }
+
+// openCodeSessionMeta is the _meta key with which OpenCode 2.x names its
+// session on each tools/call.
+const openCodeSessionMeta = "ai.opencode/sessionID"
 
 // extractToolCall reads {name, arguments} from tools/call params (or from a
 // socket request body, which carries the same keys).
@@ -122,7 +127,10 @@ func extractToolCall(params map[string]json.RawMessage) (toolCallRequest, *toolE
 	if len(arguments) == 0 {
 		arguments = json.RawMessage("{}")
 	}
-	return toolCallRequest{Name: name, Arguments: arguments}, nil
+	var meta map[string]any
+	_ = json.Unmarshal(params["_meta"], &meta)
+	openCodeSession, _ := meta[openCodeSessionMeta].(string)
+	return toolCallRequest{Name: name, Arguments: arguments, openCodeSession: openCodeSession}, nil
 }
 
 // handleProtocolMessage answers one MCP JSON-RPC message. It returns nil for

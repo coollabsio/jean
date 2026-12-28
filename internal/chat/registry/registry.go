@@ -64,9 +64,9 @@ var (
 	pendingCancels = map[string]struct{}{}
 	cancelFlags    = map[string]cancelEntry{}
 	codexTurns     = map[string]codexTurn{}
-	// Sessions whose Codex command/permission approvals are auto-accepted
-	// (yolo mode chosen mid-turn, issue #328).
-	codexYolo = map[string]struct{}{}
+	// Sessions whose Codex and OpenCode approvals are auto-accepted (the
+	// turn runs in yolo, or the user chose yolo mid-turn, issue #328).
+	yoloSessions = map[string]struct{}{}
 	// Sessions with a send_chat_message call in flight, by claim generation.
 	// Closes the window before a process is registered in which two sends
 	// could both pass the "actively managed" check (#329).
@@ -252,6 +252,22 @@ func MarkCancelFlagSurvivable(sessionID string) {
 	}
 }
 
+// SessionOfOpenCodeTurn returns the Jean session whose running turn uses the
+// OpenCode session.
+func SessionOfOpenCodeTurn(opencodeSessionID string) (sessionID string, ok bool) {
+	if opencodeSessionID == "" {
+		return "", false
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for id, entry := range cancelFlags {
+		if entry.opencodeSessionID == opencodeSessionID {
+			return id, true
+		}
+	}
+	return "", false
+}
+
 // OpenCodeSessionID returns the OpenCode session id of the running turn, set
 // by UpdateCancelFlagContext. Available mid-run, before it is persisted, so
 // steering can find the live session.
@@ -298,22 +314,24 @@ func CodexTurn(sessionID string) (threadID, turnID string, ok bool) {
 	return turn.threadID, turn.turnID, ok
 }
 
-// SetCodexYoloAutoApprove turns automatic Codex approvals on or off.
-func SetCodexYoloAutoApprove(sessionID string, enabled bool) {
+// SetYoloAutoApprove turns automatic Codex and OpenCode approvals on or off.
+// Every turn sets it from its own mode when it starts or resumes, so a value
+// from an earlier turn never carries over.
+func SetYoloAutoApprove(sessionID string, enabled bool) {
 	mu.Lock()
 	defer mu.Unlock()
 	if enabled {
-		codexYolo[sessionID] = struct{}{}
+		yoloSessions[sessionID] = struct{}{}
 	} else {
-		delete(codexYolo, sessionID)
+		delete(yoloSessions, sessionID)
 	}
 }
 
-// IsCodexYoloAutoApprove reports whether Codex approvals are auto-accepted.
-func IsCodexYoloAutoApprove(sessionID string) bool {
+// IsYoloAutoApprove reports whether approvals are auto-accepted.
+func IsYoloAutoApprove(sessionID string) bool {
 	mu.Lock()
 	defer mu.Unlock()
-	_, ok := codexYolo[sessionID]
+	_, ok := yoloSessions[sessionID]
 	return ok
 }
 
@@ -329,7 +347,7 @@ func CleanupSessionRegistrations(sessionID string) {
 	delete(detached, sessionID)
 	delete(cancelFlags, sessionID)
 	delete(codexTurns, sessionID)
-	delete(codexYolo, sessionID)
+	delete(yoloSessions, sessionID)
 	mu.Unlock()
 	if hadPID || hadPending || hadFlag || hadTurn {
 		log.Printf("[Registry] cleaned stale state for session=%s pid=%d pending=%t cancel_flag=%t codex_turn=%t",

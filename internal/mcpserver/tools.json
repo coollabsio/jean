@@ -607,6 +607,128 @@
   }
  },
  {
+  "name": "list_models",
+  "description": "List the installed and enabled backends with their default model and model ids. Use it before delegate_task when you do not know the exact id of a model the user named. Without backend, long lists are cut (omitted counts the rest).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "backend": {
+     "type": "string",
+     "enum": [
+      "claude",
+      "codex",
+      "cursor",
+      "opencode",
+      "pi",
+      "commandcode",
+      "grok",
+      "kimi",
+      "antigravity",
+      "muse"
+     ]
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "delegate_task",
+  "description": "Start one child session per target with the same task, on any backend or model. Use it for a second opinion, a review by several models, or parallel work on another provider, and when the user mentions a model as @<model id>: the text after @ is the target's model, unchanged. Children do not see this conversation, so put everything they need in task. Put children that work at the same time in one call: you then get one message with all results when the last child ends. End your turn after the call; do not poll. Two or more targets in the shared worktree run read-only; set isolation to \"worktree\" when they must edit. Stopping this session's run also stops its working children. To continue with a child, use send_chat_message with its sessionId.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "task": {
+     "type": "string",
+     "description": "Complete instructions for each child."
+    },
+    "name": {
+     "type": "string",
+     "description": "Short label for the child sessions. Jean adds the model."
+    },
+    "targets": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 5,
+     "items": {
+      "type": "object",
+      "properties": {
+       "backend": {
+        "type": "string",
+        "enum": [
+         "claude",
+         "codex",
+         "cursor",
+         "opencode",
+         "pi",
+         "commandcode",
+         "grok",
+         "kimi",
+         "antigravity",
+         "muse"
+        ]
+       },
+       "model": {
+        "type": "string",
+        "description": "Model id from list_models, or <backend>:<model id> (opencode:anthropic/claude-sonnet-4-6). Default: the backend's default model."
+       },
+       "effortLevel": {
+        "type": "string",
+        "enum": [
+         "off",
+         "adaptive",
+         "minimal",
+         "low",
+         "medium",
+         "high",
+         "xhigh",
+         "max",
+         "persistent",
+         "ultracode"
+        ]
+       },
+       "thinkingLevel": {
+        "type": "string",
+        "enum": [
+         "off",
+         "adaptive",
+         "think",
+         "megathink",
+         "ultrathink"
+        ]
+       }
+      },
+      "additionalProperties": false
+     },
+     "description": "One child per entry. Each needs a backend or a model."
+    },
+    "isolation": {
+     "type": "string",
+     "enum": [
+      "shared",
+      "worktree"
+     ],
+     "description": "shared (default): children use this session's worktree and see uncommitted changes. worktree: each child gets a new worktree from the last local commit of this branch, without uncommitted changes."
+    },
+    "executionMode": {
+     "type": "string",
+     "enum": [
+      "plan",
+      "build",
+      "yolo",
+      "supervised",
+      "auto"
+     ],
+     "description": "Default: this session's mode. It can not be higher than this session's mode. Pass only when the user explicitly asks for a mode."
+    }
+   },
+   "required": [
+    "task",
+    "targets"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
   "name": "delete_session",
   "description": "Delete a chat session. It disappears from the session list immediately; its history stays on disk for 30 days, then it is purged. Cannot be undone from Jean.",
   "inputSchema": {
@@ -1075,7 +1197,7 @@
  },
  {
   "name": "start_run_environment",
-  "description": "Start or reuse a Jean-managed Run environment for a worktree using a run command configured in jean.json. When command is omitted, uses the first configured run command. Returns the environment identity, command, running state, ports, and URL when detected.",
+  "description": "Start or reuse a Jean-managed Run environment for a worktree using a run command configured in jean.json. When command is omitted, uses the first configured run command. In a session below yolo mode the user must approve the start in Jean: the call waits for the answer, and tells you to call again when there is none yet. Returns the environment identity, command, running state, ports, and URL when detected.",
   "inputSchema": {
    "type": "object",
    "properties": {

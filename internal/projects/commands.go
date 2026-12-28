@@ -452,7 +452,7 @@ func renameWorktree(_ context.Context, rt *core.Runtime, a renameWorktreeArgs) (
 	if err := SaveProjectsData(rt, data); err != nil {
 		return nil, err
 	}
-	rt.EmitCacheInvalidation("projects")
+	rt.EmitCacheInvalidation("projects", "sub-sessions")
 	return &updated, nil
 }
 

@@ -16,6 +16,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/store"
 	picli "github.com/coollabsio/jean/internal/cli/pi"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/preferences"
 )
@@ -184,7 +185,7 @@ func executeDirect(rt *core.Runtime, req *backend.TurnRequest, cliPath string, o
 		req.SessionID, req.WorktreeID, rawModel(req.Model), req.ExecutionMode, thinking, policy)
 
 	cmd := platform.WSLResolvedCLICommand(cliPath, req.WorkingDir, args...)
-	cmd.Env = append(cmd.Environ(), "JEAN_SESSION_ID="+req.SessionID, "JEAN_WORKTREE_ID="+req.WorktreeID)
+	cmd.Env = append(append(cmd.Environ(), mcpauth.SessionEnv(req.SessionID)...), "JEAN_WORKTREE_ID="+req.WorktreeID)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, fmt.Errorf("Failed to capture PI stdout: %v", err)
@@ -329,7 +330,8 @@ func (piBackend) OneShot(_ context.Context, rt *core.Runtime, req backend.OneSho
 	if dir == "" {
 		dir = "."
 	}
-	args := []string{"--mode", "json", "--no-session"}
+	// A one-shot only reads and answers, also when PI owns its chat policy.
+	args := []string{"--mode", "json", "--no-session", "--tools", toolsForMode("plan")}
 	if req.Model != "" {
 		args = append(args, "--model", rawModel(req.Model))
 	}

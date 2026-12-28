@@ -23,6 +23,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/store"
 	devincli "github.com/coollabsio/jean/internal/cli/devin"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/preferences"
 )
@@ -115,8 +116,7 @@ func runProcess(rt *core.Runtime, req *backend.TurnRequest, cliPath string, flag
 	cmd.Dir = req.WorkingDir
 	if local {
 		depthKey, depthValue := proc.ChildDepthEnv()
-		cmd.Env = append(commandEnv(cmd),
-			"JEAN_SESSION_ID="+req.SessionID,
+		cmd.Env = append(append(commandEnv(cmd), mcpauth.SessionEnv(req.SessionID)...),
 			"JEAN_WORKTREE_ID="+req.WorktreeID,
 			depthKey+"="+depthValue)
 	}

@@ -763,3 +763,30 @@ func TestUpdateSessionStateKeepsLiveRequests(t *testing.T) {
 		t.Fatalf("denials %v, codex %v, opencode %v", ids, got.PendingCodexCommandApprovalRequests, got.PendingOpencodePermissionRequests)
 	}
 }
+
+func TestOnlyAChangedModeSwitchesAutoApprove(t *testing.T) {
+	h := newHarness(t)
+	var s model.Session
+	h.mustCall("create_session", map[string]any{"worktreeId": "wt-1", "worktreePath": "/tmp/wt"}, &s)
+	t.Cleanup(func() { registry.SetYoloAutoApprove(s.ID, false) })
+	save := func(mode string) {
+		h.mustCall("update_session_state", map[string]any{"worktreeId": "wt-1", "worktreePath": "/tmp/wt", "sessionId": s.ID, "selectedExecutionMode": mode}, nil)
+	}
+	save("build")
+	save("yolo")
+	if !registry.IsYoloAutoApprove(s.ID) {
+		t.Fatal("a switch to yolo must auto-approve")
+	}
+	// A turn capped below the saved mode starts; the client then re-sends
+	// the unchanged mode with other UI state.
+	registry.SetYoloAutoApprove(s.ID, false)
+	save("yolo")
+	if registry.IsYoloAutoApprove(s.ID) {
+		t.Fatal("an unchanged mode raised auto-approve")
+	}
+	save("build")
+	save("yolo")
+	if !registry.IsYoloAutoApprove(s.ID) {
+		t.Fatal("a new switch to yolo must auto-approve")
+	}
+}

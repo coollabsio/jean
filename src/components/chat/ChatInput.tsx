@@ -1134,33 +1134,28 @@ export const ChatInput = memo(function ChatInput({
     [activeSessionId, inputRef]
   )
 
-  // Handle file selection from @ mention popover
-  const handleFileSelect = useCallback(
-    (file: PendingFile) => {
-      if (!activeSessionId) return
-
-      const { addPendingFile } = useChatStore.getState()
-      addPendingFile(activeSessionId, file)
-
-      // Replace @query with @filename in the input
+  // Replace @query with the selected mention and close the popover
+  const insertMention = useCallback(
+    (mention: string) => {
       const triggerIndex = atTriggerIndex
       if (triggerIndex !== null && inputRef.current) {
         const currentValue = valueRef.current
         const cursorPos = inputRef.current.selectionStart ?? currentValue.length
         const beforeAt = currentValue.slice(0, triggerIndex)
         const afterQuery = currentValue.slice(cursorPos)
-        // Get just the filename from the path
-        const filename = getFilename(file.relativePath)
-        const newValue = `${beforeAt}@${filename} ${afterQuery}`
+        const newValue = `${beforeAt}@${mention} ${afterQuery}`
 
         // PERFORMANCE: Update DOM directly, no React render
         inputRef.current.value = newValue
         valueRef.current = newValue
+        if (activeSessionId) {
+          useChatStore.getState().setInputDraft(activeSessionId, newValue)
+        }
         resizeTextarea()
 
-        // Set cursor position after the inserted filename
+        // Set cursor position after the inserted mention
         requestAnimationFrame(() => {
-          const newCursorPos = triggerIndex + filename.length + 2 // +2 for @ and space
+          const newCursorPos = triggerIndex + mention.length + 2 // +2 for @ and space
           inputRef.current?.setSelectionRange(newCursorPos, newCursorPos)
         })
       }
@@ -1174,6 +1169,16 @@ export const ChatInput = memo(function ChatInput({
       inputRef.current?.focus()
     },
     [activeSessionId, atTriggerIndex, inputRef, resizeTextarea]
+  )
+
+  // Handle file selection from @ mention popover
+  const handleFileSelect = useCallback(
+    (file: PendingFile) => {
+      if (!activeSessionId) return
+      useChatStore.getState().addPendingFile(activeSessionId, file)
+      insertMention(getFilename(file.relativePath))
+    },
+    [activeSessionId, insertMention]
   )
 
   const { mutateAsync: createWorktreeAsync } = useCreateWorktree()
@@ -1559,6 +1564,8 @@ export const ChatInput = memo(function ChatInput({
         open={fileMentionOpen}
         onOpenChange={setFileMentionOpen}
         onSelectFile={handleFileSelect}
+        onSelectModel={insertMention}
+        installedBackends={installedBackends}
         searchQuery={fileMentionQuery}
         anchorPosition={fileMentionAnchor}
         containerWidth={fileMentionAnchor?.containerWidth}

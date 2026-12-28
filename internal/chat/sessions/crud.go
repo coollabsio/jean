@@ -34,13 +34,16 @@ type CreateSessionArgs struct {
 	TerminalLabel       *string  `json:"terminalLabel"`
 	// NativeSessionID binds a terminal session to an existing CLI session.
 	NativeSessionID *string `json:"nativeSessionId"`
+	// Background keeps the worktree's active tab.
+	Background bool `json:"background"`
 }
 
 func (a *CreateSessionArgs) terminal() bool {
 	return a.PrimarySurface != nil && *a.PrimarySurface == "terminal"
 }
 
-// CreateSession adds a session tab to a worktree and makes it active. A chat
+// CreateSession adds a session tab to a worktree and makes it active, unless
+// it is a background session next to an active one. A chat
 // session inherits the backend's default model.
 func CreateSession(ctx context.Context, rt *core.Runtime, a CreateSessionArgs) (model.Session, error) {
 	if a.NativeSessionID != nil && !a.terminal() {
@@ -89,7 +92,9 @@ func CreateSession(ctx context.Context, rt *core.Runtime, a CreateSessionArgs) (
 			session.SelectedModel = clonePtr(inheritedModel)
 		}
 		sessions.Sessions = append(sessions.Sessions, session)
-		sessions.ActiveSessionID = &session.ID
+		if !a.Background || sessions.ActiveSessionID == nil {
+			sessions.ActiveSessionID = &session.ID
+		}
 		created = session
 		return nil
 	})

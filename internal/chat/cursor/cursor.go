@@ -21,6 +21,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/store"
 	cursorcli "github.com/coollabsio/jean/internal/cli/cursor"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/platform"
 )
 
@@ -195,8 +196,7 @@ func execute(rt *core.Runtime, req *backend.TurnRequest) (*response, int, error)
 
 	cmd.Dir = req.WorkingDir
 	depthKey, depthValue := proc.ChildDepthEnv()
-	cmd.Env = append(cmd.Environ(),
-		"JEAN_SESSION_ID="+req.SessionID,
+	cmd.Env = append(append(cmd.Environ(), mcpauth.SessionEnv(req.SessionID)...),
 		agentbrowser.SessionEnv+"="+agentbrowser.SessionName(req.SessionID),
 		"JEAN_WORKTREE_ID="+req.WorktreeID,
 		depthKey+"="+depthValue,

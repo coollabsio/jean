@@ -20,6 +20,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/store"
 	kirocli "github.com/coollabsio/jean/internal/cli/kiro"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/preferences"
 )
@@ -143,8 +144,7 @@ func runProcess(rt *core.Runtime, req *backend.TurnRequest, cliPath string, flag
 		env = os.Environ()
 	}
 	depthKey, depthValue := proc.ChildDepthEnv()
-	cmd.Env = append(env,
-		"JEAN_SESSION_ID="+req.SessionID,
+	cmd.Env = append(append(env, mcpauth.SessionEnv(req.SessionID)...),
 		"JEAN_WORKTREE_ID="+req.WorktreeID,
 		depthKey+"="+depthValue)
 	stdin, err := cmd.StdinPipe()

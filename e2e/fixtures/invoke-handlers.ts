@@ -52,6 +52,7 @@ export const defaultResponses: Record<string, unknown> = {
 
   // Sessions
   get_sessions: { sessions: [], active_session_id: null },
+  list_sub_session_worktrees: [],
   get_session: {
     id: 'unknown',
     name: 'Session',
@@ -264,12 +265,41 @@ function delegationSessions(childRunning: boolean) {
 
 export const sessionFixtures: Record<
   string,
-  { worktreeId: string; sessions: Record<string, unknown>[] }
+  {
+    worktreeId: string
+    sessions: Record<string, unknown>[]
+    /** A second worktree with its own sessions */
+    other?: { worktreeId: string; sessions: Record<string, unknown>[] }
+  }
 > = {
   delegation: { worktreeId: worktree1.id, sessions: delegationSessions(true) },
   'delegation-finished': {
     worktreeId: worktree1.id,
     sessions: delegationSessions(false),
+  },
+  'delegation-worktree': {
+    worktreeId: worktree1.id,
+    sessions: delegationSessions(true),
+    other: {
+      worktreeId: worktree2.id,
+      sessions: [
+        {
+          id: 'session-child-elsewhere',
+          name: 'Fix the login bug',
+          order: 0,
+          created_at: Math.floor(Date.now() / 1000) - 600,
+          updated_at: Math.floor(Date.now() / 1000) - 300,
+          message_count: 2,
+          messages: [],
+          last_run_status: 'completed',
+          delegated_by: {
+            origin_session_id: 'session-lead',
+            origin_worktree_id: worktree1.id,
+            origin_name: 'Plan the release',
+          },
+        },
+      ],
+    },
   },
 }
 

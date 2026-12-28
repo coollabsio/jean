@@ -23,7 +23,7 @@ func reset(t *testing.T) {
 		pendingCancels = map[string]struct{}{}
 		cancelFlags = map[string]cancelEntry{}
 		codexTurns = map[string]codexTurn{}
-		codexYolo = map[string]struct{}{}
+		yoloSessions = map[string]struct{}{}
 		activeSends = map[string]uint64{}
 		startedSends = map[string]uint64{}
 		mu.Unlock()
@@ -195,14 +195,14 @@ func TestCodexTurnReturnsRegisteredPair(t *testing.T) {
 	}
 }
 
-func TestCodexYoloAutoApproveToggles(t *testing.T) {
+func TestYoloAutoApproveToggles(t *testing.T) {
 	reset(t)
-	SetCodexYoloAutoApprove("s", true)
-	if !IsCodexYoloAutoApprove("s") {
+	SetYoloAutoApprove("s", true)
+	if !IsYoloAutoApprove("s") {
 		t.Fatal("not enabled")
 	}
-	SetCodexYoloAutoApprove("s", false)
-	if IsCodexYoloAutoApprove("s") {
+	SetYoloAutoApprove("s", false)
+	if IsYoloAutoApprove("s") {
 		t.Fatal("not disabled")
 	}
 }

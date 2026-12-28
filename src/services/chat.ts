@@ -1,5 +1,6 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import {
+  useQueries,
   useQuery,
   useMutation,
   useQueryClient,
@@ -420,6 +421,69 @@ async function fetchWorktreeSessions(
     logger.error('Failed to load sessions', { error, worktreeId })
     return preserveQueryCacheOnError(error)
   }
+}
+
+/**
+ * Not under `chatQueryKeys.all`: the backend scans every session for it, and
+ * only the `sub-sessions` invalidation can change the answer.
+ */
+export const subSessionWorktreesKey = ['sub-session-worktrees'] as const
+
+export interface RemoteSubSession {
+  session: Session
+  worktree: Worktree
+}
+
+/**
+ * Sessions the lead started in worktrees other than its own. They come from
+ * the session lists of those worktrees, so they update like any session.
+ */
+export function useRemoteSubSessions(
+  leadId: string,
+  leadWorktreeId: string
+): RemoteSubSession[] {
+  const { data } = useQuery({
+    queryKey: [...subSessionWorktreesKey, leadId],
+    queryFn: () =>
+      invoke<Worktree[]>('list_sub_session_worktrees', { sessionId: leadId }),
+    enabled: hasBackendTransport(),
+    staleTime: SESSIONS_STALE_TIME,
+  })
+  const worktrees = useMemo(
+    () => (data ?? []).filter(worktree => worktree.id !== leadWorktreeId),
+    [data, leadWorktreeId]
+  )
+  const combine = useCallback(
+    (results: { data?: WorktreeSessions }[]) =>
+      worktrees.flatMap((worktree, index) =>
+        directSubSessions(results[index]?.data?.sessions ?? [], leadId).map(
+          session => ({ session, worktree })
+        )
+      ),
+    [worktrees, leadId]
+  )
+  return useQueries({
+    queries: worktrees.map(worktree => ({
+      queryKey: chatQueryKeys.sessions(worktree.id),
+      queryFn: () => fetchWorktreeSessions(worktree.id, worktree.path, false),
+      staleTime: SESSIONS_STALE_TIME,
+      gcTime: SESSIONS_GC_TIME,
+    })),
+    combine,
+  })
+}
+
+/** The lead's own children in one worktree's session list, archived ones out. */
+export function directSubSessions(
+  sessions: readonly Session[],
+  leadId: string
+): Session[] {
+  return sessions.filter(
+    session =>
+      session.id !== leadId &&
+      session.delegated_by?.origin_session_id === leadId &&
+      !session.archived_at
+  )
 }
 
 /**

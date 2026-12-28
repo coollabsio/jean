@@ -12,6 +12,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/coollabsio/jean/internal/mcpauth"
 )
 
 // The stdio MCP helper. A coding agent launches Jean with StdioArg as an MCP
@@ -104,8 +106,12 @@ func parentConnection() (socket, token, source string, err error) {
 		return "", "", "", fmt.Errorf("Missing %s", TokenEnv)
 	}
 	configured, hasConfigured := os.LookupEnv(SessionEnv)
-	inherited, hasInherited := os.LookupEnv(SessionIDEnv)
-	return socket, token, callingSession(optional(configured, hasConfigured), optional(inherited, hasInherited)), nil
+	inherited, hasInherited := os.LookupEnv(mcpauth.SessionIDEnv)
+	source = callingSession(optional(configured, hasConfigured), optional(inherited, hasInherited))
+	if proof := os.Getenv(mcpauth.SessionProofEnv); proof != "" && source == inherited {
+		token = proof
+	}
+	return socket, token, source, nil
 }
 
 func optional(v string, ok bool) *string {
@@ -148,6 +154,7 @@ func proxyToolCall(call toolCallRequest) (any, error) {
 		"depth":     depth,
 		"name":      call.Name,
 		"arguments": call.Arguments,
+		"_meta":     map[string]any{openCodeSessionMeta: call.openCodeSession},
 	})
 }
 

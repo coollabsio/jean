@@ -31,7 +31,8 @@ type magicRequest struct {
 func noTools() *string { s := ""; return &s }
 
 // runMagicJSON runs req and returns the JSON object the backend answered.
-// A reply that is not valid JSON as a whole goes through the balanced-brace
+// It runs in plan mode (read-only): the prompt can come from an MCP caller,
+// and the answer is only text. A reply that is not valid JSON as a whole goes through the balanced-brace
 // extractor.
 func runMagicJSON(ctx context.Context, rt *core.Runtime, req magicRequest) (string, error) {
 	text, err := backend.RunOneShot(ctx, rt, req.backend, backend.OneShotRequest{
@@ -41,6 +42,7 @@ func runMagicJSON(ctx context.Context, rt *core.Runtime, req magicRequest) (stri
 		WorkingDir:        req.dir,
 		Effort:            req.effort,
 		CustomProfileName: req.customProfile,
+		ExecutionMode:     "plan",
 		Claude:            req.claude,
 	})
 	if err != nil {

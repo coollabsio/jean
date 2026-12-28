@@ -24,6 +24,7 @@ import (
 	"github.com/coollabsio/jean/internal/cli/muse"
 	"github.com/coollabsio/jean/internal/cli/opencode"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/preferences"
 	toml "github.com/pelletier/go-toml/v2"
@@ -258,32 +259,57 @@ func socketStatus(ctx context.Context, rt *core.Runtime) SocketStatus {
 	return fn(ctx, rt)
 }
 
-// CodexSessionConfigOverride: Codex threads share the persistent
+// CodexSessionConfigOverrides: Codex threads share the persistent
 // ~/.codex/config.toml Jean MCP entry, whose session env is a fixed label.
-// This per-thread config override gives Jean MCP the real calling session.
-// ok is false when the config has no Jean entry for the current mode.
-func CodexSessionConfigOverride(sessionID string) (key string, value any, ok bool) {
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
-		return "", nil, false
+// These per-thread config overrides give Jean MCP the real calling session and
+// its proof. nil when the config has no Jean entry for the current mode.
+func CodexSessionConfigOverrides(sessionID string) map[string]any {
+	server := codexServerKey()
+	if server == "" {
+		return nil
 	}
-	return codexSessionConfigOverrideAt(filepath.Join(home, ".codex", "config.toml"), CurrentMode().ServerName(), sessionID)
+	return map[string]any{
+		server + ".env." + JEAN_MCP_SESSION_ENV: sessionID,
+		server + ".env." + JEAN_MCP_TOKEN_ENV:   mcpauth.SessionToken(sessionID),
+	}
 }
 
-func codexSessionConfigOverrideAt(path, serverName, sessionID string) (string, any, bool) {
+// CodexTerminalConfigOverride makes a Codex CLI in a Jean terminal pass the
+// session's identity from its own environment to Jean MCP. A value on the
+// command line would show the session token in the process list.
+// https://developers.openai.com/codex/mcp
+func CodexTerminalConfigOverride() (key string, value any, ok bool) {
+	server := codexServerKey()
+	if server == "" {
+		return "", nil, false
+	}
+	return server + ".env_vars", []string{mcpauth.SessionIDEnv, mcpauth.SessionProofEnv}, true
+}
+
+// codexServerKey is the config key of Jean's entry in ~/.codex/config.toml, ""
+// when there is none.
+func codexServerKey() string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ""
+	}
+	return codexServerKeyAt(filepath.Join(home, ".codex", "config.toml"), CurrentMode().ServerName())
+}
+
+func codexServerKeyAt(path, serverName string) string {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", nil, false
+		return ""
 	}
 	var doc map[string]any
 	if toml.Unmarshal(data, &doc) != nil {
-		return "", nil, false
+		return ""
 	}
 	servers, _ := doc["mcp_servers"].(map[string]any)
 	if _, found := servers[serverName]; !found {
-		return "", nil, false
+		return ""
 	}
-	return fmt.Sprintf("mcp_servers.%s.env.%s", serverName, JEAN_MCP_SESSION_ENV), sessionID, true
+	return "mcp_servers." + serverName
 }
 
 // GetStableLauncherCommand is the command CLI configs use to start Jean's
@@ -504,7 +530,7 @@ func installJSONCServer(path, containerKey string, entry Entry, serverJSON func(
 		return "", "", err
 	}
 	var backup string
-	err = withConfigLock(target, func() error {
+	err = withConfigLock(func() error {
 		content, err := readOptional(target)
 		if err != nil {
 			return err
@@ -534,7 +560,7 @@ func installTOMLMCPServer(path string, entry Entry, label string, clearDisabledL
 		return "", "", err
 	}
 	var backup string
-	err = withConfigLock(target, func() error {
+	err = withConfigLock(func() error {
 		content, err := readOptional(target)
 		if err != nil {
 			return err
@@ -586,21 +612,9 @@ func existingOpencodeConfigPath(home string) (string, bool) {
 	return "", false
 }
 
-var (
-	configLocksMu sync.Mutex
-	configLocks   = map[string]*sync.Mutex{}
-)
-
-func withConfigLock(path string, fn func() error) error {
-	configLocksMu.Lock()
-	lock, ok := configLocks[path]
-	if !ok {
-		lock = &sync.Mutex{}
-		configLocks[path] = lock
-	}
-	configLocksMu.Unlock()
-	lock.Lock()
-	defer lock.Unlock()
+func withConfigLock(fn func() error) error {
+	platform.CLIConfigMu.Lock()
+	defer platform.CLIConfigMu.Unlock()
 	return fn()
 }
 

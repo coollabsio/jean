@@ -286,7 +286,7 @@ func TestOneShotArgs(t *testing.T) {
 	args = buildOneShotArgs("gpt-5.4", true, "/tmp/schema.json", "/tmp/project", &preferences.CodexProviderProfile{
 		Name: "OpenRouter", ProviderID: "openrouter", BaseURL: "https://openrouter.ai/api/v1", EnvKey: "OPENROUTER_API_KEY", WireAPI: strp("responses"),
 	})
-	want := []string{"exec", "--json", "--model", "gpt-5.4", "--sandbox", "workspace-write", "--output-schema", "/tmp/schema.json",
+	want := []string{"exec", "--json", "--model", "gpt-5.4", "--sandbox", "read-only", "--output-schema", "/tmp/schema.json",
 		"-c", `model_verbosity="low"`, "-c", `service_tier="fast"`,
 		"-c", `model_provider="openrouter"`, "-c", `model_providers.openrouter.name="OpenRouter"`,
 		"-c", `model_providers.openrouter.base_url="https://openrouter.ai/api/v1"`,

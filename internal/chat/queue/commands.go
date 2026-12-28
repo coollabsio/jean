@@ -58,6 +58,9 @@ func init() {
 		}
 		return scheduledWakeup(rt, a.SessionID)
 	})
+	core.CommandRequired("list_sub_session_worktrees", []string{"session_id"}, func(_ context.Context, rt *core.Runtime, a queueArgs) ([]projects.Worktree, error) {
+		return subSessionWorktrees(rt, a.SessionID)
+	})
 	core.CommandRequired("list_pending_wakeups", nil, func(context.Context, *core.Runtime, struct{}) ([]PendingWakeupEntry, error) {
 		return listPendingWakeups(), nil
 	})

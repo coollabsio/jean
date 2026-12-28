@@ -162,7 +162,7 @@ export function useMessageSending({
   // Helper to resolve custom CLI profile name for the active provider.
   // Claude: custom_cli_profiles; Codex: custom_codex_providers (same wire field).
   const resolveCustomProfile = useCallback(
-    (model: string, provider: string | null) => {
+    <M extends string | undefined>(model: M, provider: string | null) => {
       if (
         !provider ||
         provider === '__anthropic__' ||
@@ -233,8 +233,10 @@ export function useMessageSending({
       queryClient.invalidateQueries({
         queryKey: chatQueryKeys.sessions(activeWorktreeId),
       })
-      setExecutingMode(activeSessionId, queuedMsg.executionMode)
-      setSelectedModel(activeSessionId, queuedMsg.model)
+      if (queuedMsg.executionMode) {
+        setExecutingMode(activeSessionId, queuedMsg.executionMode)
+      }
+      if (queuedMsg.model) setSelectedModel(activeSessionId, queuedMsg.model)
 
       const sessionApprovedTools = getApprovedTools(activeSessionId)
       const mergedAllowedTools = [

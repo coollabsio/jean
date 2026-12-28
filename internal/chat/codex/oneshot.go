@@ -144,12 +144,13 @@ func oneShotFailureDetail(stderr, stdout string) string {
 	return ""
 }
 
-// buildOneShotArgs is the `codex exec` command line.
+// buildOneShotArgs is the `codex exec` command line. A one-shot only reads
+// and answers, so the sandbox is always read-only.
 func buildOneShotArgs(actualModel string, isFast bool, schemaFile, workingDir string, provider *preferences.CodexProviderProfile) []string {
 	args := []string{
 		"exec", "--json",
 		"--model", actualModel,
-		"--sandbox", "workspace-write",
+		"--sandbox", "read-only",
 		"--output-schema", schemaFile,
 		"-c", fmt.Sprintf("model_verbosity=%q", backend.CodexOneShotModelVerbosity),
 	}

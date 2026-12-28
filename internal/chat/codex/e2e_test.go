@@ -128,7 +128,14 @@ func TestUserApprovalPromotesTheSessionToYolo(t *testing.T) {
 	req, writer := startCodexRun(t, rt, "s-ask", "build")
 	defer writer.Close()
 	req.Message = "ask"
-	registry.SetCodexYoloAutoApprove("s-ask", false)
+	// Neither the saved mode nor a flag left by an earlier turn approves for
+	// a turn that runs in a lower mode.
+	registry.SetYoloAutoApprove("s-ask", true)
+	if err := store.WithExistingMetadataMut(rt, "s-ask", func(m *model.SessionMetadata) {
+		m.SelectedExecutionMode = core.Ptr("yolo")
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	done := make(chan *backend.TurnResult, 1)
 	go func() {
@@ -181,7 +188,7 @@ func TestUserApprovalPromotesTheSessionToYolo(t *testing.T) {
 	if result == nil || result.Content != "decision=accept" {
 		t.Fatalf("result %+v", result)
 	}
-	if !registry.IsCodexYoloAutoApprove("s-ask") {
+	if !registry.IsYoloAutoApprove("s-ask") {
 		t.Error("promoteToYolo did not enable auto-approve")
 	}
 }

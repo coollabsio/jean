@@ -81,7 +81,8 @@ type CodexApprovalResponder interface {
 
 // PermissionAsker shows a live tool-permission card and waits for the
 // user's answer. The Jean MCP server calls it for Claude's
-// --permission-prompt-tool in supervised mode.
+// --permission-prompt-tool in supervised mode, and for start_run_environment
+// in sessions of every backend.
 type PermissionAsker interface {
 	// AskPermission returns false when the user denies or the run stops first.
 	AskPermission(ctx context.Context, rt *core.Runtime, sessionID, worktreeID, toolName, toolUseID string, input json.RawMessage) bool

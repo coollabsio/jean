@@ -20,6 +20,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/proc"
 	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/platform"
 )
 
@@ -142,8 +143,7 @@ func spawnConn(o connOptions) (*grokConn, error) {
 	cmd := platform.CLICommand(o.cliPath, o.workingDir, o.args...)
 	cmd.Dir = o.workingDir
 	depthKey, depthValue := proc.ChildDepthEnv()
-	cmd.Env = append(os.Environ(),
-		"JEAN_SESSION_ID="+o.sessionID,
+	cmd.Env = append(append(os.Environ(), mcpauth.SessionEnv(o.sessionID)...),
 		agentbrowser.SessionEnv+"="+agentbrowser.SessionName(o.sessionID),
 		"JEAN_WORKTREE_ID="+o.worktreeID,
 		depthKey+"="+depthValue,

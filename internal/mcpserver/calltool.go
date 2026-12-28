@@ -49,6 +49,7 @@ var rateLimitedTools = map[string]bool{
 	"create_session":                       true,
 	"create_worktree":                      true,
 	"create_worktree_from_existing_branch": true,
+	"delegate_task":                        true,
 	"delete_session":                       true,
 	"delete_worktree":                      true,
 	"import_worktree":                      true,

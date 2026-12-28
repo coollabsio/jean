@@ -508,7 +508,11 @@ export function decorateServerResult<T>(
   if (command === 'list_projects' && Array.isArray(value)) {
     return value.map(item => decorateProject(serverId, item)) as T
   }
-  if (command === 'list_worktrees' && Array.isArray(value)) {
+  if (
+    (command === 'list_worktrees' ||
+      command === 'list_sub_session_worktrees') &&
+    Array.isArray(value)
+  ) {
     return value.map(item => decorateWorktree(serverId, item)) as T
   }
   if (

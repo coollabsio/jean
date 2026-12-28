@@ -525,6 +525,7 @@ func TestOneShotRunsJSONModeAndReturnsText(t *testing.T) {
 `)
 	setPreferences(t, rt, func(p *preferences.AppPreferences) {
 		p.CLIExtraArgs = map[string]string{"pi": "--no-extensions --mode rpc"}
+		p.PiAgentOwnsPolicy = true // one-shots stay read-only
 	})
 	wd, _ := filepath.EvalSymlinks(t.TempDir())
 	shot, _ := backend.Capability[backend.OneShotter](model.BackendPi)
@@ -535,7 +536,7 @@ func TestOneShotRunsJSONModeAndReturnsText(t *testing.T) {
 	if text != `{"title":"t"}` {
 		t.Fatalf("text %q", text)
 	}
-	want := []string{"--mode", "json", "--no-session", "--model", "openai/gpt-5", "--thinking", "low", "--no-extensions", "--write a title"}
+	want := []string{"--mode", "json", "--no-session", "--tools", "read,grep,find,ls", "--model", "openai/gpt-5", "--thinking", "low", "--no-extensions", "--write a title"}
 	if got := f.lines(t, "args"); !slices.Equal(got, want) {
 		t.Fatalf("args\n got %q\nwant %q", got, want)
 	}

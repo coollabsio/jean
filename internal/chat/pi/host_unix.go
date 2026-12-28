@@ -17,6 +17,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/backend"
 	"github.com/coollabsio/jean/internal/chat/proc"
 	picli "github.com/coollabsio/jean/internal/cli/pi"
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/platform"
 )
 
@@ -53,7 +54,7 @@ func spawnHost(appDataDir, sessionID, runID, outputFile, workingDir, cliPath str
 	for _, arg := range piArgs {
 		args = append(args, "--pi-arg", arg)
 	}
-	pid, err := proc.SpawnDetachedProcess(exe, args, logFile, appDataDir, nil)
+	pid, err := proc.SpawnDetachedProcess(exe, args, logFile, appDataDir, mcpauth.SessionEnv(sessionID))
 	if err != nil {
 		return 0, "", err
 	}

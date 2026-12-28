@@ -198,8 +198,9 @@ func injectLifecycleHook(rt *core.Runtime, terminalID, command string, args []st
 	return build(path, args), path
 }
 
-// codexJeanMCPSessionArgs sets the real Jean session on the global Jean MCP
-// entry (Codex starts MCP servers with a fixed env). A user override wins.
+// codexJeanMCPSessionArgs adds the config override that gives the global Jean
+// MCP entry the real Jean session (Codex starts MCP servers with a fixed env).
+// A user override wins.
 func codexJeanMCPSessionArgs(key string, value any, ok bool, args []string) []string {
 	if !ok {
 		return args

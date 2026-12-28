@@ -51,6 +51,8 @@ type WakeupFiredEvent struct {
 	WorktreePath string `json:"worktree_path"`
 	Prompt       string `json:"prompt"`
 	ToolCallID   string `json:"tool_call_id"`
+	// The mode the turn must use; empty when the session has no saved mode.
+	ExecutionMode string `json:"execution_mode,omitempty"`
 }
 
 // WakeupScheduledEvent is chat:wakeup_scheduled.
@@ -206,7 +208,11 @@ func fireDue(rt *core.Runtime) {
 	log.Printf("wakeup::fire_due: firing %d wakeup(s)", len(due))
 
 	for _, e := range due {
+		mode := ""
 		err := store.WithExistingMetadataMut(rt, e.sessionID, func(m *model.SessionMetadata) {
+			if mode = continuationMode(m); mode == "" && m.SelectedExecutionMode != nil {
+				mode = *m.SelectedExecutionMode
+			}
 			if m.ScheduledWakeup != nil && m.ScheduledWakeup.ToolCallID == e.wakeup.ToolCallID {
 				m.ScheduledWakeup = nil
 			}
@@ -222,7 +228,7 @@ func fireDue(rt *core.Runtime) {
 		}
 		emit(rt, eventWakeupFired, WakeupFiredEvent{
 			SessionID: e.sessionID, WorktreeID: e.worktreeID, WorktreePath: path,
-			Prompt: e.wakeup.Prompt, ToolCallID: e.wakeup.ToolCallID,
+			Prompt: e.wakeup.Prompt, ToolCallID: e.wakeup.ToolCallID, ExecutionMode: mode,
 		})
 	}
 }

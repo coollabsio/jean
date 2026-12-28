@@ -124,12 +124,12 @@ func TestV2AnswersFillFieldsByPositionAndType(t *testing.T) {
 }
 
 func TestV2PermissionRulesUseTheV2Shape(t *testing.T) {
-	got := jsonOf(t, v2PermissionRules("yolo"))
+	got := jsonOf(t, v2PermissionRules(permissionRulesForMode("yolo")))
 	want := `[{"action":"*","effect":"allow","resource":"*"},{"action":"external_directory","effect":"allow","resource":"*"}]`
 	if got != want {
 		t.Fatalf("got %s", got)
 	}
-	if plan := v2PermissionRules("plan"); plan[0] != (v2PermissionRule{Action: "*", Resource: "*", Effect: "deny"}) {
+	if plan := v2PermissionRules(permissionRulesForMode("plan")); plan[0] != (v2PermissionRule{Action: "*", Resource: "*", Effect: "deny"}) {
 		t.Fatalf("plan[0] = %+v", plan[0])
 	}
 }

@@ -134,7 +134,7 @@ func TestSendRequestFromQueuedMessage(t *testing.T) {
 		t.Fatalf("unset fields leaked: %+v", req)
 	}
 	// Go-built messages (delegation updates) ask for the session's MCP servers.
-	update, err := updateMessage("done")
+	update, err := updateMessage("done", "")
 	must(t, err)
 	req, err = sendRequest(e.rt, update, "")
 	must(t, err)

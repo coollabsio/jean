@@ -15,6 +15,8 @@ func oneShotFake(t *testing.T) *v1Fake {
 	t.Helper()
 	fake := newV1Fake(t)
 	fake.json("POST /session", 200, `{"id":"ses_os"}`)
+	rules := toValue(map[string]any{"id": "ses_os", "permission": oneShotPermissionRules()})
+	fake.json("PATCH /session/ses_os", 200, string(rules))
 	return fake
 }
 
@@ -28,6 +30,9 @@ func TestOneShotJoinsTextAndStripsFences(t *testing.T) {
 	msg := fake.recorded("POST", "/session/ses_os/message")[0]
 	if msg.Body["agent"] != "plan" || msg.Body["reasoning_effort"] != "high" || msg.Body["format"] != nil || msg.Dir != "." {
 		t.Errorf("payload %+v", msg)
+	}
+	if patch := fake.recorded("PATCH", "/session/ses_os"); len(patch) != 1 || !v1JSONEqual(patch[0].Body["permission"], mustJSON(t, string(toValue(oneShotPermissionRules())))) {
+		t.Errorf("one-shot permissions %+v", patch)
 	}
 	if created := fake.recorded("POST", "/session")[0]; created.Body["title"] != "Jean one-shot" {
 		t.Errorf("create %v", created.Body)

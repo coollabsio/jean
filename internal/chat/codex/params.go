@@ -353,7 +353,7 @@ func applyAgentBrowserSession(params map[string]any, sessionID string) {
 		configObject(params)[key] = value
 	}
 	// Jean MCP must see the real session (current context, secrets).
-	if key, value, ok := jeanmcp.CodexSessionConfigOverride(sessionID); ok {
+	for key, value := range jeanmcp.CodexSessionConfigOverrides(sessionID) {
 		configObject(params)[key] = value
 	}
 }

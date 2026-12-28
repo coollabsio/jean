@@ -94,8 +94,12 @@ func oneShotArgs(rt *core.Runtime, req backend.OneShotRequest) ([]string, error)
 	if req.JSONSchema != "" {
 		args = append(args, "--json-schema", req.JSONSchema)
 	}
-	if opts.PermissionMode != "" {
-		args = append(args, "--permission-mode", opts.PermissionMode)
+	permissionMode := opts.PermissionMode
+	if permissionMode == "" && req.ExecutionMode == "plan" {
+		permissionMode = "plan"
+	}
+	if permissionMode != "" {
+		args = append(args, "--permission-mode", permissionMode)
 	}
 	extra, err := proc.ExtraArgsFor(rt, model.BackendClaude, args)
 	if err != nil {

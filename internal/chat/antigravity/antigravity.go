@@ -22,6 +22,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/store"
 	agycli "github.com/coollabsio/jean/internal/cli/antigravity"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/platform"
 )
 
@@ -142,7 +143,7 @@ func modeArgs(mode string) []string {
 // runDetached starts the CLI detached with its output appended to the run
 // log, then tails the log until the result event or the process exits.
 func runDetached(ev backend.Events, binary string, args []string, req *backend.TurnRequest) (*response, error) {
-	pid, err := proc.SpawnDetachedProcess(binary, args, req.OutputFile, req.WorkingDir, nil)
+	pid, err := proc.SpawnDetachedProcess(binary, args, req.OutputFile, req.WorkingDir, mcpauth.SessionEnv(req.SessionID))
 	if err != nil {
 		return nil, err
 	}
@@ -223,6 +224,7 @@ func runAttached(ev backend.Events, binary string, args []string, req *backend.T
 	defer logFile.Close()
 
 	cmd := platform.CLICommand(binary, req.WorkingDir, args...)
+	cmd.Env = append(cmd.Environ(), mcpauth.SessionEnv(req.SessionID)...)
 	// Keep the full handoff outside the Windows CreateProcess command line.
 	prompt := turnPrompt(req)
 	if prompt == "" {
@@ -368,7 +370,7 @@ func (antigravity) OneShot(_ context.Context, rt *core.Runtime, req backend.OneS
 	if req.Prompt == "" {
 		return "", errors.New("Antigravity requires a prompt")
 	}
-	args := []string{"--input-format", "text", "--output-format", "json", "--mode", "plan"}
+	args := append([]string{"--input-format", "text", "--output-format", "json"}, modeArgs("plan")...)
 	if req.JSONSchema != "" {
 		args = append(args, "--json-schema", req.JSONSchema)
 	}

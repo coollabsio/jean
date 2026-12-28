@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"sync"
 
 	"github.com/coollabsio/jean/internal/chat/backend"
 	"github.com/coollabsio/jean/internal/chat/model"
 	"github.com/coollabsio/jean/internal/chat/naming"
+	"github.com/coollabsio/jean/internal/chat/queue"
 	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/core"
@@ -121,6 +123,7 @@ type sendArgs struct {
 	CustomProfileName       *string            `json:"customProfileName"`
 	Backend                 *string            `json:"backend"`
 	IncludeRecap            *bool              `json:"includeRecap"`
+	Delegated               bool               `json:"delegated"`
 }
 
 // request maps the raw thinking level. Older frontends send Codex effort
@@ -151,13 +154,28 @@ func (a sendArgs) request() backend.SendRequest {
 		ParallelExecutionPrompt: a.ParallelExecutionPrompt, AILanguage: a.AILanguage,
 		AllowedTools: a.AllowedTools, MCPConfig: a.MCPConfig, DefaultMCPConfig: a.DefaultMCPConfig, ChromeEnabled: a.ChromeEnabled,
 		CustomProfileName: a.CustomProfileName, Backend: a.Backend, IncludeRecap: a.IncludeRecap,
+		Delegated: a.Delegated,
 	}
 }
+
+// childStops tracks the background stops of a lead's children.
+var childStops sync.WaitGroup
 
 // cancelChatMessage stops the session's running request; false when none
 // ran. With no live process, runs that metadata still shows as running
 // (after a Jean crash) are finished so the session stops looking busy.
+//
+// Stopping a lead stops its working children too. Not when prompts are
+// queued: "send now" cancels the run only to start the next prompt.
 func cancelChatMessage(rt *core.Runtime, sessionID, worktreeID string) (bool, error) {
+	if m, err := store.LoadMetadata(rt, sessionID); err == nil && m != nil && len(m.QueuedMessages) == 0 {
+		// In the background: finding the children reads every session.
+		childStops.Go(func() {
+			if err := queue.CancelChildren(rt, sessionID); err != nil {
+				log.Printf("[Delegation] stopping the children of %s failed: %v", sessionID, err)
+			}
+		})
+	}
 	if !registry.IsSessionActivelyManaged(sessionID) {
 		log.Printf("Ignoring cancel request for idle session: %s (no active send/process)", sessionID)
 		registry.CleanupSessionRegistrations(sessionID)

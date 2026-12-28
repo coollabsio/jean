@@ -83,6 +83,18 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 	}
 	defer claim.Release()
 
+	// Checked under the claim: a stop after this point finds the claim and
+	// cancels the send.
+	if store.IsStoppedChild(rt, sid) {
+		if req.Delegated || req.FromQueueDrain {
+			log.Printf("[SendChat] REJECTED session=%s — stopped with its lead", sid)
+			return model.ChatMessage{}, &backend.SendError{Message: "Session was stopped together with the session that started it", UserTurn: model.TurnNotAccepted, Busy: true}
+		}
+		if err := store.ReleaseStoppedChild(rt, sid); err != nil {
+			return model.ChatMessage{}, notAccepted(err.Error())
+		}
+	}
+
 	index, err := store.LoadSessions(rt, wid)
 	if err != nil {
 		return model.ChatMessage{}, notAccepted(err.Error())
@@ -509,6 +521,9 @@ func finishTurn(rt *core.Runtime, writer *store.RunLogWriter, req *backend.SendR
 	waitingForPlan := planModeContentWaitsForApproval(t.backend, t.executionMode, hasContent, hasPlanTool)
 	if t.backend == model.BackendCommandcode {
 		waitingForPlan = result.WaitingForPlan
+	}
+	if t.executionMode == "plan" && (waitingForPlan || hasBlockingTool) && store.IsReadOnlyChild(rt, sid) {
+		waitingForPlan, hasBlockingTool = false, hasQuestionTool
 	}
 
 	assistantID := core.NewUUID()

@@ -65,7 +65,7 @@ func repairBackend(ctx context.Context, rt *core.Runtime, backend string, jean E
 	}
 	v2 := backend == "opencode" && opencode.IsV2(rt)
 	changed := false
-	err = withConfigLock(target, func() error {
+	err = withConfigLock(func() error {
 		content, err := readOptional(target)
 		if err != nil {
 			return err

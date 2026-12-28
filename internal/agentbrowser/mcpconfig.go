@@ -50,7 +50,9 @@ func InstallMCP(rt *core.Runtime, backends []string) []InstallResult {
 
 	results := make([]InstallResult, 0, len(backends))
 	for _, backend := range backends {
+		platform.CLIConfigMu.Lock()
 		w, err := installBackend(backend, entry, opencodeV2)
+		platform.CLIConfigMu.Unlock()
 		if err != nil {
 			results = append(results, InstallResult{Backend: backend, Status: "error", ServerName: MCPServerName, Message: err.Error()})
 			continue
@@ -283,7 +285,9 @@ func RemoveMCP() []InstallResult {
 		return results
 	}
 	for _, backend := range configBackends {
+		platform.CLIConfigMu.Lock()
 		w, ok, err := removeBackend(backend, home)
+		platform.CLIConfigMu.Unlock()
 		switch {
 		case err != nil:
 			results = append(results, InstallResult{Backend: backend, Status: "error", ServerName: MCPServerName, Message: err.Error()})

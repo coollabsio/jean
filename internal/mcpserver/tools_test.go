@@ -613,6 +613,7 @@ func TestSubagentLimitToolsReadAndSavePerBackend(t *testing.T) {
 func TestCancelIdleSessionReportsNotCancelled(t *testing.T) {
 	f := newFixture(t)
 	f.addSession(t, "idle", "wt-1", nil)
+	fakeDispatch(t, map[string]func(map[string]any) (any, error){"cancel_chat_message": ok(false)})
 	v := f.mustRun(t, "anon", "cancel_session_run", `{"sessionId":"idle"}`)
 	if !reflect.DeepEqual(v, map[string]any{"sessionId": "idle", "worktreeId": "wt-1", "cancelled": false}) {
 		t.Fatalf("got %v", v)

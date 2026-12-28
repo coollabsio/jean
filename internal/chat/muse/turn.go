@@ -20,6 +20,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/store"
 	cli "github.com/coollabsio/jean/internal/cli/muse"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/platform"
 )
 
@@ -126,7 +127,7 @@ func spawnHost(rt *core.Runtime, req *backend.TurnRequest, binary, effort string
 	if err != nil {
 		return 0, "", err
 	}
-	var env []string
+	env := mcpauth.SessionEnv(req.SessionID)
 	if req.SystemPrompt != "" {
 		env = append(env, developerPromptEnv+"="+req.SystemPrompt)
 	}
@@ -254,11 +255,10 @@ func tailOutput(events backend.Events, outputFile string, pid int) (response, er
 // detached host. It compiles everywhere so it cannot rot.
 func runAttached(rt *core.Runtime, req *backend.TurnRequest, events backend.Events, binary, effort string) (response, error) {
 	mode := cli.ModeFor(req.ExecutionMode)
-	env := []string{
-		"JEAN_SESSION_ID=" + req.SessionID,
-		agentbrowser.SessionEnv + "=" + agentbrowser.SessionName(req.SessionID),
-		"JEAN_WORKTREE_ID=" + req.WorktreeID,
-	}
+	env := append(mcpauth.SessionEnv(req.SessionID),
+		agentbrowser.SessionEnv+"="+agentbrowser.SessionName(req.SessionID),
+		"JEAN_WORKTREE_ID="+req.WorktreeID,
+	)
 	extra, err := proc.ExtraArgsFor(rt, model.BackendMuse, serveJeanArgs)
 	if err != nil {
 		return response{}, err

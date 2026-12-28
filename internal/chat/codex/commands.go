@@ -75,7 +75,7 @@ type decisionArgs struct {
 // approveCodexCommand is the legacy wrapper of respond_codex_command_approval.
 func approveCodexCommand(_ context.Context, rt *core.Runtime, a decisionArgs) (any, error) {
 	if a.Decision == "acceptForSession" {
-		registry.SetCodexYoloAutoApprove(a.SessionID, true)
+		registry.SetYoloAutoApprove(a.SessionID, true)
 	}
 	return nil, answer(rt, a.rpcArgs, map[string]any{"decision": a.Decision})
 }
@@ -96,7 +96,7 @@ func respondCodexCommandApproval(_ context.Context, rt *core.Runtime, a commandA
 	}
 	response, promote := backend.PrepareCodexCommandApprovalResponse(a.Response)
 	if promote {
-		registry.SetCodexYoloAutoApprove(a.SessionID, true)
+		registry.SetYoloAutoApprove(a.SessionID, true)
 	}
 	return nil, answer(rt, a.rpcArgs, rawJSON(response))
 }

@@ -172,7 +172,7 @@ func resumeAfterCrash(rt *core.Runtime, sessionID, worktreeID, runID, outputFile
 			}
 		}
 		isYoloMode := mode == "yolo"
-		registry.SetCodexYoloAutoApprove(sessionID, isYoloMode)
+		registry.SetYoloAutoApprove(sessionID, isYoloMode)
 
 		resp := processTurnEvents(rt, sessionID, worktreeID, runID, threadID, outputFile, mode == "plan", mode == "build", isYoloMode, mailbox, recoveryPollInterval, turnID)
 

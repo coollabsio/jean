@@ -51,6 +51,7 @@ export function createSession(overrides: Record<string, unknown> = {}) {
 }
 
 export const mockPreferences = {
+  jean_mcp_enabled: true,
   theme: 'system',
   selected_model: 'sonnet',
   thinking_level: 'think',

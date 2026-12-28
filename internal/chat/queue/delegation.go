@@ -31,7 +31,7 @@ import (
 const MaxHops = 3
 
 const (
-	replyChars   = 1500
+	replyChars   = 6000
 	updateHeader = "[Jean session update]"
 	updateFooter = "Use read_session_messages for a full transcript. Reply briefly; the user sees sub-session status in the side panel."
 )
@@ -44,18 +44,16 @@ var flushMu sync.Mutex
 // report. The origin's own armed link counts toward the depth. It fails past
 // MaxHops, and while the target is armed for a different origin. The same
 // origin may re-arm its target and keeps the outcome it has not received; a
-// different origin first hands the previous lead its pending outcome. The
-// Jean MCP server calls it for chat callers.
-func Arm(rt *core.Runtime, origin *model.SessionMetadata, targetSessionID string) error {
+// different origin first hands the previous lead its pending outcome. With
+// readOnly, a plan-mode answer of the target is its result and does not wait
+// for approval. The Jean MCP server calls it for chat callers.
+func Arm(rt *core.Runtime, origin *model.SessionMetadata, targetSessionID string, readOnly bool) error {
 	if origin.ID == targetSessionID {
 		return nil
 	}
-	hop := 1
-	if link := origin.DelegatedBy; link != nil && link.Armed {
-		hop = int(link.Hop) + 1
-	}
-	if hop > MaxHops {
-		return fmt.Errorf("Delegation depth limit reached: this session is already %d hops from the session that started the chain, so it cannot send work to another session.", MaxHops)
+	hop, err := nextHop(origin)
+	if err != nil {
+		return err
 	}
 	target, err := store.LoadMetadata(rt, targetSessionID)
 	if err != nil {
@@ -74,6 +72,7 @@ func Arm(rt *core.Runtime, origin *model.SessionMetadata, targetSessionID string
 		Hop:              uint8(hop),
 		Armed:            true,
 		CreatedAt:        core.NowSecs(),
+		ReadOnly:         readOnly,
 	}
 	var refused error
 	err = store.WithExistingMetadataMut(rt, targetSessionID, func(m *model.SessionMetadata) {
@@ -91,7 +90,110 @@ func Arm(rt *core.Runtime, origin *model.SessionMetadata, targetSessionID string
 	if err != nil {
 		return err
 	}
+	if refused == nil {
+		rt.EmitCacheInvalidation("sub-sessions")
+	}
 	return refused
+}
+
+// nextHop is the distance of a new child of origin from the session that
+// started the chain. It fails past MaxHops.
+func nextHop(origin *model.SessionMetadata) (int, error) {
+	hop := 1
+	if link := origin.DelegatedBy; link != nil && link.Armed {
+		hop = int(link.Hop) + 1
+	}
+	if hop > MaxHops {
+		return 0, fmt.Errorf("Delegation depth limit reached: this session is already %d hops from the session that started the chain, so it cannot send work to another session.", MaxHops)
+	}
+	return hop, nil
+}
+
+// CheckDepth reports whether origin may send work to one more session.
+func CheckDepth(origin *model.SessionMetadata) error {
+	_, err := nextHop(origin)
+	return err
+}
+
+// leadStops counts the stops of each lead since Jean started.
+var leadStops = struct {
+	sync.Mutex
+	count map[string]int
+}{count: map[string]int{}}
+
+// StopCount changes when a lead is stopped. A caller that creates children
+// reads it first and again after Arm: a stop before that second read can have
+// missed the new children, a later stop finds them.
+func StopCount(leadID string) int {
+	leadStops.Lock()
+	defer leadStops.Unlock()
+	return leadStops.count[leadID]
+}
+
+// CancelChildren stops the working children of a stopped lead, and theirs.
+// The links are settled as already reported before the runs end, so no
+// update wakes the lead the user just stopped. A child that waits for the
+// user keeps its link, but its own children stop too.
+func CancelChildren(rt *core.Runtime, leadID string) error {
+	return cancelChildren(rt, leadID, map[string]bool{})
+}
+
+// cancelChildren keeps the visited sessions: two sessions can be the lead of
+// each other.
+func cancelChildren(rt *core.Runtime, leadID string, visited map[string]bool) error {
+	if visited[leadID] {
+		return nil
+	}
+	visited[leadID] = true
+	leadStops.Lock()
+	leadStops.count[leadID]++
+	leadStops.Unlock()
+	children, err := childrenOf(rt, leadID)
+	if err != nil {
+		return err
+	}
+	for _, child := range children {
+		if visited[child.ID] {
+			continue
+		}
+		stop, armed := false, false
+		now := core.NowSecs()
+		err := store.WithExistingMetadataMut(rt, child.ID, func(m *model.SessionMetadata) {
+			link := m.DelegatedBy
+			if link == nil || link.OriginSessionID != leadID {
+				return
+			}
+			armed = link.Armed
+			if isWorking(m) {
+				stop = true
+				link.Armed, link.Stopped = false, true
+				link.Outcome = &model.DelegationOutcome{Status: model.DelegationCancelled, EndedAt: now, ReportedAt: &now}
+			} else if pending := pendingOutcome(link); pending != nil {
+				pending.ReportedAt = &now
+			}
+		})
+		if err != nil {
+			return err
+		}
+		if stop && registry.IsSessionActivelyManaged(child.ID) {
+			cancelled, err := registry.CancelProcess(rt, child.ID, child.WorktreeID)
+			if err != nil {
+				log.Printf("[Delegation] stopping child %s of %s failed: %v", child.ID, leadID, err)
+			} else if cancelled {
+				registry.ReleaseActiveSend(child.ID)
+			}
+		}
+		if stop {
+			log.Printf("[Delegation] stopped child %s of lead %s", child.ID, leadID)
+		}
+		// A child that already gave its result works for itself now.
+		if armed {
+			if err := cancelChildren(rt, child.ID, visited); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // reportRunEnd records the end of a run of sessionID (any exit) on its armed
@@ -118,11 +220,15 @@ func reportArmedRunEnd(rt *core.Runtime, sessionID string, errMsg *string) error
 		return nil
 	}
 	reply := lastReply(rt, sessionID)
+	expects, err := expectsUpdate(rt, sessionID)
+	if err != nil {
+		return err
+	}
 	var lead string
 	var status model.DelegationStatus
 	var recorded bool
-	err := store.WithExistingMetadataMut(rt, sessionID, func(m *model.SessionMetadata) {
-		lead, status, recorded = recordRunEnd(m, errMsg, reply)
+	err = store.WithExistingMetadataMut(rt, sessionID, func(m *model.SessionMetadata) {
+		lead, status, recorded = recordRunEnd(m, errMsg, reply, expects)
 	})
 	if err != nil || !recorded {
 		return err
@@ -131,10 +237,33 @@ func reportArmedRunEnd(rt *core.Runtime, sessionID string, errMsg *string) error
 	return flushLead(rt, lead, status.NeedsUser())
 }
 
+// expectsUpdate reports whether the results of the session's own children
+// will start another run of it. flushMu: between the mark and the push of
+// flushLead, an update is in neither place.
+func expectsUpdate(rt *core.Runtime, sessionID string) (bool, error) {
+	flushMu.Lock()
+	defer flushMu.Unlock()
+	children, err := childrenOf(rt, sessionID)
+	if err != nil {
+		return false, err
+	}
+	if slices.ContainsFunc(children, func(c *model.SessionMetadata) bool {
+		return isWorking(c) || pendingOutcome(c.DelegatedBy) != nil
+	}) {
+		return true, nil
+	}
+	m, err := store.LoadMetadata(rt, sessionID)
+	if err != nil || m == nil {
+		return false, err
+	}
+	return slices.ContainsFunc(m.QueuedMessages, isUpdateMessage), nil
+}
+
 // recordRunEnd records the run end on the armed link: it disarms the link,
 // or keeps it armed for an outcome that waits for the user. recorded is
-// false when nothing is owed: no armed link, or the last run is still live.
-func recordRunEnd(m *model.SessionMetadata, errMsg *string, reply string) (lead string, status model.DelegationStatus, recorded bool) {
+// false when nothing is owed: no armed link, the last run is still live, or
+// the session finished its turn to wait for its own children (expectsUpdate).
+func recordRunEnd(m *model.SessionMetadata, errMsg *string, reply string, expectsUpdate bool) (lead string, status model.DelegationStatus, recorded bool) {
 	last := lastRun(m)
 	if last != nil && (last.Status == model.RunRunning || last.Status == model.RunResumable) {
 		return "", "", false
@@ -149,6 +278,8 @@ func recordRunEnd(m *model.SessionMetadata, errMsg *string, reply string) (lead 
 		status = model.DelegationFailed
 	case last != nil && last.Status == model.RunCancelled:
 		status = model.DelegationCancelled
+	case expectsUpdate:
+		return "", "", false
 	default:
 		status = model.DelegationDone
 	}
@@ -247,7 +378,7 @@ func flushLead(rt *core.Runtime, leadID string, immediate bool) error {
 		log.Printf("[Delegation] lead worktree %s is gone; dropping update for %s", lead.WorktreeID, leadID)
 		return nil
 	}
-	message, err := updateMessage(updateText(pending))
+	message, err := updateMessage(updateText(pending), continuationMode(lead))
 	if err != nil {
 		return err
 	}
@@ -287,6 +418,27 @@ func childrenOf(rt *core.Runtime, leadID string) ([]*model.SessionMetadata, erro
 		}
 	}
 	return children, nil
+}
+
+// subSessionWorktrees lists the open worktrees that hold children of a lead.
+// Clients read the children from the session lists of these worktrees.
+func subSessionWorktrees(rt *core.Runtime, leadID string) ([]projects.Worktree, error) {
+	children, err := childrenOf(rt, leadID)
+	if err != nil {
+		return nil, err
+	}
+	data, err := projects.LoadProjectsData(rt)
+	if err != nil {
+		return nil, err
+	}
+	worktrees := []projects.Worktree{}
+	for _, w := range data.Worktrees {
+		holdsChild := func(m *model.SessionMetadata) bool { return m.WorktreeID == w.ID && m.ArchivedAt == nil }
+		if w.ArchivedAt == nil && slices.ContainsFunc(children, holdsChild) {
+			worktrees = append(worktrees, w)
+		}
+	}
+	return worktrees, nil
 }
 
 // DelegationLink is one delegation link the startup scan read.
@@ -334,7 +486,7 @@ func updateText(children []*model.SessionMetadata) string {
 }
 
 // lastReply is the last non-empty assistant reply of the session's last
-// run, truncated.
+// run, with the plan a plan tool carried, truncated.
 func lastReply(rt *core.Runtime, sessionID string) string {
 	limit := 1
 	loaded, err := store.LoadSessionMessagesWindow(rt, sessionID, &limit, nil)
@@ -342,19 +494,69 @@ func lastReply(rt *core.Runtime, sessionID string) string {
 		return ""
 	}
 	for i := len(loaded.Messages) - 1; i >= 0; i-- {
-		if m := loaded.Messages[i]; m.Role == model.RoleAssistant && strings.TrimSpace(m.Content) != "" {
-			return truncate(m.Content, replyChars)
+		if loaded.Messages[i].Role != model.RoleAssistant {
+			continue
+		}
+		if text := replyText(&loaded.Messages[i]); text != "" {
+			return truncate(text, replyChars)
 		}
 	}
 	return ""
+}
+
+func replyText(m *model.ChatMessage) string {
+	text := strings.TrimSpace(m.Content)
+	for i := len(m.ToolCalls) - 1; i >= 0; i-- {
+		call := &m.ToolCalls[i]
+		if call.Name != "ExitPlanMode" && call.Name != "CodexPlan" {
+			continue
+		}
+		plan, _ := getStr(object(call.Input), "plan")
+		if plan = strings.TrimSpace(plan); plan != "" && !strings.Contains(text, plan) {
+			text = strings.TrimSpace(text + "\n\n" + plan)
+		}
+		break
+	}
+	return text
+}
+
+// continuationMode is the mode for a turn Jean starts in a delegated session
+// (a child's result, a wakeup), "" for the session's own selection. A lead
+// can limit the mode of the run it starts, and the session's saved mode can
+// be higher: work that continues that run must stay under the same limit.
+func continuationMode(m *model.SessionMetadata) string {
+	last := lastRun(m)
+	if m.DelegatedBy == nil || last == nil || last.ExecutionMode == nil {
+		return ""
+	}
+	mode := *last.ExecutionMode
+	rank, known := model.ExecutionModeRank[mode]
+	if !known {
+		return "plan"
+	}
+	if m.SelectedExecutionMode != nil && model.ExecutionModeRank[*m.SelectedExecutionMode] <= rank {
+		return ""
+	}
+	// The limited run can have used another backend than the session's.
+	if store.ValidateExecutionPolicy(mode, m.Backend) != nil {
+		return "plan"
+	}
+	return mode
+}
+
+// isUpdateMessage reports whether a queued message is a flushLead update.
+func isUpdateMessage(message model.Value) bool {
+	obj, _ := message.Any().(map[string]any)
+	text, _ := obj["message"].(string)
+	return strings.HasPrefix(text, updateHeader)
 }
 
 // updateMessage is a queued message without attachments. Model, mode and
 // backend stay unset so the lead's own selections apply; includeRecap false
 // keeps the recap table out of the update turn. defaultMcpConfig gives the
 // turn the session's enabled MCP servers, as a UI send would.
-func updateMessage(text string) (model.Value, error) {
-	return model.NewValue(map[string]any{
+func updateMessage(text, executionMode string) (model.Value, error) {
+	message := map[string]any{
 		"id":               core.NewUUID(),
 		"message":          text,
 		"pendingImages":    []any{},
@@ -363,7 +565,11 @@ func updateMessage(text string) (model.Value, error) {
 		"pendingTextFiles": []any{},
 		"includeRecap":     false,
 		"defaultMcpConfig": true,
-	})
+	}
+	if executionMode != "" {
+		message["executionMode"] = executionMode
+	}
+	return model.NewValue(message)
 }
 
 func truncate(text string, max int) string {
@@ -372,5 +578,5 @@ func truncate(text string, max int) string {
 		return text
 	}
 	runes := []rune(text)
-	return string(runes[:max]) + "…"
+	return fmt.Sprintf("%s…\n[Cut: first %d of %d characters]", string(runes[:max]), max, len(runes))
 }

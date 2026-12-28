@@ -72,7 +72,7 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			cancelled, err := cancelChatMessage(c.rt, sessionID, worktreeID)
+			cancelled, err := dispatch(c.ctx, c.rt, "cancel_chat_message", map[string]any{"sessionId": sessionID, "worktreeId": worktreeID})
 			if err != nil {
 				return nil, err
 			}
@@ -288,10 +288,19 @@ func sendChatMessage(c *call) (any, error) {
 			return nil, err
 		}
 	}
+	mode, err := sendExecutionMode(c, sessionID)
+	if err != nil {
+		return nil, err
+	}
 	// A chat caller gets the end of this run back as a queued message.
-	if origin := chatDelegationOrigin(c.rt, c.source, sessionID); origin != nil {
-		if err := queue.Arm(c.rt, origin, sessionID); err != nil {
+	origin := chatDelegationOrigin(c.rt, c.source, sessionID)
+	if origin != nil {
+		stops := queue.StopCount(origin.ID)
+		if err := queue.Arm(c.rt, origin, sessionID, staysReadOnly(c.rt, origin.ID, sessionID, mode)); err != nil {
 			return nil, invalidParams("%s", err.Error())
+		}
+		if err := checkNotStopped(c.rt, origin.ID, stops); err != nil {
+			return nil, err
 		}
 	}
 	var sessionName, worktreeName any
@@ -304,11 +313,14 @@ func sendChatMessage(c *call) (any, error) {
 		}
 	}
 	// No mcpConfig: the server enables the same MCP servers as a UI send.
-	payload := map[string]any{"sessionId": sessionID, "worktreeId": worktreeID, "worktreePath": path, "message": message, "defaultMcpConfig": true}
+	payload := map[string]any{"sessionId": sessionID, "worktreeId": worktreeID, "worktreePath": path, "message": message, "defaultMcpConfig": true, "delegated": origin != nil}
 	for _, key := range []string{"model", "backend", "customProfileName", "effortLevel", "thinkingLevel", "executionMode"} {
 		if v, ok := c.args[key]; ok {
 			payload[key] = v
 		}
+	}
+	if mode != "" {
+		payload["executionMode"] = mode
 	}
 	// The same path as the UI send (send_chat_message's argument parsing,
 	// then backend.Send), in the background: the result reaches the caller
@@ -328,30 +340,30 @@ func sendChatMessage(c *call) (any, error) {
 	}, nil
 }
 
-// cancelChatMessage stops the session's run: a live run is cancelled; an
-// idle session only gets runs left Running by a crash finished.
-func cancelChatMessage(rt *core.Runtime, sessionID, worktreeID string) (bool, error) {
-	if !registry.IsSessionActivelyManaged(sessionID) {
-		log.Printf("Ignoring cancel request for idle session: %s (no active send/process)", sessionID)
-		registry.CleanupSessionRegistrations(sessionID)
-		finished, err := store.FinishOrphanedRuns(rt, sessionID)
-		if err != nil {
-			log.Printf("Failed to finish orphaned runs for %s: %v", sessionID, err)
-		} else if finished {
-			registry.EmitCancelledEvent(rt, sessionID, worktreeID)
-		}
-		return false, nil
+// staysReadOnly reports whether a follow-up to a read-only child of the same
+// lead still gets the answer as a result: it runs in plan mode only to stay
+// read-only. mode "" means the child's own selection.
+func staysReadOnly(rt *core.Runtime, leadID, childID, mode string) bool {
+	m, err := store.LoadMetadata(rt, childID)
+	if err != nil || m == nil || m.DelegatedBy == nil || m.DelegatedBy.OriginSessionID != leadID || !m.DelegatedBy.ReadOnly {
+		return false
 	}
-	cancelled, err := registry.CancelProcess(rt, sessionID, worktreeID)
-	if err != nil {
-		return false, err
+	if mode == "" && m.SelectedExecutionMode != nil {
+		mode = *m.SelectedExecutionMode
 	}
-	if cancelled {
-		// Free the send slot now, so a follow-up prompt is not rejected
-		// while the cancelled worker tears down (issue #329).
-		registry.ReleaseActiveSend(sessionID)
+	return mode == "plan"
+}
+
+// checkNotStopped fails when the lead was stopped after stops was read. That
+// stop can have missed children armed since then, so it stops them.
+func checkNotStopped(rt *core.Runtime, leadID string, stops int) error {
+	if queue.StopCount(leadID) == stops {
+		return nil
 	}
-	return cancelled, nil
+	if err := queue.CancelChildren(rt, leadID); err != nil {
+		log.Printf("Jean MCP: stopping the children of %s failed: %v", leadID, err)
+	}
+	return invalidParams("This session was stopped. Nothing was started.")
 }
 
 // sessionMoveDeferred: a running session moves once its run ends, so a
@@ -399,6 +411,7 @@ func moveSession(c *call) (any, error) {
 	if err := store.MoveSession(c.rt, source, target, sessionID); err != nil {
 		return nil, err
 	}
+	c.rt.EmitCacheInvalidation("sub-sessions")
 	result["status"] = "moved"
 	return result, nil
 }
@@ -418,6 +431,7 @@ func deferredSessionMove(rt *core.Runtime, sessionID, source, target string, pol
 		return
 	}
 	store.EmitSessionsCacheInvalidation(rt)
+	rt.EmitCacheInvalidation("sub-sessions")
 	log.Printf("Deferred session move completed: session=%s source=%s target=%s", sessionID, source, target)
 }
 
@@ -487,6 +501,11 @@ func setSessionSettings(c *call) (any, error) {
 	_, hasEffort := c.args["effortLevel"]
 	provider := c.args.optionalStr("provider")
 	executionMode := c.args.optionalStr("executionMode")
+	if lead, ok := callerExecutionMode(c.rt, c.source); ok && executionMode != "" {
+		if err := checkExecutionMode(lead, executionMode); err != nil {
+			return nil, err
+		}
+	}
 	if backendName == nil && modelID == nil && !hasFastMode && provider == "" && !hasThinking && !hasEffort && executionMode == "" {
 		return nil, invalidParams("At least one session setting is required")
 	}

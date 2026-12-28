@@ -21,6 +21,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/cli/opencode"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/preferences"
 )
@@ -313,6 +314,10 @@ func (m *manager) spawnLocked(rt *core.Runtime) (Server, error) {
 	if password != "" {
 		env = append(env, serverPasswordEnv+"="+password)
 	}
+	// One server runs many Jean sessions. OpenCode 2.x names the session on
+	// each MCP call; for a call without it, this label keeps the Jean MCP
+	// server from taking the caller for a client outside Jean.
+	env = append(env, mcpauth.SessionEnv(mcpauth.OpenCodeServer)...)
 	cmd.Env = env
 	startOwnProcessGroup(cmd)
 

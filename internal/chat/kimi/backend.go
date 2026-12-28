@@ -19,6 +19,7 @@ import (
 	"github.com/coollabsio/jean/internal/chat/store"
 	kimicli "github.com/coollabsio/jean/internal/cli/kimi"
 	"github.com/coollabsio/jean/internal/core"
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/platform"
 )
 
@@ -132,8 +133,7 @@ func executeAttached(rt *core.Runtime, t turn) (*kimiResponse, int, error) {
 	}
 	cmd.Dir = t.WorkingDir
 	depthKey, depthValue := proc.ChildDepthEnv()
-	cmd.Env = append(os.Environ(),
-		"JEAN_SESSION_ID="+t.SessionID,
+	cmd.Env = append(append(os.Environ(), mcpauth.SessionEnv(t.SessionID)...),
 		agentbrowser.SessionEnv+"="+agentbrowser.SessionName(t.SessionID),
 		"JEAN_WORKTREE_ID="+t.WorktreeID,
 		depthKey+"="+depthValue,

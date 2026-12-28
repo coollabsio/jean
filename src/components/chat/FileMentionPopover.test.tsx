@@ -7,6 +7,7 @@ import {
 } from './FileMentionPopover'
 import type { WorktreeFile } from '@/types/chat'
 import type * as FilesService from '@/services/files'
+import type * as PreferencesService from '@/services/preferences'
 import type * as ProjectsService from '@/services/projects'
 
 const filesByRoot: Record<string, WorktreeFile[]> = {
@@ -100,6 +101,62 @@ vi.mock('@/services/projects', async () => {
   }
 })
 
+const jeanMcp = vi.hoisted(() => ({ enabled: true }))
+vi.mock('@/services/preferences', async importOriginal => ({
+  ...(await importOriginal<typeof PreferencesService>()),
+  usePreferences: () => ({ data: { jean_mcp_enabled: jeanMcp.enabled } }),
+}))
+
+describe('FileMentionPopover models', () => {
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = vi.fn()
+        unobserve = vi.fn()
+        disconnect = vi.fn()
+      }
+    )
+  })
+
+  const renderQuery = (searchQuery: string) => {
+    const handleRef = createRef<FileMentionPopoverHandle | null>()
+    const onSelectFile = vi.fn()
+    const onSelectModel = vi.fn()
+    render(
+      <FileMentionPopover
+        worktreePath="/tmp/current-worktree"
+        worktreeId="wt-current"
+        currentProjectId="current"
+        open
+        onOpenChange={vi.fn()}
+        onSelectFile={onSelectFile}
+        onSelectModel={onSelectModel}
+        installedBackends={['claude']}
+        searchQuery={searchQuery}
+        anchorPosition={{ top: 0, left: 0 }}
+        handleRef={handleRef}
+      />
+    )
+    return { handleRef, onSelectFile, onSelectModel }
+  }
+
+  it('selects a matching model with the keyboard', () => {
+    jeanMcp.enabled = true
+    const { handleRef, onSelectFile, onSelectModel } = renderQuery('opus')
+    act(() => handleRef.current?.selectCurrent())
+    expect(onSelectModel).toHaveBeenCalledWith('claude-opus-5-6')
+    expect(onSelectFile).not.toHaveBeenCalled()
+  })
+
+  it('offers no model when the Jean MCP server is off', () => {
+    jeanMcp.enabled = false
+    renderQuery('opus')
+    expect(screen.queryByText('Delegate to a model')).toBeNull()
+  })
+})
+
 describe('FileMentionPopover linked project scopes', () => {
   beforeAll(() => {
     class ResizeObserverMock {
@@ -127,6 +184,7 @@ describe('FileMentionPopover linked project scopes', () => {
         open
         onOpenChange={vi.fn()}
         onSelectFile={onSelectFile}
+        onSelectModel={vi.fn()}
         searchQuery=""
         anchorPosition={{ top: 0, left: 0 }}
       />
@@ -182,6 +240,7 @@ describe('FileMentionPopover linked project scopes', () => {
         open
         onOpenChange={vi.fn()}
         onSelectFile={vi.fn()}
+        onSelectModel={vi.fn()}
         searchQuery=""
         anchorPosition={{ top: 0, left: 0 }}
         handleRef={handleRef}
@@ -223,6 +282,7 @@ describe('FileMentionPopover linked project scopes', () => {
         open
         onOpenChange={vi.fn()}
         onSelectFile={vi.fn()}
+        onSelectModel={vi.fn()}
         searchQuery=""
         anchorPosition={{ top: 0, left: 0 }}
         handleRef={handleRef}
@@ -253,6 +313,7 @@ describe('FileMentionPopover linked project scopes', () => {
         open
         onOpenChange={vi.fn()}
         onSelectFile={vi.fn()}
+        onSelectModel={vi.fn()}
         searchQuery=""
         anchorPosition={{ top: 0, left: 0 }}
       />

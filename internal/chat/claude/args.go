@@ -25,6 +25,7 @@ import (
 	"github.com/coollabsio/jean/internal/cli/tea"
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/jeanmcp"
+	"github.com/coollabsio/jean/internal/mcpauth"
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/preferences"
 	"github.com/coollabsio/jean/internal/projects"
@@ -623,8 +624,8 @@ func buildArgs(rt *core.Runtime, in argsInput) ([]string, []string) {
 	// Background tasks die with --print; force Task subagents to the
 	// foreground (they still run in parallel within one message).
 	env = append(env, "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1")
+	env = append(env, mcpauth.SessionEnv(in.SessionID)...)
 	env = append(env,
-		"JEAN_SESSION_ID="+in.SessionID,
 		agentbrowser.SessionEnv+"="+agentbrowser.SessionName(in.SessionID),
 		"JEAN_WORKTREE_ID="+in.WorktreeID,
 	)

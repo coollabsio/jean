@@ -90,4 +90,38 @@ test.describe('Sub-sessions', () => {
       tabs.filter({ hasText: 'Fix flaky test' }).getByRole('tab')
     ).toHaveAttribute('aria-selected', 'true')
   })
+
+  for (const { layout, width } of [
+    { layout: 'desktop', width: 1700 },
+    { layout: 'mobile', width: 390 },
+  ]) {
+    test(`a sub-session in another worktree opens from the lead (${layout})`, async ({
+      mockPage,
+    }) => {
+      await mockPage.setViewportSize({ width: 1700, height: 900 })
+      await openFixture(mockPage, 'delegation-worktree')
+      await tabNames(mockPage).filter({ hasText: 'Plan the release' }).click()
+      await mockPage.setViewportSize({ width, height: 900 })
+      if (layout === 'mobile') {
+        await mockPage
+          .getByTestId('mobile-left-sidebar')
+          .getByText('Plan the release')
+          .click()
+        await mockPage
+          .getByTestId('sub-session-strip')
+          .getByRole('button', { name: /Sub-sessions/ })
+          .click()
+      }
+
+      const card = mockPage
+        .getByTestId('sub-session-card')
+        .filter({ hasText: 'Fix the login bug', visible: true })
+      await expect(card).toContainText('calm-dolphin')
+      await card.click()
+
+      await expect(
+        mockPage.getByRole('button', { name: 'Started by Plan the release' })
+      ).toBeVisible()
+    })
+  }
 })

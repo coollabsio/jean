@@ -327,6 +327,23 @@ describe('server command routing', () => {
     }
   })
 
+  it('routes and scopes the worktrees of remote sub-sessions', () => {
+    const command = 'list_sub_session_worktrees'
+    expect(routeServerCommand(command, { sessionId: 'r1:lead' })).toEqual([
+      { serverId: 'r1', args: { sessionId: 'lead' } },
+    ])
+    expect(
+      decorateServerResult('r1', command, [{ id: 'w1', project_id: 'p1' }])
+    ).toEqual([
+      {
+        id: 'r1:w1',
+        project_id: 'r1:p1',
+        serverId: 'r1',
+        resourceId: 'w1',
+      },
+    ])
+  })
+
   it('scopes remote message search hits', () => {
     expect(
       decorateServerResult('r1', 'search_session_messages', {

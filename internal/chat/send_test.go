@@ -122,6 +122,7 @@ func newSendHarness(t *testing.T) *sendHarness {
 		h.mu.Unlock()
 	})
 	t.Cleanup(func() {
+		childStops.Wait() // it reads the data dir the test is about to remove
 		backend.SetQueue(previousQueue)
 		backend.SetNamer(naming.SpawnNaming)
 	})

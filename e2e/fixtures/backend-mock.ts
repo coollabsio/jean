@@ -84,14 +84,16 @@ export async function installBackendMock(
           const seededWorktree = worktreeStore.find(
             worktree => worktree.id === worktreeId
           )
-          const seededSessions =
-            fixture?.worktreeId === worktreeId
-              ? structuredClone(fixture.sessions)
-              : Array.isArray(seededWorktree?.sessions)
-                ? structuredClone(
-                    seededWorktree.sessions as Record<string, unknown>[]
-                  )
-                : []
+          const seed = [fixture, fixture?.other].find(
+            entry => entry?.worktreeId === worktreeId
+          )
+          const seededSessions = seed
+            ? structuredClone(seed.sessions)
+            : Array.isArray(seededWorktree?.sessions)
+              ? structuredClone(
+                  seededWorktree.sessions as Record<string, unknown>[]
+                )
+              : []
           sessionStore[worktreeId] = {
             sessions: seededSessions,
             active_session_id:
@@ -131,6 +133,10 @@ export async function installBackendMock(
               .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
           )
         },
+        list_sub_session_worktrees: () =>
+          structuredClone(
+            worktreeStore.filter(w => w.id === fixture?.other?.worktreeId)
+          ),
         reorder_worktrees: args => {
           const orderedIds = Array.isArray(args?.worktreeIds)
             ? (args.worktreeIds as string[])

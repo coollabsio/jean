@@ -12,7 +12,11 @@ import { useBrowserStore } from '@/store/browser-store'
 import { projectsQueryKeys } from '@/services/projects'
 import { magicQueryKeys } from '@/services/magic'
 import { orbitQueryKeys } from '@/services/orbit'
-import { chatQueryKeys, restoreReturnedQueuedMessage } from '@/services/chat'
+import {
+  chatQueryKeys,
+  restoreReturnedQueuedMessage,
+  subSessionWorktreesKey,
+} from '@/services/chat'
 import { MCP_SERVERS_KEY } from '@/services/mcp'
 import { claudeCliQueryKeys } from '@/services/claude-cli'
 import type {
@@ -276,6 +280,11 @@ export function applyCacheInvalidationKeys(
           queryKey: chatQueryKeys.unreadSessionCount(),
         })
         queryClient.invalidateQueries({ queryKey: ['all-sessions'] })
+        break
+      case 'sub-sessions':
+        queryClient.invalidateQueries({
+          queryKey: subSessionWorktreesKey,
+        })
         break
       case 'mcp-servers':
         // claude.ai connectors / plugin servers found by `claude mcp list`.

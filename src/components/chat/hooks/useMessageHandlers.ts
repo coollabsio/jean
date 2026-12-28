@@ -320,13 +320,10 @@ function asSessionBackend(
  * PERFORMANCE: Uses refs for session/worktree IDs to keep callbacks stable across session switches.
  */
 /**
- * Answer live Claude permission requests (Supervised): the run waits on Jean
- * MCP for this answer and continues in place. Returns false when none exist.
+ * Answer live permission requests (Claude Supervised, and Run environments on
+ * every backend): the run waits on Jean MCP for this answer and continues. Returns false when none exist.
  */
-function respondLiveClaudePermissions(
-  sessionId: string,
-  approved: boolean
-): boolean {
+function respondLivePermissions(sessionId: string, approved: boolean): boolean {
   const { getPendingDenials, setPendingDenials } = useChatStore.getState()
   const denials = getPendingDenials(sessionId)
   const live = denials.filter(isLivePermissionRequest)
@@ -2304,6 +2301,15 @@ export function useMessageHandlers({
 
       const backend = selectedBackends[sessionId] ?? 'claude'
 
+      // Live request: the run continues; approved patterns apply to later turns.
+      // Jean itself asks for a Run environment, so this can be any backend.
+      if (respondLivePermissions(sessionId, true)) {
+        for (const pattern of approvedPatterns) {
+          addApprovedTool(sessionId, pattern)
+        }
+        return
+      }
+
       // Codex path: send approval response via JSON-RPC (process is still running)
       if (backend === 'codex') {
         const denials = getPendingDenials(sessionId)
@@ -2372,9 +2378,6 @@ export function useMessageHandlers({
       for (const pattern of approvedPatterns) {
         addApprovedTool(sessionId, pattern)
       }
-
-      // Live request: the run continues; approved patterns apply to later turns
-      if (respondLiveClaudePermissions(sessionId, true)) return
 
       const allApprovedTools = getApprovedTools(sessionId)
 
@@ -2520,6 +2523,31 @@ export function useMessageHandlers({
 
       const backend = selectedBackends[sessionId] ?? 'claude'
 
+      // Live request: approve it and use YOLO for later turns
+      if (respondLivePermissions(sessionId, true)) {
+        for (const pattern of approvedPatterns) {
+          addApprovedTool(sessionId, pattern)
+        }
+        setMode(sessionId, 'yolo')
+        invoke('broadcast_session_setting', {
+          sessionId,
+          key: 'executionMode',
+          value: 'yolo',
+        }).catch(err => {
+          console.error(
+            '[useMessageHandlers] Claude broadcast executionMode=yolo failed:',
+            err
+          )
+        })
+        invoke('update_session_state', {
+          worktreeId,
+          worktreePath,
+          sessionId,
+          selectedExecutionMode: 'yolo',
+        }).catch(() => undefined)
+        return
+      }
+
       // Codex path: accept current denial and switch to yolo for future messages
       if (backend === 'codex') {
         const denials = getPendingDenials(sessionId)
@@ -2572,28 +2600,6 @@ export function useMessageHandlers({
       // Claude path
       for (const pattern of approvedPatterns) {
         addApprovedTool(sessionId, pattern)
-      }
-
-      // Live request: approve it and use YOLO for later turns
-      if (respondLiveClaudePermissions(sessionId, true)) {
-        setMode(sessionId, 'yolo')
-        invoke('broadcast_session_setting', {
-          sessionId,
-          key: 'executionMode',
-          value: 'yolo',
-        }).catch(err => {
-          console.error(
-            '[useMessageHandlers] Claude broadcast executionMode=yolo failed:',
-            err
-          )
-        })
-        invoke('update_session_state', {
-          worktreeId,
-          worktreePath,
-          sessionId,
-          selectedExecutionMode: 'yolo',
-        }).catch(() => undefined)
-        return
       }
 
       const context = getDeniedMessageContext(sessionId)
@@ -2707,6 +2713,9 @@ export function useMessageHandlers({
 
     const backend = selectedBackends[sessionId] ?? 'claude'
 
+    // Live request: the agent gets the denial and continues the turn
+    if (respondLivePermissions(sessionId, false)) return
+
     // For Codex: send decline response to unblock the attached process
     if (backend === 'codex') {
       const denials = getPendingDenials(sessionId)
@@ -2726,9 +2735,6 @@ export function useMessageHandlers({
       setWaitingForInput(sessionId, false)
       return
     }
-
-    // Live request: Claude gets the denial and continues the turn
-    if (respondLiveClaudePermissions(sessionId, false)) return
 
     clearPendingDenials(sessionId)
     clearDeniedMessageContext(sessionId)

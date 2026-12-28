@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/coollabsio/jean/internal/chat/model"
-	"github.com/coollabsio/jean/internal/chat/store"
+	"github.com/coollabsio/jean/internal/chat/registry"
 )
 
 func TestParseProviderModel(t *testing.T) {
@@ -233,19 +233,30 @@ func TestMergeConsecutiveThinking(t *testing.T) {
 	}
 }
 
-func TestShouldAutoApproveUsesTurnModeOrSessionMode(t *testing.T) {
-	rt, _ := newTestRuntime(t)
-	if !shouldAutoApprove(rt, "s1", "yolo") {
+func TestShouldAutoApproveUsesTurnModeOrMidTurnSwitch(t *testing.T) {
+	registry.SetYoloAutoApprove("s1", false)
+	t.Cleanup(func() { registry.SetYoloAutoApprove("s1", false) })
+	if !shouldAutoApprove("s1", "yolo") {
 		t.Error("a yolo turn auto-approves")
 	}
-	if shouldAutoApprove(rt, "s1", "build") {
-		t.Error("no metadata and a build turn must ask")
+	if shouldAutoApprove("s1", "build") {
+		t.Error("a build turn must ask")
 	}
-	yolo := "yolo"
-	if err := store.SaveMetadata(rt, &model.SessionMetadata{ID: "s1", WorktreeID: "wt", SelectedExecutionMode: &yolo}); err != nil {
-		t.Fatal(err)
+	// The user picks yolo while the build turn runs (#328).
+	registry.SetYoloAutoApprove("s1", true)
+	if !shouldAutoApprove("s1", "build") {
+		t.Error("a switch to yolo mid-turn auto-approves")
 	}
-	if !shouldAutoApprove(rt, "s1", "build") {
-		t.Error("a session switched to yolo auto-approves")
+}
+
+func TestOneShotPermissionRulesDenyTheShellAndNeverAsk(t *testing.T) {
+	rules := oneShotPermissionRules()
+	if rules[0] != (permissionRule{Permission: "*", Pattern: "*", Action: "deny"}) {
+		t.Fatalf("catch-all %+v", rules[0])
+	}
+	for _, r := range rules {
+		if r.Action == "ask" || r.Action == "allow" && (r.Permission == "bash" || r.Permission == "edit") {
+			t.Errorf("rule %+v", r)
+		}
 	}
 }

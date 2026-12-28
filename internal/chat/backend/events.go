@@ -208,8 +208,10 @@ func (e Events) Thinking(content string) {
 	e.emit(EventThinking, ThinkingEvent{SessionID: e.sessionID, WorktreeID: e.worktreeID, Content: content})
 }
 
-// Done emits a backend's chat:done.
+// Done emits a backend's chat:done. The plan-mode answer of a read-only child
+// is its result and waits for nobody.
 func (e Events) Done(waitingForPlan bool) {
+	waitingForPlan = waitingForPlan && !store.IsReadOnlyChild(e.rt, e.sessionID)
 	e.emit(EventDone, DoneEvent{SessionID: e.sessionID, WorktreeID: e.worktreeID, WaitingForPlan: waitingForPlan})
 }
 

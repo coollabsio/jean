@@ -131,6 +131,9 @@ func inferBackendFromModel(m string, fallback model.Backend) model.Backend {
 		return model.BackendAntigravity
 	case store.IsMuseModel(m):
 		return model.BackendMuse
+	case fallback == model.BackendOpencode && strings.Contains(m, "/"):
+		// "<provider>/<model>", as in openai/gpt-5.3-codex.
+		return model.BackendOpencode
 	case store.IsCodexModel(m):
 		return model.BackendCodex
 	}

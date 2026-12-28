@@ -1076,7 +1076,7 @@ func v1HandlePermissionAsked(eventType string, properties any, eventDir string, 
 		sub.em.sessionID, request.RequestID, request.Permission, request.Patterns, request.APIVersion)
 
 	// Yolo: approve "always" so later matching asks do not block again.
-	if shouldAutoApprove(sub.em.rt, sub.em.sessionID, sub.executionMode) {
+	if shouldAutoApprove(sub.em.sessionID, sub.executionMode) {
 		log.Printf("OpenCode: auto-approving permission in yolo mode request_id=%s", request.RequestID)
 		if err := v1AutoApprove(sub.em.rt, workingDir, request); err != nil {
 			// Fall through to the UI so the user can still unblock.
