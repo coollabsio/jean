@@ -103,7 +103,7 @@ func runTurnV1(ctx context.Context, rt *core.Runtime, server opencodeserver.Serv
 		"model": map[string]any{"providerID": provider, "modelID": modelID},
 		"parts": prepareParts(req.Prompt),
 	}
-	if v := variantForEffort(req.ReasoningEffort); v != "" {
+	if v := v1Variant(req.ReasoningEffort); v != "" {
 		payload["variant"] = v
 	}
 	if system, ok := trimmedNonEmpty(req.SystemPrompt); ok {

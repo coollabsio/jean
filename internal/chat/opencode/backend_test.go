@@ -33,18 +33,20 @@ func TestOpenCodeIsRegisteredWithItsCapabilities(t *testing.T) {
 	}
 }
 
-func TestEffortForLevelMatchesTheOpenCodeArm(t *testing.T) {
-	cases := map[model.EffortLevel]string{
-		"minimal": "low", "low": "low", "medium": "medium", "high": "high",
-		"xhigh": "xhigh", "max": "xhigh", "ultracode": "xhigh", "off": "", "adaptive": "", "custom": "custom",
+func TestListModelVariants(t *testing.T) {
+	rt, _ := newTestRuntime(t)
+	fake := newFakeV2(t)
+	useServer(t, fake.opencodeServer())
+	fake.models = []any{
+		mustJSON(t, `{"id":"flash","providerID":"opencode","variants":[{"id":"low"},{"id":"max"}]}`),
+		mustJSON(t, `{"id":"plain","providerID":"opencode"}`),
 	}
-	for level, want := range cases {
-		if got := effortForLevel(&level); got != want {
-			t.Errorf("effortForLevel(%s) = %q, want %q", level, got, want)
-		}
+	got, err := listModelVariants(rt)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if effortForLevel(nil) != "" {
-		t.Error("nil effort")
+	if want := `{"opencode/flash":["low","max"],"opencode/plain":[]}`; jsonOf(t, got) != want {
+		t.Fatalf("got %s", jsonOf(t, got))
 	}
 }
 

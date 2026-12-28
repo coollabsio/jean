@@ -10,6 +10,7 @@ import {
   GROK_EFFORT_LEVEL_OPTIONS,
   KIMI_EFFORT_LEVEL_OPTIONS,
   MUSE_EFFORT_LEVEL_OPTIONS,
+  OPENCODE_EFFORT_LEVEL_OPTIONS,
   PI_EFFORT_LEVEL_OPTIONS,
   THINKING_LEVEL_OPTIONS,
   withAdaptiveEffortOption,
@@ -52,6 +53,7 @@ export function resolveReasoningControl({
 
   const isCodex = backend === 'codex'
   const isPi = backend === 'pi'
+  const isOpencode = backend === 'opencode'
   const isGrok = backend === 'grok'
   const isKimi = backend === 'kimi'
   const isAntigravity = backend === 'antigravity'
@@ -63,6 +65,7 @@ export function resolveReasoningControl({
       (useAdaptiveThinking ||
         isCodex ||
         isPi ||
+        isOpencode ||
         isGrok ||
         isKimi ||
         isAntigravity ||
@@ -108,7 +111,9 @@ export function resolveReasoningControl({
                       ? GROK_EFFORT_LEVEL_OPTIONS
                       : isCopilot
                         ? COPILOT_EFFORT_LEVEL_OPTIONS
-                        : EFFORT_LEVEL_OPTIONS,
+                        : isOpencode
+                          ? OPENCODE_EFFORT_LEVEL_OPTIONS
+                          : EFFORT_LEVEL_OPTIONS,
               model
             )
   const values = new Set(options.map(o => o.value))

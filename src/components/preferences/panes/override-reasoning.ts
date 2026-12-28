@@ -27,7 +27,8 @@ const EFFORT_FALLBACK_BACKENDS = [
  *
  * Claude models missing from the catalog (custom or provider-routed models)
  * fall back to thinking levels, matching the chat toolbar; a catalog `null`
- * still hides the control. Effort backends fall back to their effort levels.
+ * still hides the control, as it does for an OpenCode model without variants.
+ * Effort backends fall back to their effort levels.
  */
 export function resolveOverrideReasoning(
   catalog: ModelCatalog | null | undefined,
@@ -40,8 +41,9 @@ export function resolveOverrideReasoning(
     model
   )
   if (reasoning) return reasoning
+  if (reasoning === null && ['claude', 'opencode'].includes(backend))
+    return null
   if (backend === 'claude') {
-    if (reasoning === null) return null
     return {
       type: 'thinking',
       default: 'ultrathink',

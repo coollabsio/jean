@@ -47,7 +47,8 @@ import {
 import { useInstalledBackends } from '@/hooks/useInstalledBackends'
 import { useGitHubLabels } from '@/services/github'
 import type { GitHubLabel } from '@/types/github'
-import { useModelCatalog, type ModelCatalog } from '@/services/model-catalog'
+import type { ModelCatalog } from '@/services/model-catalog'
+import { useReasoningCatalog } from '@/services/opencode-variants'
 import { getMagicPromptModelReasoning } from '@/components/preferences/panes/magic-prompt-reasoning'
 import { resolveOverrideReasoning } from '@/components/preferences/panes/override-reasoning'
 import { usePreferences } from '@/services/preferences'
@@ -500,7 +501,9 @@ function AutoFixModelFields({
   profiles: CustomCliProfile[]
   onChange: (choice: ModelChoice) => void
 }) {
-  const { data: catalog } = useModelCatalog()
+  const catalog = useReasoningCatalog({
+    enabled: choice.backend === 'opencode',
+  })
   const efforts = getEffortLevels(catalog, choice.backend, choice.model)
 
   return (

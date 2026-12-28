@@ -1228,6 +1228,11 @@ to the 1.x files.
   array, other fields a string. Jean cancels other forms.
 - **System prompt**: the experimental instructions entry `jean`; if that
   fails, Jean puts the system prompt in front of the prompt text.
+- **Reasoning variants**: each model has its own variant set, and 2.x fails
+  the turn on an unknown one. `v2SelectModel` reads `/api/model` and sends the
+  nearest variant that the model has (stronger first), or none. The pickers
+  get the same sets from `list_opencode_model_variants` through
+  `useReasoningCatalog` (`src/services/opencode-variants.ts`).
 - **Magic prompts and naming**: a temporary `plan` session, deleted after
   use. 2.x has no structured output, so Jean asks for strict JSON text.
 - **MCP config**: 2.x reads `mcp.servers.<name>` with a `disabled` flag;

@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/coollabsio/jean/internal/chat/model"
 )
@@ -140,6 +141,25 @@ func TestV2ModelCarriesProviderAndVariant(t *testing.T) {
 	}
 	if v2Model("", "") != nil {
 		t.Fatal("model without a name")
+	}
+}
+
+func TestV2SelectModelUsesOnlyVariantsOfTheModel(t *testing.T) {
+	fake := newFakeV2(t)
+	fake.models = []any{
+		mustJSON(t, `{"id":"flash","providerID":"other","variants":[{"id":"medium"}]}`),
+		mustJSON(t, `{"id":"flash","providerID":"opencode","variants":[{"id":"low"},{"id":"high"},{"id":"max"}]}`),
+		mustJSON(t, `{"id":"plain","providerID":"opencode","variants":[]}`),
+	}
+	client := newV2Client(fake.opencodeServer(), 5*time.Second)
+	for name, want := range map[string]string{
+		"opencode/flash":    `{"id":"flash","providerID":"opencode","variant":"high"}`,
+		"opencode/plain":    `{"id":"plain","providerID":"opencode"}`,
+		"opencode/unlisted": `{"id":"unlisted","providerID":"opencode","variant":"medium"}`,
+	} {
+		if got := jsonOf(t, v2SelectModel(client, name, "medium", "/repo")); got != want {
+			t.Errorf("%s: got %s, want %s", name, got, want)
+		}
 	}
 }
 

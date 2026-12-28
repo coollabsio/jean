@@ -27,6 +27,7 @@ type fakeV2 struct {
 	history  []any                       // GET .../message
 	inbox    []any                       // GET .../inbox
 	perms    []any                       // GET .../permission
+	models   []any                       // GET /api/model
 	forms    []any                       // GET .../form and /api/form
 	idle     bool                        // POST .../wait answers at once
 	status   map[string]int              // "METHOD path" -> error status
@@ -41,7 +42,7 @@ const fakeV2Password = "secret"
 func newFakeV2(t *testing.T) *fakeV2 {
 	t.Helper()
 	f := &fakeV2{t: t, bodies: map[string][]map[string]any{}, status: map[string]int{}, idle: true,
-		history: []any{}, inbox: []any{}, perms: []any{}, forms: []any{}}
+		history: []any{}, inbox: []any{}, perms: []any{}, forms: []any{}, models: []any{}}
 	// A hung turn fails the test instead of the whole run.
 	prevTurn, prevOneShot := v2TurnTimeout, v2OneShotTimeout
 	v2TurnTimeout, v2OneShotTimeout = 10*time.Second, 10*time.Second
@@ -146,6 +147,8 @@ func (f *fakeV2) handle(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case path == "/api/event":
 		f.serveEvents(w, r)
+	case path == "/api/model":
+		writeData(w, f.models)
 	case r.Method == http.MethodPost && path == "/api/session":
 		f.mu.Lock()
 		f.nextID++

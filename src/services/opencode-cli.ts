@@ -15,6 +15,7 @@ import type {
   OpencodeReleaseInfo,
 } from '@/types/opencode-cli'
 import { hasBackendTransport } from '@/lib/environment'
+import { opencodeVariantsQueryKey } from '@/services/opencode-variants'
 import { useOptionalSettingsTargetServerId } from '@/lib/settings-target'
 
 export const opencodeCliQueryKeys = {
@@ -216,6 +217,7 @@ export function useRefreshOpencodeModels() {
     },
     onSuccess: models => {
       queryClient.setQueryData(queryKey, models)
+      queryClient.invalidateQueries({ queryKey: opencodeVariantsQueryKey })
     },
   })
 }

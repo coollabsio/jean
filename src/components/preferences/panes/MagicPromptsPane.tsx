@@ -34,6 +34,7 @@ import { usePreferences, usePatchPreferences } from '@/services/preferences'
 import { useServerCapabilities } from '@/services/server-capabilities'
 import { useInstalledBackends } from '@/hooks/useInstalledBackends'
 import { useAvailableOpencodeModels } from '@/services/opencode-cli'
+import { useReasoningCatalog } from '@/services/opencode-variants'
 import { useAvailableCursorModels } from '@/services/cursor-cli'
 import { useAvailableCommandCodeModels } from '@/services/commandcode-cli'
 import { useAvailablePiModels } from '@/services/pi-cli'
@@ -761,6 +762,9 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
   const { data: availableMuseModels } = useAvailableMuseModels()
   const { data: modelCatalog } = useModelCatalog()
   const { installedBackends } = useInstalledBackends()
+  const reasoningCatalog = useReasoningCatalog({
+    enabled: installedBackends.includes('opencode'),
+  })
   const magicPromptBackends = useMemo(
     () => installedBackends.filter(backend => backend !== 'devin'),
     [installedBackends]
@@ -1024,7 +1028,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
       : backendModel
   const modelReasoning = currentModel
     ? getMagicPromptModelReasoning(
-        modelCatalog,
+        reasoningCatalog,
         effectiveBackend as CliBackend,
         currentModel,
         currentProvider,
@@ -1123,13 +1127,13 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
   const getReviewReasoning = useCallback(
     (config: Pick<MagicCodeReviewConfig, 'backend' | 'model'>) =>
       getMagicPromptModelReasoning(
-        modelCatalog,
+        reasoningCatalog,
         config.backend as CliBackend,
         config.model,
         config.backend === 'claude' ? currentProvider : null,
         profiles
       ),
-    [modelCatalog, currentProvider, profiles]
+    [reasoningCatalog, currentProvider, profiles]
   )
 
   const codeReviewConfigs = useMemo(
@@ -1428,7 +1432,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     (model: MagicPromptModel) => {
       if (!preferences || !selectedConfig.modelKey) return
       const reasoning = getMagicPromptModelReasoning(
-        modelCatalog,
+        reasoningCatalog,
         effectiveBackend as CliBackend,
         model,
         currentProvider,
@@ -1453,7 +1457,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
       preferences,
       selectedConfig.modelKey,
       selectedConfig.effortKey,
-      modelCatalog,
+      reasoningCatalog,
       effectiveBackend,
       writeMagic,
       currentModels,
@@ -1482,7 +1486,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
       const selectedProvider = provider === 'anthropic' ? null : provider
       const reasoning = currentModel
         ? getMagicPromptModelReasoning(
-            modelCatalog,
+            reasoningCatalog,
             effectiveBackend as CliBackend,
             currentModel,
             selectedProvider,
@@ -1495,7 +1499,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
               ...config,
               reasoning_effort:
                 getMagicPromptModelReasoning(
-                  modelCatalog,
+                  reasoningCatalog,
                   config.backend as CliBackend,
                   config.model,
                   config.backend === 'claude' ? selectedProvider : null,
@@ -1525,7 +1529,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
       currentProviders,
       currentEfforts,
       currentModel,
-      modelCatalog,
+      reasoningCatalog,
       effectiveBackend,
       profiles,
       selectedKey,
@@ -1565,7 +1569,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
       }
       const reasoning = defaultModel
         ? getMagicPromptModelReasoning(
-            modelCatalog,
+            reasoningCatalog,
             backend as CliBackend,
             defaultModel,
             backend === 'claude' ? currentProvider : null,
@@ -1601,7 +1605,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
       currentBackends,
       currentModels,
       currentEfforts,
-      modelCatalog,
+      reasoningCatalog,
       currentProvider,
       profiles,
       selectedConfig.backendKey,
@@ -1704,7 +1708,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
       magic_prompt_models: models,
       magic_code_review_configs: [
         {
-          ...makeCodeReviewConfig(modelCatalog, backend, model),
+          ...makeCodeReviewConfig(reasoningCatalog, backend, model),
           fix_mode: bulkMode,
         },
       ],
@@ -1712,7 +1716,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
       magic_prompt_backends: backends,
       magic_prompt_modes: modes,
       magic_prompt_efforts: getBulkReasoningEfforts(
-        modelCatalog,
+        reasoningCatalog,
         backend,
         models
       ),
@@ -1727,7 +1731,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     currentBackends,
     currentModes,
     writeMagic,
-    modelCatalog,
+    reasoningCatalog,
   ])
 
   // Flush pending save when switching prompts

@@ -105,6 +105,7 @@ import {
   opencodeCliQueryKeys,
   useOpenCodePathDetection,
 } from '@/services/opencode-cli'
+import { useReasoningCatalog } from '@/services/opencode-variants'
 import { useUIStore } from '@/store/ui-store'
 import { useSettingsCliLoginModal } from '@/hooks/useSettingsCliLoginModal'
 import {
@@ -1346,8 +1347,13 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
       preferences,
       piModelOptions
     )
+  const reasoningCatalog = useReasoningCatalog({
+    enabled:
+      effectiveBuildBackend === 'opencode' ||
+      effectiveYoloBackend === 'opencode',
+  })
   const buildReasoningRaw = resolveOverrideReasoning(
-    modelCatalog,
+    reasoningCatalog,
     effectiveBuildBackend,
     buildModel
   )
@@ -1358,7 +1364,7 @@ export const GeneralPane: React.FC<{ scope?: PreferencesPaneScope }> = ({
       }
     : null
   const yoloReasoningRaw = resolveOverrideReasoning(
-    modelCatalog,
+    reasoningCatalog,
     effectiveYoloBackend,
     yoloModel
   )

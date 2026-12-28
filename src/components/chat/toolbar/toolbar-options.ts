@@ -244,6 +244,9 @@ export const GROK_EFFORT_LEVEL_OPTIONS = EFFORT_LEVEL_OPTIONS.filter(
   option => option.value !== 'ultracode'
 )
 
+/** Used until the variants of an OpenCode model are known, and on 1.x. */
+export const OPENCODE_EFFORT_LEVEL_OPTIONS = GROK_EFFORT_LEVEL_OPTIONS
+
 /** Copilot CLI reasoning efforts: low/medium/high/xhigh/max (no ultracode). */
 export const COPILOT_EFFORT_LEVEL_OPTIONS = EFFORT_LEVEL_OPTIONS.filter(
   option => option.value !== 'ultracode'

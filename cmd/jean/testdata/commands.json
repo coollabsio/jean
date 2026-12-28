@@ -2012,6 +2012,9 @@
       "worktreePath"
     ]
   },
+  "list_opencode_model_variants": {
+    "args": []
+  },
   "list_opencode_models": {
     "args": []
   },

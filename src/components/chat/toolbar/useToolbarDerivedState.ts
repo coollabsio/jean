@@ -31,6 +31,7 @@ import {
   getCatalogModelOptions,
   getCatalogModelReasoning,
   useModelCatalog,
+  type ModelCatalog,
 } from '@/services/model-catalog'
 import { resolvePiDefaultModel } from '@/lib/session-defaults'
 import { getBackendPlainLabel } from '@/components/ui/backend-label'
@@ -55,6 +56,8 @@ interface UseToolbarDerivedStateArgs {
   installedBackends?: CliBackend[]
   availableMcpServers?: { name: string; backend?: string; disabled?: boolean }[]
   enabledMcpServers?: string[]
+  /** Catalog with the server's real reasoning levels; default: the plain one */
+  reasoningCatalog?: ModelCatalog
 }
 
 /** Stable defaults so omit/undefined doesn't allocate a new [] each call. */
@@ -231,6 +234,7 @@ export function useToolbarDerivedState({
   installedBackends = DEFAULT_INSTALLED_BACKENDS,
   availableMcpServers = EMPTY_MCP_SERVERS,
   enabledMcpServers = EMPTY_ENABLED_MCP_SERVERS,
+  reasoningCatalog,
 }: UseToolbarDerivedStateArgs) {
   const isCodex = selectedBackend === 'codex'
   const isOpencode = selectedBackend === 'opencode'
@@ -434,7 +438,7 @@ export function useToolbarDerivedState({
       ? grokShortLabel
       : matchedModelLabel
   const selectedModelReasoning = getCatalogModelReasoning(
-    modelCatalog,
+    reasoningCatalog ?? modelCatalog,
     selectedBackend,
     effectiveSelectedModel
   )

@@ -342,7 +342,7 @@ func TestOneShotV2AsksForJSONAndDeletesTheSession(t *testing.T) {
 	fake.onPrompt = scriptTurn("session.execution.succeeded",
 		ev("permission.asked", map[string]any{"id": "per_1", "action": "shell"}),
 		ev("session.text.delta", map[string]any{"assistantMessageID": "a", "ordinal": 0, "delta": `{"title":"x"}`}))
-	text, err := oneShotV2(context.Background(), fake.opencodeServer(), "Name it", "opencode/big-pickle", `{"type":"object"}`, "/repo", "xhigh")
+	text, err := oneShotV2(context.Background(), fake.opencodeServer(), "Name it", "opencode/big-pickle", `{"type":"object"}`, "/repo", "max")
 	if err != nil || text != `{"title":"x"}` {
 		t.Fatalf("text %q err %v", text, err)
 	}

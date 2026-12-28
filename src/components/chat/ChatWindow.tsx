@@ -228,8 +228,8 @@ import {
 import {
   getCatalogModelReasoning,
   supportedReasoningLevel,
-  useModelCatalog,
 } from '@/services/model-catalog'
+import { useReasoningCatalog } from '@/services/opencode-variants'
 import { useAvailablePiModels } from '@/services/pi-cli'
 import { usePrStatus, usePrStatusEvents } from '@/services/pr-status'
 import type { PrDisplayStatus, CheckStatus } from '@/types/pr-status'
@@ -1092,7 +1092,10 @@ const ChatWindowContent = memo(function ChatWindowContent({
 
   // CLI version for adaptive thinking feature detection
   const { data: cliStatus } = useClaudeCliStatus({ serverId: targetServerId })
-  const { data: modelCatalog } = useModelCatalog()
+  const modelCatalog = useReasoningCatalog({
+    enabled: selectedBackend === 'opencode',
+    serverId: targetServerId,
+  })
   // Custom providers map aliases to an upstream id (`opus` -> `claude-opus-5-5`);
   // its catalog entry decides effort vs thinking.
   const selectedModelReasoning = getCatalogModelReasoning(

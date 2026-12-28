@@ -253,6 +253,25 @@ func (c *v2Client) replyPermission(sessionID, requestID, decision, message strin
 	return err
 }
 
+// variantsByModel maps each `provider/model` to its variant ids.
+func (c *v2Client) variantsByModel(directory string) (map[string][]string, error) {
+	models, err := c.list("/api/model?" + url.Values{"location[directory]": {directory}}.Encode())
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string][]string, len(models))
+	for _, m := range models {
+		ids := []string{}
+		items, _ := jsonGet(m, "variants")
+		variants, _ := items.([]any)
+		for _, v := range variants {
+			ids = append(ids, str(v, "id"))
+		}
+		out[str(m, "providerID")+"/"+str(m, "id")] = ids
+	}
+	return out, nil
+}
+
 // forms lists the pending forms of every session in directory.
 func (c *v2Client) forms(directory string) ([]any, error) {
 	path := "/api/form?" + url.Values{"location[directory]": {directory}}.Encode()

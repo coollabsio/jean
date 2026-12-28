@@ -76,8 +76,31 @@ func v2Model(modelName, effort string) map[string]any {
 		return nil
 	}
 	m := map[string]any{"id": modelID, "providerID": provider}
-	if variant := variantForEffort(effort); variant != "" {
+	if variant := v2Variant(effort); variant != "" {
 		m["variant"] = variant
+	}
+	return m
+}
+
+// v2SelectModel is v2Model with a variant that the model has: 2.x fails the
+// turn on an unknown variant ("Variant unavailable for ..."), and each model
+// has its own set.
+func v2SelectModel(client *v2Client, modelName, effort, directory string) map[string]any {
+	m := v2Model(modelName, effort)
+	wanted := str(m, "variant")
+	if wanted == "" {
+		return m
+	}
+	byModel, err := client.variantsByModel(directory)
+	variants, listed := byModel[str(m, "providerID")+"/"+str(m, "id")]
+	if !listed {
+		log.Printf("OpenCode: variants of %s are not known (error: %v)", modelName, err)
+		return m
+	}
+	if variant := nearestVariant(wanted, variants); variant != "" {
+		m["variant"] = variant
+	} else {
+		delete(m, "variant")
 	}
 	return m
 }
@@ -101,7 +124,7 @@ func v2Response(sessionID string, result v2TurnResult, cancelled bool) response 
 // otherwise creates one. Returns the session id.
 func v2PrepareSession(client *v2Client, req turnRequest) (string, error) {
 	agent := agentForExecutionMode(req.ExecutionMode)
-	m := v2Model(req.Model, req.ReasoningEffort)
+	m := v2SelectModel(client, req.Model, req.ReasoningEffort, req.WorkingDir)
 	rules := v2PermissionRules(req.mode())
 
 	if existing := req.ExistingSessionID; existing != "" {
@@ -545,7 +568,7 @@ func oneShotV2(ctx context.Context, server opencodeserver.Server, prompt, modelN
 		"location": map[string]any{"directory": dir},
 		"agent":    "plan",
 	}
-	if m := v2Model(modelName, effort); m != nil {
+	if m := v2SelectModel(client, modelName, effort, dir); m != nil {
 		body["model"] = m
 	}
 	sessionID, err := client.createSession(body)

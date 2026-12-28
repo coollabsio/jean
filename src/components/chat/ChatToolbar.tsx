@@ -61,6 +61,8 @@ import {
   formatPiModelLabel,
 } from '@/components/chat/toolbar/toolbar-utils'
 import { useAvailableOpencodeModels } from '@/services/opencode-cli'
+import { useReasoningCatalog } from '@/services/opencode-variants'
+import { parseServerResourceKey } from '@/lib/server-resource'
 import { useAvailablePiModels } from '@/services/pi-cli'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useLoadedPlaneWorkItemContexts } from '@/services/plane'
@@ -222,6 +224,13 @@ export const ChatToolbar = memo(function ChatToolbar({
       is_default: model.is_default,
     })) ?? PI_MODEL_OPTIONS
 
+  const reasoningCatalog = useReasoningCatalog({
+    enabled: selectedBackend === 'opencode',
+    serverId: worktreeId
+      ? parseServerResourceKey(worktreeId)?.serverId
+      : undefined,
+  })
+
   const {
     isCodex,
     activeMcpCount,
@@ -238,6 +247,7 @@ export const ChatToolbar = memo(function ChatToolbar({
     installedBackends,
     availableMcpServers,
     enabledMcpServers,
+    reasoningCatalog,
   })
   const availableExecutionModes = getSupportedExecutionModes(selectedBackend)
   const hasMultipleBackendModelChoices =

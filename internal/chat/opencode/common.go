@@ -50,7 +50,7 @@ type turnRequest struct {
 	ExistingSessionID string
 	Model             string
 	ExecutionMode     string
-	// ReasoningEffort is OpenCode's scale: low, medium, high, xhigh.
+	// ReasoningEffort is the session's effort level.
 	ReasoningEffort string
 	Prompt          string
 	SystemPrompt    string
@@ -349,37 +349,58 @@ func agentForExecutionMode(mode string) string {
 	return "build"
 }
 
-// variantForEffort is the OpenCode model variant of a reasoning effort, ""
-// for none.
-func variantForEffort(effort string) string {
+// v1Variant is the 1.x model variant of an effort level, "" for none.
+func v1Variant(effort string) string {
 	switch effort {
-	case "xhigh":
+	case "xhigh", "max", "ultracode":
 		return "max"
-	case "high", "medium", "low":
+	case "minimal", "low":
+		return "low"
+	case "high", "medium":
 		return effort
 	}
 	return ""
 }
 
-// effortForLevel maps the session effort level to OpenCode's reasoning
-// effort; "" omits it so the model picks its depth.
-func effortForLevel(level *model.EffortLevel) string {
-	if level == nil {
+// v2Variant is the 2.x model variant of an effort level, "" for none.
+func v2Variant(effort string) string {
+	switch effort {
+	case "off":
+		return "none"
+	case "ultracode":
+		return "max"
+	}
+	if slices.Contains(variantOrder, effort) {
+		return effort
+	}
+	return ""
+}
+
+// variantOrder is the OpenCode reasoning variants, weakest first. "none" is
+// left out: it turns reasoning off, so it never replaces a chosen effort.
+var variantOrder = []string{"minimal", "low", "medium", "high", "xhigh", "max"}
+
+// nearestVariant is wanted when available has it, else the next stronger
+// variant, else the next weaker one, else "".
+func nearestVariant(wanted string, available []string) string {
+	if slices.Contains(available, wanted) {
+		return wanted
+	}
+	at := slices.Index(variantOrder, wanted)
+	if at < 0 {
 		return ""
 	}
-	switch level.String() {
-	case "minimal", "low":
-		return "low"
-	case "medium":
-		return "medium"
-	case "high":
-		return "high"
-	case "xhigh", "max", "ultracode":
-		return "xhigh"
-	case "off", "adaptive":
-		return ""
+	for _, v := range variantOrder[at:] {
+		if slices.Contains(available, v) {
+			return v
+		}
 	}
-	return level.String()
+	for i := at - 1; i >= 0; i-- {
+		if slices.Contains(available, variantOrder[i]) {
+			return variantOrder[i]
+		}
+	}
+	return ""
 }
 
 // shouldRetryStructuredOutputAsText reports a provider that rejects the

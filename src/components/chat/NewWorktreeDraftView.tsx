@@ -46,8 +46,8 @@ import { useClaudeCliStatus } from '@/services/claude-cli'
 import {
   getCatalogModelReasoning,
   supportedReasoningLevel,
-  useModelCatalog,
 } from '@/services/model-catalog'
+import { useReasoningCatalog } from '@/services/opencode-variants'
 import { DEFAULT_THINKING_LEVEL, useChatStore } from '@/store/chat-store'
 import { worktreeBaseBranchOption } from '@/lib/remote-worktree-sources'
 import { usePreferences } from '@/services/preferences'
@@ -174,7 +174,10 @@ export function NewWorktreeDraftView({
     mode ?? resolveDraftExecutionMode(preferences?.default_execution_mode)
 
   // Effort or thinking, as in the chat toolbar's model picker.
-  const { data: modelCatalog } = useModelCatalog()
+  const modelCatalog = useReasoningCatalog({
+    enabled: backend === 'opencode',
+    serverId,
+  })
   const { data: cliStatus } = useClaudeCliStatus({ serverId })
   const modelReasoning = getCatalogModelReasoning(modelCatalog, backend, model)
   const reasoning = resolveReasoningControl({

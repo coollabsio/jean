@@ -99,9 +99,33 @@ func TestAgentAndVariant(t *testing.T) {
 	if agentForExecutionMode("plan") != "plan" || agentForExecutionMode("") != "build" || agentForExecutionMode("yolo") != "build" {
 		t.Error("agentForExecutionMode")
 	}
-	for in, want := range map[string]string{"xhigh": "max", "high": "high", "medium": "medium", "low": "low", "": "", "max": ""} {
-		if got := variantForEffort(in); got != want {
-			t.Errorf("variantForEffort(%q) = %q, want %q", in, got, want)
+	for effort, want := range map[string][2]string{ // 1.x, 2.x
+		"off": {"", "none"}, "adaptive": {"", ""}, "": {"", ""}, "custom": {"", ""},
+		"minimal": {"low", "minimal"}, "low": {"low", "low"}, "medium": {"medium", "medium"}, "high": {"high", "high"},
+		"xhigh": {"max", "xhigh"}, "max": {"max", "max"}, "ultracode": {"max", "max"},
+	} {
+		if got := [2]string{v1Variant(effort), v2Variant(effort)}; got != want {
+			t.Errorf("variants of %q = %q, want %q", effort, got, want)
+		}
+	}
+}
+
+func TestNearestVariant(t *testing.T) {
+	for _, c := range []struct {
+		wanted, available, want string
+	}{
+		{"medium", "low medium high", "medium"},
+		{"medium", "low high max", "high"},
+		{"low", "high max", "high"},
+		{"max", "low medium high xhigh", "xhigh"},
+		{"high", "none minimal low", "low"},
+		{"high", "none", ""},
+		{"high", "", ""},
+		{"none", "none high", "none"},
+		{"none", "low high", ""},
+	} {
+		if got := nearestVariant(c.wanted, strings.Fields(c.available)); got != c.want {
+			t.Errorf("nearestVariant(%q, %q) = %q, want %q", c.wanted, c.available, got, c.want)
 		}
 	}
 }

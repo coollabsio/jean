@@ -92,6 +92,7 @@ import {
   KIMI_EFFORT_LEVEL_OPTIONS,
   ANTIGRAVITY_EFFORT_LEVEL_OPTIONS,
   MUSE_EFFORT_LEVEL_OPTIONS,
+  OPENCODE_EFFORT_LEVEL_OPTIONS,
   PI_EFFORT_LEVEL_OPTIONS,
   THINKING_LEVEL_OPTIONS,
   withAdaptiveEffortOption,
@@ -310,6 +311,7 @@ export function MobileSettingsMenu({
 }: MobileSettingsMenuProps) {
   const openProjectOnGitHub = useOpenProjectOnGitHub()
   const isPi = selectedBackend === 'pi'
+  const isOpencode = selectedBackend === 'opencode'
   const isGrok = selectedBackend === 'grok'
   const isKimi = selectedBackend === 'kimi'
   const isAntigravity = selectedBackend === 'antigravity'
@@ -340,6 +342,7 @@ export function MobileSettingsMenu({
       (useAdaptiveThinking ||
         isCodex ||
         isPi ||
+        isOpencode ||
         isGrok ||
         isKimi ||
         isAntigravity ||
@@ -372,7 +375,9 @@ export function MobileSettingsMenu({
                   : isCopilot
                     ? COPILOT_EFFORT_LEVEL_OPTIONS
                     : withAdaptiveEffortOption(
-                        EFFORT_LEVEL_OPTIONS,
+                        isOpencode
+                          ? OPENCODE_EFFORT_LEVEL_OPTIONS
+                          : EFFORT_LEVEL_OPTIONS,
                         selectedModel
                       )
   const thinkingLevelOptions =
