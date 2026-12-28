@@ -1,9 +1,4 @@
 import { useEffect, useRef } from 'react'
-import { createPortal } from 'react-dom'
-import {
-  TITLEBAR_RIGHT_PANEL_SLOT_ID,
-  useTitleBarSlot,
-} from '@/components/titlebar/breadcrumb-slot'
 import {
   CircleDot,
   Folder,
@@ -113,12 +108,6 @@ export function RightPanel() {
   const tab = useUIStore(state => state.rightPanelTab)
   const openTabs = useUIStore(state => state.rightPanelOpenTabs)
   const isMobile = useIsMobile()
-  const zenMode = useUIStore(state => state.zenMode)
-  // Desktop: Add tab lives in the window title bar
-  const titleBarSlot = useTitleBarSlot(
-    TITLEBAR_RIGHT_PANEL_SLOT_ID,
-    !isMobile && !zenMode
-  )
   const panelWidth = useUIStore(state => state.fileBrowserSize)
   const worktreeId = useRightPanelWorktreeId()
   const { data: worktree } = useWorktree(worktreeId)
@@ -203,12 +192,7 @@ export function RightPanel() {
               size="icon-xs"
               aria-label="Add tab"
               data-testid="right-panel-add-tab"
-              className={cn(
-                'shrink-0',
-                titleBarSlot
-                  ? 'rounded-none text-foreground/70 hover:text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
+              className="shrink-0 text-muted-foreground hover:text-foreground"
             >
               <Plus className="size-3.5" />
             </Button>
@@ -233,7 +217,6 @@ export function RightPanel() {
   )
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {titleBarSlot && createPortal(addTabMenu, titleBarSlot)}
       {/* h-10: same height as the chat session tabs and the canvas filter
           row so their bottom borders line up */}
       <div className="flex h-10 shrink-0 items-center gap-0.5 border-b border-border/20 px-1">
@@ -297,7 +280,7 @@ export function RightPanel() {
               </button>
             </div>
           ))}
-          {!titleBarSlot && addTabMenu}
+          {addTabMenu}
         </div>
         {isMobile && (
           <Button

@@ -33,7 +33,6 @@ import {
   TITLEBAR_ACTIONS_SLOT_ID,
   TITLEBAR_MOBILE_GIT_SLOT_ID,
   TITLEBAR_PROJECT_MENU_SLOT_ID,
-  TITLEBAR_RIGHT_PANEL_SLOT_ID,
   TITLEBAR_THREAD_DETAILS_SLOT_ID,
   titleBarSlotRef,
 } from './breadcrumb-slot'
@@ -310,13 +309,6 @@ export function TitleBar({
             {!isMobile && (
               <div
                 ref={titleBarSlotRef(TITLEBAR_ACTIONS_SLOT_ID)}
-                className="flex items-center empty:hidden gap-1"
-              />
-            )}
-            {/* The right panel portals its Open in / Add tab actions here */}
-            {!isMobile && (
-              <div
-                ref={titleBarSlotRef(TITLEBAR_RIGHT_PANEL_SLOT_ID)}
                 className="flex items-center empty:hidden gap-1"
               />
             )}
