@@ -253,7 +253,7 @@ func resumeTurn(ctx context.Context, rt *core.Runtime, sessionID, worktreeID, ru
 		log.Printf("Resume OpenCode turn failed for run %s: %v", runID, err)
 		// Keep what the turn produced, as a failed send does (#1021).
 		if resp.Content != "" || len(resp.ToolCalls) > 0 || len(resp.ContentBlocks) > 0 {
-			store.AppendSyntheticReply(outputFile, resp.Content, resp.ContentBlocks, resp.ToolCalls, "")
+			store.AppendSyntheticReply(outputFile, resp.Content, resp.ContentBlocks, resp.ToolCalls, "", true)
 		}
 		if err := writer.Crash(); err != nil {
 			log.Printf("Failed to mark OpenCode run as crashed: %v", err)
@@ -265,7 +265,7 @@ func resumeTurn(ctx context.Context, rt *core.Runtime, sessionID, worktreeID, ru
 	if resp.Cancelled {
 		_ = writer.Cancel(&assistantMessageID, nil)
 	} else {
-		store.AppendSyntheticReply(outputFile, resp.Content, resp.ContentBlocks, resp.ToolCalls, "")
+		store.AppendSyntheticReply(outputFile, resp.Content, resp.ContentBlocks, resp.ToolCalls, "", true)
 		if err := writer.Complete(assistantMessageID, nil, resp.Usage); err != nil {
 			log.Printf("Failed to mark resumed OpenCode run completed: %v", err)
 		}

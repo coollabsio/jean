@@ -87,6 +87,14 @@ type PermissionAsker interface {
 	AskPermission(ctx context.Context, rt *core.Runtime, sessionID, worktreeID, toolName, toolUseID string, input json.RawMessage) bool
 }
 
+// HistoryRepairer rewrites the saved reply of finished runs that an older
+// Jean saved incomplete, from what the backend's server still has. A session
+// load starts it in the background; it emits a cache invalidation when a run
+// changed. It must be safe to call on every load.
+type HistoryRepairer interface {
+	RepairHistory(rt *core.Runtime, sessionID string)
+}
+
 var (
 	registryMu sync.RWMutex
 	backends   = map[model.Backend]Backend{}

@@ -307,7 +307,7 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 		// Keep the partial reply of a turn that failed mid-run, so history
 		// shows it instead of "Response lost" (#1021).
 		if result != nil && needsSyntheticReply(effectiveBackend) && (strings.TrimSpace(result.Content) != "" || len(result.ToolCalls) > 0) {
-			store.AppendSyntheticReply(outputFile, result.Content, result.ContentBlocks, result.ToolCalls, strings.TrimSpace(messageForBackend))
+			store.AppendSyntheticReply(outputFile, result.Content, result.ContentBlocks, result.ToolCalls, strings.TrimSpace(messageForBackend), effectiveBackend == model.BackendOpencode)
 		}
 		return model.ChatMessage{}, failedTurn(rt, writer, req, effectiveBackend, cancelFlag, runErr)
 	}
@@ -324,7 +324,7 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 	// of visible history. Compare against the effective prompt: a backend
 	// echoes the hidden handoff too.
 	if needsSyntheticReply(effectiveBackend) && !result.Cancelled {
-		store.AppendSyntheticReply(outputFile, result.Content, result.ContentBlocks, result.ToolCalls, strings.TrimSpace(messageForBackend))
+		store.AppendSyntheticReply(outputFile, result.Content, result.ContentBlocks, result.ToolCalls, strings.TrimSpace(messageForBackend), effectiveBackend == model.BackendOpencode)
 	}
 	if err := store.DeleteInputFile(rt, sid, runID); err != nil {
 		log.Printf("Failed to delete input file: %v", err)

@@ -54,6 +54,7 @@ func TestRunTurnV2WaitsForBackgroundSubagents(t *testing.T) {
 func TestRunTurnV2CancelStopsBackgroundSubagents(t *testing.T) {
 	rt, _ := newTestRuntime(t)
 	fake := newFakeV2(t)
+	fake.parents["ses_child"] = "ses_1"
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	fake.onPrompt = func(f *fakeV2, session, id string, body map[string]any) {
@@ -81,7 +82,7 @@ func TestV2ResyncKeepsATurnWithRunningSubagentsOpen(t *testing.T) {
 	turn := newV2TurnState("ses_root")
 	turn.expectDelivery("msg_p")
 	turn.resync(waiting)
-	turn.resyncAgents([]string{"ses_a"}, waiting)
+	turn.resyncBackground(waiting)
 	if turn.currentOutcome().known() {
 		t.Fatal("ended with a running subagent")
 	}
@@ -91,14 +92,14 @@ func TestV2ResyncKeepsATurnWithRunningSubagentsOpen(t *testing.T) {
 		"metadata":{"source":"subagent","childID":"ses_a","state":"completed"}},{"id":"msg_i","type":"idle","outcome":"succeeded"},`
 	working := mustJSON(t, `[`+report+launched).([]any)
 	turn.resync(working)
-	turn.resyncAgents(nil, working)
+	turn.resyncBackground(working)
 	if turn.currentOutcome().known() {
 		t.Fatal("ended while the session works on the report")
 	}
 
 	ended := mustJSON(t, `[{"id":"msg_i2","type":"idle","outcome":"succeeded"},`+report+launched).([]any)
 	turn.resync(ended)
-	turn.resyncAgents(nil, ended)
+	turn.resyncBackground(ended)
 	if got := turn.currentOutcome(); got.kind != v2Succeeded {
 		t.Fatalf("outcome %+v", got)
 	}

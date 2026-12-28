@@ -258,7 +258,7 @@ func (s *v1Subscriber) emitThinking(content string) {
 }
 
 func (s *v1Subscriber) emitToolUse(id, name string, input model.Value) {
-	s.em.toolUse(id, name, input)
+	s.em.toolUse(id, name, input, "")
 	s.streamedAny.Store(true)
 }
 

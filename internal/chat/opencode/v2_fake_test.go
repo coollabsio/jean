@@ -25,17 +25,23 @@ type fakeV2 struct {
 	bodies   map[string][]map[string]any // "METHOD path" -> bodies
 	streams  []chan string               // open /api/event streams
 	history  []any                       // GET .../message
-	inbox    []any                       // GET .../inbox
-	perms    []any                       // GET .../permission
-	models   []any                       // GET /api/model
-	forms    []any                       // GET .../form and /api/form
-	jobs     []any                       // GET /api/experimental/job
-	idle     bool                        // POST .../wait answers at once
-	status   map[string]int              // "METHOD path" -> error status
-	onPrompt func(f *fakeV2, session, id string, body map[string]any)
-	prompts  int
-	nextID   int
-	authBad  int
+	// histories are the messages of single sessions; others get history.
+	histories map[string][]any
+	// active: GET /api/session/active. parents: an interrupted child
+	// reports to its parent. shellStops: "id directory" of DELETE /api/shell.
+	active     map[string]bool
+	parents    map[string]string
+	shellStops []string
+	inbox      []any          // GET .../inbox
+	perms      []any          // GET .../permission
+	models     []any          // GET /api/model
+	forms      []any          // GET .../form and /api/form
+	idle       bool           // POST .../wait answers at once
+	status     map[string]int // "METHOD path" -> error status
+	onPrompt   func(f *fakeV2, session, id string, body map[string]any)
+	prompts    int
+	nextID     int
+	authBad    int
 }
 
 const fakeV2Password = "secret"
@@ -43,7 +49,8 @@ const fakeV2Password = "secret"
 func newFakeV2(t *testing.T) *fakeV2 {
 	t.Helper()
 	f := &fakeV2{t: t, bodies: map[string][]map[string]any{}, status: map[string]int{}, idle: true,
-		history: []any{}, inbox: []any{}, perms: []any{}, forms: []any{}, jobs: []any{}, models: []any{}}
+		history: []any{}, inbox: []any{}, perms: []any{}, forms: []any{}, models: []any{},
+		histories: map[string][]any{}, active: map[string]bool{}, parents: map[string]string{}}
 	// A hung turn fails the test instead of the whole run.
 	prevTurn, prevOneShot := v2TurnTimeout, v2OneShotTimeout
 	v2TurnTimeout, v2OneShotTimeout = 10*time.Second, 10*time.Second
@@ -148,8 +155,21 @@ func (f *fakeV2) handle(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case path == "/api/event":
 		f.serveEvents(w, r)
-	case path == "/api/experimental/job":
-		writeData(w, f.jobs)
+	case path == "/api/session/active":
+		f.mu.Lock()
+		active := map[string]any{}
+		for session, running := range f.active {
+			if running {
+				active[session] = map[string]any{"type": "running"}
+			}
+		}
+		f.mu.Unlock()
+		writeData(w, active)
+	case r.Method == http.MethodDelete && strings.HasPrefix(path, "/api/shell/"):
+		f.mu.Lock()
+		f.shellStops = append(f.shellStops, strings.TrimPrefix(path, "/api/shell/")+" "+r.URL.Query().Get("location[directory]"))
+		f.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
 	case path == "/api/model":
 		writeData(w, f.models)
 	case r.Method == http.MethodPost && path == "/api/session":
@@ -173,14 +193,21 @@ func (f *fakeV2) handle(w http.ResponseWriter, r *http.Request) {
 		session := strings.TrimSuffix(strings.TrimPrefix(path, "/api/session/"), "/interrupt")
 		w.WriteHeader(http.StatusNoContent)
 		events := []map[string]any{ev("session.execution.interrupted", map[string]any{"sessionID": session})}
-		if session == "ses_child" {
+		f.mu.Lock()
+		parent := f.parents[session]
+		f.mu.Unlock()
+		if parent != "" {
 			// The report of a stopped subagent wakes its parent.
-			events = append(events, agentReport("ses_1", "ses_child", "cancelled", "Subagent cancelled")...)
+			events = append(events, agentReport(parent, session, "cancelled", "Subagent cancelled")...)
 		}
 		go f.emit(events...)
 	case r.Method == http.MethodGet && strings.HasSuffix(path, "/message"):
+		session := strings.TrimSuffix(strings.TrimPrefix(path, "/api/session/"), "/message")
 		f.mu.Lock()
-		history := f.history
+		history, own := f.histories[session]
+		if !own {
+			history = f.history
+		}
 		f.mu.Unlock()
 		writeData(w, history)
 	case r.Method == http.MethodGet && strings.HasSuffix(path, "/inbox"):
@@ -268,13 +295,38 @@ func agentLaunch(callID, child string) []map[string]any {
 // agentReport is the report of child reaching its parent, which starts a new
 // execution (recorded from OpenCode 2.3.2).
 func agentReport(parent, child, state, text string) []map[string]any {
+	return report(parent, "msg_r_"+child, map[string]any{
+		"text":     "<subagent sessionID=\"" + child + "\" state=\"" + state + "\" description=\"Audit\">\n" + text + "\n</subagent>",
+		"metadata": map[string]any{"source": "subagent", "childID": child, "state": state},
+	})
+}
+
+// report is a background report (payload) reaching the inbox of parent.
+func report(parent, inboxID string, payload map[string]any) []map[string]any {
 	return []map[string]any{
-		ev("session.inbox.enqueued", map[string]any{"sessionID": parent, "inboxID": "msg_r_" + child, "item": map[string]any{
-			"type": "synthetic", "delivery": "steer", "payload": map[string]any{
-				"text":     "<subagent sessionID=\"" + child + "\" state=\"" + state + "\" description=\"Audit\">\n" + text + "\n</subagent>",
-				"metadata": map[string]any{"source": "subagent", "childID": child, "state": state},
-			}}}),
+		ev("session.inbox.enqueued", map[string]any{"sessionID": parent, "inboxID": inboxID, "item": map[string]any{
+			"type": "synthetic", "delivery": "steer", "payload": payload}}),
 		ev("session.execution.started", map[string]any{"sessionID": parent}),
-		ev("session.inbox.delivered", map[string]any{"sessionID": parent, "inboxID": "msg_r_" + child}),
+		ev("session.inbox.delivered", map[string]any{"sessionID": parent, "inboxID": inboxID}),
 	}
+}
+
+// shellLaunch is a shell call that leaves its command running in the
+// background.
+func shellLaunch(callID, shellID string) []map[string]any {
+	return []map[string]any{
+		ev("session.tool.input.started", map[string]any{"id": callID, "name": "shell"}),
+		ev("session.tool.called", map[string]any{"id": callID, "input": map[string]any{"command": "bun dev", "background": true}}),
+		ev("session.tool.success", map[string]any{"id": callID,
+			"content":  []any{map[string]any{"type": "text", "text": "The command runs in the background"}},
+			"metadata": map[string]any{"shellID": shellID, "status": "running"}}),
+	}
+}
+
+// shellReport is the report of a background shell that ended.
+func shellReport(parent, shellID string, exit int, output string) []map[string]any {
+	return report(parent, "msg_r_"+shellID, map[string]any{
+		"text":     "<shell id=\"" + shellID + "\" state=\"completed\" command=\"bun dev\">\n" + output + "\n</shell>",
+		"metadata": map[string]any{"source": "shell", "shellID": shellID, "state": "completed", "exit": exit},
+	})
 }

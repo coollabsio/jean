@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -45,6 +47,12 @@ var (
 	// one answers at once.
 	v2IdleProbeTimeout = 2 * time.Second
 	v2PollInterval     = 100 * time.Millisecond
+	// v2BackgroundIdleLimit ends a turn that only waits for background work
+	// (a dev server never reports) once none of its sessions has run for
+	// this long. v2ActivePollInterval is how often Jean asks which sessions
+	// run during that wait.
+	v2BackgroundIdleLimit = 10 * time.Minute
+	v2ActivePollInterval  = 5 * time.Second
 )
 
 // v2PermissionRule is a Jean permission rule in the 2.x shape.
@@ -198,13 +206,88 @@ func runTurnV2(ctx context.Context, rt *core.Runtime, server opencodeserver.Serv
 	backend.QueueService().TriggerQueueSteer(rt, model.BackendOpencode, req.WorktreeID, req.WorkingDir, req.SessionID)
 
 	em := newEmitter(rt, req.SessionID, req.WorktreeID)
-	outcome, err := v2WaitForOutcome(ctx, client, events, state, opencodeSessionID, v2TurnTimeout,
+	outcome, err := v2WaitForOutcome(ctx, client, events, state, opencodeSessionID, req.WorkingDir, v2TurnTimeout,
 		func(e v2Emit) { v2HandleEmit(rt, em, client, req, e) })
+	result := state.finish()
 	if err != nil {
 		// Keep what streamed: the caller saves it in history (#1021).
-		return v2Response(opencodeSessionID, state.finish(), false), err
+		return v2Response(opencodeSessionID, result, false), err
 	}
-	return v2FinishTurn(ctx, em, req, opencodeSessionID, outcome, state.finish(), true)
+	if outcome.known() {
+		v2AddChildCalls(client, &result)
+	}
+	return v2FinishTurn(ctx, em, req, opencodeSessionID, outcome, result, true)
+}
+
+// v2ChildCalls reads the tool calls of the subagent sessions in agents
+// (child session -> the tool call that started it) from their histories.
+// It follows nested subagents and adds them to agents. It adds the work
+// those sessions left running to background, unless that is nil.
+// Messages created before since (ms) belong to an earlier turn of a reused
+// subagent session.
+func v2ChildCalls(client *v2Client, agents map[string]string, background map[string]*v2Launch, since uint64) ([]model.ToolCall, error) {
+	queue := slices.Sorted(maps.Keys(agents))
+	var calls []model.ToolCall
+	for ; len(queue) > 0; queue = queue[1:] {
+		child := queue[0]
+		history, err := client.history(child, v2ResumeHistoryLimit)
+		if err != nil {
+			return nil, err
+		}
+		state := newV2TurnState(child)
+		state.replay(slices.DeleteFunc(history, func(message any) bool {
+			created := v2CreatedMs(message)
+			return created != 0 && created < since
+		}))
+		parent := agents[child]
+		for _, call := range state.toolCalls {
+			call.ParentToolUseID = &parent
+			calls = append(calls, call)
+		}
+		for id, launch := range state.background {
+			if background != nil && background[id] == nil {
+				// The turn does not wait for it: it is not of the root.
+				launch.root = false
+				background[id] = launch
+			}
+		}
+		for _, nested := range slices.Sorted(maps.Keys(state.agents)) {
+			if _, known := agents[nested]; !known {
+				agents[nested] = state.agents[nested]
+				queue = append(queue, nested)
+			}
+		}
+	}
+	return calls, nil
+}
+
+// v2FollowSubagents learns the nested subagent sessions and shells that no
+// event told state about (a restart, a stream gap), for a cancel and the
+// idle limit.
+func v2FollowSubagents(client *v2Client, state *v2TurnState) {
+	if _, err := v2ChildCalls(client, state.agents, state.background, 0); err != nil {
+		log.Printf("OpenCode: could not read the subagent sessions: %v", err)
+	}
+	for child := range state.agents {
+		state.lineage[child] = true
+	}
+}
+
+// v2AddChildCalls replaces the subagent tool calls that streamed with those
+// of the subagent histories. It keeps the streamed ones that the history
+// page no longer holds, and all of them when a history cannot be read.
+func v2AddChildCalls(client *v2Client, result *v2TurnResult) {
+	calls, err := v2ChildCalls(client, result.agents, nil, result.since)
+	if err != nil {
+		log.Printf("OpenCode: could not read the subagent tool calls: %v", err)
+		return
+	}
+	read := map[string]bool{}
+	for _, call := range calls {
+		read[call.ID] = true
+	}
+	own := slices.DeleteFunc(result.toolCalls, func(call model.ToolCall) bool { return call.ParentToolUseID != nil && read[call.ID] })
+	result.toolCalls = append(own, calls...)
 }
 
 // v2FinishTurn is the response of a turn that ended with outcome (unknown:
@@ -269,18 +352,13 @@ func resumeTurnV2(ctx context.Context, rt *core.Runtime, server opencodeserver.S
 		return v2Response(opencodeSessionID, state.finish(), true), nil
 	}
 	state.expectDelivery(turn.PromptID)
-	// The subagents come first, as after a reconnect in v2WaitForOutcome.
-	running, agentsErr := client.runningAgents(opencodeSessionID)
 	history, err := client.history(opencodeSessionID, v2ResumeHistoryLimit)
 	if err != nil {
 		return response{}, err
 	}
 	state.resync(history)
-	if agentsErr != nil {
-		log.Printf("OpenCode: could not list background subagents: %v", agentsErr)
-	} else {
-		state.resyncAgents(running, history)
-	}
+	state.resyncBackground(history)
+	v2FollowSubagents(client, state)
 
 	em := newEmitter(rt, req.SessionID, req.WorktreeID)
 	outcome := state.currentOutcome()
@@ -296,7 +374,7 @@ func resumeTurnV2(ctx context.Context, rt *core.Runtime, server opencodeserver.S
 		} else {
 			v2ResurfacePendingRequests(rt, em, client, req, history)
 			unregister := v2RegisterTurn(opencodeSessionID)
-			outcome, err = v2WaitForOutcome(ctx, client, events, state, opencodeSessionID, v2TurnTimeout,
+			outcome, err = v2WaitForOutcome(ctx, client, events, state, opencodeSessionID, req.WorkingDir, v2TurnTimeout,
 				func(e v2Emit) { v2HandleEmit(rt, em, client, req, e) })
 			unregister()
 			if err != nil {
@@ -312,6 +390,7 @@ func resumeTurnV2(ctx context.Context, rt *core.Runtime, server opencodeserver.S
 			result = rebuilt
 		}
 	}
+	v2AddChildCalls(client, &result)
 	return v2FinishTurn(ctx, em, req, opencodeSessionID, outcome, result, false)
 }
 
@@ -417,22 +496,25 @@ func v2WaitConnected(ctx context.Context, events *v2EventStream) (bool, error) {
 
 // v2WaitForOutcome feeds stream events into state until the turn ends. The
 // outcome is unknown when Jean cancelled the turn (the server is asked to
-// interrupt it).
-func v2WaitForOutcome(ctx context.Context, client *v2Client, events *v2EventStream, state *v2TurnState, opencodeSessionID string, timeout time.Duration, onEmit func(v2Emit)) (v2Outcome, error) {
+// interrupt it). dir is the directory of the session.
+func v2WaitForOutcome(ctx context.Context, client *v2Client, events *v2EventStream, state *v2TurnState, opencodeSessionID, dir string, timeout time.Duration, onEmit func(v2Emit)) (v2Outcome, error) {
 	var deadline time.Time
 	if timeout > 0 {
 		deadline = time.Now().Add(timeout)
 	}
 	var disconnectedSince time.Time
+	// The wait for background work: when a session of the turn last ran,
+	// and when Jean last asked.
+	var activeAt, polledAt time.Time
 	tick := time.NewTicker(v2PollInterval)
 	defer tick.Stop()
 	for {
 		if ctx.Err() != nil {
-			v2InterruptAndSettle(client, events, state, opencodeSessionID)
+			v2InterruptAndSettle(client, events, state, opencodeSessionID, dir)
 			return v2Outcome{}, nil
 		}
 		if !deadline.IsZero() && time.Now().After(deadline) {
-			v2InterruptAndSettle(client, events, state, opencodeSessionID)
+			v2InterruptAndSettle(client, events, state, opencodeSessionID, dir)
 			return v2Outcome{}, fmt.Errorf("OpenCode 2.x turn did not finish within %d minutes", int(timeout.Minutes()))
 		}
 		select {
@@ -448,21 +530,16 @@ func v2WaitForOutcome(ctx context.Context, client *v2Client, events *v2EventStre
 			case v2StreamConnected:
 				if !disconnectedSince.IsZero() {
 					disconnectedSince = time.Time{}
-					// End events may have fallen in the gap.
-					// The subagents come first: one that stops after this
-					// list shows its report in the history or as an event.
-					running, agentsErr := client.runningAgents(opencodeSessionID)
+					// End events, launches and reports may have fallen in
+					// the gap.
 					if messages, err := client.messages(opencodeSessionID); err != nil {
 						log.Printf("OpenCode: resync after reconnect failed: %v", err)
 					} else {
 						state.resync(messages)
-						if agentsErr != nil {
-							log.Printf("OpenCode: could not list background subagents: %v", agentsErr)
-						} else {
-							for _, e := range state.resyncAgents(running, messages) {
-								onEmit(e)
-							}
+						for _, e := range state.resyncBackground(messages) {
+							onEmit(e)
 						}
+						v2FollowSubagents(client, state)
 					}
 				}
 			case v2StreamDisconnected:
@@ -480,12 +557,33 @@ func v2WaitForOutcome(ctx context.Context, client *v2Client, events *v2EventStre
 		for _, steerID := range v2TakeSteers(opencodeSessionID) {
 			state.expectDelivery(steerID)
 		}
+		if !state.waitsForBackground() {
+			activeAt = time.Time{}
+		} else {
+			now := time.Now()
+			if activeAt.IsZero() {
+				activeAt = now
+			}
+			if now.Sub(polledAt) >= v2ActivePollInterval {
+				polledAt = now
+				// An unknown answer counts as active: the turn stays open.
+				if active, err := client.anyActive(state.lineage); err != nil || active {
+					activeAt = now
+				}
+			}
+			if now.Sub(activeAt) >= v2BackgroundIdleLimit {
+				log.Printf("OpenCode: ending the turn of %s with background work that did not report", opencodeSessionID)
+				for _, e := range state.abandonBackground() {
+					onEmit(e)
+				}
+			}
+		}
 		if outcome := state.currentOutcome(); outcome.known() {
 			late := v2CloseUnlessSteered(opencodeSessionID)
 			if len(late) == 0 {
-				if len(state.agents) > 0 {
-					// A failed or interrupted turn leaves no subagents behind.
-					v2InterruptAndSettle(client, events, state, opencodeSessionID)
+				if outcome.kind != v2Succeeded && (len(state.lineage) > 1 || len(state.background) > 0) {
+					// A failed or interrupted turn leaves no background work behind.
+					v2InterruptAndSettle(client, events, state, opencodeSessionID, dir)
 				}
 				return outcome, nil
 			}
@@ -496,24 +594,36 @@ func v2WaitForOutcome(ctx context.Context, client *v2Client, events *v2EventStre
 	}
 }
 
-// v2InterruptAndSettle interrupts the turn and its background subagents and
-// waits briefly for the end, so a message the user sends right after a stop
-// does not join the execution being stopped. Events still update state (for
-// the partial reply) but are not emitted.
-func v2InterruptAndSettle(client *v2Client, events *v2EventStream, state *v2TurnState, opencodeSessionID string) {
+// v2InterruptAndSettle interrupts the turn with its subagents, stops its
+// background shells, and waits briefly for the end, so a message the user
+// sends right after a stop does not join the execution being stopped. Events
+// still update state (for the partial reply) but are not emitted.
+func v2InterruptAndSettle(client *v2Client, events *v2EventStream, state *v2TurnState, opencodeSessionID, dir string) {
+	// Shells first: the report of a stopped one wakes its session, which the
+	// interrupts below then stop.
+	for id, launch := range state.background {
+		if launch.shell {
+			if err := client.stopShell(id, dir); err != nil {
+				log.Printf("OpenCode: shell stop failed: %v", err)
+			}
+		}
+	}
 	if err := client.interrupt(opencodeSessionID); err != nil {
 		log.Printf("OpenCode: interrupt failed: %v", err)
 		return
 	}
-	// The server does not stop the subagents of an interrupted session.
-	for child := range state.agents {
-		if err := client.interrupt(child); err != nil {
-			log.Printf("OpenCode: subagent interrupt failed: %v", err)
+	// The server does not stop the subagents of an interrupted session, at
+	// any depth.
+	for session := range state.lineage {
+		if session != opencodeSessionID {
+			if err := client.interrupt(session); err != nil {
+				log.Printf("OpenCode: subagent interrupt failed: %v", err)
+			}
 		}
 	}
 	settle := time.NewTimer(v2InterruptSettle)
 	defer settle.Stop()
-	for !state.outcome.known() || len(state.agents) > 0 {
+	for !state.outcome.known() || state.hasRootBackground() {
 		select {
 		case msg, ok := <-events.msgs:
 			if !ok {
@@ -522,11 +632,12 @@ func v2InterruptAndSettle(client *v2Client, events *v2EventStream, state *v2Turn
 			if msg.kind != v2StreamEvent {
 				continue
 			}
-			reporting := len(state.reports)
+			data := jsonPath(msg.event, "data")
+			_, report := state.reports[str(data, "inboxID")]
 			state.apply(msg.event)
-			if len(state.reports) < reporting {
-				// The report of a stopped subagent woke the session.
-				if err := client.interrupt(opencodeSessionID); err != nil {
+			if report && str(msg.event, "type") == "session.inbox.delivered" {
+				// The report of stopped work woke its parent session.
+				if err := client.interrupt(str(data, "sessionID")); err != nil {
 					log.Printf("OpenCode: interrupt failed: %v", err)
 				}
 			}
@@ -544,7 +655,7 @@ func v2HandleEmit(rt *core.Runtime, em emitter, client *v2Client, req turnReques
 	case v2EmitThinking:
 		em.thinking(e.text)
 	case v2EmitToolUse:
-		em.toolUse(e.id, e.name, e.input)
+		em.toolUse(e.id, e.name, e.input, e.parent)
 	case v2EmitToolResult:
 		em.toolResult(e.id, e.output)
 	case v2EmitRetry:
@@ -627,7 +738,7 @@ func v2OneShotInSession(ctx context.Context, client *v2Client, server opencodese
 		return "", err
 	}
 	state.expectDelivery(inboxID)
-	outcome, err := v2WaitForOutcome(ctx, client, events, state, sessionID, v2OneShotTimeout, func(e v2Emit) {
+	outcome, err := v2WaitForOutcome(ctx, client, events, state, sessionID, "", v2OneShotTimeout, func(e v2Emit) {
 		switch e.kind {
 		case v2EmitPermissionAsked:
 			// Nobody can answer: a one-shot has no UI.

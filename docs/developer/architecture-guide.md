@@ -1215,16 +1215,39 @@ to the 1.x files.
   delivered (`session.inbox.delivered`). A steer delivered after the end
   starts a new execution. `v2_turn.go` holds this as a pure state machine
   (`v2TurnState`); keep it free of I/O so it stays unit-tested.
-- **Background subagents**: the 2.x `subagent` tool returns at once
-  (`metadata.status: "running"`), and the parent goes idle while its agents
-  work. The report of each agent is a `synthetic` inbox message
-  (`metadata.source: "subagent"`) that starts a new parent execution. The
-  Jean turn stays open until every agent reported. The tool call is a `Task`
-  whose output is the report, so the Subagents panel shows it as running
-  until then. The server does not stop the agents of an interrupted session:
-  a cancel interrupts each one, then the parent again, because the report of
-  a stopped agent wakes it. After a reconnect or restart, `GET
-  /api/experimental/job` lists the agents that still run.
+- **Background work**: the 2.x `subagent` tool, and `shell` with
+  `background: true`, return at once (`metadata.status: "running"` on the
+  result; the progress of a foreground call says "running" too, so only a
+  result counts). The parent goes idle while the work runs. Each report is a
+  `synthetic` inbox message (`metadata.source: "subagent"` or `"shell"`) that
+  starts a new parent execution. The Jean turn stays open until every direct
+  subagent and shell reported; the report is the output of the call, so the
+  Subagents panel shows it as running until then.
+  - Nested agents report to their direct parent only. The first report of an
+    agent whose own work still runs has `metadata.state: "completed"`, but its
+    text tag has `state="running"`: it is not final.
+  - A dev server never reports. Once no session of the turn has been in
+    `GET /api/session/active` for `v2BackgroundIdleLimit` (10 minutes), a
+    successful turn ends. Its shells stay alive.
+  - Interrupts do not cascade. A cancelled, failed or interrupted turn
+    interrupts every descendant session, stops the pending shells (`DELETE
+    /api/shell/{id}?location[directory]=…`; without the location the server
+    does nothing), and interrupts a parent again when a report wakes it.
+  - After a reconnect or restart, launches and final reports come from the
+    session history newer than the turn's prompt, and nested work from the
+    histories of the subagent sessions.
+- **Subagent tool calls**: they stream on `/api/event` with the child's
+  `sessionID`. Jean shows them with `parent_tool_use_id`, without content
+  blocks or child text, and reads them from the child histories when the turn
+  ends. `store.AppendSyntheticReply` writes each on its own run-log line, as
+  in a Claude log.
+- **History repair** (`v2_repair.go`, `backend.HistoryRepairer`): older
+  versions ended a turn at the first idle. Loading a session rebuilds, in the
+  background, each finished 2.x run whose log has a `subagent` tool call. The
+  run log is replaced only when every read succeeded, the prompt is in the
+  history page, no session of the turn is active, every logged tool call is
+  in the rebuild, and the run had no steer. One attempt per run per process,
+  except while the turn is still active.
 - **Steering** (`v2_steer.go`): a steer posts only while the turn is
   registered, and the turn unregisters only when no steer is pending, under
   one lock. A failed steer is sent as a normal message.

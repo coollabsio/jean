@@ -62,11 +62,11 @@ func TestQuestionToolCallMarksSessionWaiting(t *testing.T) {
 	store.BeginLiveReply("s1", "r")
 	t.Cleanup(func() { store.EndLiveReply("s1", "r") })
 	em := newEmitter(rt, "s1", "w1")
-	em.toolUse("call_other", "bash", model.Value(`{}`))
+	em.toolUse("call_other", "bash", model.Value(`{}`), "")
 	if on, _ := waiting(); on {
 		t.Fatal("a bash call must not mark the session waiting")
 	}
-	em.toolUse("call_q", "question", model.Value(`{"questions":[]}`))
+	em.toolUse("call_q", "question", model.Value(`{"questions":[]}`), "")
 	if on, kind := waiting(); !on || kind != "question" {
 		t.Fatalf("open question: waiting=%v type=%q", on, kind)
 	}
@@ -74,7 +74,7 @@ func TestQuestionToolCallMarksSessionWaiting(t *testing.T) {
 		t.Fatal("clients were not told to refetch")
 	}
 	em.toolResult("call_other", "done")
-	em.toolUse("second", "question", model.Value(`{}`))
+	em.toolUse("second", "question", model.Value(`{}`), "")
 	em.toolResult("call_q", "answered")
 	if on, _ := waiting(); !on {
 		t.Fatal("another question is still open")
@@ -87,7 +87,7 @@ func TestQuestionToolCallMarksSessionWaiting(t *testing.T) {
 		t.Fatalf("answered question: waiting=%v type=%q", on, kind)
 	}
 
-	em.toolUse("third", "question", model.Value(`{}`))
+	em.toolUse("third", "question", model.Value(`{}`), "")
 	if err := store.WithExistingMetadataMut(rt, "s1", func(m *model.SessionMetadata) {
 		m.Runs[0].Status = model.RunCancelled
 	}); err != nil {

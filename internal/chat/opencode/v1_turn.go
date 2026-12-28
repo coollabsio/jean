@@ -281,7 +281,7 @@ func v1ParseMessageParts(ctx context.Context, em emitter, req turnRequest, worki
 			toolCalls = append(toolCalls, model.ToolCall{ID: toolCallID, Name: toolName, Input: value})
 			blocks = append(blocks, model.ToolUseBlock(toolCallID))
 			if shouldEmit {
-				em.toolUse(toolCallID, toolName, value)
+				em.toolUse(toolCallID, toolName, value, "")
 			}
 			if output, ok := v1ToolStateOutput(state); ok {
 				for i := range toolCalls {

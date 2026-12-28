@@ -127,10 +127,14 @@ func (e emitter) thinking(content string) {
 	}
 }
 
-// toolUse emits chat:tool_use followed by chat:tool_block.
-func (e emitter) toolUse(id, name string, input model.Value) {
-	e.events.ToolUse(id, name, input, "")
-	e.events.ToolBlock(id)
+// toolUse emits chat:tool_use followed by chat:tool_block. A call of a
+// subagent (parent is the call that started it) is no block of the reply.
+func (e emitter) toolUse(id, name string, input model.Value, parent string) {
+	e.events.ToolUse(id, name, input, parent)
+	// A question needs its card, also from a subagent: it blocks the turn.
+	if parent == "" || name == "question" {
+		e.events.ToolBlock(id)
+	}
 	if name == "question" {
 		e.syncQuestionWait()
 	}
