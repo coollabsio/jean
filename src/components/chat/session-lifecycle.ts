@@ -30,12 +30,12 @@ export function isSessionBusy(status: SessionStatus): boolean {
  * Splits tab-bar entries into plain tabs and running sessions that share one
  * grouped tab. The active session keeps its own tab. Groups need 2+ sessions.
  */
-export function groupRunningTabs<T extends { item: SessionCardData }>(
-  tabs: T[],
+export function groupRunningTabs(
+  tabs: SessionCardData[],
   activeSessionId: string | null | undefined
-): { tabs: T[]; running: T[] } {
-  const isGrouped = (tab: T) =>
-    isRunning(tab.item) && tab.item.session.id !== activeSessionId
+): { tabs: SessionCardData[]; running: SessionCardData[] } {
+  const isGrouped = (tab: SessionCardData) =>
+    isRunning(tab) && tab.session.id !== activeSessionId
   const running = tabs.filter(isGrouped)
   if (running.length < 2) return { tabs, running: [] }
   return { tabs: tabs.filter(tab => !isGrouped(tab)), running }
@@ -138,6 +138,26 @@ export function nestUnderLeads<T>(
   // Items left over sit in a lead cycle: show each cycle from its first item.
   for (const item of items) emit(item, 0, false)
   return result
+}
+
+/**
+ * The tab row: sessions without a listed lead. `activeTabId` is the tab that
+ * holds the open session, which is the top lead for a sub-session. A
+ * sub-session whose lead is not listed keeps its own tab.
+ */
+export function topLevelTabs(
+  cards: readonly SessionCardData[],
+  activeSessionId: string | null
+): { tabs: SessionCardData[]; activeTabId: string | null } {
+  const tabs: SessionCardData[] = []
+  let activeTabId = activeSessionId
+  for (const { item, depth } of nestUnderLeads(cards, card => card.session)) {
+    if (depth === 0) tabs.push(item)
+    if (item.session.id === activeSessionId) {
+      activeTabId = tabs.at(-1)?.session.id ?? activeSessionId
+    }
+  }
+  return { tabs, activeTabId }
 }
 
 export interface NestedStatusGroup extends Omit<StatusGroup, 'cards'> {

@@ -95,10 +95,10 @@ import {
   selectNeighborAfterClose,
   sessionsForTabBar,
   sortSessionCardsForTabs,
+  topLevelTabs,
   type SessionCloseDecision,
 } from './session-lifecycle'
 import { useSubSessionStore } from '@/store/sub-session-store'
-import { DisclosureChevron } from '@/components/projects/DisclosureChevron'
 import { RunningSessionsTab } from './RunningSessionsTab'
 import { MobileSessionSwitcherSheet } from './MobileSessionSwitcherSheet'
 import { useCanvasStoreState } from './hooks/useCanvasStoreState'
@@ -381,27 +381,6 @@ export const SessionChatModal = memo(function SessionChatModal({
   const currentSessionStatus =
     cardForSession(currentSession?.id)?.status ?? null
 
-  // Auto-scroll active tab into view, including when modal opens or status changes
-  useEffect(() => {
-    if (!isOpen) return
-    if (!currentSessionId) return
-    const scrollId = requestAnimationFrame(() => {
-      const viewport = modalTabScrollRef.current
-      if (!viewport) return
-      const activeTab = viewport.querySelector(
-        `[data-session-id="${currentSessionId}"]`
-      )
-      if (activeTab) {
-        activeTab.scrollIntoView({
-          behavior: 'smooth',
-          block: 'nearest',
-          inline: 'nearest',
-        })
-      }
-    })
-    return () => cancelAnimationFrame(scrollId)
-  }, [isOpen, currentSessionId, tabSessions.length, currentSessionStatus])
-
   const isBase = worktree ? isBaseSession(worktree) : false
   const { data: gitStatus } = useGitStatus(worktreeId)
   const isGitSyncing = useIsGitSyncing(worktreeId)
@@ -603,14 +582,19 @@ export const SessionChatModal = memo(function SessionChatModal({
         const closing = closeSubSessions ? subSessionIds : []
         const { activeSessionIds, setActiveSession } = useChatStore.getState()
         const activeId = activeSessionIds[worktreeId]
+        const [leadId] = leadIdsOf(sessionId, cards, card => card.session)
         // A sub-session closing with its lead moves the selection like the lead.
-        const nextId = selectNeighborAfterClose(
-          openSessions(sortedSessionsRef.current)
-            .map(s => s.id)
-            .filter(id => !closing.includes(id)),
-          sessionId,
-          activeId && closing.includes(activeId) ? sessionId : activeId
-        )
+        const closesActive =
+          activeId === sessionId || (!!activeId && closing.includes(activeId))
+        // A closed sub-session has no tab of its own: go back to its lead.
+        const nextId =
+          closesActive && leadId
+            ? leadId
+            : selectNeighborAfterClose(
+                openSessions(sortedSessionsRef.current).map(s => s.id),
+                sessionId,
+                closesActive ? sessionId : activeId
+              )
         if (nextId) setActiveSession(worktreeId, nextId)
         if (closing.length > 0) {
           void closeSessions(worktreeId, worktreePath, sessionId, closing)
@@ -628,6 +612,7 @@ export const SessionChatModal = memo(function SessionChatModal({
       }
     },
     [
+      cards,
       closeSessions,
       handleDeleteSession,
       onClose,
@@ -848,54 +833,33 @@ export const SessionChatModal = memo(function SessionChatModal({
   }, [isOpen, worktreeId, worktreePath])
 
   // Keep Code Review first, then most recently updated, with running sessions
-  // last. Sub-sessions follow their lead; collapsed ones are not tabs at all,
-  // so shortcuts and close neighbors skip them.
-  const collapsedLeadSessionIds = useSubSessionStore(
-    state => state.collapsedLeadSessionIds
+  // last. Sub-sessions are not tabs (the lead's sub-session panel lists them),
+  // so shortcuts skip them and the lead's tab is active while one is open.
+  const { tabs: sortedCards, activeTabId } = useMemo(
+    () => topLevelTabs(sortSessionCardsForTabs(cards), currentSessionId),
+    [cards, currentSessionId]
   )
-  const visibleTabs = useMemo(
+  // The mobile session switcher lists every session, sub-sessions too.
+  const switcherCards = useMemo(
     () =>
-      nestUnderLeads(sortSessionCardsForTabs(cards), card => card.session, {
-        collapsedLeadIds: collapsedLeadSessionIds,
-        isBusy: card => isSessionBusy(card.status),
-      }).filter(tab => !tab.hidden),
-    [cards, collapsedLeadSessionIds]
-  )
-  const sortedCards = useMemo(
-    () => visibleTabs.map(tab => tab.item),
-    [visibleTabs]
+      nestUnderLeads(sortSessionCardsForTabs(cards), card => card.session).map(
+        row => row.item
+      ),
+    [cards]
   )
   // Running sessions other than the active one share a single last tab.
   const tabRow = useMemo(
-    () => groupRunningTabs(visibleTabs, currentSessionId),
-    [visibleTabs, currentSessionId]
+    () => groupRunningTabs(sortedCards, activeTabId),
+    [sortedCards, activeTabId]
   )
 
-  // Opening a hidden sub-session (sidebar, Recent, notification) shows it.
+  // Opening a sub-session hidden in the sidebar shows it there.
   useEffect(() => {
     if (!currentSessionId) return
-    if (sortedCards.some(card => card.session.id === currentSessionId)) return
     useSubSessionStore
       .getState()
       .expandLeads(leadIdsOf(currentSessionId, cards, card => card.session))
-  }, [cards, currentSessionId, sortedCards])
-
-  const handleToggleLead = useCallback(
-    (leadId: string) => {
-      const { collapsedLeadSessionIds, toggleLeadCollapsed } =
-        useSubSessionStore.getState()
-      const hidesActive =
-        !collapsedLeadSessionIds.has(leadId) &&
-        !!currentSessionId &&
-        leadIdsOf(currentSessionId, cards, card => card.session).includes(
-          leadId
-        )
-      if (hidesActive)
-        useChatStore.getState().setActiveSession(worktreeId, leadId)
-      toggleLeadCollapsed(leadId)
-    },
-    [cards, currentSessionId, worktreeId]
-  )
+  }, [cards, currentSessionId])
 
   const sortedSessions = useMemo(
     () => sortedCards.map(c => c.session),
@@ -906,6 +870,27 @@ export const SessionChatModal = memo(function SessionChatModal({
   useEffect(() => {
     sortedSessionsRef.current = sortedSessions
   }, [sortedSessions])
+
+  // Auto-scroll active tab into view, including when modal opens or status changes
+  useEffect(() => {
+    if (!isOpen) return
+    if (!activeTabId) return
+    const scrollId = requestAnimationFrame(() => {
+      const viewport = modalTabScrollRef.current
+      if (!viewport) return
+      const activeTab = viewport.querySelector(
+        `[data-session-id="${activeTabId}"]`
+      )
+      if (activeTab) {
+        activeTab.scrollIntoView({
+          behavior: 'smooth',
+          block: 'nearest',
+          inline: 'nearest',
+        })
+      }
+    })
+    return () => cancelAnimationFrame(scrollId)
+  }, [isOpen, activeTabId, tabSessions.length, currentSessionStatus])
 
   // Off-screen waiting tab indicators
   const { hasLeft: hasWaitingLeft, hasRight: hasWaitingRight } =
@@ -943,7 +928,7 @@ export const SessionChatModal = memo(function SessionChatModal({
 
   // Listen for switch-session events from the global keybinding system (OPT+CMD+LEFT/RIGHT)
   useEffect(() => {
-    if (!isOpen || sortedSessions.length <= 1) return
+    if (!isOpen || sortedSessions.length === 0) return
 
     const handleSwitchSession = (e: Event) => {
       const detail = (e as CustomEvent).detail
@@ -956,9 +941,7 @@ export const SessionChatModal = memo(function SessionChatModal({
       } else {
         const direction = detail?.direction as 'next' | 'previous'
         if (!direction) return
-        const currentIndex = sortedSessions.findIndex(
-          s => s.id === currentSessionId
-        )
+        const currentIndex = sortedSessions.findIndex(s => s.id === activeTabId)
         if (currentIndex === -1) return
         newIndex =
           direction === 'next'
@@ -975,7 +958,7 @@ export const SessionChatModal = memo(function SessionChatModal({
     window.addEventListener('switch-session', handleSwitchSession)
     return () =>
       window.removeEventListener('switch-session', handleSwitchSession)
-  }, [isOpen, sortedSessions, currentSessionId, worktreeId])
+  }, [isOpen, sortedSessions, activeTabId, worktreeId])
 
   const pickRemoteOrRun = useRemotePicker(worktreePath, { worktreeId })
 
@@ -1102,7 +1085,7 @@ export const SessionChatModal = memo(function SessionChatModal({
       : (worktree?.name ?? 'Worktree')
   const currentTabIndex = Math.max(
     0,
-    sortedCards.findIndex(card => card.session.id === currentSessionId)
+    switcherCards.findIndex(card => card.session.id === currentSessionId)
   )
 
   // Desktop: the title sits in the window title bar, next to Settings.
@@ -1137,9 +1120,9 @@ export const SessionChatModal = memo(function SessionChatModal({
           data-testid="mobile-session-switcher-trigger"
         >
           <span className="min-w-0 truncate">{titleText}</span>
-          {sortedCards.length > 0 && (
+          {switcherCards.length > 0 && (
             <span className="shrink-0 rounded-full bg-muted px-1.5 text-2xs text-muted-foreground tabular-nums">
-              {currentTabIndex + 1}/{sortedCards.length}
+              {currentTabIndex + 1}/{switcherCards.length}
             </span>
           )}
           <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
@@ -1466,12 +1449,16 @@ export const SessionChatModal = memo(function SessionChatModal({
                   aria-label="Sessions"
                   className="flex min-w-max items-center gap-0 py-0 px-0"
                 >
-                  {tabRow.tabs.map(tab => {
+                  {tabRow.tabs.map(card => {
                     // Shortcut hints follow mod+N, which counts every tab.
-                    const idx = visibleTabs.indexOf(tab)
-                    const card = tab.item
+                    const idx = sortedCards.indexOf(card)
                     const session = card.session
-                    const isActive = session.id === currentSessionId
+                    const isActive = session.id === activeTabId
+                    // An open sub-session is renamed in its lead's tab.
+                    const renameId =
+                      isActive && renamingSessionId === currentSessionId
+                        ? renamingSessionId
+                        : session.id
                     const status = card.status
                     const config = statusConfig[status]
                     const isGeneratingName = isGeneratingSessionName(
@@ -1509,15 +1496,6 @@ export const SessionChatModal = memo(function SessionChatModal({
                                 'bg-warning/10 text-warning border-warning hover:bg-warning/20 hover:text-warning'
                             )}
                           >
-                            {tab.depth > 0 && (
-                              <span
-                                aria-hidden="true"
-                                className={cn(
-                                  'h-3 shrink-0 border-l border-border',
-                                  tab.depth > 1 && 'ml-1.5'
-                                )}
-                              />
-                            )}
                             <StatusIndicator
                               status={config.indicatorStatus}
                               shape={config.indicatorShape}
@@ -1543,8 +1521,8 @@ export const SessionChatModal = memo(function SessionChatModal({
                                 </TooltipContent>
                               </Tooltip>
                             )}
-                            {renamingSessionId === session.id ? (
-                              renderRenameInput(session.id, 'md:text-xs')
+                            {renameId && renamingSessionId === renameId ? (
+                              renderRenameInput(renameId, 'md:text-xs')
                             ) : (
                               <Tooltip>
                                 <TooltipTrigger asChild>
@@ -1568,35 +1546,7 @@ export const SessionChatModal = memo(function SessionChatModal({
                                 </TooltipContent>
                               </Tooltip>
                             )}
-                            {tab.collapsible &&
-                              renamingSessionId !== session.id && (
-                                <button
-                                  type="button"
-                                  aria-label={
-                                    tab.collapsed
-                                      ? 'Show sub-sessions'
-                                      : 'Hide sub-sessions'
-                                  }
-                                  aria-expanded={!tab.collapsed}
-                                  className={cn(
-                                    'flex size-4 shrink-0 items-center justify-center rounded transition-opacity hover:!opacity-100 hover:bg-accent-foreground/10',
-                                    tab.collapsed
-                                      ? 'opacity-60'
-                                      : 'opacity-60 sm:opacity-0 sm:group-hover/tab:opacity-50'
-                                  )}
-                                  onClick={e => {
-                                    e.stopPropagation()
-                                    handleToggleLead(session.id)
-                                  }}
-                                  onDoubleClick={e => e.stopPropagation()}
-                                >
-                                  <DisclosureChevron
-                                    open={!tab.collapsed}
-                                    className="size-3"
-                                  />
-                                </button>
-                              )}
-                            {renamingSessionId !== session.id && (
+                            {renamingSessionId !== renameId && (
                               <DismissButton
                                 tooltip={'Remove session'}
                                 onClick={e => {
@@ -1617,7 +1567,7 @@ export const SessionChatModal = memo(function SessionChatModal({
                   })}
                   {tabRow.running.length > 0 && (
                     <RunningSessionsTab
-                      cards={tabRow.running.map(tab => tab.item)}
+                      cards={tabRow.running}
                       onSelect={handleTabClick}
                     />
                   )}
@@ -1685,7 +1635,7 @@ export const SessionChatModal = memo(function SessionChatModal({
           open={sessionSwitcherOpen}
           onOpenChange={setSessionSwitcherOpen}
           title={titleText}
-          cards={sortedCards}
+          cards={switcherCards}
           currentSessionId={currentSessionId ?? null}
           onSelect={handleTabClick}
           onCloseSession={card => removeSessionTab(card.session)}

@@ -10,6 +10,7 @@ import {
   leadIdsOf,
   mergeSessionIntoWorktreeSessions,
   nestUnderLeads,
+  topLevelTabs,
   openSessions,
   resolveActiveAfterCloseSuccess,
   resolveActiveSessionId,
@@ -99,19 +100,17 @@ describe('session tab ordering', () => {
 })
 
 describe('groupRunningTabs', () => {
-  const tabs = (...cards: SessionCardData[]) => cards.map(item => ({ item }))
-  const ids = (list: { item: SessionCardData }[]) =>
-    list.map(tab => tab.item.session.id)
+  const ids = (list: SessionCardData[]) => list.map(tab => tab.session.id)
 
   it('moves 2+ running sessions into the group, but not the active one', () => {
     const result = groupRunningTabs(
-      tabs(
+      [
         card('idle', 'idle', 0),
         card('waiting', 'waiting', 1),
         card('active-run', 'vibing', 2),
         card('run-a', 'planning', 3),
-        card('run-b', 'yoloing', 4)
-      ),
+        card('run-b', 'yoloing', 4),
+      ],
       'active-run'
     )
     expect(ids(result.tabs)).toEqual(['idle', 'waiting', 'active-run'])
@@ -119,7 +118,7 @@ describe('groupRunningTabs', () => {
   })
 
   it('keeps a single running session as a plain tab', () => {
-    const input = tabs(card('idle', 'idle', 0), card('run', 'vibing', 1))
+    const input = [card('idle', 'idle', 0), card('run', 'vibing', 1)]
     const result = groupRunningTabs(input, 'idle')
     expect(ids(result.tabs)).toEqual(['idle', 'run'])
     expect(result.running).toEqual([])
@@ -568,27 +567,39 @@ describe('nestUnderLeads', () => {
   })
 })
 
-describe('session tab keyboard order', () => {
-  it('skips sub-sessions hidden in a collapsed lead', () => {
-    const child = card('child', 'completed', 2, 1)
-    child.session.delegated_by = {
-      origin_session_id: 'lead',
+describe('topLevelTabs', () => {
+  const sub = (id: string, leadId: string) => {
+    const result = card(id, 'completed', 2, 1)
+    result.session.delegated_by = {
+      origin_session_id: leadId,
       origin_worktree_id: 'wt',
     }
-    const tabs = [
-      card('lead', 'completed', 0, 3),
-      card('normal', 'completed', 1, 2),
-      child,
-    ]
-    const visible = (collapsed: string[]) =>
-      nestUnderLeads(sortSessionCardsForTabs(tabs), c => c.session, {
-        collapsedLeadIds: new Set(collapsed),
-      })
-        .filter(entry => !entry.hidden)
-        .map(entry => entry.item.session.id)
+    return result
+  }
+  const cards = [
+    card('lead', 'completed', 0, 3),
+    card('normal', 'completed', 1, 2),
+    sub('child', 'lead'),
+    sub('grandchild', 'child'),
+    sub('orphan', 'closed-lead'),
+  ]
+  const tabIds = (activeId: string | null) => {
+    const { tabs, activeTabId } = topLevelTabs(cards, activeId)
+    return { ids: tabs.map(tab => tab.session.id), activeTabId }
+  }
 
-    expect(visible([])).toEqual(['lead', 'child', 'normal'])
-    expect(visible(['lead'])).toEqual(['lead', 'normal'])
+  it('leaves out sub-sessions, but keeps one whose lead is not listed', () => {
+    expect(tabIds('normal')).toEqual({
+      ids: ['lead', 'normal', 'orphan'],
+      activeTabId: 'normal',
+    })
+  })
+
+  it('activates the top lead while a sub-session is open', () => {
+    expect(tabIds('child').activeTabId).toBe('lead')
+    expect(tabIds('grandchild').activeTabId).toBe('lead')
+    expect(tabIds('orphan').activeTabId).toBe('orphan')
+    expect(tabIds(null).activeTabId).toBeNull()
   })
 })
 

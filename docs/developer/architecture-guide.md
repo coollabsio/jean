@@ -337,7 +337,10 @@ footer telling the model to reply briefly. The frontend
 (`src/components/chat/session-update.ts`) parses every block; the chat shows
 the update as one muted line, and the lead's sub-sessions live in `SubSessionPanel.tsx`: a
 column docked right of the messages when the chat is at least `@4xl` wide,
-otherwise a strip above the composer.
+otherwise a strip above the composer. Sub-sessions have no tab in the session
+tab row (`topLevelTabs` in `session-lifecycle.ts`): the lead's tab stays active
+while one is open. Only a sub-session whose lead is not in the same worktree
+list keeps its own tab. The mobile session switcher still lists them all.
 
 The panel reads children from session lists, with live store status. For
 children in other worktrees, `list_sub_session_worktrees` returns the open

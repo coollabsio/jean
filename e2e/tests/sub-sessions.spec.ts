@@ -14,24 +14,30 @@ async function openFixture(page: Page, fixture: string) {
 }
 
 test.describe('Sub-sessions', () => {
-  test('tabs show sub-sessions right after their lead', async ({
-    mockPage,
-  }) => {
-    await openFixture(mockPage, 'delegation')
-
-    // Running sessions sort last among their siblings, but a sub-session
-    // stays with its lead.
-    await expect(tabNames(mockPage)).toHaveText([
-      'Plan the release',
-      'Check CI',
-      'Write changelog',
-      'Fix flaky test',
-    ])
-    // A lead with a running sub-session cannot hide it.
-    await expect(
-      mockPage.getByRole('button', { name: 'Hide sub-sessions' })
-    ).toHaveCount(0)
-  })
+  for (const width of [1700, 390]) {
+    test(`tabs leave out sub-sessions at ${width}px`, async ({ mockPage }) => {
+      await openFixture(mockPage, 'delegation')
+      await mockPage.setViewportSize({ width, height: 900 })
+      if (width === 390) {
+        await mockPage
+          .getByTestId('mobile-left-sidebar')
+          .getByText('Plan the release')
+          .click()
+        await expect(mockPage.getByTestId('sub-session-strip')).toBeVisible()
+      }
+      await expect(tabNames(mockPage)).toHaveText([
+        'Plan the release',
+        'Fix flaky test',
+      ])
+      if (width === 390) {
+        // The mobile session switcher still lists every session.
+        await mockPage.getByText('1/4', { exact: true }).click()
+        await expect(
+          mockPage.getByTestId('mobile-session-switcher-row')
+        ).toHaveCount(4)
+      }
+    })
+  }
 
   test('the lead lists its sub-sessions beside the chat, or above the composer when narrow', async ({
     mockPage,
@@ -59,36 +65,54 @@ test.describe('Sub-sessions', () => {
     ])
   })
 
-  test('collapsing a lead hides its finished sub-sessions from tabs and shortcuts', async ({
+  test('an open sub-session keeps its lead tab active, and closing it returns to the lead', async ({
     mockPage,
   }) => {
+    await mockPage.setViewportSize({ width: 1700, height: 900 })
     await openFixture(mockPage, 'delegation-finished')
-    const tabs = mockPage.locator(
-      '[role="tablist"][aria-label="Sessions"] [data-session-id]'
-    )
-    const leadTab = tabs.filter({ hasText: 'Plan the release' })
+    const leadTab = tabNames(mockPage).filter({ hasText: 'Plan the release' })
+    const startedBy = mockPage.getByRole('button', {
+      name: 'Started by Plan the release',
+    })
+    const openSubSession = () =>
+      mockPage
+        .getByTestId('sub-session-card')
+        .filter({ hasText: 'Check CI', visible: true })
+        .click()
 
     await leadTab.click()
-    await leadTab.hover()
-    await leadTab.getByRole('button', { name: 'Hide sub-sessions' }).click()
+    await openSubSession()
+    await expect(startedBy).toBeVisible()
+    await expect(leadTab).toHaveAttribute('aria-selected', 'true')
+    await expect(tabNames(mockPage)).toHaveCount(2)
 
-    await expect(tabNames(mockPage)).toHaveText([
-      'Plan the release',
-      'Fix flaky test',
-    ])
-    await expect(
-      leadTab.getByRole('button', { name: 'Show sub-sessions' })
-    ).toBeVisible()
+    // The lead's tab leads back to the lead.
+    await leadTab.click()
+    await expect(startedBy).toBeHidden()
 
-    // The second visible tab is the next tab for keyboard switching.
+    // Keyboard switching counts from the lead's tab.
+    await openSubSession()
+    await expect(startedBy).toBeVisible()
     await mockPage.evaluate(() =>
       window.dispatchEvent(
-        new CustomEvent('switch-session', { detail: { index: 1 } })
+        new CustomEvent('switch-session', { detail: { direction: 'next' } })
       )
     )
     await expect(
-      tabs.filter({ hasText: 'Fix flaky test' }).getByRole('tab')
+      tabNames(mockPage).filter({ hasText: 'Fix flaky test' })
     ).toHaveAttribute('aria-selected', 'true')
+
+    await leadTab.click()
+    await openSubSession()
+    await expect(startedBy).toBeVisible()
+    await mockPage.evaluate(() =>
+      window.dispatchEvent(new Event('close-session-or-worktree'))
+    )
+    const confirm = mockPage.getByRole('alertdialog')
+    if (await confirm.isVisible())
+      await confirm.getByRole('button').last().click()
+    await expect(startedBy).toBeHidden()
+    await expect(leadTab).toHaveAttribute('aria-selected', 'true')
   })
 
   for (const { layout, width } of [
