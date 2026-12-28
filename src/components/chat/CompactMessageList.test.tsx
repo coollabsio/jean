@@ -477,6 +477,33 @@ describe('CompactMessageList', () => {
     expect(onSendAnswer).toHaveBeenCalledWith('2. Keep the name')
   })
 
+  it('shows prose before a table-only recap once, above the findings groups', () => {
+    const summary =
+      'The summary paragraph is long enough that the compact activity row label is truncated and cannot be confused with the rendered paragraph.'
+    const text = `${summary}\n\n## Recap\n\n| # | Finding | Fix / status |\n|---|---|---|\n| 1 | first | Fixed: identified |\n| 2 | second | Open: stop it |`
+    renderCompact([
+      message('user-1', 'user', 100, 'what runs there?'),
+      message('assistant-1', 'assistant', 104, text, {
+        tool_calls: [{ id: 'tool-1', name: 'Bash', input: { command: 'ss' } }],
+        content_blocks: [
+          { type: 'tool_use', tool_call_id: 'tool-1' },
+          { type: 'text', text },
+        ],
+      }),
+    ])
+
+    const paragraph = screen.getByText(summary)
+    const fixed = screen.getByText('Fixed issues (1)')
+    expect(
+      fixed.compareDocumentPosition(paragraph) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(screen.getByText('Open issues (1)')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: /1 step/ }))
+    expect(screen.getAllByText(summary)).toHaveLength(1)
+  })
+
   it('shows options of a question in the recap as buttons', () => {
     const onSendAnswer = vi.fn()
     const text =
