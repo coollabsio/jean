@@ -95,6 +95,38 @@ type v2TurnState struct {
 	toolCalls   []model.ToolCall
 	usage       *model.UsageData
 	outcome     v2Outcome
+	// agents maps the child session of each running background subagent to
+	// the tool calls that started it. The session goes idle while they
+	// work; the report of each one starts a new execution.
+	agents map[string][]string
+	// reports are the subagent reports queued in the inbox, by inbox id.
+	reports map[string]v2AgentReport
+}
+
+// v2AgentReport is the message a background subagent sends to its parent
+// when it stops.
+type v2AgentReport struct {
+	child  string
+	text   string
+	failed bool
+}
+
+// v2ParseAgentReport reads a synthetic message: an inbox payload or a
+// history item. ok is false when it is not a subagent report.
+func v2ParseAgentReport(message any) (report v2AgentReport, ok bool) {
+	metadata := jsonPath(message, "metadata")
+	child := str(metadata, "childID")
+	if str(metadata, "source") != "subagent" || child == "" {
+		return v2AgentReport{}, false
+	}
+	text := strings.TrimSpace(str(message, "text"))
+	// <subagent sessionID="..." state="..." description="...">\n...\n</subagent>
+	if body, wrapped := strings.CutSuffix(text, "\n</subagent>"); wrapped && strings.HasPrefix(body, "<subagent ") {
+		if _, inner, found := strings.Cut(body, ">\n"); found {
+			text = strings.TrimSpace(inner)
+		}
+	}
+	return v2AgentReport{child: child, text: text, failed: str(metadata, "state") != "completed"}, true
 }
 
 // v2TurnResult is the reply of a turn.
@@ -112,6 +144,8 @@ func newV2TurnState(rootSessionID string) *v2TurnState {
 		undelivered: map[string]bool{},
 		openParts:   map[v2PartKey]int{},
 		toolNames:   map[string]string{},
+		agents:      map[string][]string{},
+		reports:     map[string]v2AgentReport{},
 	}
 }
 
@@ -172,9 +206,12 @@ func (s *v2TurnState) expectDelivery(inboxID string) {
 }
 
 // currentOutcome is the turn's end, unknown until every sent message was
-// delivered.
+// delivered and every background subagent reported.
 func (s *v2TurnState) currentOutcome() v2Outcome {
 	if len(s.sent) == 0 || len(s.undelivered) > 0 {
+		return v2Outcome{}
+	}
+	if s.outcome.kind == v2Succeeded && len(s.agents) > 0 {
 		return v2Outcome{}
 	}
 	return s.outcome
@@ -187,6 +224,53 @@ func (s *v2TurnState) isSent(id string) bool {
 		}
 	}
 	return false
+}
+
+// agentStarted tracks a tool call that left a subagent in the background.
+func (s *v2TurnState) agentStarted(child, callID string) {
+	s.agents[child] = append(s.agents[child], callID)
+}
+
+// agentReported makes the report the output of the tool calls that started
+// the subagent.
+func (s *v2TurnState) agentReported(report v2AgentReport) []v2Emit {
+	var emits []v2Emit
+	for _, id := range s.agents[report.child] {
+		if call := s.findToolCall(id); call != nil {
+			call.Output = &report.text
+			if report.failed {
+				isError := true
+				call.IsError = &isError
+			}
+			emits = append(emits, v2Emit{kind: v2EmitToolResult, id: id, output: report.text})
+		}
+	}
+	delete(s.agents, report.child)
+	return emits
+}
+
+// resyncAgents catches up on background subagents from the children that
+// still run and the session history (newest first).
+func (s *v2TurnState) resyncAgents(running []string, messages []any) []v2Emit {
+	still := map[string]bool{}
+	for _, child := range running {
+		still[child] = true
+		if _, known := s.agents[child]; !known {
+			s.agents[child] = nil
+		}
+	}
+	var emits []v2Emit
+	for _, message := range messages {
+		if report, ok := v2ParseAgentReport(message); ok && !still[report.child] {
+			emits = append(emits, s.agentReported(report)...)
+		}
+	}
+	for child := range s.agents {
+		if !still[child] {
+			delete(s.agents, child)
+		}
+	}
+	return emits
 }
 
 // resync catches up from GET /api/session/{id}/message (newest first) after
@@ -206,7 +290,12 @@ func (s *v2TurnState) resync(messages []any) {
 		return
 	}
 	latest := messages[0]
-	if len(s.undelivered) > 0 || newestOurs == 0 || str(latest, "type") != "idle" {
+	if str(latest, "type") != "idle" {
+		// A subagent report can have started a new execution in the gap.
+		s.outcome = v2Outcome{}
+		return
+	}
+	if len(s.undelivered) > 0 || newestOurs == 0 {
 		return
 	}
 	switch str(latest, "outcome") {
@@ -235,11 +324,22 @@ func (s *v2TurnState) apply(event any) []v2Emit {
 		if parent := str(data, "parentID"); session != "" && s.lineage[parent] {
 			s.lineage[session] = true
 		}
+	case kind == "session.inbox.enqueued" && isRoot:
+		if report, ok := v2ParseAgentReport(jsonPath(data, "item", "payload")); ok {
+			s.reports[str(data, "inboxID")] = report
+		}
 	case kind == "session.inbox.delivered" && isRoot:
-		if id := str(data, "inboxID"); s.undelivered[id] {
+		id := str(data, "inboxID")
+		if s.undelivered[id] {
 			delete(s.undelivered, id)
 			// An end event seen so far belongs to an earlier execution.
 			s.outcome = v2Outcome{}
+		}
+		if report, ok := s.reports[id]; ok {
+			delete(s.reports, id)
+			// The parent now works on the report.
+			s.outcome = v2Outcome{}
+			return s.agentReported(report)
 		}
 	case kind == "session.execution.started" && isRoot:
 		s.outcome = v2Outcome{}
@@ -279,6 +379,12 @@ func (s *v2TurnState) apply(event any) []v2Emit {
 		id := str(data, "id")
 		call := s.findToolCall(id)
 		if call == nil {
+			return nil
+		}
+		if child := v2BackgroundAgent(call.Name, data); child != "" {
+			// The output only says that the subagent started; its report
+			// replaces it.
+			s.agentStarted(child, id)
 			return nil
 		}
 		call.Output = &output
@@ -394,6 +500,16 @@ func (s *v2TurnState) toolCalled(data any) []v2Emit {
 	return []v2Emit{{kind: v2EmitToolUse, id: id, name: name, input: value}}
 }
 
+// v2BackgroundAgent is the child session a subagent call left running in the
+// background, "" for any other tool result.
+func v2BackgroundAgent(toolName string, result any) string {
+	metadata := jsonPath(result, "metadata")
+	if toolName != "Task" || str(metadata, "status") != "running" {
+		return ""
+	}
+	return str(metadata, "sessionID")
+}
+
 // historyTool adds a tool item of a history assistant message.
 func (s *v2TurnState) historyTool(item any) {
 	id := str(item, "id")
@@ -406,6 +522,10 @@ func (s *v2TurnState) historyTool(item any) {
 	call := model.ToolCall{ID: id, Name: name, Input: value}
 	switch str(state, "status") {
 	case "completed":
+		if child := v2BackgroundAgent(name, state); child != "" {
+			s.agentStarted(child, id)
+			break
+		}
 		output := v2ToolOutputText(state)
 		call.Output = &output
 	case "error":
@@ -511,6 +631,10 @@ func v2TurnFromHistory(messages []any, promptID string) (v2Outcome, v2TurnResult
 	state := newV2TurnState("")
 	for i := len(newer) - 1; i >= 0; i-- {
 		message := newer[i]
+		if report, ok := v2ParseAgentReport(message); ok {
+			state.agentReported(report)
+			continue
+		}
 		if str(message, "type") != "assistant" {
 			continue
 		}

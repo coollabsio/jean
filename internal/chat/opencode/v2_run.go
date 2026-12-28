@@ -269,11 +269,18 @@ func resumeTurnV2(ctx context.Context, rt *core.Runtime, server opencodeserver.S
 		return v2Response(opencodeSessionID, state.finish(), true), nil
 	}
 	state.expectDelivery(turn.PromptID)
+	// The subagents come first, as after a reconnect in v2WaitForOutcome.
+	running, agentsErr := client.runningAgents(opencodeSessionID)
 	history, err := client.history(opencodeSessionID, v2ResumeHistoryLimit)
 	if err != nil {
 		return response{}, err
 	}
 	state.resync(history)
+	if agentsErr != nil {
+		log.Printf("OpenCode: could not list background subagents: %v", agentsErr)
+	} else {
+		state.resyncAgents(running, history)
+	}
 
 	em := newEmitter(rt, req.SessionID, req.WorktreeID)
 	outcome := state.currentOutcome()
@@ -442,10 +449,20 @@ func v2WaitForOutcome(ctx context.Context, client *v2Client, events *v2EventStre
 				if !disconnectedSince.IsZero() {
 					disconnectedSince = time.Time{}
 					// End events may have fallen in the gap.
+					// The subagents come first: one that stops after this
+					// list shows its report in the history or as an event.
+					running, agentsErr := client.runningAgents(opencodeSessionID)
 					if messages, err := client.messages(opencodeSessionID); err != nil {
 						log.Printf("OpenCode: resync after reconnect failed: %v", err)
 					} else {
 						state.resync(messages)
+						if agentsErr != nil {
+							log.Printf("OpenCode: could not list background subagents: %v", agentsErr)
+						} else {
+							for _, e := range state.resyncAgents(running, messages) {
+								onEmit(e)
+							}
+						}
 					}
 				}
 			case v2StreamDisconnected:
@@ -466,6 +483,10 @@ func v2WaitForOutcome(ctx context.Context, client *v2Client, events *v2EventStre
 		if outcome := state.currentOutcome(); outcome.known() {
 			late := v2CloseUnlessSteered(opencodeSessionID)
 			if len(late) == 0 {
+				if len(state.agents) > 0 {
+					// A failed or interrupted turn leaves no subagents behind.
+					v2InterruptAndSettle(client, events, state, opencodeSessionID)
+				}
 				return outcome, nil
 			}
 			for _, id := range late {
@@ -475,18 +496,24 @@ func v2WaitForOutcome(ctx context.Context, client *v2Client, events *v2EventStre
 	}
 }
 
-// v2InterruptAndSettle interrupts the turn and waits briefly for its end
-// event, so a message the user sends right after a stop does not join the
-// execution being stopped. Events still update state (for the partial
-// reply) but are not emitted.
+// v2InterruptAndSettle interrupts the turn and its background subagents and
+// waits briefly for the end, so a message the user sends right after a stop
+// does not join the execution being stopped. Events still update state (for
+// the partial reply) but are not emitted.
 func v2InterruptAndSettle(client *v2Client, events *v2EventStream, state *v2TurnState, opencodeSessionID string) {
 	if err := client.interrupt(opencodeSessionID); err != nil {
 		log.Printf("OpenCode: interrupt failed: %v", err)
 		return
 	}
+	// The server does not stop the subagents of an interrupted session.
+	for child := range state.agents {
+		if err := client.interrupt(child); err != nil {
+			log.Printf("OpenCode: subagent interrupt failed: %v", err)
+		}
+	}
 	settle := time.NewTimer(v2InterruptSettle)
 	defer settle.Stop()
-	for {
+	for !state.outcome.known() || len(state.agents) > 0 {
 		select {
 		case msg, ok := <-events.msgs:
 			if !ok {
@@ -495,11 +522,13 @@ func v2InterruptAndSettle(client *v2Client, events *v2EventStream, state *v2Turn
 			if msg.kind != v2StreamEvent {
 				continue
 			}
+			reporting := len(state.reports)
 			state.apply(msg.event)
-			kind := str(msg.event, "type")
-			if str(jsonPath(msg.event, "data"), "sessionID") == opencodeSessionID &&
-				strings.HasPrefix(kind, "session.execution.") && kind != "session.execution.started" {
-				return
+			if len(state.reports) < reporting {
+				// The report of a stopped subagent woke the session.
+				if err := client.interrupt(opencodeSessionID); err != nil {
+					log.Printf("OpenCode: interrupt failed: %v", err)
+				}
 			}
 		case <-settle.C:
 			return

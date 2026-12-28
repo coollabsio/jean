@@ -1215,6 +1215,16 @@ to the 1.x files.
   delivered (`session.inbox.delivered`). A steer delivered after the end
   starts a new execution. `v2_turn.go` holds this as a pure state machine
   (`v2TurnState`); keep it free of I/O so it stays unit-tested.
+- **Background subagents**: the 2.x `subagent` tool returns at once
+  (`metadata.status: "running"`), and the parent goes idle while its agents
+  work. The report of each agent is a `synthetic` inbox message
+  (`metadata.source: "subagent"`) that starts a new parent execution. The
+  Jean turn stays open until every agent reported. The tool call is a `Task`
+  whose output is the report, so the Subagents panel shows it as running
+  until then. The server does not stop the agents of an interrupted session:
+  a cancel interrupts each one, then the parent again, because the report of
+  a stopped agent wakes it. After a reconnect or restart, `GET
+  /api/experimental/job` lists the agents that still run.
 - **Steering** (`v2_steer.go`): a steer posts only while the turn is
   registered, and the turn unregisters only when no steer is pending, under
   one lock. A failed steer is sent as a normal message.

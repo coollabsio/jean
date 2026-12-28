@@ -29,6 +29,7 @@ type fakeV2 struct {
 	perms    []any                       // GET .../permission
 	models   []any                       // GET /api/model
 	forms    []any                       // GET .../form and /api/form
+	jobs     []any                       // GET /api/experimental/job
 	idle     bool                        // POST .../wait answers at once
 	status   map[string]int              // "METHOD path" -> error status
 	onPrompt func(f *fakeV2, session, id string, body map[string]any)
@@ -42,7 +43,7 @@ const fakeV2Password = "secret"
 func newFakeV2(t *testing.T) *fakeV2 {
 	t.Helper()
 	f := &fakeV2{t: t, bodies: map[string][]map[string]any{}, status: map[string]int{}, idle: true,
-		history: []any{}, inbox: []any{}, perms: []any{}, forms: []any{}, models: []any{}}
+		history: []any{}, inbox: []any{}, perms: []any{}, forms: []any{}, jobs: []any{}, models: []any{}}
 	// A hung turn fails the test instead of the whole run.
 	prevTurn, prevOneShot := v2TurnTimeout, v2OneShotTimeout
 	v2TurnTimeout, v2OneShotTimeout = 10*time.Second, 10*time.Second
@@ -147,6 +148,8 @@ func (f *fakeV2) handle(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case path == "/api/event":
 		f.serveEvents(w, r)
+	case path == "/api/experimental/job":
+		writeData(w, f.jobs)
 	case path == "/api/model":
 		writeData(w, f.models)
 	case r.Method == http.MethodPost && path == "/api/session":
@@ -169,7 +172,12 @@ func (f *fakeV2) handle(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && strings.HasSuffix(path, "/interrupt"):
 		session := strings.TrimSuffix(strings.TrimPrefix(path, "/api/session/"), "/interrupt")
 		w.WriteHeader(http.StatusNoContent)
-		go f.emit(ev("session.execution.interrupted", map[string]any{"sessionID": session}))
+		events := []map[string]any{ev("session.execution.interrupted", map[string]any{"sessionID": session})}
+		if session == "ses_child" {
+			// The report of a stopped subagent wakes its parent.
+			events = append(events, agentReport("ses_1", "ses_child", "cancelled", "Subagent cancelled")...)
+		}
+		go f.emit(events...)
 	case r.Method == http.MethodGet && strings.HasSuffix(path, "/message"):
 		f.mu.Lock()
 		history := f.history
@@ -243,5 +251,30 @@ func scriptTurn(end string, events ...map[string]any) func(*fakeV2, string, stri
 			all = append(all, ev(end, map[string]any{"sessionID": session, "error": map[string]any{"message": "Insufficient balance"}}))
 		}
 		f.emit(all...)
+	}
+}
+
+// agentLaunch is a subagent call that leaves child running in the background.
+func agentLaunch(callID, child string) []map[string]any {
+	return []map[string]any{
+		ev("session.tool.input.started", map[string]any{"id": callID, "name": "subagent"}),
+		ev("session.tool.called", map[string]any{"id": callID, "input": map[string]any{"agent": "explore", "description": "Audit", "prompt": "Audit it"}}),
+		ev("session.tool.success", map[string]any{"id": callID,
+			"content":  []any{map[string]any{"type": "text", "text": "The subagent is working in the background"}},
+			"metadata": map[string]any{"sessionID": child, "status": "running"}}),
+	}
+}
+
+// agentReport is the report of child reaching its parent, which starts a new
+// execution (recorded from OpenCode 2.3.2).
+func agentReport(parent, child, state, text string) []map[string]any {
+	return []map[string]any{
+		ev("session.inbox.enqueued", map[string]any{"sessionID": parent, "inboxID": "msg_r_" + child, "item": map[string]any{
+			"type": "synthetic", "delivery": "steer", "payload": map[string]any{
+				"text":     "<subagent sessionID=\"" + child + "\" state=\"" + state + "\" description=\"Audit\">\n" + text + "\n</subagent>",
+				"metadata": map[string]any{"source": "subagent", "childID": child, "state": state},
+			}}}),
+		ev("session.execution.started", map[string]any{"sessionID": parent}),
+		ev("session.inbox.delivered", map[string]any{"sessionID": parent, "inboxID": "msg_r_" + child}),
 	}
 }

@@ -208,6 +208,23 @@ func (c *v2Client) inbox(sessionID string) ([]any, error) {
 	return c.list(v2Path("/api/session/", sessionID, "/inbox"))
 }
 
+// runningAgents lists the child session ids of the session's background
+// subagents that still run.
+func (c *v2Client) runningAgents(sessionID string) ([]string, error) {
+	query := url.Values{"sessionID": {sessionID}, "kind": {"subagent"}, "status": {"running"}}
+	jobs, err := c.list("/api/experimental/job?" + query.Encode())
+	if err != nil {
+		return nil, err
+	}
+	children := make([]string, 0, len(jobs))
+	for _, job := range jobs {
+		if child := str(job, "childSessionID"); child != "" {
+			children = append(children, child)
+		}
+	}
+	return children, nil
+}
+
 // pendingPermissions lists the session's permission requests that wait for
 // a reply.
 func (c *v2Client) pendingPermissions(sessionID string) ([]any, error) {

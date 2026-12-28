@@ -254,6 +254,10 @@ func normalizeTool(name string, input map[string]any) string {
 		return "Grep"
 	case "task":
 		return "Task"
+	case "subagent":
+		// The 2.x name of the task tool.
+		renameKey(input, "agent", "subagent_type")
+		return "Task"
 	case "todowrite":
 		return "TodoWrite"
 	case "webfetch":
