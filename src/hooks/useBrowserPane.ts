@@ -521,6 +521,22 @@ export function useBrowserTabActions(tabId: string | null): BrowserActions {
   return { navigate, back, forward, reload, stop, close, focus, enableGrab }
 }
 
+// The backend runs each command on its own goroutine, so two commands in flight
+// can finish in either order: a late "hide" would then win over the "show" that
+// follows it. Send a tab's next one after the last ended.
+const windowOps = new Map<string, Promise<void>>()
+
+function queueWindowOp(tabId: string, op: () => Promise<void>): Promise<void> {
+  const result = (windowOps.get(tabId) ?? Promise.resolve()).then(op)
+  const tail = result
+    .catch(() => undefined)
+    .then(() => {
+      if (windowOps.get(tabId) === tail) windowOps.delete(tabId)
+    })
+  windowOps.set(tabId, tail)
+  return result
+}
+
 /** Helpers to call backend lifecycle commands without going through React. */
 export const browserBackend = {
   async create(
@@ -561,17 +577,21 @@ export const browserBackend = {
     bounds: { x: number; y: number; width: number; height: number }
   ): Promise<void> {
     if (!isNativeApp()) return
-    await invoke('browser_set_bounds', {
-      tabId,
-      x: bounds.x,
-      y: bounds.y,
-      width: bounds.width,
-      height: bounds.height,
-    })
+    await queueWindowOp(tabId, () =>
+      invoke('browser_set_bounds', {
+        tabId,
+        x: bounds.x,
+        y: bounds.y,
+        width: bounds.width,
+        height: bounds.height,
+      })
+    )
   },
   async setVisible(tabId: string, visible: boolean): Promise<void> {
     if (!isNativeApp()) return
-    await invoke('browser_set_visible', { tabId, visible })
+    await queueWindowOp(tabId, () =>
+      invoke('browser_set_visible', { tabId, visible })
+    )
   },
   async hasActive(tabId: string): Promise<boolean> {
     if (!isNativeApp()) return false

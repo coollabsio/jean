@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { blankTabUrl, useBrowserStore } from '@/store/browser-store'
 import {
+  browserBackend,
   openBrowserTabFromNewWindow,
   useAnyBlockingModalOpen,
   useBrowserEvents,
@@ -247,9 +248,7 @@ describe('useBrowserEvents new window', () => {
     const tabId = useBrowserStore
       .getState()
       .addTab('worktree-1', 'https://example.invalid')
-    useBrowserStore
-      .getState()
-      .setRequestedUrl(tabId, 'https://example.invalid')
+    useBrowserStore.getState().setRequestedUrl(tabId, 'https://example.invalid')
     renderHook(() => useBrowserEvents())
 
     handlers.get('browser:loaded')?.({
@@ -295,5 +294,53 @@ describe('useAnyBlockingModalOpen port menu', () => {
     })
     expect(result.current).toBe(false)
     menu.remove()
+  })
+})
+
+describe('browserBackend window commands', () => {
+  it('sends a tab the next command only after the last one ended', async () => {
+    const sent: string[] = []
+    const finish: (() => void)[] = []
+    invokeMock.mockReset()
+    invokeMock.mockImplementation(
+      (command: string, args: { visible?: boolean }) => {
+        sent.push(
+          command === 'browser_set_bounds'
+            ? 'bounds'
+            : `visible=${args.visible}`
+        )
+        return new Promise<void>(resolve => finish.push(resolve))
+      }
+    )
+    const bounds = { x: 10, y: 0, width: 1, height: 1 }
+
+    const hidden = browserBackend.setVisible('tab-q', false)
+    const placed = browserBackend.setBounds('tab-q', bounds)
+    const shown = browserBackend.setVisible('tab-q', true)
+
+    await waitFor(() => expect(sent).toEqual(['visible=false']))
+    finish[0]?.()
+    await hidden
+    await waitFor(() => expect(sent).toEqual(['visible=false', 'bounds']))
+    finish[1]?.()
+    await placed
+    await waitFor(() =>
+      expect(sent).toEqual(['visible=false', 'bounds', 'visible=true'])
+    )
+    finish[2]?.()
+    await shown
+  })
+
+  it('still sends the next command after one fails', async () => {
+    invokeMock.mockReset()
+    invokeMock.mockRejectedValueOnce(new Error('tab not found'))
+    invokeMock.mockResolvedValue(undefined)
+
+    const failed = browserBackend.setVisible('tab-f', false)
+    const shown = browserBackend.setVisible('tab-f', true)
+
+    await expect(failed).rejects.toThrow('tab not found')
+    await expect(shown).resolves.toBeUndefined()
+    expect(invokeMock).toHaveBeenCalledTimes(2)
   })
 })

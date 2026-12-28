@@ -20,17 +20,10 @@ interface BrowserTabContentProps {
  * macOS overlay title bar / TitleBar component. */
 const TOP_SAFETY = 0
 
-/** Off-screen parking spot for inactive tab webviews. WKWebView's hide() on
- * a child webview doesn't reliably stop pixels from compositing — a sibling
- * at the same bounds can bleed through. Parking inactive webviews far
- * off-screen guarantees only the active one paints over the visible pane. */
-const OFFSCREEN_BOUNDS = { x: -100000, y: -100000, width: 1, height: 1 }
-
-async function parkAndHideIfActive(tabId: string): Promise<void> {
+async function hideIfOpen(tabId: string): Promise<void> {
   try {
     const exists = await browserBackend.hasActive(tabId)
     if (!exists) return
-    await browserBackend.setBounds(tabId, OFFSCREEN_BOUNDS)
     await browserBackend.setVisible(tabId, false)
   } catch (err) {
     // Cleanup races are expected when a tab is intentionally closed: the store
@@ -68,7 +61,7 @@ export const BrowserTabContent = memo(function BrowserTabContent({
   const initializedRef = useRef(false)
   const rafRef = useRef<number | null>(null)
   // Mirror isActive for closures (flushBounds, ResizeObserver) — when inactive,
-  // they must not push real bounds and undo our off-screen parking.
+  // they leave the hidden page alone; activation pushes fresh bounds.
   const isActiveRef = useRef(isActive)
   useLayoutEffect(() => {
     isActiveRef.current = isActive
@@ -231,9 +224,9 @@ export const BrowserTabContent = memo(function BrowserTabContent({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Toggle visibility on active flip. Inactive tabs are parked off-screen
-  // (in addition to webview.hide()) so a hide() that fails to stop pixel
-  // composition can't leak the previous tab's content over the active one.
+  // Toggle visibility on active flip. Hiding is enough: each page is a window
+  // of its own. Do not also move it off-screen, since a window manager can then
+  // bring it back in the wrong place.
   useEffect(() => {
     if (!initializedRef.current) return
     if (isActive) {
@@ -246,8 +239,6 @@ export const BrowserTabContent = memo(function BrowserTabContent({
       // Re-measure after pane reveal in case layout changed while hidden
       scheduleFlush()
     } else {
-      void browserBackend.setBounds(tabId, OFFSCREEN_BOUNDS)
-      lastBoundsRef.current = OFFSCREEN_BOUNDS
       void browserBackend.setVisible(tabId, false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -298,10 +289,10 @@ export const BrowserTabContent = memo(function BrowserTabContent({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabId])
 
-  // On unmount: park off-screen + hide (keeps the page alive in the backend for re-mount)
+  // On unmount: hide (keeps the page alive in the backend for re-mount)
   useEffect(() => {
     return () => {
-      void parkAndHideIfActive(tabId)
+      void hideIfOpen(tabId)
     }
   }, [tabId])
 
