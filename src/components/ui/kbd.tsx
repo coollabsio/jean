@@ -14,8 +14,9 @@ function Kbd({
       data-slot="kbd"
       data-mod-hint={modHint ? '' : undefined}
       className={cn(
-        // Same look as the session tab shortcut hint (SessionChatModal).
-        'bg-popover text-popover-foreground border-border pointer-events-none inline-flex w-fit items-center justify-center gap-1 rounded-md border px-1.5 py-0.5 font-sans text-2xs font-medium tabular-nums normal-case tracking-normal select-none',
+        // Tinted from the parent text color, so it fits any surface and theme
+        // (primary buttons, inverted toast buttons, tooltips, menus).
+        'bg-current/10 border-current/20 pointer-events-none inline-flex w-fit items-center justify-center gap-1 rounded-md border px-1.5 py-0.5 font-sans text-2xs font-medium tabular-nums normal-case tracking-normal select-none',
         "[&_svg:not([class*='size-'])]:size-3",
         className
       )}

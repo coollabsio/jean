@@ -21,7 +21,10 @@ export function ToastActionLabel({ children }: { children: React.ReactNode }) {
     <span className="inline-flex items-center gap-1.5">
       <span>{children}</span>
       {shouldShowToastActionShortcut() && (
-        <Kbd>{getToastActionShortcutLabel()}</Kbd>
+        // Compact: the toast button is only 24px high.
+        <Kbd className="-mr-1 py-0 leading-4">
+          {getToastActionShortcutLabel()}
+        </Kbd>
       )}
     </span>
   )
