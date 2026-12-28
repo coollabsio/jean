@@ -13,7 +13,6 @@ import {
   Rabbit,
   Sparkles,
   Terminal,
-  Server,
   Cpu,
   Search,
   type LucideIcon,
@@ -105,7 +104,6 @@ function SettingsServerSelect({
         aria-label="Settings server"
         className="w-full rounded-lg border-border/50 bg-muted/50 px-2 text-xs text-muted-foreground shadow-none hover:bg-muted/80 hover:text-foreground"
       >
-        <Server className="size-3.5" />
         <SelectValue />
       </SelectTrigger>
       <SelectContent align="start">
