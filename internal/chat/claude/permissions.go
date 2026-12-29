@@ -11,6 +11,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/chat/backend"
 	"github.com/coollabsio/jean/internal/chat/model"
+	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/core"
 )
@@ -153,7 +154,9 @@ func isPending(rpcID uint64) bool {
 }
 
 // respondPermission answers a pending live permission request of a session.
-func respondPermission(sessionID string, rpcID uint64, approved bool) error {
+// promote (Approve with Full access) also allows the rest of the turn. It is
+// set before the answer, so the next command of the run cannot ask again.
+func respondPermission(sessionID string, rpcID uint64, approved, promote bool) error {
 	permMu.Lock()
 	p, ok := pending[rpcID]
 	if !ok || p.sessionID != sessionID {
@@ -162,6 +165,9 @@ func respondPermission(sessionID string, rpcID uint64, approved bool) error {
 	}
 	delete(pending, rpcID)
 	permMu.Unlock()
+	if approved && promote {
+		registry.SetYoloAutoApprove(sessionID, true)
+	}
 	select {
 	case p.answer <- approved:
 		return nil
@@ -182,12 +188,13 @@ func takeDeniedLive(toolUseID string) bool {
 }
 
 type respondPermissionArgs struct {
-	SessionID string `json:"sessionId"`
-	RPCID     uint64 `json:"rpcId"`
-	Approved  bool   `json:"approved"`
+	SessionID     string `json:"sessionId"`
+	RPCID         uint64 `json:"rpcId"`
+	Approved      bool   `json:"approved"`
+	PromoteToYolo bool   `json:"promoteToYolo"`
 }
 
 // respondClaudePermission is the respond_claude_permission command.
 func respondClaudePermission(_ context.Context, _ *core.Runtime, args respondPermissionArgs) (any, error) {
-	return nil, respondPermission(args.SessionID, args.RPCID, args.Approved)
+	return nil, respondPermission(args.SessionID, args.RPCID, args.Approved, args.PromoteToYolo)
 }

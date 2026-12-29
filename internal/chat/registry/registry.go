@@ -314,7 +314,8 @@ func CodexTurn(sessionID string) (threadID, turnID string, ok bool) {
 	return turn.threadID, turn.turnID, ok
 }
 
-// SetYoloAutoApprove turns automatic Codex and OpenCode approvals on or off.
+// SetYoloAutoApprove turns automatic approvals of the running turn on or off
+// (Codex, OpenCode, Claude Supervised, Run environments).
 // Every turn sets it from its own mode when it starts or resumes, so a value
 // from an earlier turn never carries over.
 func SetYoloAutoApprove(sessionID string, enabled bool) {

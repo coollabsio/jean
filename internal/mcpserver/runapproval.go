@@ -8,13 +8,14 @@ import (
 
 	"github.com/coollabsio/jean/internal/chat/backend"
 	"github.com/coollabsio/jean/internal/chat/model"
+	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/chat/store"
 	"github.com/coollabsio/jean/internal/core"
 )
 
 // A Run command executes the worktree's own files, and a session can edit
 // those files and jean.json itself. So a session below yolo needs the user's
-// approval to start one.
+// approval to start one, unless the user gave the running turn Full access.
 
 // runApprovalWait is how long one tool call waits for the user. It is below the
 // shortest tool timeout of the CLIs (Codex: 60 s). The card stays after that,
@@ -37,7 +38,7 @@ var (
 // approveRunCommand returns nil when the caller may start command now.
 func approveRunCommand(c *call, worktreeID, worktreePath, command string) error {
 	mode, inJean := callerExecutionMode(c.rt, c.source)
-	if !inJean || mode == "yolo" {
+	if !inJean || mode == "yolo" || registry.IsYoloAutoApprove(c.source) {
 		return nil
 	}
 	const useRunButton = "Tell the user to start it with the Run button in Jean, then call get_run_environments."

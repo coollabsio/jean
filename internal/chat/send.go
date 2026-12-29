@@ -362,6 +362,8 @@ func runTurn(ctx context.Context, rt *core.Runtime, b model.Backend, turn *backe
 			result, err = nil, errTurnPanicked
 		}
 	}()
+	// Full access given to an earlier turn must not carry over.
+	registry.SetYoloAutoApprove(turn.SessionID, turn.ExecutionMode == "yolo")
 	result, err = impl.Run(ctx, rt, turn)
 	if err == nil && result == nil {
 		result = &backend.TurnResult{}

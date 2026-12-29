@@ -86,7 +86,7 @@ For Codex API changes, generate the installed app-server schema and check the ex
 
 ## Auto-approve during a turn
 
-`registry.SetYoloAutoApprove` holds, per session, whether Jean answers Codex and OpenCode prompts itself. Each turn sets it from its own mode at start and resume. A mode change by the user (`update_session_state`), Approve (yolo), and acceptForSession change it during the turn (#328). The saved mode does not count: a lead session can run a yolo session in a lower mode. `update_session_state` ignores a mode that equals the saved one, because clients re-send it with other UI state.
+`registry.SetYoloAutoApprove` holds, per session, whether Jean answers the prompts of the running turn itself: Codex, OpenCode, Claude Supervised (`claude_permission_prompt`), and `start_run_environment` on every backend. The run keeps its own mode, so a gate that reads only the mode of the run asks again after Full access. `runTurn` sets it from the mode of the turn at start, and Codex and OpenCode also at resume. A mode change by the user (`update_session_state`), Approve (Full access) (`promoteToYolo` on the answer), and acceptForSession change it during the turn (#328). The saved mode does not count: a lead session can run a yolo session in a lower mode. `update_session_state` ignores a mode that equals the saved one, because clients re-send it with other UI state.
 
 ## Who calls Jean MCP
 
@@ -104,7 +104,7 @@ The limits above need to know the calling session. `internal/mcpauth` makes all 
 
 ## Run environments
 
-A Run command executes files that the session can edit, and the session can edit `jean.json`. So `start_run_environment` asks the user in each mode below yolo (`internal/mcpserver/runapproval.go`). It uses the live permission card on every backend. One call waits 45 seconds, below the 60-second tool limit of Codex. After that the card stays, and the next call waits for the same answer. One approval allows one start. A session without a live run cannot show the card, so the user must use the Run button.
+A Run command executes files that the session can edit, and the session can edit `jean.json`. So `start_run_environment` asks the user in each mode below yolo (`internal/mcpserver/runapproval.go`), unless the user gave the running turn Full access. It uses the live permission card on every backend. One call waits 45 seconds, below the 60-second tool limit of Codex. After that the card stays, and the next call waits for the same answer. One approval allows one start. A session without a live run cannot show the card, so the user must use the Run button.
 
 ## One-shots
 

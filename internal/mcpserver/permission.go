@@ -5,6 +5,7 @@ import (
 
 	"github.com/coollabsio/jean/internal/chat/backend"
 	"github.com/coollabsio/jean/internal/chat/model"
+	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/chat/store"
 )
 
@@ -13,7 +14,8 @@ func init() {
 }
 
 // claudePermissionPrompt answers a Claude CLI --permission-prompt-tool
-// request. Jean passes that flag for Supervised runs (ask the user live) and
+// request. Jean passes that flag for Supervised runs (ask the user live, until
+// the user chooses Full access; the run itself stays supervised) and
 // for YOLO runs with Chrome enabled (Claude in Chrome asks for per-site
 // approval even in bypassPermissions mode, so YOLO approves everything).
 // The blocking tools Jean answers through its own UI (it stops the run when
@@ -26,7 +28,7 @@ func claudePermissionPrompt(c *call) (any, error) {
 	}
 	approved := false
 	if mode, worktreeID, ok := activeRun(c, c.source); ok {
-		if mode != nil && *mode == "supervised" {
+		if mode != nil && *mode == "supervised" && !registry.IsYoloAutoApprove(c.source) {
 			toolUseID, _ := c.args.str("tool_use_id")
 			input := json.RawMessage("{}")
 			if v, present := c.args["input"]; present {

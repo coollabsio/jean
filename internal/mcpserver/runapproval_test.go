@@ -3,12 +3,14 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"strings"
 	"testing"
 	"time"
 
 	_ "github.com/coollabsio/jean/internal/chat/claude" // shows the approval card
 	"github.com/coollabsio/jean/internal/chat/model"
+	"github.com/coollabsio/jean/internal/chat/registry"
 	"github.com/coollabsio/jean/internal/core"
 )
 
@@ -105,4 +107,61 @@ func TestARunCommandNeedsTheUserBelowYolo(t *testing.T) {
 	if starts() != 3 || len(cards) != 0 {
 		t.Errorf("yolo and outside clients: %d starts, %d cards", starts(), len(cards))
 	}
+}
+
+// Approve (Full access) on a card ends the prompts of the running turn, which
+// keeps its supervised mode. A plain approval does not.
+func TestFullAccessApprovalEndsPromptsOfTheRunningTurn(t *testing.T) {
+	f := newFixture(t)
+	f.addSession(t, "sup", "wt-1", runningIn("supervised"))
+	f.addSession(t, "other", "wt-1", runningIn("supervised"))
+	t.Cleanup(func() { registry.SetYoloAutoApprove("sup", false) })
+	var started []any
+	fakeDispatch(t, map[string]func(map[string]any) (any, error){
+		"get_run_environments": func(map[string]any) (any, error) { return map[string]any{"environments": started}, nil },
+		"get_run_scripts":      ok([]any{"bun dev"}),
+		"start_terminal": func(a map[string]any) (any, error) {
+			started = []any{map[string]any{"terminalId": a["terminalId"], "command": a["command"]}}
+			return nil, nil
+		},
+	})
+	cards := 0
+	var reply map[string]any
+	f.rt.Subscribe(func(event string, payload json.RawMessage) {
+		var e model.PermissionDeniedEvent
+		if event != "chat:permission_denied" || json.Unmarshal(payload, &e) != nil {
+			return
+		}
+		cards++
+		args := map[string]any{"sessionId": e.SessionID, "rpcId": *e.Denials[0].RPCID}
+		maps.Copy(args, reply)
+		raw, _ := json.Marshal(args)
+		if _, err := core.Dispatch(context.Background(), f.rt, "respond_claude_permission", raw); err != nil {
+			t.Error(err)
+		}
+	})
+	prompt := func(source, want string, wantCards int) {
+		t.Helper()
+		cards = 0
+		v := f.mustRun(t, source, ClaudePermissionPromptTool, `{"tool_name":"Bash","input":{"command":"ls"}}`)
+		if path(v, "behavior") != want || cards != wantCards {
+			t.Fatalf("%s: %v with %d cards, want %s with %d", source, v, cards, want, wantCards)
+		}
+	}
+
+	reply = map[string]any{"approved": true}
+	prompt("sup", "allow", 1)
+	// A denial never promotes.
+	reply = map[string]any{"approved": false, "promoteToYolo": true}
+	prompt("sup", "deny", 1)
+	reply = map[string]any{"approved": true, "promoteToYolo": true}
+	prompt("sup", "allow", 1)
+	prompt("sup", "allow", 0)
+	f.mustRun(t, "sup", "start_run_environment", `{"worktreeId":"wt-1"}`)
+	if cards != 0 {
+		t.Fatalf("the Run command asked after Full access")
+	}
+
+	reply = map[string]any{"approved": false}
+	prompt("other", "deny", 1)
 }

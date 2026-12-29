@@ -462,6 +462,24 @@ func TestBackendPanicCrashesTheRun(t *testing.T) {
 	}
 }
 
+func TestFullAccessOfAnEarlierTurnDoesNotCarryOver(t *testing.T) {
+	h := newSendHarness(t)
+	session := h.createSession("")
+	t.Cleanup(func() { registry.SetYoloAutoApprove(session.ID, false) })
+	registry.SetYoloAutoApprove(session.ID, true)
+	for _, mode := range []string{"supervised", "yolo", "supervised"} {
+		setFakeRun(t, model.BackendClaude, func(_ context.Context, _ *core.Runtime, req *backend.TurnRequest) (*backend.TurnResult, error) {
+			if got := registry.IsYoloAutoApprove(req.SessionID); got != (mode == "yolo") {
+				t.Errorf("%s turn: auto-approve %t", mode, got)
+			}
+			return &backend.TurnResult{Content: "ok"}, nil
+		})
+		if _, err := h.send(session.ID, "go", map[string]any{"executionMode": mode}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestBusySessionRejectsTheSend(t *testing.T) {
 	h := newSendHarness(t)
 	session := h.createSession("")

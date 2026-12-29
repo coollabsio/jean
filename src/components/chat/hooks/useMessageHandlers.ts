@@ -321,9 +321,15 @@ function asSessionBackend(
  */
 /**
  * Answer live permission requests (Claude Supervised, and Run environments on
- * every backend): the run waits on Jean MCP for this answer and continues. Returns false when none exist.
+ * every backend): the run waits on Jean MCP for this answer and continues.
+ * promoteToYolo (Full access) also allows the rest of the running turn.
+ * Returns false when none exist.
  */
-function respondLivePermissions(sessionId: string, approved: boolean): boolean {
+function respondLivePermissions(
+  sessionId: string,
+  approved: boolean,
+  promoteToYolo = false
+): boolean {
   const { getPendingDenials, setPendingDenials } = useChatStore.getState()
   const denials = getPendingDenials(sessionId)
   const live = denials.filter(isLivePermissionRequest)
@@ -339,6 +345,7 @@ function respondLivePermissions(sessionId: string, approved: boolean): boolean {
       sessionId,
       rpcId: denial.rpc_id,
       approved,
+      promoteToYolo,
     }).catch(err => {
       console.error('[useMessageHandlers] Failed to answer permission:', err)
       toast.error(`Failed to answer permission request: ${err}`)
@@ -2523,8 +2530,8 @@ export function useMessageHandlers({
 
       const backend = selectedBackends[sessionId] ?? 'claude'
 
-      // Live request: approve it and use YOLO for later turns
-      if (respondLivePermissions(sessionId, true)) {
+      // Live request: approve it and use YOLO for the rest of this turn and later turns
+      if (respondLivePermissions(sessionId, true, true)) {
         for (const pattern of approvedPatterns) {
           addApprovedTool(sessionId, pattern)
         }

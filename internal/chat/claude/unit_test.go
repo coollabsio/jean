@@ -480,16 +480,16 @@ func TestRespondDeliversAnswerOnceToOwningSession(t *testing.T) {
 	permMu.Lock()
 	pending[id] = pendingPermission{sessionID: "session-a", answer: answer}
 	permMu.Unlock()
-	if respondPermission("session-b", id, true) == nil {
+	if respondPermission("session-b", id, true, false) == nil {
 		t.Fatal("other session answered")
 	}
-	if err := respondPermission("session-a", id, true); err != nil {
+	if err := respondPermission("session-a", id, true, false); err != nil {
 		t.Fatal(err)
 	}
 	if !<-answer {
 		t.Fatal("answer lost")
 	}
-	if respondPermission("session-a", id, true) == nil {
+	if respondPermission("session-a", id, true, false) == nil {
 		t.Fatal("answered twice")
 	}
 }
