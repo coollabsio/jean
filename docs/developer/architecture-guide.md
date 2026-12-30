@@ -132,7 +132,7 @@ Desktop lifecycle (`cmd/jean/main.go`):
 
 ### Session references and attachments
 
-Reference Session attaches a session ID to the current session on the same server. Jean MCP exposes `search_session_messages` for non-archived history. Use `read_session_messages` to read recent runs. Pass the returned `loaded_run_start_index` as `beforeRunIndex` for the preceding page. Stop at zero. Existing saved summaries remain available.
+Reference Session attaches a session ID to the current session on the same server. Jean MCP exposes `search_session_messages` for non-archived history. Use `read_session_messages` to read recent runs: by default it returns the messages, plans and questions with a count per tool, and `detail: "full"` adds tool inputs and outputs (`internal/mcpserver/history.go`). Pass the returned `loaded_run_start_index` as `beforeRunIndex` for the preceding page. Stop at zero. Existing saved summaries remain available.
 
 General attachments use `internal/chat/files.Upload`. Web and remote clients stream the raw HTTP body. The native bridge sends files larger than 1 MiB in sequential 1 MiB chunks. The receiver limits uploads to 1 GiB and checks for 256 MiB of free space beyond the file size. It checks again every 4 MiB and publishes the file only after the transfer completes. Text and image attachments keep their separate processing limits.
 

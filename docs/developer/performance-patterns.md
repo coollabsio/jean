@@ -191,7 +191,8 @@ session measured 39 MB:
   head and tail with `full_output_length`. `ToolOutputText` loads the rest
   with `get_tool_call_output` when the user asks for it. Tools whose output
   the client parses (agent reports, questions, file changes) always come in
-  full. MCP clients (`read_session_messages`) get full outputs.
+  full. MCP clients (`read_session_messages`) get no tool inputs or outputs,
+  only a count per tool, unless they send `detail: "full"`.
 - The app sends `holdBackSubagentCalls: true`. One turn that runs many
   subagents can hold 10,000 calls under a few collapsed Agent rows (35 MB with
   previews). `model.HoldBackSubagentCalls` leaves these calls and their blocks

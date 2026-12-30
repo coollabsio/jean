@@ -109,31 +109,9 @@ func init() {
 			}
 			return dispatch(c.ctx, c.rt, "search_session_messages", map[string]any{"query": query, "limit": min(max(limit, 1), 100)})
 		},
-		"read_session_messages": func(c *call) (any, error) {
-			sessionID, err := c.args.requireStr("sessionId")
-			if err != nil {
-				return nil, err
-			}
-			limit, ok := c.args.u64("limit")
-			if !ok {
-				limit = 50
-			}
-			limit = min(max(limit, 1), 200)
-			worktreeID, path, err := resolveSessionWorktree(c.rt, sessionID)
-			if err != nil {
-				return nil, err
-			}
-			if _, present := c.args["beforeRunIndex"]; present {
-				before, ok := c.args.u64("beforeRunIndex")
-				if !ok || before > 1<<32-1 {
-					return nil, invalidParams("Invalid beforeRunIndex")
-				}
-				return dispatch(c.ctx, c.rt, "load_older_session_messages", map[string]any{"sessionId": sessionID, "beforeRunIndex": before, "limit": limit})
-			}
-			return dispatch(c.ctx, c.rt, "get_session", map[string]any{"sessionId": sessionID, "worktreeId": worktreeID, "worktreePath": path, "limit": limit})
-		},
-		"set_session_model":    setSessionModel,
-		"set_session_settings": setSessionSettings,
+		"read_session_messages": readSessionMessages,
+		"set_session_model":     setSessionModel,
+		"set_session_settings":  setSessionSettings,
 		"get_session_capabilities": func(c *call) (any, error) {
 			raw, err := c.args.requireStr("backend")
 			if err != nil {

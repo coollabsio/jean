@@ -815,6 +815,45 @@ func TestDepthAndRateLimitsGuardMutatingTools(t *testing.T) {
 	}
 }
 
+func TestSessionHistoryLeavesOutToolDataByDefault(t *testing.T) {
+	f := newFixture(t)
+	f.addSession(t, "sess-1", "wt-1", nil)
+	session := map[string]any{
+		"id": "sess-1", "loaded_run_start_index": 3, "total_runs": 5, "pinned_tables": []any{"big"},
+		"messages": []any{
+			map[string]any{"id": "u", "role": "user", "content": "Fix it", "tool_calls": []any{}, "cancelled": false},
+			map[string]any{"id": "a", "role": "assistant", "content": "Done", "content_blocks": []any{"big"}, "tool_calls": []any{
+				map[string]any{"name": "Bash", "input": "secret-in", "output": "secret-out"},
+				map[string]any{"name": "Bash", "input": "x"},
+				map[string]any{"name": "Read", "input": "x", "parent_tool_use_id": "agent"},
+				map[string]any{"name": "AskUserQuestion", "input": map[string]any{"q": "Which?"}, "output": "x"},
+			}},
+		},
+	}
+	rec := fakeDispatch(t, map[string]func(map[string]any) (any, error){"get_session": ok(session)})
+	got := f.mustRun(t, "anon", "read_session_messages", `{"sessionId":"sess-1"}`)
+	want := map[string]any{
+		"id": "sess-1", "loaded_run_start_index": json.Number("3"), "total_runs": json.Number("5"),
+		"messages": []any{
+			map[string]any{"id": "u", "role": "user", "content": "Fix it"},
+			map[string]any{"id": "a", "role": "assistant", "content": "Done",
+				"tool_counts":         map[string]any{"Bash": json.Number("2"), "AskUserQuestion": json.Number("1")},
+				"plans_and_questions": []any{map[string]any{"name": "AskUserQuestion", "input": map[string]any{"q": "Which?"}}}},
+		},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("compact = %v", got)
+	}
+	if limit := rec.last("get_session")["limit"]; limit != json.Number("10") {
+		t.Errorf("compact limit = %v", limit)
+	}
+	full := f.mustRun(t, "anon", "read_session_messages", `{"sessionId":"sess-1","detail":"full"}`)
+	if path(full, "pinned_tables") == nil || rec.last("get_session")["limit"] != json.Number("50") {
+		t.Errorf("full = %v", full)
+	}
+	f.mustFail(t, "anon", "read_session_messages", `{"sessionId":"sess-1","detail":"all"}`)
+}
+
 func TestSessionHistoryPagesAndSearch(t *testing.T) {
 	f := newFixture(t)
 	f.addSession(t, "sess-1", "wt-1", nil)
@@ -825,7 +864,7 @@ func TestSessionHistoryPagesAndSearch(t *testing.T) {
 	})
 	first := f.mustRun(t, "anon", "read_session_messages", `{"sessionId":"sess-1"}`).(map[string]any)
 	before := first["loaded_run_start_index"].(json.Number).String()
-	page := f.mustRun(t, "anon", "read_session_messages", `{"sessionId":"sess-1","beforeRunIndex":`+before+`,"limit":500}`).(map[string]any)
+	page := f.mustRun(t, "anon", "read_session_messages", `{"sessionId":"sess-1","detail":"full","beforeRunIndex":`+before+`,"limit":500}`).(map[string]any)
 	if page["beforeRunIndex"] != json.Number("3") || page["limit"] != json.Number("200") {
 		t.Fatal(page)
 	}

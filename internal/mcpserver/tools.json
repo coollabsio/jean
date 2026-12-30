@@ -837,7 +837,7 @@
  },
  {
   "name": "read_session_messages",
-  "description": "Read a page of session history in chronological order, starting with the latest runs. For older runs, pass the previous loaded_run_start_index as beforeRunIndex. Stop at zero. Limit counts runs per page.",
+  "description": "Read a page of session history in chronological order, starting with the latest runs. The default shows the messages, plans and questions, with a count per tool. Set detail to \"full\" only when you need tool inputs and outputs, and then use a small limit: a few runs can be larger than your context. For older runs, pass the previous loaded_run_start_index as beforeRunIndex. Stop at zero. Limit counts runs per page.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -848,12 +848,20 @@
      "type": "integer",
      "minimum": 1,
      "maximum": 200,
-     "default": 50
+     "description": "Default 10, or 50 with detail \"full\"."
     },
     "beforeRunIndex": {
      "type": "integer",
      "minimum": 0,
      "maximum": 4294967295
+    },
+    "detail": {
+     "type": "string",
+     "enum": [
+      "compact",
+      "full"
+     ],
+     "default": "compact"
     }
    },
    "required": [
