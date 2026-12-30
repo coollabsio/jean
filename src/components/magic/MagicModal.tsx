@@ -2352,10 +2352,11 @@ ${resolveInstructions}`
               shiftHeld &&
               canCloseAfter &&
               CLOSE_AFTER_OPTIONS.has(option.id) && (
-                <span className="block text-muted-foreground">(and close)</span>
+                <span className="text-muted-foreground"> (and close)</span>
               )}
             {!mobile && shiftHeld && option.id === 'open-pr' && !hasOpenPr && (
-              <span className="block text-muted-foreground">
+              <span className="text-muted-foreground">
+                {' '}
                 (merge &amp; remove worktree)
               </span>
             )}
@@ -2454,7 +2455,7 @@ ${resolveInstructions}`
           <DialogContent
             ref={contentRef}
             tabIndex={-1}
-            className="max-h-[min(90vh,760px)] overflow-hidden p-0 outline-none sm:max-w-lg"
+            className="max-h-[min(90vh,760px)] overflow-hidden p-0 outline-none sm:max-w-[min(48rem,calc(100%-2rem))]"
             onOpenAutoFocus={e => {
               e.preventDefault()
               contentRef.current?.focus()
