@@ -37,6 +37,7 @@ import {
 import {
   decideSessionClose,
   finishedSubSessionIds,
+  leadIdsOf,
   mergeSessionIntoWorktreeSessions,
   nestUnderLeads,
 } from '@/components/chat/session-lifecycle'
@@ -128,12 +129,13 @@ function inboxBucketOf(
   row: RecentWorktreeItem,
   pinned: ReadonlySet<string>,
   status: InboxRowStatus,
+  hasWorkingSubSession: boolean,
   now: number,
   snoozedAt: Readonly<Record<string, number>>
 ): InboxBucket {
+  const isWorking = status.tone === 'working' || hasWorkingSubSession
   if (pinned.has(row.session.id)) return 'pinned'
-  if (status.tone !== 'working' && isSnoozedByHand(row, snoozedAt))
-    return 'snoozed'
+  if (!isWorking && isSnoozedByHand(row, snoozedAt)) return 'snoozed'
   if (
     status.tone === 'waiting' ||
     status.tone === 'failed' ||
@@ -141,15 +143,16 @@ function inboxBucketOf(
     status.isUnread
   )
     return 'needsYou'
-  if (status.tone === 'working') return 'working'
+  if (isWorking) return 'working'
   if (isSnoozedSession(row.lastActivityAt, now)) return 'snoozed'
   return 'recent'
 }
 
 /**
  * Split rows into the Inbox sections. Each row lands in the first bucket it
- * matches. Inside a bucket a sub-session follows its lead when both are
- * there; `depthById` holds the indent of each nested row.
+ * matches. A lead counts as working while a sub-session below it works.
+ * Inside a bucket a sub-session follows its lead when both are there;
+ * `depthById` holds the indent of each nested row.
  */
 export function groupInboxRows(
   rows: RecentWorktreeItem[],
@@ -167,8 +170,24 @@ export function groupInboxRows(
     recent: [],
     snoozed: [],
   }
-  for (const row of rows) {
-    buckets[inboxBucketOf(row, pinned, statusOf(row), now, snoozedAt)].push(row)
+  const entries = rows.map(row => ({ row, status: statusOf(row) }))
+  const workingLeadIds = new Set(
+    entries.flatMap(({ row, status }) =>
+      status.tone === 'working'
+        ? leadIdsOf(row.session.id, rows, item => item.session)
+        : []
+    )
+  )
+  for (const { row, status } of entries) {
+    const bucket = inboxBucketOf(
+      row,
+      pinned,
+      status,
+      workingLeadIds.has(row.session.id),
+      now,
+      snoozedAt
+    )
+    buckets[bucket].push(row)
   }
   const depthById = new Map<string, number>()
   const nest = (part: RecentWorktreeItem[]) =>

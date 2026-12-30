@@ -142,6 +142,52 @@ describe('groupInboxRows', () => {
     })
   })
 
+  it('shows a lead in working while a sub-session at any depth works', () => {
+    expect(
+      group(
+        [
+          row('grandchild', 'child'),
+          row('child', 'lead'),
+          row('lead', undefined, old),
+          row('snoozed-lead'),
+          row('snoozed-lead-child', 'snoozed-lead'),
+          row('unread-lead'),
+          row('unread-lead-child', 'unread-lead'),
+          row('done-lead'),
+          row('done-child', 'done-lead'),
+        ],
+        {
+          grandchild: { tone: 'working' },
+          'snoozed-lead-child': { tone: 'working' },
+          'unread-lead': { tone: 'completed', isUnread: true },
+          'unread-lead-child': { tone: 'working' },
+          'done-child': { tone: 'completed' },
+        },
+        [],
+        { 'snoozed-lead': active }
+      )
+    ).toEqual({
+      pinned: [],
+      needsYou: ['unread-lead'],
+      working: [
+        'lead',
+        'child',
+        'grandchild',
+        'snoozed-lead',
+        'snoozed-lead-child',
+        'unread-lead-child',
+      ],
+      recent: ['done-lead', 'done-child'],
+      snoozed: [],
+      depth: {
+        child: 1,
+        grandchild: 2,
+        'snoozed-lead-child': 1,
+        'done-child': 1,
+      },
+    })
+  })
+
   it('keeps a hand-snoozed row snoozed until it has new activity', () => {
     expect(
       group(
