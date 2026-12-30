@@ -48,7 +48,7 @@ test.describe('Sub-sessions', () => {
 
     const panel = mockPage.getByRole('complementary', { name: 'Sub-sessions' })
     await expect(panel).toBeVisible()
-    await expect(panel.getByTestId('sub-session-card')).toHaveText([
+    await expect(panel.getByTestId('linked-session-card')).toHaveText([
       /Write changelog/,
       /Check CI.*CI is green on main\./,
     ])
@@ -59,7 +59,7 @@ test.describe('Sub-sessions', () => {
     const strip = mockPage.getByTestId('sub-session-strip')
     await expect(strip).toContainText('Sub-sessions')
     await strip.getByRole('button', { name: /Sub-sessions/ }).click()
-    await expect(strip.getByTestId('sub-session-card')).toHaveText([
+    await expect(strip.getByTestId('linked-session-card')).toHaveText([
       /Write changelog/,
       /Check CI/,
     ])
@@ -76,7 +76,7 @@ test.describe('Sub-sessions', () => {
     })
     const openSubSession = () =>
       mockPage
-        .getByTestId('sub-session-card')
+        .getByTestId('linked-session-card')
         .filter({ hasText: 'Check CI', visible: true })
         .click()
 
@@ -138,7 +138,7 @@ test.describe('Sub-sessions', () => {
       }
 
       const card = mockPage
-        .getByTestId('sub-session-card')
+        .getByTestId('linked-session-card')
         .filter({ hasText: 'Fix the login bug', visible: true })
       await expect(card).toContainText('calm-dolphin')
       await card.click()
@@ -146,6 +146,22 @@ test.describe('Sub-sessions', () => {
       await expect(
         mockPage.getByRole('button', { name: 'Started by Plan the release' })
       ).toBeVisible()
+
+      // The sub-session links back to its parent in the same place.
+      if (layout === 'mobile') {
+        await mockPage
+          .getByTestId('sub-session-strip')
+          .getByRole('button', { name: /Parent session/ })
+          .click()
+      }
+      await mockPage
+        .getByTestId('linked-session-card')
+        .filter({ hasText: 'Plan the release', visible: true })
+        .click()
+      await expect(card).toBeVisible()
+      await expect(
+        mockPage.getByRole('button', { name: 'Started by Plan the release' })
+      ).toBeHidden()
     })
   }
 })

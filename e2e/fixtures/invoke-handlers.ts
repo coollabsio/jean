@@ -53,6 +53,18 @@ export const defaultResponses: Record<string, unknown> = {
   // Sessions
   get_sessions: { sessions: [], active_session_id: null },
   list_sub_session_worktrees: [],
+
+  // Contexts attached to a session
+  list_attached_saved_contexts: [],
+  list_loaded_advisory_contexts: [],
+  list_loaded_discussion_contexts: [],
+  list_loaded_issue_contexts: [],
+  list_loaded_linear_issue_contexts: [],
+  list_loaded_orbit_task_contexts: [],
+  list_loaded_plane_work_item_contexts: [],
+  list_loaded_pr_contexts: [],
+  list_loaded_security_contexts: [],
+
   get_session: {
     id: 'unknown',
     name: 'Session',
@@ -114,6 +126,7 @@ export const defaultResponses: Record<string, unknown> = {
 
   // MCP
   get_mcp_servers: [],
+  get_ports: [],
   check_mcp_health: { healthy: true, servers: [] },
 
   // Skills

@@ -342,7 +342,11 @@ tab row (`topLevelTabs` in `session-lifecycle.ts`): the lead's tab stays active
 while one is open. Only a sub-session whose lead is not in the same worktree
 list keeps its own tab. The mobile session switcher still lists them all.
 
-The panel reads children from session lists, with live store status. For
+An open sub-session shows its parent session in the same panel and strip, above
+its own sub-sessions if it has any. A closed parent is not shown.
+
+The panel reads both from session lists, with live store status. A parent in
+another worktree is read from the list of `origin_worktree_id`. For
 children in other worktrees, `list_sub_session_worktrees` returns the open
 worktrees that hold them and `useRemoteSubSessions` reads those lists. That
 command scans all session metadata, so its query is refetched only on the

@@ -75,12 +75,13 @@ beforeEach(() => {
 describe('SubSessionPanel', () => {
   it('lists the sub-sessions with live status, time, and last reply', () => {
     render(
-      <SubSessionPanel leadId="lead" sessions={sessions} worktreeId="wt" />
+      <SubSessionPanel sessionId="lead" sessions={sessions} worktreeId="wt" />
     )
 
     const panel = screen.getByRole('complementary', { name: 'Sub-sessions' })
-    const [first, second, ...rest] =
-      within(panel).getAllByTestId('sub-session-card')
+    const [first, second, ...rest] = within(panel).getAllByTestId(
+      'linked-session-card'
+    )
     expect(rest).toHaveLength(0)
     if (!first || !second) throw new Error('expected two sub-session cards')
 
@@ -99,7 +100,7 @@ describe('SubSessionPanel', () => {
 
   it('opens the clicked sub-session', async () => {
     render(
-      <SubSessionPanel leadId="lead" sessions={sessions} worktreeId="wt" />
+      <SubSessionPanel sessionId="lead" sessions={sessions} worktreeId="wt" />
     )
 
     await userEvent.click(screen.getByText('Check CI'))
@@ -131,12 +132,12 @@ describe('SubSessionPanel', () => {
       }
     )
     render(
-      <SubSessionPanel leadId="lead" sessions={sessions} worktreeId="wt" />
+      <SubSessionPanel sessionId="lead" sessions={sessions} worktreeId="wt" />
     )
 
     await userEvent.click(await screen.findByText('Fix the login bug'))
 
-    const cards = screen.getAllByTestId('sub-session-card')
+    const cards = screen.getAllByTestId('linked-session-card')
     expect(cards).toHaveLength(3)
     expect(cards[2]).toHaveTextContent('fuzzy-tiger')
     expect(cards[0]).not.toHaveTextContent('base')
@@ -146,15 +147,15 @@ describe('SubSessionPanel', () => {
 
   it('folds to a rail with one status dot per sub-session', async () => {
     render(
-      <SubSessionPanel leadId="lead" sessions={sessions} worktreeId="wt" />
+      <SubSessionPanel sessionId="lead" sessions={sessions} worktreeId="wt" />
     )
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Collapse sub-session panel' })
+      screen.getByRole('button', { name: 'Collapse session panel' })
     )
 
     const rail = screen.getByRole('complementary', { name: 'Sub-sessions' })
-    expect(within(rail).queryByTestId('sub-session-card')).toBeNull()
+    expect(within(rail).queryByTestId('linked-session-card')).toBeNull()
     expect(
       within(rail).getByRole('button', { name: 'Write changelog: Vibing' })
     ).toBeVisible()
@@ -164,14 +165,105 @@ describe('SubSessionPanel', () => {
     expect(useChatStore.getState().activeSessionIds['wt']).toBe('child-b')
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Expand sub-session panel' })
+      screen.getByRole('button', { name: 'Expand session panel' })
     )
-    expect(screen.getAllByTestId('sub-session-card')).toHaveLength(2)
+    expect(screen.getAllByTestId('linked-session-card')).toHaveLength(2)
   })
 
-  it('renders nothing for a session without sub-sessions', () => {
+  it('shows the parent of a sub-session and opens it', async () => {
     render(
-      <SubSessionPanel leadId="other" sessions={sessions} worktreeId="wt" />
+      <SubSessionPanel
+        sessionId="child-b"
+        sessions={sessions}
+        worktreeId="wt"
+      />
+    )
+
+    const panel = screen.getByRole('complementary', { name: 'Parent session' })
+    expect(within(panel).getAllByTestId('linked-session-card')).toHaveLength(1)
+    await userEvent.click(within(panel).getByText('Plan the release'))
+
+    expect(useChatStore.getState().activeSessionIds['wt']).toBe('lead')
+  })
+
+  it('shows a parent above the sub-sessions of a nested session', () => {
+    const nested = session({
+      id: 'grandchild',
+      name: 'Read the logs',
+      delegated_by: { origin_session_id: 'child-b', origin_worktree_id: 'wt' },
+    })
+    render(
+      <SubSessionPanel
+        sessionId="child-b"
+        sessions={[...sessions, nested]}
+        worktreeId="wt"
+      />
+    )
+
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Parent session' })
+      ).getByTestId('linked-session-card')
+    ).toHaveTextContent('Plan the release')
+    expect(
+      within(screen.getByRole('region', { name: 'Sub-sessions' })).getByTestId(
+        'linked-session-card'
+      )
+    ).toHaveTextContent('Read the logs')
+  })
+
+  it('does not show a closed parent', () => {
+    render(
+      <SubSessionPanel
+        sessionId="child-b"
+        sessions={[{ ...lead, archived_at: now }, finished]}
+        worktreeId="wt"
+      />
+    )
+
+    expect(screen.queryByRole('complementary')).toBeNull()
+  })
+
+  it('shows a parent of another worktree and opens it there', async () => {
+    const away = session({
+      id: 'child-d',
+      delegated_by: { origin_session_id: 'lead', origin_worktree_id: 'wt' },
+    })
+    invoke.mockImplementation(
+      async (command: string, args: { worktreeId?: string }) => {
+        if (command === 'list_sub_session_worktrees') return []
+        if (command === 'get_worktree' && args.worktreeId === 'wt') {
+          return {
+            id: 'wt',
+            name: 'base',
+            path: '/tmp/wt',
+            project_id: 'project',
+          }
+        }
+        if (command === 'get_sessions' && args.worktreeId === 'wt') {
+          return { worktree_id: 'wt', sessions }
+        }
+        throw new Error(`unexpected ${command}`)
+      }
+    )
+    render(
+      <SubSessionPanel
+        sessionId="child-d"
+        sessions={[away]}
+        worktreeId="wt-2"
+      />
+    )
+
+    await userEvent.click(await screen.findByText('Plan the release'))
+
+    expect(screen.getByTestId('linked-session-card')).toHaveTextContent('base')
+    expect(useChatStore.getState().activeSessionIds['wt']).toBe('lead')
+    expect(useProjectsStore.getState().selectedWorktreeId).toBe('wt')
+  })
+
+  it('renders nothing for a session without a parent or sub-sessions', () => {
+    render(
+      <SubSessionPanel sessionId="other" sessions={sessions} worktreeId="wt" />
     )
 
     expect(screen.queryByRole('complementary')).toBeNull()
@@ -181,25 +273,39 @@ describe('SubSessionPanel', () => {
 describe('SubSessionStrip', () => {
   it('shows the running count closed and the same cards open', async () => {
     render(
-      <SubSessionStrip leadId="lead" sessions={sessions} worktreeId="wt" />
+      <SubSessionStrip sessionId="lead" sessions={sessions} worktreeId="wt" />
     )
 
     const strip = screen.getByTestId('sub-session-strip')
     expect(strip).toHaveTextContent('Sub-sessions1 running')
-    expect(within(strip).queryByTestId('sub-session-card')).toBeNull()
+    expect(within(strip).queryByTestId('linked-session-card')).toBeNull()
 
     await userEvent.click(
       within(strip).getByRole('button', { name: /Sub-sessions/ })
     )
 
-    const cards = within(strip).getAllByTestId('sub-session-card')
+    const cards = within(strip).getAllByTestId('linked-session-card')
     expect(cards[0]).toHaveTextContent('Write changelog')
     expect(cards[1]).toHaveTextContent('CI is green on main.')
   })
 
-  it('renders nothing for a session without sub-sessions', () => {
+  it('names the parent of a sub-session while closed', () => {
     render(
-      <SubSessionStrip leadId="other" sessions={sessions} worktreeId="wt" />
+      <SubSessionStrip
+        sessionId="child-b"
+        sessions={sessions}
+        worktreeId="wt"
+      />
+    )
+
+    expect(screen.getByTestId('sub-session-strip')).toHaveTextContent(
+      'Parent sessionPlan the release'
+    )
+  })
+
+  it('renders nothing for a session without a parent or sub-sessions', () => {
+    render(
+      <SubSessionStrip sessionId="other" sessions={sessions} worktreeId="wt" />
     )
 
     expect(screen.queryByTestId('sub-session-strip')).toBeNull()

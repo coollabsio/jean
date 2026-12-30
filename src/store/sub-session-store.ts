@@ -8,19 +8,19 @@ function toggled(set: ReadonlySet<string>, id: string): Set<string> {
 
 /**
  * Lead sessions whose sub-sessions are hidden in session lists, and how each
- * lead's sub-session panel is shown. UI only and not persisted: every lead
- * starts expanded, with the panel open and the narrow strip closed.
+ * session's parent and sub-session panel is shown. UI only and not persisted:
+ * every lead starts expanded, with the panel open and the narrow strip closed.
  */
 interface SubSessionState {
   collapsedLeadSessionIds: ReadonlySet<string>
   toggleLeadCollapsed: (leadId: string) => void
   expandLeads: (leadIds: readonly string[]) => void
-  /** Leads whose side panel is folded to a rail */
+  /** Sessions whose side panel is folded to a rail */
   railPanelSessionIds: ReadonlySet<string>
-  togglePanelRail: (leadId: string) => void
-  /** Leads whose narrow strip above the composer is open */
+  togglePanelRail: (sessionId: string) => void
+  /** Sessions whose narrow strip above the composer is open */
   openStripSessionIds: ReadonlySet<string>
-  toggleStripOpen: (leadId: string) => void
+  toggleStripOpen: (sessionId: string) => void
 }
 
 export const useSubSessionStore = create<SubSessionState>()(set => ({
@@ -39,13 +39,13 @@ export const useSubSessionStore = create<SubSessionState>()(set => ({
       return { collapsedLeadSessionIds: next }
     }),
   railPanelSessionIds: new Set(),
-  togglePanelRail: leadId =>
+  togglePanelRail: sessionId =>
     set(state => ({
-      railPanelSessionIds: toggled(state.railPanelSessionIds, leadId),
+      railPanelSessionIds: toggled(state.railPanelSessionIds, sessionId),
     })),
   openStripSessionIds: new Set(),
-  toggleStripOpen: leadId =>
+  toggleStripOpen: sessionId =>
     set(state => ({
-      openStripSessionIds: toggled(state.openStripSessionIds, leadId),
+      openStripSessionIds: toggled(state.openStripSessionIds, sessionId),
     })),
 }))

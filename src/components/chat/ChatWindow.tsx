@@ -3394,13 +3394,13 @@ const ChatWindowContent = memo(function ChatWindowContent({
                                   </Tooltip>
                                 )}
                               </div>
-                              {/* Narrow chats list the sub-sessions above the composer instead */}
+                              {/* Narrow chats list the parent and sub-sessions above the composer instead */}
                               {activeSessionId &&
                                 activeWorktreeId &&
                                 sessionsData &&
                                 !zenMode && (
                                   <SubSessionStrip
-                                    leadId={activeSessionId}
+                                    sessionId={activeSessionId}
                                     sessions={sessionsData.sessions}
                                     worktreeId={activeWorktreeId}
                                     className="@4xl:hidden sm:mb-2"
@@ -3850,7 +3850,7 @@ const ChatWindowContent = memo(function ChatWindowContent({
                       </div>
                       {activeSessionId && activeWorktreeId && sessionsData && (
                         <SubSessionPanel
-                          leadId={activeSessionId}
+                          sessionId={activeSessionId}
                           sessions={sessionsData.sessions}
                           worktreeId={activeWorktreeId}
                           className="hidden @4xl:flex"

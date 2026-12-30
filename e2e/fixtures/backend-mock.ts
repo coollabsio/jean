@@ -133,6 +133,13 @@ export async function installBackendMock(
               .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
           )
         },
+        get_worktree: args => {
+          const worktree = worktreeStore.find(w => w.id === args?.worktreeId)
+          if (!worktree) {
+            throw new Error(`Worktree not found: ${args?.worktreeId}`)
+          }
+          return structuredClone(worktree)
+        },
         list_sub_session_worktrees: () =>
           structuredClone(
             worktreeStore.filter(w => w.id === fixture?.other?.worktreeId)
