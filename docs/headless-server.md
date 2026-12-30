@@ -400,22 +400,23 @@ Nothing is installed in the background - apply only runs after you click
 ## Connect from the native Jean app
 
 In the desktop app, open the server menu at the top of the project sidebar →
-**Connections**, then click **Add remote**. You can either:
+**Connections**, then click **Add remote**. Type an address in the one field:
 
-1. **Install via SSH** (native app only) — enter an SSH user and host/IP
-   (optional name, SSH port, Jean port, identity file). Jean shows the server
-   host key and waits for you to trust it. It then connects with key or agent
-   auth (`BatchMode`, no password prompt), runs the official
-   `install-jean-server.sh` installer bound to `127.0.0.1`, and opens a
-   Jean-managed `ssh -N` local forward. The desktop talks to
+1. **`user@host`** (native app only): connects over SSH. Jean also lists the
+   hosts of your `~/.ssh/config`: select one and press Enter. Jean shows the
+   server host key and waits for you to trust it. It then connects with key or
+   agent auth (`BatchMode`, no password prompt). If the machine has no
+   jean-server, Jean runs the official `install-jean-server.sh` installer bound
+   to `127.0.0.1`. If it has one, Jean uses it. The desktop then opens a
+   Jean-managed `ssh -N` local forward and talks to
    `http://127.0.0.1:<local-port>`. The access token is stored in the OS
    credential store, not in the connection profile.
-2. **SSH tunnel** (native app only) — same local forward for a jean-server
-   that is already listening on the remote loopback. Paste the access token
-   once; Jean stores it in the OS credential store.
-3. **Existing URL** — paste a full Web Access URL (including `?token=...`) or
-   enter the server URL and token separately. Direct URL profiles are
-   unchanged, including their tokens in local storage.
+   Name, ports, and identity file are under **Advanced**. Set the **Access
+   token** there when Jean cannot find it, for example for a server in Docker.
+   Then Jean only opens the tunnel and installs nothing.
+2. **`https://…`**: connects to a Jean server that already runs. Paste the full
+   Web Access URL (including `?token=...`), or enter the token separately.
+   Direct URL profiles keep their tokens in local storage.
 
 Projects from the remote show in the sidebar next to your local projects,
 grouped by server. Commands and events for a remote project travel over

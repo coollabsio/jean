@@ -61,7 +61,16 @@ hostname. A loopback Web Access URL is left unchanged, because that server is
 already this computer. Non-loopback `jean.json` hosts are used as written.
 With the local connection selected, preview URLs are unchanged.
 
-## Install via SSH
+## Add remote
+
+`AddRemote.tsx` has one address field. `parseRemoteAddress`
+(`src/lib/remote-address.ts`) decides the kind: `user@host` is SSH,
+`http(s)://` or a pairing link is a direct URL. `useSshConnect`
+(`src/components/remote/use-ssh-connect.ts`) runs the SSH steps for add and
+edit: read the host key, trust, connect. A new connection without an access
+token installs or reuses jean-server. With a token it only opens the tunnel.
+
+## Install over SSH
 
 The native install path passes `viaTunnel: true`. The remote installer binds
 `127.0.0.1`. The script is sent on stdin so the new token is not a local

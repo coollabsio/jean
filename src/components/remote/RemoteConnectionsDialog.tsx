@@ -1,21 +1,13 @@
-import { hasLocalMachine, isJeanMobileShell } from '@/lib/mobile-shell'
-import { parsePairingLink, type PairingLink } from '@/lib/pairing-link'
+import { hasLocalMachine } from '@/lib/mobile-shell'
+import type { PairingLink } from '@/lib/pairing-link'
+import { useCallback, useEffect, useEffectEvent, useState } from 'react'
 import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useState,
-  type FormEvent,
-} from 'react'
-import {
-  HardDriveDownload,
-  KeyRound,
-  Loader2,
+  ChevronLeft,
   Pencil,
   Plus,
-  Qr,
   Server,
   Trash2,
+  X,
 } from '@/components/icons/reicon'
 import { Button } from '@/components/ui/button'
 import {
@@ -26,42 +18,38 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Spinner } from '@/components/ui/spinner'
-import { AdvancedOptions } from './AdvancedOptions'
+import {
+  ROW_ACTION_BUTTON,
+  RowActions,
+  compactRowClass,
+} from '@/components/worktree/compact-list'
+import { AddRemote } from './AddRemote'
+import { EditRemote } from './EditRemote'
+import { SshConnectSteps, sshStepsTitle } from './SshConnectSteps'
+import { useSshConnect, type SshConnectRequest } from './use-ssh-connect'
 import { isNativeApp } from '@/lib/environment'
 import { cn } from '@/lib/utils'
 import {
-  addRemoteConnection,
-  addSshRemoteConnection,
-  parseOptionalSshPort,
-  parseRemoteConnectionInput,
   removeRemoteConnection,
   setRemoteConnectionEnabled,
   setLocalDashboardEnabled,
-  updateRemoteConnection,
-  updateSshRemoteConnection,
   useRemoteConnections,
   useLocalDashboardEnabled,
   type RemoteConnection,
 } from '@/lib/remote-connections'
 import { getSshTransportEndpoint } from '@/lib/ssh-tunnel-endpoint'
-import { generateId } from '@/lib/uuid'
 import { DISMISS_TRANSIENT_UI_EVENT } from '@/lib/dismiss-transient-ui'
 import {
   checkRemoteVersionCompatibility,
   fetchRemoteServerInfo,
   formatJeanVersionLabel,
   getLocalJeanVersion,
-  warnRemoteVersionMismatch,
 } from '@/lib/remote-version'
 import { invoke, listenLocal } from '@/lib/transport'
 import {
@@ -71,70 +59,12 @@ import {
   type VersionState,
 } from './connection-tone'
 
-const EMPTY_URL_FORM = {
-  name: '',
-  url: '',
-  token: '',
-  sshUser: '',
-  sshHost: '',
-  sshPort: '22',
-}
-const EMPTY_INSTALL_FORM = {
-  name: '',
-  user: '',
-  host: '',
-  sshPort: '22',
-  jeanPort: '3456',
-  identityFile: '',
-}
+type View =
+  | { kind: 'list' }
+  | { kind: 'add'; pairing: PairingLink | null }
+  | { kind: 'edit'; id: string }
 
-const EMPTY_TUNNEL_FORM = {
-  name: '',
-  user: '',
-  host: '',
-  sshPort: '22',
-  jeanPort: '3456',
-  token: '',
-  identityFile: '',
-}
-
-type AddMode = 'url' | 'install' | 'tunnel'
-
-interface SshHostKeyPreview {
-  host: string
-  canonicalHost: string
-  port: number
-  keyType: string
-  publicKey: string
-  fingerprint: string
-}
-type EditorMode = null | 'new' | string
-
-export interface InstallRemoteResult {
-  name: string
-  url: string
-  token: string
-  alreadyInstalled: boolean
-  installMode: string
-  ready: boolean
-  log: string
-  transport?: string
-  localUrl?: string | null
-  hostKeyFingerprint?: string | null
-  tokenStored?: boolean
-  profileId?: string | null
-  pendingTunnel?: boolean
-}
-
-function localPortFromUrl(url: string | null | undefined): number | undefined {
-  if (!url) return undefined
-  try {
-    const port = Number(new URL(url).port)
-    return Number.isInteger(port) && port > 0 ? port : undefined
-  } catch {
-    return undefined
-  }
-}
+const LIST: View = { kind: 'list' }
 
 interface RemoteConnectionsDialogProps {
   open?: boolean
@@ -163,18 +93,15 @@ export function RemoteConnectionsDialog({
     },
     [controlledOpen, onOpenChange]
   )
-  const [editingId, setEditingId] = useState<EditorMode>(null)
-  const [addMode, setAddMode] = useState<AddMode>('url')
-  const [form, setForm] = useState(EMPTY_URL_FORM)
-  const [installForm, setInstallForm] = useState(EMPTY_INSTALL_FORM)
+  const [view, setView] = useState<View>(LIST)
   const [error, setError] = useState<string | null>(null)
-  const [connectingId, setConnectingId] = useState<string | null>(null)
+  // Lives here, not in the forms, so an install survives closing the dialog.
+  const ssh = useSshConnect(() => setView(LIST))
+  const editing =
+    view.kind === 'edit'
+      ? connections.find(connection => connection.id === view.id)
+      : undefined
   const [versions, setVersions] = useState<Record<string, VersionState>>({})
-  const [installing, setInstalling] = useState(false)
-  const [progress, setProgress] = useState<string | null>(null)
-  const [tunnelForm, setTunnelForm] = useState(EMPTY_TUNNEL_FORM)
-  const [pendingHostKey, setPendingHostKey] =
-    useState<SshHostKeyPreview | null>(null)
   const [tunnelStatus, setTunnelStatus] = useState<Record<string, string>>({})
 
   const connectionIds = connections.map(connection => connection.id).join('|')
@@ -244,31 +171,25 @@ export function RemoteConnectionsDialog({
   }, [])
 
   useEffect(() => {
-    if (!open || editingId) return
+    if (!open || view.kind !== 'list') return
     void refreshVersions(connections)
     // connectionIds captures membership changes without depending on array identity
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, editingId, connectionIds, refreshVersions])
+  }, [open, view.kind, connectionIds, refreshVersions])
+
+  const showView = (next: View) => {
+    // An install that still runs keeps its progress on screen.
+    if (ssh.phase.kind === 'connecting' && !ssh.phase.failed) return
+    ssh.reset()
+    setError(null)
+    setView(next)
+  }
 
   const handleOpen = useEffectEvent((event: Event) => {
     setOpen(true)
     const id = (event as CustomEvent<{ id?: string }>).detail?.id
-    const connection = connections.find(item => item.id === id)
-    if (connection) {
-      setEditingId(connection.id)
-      setAddMode('url')
-      setForm({
-        name: connection.name,
-        url: connection.url,
-        token: connection.token,
-        sshUser: connection.sshUser ?? '',
-        sshHost: connection.sshHost ?? '',
-        sshPort: String(connection.sshPort ?? 22),
-      })
-      setError(null)
-      setProgress(null)
-      setInstalling(false)
-    }
+    if (connections.some(item => item.id === id))
+      showView({ kind: 'edit', id: id as string })
   })
   useEffect(() => {
     const listener = (event: Event) => handleOpen(event)
@@ -279,7 +200,7 @@ export function RemoteConnectionsDialog({
   // Close when remote connection recovery dismisses transient UI (#623).
   const handleDismiss = useEffectEvent(() => {
     setOpen(false)
-    setEditingId(null)
+    showView(LIST)
   })
   useEffect(() => {
     const listener = () => handleDismiss()
@@ -287,27 +208,6 @@ export function RemoteConnectionsDialog({
     return () =>
       window.removeEventListener(DISMISS_TRANSIENT_UI_EVENT, listener)
   }, [])
-
-  useEffect(() => {
-    if (!open || !installing || !native) return
-    let disposed = false
-    let unlisten: (() => void) | undefined
-
-    void listenLocal<{ step: string; message: string }>(
-      'remote-install:progress',
-      event => {
-        if (!disposed) setProgress(event.payload.message)
-      }
-    ).then(fn => {
-      if (disposed) fn()
-      else unlisten = fn
-    })
-
-    return () => {
-      disposed = true
-      unlisten?.()
-    }
-  }, [open, installing, native])
 
   // react-doctor-disable-next-line react-doctor/no-set-state-after-await-in-effect -- post-await setTunnelStatus is gated by the `disposed` flag set in cleanup
   useEffect(() => {
@@ -348,397 +248,12 @@ export function RemoteConnectionsDialog({
     }
   }, [open, native])
 
-  const beginAdd = (link: PairingLink | null = null) => {
-    setEditingId('new')
-    setAddMode(native && hasLocalMachine() && !link ? 'install' : 'url')
-    setForm(link ? { ...EMPTY_URL_FORM, ...link } : EMPTY_URL_FORM)
-    setInstallForm(EMPTY_INSTALL_FORM)
-    setTunnelForm(EMPTY_TUNNEL_FORM)
-    setPendingHostKey(null)
-    setError(null)
-    setProgress(null)
-    setInstalling(false)
-  }
-
-  const beginPairing = useEffectEvent(beginAdd)
+  const beginPairing = useEffectEvent((link: PairingLink) =>
+    showView({ kind: 'add', pairing: link })
+  )
   useEffect(() => {
     if (open && pairing) beginPairing(pairing)
   }, [open, pairing])
-
-  // Fill the form from a pairing link pasted in the URL field.
-  const setUrlOrPairingLink = (value: string) => {
-    const link = parsePairingLink(value)
-    setForm(current =>
-      link
-        ? { ...current, ...link, name: link.name || current.name }
-        : { ...current, url: value }
-    )
-  }
-
-  const scanPairingCode = async () => {
-    setError(null)
-    try {
-      const raw = await invoke<string>('scan_mobile_pair_code')
-      if (!raw) return
-      const link = parsePairingLink(raw)
-      if (!link) {
-        setError('This QR code is not a Jean pairing code.')
-        return
-      }
-      setForm(current => ({
-        ...current,
-        ...link,
-        name: link.name || current.name,
-      }))
-    } catch (scanError) {
-      setError(
-        scanError instanceof Error ? scanError.message : String(scanError)
-      )
-    }
-  }
-
-  const beginEdit = (connection: RemoteConnection) => {
-    setEditingId(connection.id)
-    setPendingHostKey(null)
-    setError(null)
-    setProgress(null)
-    setInstalling(false)
-    if (connection.transport === 'ssh' && connection.sshTunnel) {
-      setAddMode('tunnel')
-      setTunnelForm({
-        name: connection.name,
-        user: connection.sshTunnel.user,
-        host: connection.sshTunnel.host,
-        sshPort: String(connection.sshTunnel.port ?? 22),
-        jeanPort: String(connection.sshTunnel.remotePort ?? 3456),
-        token: '',
-        identityFile: connection.sshTunnel.identityFile ?? '',
-      })
-      return
-    }
-    setAddMode('url')
-    setForm({
-      name: connection.name,
-      url: connection.url,
-      token: connection.token,
-      sshUser: connection.sshUser ?? '',
-      sshHost: connection.sshHost ?? '',
-      sshPort: String(connection.sshPort ?? 22),
-    })
-    setError(null)
-    setProgress(null)
-    setInstalling(false)
-  }
-
-  const connectionInputFromUrlForm = () => {
-    const sshPort = parseOptionalSshPort(form.sshPort)
-    return {
-      name: form.name,
-      url: form.url,
-      token: form.token,
-      sshUser: form.sshUser.trim() || undefined,
-      sshHost: form.sshHost.trim() || undefined,
-      sshPort,
-    }
-  }
-
-  const handleUrlSubmit = async (event: FormEvent) => {
-    event.preventDefault()
-    setError(null)
-    setConnectingId(editingId === 'new' ? 'new' : editingId)
-
-    try {
-      const input = connectionInputFromUrlForm()
-      // Normalize URL/token (incl. token-from-query) before probing.
-      const normalized = parseRemoteConnectionInput(input.url, input.token)
-
-      if (editingId === 'new') {
-        try {
-          const info = await fetchRemoteServerInfo(
-            normalized.url,
-            normalized.token
-          )
-          warnRemoteVersionMismatch(info.appVersion)
-        } catch (probeError) {
-          // Still allow save/connect; transport/recovery handles auth/network.
-          // Surface probe failures only when we cannot normalize further.
-          if (
-            probeError instanceof Error &&
-            probeError.message.includes('Invalid access token')
-          ) {
-            setError(probeError.message)
-            return
-          }
-        }
-        addRemoteConnection(input)
-        setEditingId(null)
-        return
-      }
-      if (editingId) {
-        const updated = updateRemoteConnection(editingId, input)
-        // Probe after save so the list shows the new version promptly.
-        void refreshVersions(
-          connections.map(item => (item.id === editingId ? updated : item))
-        )
-        setEditingId(null)
-      }
-    } catch (submitError) {
-      setError(
-        submitError instanceof Error ? submitError.message : String(submitError)
-      )
-    } finally {
-      setConnectingId(null)
-    }
-  }
-
-  const readSshPorts = (sshPortRaw: string, jeanPortRaw: string) => {
-    const sshPort = Number(sshPortRaw || '22')
-    const jeanPort = Number(jeanPortRaw || '3456')
-    if (
-      !Number.isInteger(sshPort) ||
-      sshPort < 1 ||
-      sshPort > 65535 ||
-      !Number.isInteger(jeanPort) ||
-      jeanPort < 1 ||
-      jeanPort > 65535
-    ) {
-      throw new Error(
-        'SSH and Jean ports must be integers between 1 and 65535.'
-      )
-    }
-    return { sshPort, jeanPort }
-  }
-
-  const previewHostKey = async (
-    user: string,
-    host: string,
-    sshPort: number
-  ) => {
-    setInstalling(true)
-    setProgress('Reading the SSH host key…')
-    const preview = await invoke<SshHostKeyPreview>('preview_ssh_host_key', {
-      user,
-      host,
-      sshPort,
-    })
-    if (!preview?.fingerprint) {
-      throw new Error('Could not read an SSH host key for this server.')
-    }
-    setPendingHostKey(preview)
-    setProgress(null)
-    setInstalling(false)
-  }
-
-  const handleInstallSubmit = async (event: FormEvent) => {
-    event.preventDefault()
-    if (!native) {
-      setError('Remote install is only available in the native Jean app.')
-      return
-    }
-
-    const user = installForm.user.trim()
-    const host = installForm.host.trim()
-    if (!user || !host) {
-      setError('SSH user and host/IP are required.')
-      return
-    }
-
-    setError(null)
-    try {
-      const { sshPort } = readSshPorts(
-        installForm.sshPort,
-        installForm.jeanPort
-      )
-      await previewHostKey(user, host, sshPort)
-    } catch (installError) {
-      setError(
-        installError instanceof Error
-          ? installError.message
-          : String(installError)
-      )
-      setInstalling(false)
-      setProgress(null)
-    }
-  }
-
-  const handleTrustInstall = async () => {
-    if (!pendingHostKey) return
-    const user = installForm.user.trim()
-    const host = installForm.host.trim()
-    const { sshPort, jeanPort } = readSshPorts(
-      installForm.sshPort,
-      installForm.jeanPort
-    )
-    const profileId = generateId()
-    setError(null)
-    setInstalling(true)
-    setProgress('Installing jean-server on 127.0.0.1…')
-    try {
-      await invoke('trust_ssh_host_key', {
-        host: pendingHostKey.host,
-        canonicalHost: pendingHostKey.canonicalHost,
-        port: pendingHostKey.port,
-        keyType: pendingHostKey.keyType,
-        publicKey: pendingHostKey.publicKey,
-        fingerprint: pendingHostKey.fingerprint,
-      })
-      const result = await invoke<InstallRemoteResult>(
-        'install_remote_jean_server',
-        {
-          name: installForm.name.trim() || null,
-          user,
-          host,
-          sshPort,
-          jeanPort,
-          userInstall: null,
-          viaTunnel: true,
-          hostKeyFingerprint: pendingHostKey.fingerprint,
-          identityFile: installForm.identityFile.trim() || null,
-          profileId,
-        }
-      )
-      if (!result.ready || !result.profileId) {
-        throw new Error(result.log || 'The SSH tunnel did not become ready.')
-      }
-      addSshRemoteConnection({
-        id: result.profileId,
-        name: result.name,
-        user,
-        host,
-        sshPort,
-        identityFile: installForm.identityFile.trim() || undefined,
-        remotePort: jeanPort,
-        hostKeyFingerprint:
-          result.hostKeyFingerprint || pendingHostKey.fingerprint,
-        localPort: localPortFromUrl(result.localUrl),
-      })
-      setEditingId(null)
-      setPendingHostKey(null)
-      setInstalling(false)
-      setProgress(null)
-    } catch (installError) {
-      setError(
-        installError instanceof Error
-          ? installError.message
-          : String(installError)
-      )
-      setInstalling(false)
-      setProgress(null)
-    }
-  }
-
-  const handleTunnelSubmit = async (event: FormEvent) => {
-    event.preventDefault()
-    if (!native) {
-      setError('SSH tunnels are only available in the native Jean app.')
-      return
-    }
-    const user = tunnelForm.user.trim()
-    const host = tunnelForm.host.trim()
-    const token = tunnelForm.token.trim()
-    if (!user || !host) {
-      setError('SSH user and host/IP are required.')
-      return
-    }
-    if (editingId === 'new' && !token) {
-      setError('Access token is required.')
-      return
-    }
-    setError(null)
-    try {
-      const { sshPort } = readSshPorts(tunnelForm.sshPort, tunnelForm.jeanPort)
-      await previewHostKey(user, host, sshPort)
-    } catch (tunnelError) {
-      setError(
-        tunnelError instanceof Error ? tunnelError.message : String(tunnelError)
-      )
-      setInstalling(false)
-      setProgress(null)
-    }
-  }
-
-  const handleTrustTunnel = async () => {
-    if (!pendingHostKey) return
-    const user = tunnelForm.user.trim()
-    const host = tunnelForm.host.trim()
-    const { sshPort, jeanPort } = readSshPorts(
-      tunnelForm.sshPort,
-      tunnelForm.jeanPort
-    )
-    const profileId =
-      editingId && editingId !== 'new' ? editingId : generateId()
-    const token = tunnelForm.token.trim()
-    setError(null)
-    setInstalling(true)
-    setProgress('Opening the SSH tunnel…')
-    try {
-      await invoke('trust_ssh_host_key', {
-        host: pendingHostKey.host,
-        canonicalHost: pendingHostKey.canonicalHost,
-        port: pendingHostKey.port,
-        keyType: pendingHostKey.keyType,
-        publicKey: pendingHostKey.publicKey,
-        fingerprint: pendingHostKey.fingerprint,
-      })
-      if (token) {
-        await invoke('store_ssh_profile_secret', { profileId, token })
-      }
-      const input = {
-        id: profileId,
-        name: tunnelForm.name,
-        token: token || undefined,
-        user,
-        host,
-        sshPort,
-        identityFile: tunnelForm.identityFile.trim() || undefined,
-        remotePort: jeanPort,
-        hostKeyFingerprint: pendingHostKey.fingerprint,
-      }
-      if (editingId && editingId !== 'new') {
-        updateSshRemoteConnection(profileId, input)
-      } else {
-        addSshRemoteConnection(input)
-      }
-      await invoke('start_ssh_tunnel', {
-        profileId,
-        user,
-        host,
-        sshPort,
-        identityFile: tunnelForm.identityFile.trim() || null,
-        remoteHost: '127.0.0.1',
-        remotePort: jeanPort,
-        localPort: null,
-        hostKeyFingerprint: pendingHostKey.fingerprint,
-      })
-      setEditingId(null)
-      setPendingHostKey(null)
-      setInstalling(false)
-      setProgress(null)
-    } catch (tunnelError) {
-      setError(
-        tunnelError instanceof Error ? tunnelError.message : String(tunnelError)
-      )
-      setInstalling(false)
-      setProgress(null)
-    }
-  }
-
-  const browseIdentityFile = async (target: 'install' | 'tunnel') => {
-    const { nativeInvoke } = await import('@/lib/native-bridge')
-    const selected = await nativeInvoke<string | null>('dialog_open', {
-      title: 'SSH identity file',
-    })
-    if (typeof selected !== 'string') return
-    if (target === 'install') {
-      setInstallForm(current => ({ ...current, identityFile: selected }))
-    } else {
-      setTunnelForm(current => ({ ...current, identityFile: selected }))
-    }
-  }
-
-  const handleDelete = (id: string) => {
-    removeRemoteConnection(id)
-  }
 
   const retryTunnel = async (connection: RemoteConnection) => {
     if (!connection.sshTunnel) return
@@ -763,9 +278,24 @@ export function RemoteConnectionsDialog({
     }
   }
 
-  const isNew = editingId === 'new'
-  const showInstallForm = isNew && addMode === 'install' && native
-  const showTunnelForm = Boolean(editingId) && addMode === 'tunnel' && native
+  const { phase } = ssh
+  const steps = phase.kind === 'trust' || phase.kind === 'connecting'
+  const running = phase.kind === 'connecting' && !phase.failed
+  const showList =
+    !steps && (view.kind === 'list' || (view.kind === 'edit' && !editing))
+  const title = steps
+    ? sshStepsTitle(phase)
+    : editing
+      ? `Edit ${editing.name}`
+      : view.kind === 'add'
+        ? 'Add remote'
+        : 'Connections'
+  const sshProps = {
+    sshBusy: phase.kind === 'checking',
+    sshError: ssh.error,
+    onSshConnect: (request: SshConnectRequest) => void ssh.begin(request),
+    onDone: () => showView(LIST),
+  }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -783,561 +313,87 @@ export function RemoteConnectionsDialog({
         </DialogTrigger>
       )}
       {/* Above RemoteConnectionRecovery (z-100) so Edit connection works while offline. */}
-      <DialogContent className="sm:max-w-md z-[110]" overlayClassName="z-[110]">
-        <DialogHeader>
-          <DialogTitle>Connections</DialogTitle>
+      <DialogContent
+        className="z-[110] gap-0 overflow-hidden p-0 outline-none sm:max-w-xl"
+        showCloseButton={false}
+        overlayClassName="z-[110]"
+        onOpenAutoFocus={event => {
+          // Focus the address field, or nothing: no control starts highlighted.
+          event.preventDefault()
+          const content = event.currentTarget as HTMLElement
+          const field = content.querySelector<HTMLElement>('[role="combobox"]')
+          ;(field ?? content).focus()
+        }}
+      >
+        <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border px-3">
+          {!showList && !running && (
+            <button
+              type="button"
+              aria-label="Back"
+              // From the trust and progress steps, back returns to the form.
+              onClick={() => (steps ? ssh.reset() : showView(LIST))}
+              className="-ml-1 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronLeft className="size-3.5" />
+            </button>
+          )}
+          <DialogTitle className="min-w-0 flex-1 truncate text-sm font-medium">
+            {title}
+          </DialogTitle>
           <DialogDescription className="sr-only">
             Manage the Jean servers used by the combined dashboard.
           </DialogDescription>
-        </DialogHeader>
+          {showList && (
+            <button
+              type="button"
+              onClick={() => showView({ kind: 'add', pairing: null })}
+              className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="size-3.5" />
+              Add remote
+            </button>
+          )}
+          <DialogClose
+            aria-label="Close"
+            className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-3.5" />
+          </DialogClose>
+        </div>
 
-        {editingId ? (
-          showInstallForm ? (
-            pendingHostKey ? (
-              <HostKeyConfirm
-                preview={pendingHostKey}
-                busy={installing}
-                progress={progress}
-                error={error}
-                confirmLabel="Trust and install"
-                onCancel={() => {
-                  if (installing) return
-                  setPendingHostKey(null)
-                  setError(null)
-                }}
-                onConfirm={() => void handleTrustInstall()}
+        <div className="min-h-0 overflow-y-auto">
+          {steps && (
+            <div className="p-4">
+              <SshConnectSteps
+                phase={phase}
+                error={ssh.error}
+                onTrust={() => void ssh.trust()}
+                onCancel={ssh.reset}
               />
-            ) : (
-              <form className="space-y-4" onSubmit={handleInstallSubmit}>
-                {native && (
-                  <AddModeTabs
-                    mode={addMode}
-                    onChange={mode => {
-                      if (installing) return
-                      setAddMode(mode)
-                      setError(null)
-                    }}
-                    disabled={installing}
-                  />
-                )}
-                <div className="space-y-1.5">
-                  <Label htmlFor="remote-install-name">Name</Label>
-                  <Input
-                    id="remote-install-name"
-                    value={installForm.name}
-                    onChange={event =>
-                      setInstallForm(current => ({
-                        ...current,
-                        name: event.target.value,
-                      }))
-                    }
-                    placeholder="Build server"
-                    disabled={installing}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="remote-install-user">SSH user</Label>
-                    <Input
-                      id="remote-install-user"
-                      value={installForm.user}
-                      onChange={event =>
-                        setInstallForm(current => ({
-                          ...current,
-                          user: event.target.value,
-                        }))
-                      }
-                      placeholder="ubuntu"
-                      required
-                      disabled={installing}
-                      autoComplete="username"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="remote-install-host">Host / IP</Label>
-                    <Input
-                      id="remote-install-host"
-                      value={installForm.host}
-                      onChange={event =>
-                        setInstallForm(current => ({
-                          ...current,
-                          host: event.target.value,
-                        }))
-                      }
-                      placeholder="192.168.1.50"
-                      required
-                      disabled={installing}
-                    />
-                  </div>
-                </div>
-                <AdvancedOptions>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="remote-install-ssh-port">SSH port</Label>
-                      <Input
-                        id="remote-install-ssh-port"
-                        type="number"
-                        min={1}
-                        max={65535}
-                        value={installForm.sshPort}
-                        onChange={event =>
-                          setInstallForm(current => ({
-                            ...current,
-                            sshPort: event.target.value,
-                          }))
-                        }
-                        disabled={installing}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="remote-install-jean-port">
-                        Jean port
-                      </Label>
-                      <Input
-                        id="remote-install-jean-port"
-                        type="number"
-                        min={1}
-                        max={65535}
-                        value={installForm.jeanPort}
-                        onChange={event =>
-                          setInstallForm(current => ({
-                            ...current,
-                            jeanPort: event.target.value,
-                          }))
-                        }
-                        disabled={installing}
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="remote-install-identity">
-                      Identity file (optional)
-                    </Label>
-                    <div className="flex gap-2">
-                      <Input
-                        id="remote-install-identity"
-                        value={installForm.identityFile}
-                        onChange={event =>
-                          setInstallForm(current => ({
-                            ...current,
-                            identityFile: event.target.value,
-                          }))
-                        }
-                        placeholder="SSH agent or default keys"
-                        disabled={installing}
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={installing}
-                        onClick={() => void browseIdentityFile('install')}
-                      >
-                        Browse
-                      </Button>
-                    </div>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Key or agent auth only. Jean installs jean-server on
-                    127.0.0.1 and opens an SSH tunnel. You confirm the host key
-                    before anything is saved. Password login is not supported.
-                  </p>
-                </AdvancedOptions>
-                <p className="text-xs text-muted-foreground">
-                  Needs SSH key access (no password).
-                </p>
-                {progress && (
-                  <div className="flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
-                    <Spinner className="mt-0.5 size-3.5 shrink-0" />
-                    <span>{progress}</span>
-                  </div>
-                )}
-                {error && (
-                  <p className="whitespace-pre-wrap text-sm text-destructive">
-                    {error}
-                  </p>
-                )}
-                <DialogFooter>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setEditingId(null)}
-                    disabled={installing}
-                  >
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={installing}>
-                    {installing ? (
-                      <>
-                        <Spinner className="mr-2 size-4" />
-                        Installing…
-                      </>
-                    ) : (
-                      <>
-                        <HardDriveDownload className="mr-2 size-4" />
-                        Install & Connect
-                      </>
-                    )}
-                  </Button>
-                </DialogFooter>
-              </form>
-            )
-          ) : showTunnelForm ? (
-            pendingHostKey ? (
-              <HostKeyConfirm
-                preview={pendingHostKey}
-                busy={installing}
-                progress={progress}
-                error={error}
-                confirmLabel="Trust and connect"
-                onCancel={() => {
-                  if (installing) return
-                  setPendingHostKey(null)
-                  setError(null)
-                }}
-                onConfirm={() => void handleTrustTunnel()}
+            </div>
+          )}
+          {/* Stays mounted during the steps, so Back keeps what was typed. */}
+          <div hidden={steps}>
+            {view.kind === 'add' && (
+              <AddRemote
+                key={view.pairing?.url ?? 'new'}
+                pairing={view.pairing}
+                sshAvailable={native && hasLocalMachine()}
+                {...sshProps}
               />
-            ) : (
-              <form className="space-y-4" onSubmit={handleTunnelSubmit}>
-                {isNew && (
-                  <AddModeTabs
-                    mode={addMode}
-                    onChange={mode => {
-                      if (installing) return
-                      setAddMode(mode)
-                      setPendingHostKey(null)
-                      setError(null)
-                    }}
-                    disabled={installing}
-                  />
-                )}
-                <div className="space-y-1.5">
-                  <Label htmlFor="ssh-tunnel-name">Name</Label>
-                  <Input
-                    id="ssh-tunnel-name"
-                    value={tunnelForm.name}
-                    onChange={event =>
-                      setTunnelForm(current => ({
-                        ...current,
-                        name: event.target.value,
-                      }))
-                    }
-                    placeholder="Build server"
-                    disabled={installing}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="ssh-tunnel-user">SSH user</Label>
-                    <Input
-                      id="ssh-tunnel-user"
-                      value={tunnelForm.user}
-                      onChange={event =>
-                        setTunnelForm(current => ({
-                          ...current,
-                          user: event.target.value,
-                        }))
-                      }
-                      placeholder="ubuntu"
-                      required
-                      disabled={installing}
-                      autoComplete="username"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="ssh-tunnel-host">Host / IP</Label>
-                    <Input
-                      id="ssh-tunnel-host"
-                      value={tunnelForm.host}
-                      onChange={event =>
-                        setTunnelForm(current => ({
-                          ...current,
-                          host: event.target.value,
-                        }))
-                      }
-                      placeholder="192.168.1.50"
-                      required
-                      disabled={installing}
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="ssh-tunnel-token">Access token</Label>
-                  <Input
-                    id="ssh-tunnel-token"
-                    type="password"
-                    value={tunnelForm.token}
-                    onChange={event =>
-                      setTunnelForm(current => ({
-                        ...current,
-                        token: event.target.value,
-                      }))
-                    }
-                    placeholder={
-                      isNew
-                        ? 'Token from the remote jean-server'
-                        : 'Leave blank to keep the stored token'
-                    }
-                    disabled={installing}
-                  />
-                </div>
-                <AdvancedOptions>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="ssh-tunnel-ssh-port">SSH port</Label>
-                      <Input
-                        id="ssh-tunnel-ssh-port"
-                        type="number"
-                        min={1}
-                        max={65535}
-                        value={tunnelForm.sshPort}
-                        onChange={event =>
-                          setTunnelForm(current => ({
-                            ...current,
-                            sshPort: event.target.value,
-                          }))
-                        }
-                        disabled={installing}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="ssh-tunnel-jean-port">Jean port</Label>
-                      <Input
-                        id="ssh-tunnel-jean-port"
-                        type="number"
-                        min={1}
-                        max={65535}
-                        value={tunnelForm.jeanPort}
-                        onChange={event =>
-                          setTunnelForm(current => ({
-                            ...current,
-                            jeanPort: event.target.value,
-                          }))
-                        }
-                        disabled={installing}
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="ssh-tunnel-identity">
-                      Identity file (optional)
-                    </Label>
-                    <div className="flex gap-2">
-                      <Input
-                        id="ssh-tunnel-identity"
-                        value={tunnelForm.identityFile}
-                        onChange={event =>
-                          setTunnelForm(current => ({
-                            ...current,
-                            identityFile: event.target.value,
-                          }))
-                        }
-                        placeholder="SSH agent or default keys"
-                        disabled={installing}
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={installing}
-                        onClick={() => void browseIdentityFile('tunnel')}
-                      >
-                        Browse
-                      </Button>
-                    </div>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Connects to a loopback-only jean-server through `ssh -N`.
-                    The desktop talks to 127.0.0.1. The token stays in the OS
-                    secret store.
-                  </p>
-                </AdvancedOptions>
-                {progress && (
-                  <div className="flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
-                    <Spinner className="mt-0.5 size-3.5 shrink-0" />
-                    <span>{progress}</span>
-                  </div>
-                )}
-                {error && (
-                  <p className="whitespace-pre-wrap text-sm text-destructive">
-                    {error}
-                  </p>
-                )}
-                <DialogFooter>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setEditingId(null)}
-                    disabled={installing}
-                  >
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={installing}>
-                    {installing ? (
-                      <>
-                        <Spinner className="mr-2 size-4" />
-                        Connecting…
-                      </>
-                    ) : (
-                      <>
-                        <KeyRound className="mr-2 size-4" />
-                        {isNew ? 'Connect' : 'Save'}
-                      </>
-                    )}
-                  </Button>
-                </DialogFooter>
-              </form>
-            )
-          ) : (
-            <form className="space-y-4" onSubmit={handleUrlSubmit}>
-              {isNew && native && (
-                <AddModeTabs
-                  mode={addMode}
-                  onChange={mode => {
-                    setAddMode(mode)
-                    setError(null)
-                  }}
-                  disabled={connectingId !== null}
-                />
-              )}
-              {isNew && isJeanMobileShell() && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  onClick={() => void scanPairingCode()}
-                  disabled={connectingId !== null}
-                >
-                  <Qr className="size-4" />
-                  Scan QR code
-                </Button>
-              )}
-              <div className="space-y-1.5">
-                <Label htmlFor="remote-name">Name</Label>
-                <Input
-                  id="remote-name"
-                  value={form.name}
-                  onChange={event =>
-                    setForm(current => ({
-                      ...current,
-                      name: event.target.value,
-                    }))
-                  }
-                  placeholder="Build server"
-                  disabled={connectingId !== null}
+            )}
+            {editing && (
+              <div className="p-4">
+                <EditRemote
+                  key={editing.id}
+                  connection={editing}
+                  {...sshProps}
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="remote-url">Web Access URL</Label>
-                <Input
-                  id="remote-url"
-                  value={form.url}
-                  onChange={event => setUrlOrPairingLink(event.target.value)}
-                  placeholder="https://jean.example.com/?token=..."
-                  required
-                  disabled={connectingId !== null}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="remote-token">Access token</Label>
-                <Input
-                  id="remote-token"
-                  type="password"
-                  value={form.token}
-                  onChange={event =>
-                    setForm(current => ({
-                      ...current,
-                      token: event.target.value,
-                    }))
-                  }
-                  placeholder="Optional when included in the URL"
-                  disabled={connectingId !== null}
-                />
-              </div>
-              <AdvancedOptions>
-                <div className="space-y-2">
-                  <div>
-                    <p className="text-sm font-medium">SSH for editor (Zed)</p>
-                    <p className="text-xs text-muted-foreground">
-                      Used when Open in Editor runs against this remote.
-                      Defaults host to the Web Access hostname when left blank.
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="remote-ssh-user">SSH user</Label>
-                      <Input
-                        id="remote-ssh-user"
-                        value={form.sshUser}
-                        onChange={event =>
-                          setForm(current => ({
-                            ...current,
-                            sshUser: event.target.value,
-                          }))
-                        }
-                        placeholder="ubuntu"
-                        autoComplete="username"
-                        disabled={connectingId !== null}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="remote-ssh-host">SSH host</Label>
-                      <Input
-                        id="remote-ssh-host"
-                        value={form.sshHost}
-                        onChange={event =>
-                          setForm(current => ({
-                            ...current,
-                            sshHost: event.target.value,
-                          }))
-                        }
-                        placeholder="Same as Web Access host"
-                        disabled={connectingId !== null}
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="remote-ssh-port">SSH port</Label>
-                    <Input
-                      id="remote-ssh-port"
-                      type="number"
-                      min={1}
-                      max={65535}
-                      value={form.sshPort}
-                      onChange={event =>
-                        setForm(current => ({
-                          ...current,
-                          sshPort: event.target.value,
-                        }))
-                      }
-                      disabled={connectingId !== null}
-                    />
-                  </div>
-                </div>
-              </AdvancedOptions>
-              {error && <p className="text-sm text-destructive">{error}</p>}
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setEditingId(null)
-                    setError(null)
-                  }}
-                  disabled={connectingId !== null}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={connectingId !== null}>
-                  {connectingId !== null && (
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                  )}
-                  {isNew ? 'Save & Connect' : 'Save'}
-                </Button>
-              </DialogFooter>
-            </form>
-          )
-        ) : (
-          <div>
-            <div className="divide-y">
+            )}
+          </div>
+          {showList && (
+            <div className="p-2">
               {hasLocalMachine() && (
                 <ConnectionRow
                   name="Local"
@@ -1383,8 +439,8 @@ export function RemoteConnectionsDialog({
                     }
                     versionLabel={versionLabel}
                     versionWarning={mismatch}
-                    onEdit={() => beginEdit(connection)}
-                    onDelete={() => handleDelete(connection.id)}
+                    onEdit={() => showView({ kind: 'edit', id: connection.id })}
+                    onDelete={() => removeRemoteConnection(connection.id)}
                     enabled={native ? connection.enabled : undefined}
                     onEnabledChange={
                       native
@@ -1395,29 +451,16 @@ export function RemoteConnectionsDialog({
                   />
                 )
               })}
+              {error && (
+                <p className="px-2 py-1 text-sm text-destructive">{error}</p>
+              )}
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-3 w-full"
-              onClick={() => beginAdd()}
-            >
-              <Plus className="mr-2 size-4" />
-              Add remote
-            </Button>
-          </div>
-        )}
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   )
 }
-
-const ADD_MODE_TABS: { id: AddMode; label: string }[] = [
-  { id: 'install', label: 'Install via SSH' },
-  { id: 'tunnel', label: 'SSH tunnel' },
-  { id: 'url', label: 'Existing URL' },
-]
 
 function connectionDetail(
   connection: RemoteConnection,
@@ -1432,112 +475,6 @@ function connectionDetail(
   if (status === 'failed') return `${endpoint} · tunnel failed`
   if (status === 'connecting') return `${endpoint} · connecting`
   return `${endpoint} · SSH tunnel`
-}
-
-function HostKeyConfirm({
-  preview,
-  busy,
-  progress,
-  error,
-  confirmLabel,
-  onCancel,
-  onConfirm,
-}: {
-  preview: SshHostKeyPreview
-  busy: boolean
-  progress: string | null
-  error: string | null
-  confirmLabel: string
-  onCancel: () => void
-  onConfirm: () => void
-}) {
-  return (
-    <div className="space-y-4">
-      <div className="space-y-2">
-        <p className="text-sm">
-          Confirm this SSH host key for {preview.host}
-          {preview.canonicalHost !== preview.host
-            ? ` (${preview.canonicalHost})`
-            : ''}
-          .
-        </p>
-        <p className="break-all rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs">
-          {preview.keyType} {preview.fingerprint}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Jean pins this key and refuses to connect if it changes. Password
-          login stays disabled.
-        </p>
-      </div>
-      {progress && (
-        <div className="flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
-          <Spinner className="mt-0.5 size-3.5 shrink-0" />
-          <span>{progress}</span>
-        </div>
-      )}
-      {error && (
-        <p className="whitespace-pre-wrap text-sm text-destructive">{error}</p>
-      )}
-      <DialogFooter>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onCancel}
-          disabled={busy}
-        >
-          Back
-        </Button>
-        <Button type="button" onClick={onConfirm} disabled={busy}>
-          {busy ? <Spinner className="mr-2 size-4" /> : null}
-          {confirmLabel}
-        </Button>
-      </DialogFooter>
-    </div>
-  )
-}
-
-function AddModeTabs({
-  mode,
-  onChange,
-  disabled = false,
-}: {
-  mode: AddMode
-  onChange: (mode: AddMode) => void
-  disabled?: boolean
-}) {
-  // SSH needs the local machine's tunnel: the phone app adds URLs only.
-  if (!hasLocalMachine()) return null
-  return (
-    <div
-      role="tablist"
-      aria-label="Add connection method"
-      className="flex border-b border-border"
-    >
-      {ADD_MODE_TABS.map(tab => {
-        const selected = mode === tab.id
-        return (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            disabled={disabled}
-            onClick={() => onChange(tab.id)}
-            className={cn(
-              'flex-1 whitespace-nowrap px-2 py-2 text-sm font-medium transition-colors',
-              'border-b-2 hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              'disabled:pointer-events-none disabled:opacity-50',
-              selected
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground'
-            )}
-          >
-            {tab.label}
-          </button>
-        )
-      })}
-    </div>
-  )
 }
 
 function ConnectionRow({
@@ -1564,86 +501,85 @@ function ConnectionRow({
   onEnabledChange?: (enabled: boolean) => void
 }) {
   return (
-    <div className="py-2">
-      <div className="flex w-full items-center gap-2 text-left text-sm font-medium">
-        {onEnabledChange && (
-          <Checkbox
-            checked={enabled}
-            onCheckedChange={checked => onEnabledChange(checked === true)}
-            aria-label={`Show ${name} in dashboard`}
-            title="Show in dashboard"
-          />
-        )}
-        <span
-          className={cn(
-            'size-2 shrink-0 rounded-full',
-            CONNECTION_TONE_DOT[tone]
-          )}
-        />
-        <span className="min-w-0 flex-1 truncate">{name}</span>
-        {versionWarning ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="shrink-0 text-xs font-normal text-warning">
-                {versionLabel}
-                {' · mismatch'}
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>
-              Remote version differs from this app
-            </TooltipContent>
-          </Tooltip>
-        ) : (
-          <span className="shrink-0 text-xs font-normal text-muted-foreground">
-            {versionLabel}
-          </span>
-        )}
-      </div>
-      <div
+    <div className={cn(compactRowClass(false, false, false), 'cursor-default')}>
+      {onEnabledChange && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            {/* The wrapper keeps the tooltip's data-state off the checkbox. */}
+            <span className="inline-flex shrink-0">
+              <Checkbox
+                checked={enabled}
+                onCheckedChange={checked => onEnabledChange(checked === true)}
+                aria-label={`Show ${name} in dashboard`}
+              />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>Show in dashboard</TooltipContent>
+        </Tooltip>
+      )}
+      <span
         className={cn(
-          'flex min-h-7 items-center gap-1',
-          onEnabledChange ? 'ml-10' : 'ml-4'
+          'size-2 shrink-0 rounded-full',
+          CONNECTION_TONE_DOT[tone]
         )}
+      />
+      <span className="min-w-0 max-w-1/2 truncate font-medium" title={name}>
+        {name}
+      </span>
+      <span
+        className="min-w-0 flex-1 truncate text-xs text-muted-foreground"
+        title={detail}
       >
-        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-          {detail}
-        </span>
-        {onRetry && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-xs"
-            onClick={onRetry}
-          >
-            Retry
-          </Button>
-        )}
+        {detail}
+      </span>
+      {onRetry && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-6 px-2 text-xs"
+          onClick={onRetry}
+        >
+          Retry
+        </Button>
+      )}
+      <RowActions shown={false}>
         {onEdit && (
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="text-muted-foreground"
+            className={ROW_ACTION_BUTTON}
             aria-label={`Edit ${name}`}
             onClick={onEdit}
           >
             <Pencil className="size-3.5" />
-          </Button>
+          </button>
         )}
         {onDelete && (
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="text-muted-foreground hover:text-destructive"
+            className={cn(ROW_ACTION_BUTTON, 'hover:text-destructive')}
             aria-label={`Delete ${name}`}
             onClick={onDelete}
           >
             <Trash2 className="size-3.5" />
-          </Button>
+          </button>
         )}
-      </div>
+      </RowActions>
+      {versionWarning ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="shrink-0 text-xs tabular-nums text-warning">
+              {versionLabel}
+              {' · mismatch'}
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>Remote version differs from this app</TooltipContent>
+        </Tooltip>
+      ) : (
+        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+          {versionLabel}
+        </span>
+      )}
     </div>
   )
 }

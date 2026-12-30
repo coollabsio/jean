@@ -40,6 +40,8 @@ vi.mock('@/lib/remote-connections', () => ({
   LOCAL_CONNECTION_ID: 'local',
   addRemoteConnection,
   addSshRemoteConnection,
+  getRemoteConnections: () => [],
+  updateSshRemoteConnection: vi.fn(),
   markConnectionSwitch,
   parseOptionalSshPort: (raw: string) => {
     const trimmed = raw.trim()
@@ -102,16 +104,13 @@ const INSTALL_RESULT = {
   pendingTunnel: false,
 }
 
-async function confirmHostKey() {
-  fireEvent.click(screen.getByRole('button', { name: /Install & Connect/i }))
+/** Type the address, connect, and trust the host key. */
+async function connectOverSsh() {
+  typeAddress('ubuntu@192.168.1.50')
+  fireEvent.click(screen.getByRole('option', { name: /192.168.1.50/ }))
   expect(await screen.findByText(/SHA256:abc/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /Trust and install/i }))
+  fireEvent.click(screen.getByRole('button', { name: 'Trust and connect' }))
 }
-
-const SSH_HOSTS = [
-  { alias: 'devbox', hostName: '10.0.0.5', user: 'deploy', port: 2222 },
-  { alias: 'plain', hostName: null, user: null, port: null },
-]
 
 /** Route mocked invoke calls by command name. */
 function mockCommands(handlers: Record<string, (args?: unknown) => unknown>) {
@@ -122,18 +121,14 @@ function mockCommands(handlers: Record<string, (args?: unknown) => unknown>) {
   })
 }
 
-function fillSshTarget(user = 'ubuntu', host = '192.168.1.50') {
-  fireEvent.change(screen.getByLabelText('SSH user'), {
-    target: { value: user },
+const typeAddress = (value: string) =>
+  fireEvent.change(screen.getByRole('combobox', { name: 'Server address' }), {
+    target: { value },
   })
-  fireEvent.change(screen.getByLabelText('Host / IP'), {
-    target: { value: host },
-  })
-}
 
-function phaseState(phase: string) {
+function stepState(step: string) {
   return document
-    .querySelector(`[data-phase="${phase}"]`)
+    .querySelector(`[data-step="${step}"]`)
     ?.getAttribute('data-state')
 }
 
@@ -158,17 +153,7 @@ describe('RemoteSetupStep', () => {
     const onComplete = vi.fn()
     render(<RemoteSetupStep onComplete={onComplete} />)
 
-    expect(
-      screen.getByRole('tab', { name: /Install via SSH/i })
-    ).toBeInTheDocument()
-
-    fireEvent.change(screen.getByLabelText('SSH user'), {
-      target: { value: 'ubuntu' },
-    })
-    fireEvent.change(screen.getByLabelText('Host / IP'), {
-      target: { value: '192.168.1.50' },
-    })
-    await confirmHostKey()
+    await connectOverSsh()
 
     await waitFor(() => {
       expect(invoke).toHaveBeenCalledWith('install_remote_jean_server', {
@@ -180,6 +165,7 @@ describe('RemoteSetupStep', () => {
         userInstall: null,
         viaTunnel: true,
         hostKeyFingerprint: 'SHA256:abc',
+        identityFile: null,
         profileId: expect.any(String),
       })
       expect(addSshRemoteConnection).toHaveBeenCalled()
@@ -189,117 +175,35 @@ describe('RemoteSetupStep', () => {
     })
   })
 
-  it('connects with an existing Web Access URL', async () => {
+  it('connects to a web address', async () => {
     mockCommands({ list_ssh_config_hosts: () => [] })
     const onComplete = vi.fn()
     render(<RemoteSetupStep onComplete={onComplete} />)
 
-    fireEvent.click(screen.getByRole('tab', { name: /Existing URL/i }))
-    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }))
-    fireEvent.change(screen.getByLabelText('Name'), {
-      target: { value: 'Build server' },
-    })
-    fireEvent.change(screen.getByLabelText('Web Access URL'), {
-      target: { value: 'https://jean.example.com/?token=secret' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Save & Connect' }))
+    typeAddress('https://jean.example.com/?token=secret')
+    fireEvent.click(screen.getByRole('option', { name: /jean.example.com/ }))
 
-    await waitFor(() => {
-      expect(addRemoteConnection).toHaveBeenCalledWith({
-        name: 'Build server',
-        url: 'https://jean.example.com/?token=secret',
-        token: '',
-        sshUser: undefined,
-        sshHost: undefined,
-        sshPort: 22,
-      })
-      expect(selectConnection).not.toHaveBeenCalled()
+    await waitFor(() =>
       expect(onComplete).toHaveBeenCalledExactlyOnceWith('remote-1')
-    })
+    )
+    expect(addRemoteConnection).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: 'https://jean.example.com',
+        token: 'secret',
+      })
+    )
+    expect(selectConnection).not.toHaveBeenCalled()
   })
 
-  it('fills the fields from an SSH config host', async () => {
-    mockCommands({ list_ssh_config_hosts: () => SSH_HOSTS })
-    render(<RemoteSetupStep onComplete={vi.fn()} />)
-
-    fireEvent.click(await screen.findByRole('button', { name: 'devbox' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }))
-
-    expect(screen.getByLabelText('SSH user')).toHaveValue('deploy')
-    expect(screen.getByLabelText('Host / IP')).toHaveValue('devbox')
-    expect(screen.getByLabelText('SSH port')).toHaveValue(2222)
-    expect(screen.getByLabelText('Name')).toHaveValue('devbox')
-
-    // A host without options keeps the typed user and resets the port.
-    fireEvent.click(screen.getByRole('button', { name: 'plain' }))
-    expect(screen.getByLabelText('SSH user')).toHaveValue('deploy')
-    expect(screen.getByLabelText('Host / IP')).toHaveValue('plain')
-    expect(screen.getByLabelText('SSH port')).toHaveValue(22)
-    expect(screen.getByLabelText('Name')).toHaveValue('plain')
-  })
-
-  it('hides the SSH host picker outside the native app', () => {
+  it('does not offer SSH outside the native app', () => {
     isNativeApp.mockReturnValue(false)
     render(<RemoteSetupStep onComplete={vi.fn()} />)
-    expect(screen.queryByText('From SSH config')).not.toBeInTheDocument()
+    typeAddress('ubuntu@192.168.1.50')
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
     expect(invoke).not.toHaveBeenCalled()
   })
 
-  it('tests SSH and shows the remote system', async () => {
-    mockCommands({
-      list_ssh_config_hosts: () => [],
-      test_ssh_connection: () => 'Linux x86_64\n',
-    })
-    render(<RemoteSetupStep onComplete={vi.fn()} />)
-
-    fillSshTarget()
-    fireEvent.click(screen.getByRole('button', { name: /Test SSH/i }))
-
-    expect(
-      await screen.findByText('Connected · Linux x86_64')
-    ).toBeInTheDocument()
-    expect(invoke).toHaveBeenCalledWith('test_ssh_connection', {
-      user: 'ubuntu',
-      host: '192.168.1.50',
-      sshPort: 22,
-    })
-  })
-
-  it('shows a test SSH failure and retries', async () => {
-    const testSsh = vi
-      .fn()
-      .mockRejectedValueOnce(
-        'SSH command failed (exit 255): Permission denied (publickey).\nmore detail'
-      )
-      .mockResolvedValueOnce('Linux aarch64')
-    mockCommands({
-      list_ssh_config_hosts: () => [],
-      test_ssh_connection: testSsh,
-    })
-    render(<RemoteSetupStep onComplete={vi.fn()} />)
-
-    fillSshTarget()
-    fireEvent.click(screen.getByRole('button', { name: /Test SSH/i }))
-
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent(
-      'SSH command failed (exit 255): Permission denied (publickey).'
-    )
-    expect(alert).not.toHaveTextContent('more detail')
-
-    fireEvent.click(screen.getByRole('button', { name: /Retry/i }))
-    expect(
-      await screen.findByText('Connected · Linux aarch64')
-    ).toBeInTheDocument()
-    expect(testSsh).toHaveBeenCalledTimes(2)
-    // Retry must not submit the install form.
-    expect(invoke).not.toHaveBeenCalledWith(
-      'install_remote_jean_server',
-      expect.anything()
-    )
-  })
-
-  it('updates install phases from progress events', async () => {
+  it('shows the tunnel step and skips the install for an existing server', async () => {
     let emit:
       | ((event: { payload: { step: string; message: string } }) => void)
       | undefined
@@ -324,34 +228,26 @@ describe('RemoteSetupStep', () => {
     const onComplete = vi.fn()
     render(<RemoteSetupStep onComplete={onComplete} />)
 
-    fillSshTarget()
-    await confirmHostKey()
+    await connectOverSsh()
 
     await waitFor(() => expect(emit).toBeDefined())
-    expect(phaseState('ssh')).toBe('active')
-    expect(phaseState('probe')).toBe('pending')
+    expect(stepState('ssh')).toBe('active')
+    expect(stepState('probe')).toBe('pending')
 
     act(() => {
       emit?.({ payload: { step: 'probe', message: 'Checking…' } })
     })
-    expect(phaseState('ssh')).toBe('done')
-    expect(phaseState('probe')).toBe('active')
+    expect(stepState('ssh')).toBe('done')
+    expect(stepState('probe')).toBe('active')
 
     // Existing server: install is skipped.
     act(() => {
       emit?.({
-        payload: { step: 'health', message: 'Checking readiness (2/24)…' },
+        payload: { step: 'tunnel', message: 'Opening the SSH tunnel…' },
       })
     })
-    expect(phaseState('install')).toBe('skipped')
-    expect(phaseState('health')).toBe('active')
-    expect(screen.getByText('Checking readiness (2/24)…')).toBeInTheDocument()
-
-    act(() => {
-      emit?.({ payload: { step: 'done', message: 'Ready.' } })
-    })
-    expect(phaseState('health')).toBe('done')
-    expect(phaseState('done')).toBe('done')
+    expect(stepState('install')).toBe('skipped')
+    expect(stepState('tunnel')).toBe('active')
 
     await act(async () => {
       finishInstall(INSTALL_RESULT)
@@ -392,8 +288,7 @@ describe('RemoteSetupStep', () => {
     const onComplete = vi.fn()
     render(<RemoteSetupStep onComplete={onComplete} />)
 
-    fillSshTarget()
-    await confirmHostKey()
+    await connectOverSsh()
     await waitFor(() => expect(emit).toBeDefined())
     act(() => {
       emit?.({ payload: { step: 'install', message: 'Installing…' } })
@@ -403,8 +298,8 @@ describe('RemoteSetupStep', () => {
       failInstall('system install failed (exit 1): curl missing\n\nfull log')
     })
 
-    expect(phaseState('install')).toBe('failed')
-    expect(phaseState('probe')).toBe('skipped')
+    expect(stepState('install')).toBe('failed')
+    expect(stepState('probe')).toBe('skipped')
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'system install failed (exit 1): curl missing'
     )
