@@ -66,6 +66,9 @@ const mocks = vi.hoisted(() => {
     ])
   )
   return {
+    finishRemote: () => {
+      // replaced by the RemoteSetupStep mock
+    },
     keys,
     cli: cli as Record<(typeof keys)[number], CliMock>,
     nativeApp: true,
@@ -278,9 +281,20 @@ vi.mock('@/services/preferences', () => ({
 vi.mock('./RemoteSetupStep', () => ({
   RemoteSetupStep: ({
     onComplete,
+    onConnectingChange,
   }: {
     onComplete: (serverId: string) => void
-  }) => <button onClick={() => onComplete('remote-1')}>Finish remote</button>,
+    onConnectingChange: (connecting: boolean) => void
+  }) => {
+    mocks.finishRemote = () => onComplete('remote-1')
+    return (
+      <>
+        <button onClick={() => onConnectingChange(true)}>Start remote</button>
+        <button onClick={() => onConnectingChange(false)}>Fail remote</button>
+        <button onClick={() => onComplete('remote-1')}>Finish remote</button>
+      </>
+    )
+  },
 }))
 
 vi.mock('./WslSetupStep', () => ({
@@ -771,7 +785,7 @@ describe('OnboardingDialog', () => {
         await screen.findByRole('button', { name: /Remote server/i })
       )
       expect(
-        await screen.findByText(/Jean installs itself over SSH/i)
+        await screen.findByText(/Connect over SSH, or paste a Jean URL/i)
       ).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Finish remote' }))
 
@@ -786,6 +800,33 @@ describe('OnboardingDialog', () => {
           'remote-1'
         )
       )
+    })
+
+    it('hides Back while the remote connects', async () => {
+      const user = userEvent.setup()
+      render(<OnboardingDialog />)
+      await user.click(
+        await screen.findByRole('button', { name: /Remote server/i })
+      )
+      await user.click(screen.getByRole('button', { name: 'Start remote' }))
+      expect(
+        screen.queryByRole('button', { name: 'Back' })
+      ).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Fail remote' }))
+      expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument()
+    })
+
+    it('does not jump when the remote connects after Back', async () => {
+      const user = userEvent.setup()
+      render(<OnboardingDialog />)
+      await user.click(
+        await screen.findByRole('button', { name: /Remote server/i })
+      )
+      await user.click(await screen.findByRole('button', { name: 'Back' }))
+      act(() => mocks.finishRemote())
+      expect(
+        screen.getByRole('button', { name: /Remote server/i })
+      ).toBeInTheDocument()
     })
 
     it('skips to done when the remote is already ready', async () => {

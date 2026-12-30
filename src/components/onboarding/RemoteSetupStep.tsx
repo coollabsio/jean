@@ -3,6 +3,7 @@
  * dialog. On success, the remote joins the native client's parallel connection
  * set and onboarding continues with backend setup on the remote.
  */
+import { useEffect } from 'react'
 import { ChevronLeft } from '@/components/icons/reicon'
 import { AddRemote } from '@/components/remote/AddRemote'
 import {
@@ -16,13 +17,24 @@ import { hasLocalMachine } from '@/lib/mobile-shell'
 interface RemoteSetupStepProps {
   /** Called with the new connection's server id. */
   onComplete: (serverId: string) => void
+  /** True while an SSH install or tunnel start runs. It cannot be cancelled. */
+  onConnectingChange?: (connecting: boolean) => void
 }
 
-export function RemoteSetupStep({ onComplete }: RemoteSetupStepProps) {
+export function RemoteSetupStep({
+  onComplete,
+  onConnectingChange,
+}: RemoteSetupStepProps) {
   const ssh = useSshConnect(onComplete)
   const { phase } = ssh
   const steps = phase.kind === 'trust' || phase.kind === 'connecting'
   const failed = phase.kind === 'connecting' && phase.failed
+  const connecting = phase.kind === 'connecting' && !phase.failed
+
+  useEffect(() => {
+    onConnectingChange?.(connecting)
+    return () => onConnectingChange?.(false)
+  }, [connecting, onConnectingChange])
 
   return (
     <div className="overflow-hidden rounded-lg border border-border">

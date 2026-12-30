@@ -250,6 +250,7 @@ function OnboardingDialogContent({
   const [needsPreselect, setNeedsPreselect] = useState(false)
   // Remote setup just finished; decide where to go once its statuses load.
   const [pendingRemoteCheck, setPendingRemoteCheck] = useState(false)
+  const [connectingRemote, setConnectingRemote] = useState(false)
   const [completing, setCompleting] = useState(false)
 
   // Seed for terminal IDs - each retry increments an attempt counter to force a fresh PTY
@@ -421,6 +422,8 @@ function OnboardingDialogContent({
   // the remote's statuses before deciding (pendingRemoteCheck effect).
   const handleRemoteReady = useCallback(
     (serverId: ServerId) => {
+      // The user went back while it connected: keep the server, do not jump.
+      if (stepRef.current !== 'remote-setup') return
       dbg('remote-setup complete on', serverId)
       onTargetServerChange(serverId)
       setSelectedBackends([])
@@ -539,7 +542,7 @@ function OnboardingDialogContent({
       case 'remote-setup':
         return {
           title: 'Connect a server',
-          description: 'Jean installs itself over SSH.',
+          description: 'Connect over SSH, or paste a Jean URL.',
         }
       case 'wsl-setup':
         return {
@@ -592,7 +595,8 @@ function OnboardingDialogContent({
   const canFinish =
     selectedBackends.some(b => flows[b].ready) ||
     (selectedBackends.length === 0 && onboardingManuallyTriggered)
-  const canGoBack = historyStack.length > 0 && step !== 'complete'
+  const canGoBack =
+    historyStack.length > 0 && step !== 'complete' && !connectingRemote
   const readyClis: CliType[] = [
     ...selectedBackends.filter(b => flows[b].ready),
     ...FORGE_CLI_IDS.filter(cli => flows[cli].ready),
@@ -643,7 +647,12 @@ function OnboardingDialogContent({
       case 'usage-mode':
         return <UsageModeStep onSelect={handleUsageModeSelect} />
       case 'remote-setup':
-        return <RemoteSetupStep onComplete={handleRemoteReady} />
+        return (
+          <RemoteSetupStep
+            onComplete={handleRemoteReady}
+            onConnectingChange={setConnectingRemote}
+          />
+        )
       case 'wsl-setup':
         return <WslSetupStep onComplete={handleWslComplete} />
       case 'backends':
