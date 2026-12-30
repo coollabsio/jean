@@ -350,6 +350,13 @@ tab row (`topLevelTabs` in `session-lifecycle.ts`): the lead's tab stays active
 while one is open. Only a sub-session whose lead is not in the same worktree
 list keeps its own tab. The mobile session switcher still lists them all.
 
+The sidebar Inbox lists leads (`groupInboxRows` in `RecentWorktreesList.tsx`).
+A sub-session has a row only while it works, indented under its lead. One that
+waits for the user or failed moves its lead to "Needs you" instead and puts a
+dot on the lead's row (orange: waiting, red: failed) unless the lead has its own
+mark. A pinned sub-session, or one whose lead is not in the list, keeps its own
+row. While an open sub-session has no row, its lead's row is highlighted.
+
 An open sub-session shows its parent session in the same panel and strip, above
 its own sub-sessions if it has any. A closed parent is not shown.
 

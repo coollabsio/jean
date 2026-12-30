@@ -123,34 +123,43 @@ export function isSnoozedByHand(
   return at !== undefined && at >= row.lastActivityAt
 }
 
+/** Waiting wins over failed: that sub-session stops until the user answers. */
+export type SubSessionNeed = 'waiting' | 'failed'
+
+function needsUser(status: InboxRowStatus): boolean {
+  return (
+    status.tone === 'waiting' ||
+    status.tone === 'failed' ||
+    status.hasPendingPlan
+  )
+}
+
 function inboxBucketOf(
   row: RecentWorktreeItem,
   pinned: ReadonlySet<string>,
   status: InboxRowStatus,
-  hasWorkingSubSession: boolean,
+  subSessions: { working: boolean; needYou: boolean },
   now: number,
   snoozedAt: Readonly<Record<string, number>>
 ): InboxBucket {
-  const isWorking = status.tone === 'working' || hasWorkingSubSession
+  const isWorking = status.tone === 'working' || subSessions.working
   if (pinned.has(row.session.id)) return 'pinned'
+  if (subSessions.needYou) return 'needsYou'
   if (!isWorking && isSnoozedByHand(row, snoozedAt)) return 'snoozed'
-  if (
-    status.tone === 'waiting' ||
-    status.tone === 'failed' ||
-    status.hasPendingPlan ||
-    status.isUnread
-  )
-    return 'needsYou'
+  if (needsUser(status) || status.isUnread) return 'needsYou'
   if (isWorking) return 'working'
   if (isSnoozedSession(row.lastActivityAt, now)) return 'snoozed'
   return 'recent'
 }
 
 /**
- * Split rows into the Inbox sections. Each row lands in the first bucket it
- * matches. A lead counts as working while a sub-session below it works.
- * Inside a bucket a sub-session follows its lead when both are there;
- * `depthById` holds the indent of each nested row.
+ * Split rows into the Inbox sections. Each top-level row lands in the first
+ * bucket it matches. A sub-session has a row only while it, or a sub-session
+ * below it, works: indented under its lead, in the lead's bucket. One that
+ * waits for the user or failed moves its lead to "Needs you" instead. A pinned
+ * sub-session keeps its own row, and one whose lead is not listed counts as
+ * top level. `depthById` holds the indent of each nested row, and
+ * `subSessionNeedById` why a lead's sub-sessions need the user.
  */
 export function groupInboxRows(
   rows: RecentWorktreeItem[],
@@ -160,6 +169,7 @@ export function groupInboxRows(
   snoozedAt: Readonly<Record<string, number>> = {}
 ): Record<InboxBucket, RecentWorktreeItem[]> & {
   depthById: Map<string, number>
+  subSessionNeedById: Map<string, SubSessionNeed>
 } {
   const buckets: Record<InboxBucket, RecentWorktreeItem[]> = {
     pinned: [],
@@ -168,39 +178,98 @@ export function groupInboxRows(
     recent: [],
     snoozed: [],
   }
-  const entries = rows.map(row => ({ row, status: statusOf(row) }))
+  const depthById = new Map<string, number>()
+  const subSessionNeedById = new Map<string, SubSessionNeed>()
+  const statusById = new Map(rows.map(row => [row.session.id, statusOf(row)]))
+  const leadsOf = (row: RecentWorktreeItem) =>
+    leadIdsOf(row.session.id, rows, item => item.session)
   const workingLeadIds = new Set(
-    entries.flatMap(({ row, status }) =>
-      status.tone === 'working'
-        ? leadIdsOf(row.session.id, rows, item => item.session)
-        : []
+    rows.flatMap(row =>
+      statusById.get(row.session.id)?.tone === 'working' ? leadsOf(row) : []
     )
   )
-  for (const { row, status } of entries) {
-    const bucket = inboxBucketOf(
-      row,
-      pinned,
-      status,
-      workingLeadIds.has(row.session.id),
-      now,
-      snoozedAt
-    )
-    buckets[bucket].push(row)
+  // A pinned sub-session leaves its family, unless a lead above is pinned too.
+  const nested = nestUnderLeads(rows, row =>
+    pinned.has(row.session.id) && !leadsOf(row).some(id => pinned.has(id))
+      ? { id: row.session.id }
+      : row.session
+  )
+  const families: { lead: RecentWorktreeItem; subSessions: typeof nested }[] =
+    []
+  for (const entry of nested) {
+    if (entry.depth === 0) families.push({ lead: entry.item, subSessions: [] })
+    else families.at(-1)?.subSessions.push(entry)
   }
-  const depthById = new Map<string, number>()
-  const nest = (part: RecentWorktreeItem[]) =>
-    nestUnderLeads(part, row => row.session).map(({ item, depth }) => {
-      if (depth > 0) depthById.set(item.session.id, depth)
-      return item
+  for (const { lead, subSessions } of families) {
+    const status = statusById.get(lead.session.id)
+    if (!status) continue
+    const leadSnoozedAt = snoozedAt[lead.session.id] ?? 0
+    const needs = subSessions.flatMap(({ item }): SubSessionNeed[] => {
+      const subStatus = statusById.get(item.session.id)
+      if (
+        !subStatus ||
+        !needsUser(subStatus) ||
+        isSnoozedByHand(item, snoozedAt) ||
+        // Snoozing the lead also covers what its sub-sessions asked before.
+        item.lastActivityAt <= leadSnoozedAt
+      )
+        return []
+      return [
+        subStatus.tone === 'failed' && !subStatus.hasPendingPlan
+          ? 'failed'
+          : 'waiting',
+      ]
     })
-  return {
-    pinned: nest(buckets.pinned),
-    needsYou: nest(buckets.needsYou),
-    working: nest(buckets.working),
-    recent: nest(buckets.recent),
-    snoozed: nest(buckets.snoozed),
-    depthById,
+    const needYou = needs.length > 0
+    if (needYou)
+      subSessionNeedById.set(
+        lead.session.id,
+        needs.includes('waiting') ? 'waiting' : 'failed'
+      )
+    const working = workingLeadIds.has(lead.session.id)
+    const bucket =
+      buckets[
+        inboxBucketOf(
+          lead,
+          pinned,
+          status,
+          { working, needYou },
+          now,
+          snoozedAt
+        )
+      ]
+    bucket.push(lead)
+    for (const { item, depth } of subSessions) {
+      const { id } = item.session
+      if (
+        statusById.get(id)?.tone !== 'working' &&
+        !workingLeadIds.has(id) &&
+        !pinned.has(id)
+      )
+        continue
+      bucket.push(item)
+      depthById.set(id, depth)
+    }
   }
+  return { ...buckets, depthById, subSessionNeedById }
+}
+
+/**
+ * The row that stands for the open session: its own, or its nearest shown lead
+ * when it is a sub-session without a row.
+ */
+export function selectedInboxRowId(
+  sessionId: string | null,
+  displayedRows: readonly RecentWorktreeItem[],
+  rows: readonly RecentWorktreeItem[]
+): string | null {
+  if (!sessionId) return null
+  const shown = new Set(displayedRows.map(row => row.session.id))
+  return (
+    [sessionId, ...leadIdsOf(sessionId, rows, row => row.session)].find(id =>
+      shown.has(id)
+    ) ?? null
+  )
 }
 
 export function RecentWorktreesList({
@@ -297,7 +366,7 @@ export function RecentWorktreesList({
     }),
     [groupedRows, showPinned, showNeedsYou, showRecent, showWorking]
   )
-  const { depthById } = inbox
+  const { depthById, subSessionNeedById } = inbox
   const snoozedRows = inbox.snoozed
   const visibleSnoozedRows =
     showSnoozed && snoozedExpanded ? snoozedRows : EMPTY_RECENT_ROWS
@@ -311,6 +380,11 @@ export function RecentWorktreesList({
       ...visibleSnoozedRows,
     ],
     [inbox, visibleSnoozedRows]
+  )
+  const selectedRowId = selectedInboxRowId(
+    selectedSessionId,
+    displayedRows,
+    rows
   )
   const hasKeyboardRows = displayedRows.length > 0
   useEffect(() => {
@@ -511,11 +585,7 @@ export function RecentWorktreesList({
     const direction = (event as CustomEvent<{ direction: 1 | -1 }>).detail
       ?.direction
     if (!direction) return
-    const row = getAdjacentRecentRow(
-      displayedRows,
-      selectedSessionId,
-      direction
-    )
+    const row = getAdjacentRecentRow(displayedRows, selectedRowId, direction)
     if (!row) return
     handleOpen(row)
     const element = rowRefs.current.get(row.session.id)
@@ -560,14 +630,21 @@ export function RecentWorktreesList({
   const showLoadMore = showSnoozed && snoozedExpanded && hiddenCount > 0
   const renderRow = (row: RecentWorktreeItem, index: number) => {
     const depth = depthById.get(row.session.id) ?? 0
-    const isCurrent = row.session.id === selectedSessionId
+    const isCurrent = row.session.id === selectedRowId
     const activity = formatRecentActivity(row.lastActivityAt, now)
     const activityLabel =
       activity === 'now' ? 'active now' : `active ${activity} ago`
-    const status = getRecentSessionStatus(row.session, {
+    const ownStatus = getRecentSessionStatus(row.session, {
       sending: sendingSessionIds[row.session.id] ?? false,
       waiting: waitingForInputSessionIds[row.session.id] ?? false,
     })
+    // A quiet lead shows why its sub-sessions need the user.
+    const subSessionNeed = subSessionNeedById.get(row.session.id)
+    const status =
+      subSessionNeed &&
+      (ownStatus.tone === 'idle' || ownStatus.tone === 'completed')
+        ? { label: `Sub-session ${subSessionNeed}`, tone: subSessionNeed }
+        : ownStatus
     const statusClassName =
       status.tone === 'waiting'
         ? 'text-warning'

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { RecentWorktreeItem } from '@/types/projects'
-import { groupInboxRows, type InboxRowStatus } from './RecentWorktreesList'
+import {
+  groupInboxRows,
+  selectedInboxRowId,
+  type InboxRowStatus,
+} from './RecentWorktreesList'
 
 const now = 2_000_000_000_000
 const active = Math.floor(now / 1000) - 60
@@ -50,6 +54,7 @@ function group(
     recent: ids(result.recent),
     snoozed: ids(result.snoozed),
     depth: Object.fromEntries(result.depthById),
+    needs: Object.fromEntries(result.subSessionNeedById),
   }
 }
 
@@ -84,6 +89,7 @@ describe('groupInboxRows', () => {
       recent: ['done'],
       snoozed: ['old'],
       depth: {},
+      needs: {},
     })
   })
 
@@ -111,10 +117,11 @@ describe('groupInboxRows', () => {
       recent: [],
       snoozed: [],
       depth: {},
+      needs: {},
     })
   })
 
-  it('nests a sub-session under its lead inside the same bucket only', () => {
+  it('nests working sub-sessions under their lead, and one that waits moves the family', () => {
     expect(
       group(
         [
@@ -134,11 +141,12 @@ describe('groupInboxRows', () => {
       )
     ).toEqual({
       pinned: [],
-      needsYou: ['running-child'],
-      working: ['other', 'lead', 'child', 'grandchild'],
+      needsYou: ['lead', 'child', 'grandchild'],
+      working: ['other'],
       recent: [],
       snoozed: [],
       depth: { child: 1, grandchild: 2 },
+      needs: { lead: 'waiting' },
     })
   })
 
@@ -168,23 +176,23 @@ describe('groupInboxRows', () => {
       )
     ).toEqual({
       pinned: [],
-      needsYou: ['unread-lead'],
+      needsYou: ['unread-lead', 'unread-lead-child'],
       working: [
         'lead',
         'child',
         'grandchild',
         'snoozed-lead',
         'snoozed-lead-child',
-        'unread-lead-child',
       ],
-      recent: ['done-lead', 'done-child'],
+      recent: ['done-lead'],
       snoozed: [],
       depth: {
         child: 1,
         grandchild: 2,
         'snoozed-lead-child': 1,
-        'done-child': 1,
+        'unread-lead-child': 1,
       },
+      needs: {},
     })
   })
 
@@ -213,6 +221,77 @@ describe('groupInboxRows', () => {
       recent: ['woke'],
       snoozed: ['snoozed-unread'],
       depth: {},
+      needs: {},
+    })
+  })
+
+  it('gives a finished sub-session no row, read or unread', () => {
+    const result = group(
+      [
+        row('lead'),
+        row('read', 'lead'),
+        row('unread', 'lead'),
+        row('run', 'lead'),
+      ],
+      {
+        read: { tone: 'completed' },
+        unread: { tone: 'completed', isUnread: true },
+        run: { tone: 'working' },
+      }
+    )
+    expect(result).toMatchObject({
+      needsYou: [],
+      working: ['lead', 'run'],
+      recent: [],
+      snoozed: [],
+    })
+  })
+
+  it.each<[string, Partial<InboxRowStatus>, string]>([
+    ['waits', { tone: 'waiting' }, 'waiting'],
+    ['failed', { tone: 'failed' }, 'failed'],
+    ['has a pending plan', { hasPendingPlan: true }, 'waiting'],
+  ])('moves the lead to needs you when a sub-session %s', (_, status, need) => {
+    const rows = [row('lead'), row('mid', 'lead'), row('sub', 'mid')]
+    expect(group(rows, { sub: status })).toMatchObject({
+      needsYou: ['lead'],
+      recent: [],
+      needs: { lead: need },
+    })
+  })
+
+  it('reports waiting before failed, also on a pinned lead', () => {
+    const rows = [row('lead'), row('a', 'lead'), row('b', 'lead')]
+    expect(
+      group(rows, { a: { tone: 'failed' }, b: { tone: 'waiting' } }, ['lead'])
+    ).toMatchObject({ pinned: ['lead'], needs: { lead: 'waiting' } })
+  })
+
+  it('snoozes a lead by hand until a sub-session needs the user again', () => {
+    const at = (subActivity: number) =>
+      group(
+        [row('lead'), row('sub', 'lead', subActivity)],
+        { sub: { tone: 'failed' } },
+        [],
+        { lead: active }
+      )
+    expect(at(active)).toMatchObject({ needsYou: [], snoozed: ['lead'] })
+    expect(at(active + 10)).toMatchObject({ needsYou: ['lead'], snoozed: [] })
+  })
+
+  it('keeps the row of a pinned sub-session and of one without a listed lead', () => {
+    expect(
+      group(
+        [row('lead'), row('pinned', 'lead'), row('orphan', 'closed')],
+        { pinned: { tone: 'waiting' } },
+        ['pinned']
+      )
+    ).toMatchObject({
+      pinned: ['pinned'],
+      needsYou: [],
+      recent: ['lead', 'orphan'],
+      depth: {},
+      needs: {},
     })
   })
 
@@ -224,6 +303,18 @@ describe('groupInboxRows', () => {
       recent: [],
       snoozed: [],
       depth: {},
+      needs: {},
     })
+  })
+})
+
+describe('selectedInboxRowId', () => {
+  const lead = row('lead')
+  const sub = row('sub', 'lead')
+
+  it('selects the lead while an open sub-session has no row', () => {
+    expect(selectedInboxRowId('sub', [lead], [lead, sub])).toBe('lead')
+    expect(selectedInboxRowId('sub', [lead, sub], [lead, sub])).toBe('sub')
+    expect(selectedInboxRowId('other', [lead], [lead, sub])).toBeNull()
   })
 })
