@@ -1128,6 +1128,41 @@ describe('computeSessionCardData', () => {
     expect(card.hasPermissionDenials).toBe(true)
   })
 
+  it('ignores an answered request that the cached session still lists', () => {
+    const session = createBaseSession({
+      backend: 'opencode',
+      last_run_status: 'running',
+      pending_opencode_permission_requests: [
+        {
+          request_id: 'r1',
+          opencode_session_id: 'oc',
+          permission: 'bash',
+          patterns: [],
+          always: [],
+        },
+      ],
+    })
+    const running = {
+      sendingSessionIds: { 'session-1': true },
+      executingModes: { 'session-1': 'build' as const },
+    }
+
+    // The store has no list yet: the session is the only source.
+    expect(
+      computeSessionCardData(session, createBaseStoreState(running)).status
+    ).toBe('permission')
+    // The user answered.
+    const answered = computeSessionCardData(
+      session,
+      createBaseStoreState({
+        ...running,
+        pendingOpencodePermissionRequests: { 'session-1': [] },
+      })
+    )
+    expect(answered.status).toBe('vibing')
+    expect(answered.isWaiting).toBe(false)
+  })
+
   it('maps Codex pending queues to specific actionable statuses', () => {
     const base = createBaseSession({ last_run_status: 'running' })
 

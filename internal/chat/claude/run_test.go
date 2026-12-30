@@ -495,6 +495,43 @@ func TestAskPermissionWaitsForAnswer(t *testing.T) {
 	}
 }
 
+func TestFullAccessApprovesParallelRequest(t *testing.T) {
+	f := newFixture(t, "reply", nil)
+	old := runCheckInterval
+	runCheckInterval = 20 * time.Millisecond
+	defer func() { runCheckInterval = old }()
+	sid, mode := "s-parallel", "supervised"
+	if err := store.WithMetadataMut(f.rt, sid, "w1", "S", 0, func(m *model.SessionMetadata) error {
+		m.Runs = append(m.Runs, model.RunEntry{RunID: "r", Status: model.RunRunning, ExecutionMode: &mode})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	defer registry.SetYoloAutoApprove(sid, false)
+	approved := make(chan bool, 2)
+	for _, id := range []string{"toolu_a", "toolu_b"} {
+		go func() {
+			approved <- claudeBackend{}.AskPermission(context.Background(), f.rt, sid, "w1", "Bash", id, nil)
+		}()
+	}
+	waitFor(t, "both approval cards", func() bool { return len(f.named(backend.EventPermissionDenied)) == 2 })
+	denial := f.named(backend.EventPermissionDenied)[0]["denials"].([]any)[0].(map[string]any)
+	args, _ := json.Marshal(map[string]any{"session_id": sid, "rpc_id": denial["rpc_id"], "approved": true, "promote_to_yolo": true})
+	if _, err := core.Dispatch(context.Background(), f.rt, "respond_claude_permission", args); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		select {
+		case ok := <-approved:
+			if !ok {
+				t.Fatal("request denied")
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("a request still waits after Full access")
+		}
+	}
+}
+
 func TestAskPermissionExpiresWhenRunStops(t *testing.T) {
 	f := newFixture(t, "reply", nil)
 	old := runCheckInterval

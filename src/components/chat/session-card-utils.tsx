@@ -410,11 +410,16 @@ export function shouldShowReviewFullWidth({
   return isDedicatedEmptyCodeReviewSession(session)
 }
 
+/**
+ * The store wins: an empty list means the requests were answered, while the
+ * cached session can still list them. The session counts only when the store
+ * has no list (not loaded yet).
+ */
 function hasPendingEntries<T>(
   storeEntries: T[] | undefined,
   sessionEntries: T[] | undefined
 ): boolean {
-  return (storeEntries?.length ?? 0) > 0 || (sessionEntries?.length ?? 0) > 0
+  return (storeEntries ?? sessionEntries ?? []).length > 0
 }
 
 export function computeSessionCardData(

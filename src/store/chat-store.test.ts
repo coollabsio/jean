@@ -995,6 +995,28 @@ describe('ChatStore', () => {
 
       expect(getPendingDenials('session-1')).toHaveLength(0)
     })
+
+    it('approves a live permission request when switching to yolo', () => {
+      mockInvoke.mockClear()
+      const { setPendingDenials, setExecutionMode, getPendingDenials } =
+        useChatStore.getState()
+      setPendingDenials('session-1', [
+        { tool_name: 'Bash', tool_use_id: 'a', tool_input: {}, rpc_id: 7 },
+        { tool_name: 'Bash', tool_use_id: 'b', tool_input: {} },
+      ])
+
+      setExecutionMode('session-1', 'yolo')
+
+      expect(getPendingDenials('session-1')).toHaveLength(0)
+      // Only the live request has a run that waits for the answer.
+      expect(mockInvoke).toHaveBeenCalledTimes(1)
+      expect(mockInvoke).toHaveBeenCalledWith('respond_claude_permission', {
+        sessionId: 'session-1',
+        rpcId: 7,
+        approved: true,
+        promoteToYolo: true,
+      })
+    })
   })
 
   describe('thinking level', () => {
@@ -2478,8 +2500,8 @@ describe('ChatStore', () => {
         }
       )
       const state = useChatStore.getState()
-      expect(state.pendingCodexCommandApprovalRequests.s1).toBeUndefined()
-      expect(state.pendingCodexPermissionRequests.s1).toBeUndefined()
+      expect(state.pendingCodexCommandApprovalRequests.s1).toEqual([])
+      expect(state.pendingCodexPermissionRequests.s1).toEqual([])
       expect(state.pendingCodexUserInputRequests.s1).toHaveLength(1)
     })
   })

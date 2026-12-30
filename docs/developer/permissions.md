@@ -88,6 +88,8 @@ For Codex API changes, generate the installed app-server schema and check the ex
 
 `registry.SetYoloAutoApprove` holds, per session, whether Jean answers the prompts of the running turn itself: Codex, OpenCode, Claude Supervised (`claude_permission_prompt`), and `start_run_environment` on every backend. The run keeps its own mode, so a gate that reads only the mode of the run asks again after Full access. `runTurn` sets it from the mode of the turn at start, and Codex and OpenCode also at resume. A mode change by the user (`update_session_state`), Approve (Full access) (`promoteToYolo` on the answer), and acceptForSession change it during the turn (#328). The saved mode does not count: a lead session can run a yolo session in a lower mode. `update_session_state` ignores a mode that equals the saved one, because clients re-send it with other UI state.
 
+A client that switches a session to Full access also answers the cards that wait (`setExecutionMode` in `src/store/chat-store.ts`). Do not only remove a live card: the run waits for its answer. As a fallback, a waiting Claude or Run environment request approves itself within 2 seconds after the turn gets Full access.
+
 ## Who calls Jean MCP
 
 The limits above need to know the calling session. `internal/mcpauth` makes all tokens from a random key in `<data>/jean-mcp.key`. The web access token is not one of them: never write it into a CLI config.

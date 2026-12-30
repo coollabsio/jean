@@ -42,6 +42,7 @@ export interface ScheduledWakeupState extends ScheduledWakeup {
 import type { StoredReviewResults } from '@/types/projects'
 import { invoke, invokeForServer } from '@/lib/transport'
 import { parseServerResourceKey } from '@/lib/server-resource'
+import { isLivePermissionRequest } from '@/components/chat/permission-approval-utils'
 import type { ClaudeModel, CodexModel, CliBackend } from '@/types/preferences'
 import type { ManualSessionStatus } from '@/components/chat/session-card-utils'
 export type { ClaudeModel, CodexModel }
@@ -2882,6 +2883,23 @@ export const useChatStore = create<ChatUIState>()(
               const { [sessionId]: __, ...restContext } =
                 state.deniedMessageContext
               newState.deniedMessageContext = restContext
+              // A run waits on each live request: a card that is only hidden
+              // leaves it waiting.
+              for (const denial of state.pendingPermissionDenials[sessionId] ??
+                []) {
+                if (!isLivePermissionRequest(denial)) continue
+                void invoke('respond_claude_permission', {
+                  sessionId,
+                  rpcId: denial.rpc_id,
+                  approved: true,
+                  promoteToYolo: true,
+                }).catch(err => {
+                  console.error(
+                    '[chat-store] Failed to approve permission on yolo switch:',
+                    err
+                  )
+                })
+              }
             }
             if (mode === 'yolo' && hasCodexApprovals) {
               // Accept the waiting approvals, as yolo would have: a card that
@@ -2891,13 +2909,16 @@ export const useChatStore = create<ChatUIState>()(
                 state.pendingCodexCommandApprovalRequests[sessionId] ?? []
               const permissions =
                 state.pendingCodexPermissionRequests[sessionId] ?? []
-              const { [sessionId]: _cmd, ...restCommandApprovals } =
-                state.pendingCodexCommandApprovalRequests
-              const { [sessionId]: _, ...restPermissionRequests } =
-                state.pendingCodexPermissionRequests
-              newState.pendingCodexCommandApprovalRequests =
-                restCommandApprovals
-              newState.pendingCodexPermissionRequests = restPermissionRequests
+              // Empty lists, not removed keys: an empty list means answered,
+              // so the status ignores the older cached session.
+              newState.pendingCodexCommandApprovalRequests = {
+                ...state.pendingCodexCommandApprovalRequests,
+                [sessionId]: [],
+              }
+              newState.pendingCodexPermissionRequests = {
+                ...state.pendingCodexPermissionRequests,
+                [sessionId]: [],
+              }
               const logFailure = (err: unknown) =>
                 console.error(
                   '[chat-store] Failed to accept Codex request on yolo switch:',
@@ -2922,9 +2943,10 @@ export const useChatStore = create<ChatUIState>()(
             if (mode === 'yolo' && hasOpencodePermissions) {
               const pending =
                 state.pendingOpencodePermissionRequests[sessionId] ?? []
-              const { [sessionId]: _oc, ...restOpencode } =
-                state.pendingOpencodePermissionRequests
-              newState.pendingOpencodePermissionRequests = restOpencode
+              newState.pendingOpencodePermissionRequests = {
+                ...state.pendingOpencodePermissionRequests,
+                [sessionId]: [],
+              }
               // Auto-approve in-flight OpenCode permission prompts so switching
               // to YOLO mid-turn unblocks the session (issue #625).
               for (const req of pending) {

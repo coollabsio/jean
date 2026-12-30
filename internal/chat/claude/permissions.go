@@ -48,7 +48,7 @@ var (
 )
 
 // runCheckInterval is how often a waiting request checks that its run is
-// still active.
+// still active and did not get Full access.
 var runCheckInterval = 2 * time.Second
 
 // activeRun returns the execution mode ("" for none) and worktree of the
@@ -111,6 +111,13 @@ wait:
 		case approved = <-answer:
 			break wait
 		case <-ticker.C:
+			// Full access can arrive while this request is on its way to the
+			// clients (parallel tool calls), so its card is never answered.
+			if registry.IsYoloAutoApprove(sessionID) {
+				forget()
+				approved = true
+				break wait
+			}
 			if _, _, ok := activeRun(rt, sessionID); !ok {
 				forget()
 				break wait
