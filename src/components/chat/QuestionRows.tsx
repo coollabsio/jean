@@ -55,7 +55,7 @@ export function QuestionRows({
       aria-label={q.question}
       className="not-first:mt-2"
     >
-      <p className="px-3.5 pt-1.5 pb-1 font-medium text-foreground">
+      <p className="px-3.5 pt-1.5 pb-1.5 text-base font-semibold text-foreground">
         {q.question}
         {q.multiple && (
           <span className="ml-1.5 text-xs font-normal text-muted-foreground">
@@ -81,7 +81,9 @@ export function QuestionRows({
             ) : (
               <PickMark picked={picked} round={!q.multiple} />
             )}
-            <span className="min-w-0 flex-1 break-words">{option}</span>
+            <span className="min-w-0 flex-1 break-words text-foreground/80">
+              {option}
+            </span>
           </button>
         )
       })}
