@@ -16,7 +16,6 @@ import {
   DEFAULT_INVESTIGATE_SENTRY_ISSUE_PROMPT,
   DEFAULT_GLOBAL_SYSTEM_PROMPT,
   DEFAULT_INVESTIGATE_WORKFLOW_RUN_PROMPT,
-  DEFAULT_PARALLEL_EXECUTION_PROMPT,
   defaultPreferences,
   GROK_DEFAULT_MAGIC_PROMPT_BACKENDS,
   GROK_DEFAULT_MAGIC_PROMPT_MODELS,
@@ -251,12 +250,6 @@ describe('magic prompt preference resolvers', () => {
     expect(defaultPreferences).not.toHaveProperty('codex_multi_agent_enabled')
     expect(defaultPreferences.codex_max_agent_threads).toBe(3)
     expect(defaultPreferences.magic_prompts.parallel_execution).toBeNull()
-    expect(DEFAULT_PARALLEL_EXECUTION_PROMPT).toContain(
-      '### Subagent Strategy to keep main context window clean'
-    )
-    expect(DEFAULT_PARALLEL_EXECUTION_PROMPT).toContain(
-      'throw more compute at it via subagents'
-    )
     expect(DEFAULT_GLOBAL_SYSTEM_PROMPT).not.toContain('Subagent Strategy')
     expect(DEFAULT_GLOBAL_SYSTEM_PROMPT).toContain(
       '### 3. Self-Improvement Loop'

@@ -270,7 +270,7 @@ func TestFormatLoadedContextInlinesEachContextFile(t *testing.T) {
 // --- Parallel execution prompt ---
 
 func TestClearedParallelPromptIsOffAndNullUsesTheDefault(t *testing.T) {
-	if got := resolveStoredParallelExecutionPrompt(nil); got == nil || !strings.Contains(*got, "Subagent Strategy") {
+	if got := resolveStoredParallelExecutionPrompt(nil); got == nil || *got != preferences.DefaultParallelExecutionPrompt() {
 		t.Errorf("nil: got %v, want the default", got)
 	}
 	for _, cleared := range []string{"", "  \n"} {

@@ -99,7 +99,7 @@ func (m *MagicPrompts) migrateDefaults() bool {
 		m.GlobalSystemPrompt = nil
 		changed = true
 	}
-	if m.ParallelExecution != nil && strings.TrimSpace(*m.ParallelExecution) == strings.TrimSpace(legacyParallelExecutionPrompt) {
+	if m.ParallelExecution != nil && IsLegacyParallelExecutionPrompt(*m.ParallelExecution) {
 		m.ParallelExecution = nil
 		changed = true
 	}

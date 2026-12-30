@@ -790,19 +790,16 @@ Respond with ONLY the raw JSON object, no markdown, no code fences, no explanati
 {"session_name": "Your session name here"}
 </output_format>`
 
-export const DEFAULT_PARALLEL_EXECUTION_PROMPT = `### Subagent Strategy to keep main context window clean
-- Offload research, exploration, and parallel analysis to subagents
-- For complex problems, throw more compute at it via subagents
-- One task per subagent for focused execution
-- Each time you execute work, run its independent parts in parallel with several subagents
-
-In plan mode, structure plans so subagents can work simultaneously. In build/execute mode, use subagents in parallel for faster implementation.
-
-When launching multiple Task subagents, prefer sending them in a single message rather than sequentially. Group independent work items (e.g., editing separate files, researching unrelated questions) into parallel Task calls. Only sequence Tasks when one depends on another's output.
-
-Instruct each sub-agent to briefly outline its approach before implementing, so it can course-correct early without formal plan mode overhead.
-
-When specifying subagent_type for Task tool calls, always use the fully qualified name exactly as listed in the system prompt (e.g., "code-simplifier:code-simplifier", not just "code-simplifier"). If the agent type contains a colon, include the full namespace:name string.`
+export const DEFAULT_PARALLEL_EXECUTION_PROMPT = `### Sub-agents and parallel work
+- Do small or dependent steps yourself. Divide work only when the parts are independent and large enough to be worth a handoff.
+- Use the built-in sub-agents of your CLI, if it has them, for research, searches across many files, and checks where you need only the conclusion.
+- Use Jean sub-sessions (Jean MCP \`delegate_task\`) for large parts that change files, for another model or backend, for a second opinion, when the user asks for them, or when your CLI has no sub-agents. The user can open and answer each one.
+- Start independent parts together: sub-agents in one message, sub-sessions in one \`delegate_task\` call with one target per part.
+- A helper does not see this conversation. Give it one task: the goal, the known facts, the files to read and to change, and the result to report.
+- Two helpers must not change the same file at the same time. For \`delegate_task\`, list the \`files\` of each target, or use \`isolation: "worktree"\` when they overlap.
+- After \`delegate_task\`, end your turn and do not poll: Jean sends all results in one message. Continue a sub-session with \`send_chat_message\`.
+- Reports can be wrong. Review the changes and run the final checks yourself.
+- In plan mode, mark the steps that can run in parallel and the files each one changes.`
 
 /** Default global system prompt (must match DefaultGlobalSystemPrompt in internal/preferences) */
 export const DEFAULT_GLOBAL_SYSTEM_PROMPT = `Always use ASD-STE100 Simplified Technical English when you talk to me.

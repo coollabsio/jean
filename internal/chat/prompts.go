@@ -409,17 +409,11 @@ func resolveStoredParallelExecutionPrompt(stored *string) *string {
 	return nil
 }
 
-// upgradeLegacyParallelExecutionPrompt replaces the built-in prompt from
-// before the sub-agent section was added with the current default.
+// upgradeLegacyParallelExecutionPrompt replaces a previous built-in prompt
+// with the current default. An older client or a queued message can send one.
 func upgradeLegacyParallelExecutionPrompt(prompt *string) *string {
-	if prompt == nil {
-		return nil
-	}
-	// The default is the sub-agent section, a blank line, then the legacy
-	// prompt; the section itself has no blank line.
-	current := preferences.DefaultParallelExecutionPrompt()
-	if _, legacy, ok := strings.Cut(current, "\n\n"); ok && strings.TrimSpace(*prompt) == strings.TrimSpace(legacy) {
-		return &current
+	if prompt != nil && preferences.IsLegacyParallelExecutionPrompt(*prompt) {
+		return core.Ptr(preferences.DefaultParallelExecutionPrompt())
 	}
 	return prompt
 }

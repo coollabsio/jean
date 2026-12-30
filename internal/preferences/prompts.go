@@ -4,7 +4,15 @@ import "strings"
 
 // DefaultParallelExecutionPrompt is the built-in parallel-execution magic prompt.
 func DefaultParallelExecutionPrompt() string {
-	return parallelExecutionSubagentSection + "\n\n" + legacyParallelExecutionPrompt
+	return defaultParallelExecutionPrompt
+}
+
+// IsLegacyParallelExecutionPrompt is true only for a previous built-in
+// parallel-execution prompt.
+func IsLegacyParallelExecutionPrompt(prompt string) bool {
+	prompt = strings.TrimSpace(prompt)
+	return prompt == legacyParallelExecutionPrompt ||
+		prompt == legacyParallelExecutionSection+"\n\n"+legacyParallelExecutionPrompt
 }
 
 // withoutSection removes the section that starts with start, up to the next

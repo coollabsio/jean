@@ -303,11 +303,15 @@ func TestLoadClearsStoredPromptsThatEqualABuiltInDefault(t *testing.T) {
 		previousGlobalSystemPrompt(),
 		strings.ReplaceAll(previousGlobalSystemPrompt(), "\n", "\r\n"),
 	}
+	legacyParallel := []string{
+		legacyParallelExecutionPrompt,
+		legacyParallelExecutionSection + "\n\n" + legacyParallelExecutionPrompt,
+	}
 	for i, prompt := range legacyGlobal {
 		rt := newRuntime(t)
 		writePrefsFile(t, rt, map[string]any{"magic_prompts": map[string]any{
 			"global_system_prompt": prompt,
-			"parallel_execution":   legacyParallelExecutionPrompt,
+			"parallel_execution":   legacyParallel[i%len(legacyParallel)],
 			"commit_message":       legacyCommitMessagePrompt1,
 			"investigate_issue":    DefaultInvestigateIssuePrompt,
 		}})
