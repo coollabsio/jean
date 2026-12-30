@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { BarChart3, PullRequestIcon, Settings } from '@/components/icons/reicon'
+import { BarChart3, GitIcon, Settings } from '@/components/icons/reicon'
 import {
   Tooltip,
   TooltipContent,
@@ -52,7 +52,7 @@ export function SidebarFooter() {
       />
       <FooterButton
         label="Issues & PRs of all projects"
-        Icon={PullRequestIcon}
+        Icon={GitIcon}
         onClick={() => useUIStore.getState().setGitHubViewOpen(true)}
       />
       <FooterButton

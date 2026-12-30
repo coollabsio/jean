@@ -13,7 +13,7 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronsUpDown,
-  PullRequestIcon,
+  GitIcon,
   Loader2,
   X,
 } from '@/components/icons/reicon'
@@ -333,7 +333,7 @@ export function GitHubView() {
               )}
             >
               <DialogTitle className="flex shrink-0 items-center gap-2 text-sm font-medium max-sm:sr-only">
-                <PullRequestIcon className="size-3.5" />
+                <GitIcon className="size-3.5" />
                 Issues & PRs
               </DialogTitle>
               <div
@@ -568,7 +568,7 @@ function ItemPreview({
 function EmptyView({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-      <PullRequestIcon className="size-8 text-muted-foreground" />
+      <GitIcon className="size-8 text-muted-foreground" />
       <div>
         <div className="text-sm font-medium">No projects in this view</div>
         <div className="mt-1 max-w-sm text-sm text-muted-foreground">

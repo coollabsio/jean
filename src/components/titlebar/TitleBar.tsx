@@ -10,7 +10,7 @@ import {
 import { useUIStore } from '@/store/ui-store'
 import { Badge } from '@/components/ui/badge'
 import {
-  PullRequestIcon,
+  GitIcon,
   Minimize2,
   PanelLeft,
   PanelRight,
@@ -214,7 +214,7 @@ export function TitleBar({
                     aria-label="Open Issues & PRs"
                     className="rounded-none text-foreground/70 hover:text-foreground"
                   >
-                    <PullRequestIcon className="size-3.5" />
+                    <GitIcon className="size-3.5" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
