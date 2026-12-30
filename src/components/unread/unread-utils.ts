@@ -24,13 +24,19 @@ function hasRunningReview(session: Session): boolean {
   )
 }
 
-/** Check if a session counts as "unread" — has unseen activity */
+/**
+ * Check if a session counts as "unread" — has unseen activity. A sub-session
+ * reports to its lead, so only its crash, a question or an approval counts.
+ * Keep in sync with runNeedsLook in internal/chat/model/session.go.
+ */
 export function isUnreadSession(session: Session): boolean {
   if (session.archived_at) return false
 
   const hasFinishedRun =
     session.last_run_status &&
-    FINISHED_UNREAD_STATUSES.includes(session.last_run_status)
+    (session.delegated_by
+      ? session.last_run_status === 'crashed'
+      : FINISHED_UNREAD_STATUSES.includes(session.last_run_status))
   // Mid-turn Codex approvals set waiting_for_input, but also count pending
   // queues so reconnect/remote clients still surface them (issue #626).
   const isWaiting =

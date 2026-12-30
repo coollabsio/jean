@@ -240,6 +240,9 @@ func ListUnreadSessions(rt *core.Runtime) (model.AllSessionsResponse, error) {
 				}
 				if session := store.ClientSession(rt, metadata); isUnreadSession(&session) {
 					sessions = append(sessions, session)
+				} else if err := store.UpdateSessionIndexUnreadSummary(rt, metadata); err != nil {
+					// The index had an old summary, so the count was too high.
+					log.Printf("Failed to update unread summary of session %s: %v", id, err)
 				}
 			}
 			if len(sessions) > 0 {

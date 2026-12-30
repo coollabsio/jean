@@ -14,7 +14,10 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/coollabsio/jean/internal/chat/model"
 	"github.com/coollabsio/jean/internal/chat/registry"
+	"github.com/coollabsio/jean/internal/chat/store"
+	"github.com/coollabsio/jean/internal/core"
 )
 
 type fakeClock struct{ t time.Time }
@@ -28,6 +31,9 @@ func newTestService(t *testing.T, dir, relayURL string) (*service, *fakeClock) {
 	s := newService(dir, relayURL, func(id string) sessionInfo {
 		if id == "still-queued" {
 			return sessionInfo{QueueWillContinue: true}
+		}
+		if id == "sub-session" {
+			return sessionInfo{Name: "Sub", ReportsToLead: true}
 		}
 		if id == "named-session" {
 			return sessionInfo{Name: "Fix login", WorktreeID: "wt-1", Project: "coolify", Worktree: "fix-login"}
@@ -254,6 +260,7 @@ func TestSendSkipsActiveDevicesAndRemovesGone(t *testing.T) {
 	s.setPresence("active", true)
 
 	s.send(context.Background(), notification{SessionID: "still-queued", Status: statusFinished})
+	s.send(context.Background(), notification{SessionID: "sub-session", Status: statusFinished})
 	s.send(context.Background(), notification{SessionID: "named-session", Status: statusFinished})
 	s.send(context.Background(), notification{SessionID: "abcdef0123456789", WorktreeID: "w", Status: statusFailed})
 
@@ -416,5 +423,29 @@ func TestAwayMinutesHoldsBackPushWhileDesktopIsUsed(t *testing.T) {
 	}
 	if err := s.register(Device{InstallationID: "bad", Device: "b", AwayMinutes: 61}); err == nil {
 		t.Error("awayMinutes 61 accepted")
+	}
+}
+
+func TestSessionLookupReportsToLead(t *testing.T) {
+	rt, err := core.NewRuntime(t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]struct{ sub, waiting, reports bool }{
+		"plain":       {},
+		"sub":         {sub: true, reports: true},
+		"sub-waiting": {sub: true, waiting: true},
+	} {
+		m := model.NewSessionMetadata(id, "wt", "S", 0)
+		m.WaitingForInput = want.waiting
+		if want.sub {
+			m.DelegatedBy = &model.SessionDelegation{OriginSessionID: "lead", OriginWorktreeID: "wt"}
+		}
+		if err := store.SaveMetadata(rt, &m); err != nil {
+			t.Fatal(err)
+		}
+		if got := sessionLookup(rt)(id).ReportsToLead; got != want.reports {
+			t.Errorf("%s: ReportsToLead = %v, want %v", id, got, want.reports)
+		}
 	}
 }

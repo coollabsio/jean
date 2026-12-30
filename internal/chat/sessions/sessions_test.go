@@ -419,6 +419,56 @@ func TestUnreadSessionsAndLastOpened(t *testing.T) {
 	}
 }
 
+// A sub-session reports to its lead, so its completed run is not unread, also
+// when an index from before this rule says so.
+func TestUnreadSkipsCompletedSubSessions(t *testing.T) {
+	h := newHarness(t)
+	writeProjects(t, h.rt)
+	var created model.Session
+	h.mustCall("create_session", wt(nil), &created)
+	addRun(t, h.rt, created.ID)
+	update := func(f func(*model.SessionMetadata)) {
+		t.Helper()
+		if err := store.WithExistingMetadataMut(h.rt, created.ID, f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	expect := func(what string, want int) {
+		t.Helper()
+		var count int
+		h.mustCall("get_unread_session_count", nil, &count)
+		if count != want {
+			t.Fatalf("%s: unread = %d, want %d", what, count, want)
+		}
+	}
+	update(func(m *model.SessionMetadata) {
+		m.DelegatedBy = &model.SessionDelegation{OriginSessionID: "lead", OriginWorktreeID: "wt-1"}
+	})
+	expect("completed", 0)
+
+	if err := store.WithIndexMut(h.rt, "wt-1", func(index *model.WorktreeIndex) error {
+		index.FindSession(created.ID).UnreadSummary.HasUnreadActivity = true
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	expect("old index", 1)
+	var unread model.AllSessionsResponse
+	h.mustCall("list_unread_sessions", nil, &unread)
+	if len(unread.Entries) != 0 {
+		t.Fatalf("unread = %+v", unread)
+	}
+	expect("repaired index", 0)
+
+	update(func(m *model.SessionMetadata) { m.WaitingForInput = true })
+	expect("waiting", 1)
+	update(func(m *model.SessionMetadata) {
+		m.WaitingForInput = false
+		m.Runs[len(m.Runs)-1].Status = model.RunCrashed
+	})
+	expect("crashed", 1)
+}
+
 func writeProjects(t *testing.T, rt *core.Runtime) {
 	t.Helper()
 	dir, _ := json.Marshal(t.TempDir())

@@ -141,6 +141,9 @@ type sessionInfo struct {
 	Project           string
 	Worktree          string
 	QueueWillContinue bool
+	// ReportsToLead: a sub-session's lead gets the result, unless the turn
+	// ended on a question to the user.
+	ReportsToLead bool
 }
 
 func newService(dataDir, relayURL string, lookup func(string) sessionInfo) *service {
@@ -175,6 +178,7 @@ func sessionLookup(rt *core.Runtime) func(string) sessionInfo {
 		}
 		info := sessionInfo{Name: strings.TrimSpace(m.Name), WorktreeID: m.WorktreeID}
 		info.QueueWillContinue = len(m.QueuedMessages) > 0 && !m.WaitingForInput
+		info.ReportsToLead = m.DelegatedBy != nil && !m.WaitingForInput
 		if data, err := projects.LoadProjectsData(rt); err == nil {
 			if w := data.FindWorktree(m.WorktreeID); w != nil {
 				info.Worktree = w.Name
@@ -530,7 +534,7 @@ func (s *service) send(ctx context.Context, n notification) {
 		return
 	}
 	info := s.lookup(n.SessionID)
-	if n.Status == statusFinished && info.QueueWillContinue {
+	if n.Status == statusFinished && (info.QueueWillContinue || info.ReportsToLead) {
 		return
 	}
 	if n.WorktreeID == "" {

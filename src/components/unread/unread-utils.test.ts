@@ -61,7 +61,9 @@ describe('isUnreadSession', () => {
           last_opened_at: 1_000,
           updated_at: 2_000,
           review_results: {
-            reviews: [{ backend: 'claude', model: 'opus', status: 'completed' }],
+            reviews: [
+              { backend: 'claude', model: 'opus', status: 'completed' },
+            ],
           },
         })
       )
@@ -104,4 +106,24 @@ describe('isUnreadSession', () => {
       )
     ).toBe(true)
   })
+
+  it.each([
+    ['completed', false, false],
+    ['cancelled', false, false],
+    ['crashed', false, true],
+    ['completed', true, true],
+  ] as const)(
+    'sub-session: run %s, waiting %s → unread %s',
+    (last_run_status, waiting_for_input, unread) => {
+      const delegated_by = {
+        origin_session_id: 'lead',
+        origin_worktree_id: 'worktree-1',
+      }
+      expect(
+        isUnreadSession(
+          session({ last_run_status, waiting_for_input, delegated_by })
+        )
+      ).toBe(unread)
+    }
+  )
 })

@@ -194,9 +194,19 @@ func hasReviewUnreadActivity(isReviewing bool, reviewResults Value) bool {
 	return !running && (isReviewing || !reviewResults.IsNull())
 }
 
+// runNeedsLook: the user has to see that a run ended. A sub-session reports to
+// its lead, so only its crash counts, as in the sidebar Inbox.
+// Keep in sync with isUnreadSession in src/components/unread/unread-utils.ts.
+func runNeedsLook(status RunStatus, isSubSession bool) bool {
+	if isSubSession {
+		return status == RunCrashed
+	}
+	return status == RunCompleted || status == RunCancelled || status == RunCrashed
+}
+
 // UnreadSummaryFromSession returns the unread summary of s.
 func UnreadSummaryFromSession(s *Session) SessionUnreadSummary {
-	finished := s.LastRunStatus != nil && (*s.LastRunStatus == RunCompleted || *s.LastRunStatus == RunCancelled || *s.LastRunStatus == RunCrashed)
+	finished := s.LastRunStatus != nil && runNeedsLook(*s.LastRunStatus, s.DelegatedBy != nil)
 	pendingApproval := len(s.PendingPermissionDenials) > 0 ||
 		len(s.PendingCodexPermissionRequests) > 0 ||
 		len(s.PendingOpencodePermissionRequests) > 0 ||
