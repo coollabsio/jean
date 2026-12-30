@@ -10,6 +10,7 @@ import {
   triggerImmediateGitPoll,
   fetchWorktreesStatus,
   performGitPull,
+  pullAndPushToastOptions,
   performGitSync,
 } from '@/services/git-status'
 import { useChatStore } from '@/store/chat-store'
@@ -451,7 +452,16 @@ export const ChatToolbar = memo(function ChatToolbar({
           opToast.success('Changes pushed')
         }
       } catch (error) {
-        opToast.error(`Push failed: ${error}`)
+        opToast.error(
+          `Push failed: ${error}`,
+          pullAndPushToastOptions(error, {
+            worktreeId,
+            worktreePath: activeWorktreePath,
+            projectId,
+            prNumber,
+            onMergeConflict: onResolveConflicts,
+          })
+        )
       } finally {
         clearWorktreeLoading(worktreeId)
       }
@@ -462,7 +472,14 @@ export const ChatToolbar = memo(function ChatToolbar({
     } else {
       runPush()
     }
-  }, [activeWorktreePath, worktreeId, projectId, prNumber, pickRemoteOrRun])
+  }, [
+    activeWorktreePath,
+    worktreeId,
+    projectId,
+    prNumber,
+    pickRemoteOrRun,
+    onResolveConflicts,
+  ])
 
   const executeRevertLastCommit = useCallback(async () => {
     if (!activeWorktreePath) return

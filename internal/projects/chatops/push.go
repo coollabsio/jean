@@ -172,7 +172,8 @@ func prFallbackPush(repoPath string) (prPushResult, error) {
 	return prPushResult{output: out, fellBack: true}, nil
 }
 
-// prForcePushHead pushes HEAD to remote/headRef with --force-with-lease.
+// prForcePushHead pushes HEAD to remote/headRef with --force-with-lease. It
+// stops when the remote branch has commits this worktree never had.
 func prForcePushHead(repoPath, remote, headRef string, startErr string) (prPushResult, error) {
 	return prForcePushHeadOpt(repoPath, remote, headRef, startErr, true)
 }
@@ -180,7 +181,11 @@ func prForcePushHead(repoPath, remote, headRef string, startErr string) (prPushR
 // prForcePushHeadOpt is prForcePushHead; allowFallback false turns a rejected
 // push into an error instead of pushing the current branch to origin.
 func prForcePushHeadOpt(repoPath, remote, headRef, startErr string, allowFallback bool) (prPushResult, error) {
-	r, err := runGit(repoPath, "push", "--force-with-lease", remote, "HEAD:"+headRef)
+	lease, err := projects.ForcePushLease(repoPath, remote, headRef)
+	if err != nil {
+		return prPushResult{}, err
+	}
+	r, err := runGit(repoPath, "push", lease, remote, "HEAD:"+headRef)
 	if err != nil {
 		return prPushResult{}, fmt.Errorf("%s: %v", startErr, err)
 	}
@@ -300,13 +305,6 @@ func prPushToFork(repoPath, forkOwner, forkRepo, httpsURL, sshURL, headRef strin
 		}
 	}
 
-	fetch, err := runGit(repoPath, "fetch", remoteName, headRef)
-	if err != nil {
-		return prPushResult{}, fmt.Errorf("Failed to fetch from fork: %v", err)
-	}
-	if !fetch.ok {
-		log.Printf("Fetch from fork failed (continuing with push): %s", fetch.stderr)
-	}
 	return prForcePushHeadOpt(repoPath, remoteName, headRef, "Failed to push to fork", allowFallback)
 }
 

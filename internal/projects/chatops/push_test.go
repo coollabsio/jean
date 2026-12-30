@@ -224,3 +224,106 @@ func TestPRValidateCloneURL(t *testing.T) {
 		}
 	}
 }
+
+// The fork gets a commit from another person. A background fetch has already
+// moved the tracking ref, so --force-with-lease alone would accept the push.
+func TestPRGitPushToForkStopsOnUnseenCommits(t *testing.T) {
+	for _, provider := range []projects.GitProvider{projects.ProviderGitHub, projects.ProviderGitLab, projects.ProviderGitea} {
+		t.Run(string(provider), func(t *testing.T) {
+			h := newHarness(t)
+			r := newPRRepos(t)
+			fork := filepath.Join(r.root, "contrib", "app.git")
+			gitT(t, r.root, "clone", "-q", "--bare", r.origin, fork)
+			gitT(t, fork, "branch", "fix", "main")
+			gitT(t, r.clone, "config", "url."+fork+".insteadOf", forkWebURL)
+			if provider == projects.ProviderGitHub {
+				gitT(t, r.clone, "remote", "add", "contrib", fork)
+				fakeGh(t, h, `echo '{"headRefName":"fix","isCrossRepository":true,"headRepositoryOwner":{"login":"contrib"},"headRepository":{"name":"app"}}'`)
+			} else {
+				gitT(t, r.clone, "remote", "add", "contrib", forkWebURL)
+				writeProviderConfig(t, r.clone, provider)
+				withPushFakeForge(t, provider, github.PRHead{
+					Branch: "fix", IsFork: true, Owner: "contrib", Repo: "app", HTTPSURL: forkWebURL,
+				}, nil)
+			}
+			gitT(t, r.clone, "fetch", "-q", "contrib")
+			gitT(t, r.clone, "checkout", "-q", "-b", "pr-5", "contrib/fix")
+			commitFile(t, r.clone, "mine.txt", "1\n")
+			h.savePRWorktree(r.clone, nil)
+			push := fmt.Sprintf(`{"worktreePath":%q,"prNumber":5}`, r.clone)
+			h.mustCall("git_push", push)
+
+			// An amended commit is known here, so the push still replaces it.
+			gitT(t, r.clone, "commit", "-q", "--amend", "-m", "amended")
+			h.mustCall("git_push", push)
+			if gitT(t, fork, "rev-parse", "fix") != gitT(t, r.clone, "rev-parse", "HEAD") {
+				t.Fatal("amended commit was not pushed")
+			}
+
+			other := filepath.Join(r.root, "other")
+			gitT(t, r.root, "clone", "-q", "-b", "fix", fork, other)
+			commitFile(t, other, "theirs.txt", "2\n")
+			gitT(t, other, "push", "-q", "origin", "fix")
+			theirs := gitT(t, fork, "rev-parse", "fix")
+			gitT(t, r.clone, "fetch", "-q", "contrib")
+			commitFile(t, r.clone, "mine2.txt", "3\n")
+
+			_, err := h.call("git_push", push)
+			if err == nil || !strings.Contains(err.Error(), "git pull --no-rebase contrib fix") {
+				t.Fatalf("err = %v", err)
+			}
+			if gitT(t, fork, "rev-parse", "fix") != theirs {
+				t.Fatal("the other person's commit was overwritten")
+			}
+			if gitT(t, r.origin, "branch", "--list", "pr-5") != "" {
+				t.Fatal("stopped push fell back to origin")
+			}
+
+			gitT(t, r.clone, "pull", "-q", "--no-rebase", "--no-edit", "contrib", "fix")
+			h.mustCall("git_push", push)
+			if gitT(t, fork, "rev-parse", "fix") != gitT(t, r.clone, "rev-parse", "HEAD") {
+				t.Fatal("push after the pull did not reach the fork")
+			}
+		})
+	}
+}
+
+func TestPRGitPushToSameRepoStopsOnUnseenCommits(t *testing.T) {
+	for _, provider := range []projects.GitProvider{projects.ProviderGitHub, projects.ProviderGitLab, projects.ProviderGitea} {
+		t.Run(string(provider), func(t *testing.T) {
+			h := newHarness(t)
+			r := newPRRepos(t)
+			if provider == projects.ProviderGitHub {
+				fakeGh(t, h, `echo '{"headRefName":"pr-head","isCrossRepository":false}'`)
+			} else {
+				writeProviderConfig(t, r.clone, provider)
+				withPushFakeForge(t, provider, github.PRHead{Branch: "pr-head"}, nil)
+			}
+			gitT(t, r.clone, "checkout", "-q", "-b", "local-name")
+			commitFile(t, r.clone, "mine.txt", "1\n")
+			h.savePRWorktree(r.clone, nil)
+			push := fmt.Sprintf(`{"worktreePath":%q,"prNumber":7}`, r.clone)
+			h.mustCall("git_push", push)
+			gitT(t, r.clone, "commit", "-q", "--amend", "-m", "amended")
+			h.mustCall("git_push", push)
+
+			other := filepath.Join(r.root, "other")
+			gitT(t, r.root, "clone", "-q", "-b", "pr-head", r.origin, other)
+			commitFile(t, other, "theirs.txt", "2\n")
+			gitT(t, other, "push", "-q", "origin", "pr-head")
+			theirs := gitT(t, r.origin, "rev-parse", "pr-head")
+			gitT(t, r.clone, "fetch", "-q", "origin")
+
+			_, err := h.call("git_push", push)
+			if err == nil || !strings.Contains(err.Error(), "git pull --no-rebase origin pr-head") {
+				t.Fatalf("err = %v", err)
+			}
+			if gitT(t, r.origin, "rev-parse", "pr-head") != theirs {
+				t.Fatal("the other person's commit was overwritten")
+			}
+			if gitT(t, r.origin, "branch", "--list", "local-name") != "" {
+				t.Fatal("stopped push fell back to a new branch")
+			}
+		})
+	}
+}

@@ -20,6 +20,7 @@ import {
   useWorktreePolling,
   performGitPull,
   performGitSync,
+  pullAndPushToastOptions,
   useIsGitSyncing,
   type WorktreePollingInfo,
   type GitStatusEvent,
@@ -638,6 +639,66 @@ describe('git-status service', () => {
       warningOptions.action.onClick()
 
       expect(onMergeConflict).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('pullAndPushToastOptions', () => {
+    const target = {
+      worktreeId: 'wt-123',
+      worktreePath: '/path/to/repo',
+      prNumber: 7,
+    }
+
+    it('offers no button for other push errors', () => {
+      expect(pullAndPushToastOptions('Permission denied', target)).toBe(
+        undefined
+      )
+    })
+
+    it('pulls the PR branch, then pushes to the PR again', async () => {
+      const calls: [string, Record<string, unknown>][] = []
+      mockInvoke.mockImplementation(async (cmd: string, args) => {
+        if (cmd === 'git_pull' || cmd === 'git_push') calls.push([cmd, args])
+        if (cmd === 'git_push') return { fellBack: false }
+        return undefined
+      })
+      const options = pullAndPushToastOptions(
+        "The remote branch contrib/fix/a has commits that you do not have. Run 'git pull --no-rebase contrib fix/a' in this worktree, then try again.",
+        target
+      )
+      const action = options?.action as unknown as { onClick: () => void }
+      action.onClick()
+
+      await waitFor(() => expect(calls).toHaveLength(2))
+      expect(calls[0]).toEqual([
+        'git_pull',
+        expect.objectContaining({ baseBranch: 'fix/a', remote: 'contrib' }),
+      ])
+      expect(calls[1]).toEqual([
+        'git_push',
+        expect.objectContaining({ prNumber: 7, worktreeId: 'wt-123' }),
+      ])
+    })
+
+    it('does not push when the pull has merge conflicts', async () => {
+      mockInvoke.mockImplementation(async (cmd: string) => {
+        if (cmd === 'git_pull') throw 'Merge conflicts in: a.txt'
+        return undefined
+      })
+      const options = pullAndPushToastOptions(
+        "Run 'git pull --no-rebase origin fix' in this worktree, then try again.",
+        target
+      )
+      const action = options?.action as unknown as { onClick: () => void }
+      action.onClick()
+
+      await waitFor(() =>
+        expect(mockToast.warning).toHaveBeenCalledWith(
+          'Pull resulted in merge conflicts',
+          expect.anything()
+        )
+      )
+      expect(mockInvoke).not.toHaveBeenCalledWith('git_push', expect.anything())
     })
   })
 

@@ -188,13 +188,25 @@ func rebaseWorktree(_ context.Context, rt *core.Runtime, a pmRebaseWorktreeArgs)
 }
 
 // pmRebaseOntoBase commits pending changes, fetches <remote> <base>, rebases
-// onto <remote>/<base>, and pushes with --force-with-lease.
+// onto <remote>/<base>, and pushes with --force-with-lease. It stops when the
+// pushed branch has commits this worktree never had.
 func pmRebaseOntoBase(repoPath, baseBranch string, commitMessage, baseRemote *string) (string, error) {
 	remote := "origin"
 	if baseRemote != nil {
 		remote = *baseRemote
 	}
 	qualifiedBase := remote + "/" + baseBranch
+
+	// Check first: a stop must leave the worktree as it is. A push to the base
+	// itself needs no check: the rebase brings in its commits.
+	lease := "--force-with-lease"
+	if branch, err := currentBranch(repoPath); err == nil {
+		if up := gsGetUpstream(repoPath, branch); up != nil && up.remote != "." && up.branch == branch && up.trackingRef != qualifiedBase {
+			if lease, err = ForcePushLease(repoPath, up.remote, up.branch); err != nil {
+				return "", err
+			}
+		}
+	}
 
 	if hasUncommittedChanges(repoPath) {
 		message := "WIP: Committing changes before rebase"
@@ -234,7 +246,7 @@ func pmRebaseOntoBase(repoPath, baseBranch string, commitMessage, baseRemote *st
 		return "", fmt.Errorf("Rebase failed (conflicts likely). Rebase has been aborted.\n%s", r.stderr)
 	}
 
-	r, err = runGit(repoPath, "push", "--force-with-lease")
+	r, err = runGit(repoPath, "push", lease)
 	if err != nil {
 		return "", fmt.Errorf("Failed to push: %v", err)
 	}

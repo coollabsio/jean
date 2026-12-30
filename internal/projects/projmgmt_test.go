@@ -239,3 +239,39 @@ func TestGetReviewPrompt(t *testing.T) {
 		}
 	}
 }
+
+func TestRebaseWorktreeStopsOnUnseenRemoteCommits(t *testing.T) {
+	h := newHarness(t)
+	origin, worktree := pmRepoWithOrigin(t, h)
+	commit := func(dir, name string) {
+		t.Helper()
+		os.WriteFile(filepath.Join(dir, name), []byte(name), 0o644)
+		gitT(t, dir, "add", ".")
+		gitT(t, dir, "-c", "user.email=t@e", "-c", "user.name=T", "commit", "-m", name)
+	}
+	commit(worktree, "mine")
+	gitT(t, worktree, "push", "-u", "origin", "feature")
+	other := filepath.Join(t.TempDir(), "other")
+	gitT(t, filepath.Dir(other), "clone", "-b", "feature", origin, other)
+	commit(other, "theirs")
+	gitT(t, other, "push", "origin", "feature")
+	gitT(t, worktree, "fetch", "origin") // as a background fetch does
+	os.WriteFile(filepath.Join(worktree, "PENDING"), []byte("p"), 0o644)
+
+	_, err := h.call("rebase_worktree", `{"worktreeId":"w"}`)
+	if err == nil || !strings.Contains(err.Error(), "git pull --no-rebase origin feature") {
+		t.Fatalf("err = %v", err)
+	}
+	if got := gitT(t, origin, "log", "--format=%s", "-1", "feature"); got != "theirs" {
+		t.Fatalf("remote tip = %q", got)
+	}
+	if got := gitT(t, worktree, "log", "--format=%s", "-1"); got != "mine" {
+		t.Fatalf("the stop changed the worktree: %q", got)
+	}
+
+	gitT(t, worktree, "-c", "user.email=t@e", "-c", "user.name=T", "pull", "--no-rebase", "origin", "feature")
+	h.mustCall("rebase_worktree", `{"worktreeId":"w"}`)
+	if gitT(t, origin, "rev-parse", "feature") != gitT(t, worktree, "rev-parse", "HEAD") {
+		t.Fatal("rebased branch was not pushed")
+	}
+}

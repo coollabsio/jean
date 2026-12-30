@@ -33,6 +33,7 @@ import {
   triggerImmediateRemotePoll,
   fetchWorktreesStatus,
   performGitPull,
+  pullAndPushToastOptions,
 } from '@/services/git-status'
 import { isBaseSession } from '@/types/projects'
 import type {
@@ -557,7 +558,15 @@ export function useGitOperations({
           job => {
             clearWorktreeLoading(activeWorktreeId)
             if (job.status === 'failed' || !job.response) {
-              opToast.error(`${prefix}: Failed: ${job.error}`)
+              opToast.error(
+                `${prefix}: Failed: ${job.error}`,
+                pullAndPushToastOptions(job.error, {
+                  worktreeId: activeWorktreeId,
+                  worktreePath: activeWorktreePath,
+                  projectId: worktree?.project_id,
+                  prNumber: worktree?.pr_number,
+                })
+              )
               return
             }
 
@@ -697,7 +706,15 @@ export function useGitOperations({
           opToast.success('Changes pushed')
         }
       } catch (error) {
-        opToast.error(`Push failed: ${error}`)
+        opToast.error(
+          `Push failed: ${error}`,
+          pullAndPushToastOptions(error, {
+            worktreeId: activeWorktreeId,
+            worktreePath: activeWorktreePath,
+            projectId: worktree?.project_id,
+            prNumber: worktree?.pr_number,
+          })
+        )
       } finally {
         clearWorktreeLoading(activeWorktreeId)
       }

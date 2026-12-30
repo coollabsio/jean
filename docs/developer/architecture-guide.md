@@ -171,6 +171,8 @@ The issue and PR commands keep their `github` names for every provider. `interna
 
 A `Forge` serves reads (issues, PRs, labels, review comments, diff), PR status for polling (`ForgePRStatus`), and the write path that `chatops` and `aiops` use: find the open PR for a branch, look up a PR and its head (`GetPRHead`, for pushes to a fork PR), create, merge, comment on an issue or PR, and open the new-PR page. A forge maps its own vocabulary (pipeline states, merge statuses, review states) onto the `github` types, so no caller branches on the provider. Features that only GitHub has (Dependabot alerts, security advisories, Actions runs, discussions) return empty lists or an error that names the provider.
 
+Every force push to a PR branch (fork, same repository, and `rebase_worktree`) gets its lease from `projects.ForcePushLease` (`internal/projects/forcepush.go`). It stops the push when the remote branch has commits that this worktree never had. Background fetches move the remote-tracking refs, so a plain `--force-with-lease` does not protect those commits. Jean compares the newest remote commit with `HEAD` and its reflog, so a push after a rebase or amend still works. In the UI, `pullAndPushToastOptions` (`src/services/git-status.ts`) reads the remote and branch from the error and adds a "Pull & push" button. Use it for each new place that pushes.
+
 Notes on `tea api`:
 
 - tea exits 0 for every HTTP status. Jean always passes `-i`, which writes the status line and headers to stderr, and reads the status and `X-Total-Count` from there.

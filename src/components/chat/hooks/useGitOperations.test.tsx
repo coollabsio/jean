@@ -54,6 +54,7 @@ vi.mock('@/services/projects', async () => {
   }
 })
 vi.mock('@/services/git-status', () => ({
+  pullAndPushToastOptions: vi.fn(),
   gitPush: vi.fn(),
   triggerImmediateGitPoll: vi.fn(),
   triggerImmediateRemotePoll: vi.fn(),

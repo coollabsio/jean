@@ -10,6 +10,7 @@ import { listen, type UnlistenFn } from '@/lib/transport'
 import { useEffect, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { create } from 'zustand'
+import type { ExternalToast } from 'sonner'
 
 import {
   isTauri,
@@ -501,6 +502,56 @@ export async function performGitPull(opts: GitPullOptions): Promise<boolean> {
   }
 }
 
+/**
+ * The branch to pull when the backend stopped a force push because the remote
+ * branch has unseen commits, else null. The text comes from ForcePushLease
+ * (internal/projects/forcepush.go).
+ */
+export function unseenRemoteCommits(
+  error: unknown
+): { remote: string; branch: string } | null {
+  const match = /git pull --no-rebase (\S+) (\S+)' in this worktree/.exec(
+    String(error)
+  )
+  return match?.[1] && match[2] ? { remote: match[1], branch: match[2] } : null
+}
+
+/**
+ * Toast options for a failed push: a "Pull & push" button when the remote
+ * branch has unseen commits, else undefined. It pulls the pushed branch, not
+ * the base branch.
+ */
+export function pullAndPushToastOptions(
+  error: unknown,
+  target: Omit<GitPullOptions, 'baseBranch' | 'remote'> & { prNumber?: number }
+): ExternalToast | undefined {
+  const unseen = unseenRemoteCommits(error)
+  if (!unseen) return undefined
+  const { worktreeId, worktreePath, projectId, onMergeConflict, prNumber } =
+    target
+  return {
+    duration: Infinity,
+    action: {
+      label: toastActionLabel('Pull & push'),
+      onClick: () =>
+        void performGitSync({
+          needsPull: true,
+          needsPush: true,
+          pull: {
+            worktreeId,
+            worktreePath,
+            projectId,
+            onMergeConflict,
+            baseBranch: unseen.branch,
+            remote: unseen.remote,
+          },
+          prNumber,
+          pushRemote: unseen.remote,
+        }),
+    },
+  }
+}
+
 export interface GitSyncOptions {
   /** When true, pull first (if pull fails, push is skipped) */
   needsPull: boolean
@@ -579,7 +630,10 @@ async function runGitSync(
       toast.success('Synced with remote', { id: toastId })
     }
   } catch (error) {
-    toast.error(`Sync failed: ${error}`, { id: toastId })
+    toast.error(`Sync failed: ${error}`, {
+      ...pullAndPushToastOptions(error, { ...pull, prNumber }),
+      id: toastId,
+    })
   }
 }
 

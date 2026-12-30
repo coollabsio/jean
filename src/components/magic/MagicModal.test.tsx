@@ -279,6 +279,7 @@ vi.mock('@/hooks/useRemotePicker', () => ({
 }))
 
 vi.mock('@/services/git-status', () => ({
+  pullAndPushToastOptions: vi.fn(),
   triggerImmediateGitPoll: mocks.triggerImmediateGitPoll,
   fetchWorktreesStatus: mocks.fetchWorktreesStatus,
   gitPush: mocks.gitPush,

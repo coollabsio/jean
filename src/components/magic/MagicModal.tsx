@@ -66,6 +66,7 @@ import {
   triggerImmediateRemotePoll,
   fetchWorktreesStatus,
   performGitPull,
+  pullAndPushToastOptions,
   performGitSync,
 } from '@/services/git-status'
 import type {
@@ -827,7 +828,17 @@ export function MagicModal() {
             job => {
               clearWorktreeLoading(selectedWorktreeId)
               if (job.status === 'failed' || !job.response) {
-                opToast.error(`Failed: ${job.error}`)
+                opToast.error(
+                  `Failed: ${job.error}`,
+                  pullAndPushToastOptions(job.error, {
+                    worktreeId: worktree.id,
+                    worktreePath: worktree.path,
+                    projectId: worktree.project_id,
+                    prNumber: worktree.pr_number,
+                    onMergeConflict: () =>
+                      executeGitDirectly('resolve-conflicts'),
+                  })
+                )
                 return
               }
 
@@ -983,7 +994,17 @@ export function MagicModal() {
                 opToast.success('Changes pushed')
               }
             } catch (error) {
-              opToast.error(`Push failed: ${error}`)
+              opToast.error(
+                `Push failed: ${error}`,
+                pullAndPushToastOptions(error, {
+                  worktreeId: worktree.id,
+                  worktreePath: worktree.path,
+                  projectId: worktree.project_id,
+                  prNumber: worktree.pr_number,
+                  onMergeConflict: () =>
+                    executeGitDirectly('resolve-conflicts'),
+                })
+              )
             }
           }
           if (worktree.pr_number) {
