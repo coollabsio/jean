@@ -73,7 +73,7 @@ beforeEach(() => {
 })
 
 describe('SubSessionPanel', () => {
-  it('lists the sub-sessions with live status, time, and last reply', () => {
+  it('lists the sub-sessions with live status and time, without the last reply', () => {
     render(
       <SubSessionPanel sessionId="lead" sessions={sessions} worktreeId="wt" />
     )
@@ -92,7 +92,7 @@ describe('SubSessionPanel', () => {
     expect(second).toHaveTextContent('Check CI')
     expect(within(second).getByRole('img', { name: 'Completed' })).toBeVisible()
     expect(second).toHaveTextContent('2m ago')
-    expect(second).toHaveTextContent('CI is green on main.')
+    expect(second).not.toHaveTextContent('CI is green on main.')
 
     expect(panel).not.toHaveTextContent('Fix flaky test')
     expect(panel).not.toHaveTextContent('Plan the release')
@@ -286,7 +286,7 @@ describe('SubSessionStrip', () => {
 
     const cards = within(strip).getAllByTestId('linked-session-card')
     expect(cards[0]).toHaveTextContent('Write changelog')
-    expect(cards[1]).toHaveTextContent('CI is green on main.')
+    expect(cards[1]).toHaveTextContent('Check CI')
   })
 
   it('names the parent of a sub-session while closed', () => {

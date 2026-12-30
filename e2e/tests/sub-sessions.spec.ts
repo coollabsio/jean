@@ -50,8 +50,9 @@ test.describe('Sub-sessions', () => {
     await expect(panel).toBeVisible()
     await expect(panel.getByTestId('linked-session-card')).toHaveText([
       /Write changelog/,
-      /Check CI.*CI is green on main\./,
+      /Check CI/,
     ])
+    await expect(panel).not.toContainText('CI is green on main.')
     await expect(panel).not.toContainText('Fix flaky test')
 
     await mockPage.setViewportSize({ width: 900, height: 700 })

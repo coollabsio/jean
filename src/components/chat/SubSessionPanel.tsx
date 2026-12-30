@@ -165,12 +165,8 @@ const LinkedSessionRow = memo(function LinkedSessionRow({
   const { session } = card
   const config = statusConfig[card.status]
   const live = isLive(card)
-  const outcome = session.delegated_by?.outcome ?? null
-  // A running session's outcome is from its previous run
-  const preview = live ? '' : (outcome?.body ?? '')
+  const endedAt = session.delegated_by?.outcome?.ended_at
   return (
-    // block: WebKitGTK sizes an inline-block button's parent by the
-    // unclamped preview text, which leaves a large gap below the card
     <button
       type="button"
       onClick={() => onOpen(session.id, worktree)}
@@ -191,7 +187,7 @@ const LinkedSessionRow = memo(function LinkedSessionRow({
           {live ? (
             <LiveElapsed startedAt={session.last_run_started_at} />
           ) : (
-            formatRelative(outcome?.ended_at ?? session.updated_at)
+            formatRelative(endedAt ?? session.updated_at)
           )}
         </span>
       </span>
@@ -199,11 +195,6 @@ const LinkedSessionRow = memo(function LinkedSessionRow({
         <span className="mt-1 flex min-w-0 items-center gap-1 text-muted-foreground">
           <FolderGit2 className="size-3 shrink-0" aria-hidden />
           <span className="truncate">{worktree.name}</span>
-        </span>
-      )}
-      {preview && (
-        <span className="mt-1 line-clamp-2 break-words text-muted-foreground">
-          {preview}
         </span>
       )}
     </button>
