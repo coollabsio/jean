@@ -838,6 +838,8 @@ export function PreferencesDialog() {
                       className="min-w-0 max-w-full"
                     >
                       <KeybindingsPane
+                        // A new jump resets the pane's filter, which could hide the target row
+                        key={pendingJumpTick}
                         searchTargetAction={searchTargetAction}
                       />
                     </div>

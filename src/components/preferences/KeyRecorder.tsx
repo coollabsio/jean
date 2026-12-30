@@ -15,13 +15,13 @@ import {
 import { isClientMacOS } from '@/lib/platform'
 import { hasNativeBridge } from '@/lib/native-bridge'
 
-// Format currently held modifiers for display
-function formatModifiersDisplay(modifiers: {
+// Labels of the currently held modifiers
+function getModifierLabels(modifiers: {
   meta: boolean
   ctrl: boolean
   shift: boolean
   alt: boolean
-}): string {
+}): string[] {
   const isWeb = !hasNativeBridge()
   const useMacCtrl = isClientMacOS && isWeb
 
@@ -31,8 +31,28 @@ function formatModifiersDisplay(modifiers: {
   if (modifiers.shift) parts.push(isClientMacOS ? '⇧' : 'Shift')
   if (modifiers.alt) parts.push(isClientMacOS ? '⌥' : 'Alt')
 
-  if (parts.length === 0) return 'Press keys...'
-  return parts.join(' + ') + ' + ...'
+  return parts
+}
+
+// A span, not <Kbd>: App.css hides <kbd> in web access and on mobile, but this
+// is the setting value and must always show.
+function KeyCap({
+  children,
+  conflict,
+}: {
+  children: React.ReactNode
+  conflict: boolean
+}) {
+  return (
+    <span
+      className={cn(
+        'inline-flex h-5 min-w-5 items-center justify-center rounded border border-border bg-muted px-1 font-sans text-xs font-medium leading-none text-foreground',
+        conflict && 'border-destructive/50 bg-destructive/10 text-destructive'
+      )}
+    >
+      {children}
+    </span>
+  )
 }
 
 interface KeyRecorderProps {
@@ -188,16 +208,11 @@ export const KeyRecorder: React.FC<KeyRecorderProps> = ({
   const existingConflict = checkConflict(value)
 
   // Show pending conflict shortcut if there is one, otherwise show current value
-  let displayText: string
-  if (isRecording) {
-    displayText = formatModifiersDisplay(heldModifiers)
-  } else if (pendingConflict) {
-    displayText = formatShortcutDisplay(pendingConflict.shortcut)
-  } else if (value) {
-    displayText = formatShortcutDisplay(value)
-  } else {
-    displayText = 'Not set'
-  }
+  const keys = isRecording
+    ? getModifierLabels(heldModifiers)
+    : formatShortcutDisplay(pendingConflict?.shortcut ?? value)
+        .split(' + ')
+        .filter(Boolean)
 
   // Show pending conflict message, or existing conflict message
   const conflictMessage = pendingConflict?.message ?? existingConflict
@@ -212,15 +227,23 @@ export const KeyRecorder: React.FC<KeyRecorderProps> = ({
           onClick={handleClick}
           disabled={disabled}
           className={cn(
-            'h-6 w-32 truncate rounded border px-2 text-center font-mono text-xs transition-colors',
-            'bg-background hover:bg-accent',
-            isRecording && 'ring-2 ring-primary border-primary bg-accent',
-            hasConflict && 'border-destructive',
-            pendingConflict && 'text-destructive',
+            'flex h-7 min-w-7 items-center justify-end gap-1 whitespace-nowrap rounded-md px-1 text-xs text-muted-foreground transition-colors',
+            'hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            isRecording && 'bg-accent ring-2 ring-primary',
             disabled && 'opacity-50 cursor-not-allowed'
           )}
         >
-          {displayText}
+          {keys.map(key => (
+            <KeyCap key={key} conflict={hasConflict && !isRecording}>
+              {key}
+            </KeyCap>
+          ))}
+          {isRecording && (
+            <span className="px-1">{keys.length ? '…' : 'Press keys…'}</span>
+          )}
+          {!isRecording && keys.length === 0 && (
+            <span className="px-1">Not set</span>
+          )}
         </button>
 
         {/* Fixed slot so shortcut buttons stay aligned with or without reset */}

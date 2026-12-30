@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Search, X } from '@/components/icons/reicon'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { usePreferences, usePatchPreferences } from '@/services/preferences'
 import { isNativeApp } from '@/lib/environment'
 import { cn } from '@/lib/utils'
 import { KeyRecorder } from '../KeyRecorder'
+import { matchesKeybinding } from '../keybinding-filter'
 import { SettingsSection } from '../SettingsSection'
 import {
   KEYBINDING_DEFINITIONS,
@@ -85,6 +88,7 @@ export const KeybindingsPane: React.FC<KeybindingsPaneProps> = ({
   const patchPreferences = usePatchPreferences()
   const [highlightedAction, setHighlightedAction] =
     useState<KeybindingAction | null>(null)
+  const [filter, setFilter] = useState('')
   const highlightTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
   const keybindings = preferences?.keybindings ?? DEFAULT_KEYBINDINGS
@@ -100,6 +104,14 @@ export const KeybindingsPane: React.FC<KeybindingsPaneProps> = ({
       }
     )
   }, [])
+
+  const visibleBindings = sortedBindings.filter(def =>
+    matchesKeybinding(
+      def,
+      keybindings[def.action] ?? def.default_shortcut,
+      filter
+    )
+  )
 
   // Find conflicts for a given action and shortcut
   const findConflict = useCallback(
@@ -168,10 +180,30 @@ export const KeybindingsPane: React.FC<KeybindingsPaneProps> = ({
   }, [searchTargetAction])
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={filter}
+          onChange={e => setFilter(e.target.value)}
+          placeholder="Search by action or keys..."
+          aria-label="Search keybindings"
+          className="px-9"
+        />
+        {filter && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => setFilter('')}
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+          >
+            <X className="size-3.5" />
+          </button>
+        )}
+      </div>
       <SettingsSection title="Keybindings">
         <div id="pref-keybindings-section-keybindings" className="-mx-2 grid">
-          {sortedBindings.map(def => (
+          {visibleBindings.map(def => (
             <KeybindingRow
               key={def.action}
               definition={def}
@@ -185,6 +217,11 @@ export const KeybindingsPane: React.FC<KeybindingsPaneProps> = ({
               highlighted={highlightedAction === def.action}
             />
           ))}
+          {visibleBindings.length === 0 && (
+            <p className="px-2 py-1 text-sm text-muted-foreground">
+              No keybindings found.
+            </p>
+          )}
         </div>
       </SettingsSection>
     </div>
