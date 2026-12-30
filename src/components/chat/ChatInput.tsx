@@ -9,6 +9,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { useChatStore } from '@/store/chat-store'
 import { useUIStore } from '@/store/ui-store'
 import { cn } from '@/lib/utils'
+import { parseImageNote } from '@/lib/image-note-prompt'
 import { getFilename, getExtension } from '@/lib/path-utils'
 import type {
   PendingFile,
@@ -965,12 +966,17 @@ export const ChatInput = memo(function ChatInput({
                 'read_pasted_text',
                 { path, sessionId: activeSessionId }
               )
+              const filename = getFilename(path)
+              const note = parseImageNote(filename, response.content)
               addPendingTextFile(activeSessionId, {
                 id: generateId(),
                 path,
-                filename: getFilename(path),
+                filename,
                 size: response.size,
                 content: response.content,
+                ...(note && {
+                  imageNote: { imagePath: note.imagePath, label: note.label },
+                }),
               })
             } catch {
               // File may no longer exist, skip

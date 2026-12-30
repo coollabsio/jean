@@ -20,12 +20,13 @@ import { copyToClipboard } from '@/lib/clipboard'
 import { toast } from 'sonner'
 import { getExtension, getExtensionColor } from '@/lib/file-colors'
 import { getFilename } from '@/lib/path-utils'
-import { usePreferences } from '@/services/preferences'
 import {
   Tooltip,
   TooltipTrigger,
   TooltipContent,
 } from '@/components/ui/tooltip'
+import { FILE_CHIP_CLASS } from './attachment-chip-styles'
+import { FileChipContent } from './attachment-chips'
 
 /** Check if file is markdown based on extension */
 function isMarkdownFile(filename: string): boolean {
@@ -72,11 +73,7 @@ export function FileMentionBadge({
   const [content, setContent] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const { data: preferences } = usePreferences()
-  const showFullPath = preferences?.show_full_file_path ?? false
-
   const filename = getFilename(path)
-  const displayName = showFullPath ? path : filename
   const extension = getExtension(path)
 
   const handleOpen = useCallback(async () => {
@@ -124,30 +121,12 @@ export function FileMentionBadge({
             type="button"
             onClick={handleOpen}
             className={cn(
-              'flex items-center gap-1.5 h-7 px-2.5 rounded-md border border-border/50 bg-muted/50 transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
-              isDirectory
-                ? 'cursor-default'
-                : 'cursor-pointer hover:border-foreground/20'
+              FILE_CHIP_CLASS,
+              'transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+              isDirectory ? 'cursor-default' : 'cursor-pointer hover:bg-muted'
             )}
           >
-            {isDirectory ? (
-              <FolderIcon className="h-3.5 w-3.5 shrink-0 text-info" />
-            ) : (
-              <FileIcon
-                className={cn(
-                  'h-3.5 w-3.5 shrink-0',
-                  getExtensionColor(extension)
-                )}
-              />
-            )}
-            <span
-              className={cn(
-                'text-xs font-medium truncate',
-                showFullPath ? 'max-w-[240px]' : 'max-w-[120px]'
-              )}
-            >
-              {isDirectory ? `${displayName}/` : displayName}
-            </span>
+            <FileChipContent path={path} isDirectory={isDirectory} />
           </button>
         </TooltipTrigger>
         <TooltipContent>

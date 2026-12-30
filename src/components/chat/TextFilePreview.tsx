@@ -27,7 +27,8 @@ import { MessageThreadContextMenu } from './message-thread-context-menu'
 import { useChatStore } from '@/store/chat-store'
 import { imageNoteText } from '@/lib/image-note-prompt'
 import { parseServerResourceKey } from '@/lib/server-resource'
-import { openImageGallery, PathImage } from './ImageGallery'
+import { formatBytes } from '@/lib/format-bytes'
+import { ImageNoteChip, TextFileChip } from './attachment-chips'
 
 function isMarkdownFile(filename: string | undefined): boolean {
   if (!filename) return false
@@ -45,55 +46,6 @@ interface TextFilePreviewProps {
   sessionId: string
 }
 
-/** Format bytes to human readable string */
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
-/** Chip of a note about an image in the chat; a click opens the gallery. */
-function ImageNoteChip({
-  textFile,
-  imageNote,
-  sessionId,
-}: {
-  textFile: PendingTextFile
-  imageNote: NonNullable<PendingTextFile['imageNote']>
-  sessionId: string
-}) {
-  const serverId = parseServerResourceKey(sessionId)?.serverId
-  return (
-    <button
-      type="button"
-      onClick={() =>
-        openImageGallery({
-          sessionId,
-          serverId,
-          initialPath: imageNote.imagePath,
-          focusNote: true,
-        })
-      }
-      className="flex h-16 max-w-60 items-center gap-2 rounded-md border border-border/50 bg-muted pr-3 pl-1.5 cursor-pointer transition-colors hover:border-foreground/20 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-    >
-      <PathImage
-        path={imageNote.imagePath}
-        serverId={serverId}
-        alt=""
-        className="size-12 shrink-0 rounded object-cover"
-      />
-      <div className="flex min-w-0 flex-col items-start text-left">
-        <span className="text-xs text-muted-foreground">
-          Image · {imageNote.label}
-        </span>
-        <span className="w-full truncate text-xs font-medium">
-          {imageNoteText(textFile.content)}
-        </span>
-      </div>
-    </button>
-  )
-}
-
 /**
  * Displays previews of pending text file attachments before sending
  * Renders above the chat input area alongside image previews
@@ -104,6 +56,7 @@ export function TextFilePreview({
   disabled,
   sessionId,
 }: TextFilePreviewProps) {
+  const serverId = parseServerResourceKey(sessionId)?.serverId
   const [openFileId, setOpenFileId] = useState<string | null>(null)
   const [isEditing, setIsEditing] = useState(false)
   const [editContent, setEditContent] = useState('')
@@ -193,33 +146,32 @@ export function TextFilePreview({
 
   if (textFiles.length === 0) return null
 
+  // Image notes first, as in the sent message.
+  const sortedTextFiles = [
+    ...textFiles.filter(tf => tf.imageNote),
+    ...textFiles.filter(tf => !tf.imageNote),
+  ]
+
   return (
     <>
       <div className="flex flex-wrap gap-2 px-4 py-2 md:px-6">
-        {textFiles.map(textFile => (
+        {sortedTextFiles.map(textFile => (
           <div key={textFile.id} className="relative group">
             {textFile.imageNote ? (
               <ImageNoteChip
-                textFile={textFile}
-                imageNote={textFile.imageNote}
+                imagePath={textFile.imageNote.imagePath}
+                label={textFile.imageNote.label}
+                note={imageNoteText(textFile.content)}
                 sessionId={sessionId}
+                serverId={serverId}
+                focusNote
               />
             ) : (
-              <button
-                type="button"
+              <TextFileChip
+                filename={textFile.filename}
+                size={textFile.size}
                 onClick={() => setOpenFileId(textFile.id)}
-                className="flex items-center gap-2 h-16 px-3 rounded-md border border-border/50 bg-muted cursor-pointer hover:border-foreground/20 transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-              >
-                <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
-                <div className="flex flex-col items-start text-left min-w-0">
-                  <span className="text-xs font-medium truncate max-w-[120px]">
-                    {textFile.filename}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {formatBytes(textFile.size)}
-                  </span>
-                </div>
-              </button>
+              />
             )}
             {!disabled && (
               <Tooltip>

@@ -31,20 +31,13 @@ interface SkillBadgeProps {
   serverId: string | undefined
   /** Optional callback to remove this skill (shows X button if provided) */
   onRemove?: () => void
-  /** Whether the badge is in a compact display mode */
-  compact?: boolean
 }
 
 /**
  * Displays a skill mention as a clickable badge that opens a preview dialog
  * Used in chat input for pending skills and in messages for sent skills
  */
-export function SkillBadge({
-  skill,
-  serverId,
-  onRemove,
-  compact,
-}: SkillBadgeProps) {
+export function SkillBadge({ skill, serverId, onRemove }: SkillBadgeProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [content, setContent] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -82,34 +75,16 @@ export function SkillBadge({
 
   return (
     <>
-      <div
-        className={cn(
-          'inline-flex items-center rounded-md border border-border/50 bg-muted/50 hover:border-foreground/20 transition-colors',
-          compact ? 'h-6' : 'h-7'
-        )}
-      >
+      <div className="inline-flex items-center rounded-md border border-border/50 bg-muted/50 hover:border-foreground/20 transition-colors h-7">
         <Tooltip>
           <TooltipTrigger asChild>
             <button
               type="button"
               onClick={handleOpen}
-              className={cn(
-                'flex items-center gap-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 rounded-md',
-                compact ? 'h-6 px-2' : 'h-7 px-2.5'
-              )}
+              className="flex items-center gap-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 rounded-md h-7 px-2.5"
             >
-              <Wand2
-                className={cn(
-                  'shrink-0 text-info',
-                  compact ? 'h-3 w-3' : 'h-3.5 w-3.5'
-                )}
-              />
-              <span
-                className={cn(
-                  'font-medium truncate max-w-[120px]',
-                  compact ? 'text-2xs' : 'text-xs'
-                )}
-              >
+              <Wand2 className="shrink-0 text-info h-3.5 w-3.5" />
+              <span className="font-medium truncate max-w-[120px] text-xs">
                 /{skill.name}
               </span>
             </button>
@@ -123,17 +98,9 @@ export function SkillBadge({
                 type="button"
                 onClick={handleRemove}
                 aria-label="Remove skill"
-                className={cn(
-                  'p-0.5 rounded hover:bg-accent/50 transition-colors',
-                  compact ? 'mr-1' : 'mr-1.5'
-                )}
+                className="p-0.5 rounded hover:bg-accent/50 transition-colors mr-1.5"
               >
-                <X
-                  className={cn(
-                    'text-muted-foreground',
-                    compact ? 'h-3 w-3' : 'h-3.5 w-3.5'
-                  )}
-                />
+                <X className="text-muted-foreground h-3.5 w-3.5" />
               </button>
             </TooltipTrigger>
             <TooltipContent>Remove skill</TooltipContent>

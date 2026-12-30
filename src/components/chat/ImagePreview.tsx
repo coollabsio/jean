@@ -4,6 +4,7 @@ import { invoke } from '@/lib/transport'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import type { PendingImage } from '@/types/chat'
 import { ImageLightbox } from './ImageLightbox'
+import { IMAGE_THUMBNAIL_CLASS } from './attachment-chip-styles'
 import {
   Tooltip,
   TooltipTrigger,
@@ -77,7 +78,7 @@ export function ImagePreview({
                 galleryPaths={readyPaths}
                 serverId={serverId}
                 alt={image.filename}
-                thumbnailClassName="h-16 w-16 object-cover rounded-md border border-border/50 bg-muted cursor-pointer hover:border-foreground/20 transition-colors"
+                thumbnailClassName={IMAGE_THUMBNAIL_CLASS}
               />
               {!disabled && (
                 <Tooltip>

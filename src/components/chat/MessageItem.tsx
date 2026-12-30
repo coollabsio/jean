@@ -10,7 +10,6 @@ import { InlineQuestionOptions } from './InlineQuestionOptions'
 import { ParallelPlanCard } from './ParallelPlanCard'
 import { splitParallelPlan } from './parallel-plan-utils'
 import { cn } from '@/lib/utils'
-import { normalizePath } from '@/lib/path-utils'
 import { copyToClipboard } from '@/lib/clipboard'
 import { Markdown } from '@/components/ui/markdown'
 import { MessageThreadContextMenu } from './message-thread-context-menu'
@@ -38,13 +37,10 @@ import {
   resolvePlanContent,
 } from './tool-call-utils'
 import { PlanDisplay } from './PlanFileDisplay'
-import { ImageLightbox } from './ImageLightbox'
 import { ScreenshotGallery } from '@/components/ui/screenshot-gallery'
 import { extractScreenshotBlocks } from '@/lib/screenshot-blocks'
 import { parseServerResourceKey } from '@/lib/server-resource'
-import { TextFileLightbox } from './TextFileLightbox'
-import { FileMentionBadge } from './FileMentionBadge'
-import { SkillBadge } from './SkillBadge'
+import { SentAttachments } from './SentAttachments'
 import { ToolCallsDisplay } from './ToolCallsDisplay'
 import { ToolOutputSessionContext } from './ToolOutputText'
 import { ExitPlanModeButton } from './ExitPlanModeButton'
@@ -64,14 +60,7 @@ import {
   stripFindingBlocks,
 } from './review-finding-utils'
 import { ReviewFindingsList } from './ReviewFindingBlock'
-import {
-  extractImagePaths,
-  extractTextFilePaths,
-  extractFileMentionPaths,
-  extractDirectoryMentionPaths,
-  extractSkillPaths,
-  stripAllMarkers,
-} from './message-content-utils'
+import { stripAllMarkers } from './message-content-utils'
 import {
   getAskUserQuestions,
   hasQuestionAnswerOutput,
@@ -80,8 +69,6 @@ import {
 import { MessageSettingsBadges } from '@/components/chat/MessageSettingsBadges'
 import type { ApprovalModelOverride } from './ApprovalModelSubmenu'
 import { useUIStore } from '@/store/ui-store'
-
-const EMPTY_PATHS: string[] = []
 
 const ASSISTANT_HOVER_REVEAL =
   'transition-opacity [@media(pointer:fine)]:opacity-0 [@media(pointer:fine)]:group-hover/message:opacity-100 [@media(pointer:fine)]:group-focus-within/message:opacity-100'
@@ -229,34 +216,13 @@ export const MessageItem = memo(function MessageItem({
   // Only show Approve button for the last message with ExitPlanMode
   const isLatestPlanRequest = messageIndex === lastPlanMessageIndex
 
-  // Extract image, text file, file mention, and skill paths and clean content for user messages
-  const {
-    imagePaths,
-    textFilePaths,
-    fileMentionPaths,
-    directoryMentionPaths,
-    skillPaths,
-    displayContent,
-  } = useMemo(() => {
-    if (message.role !== 'user') {
-      return {
-        imagePaths: EMPTY_PATHS,
-        textFilePaths: EMPTY_PATHS,
-        fileMentionPaths: EMPTY_PATHS,
-        directoryMentionPaths: EMPTY_PATHS,
-        skillPaths: EMPTY_PATHS,
-        displayContent: message.content,
-      }
-    }
-    return {
-      imagePaths: extractImagePaths(message.content),
-      textFilePaths: extractTextFilePaths(message.content),
-      fileMentionPaths: extractFileMentionPaths(message.content),
-      directoryMentionPaths: extractDirectoryMentionPaths(message.content),
-      skillPaths: extractSkillPaths(message.content),
-      displayContent: stripAllMarkers(message.content),
-    }
-  }, [message.role, message.content])
+  const displayContent = useMemo(
+    () =>
+      message.role === 'user'
+        ? stripAllMarkers(message.content)
+        : message.content,
+    [message.role, message.content]
+  )
   const messageServerId = parseServerResourceKey(
     worktreeId ?? sessionId
   )?.serverId
@@ -550,91 +516,13 @@ export const MessageItem = memo(function MessageItem({
 
   const messageBoxContent = (
     <>
-      {/* Show attached images for user messages */}
-      {imagePaths.length > 0 && (
-        <div data-attachments className="flex flex-wrap gap-2 mb-2">
-          {imagePaths.map((path, idx) => (
-            <ImageLightbox
-              key={`${message.id}-img-${idx}`}
-              src={path}
-              galleryPaths={imagePaths}
-              sessionId={sessionId}
-              serverId={
-                messageServerId === 'local' ? undefined : messageServerId
-              }
-              alt={`Attached image ${idx + 1}`}
-              thumbnailClassName="h-20 max-w-40 object-contain rounded border border-border/50 cursor-pointer hover:border-foreground/20 transition-colors"
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Show attached text files for user messages */}
-      {textFilePaths.length > 0 && (
-        <div data-attachments className="flex flex-wrap gap-2 mb-2">
-          {textFilePaths.map((path, idx) => (
-            <TextFileLightbox
-              key={`${message.id}-txt-${idx}`}
-              path={path}
-              serverId={
-                messageServerId === 'local' ? undefined : messageServerId
-              }
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Show attached file and directory mentions (@ mentions) for user messages */}
-      {(fileMentionPaths.length > 0 || directoryMentionPaths.length > 0) && (
-        <div data-attachments className="flex flex-wrap gap-2 mb-2">
-          {directoryMentionPaths.map((path, idx) => (
-            <FileMentionBadge
-              key={`${message.id}-dir-${idx}`}
-              path={path}
-              worktreePath={worktreePath}
-              isDirectory
-            />
-          ))}
-          {fileMentionPaths.map((path, idx) => (
-            <FileMentionBadge
-              key={`${message.id}-file-${idx}`}
-              path={path}
-              worktreePath={worktreePath}
-              serverId={
-                messageServerId === 'local' ? undefined : messageServerId
-              }
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Show attached skills (/ mentions) for user messages */}
-      {skillPaths.length > 0 && (
-        <div data-attachments className="flex flex-wrap gap-2 mb-2">
-          {skillPaths.map((path, idx) => {
-            // Extract skill name from path (e.g., /Users/.../skills/react/SKILL.md -> react)
-            const parts = normalizePath(path).split('/')
-            const skillsIdx = parts.findIndex(p => p === 'skills')
-            const name =
-              skillsIdx >= 0 && parts[skillsIdx + 1]
-                ? parts[skillsIdx + 1]
-                : path
-            return (
-              <SkillBadge
-                key={`${message.id}-skill-${idx}`}
-                skill={{
-                  id: `${message.id}-skill-${idx}`,
-                  name: name ?? path,
-                  path,
-                }}
-                serverId={
-                  messageServerId === 'local' ? undefined : messageServerId
-                }
-                compact
-              />
-            )
-          })}
-        </div>
+      {message.role === 'user' && (
+        <SentAttachments
+          content={message.content}
+          sessionId={sessionId}
+          worktreePath={worktreePath}
+          serverId={messageServerId === 'local' ? undefined : messageServerId}
+        />
       )}
 
       {/* Render content blocks inline if available (new format) */}

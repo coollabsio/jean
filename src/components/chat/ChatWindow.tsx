@@ -3484,41 +3484,36 @@ const ChatWindowContent = memo(function ChatWindowContent({
                                     </span>
                                   </div>
                                 )}
-                                {/* Pending file preview (@ mentions) */}
+                                {/* Pending @ mentions and skills */}
                                 <FilePreview
                                   files={currentPendingFiles}
                                   onRemove={handleRemovePendingFile}
-                                />
+                                >
+                                  {currentPendingSkills.map(skill => (
+                                    <SkillBadge
+                                      key={skill.id}
+                                      skill={skill}
+                                      serverId={targetServerId}
+                                      onRemove={() =>
+                                        handleRemovePendingSkill(skill.id)
+                                      }
+                                    />
+                                  ))}
+                                </FilePreview>
 
                                 {activeSessionId && (
                                   <>
-                                    <ImagePreview
-                                      images={currentPendingImages}
-                                      onRemove={handleRemovePendingImage}
-                                      sessionId={activeSessionId}
-                                    />
                                     <TextFilePreview
                                       textFiles={currentPendingTextFiles}
                                       onRemove={handleRemovePendingTextFile}
                                       sessionId={activeSessionId}
                                     />
+                                    <ImagePreview
+                                      images={currentPendingImages}
+                                      onRemove={handleRemovePendingImage}
+                                      sessionId={activeSessionId}
+                                    />
                                   </>
-                                )}
-
-                                {/* Pending skills preview */}
-                                {currentPendingSkills.length > 0 && (
-                                  <div className="px-4 md:px-6 pt-2 flex flex-wrap gap-2">
-                                    {currentPendingSkills.map(skill => (
-                                      <SkillBadge
-                                        key={skill.id}
-                                        skill={skill}
-                                        serverId={targetServerId}
-                                        onRemove={() =>
-                                          handleRemovePendingSkill(skill.id)
-                                        }
-                                      />
-                                    ))}
-                                  </div>
                                 )}
 
                                 {/* Task widget - inline fallback for narrow screens */}

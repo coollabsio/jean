@@ -3,6 +3,9 @@ import { invoke } from '@/lib/transport'
 import { useChatStore } from '@/store/chat-store'
 import type { PendingTextFile, SaveTextResponse } from '@/types/chat'
 
+// The backend adds a timestamp and an id: `image-note-<time>-<id>.txt`.
+const IMAGE_NOTE_FILENAME = 'image-note'
+
 /**
  * Chip content for a note about an image the chat already holds. It names the
  * path in plain text: an `[Image attached: ...]` marker would make some
@@ -20,6 +23,26 @@ export function formatImageNotePrompt(
 export function imageNoteText(content: string): string {
   const start = content.indexOf('\n')
   return start < 0 ? '' : content.slice(start + 1).trim()
+}
+
+const IMAGE_NOTE_HEADER =
+  /^Note about an image earlier in this chat \((.*?), ((?:\/|\\\\|[A-Za-z]:[\\/]|https?:\/\/).*)\):$/
+
+/** Whether a saved text file holds an image note, by its name. */
+export function isImageNoteFile(filename: string): boolean {
+  return filename.startsWith(`${IMAGE_NOTE_FILENAME}-`)
+}
+
+/** Read a saved note file back; `null` when the file is not an image note. */
+export function parseImageNote(
+  filename: string,
+  content: string
+): { imagePath: string; label: string; note: string } | null {
+  if (!isImageNoteFile(filename)) return null
+  const [, label, imagePath] =
+    IMAGE_NOTE_HEADER.exec(content.split('\n', 1)[0] ?? '') ?? []
+  if (!label || !imagePath) return null
+  return { imagePath, label, note: imageNoteText(content) }
 }
 
 /** The note chip of one image in a session composer, if there is one. */
@@ -71,7 +94,7 @@ async function applyNote(
   const content = formatImageNotePrompt(imagePath, label, note)
   const result = await invoke<SaveTextResponse>('save_pasted_text', {
     content,
-    filename: 'image-note',
+    filename: IMAGE_NOTE_FILENAME,
     sessionId,
   })
   useChatStore.getState().addPendingTextFile(sessionId, {

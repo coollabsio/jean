@@ -1,16 +1,13 @@
-import { useCallback } from 'react'
-import { FileIcon, FolderIcon } from '@/components/icons/reicon'
+import { Children, useCallback, type ReactNode } from 'react'
 import { DismissButton } from '@/components/ui/dismiss-button'
 import type { PendingFile } from '@/types/chat'
-import { cn } from '@/lib/utils'
-import { getExtensionColor } from '@/lib/file-colors'
-import { getFilename } from '@/lib/path-utils'
-import { usePreferences } from '@/services/preferences'
 import {
   Tooltip,
   TooltipTrigger,
   TooltipContent,
 } from '@/components/ui/tooltip'
+import { FILE_CHIP_CLASS } from './attachment-chip-styles'
+import { FileChipContent } from './attachment-chips'
 
 interface FilePreviewProps {
   /** Array of pending files to display */
@@ -19,26 +16,20 @@ interface FilePreviewProps {
   onRemove: (fileId: string) => void
   /** Whether removal is disabled (e.g., while sending) */
   disabled?: boolean
+  /** Skill badges, on the same line after the files */
+  children?: ReactNode
 }
 
 /**
  * Displays pills for pending file attachments before sending
  * Renders above the chat input area
  */
-export function FilePreview({ files, onRemove, disabled }: FilePreviewProps) {
-  const { data: preferences } = usePreferences()
-  const showFullPath = preferences?.show_full_file_path ?? false
-
-  const getDisplayName = useCallback(
-    (file: PendingFile) => {
-      const name = showFullPath
-        ? file.relativePath
-        : getFilename(file.relativePath)
-      return file.isDirectory ? `${name}/` : name
-    },
-    [showFullPath]
-  )
-
+export function FilePreview({
+  files,
+  onRemove,
+  disabled,
+  children,
+}: FilePreviewProps) {
   const handleRemove = useCallback(
     (e: React.MouseEvent, file: PendingFile) => {
       e.stopPropagation()
@@ -48,32 +39,24 @@ export function FilePreview({ files, onRemove, disabled }: FilePreviewProps) {
     [disabled, onRemove]
   )
 
-  if (files.length === 0) return null
+  if (files.length === 0 && Children.count(children) === 0) return null
+
+  // Directories first, as in the sent message.
+  const sortedFiles = [
+    ...files.filter(file => file.isDirectory),
+    ...files.filter(file => !file.isDirectory),
+  ]
 
   return (
     <div className="flex flex-wrap gap-2 px-4 py-2 md:px-6">
-      {files.map(file => (
+      {sortedFiles.map(file => (
         <Tooltip key={file.id}>
           <TooltipTrigger asChild>
-            <div className="group relative flex items-center gap-1.5 rounded-md bg-muted/50 px-2 py-1 text-sm">
-              {file.isDirectory ? (
-                <FolderIcon className="h-3.5 w-3.5 shrink-0 text-info" />
-              ) : (
-                <FileIcon
-                  className={cn(
-                    'h-3.5 w-3.5 shrink-0',
-                    getExtensionColor(file.extension)
-                  )}
-                />
-              )}
-              <span
-                className={cn(
-                  'truncate',
-                  showFullPath ? 'max-w-64' : 'max-w-32'
-                )}
-              >
-                {getDisplayName(file)}
-              </span>
+            <div className={FILE_CHIP_CLASS}>
+              <FileChipContent
+                path={file.relativePath}
+                isDirectory={file.isDirectory}
+              />
               {!disabled && (
                 <DismissButton
                   tooltip={
@@ -92,6 +75,7 @@ export function FilePreview({ files, onRemove, disabled }: FilePreviewProps) {
           </TooltipContent>
         </Tooltip>
       ))}
+      {children}
     </div>
   )
 }

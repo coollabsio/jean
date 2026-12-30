@@ -11,6 +11,7 @@ import { useChatStore } from '@/store/chat-store'
 import {
   formatImageNotePrompt,
   imageNoteText,
+  parseImageNote,
   setImageNoteInPrompt,
 } from './image-note-prompt'
 
@@ -41,6 +42,19 @@ describe('image note prompt', () => {
     expect(content).toContain('17:29')
     expect(content).not.toContain('[Image attached:')
     expect(imageNoteText(content)).toBe('too dark')
+  })
+
+  it('reads a saved note back, and only from a note file', () => {
+    for (const imagePath of ['/tmp/a, b (1).png', 'C:\\shots\\a.png']) {
+      const content = formatImageNotePrompt(imagePath, '17:31 · agent', 'a\nb')
+      expect(parseImageNote('image-note-1-ab.txt', content)).toEqual({
+        imagePath,
+        label: '17:31 · agent',
+        note: 'a\nb',
+      })
+      expect(parseImageNote('paste-1-ab.txt', content)).toBeNull()
+    }
+    expect(parseImageNote('image-note-1-ab.txt', 'plain text')).toBeNull()
   })
 
   it('keeps one chip per image: add, update, then remove on empty', async () => {

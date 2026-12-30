@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { FileText, Loader2, Copy } from '@/components/icons/reicon'
 import { invokeForOptionalServer } from '@/lib/transport'
 import { toast } from 'sonner'
@@ -21,20 +22,16 @@ import {
 } from '@/components/ui/tooltip'
 import { Markdown } from '@/components/ui/markdown'
 import { MessageThreadContextMenu } from './message-thread-context-menu'
+import { ImageNoteChip, TextFileChip } from './attachment-chips'
 import type { ReadTextResponse } from '@/types/chat'
 import { getFilename } from '@/lib/path-utils'
+import { formatBytes } from '@/lib/format-bytes'
+import { parseImageNote } from '@/lib/image-note-prompt'
 import { usePreviewStore } from '@/store/preview-store'
 
 /** Check if file is markdown based on extension */
 function isMarkdownFile(filename: string): boolean {
   return /\.(md|markdown)$/i.test(filename)
-}
-
-/** Format bytes to human readable string */
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 interface TextFileLightboxProps {
@@ -144,41 +141,48 @@ function TextFileLightboxContent({
 }
 
 /**
- * Displays a text file as a clickable pill that opens a preview dialog
- * Content is loaded on-demand when the dialog is opened
+ * A sent text file, with the same chip as in the composer. A note about an
+ * image shows as an image note and opens the gallery; other files open a
+ * preview dialog.
  */
 export function TextFileLightbox({
   path,
-  size,
+  sessionId,
   serverId,
-}: TextFileLightboxProps) {
+}: TextFileLightboxProps & { sessionId: string }) {
   const filename = getFilename(path)
+  // The message holds only the path: size and note come from the file.
+  const { data } = useQuery({
+    queryKey: ['pasted-text', serverId ?? null, path],
+    queryFn: () =>
+      invokeForOptionalServer<ReadTextResponse>(serverId, 'read_pasted_text', {
+        path,
+      }),
+    // A deleted file stays missing.
+    retry: false,
+  })
+  const imageNote = data && parseImageNote(filename, data.content)
 
+  if (imageNote) {
+    return (
+      <ImageNoteChip {...imageNote} sessionId={sessionId} serverId={serverId} />
+    )
+  }
   return (
-    <button
-      type="button"
+    <TextFileChip
+      filename={filename}
+      size={data?.size}
       onClick={() =>
         usePreviewStore
           .getState()
           .openPreview(
             <TextFileLightboxContent
               path={path}
-              size={size}
+              size={data?.size}
               serverId={serverId}
             />
           )
       }
-      className="flex items-center gap-2 h-8 px-3 rounded-md border border-border/50 bg-muted cursor-pointer hover:border-foreground/20 transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-    >
-      <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
-      <span className="text-xs font-medium truncate max-w-[120px]">
-        {filename}
-      </span>
-      {size !== undefined && (
-        <span className="text-xs text-muted-foreground">
-          {formatBytes(size)}
-        </span>
-      )}
-    </button>
+    />
   )
 }

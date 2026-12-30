@@ -1,18 +1,7 @@
 import { memo, useCallback, useState } from 'react'
-import { normalizePath } from '@/lib/path-utils'
 import { cn } from '@/lib/utils'
-import { ImageLightbox } from './ImageLightbox'
-import { TextFileLightbox } from './TextFileLightbox'
-import { FileMentionBadge } from './FileMentionBadge'
-import { SkillBadge } from './SkillBadge'
-import {
-  extractImagePaths,
-  extractTextFilePaths,
-  extractFileMentionPaths,
-  extractDirectoryMentionPaths,
-  extractSkillPaths,
-  stripAllMarkers,
-} from './message-content-utils'
+import { SentAttachments } from './SentAttachments'
+import { stripAllMarkers } from './message-content-utils'
 import { MessageSettingsBadges } from './MessageSettingsBadges'
 import {
   CopyIconButton,
@@ -71,11 +60,6 @@ export const SteeredPromptGroup = memo(function SteeredPromptGroup({
           )}
         >
           {texts.map((text, textIndex) => {
-            const imagePaths = extractImagePaths(text)
-            const textFilePaths = extractTextFilePaths(text)
-            const fileMentionPaths = extractFileMentionPaths(text)
-            const directoryMentionPaths = extractDirectoryMentionPaths(text)
-            const skillPaths = extractSkillPaths(text)
             const displayText = stripAllMarkers(text)
             // Content identity: full text is stable once a steered prompt is added
             // (list is append-only). Prefix with occurrence of identical texts.
@@ -90,81 +74,12 @@ export const SteeredPromptGroup = memo(function SteeredPromptGroup({
                 key={textKey}
                 className="min-w-0 break-words [overflow-wrap:anywhere] px-3 py-2"
               >
-                {imagePaths.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mb-2">
-                    {imagePaths.map((path, idx) => (
-                      <ImageLightbox
-                        key={path}
-                        src={path}
-                        galleryPaths={imagePaths}
-                        sessionId={sessionId}
-                        serverId={serverId}
-                        alt={`Attached image ${idx + 1}`}
-                        thumbnailClassName="h-20 max-w-40 object-contain rounded border border-border/50 cursor-pointer hover:border-foreground/20 transition-colors"
-                      />
-                    ))}
-                  </div>
-                )}
-
-                {textFilePaths.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mb-2">
-                    {textFilePaths.map(path => (
-                      <TextFileLightbox
-                        key={path}
-                        path={path}
-                        serverId={serverId}
-                      />
-                    ))}
-                  </div>
-                )}
-
-                {worktreePath &&
-                  (fileMentionPaths.length > 0 ||
-                    directoryMentionPaths.length > 0) && (
-                    <div className="flex flex-wrap gap-2 mb-2">
-                      {directoryMentionPaths.map(path => (
-                        <FileMentionBadge
-                          key={`dir:${path}`}
-                          path={path}
-                          worktreePath={worktreePath}
-                          isDirectory
-                        />
-                      ))}
-                      {fileMentionPaths.map(path => (
-                        <FileMentionBadge
-                          key={`file:${path}`}
-                          path={path}
-                          worktreePath={worktreePath}
-                          serverId={serverId}
-                        />
-                      ))}
-                    </div>
-                  )}
-
-                {skillPaths.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mb-2">
-                    {skillPaths.map(path => {
-                      const parts = normalizePath(path).split('/')
-                      const skillsIdx = parts.findIndex(p => p === 'skills')
-                      const name =
-                        skillsIdx >= 0 && parts[skillsIdx + 1]
-                          ? parts[skillsIdx + 1]
-                          : path
-                      return (
-                        <SkillBadge
-                          key={path}
-                          skill={{
-                            id: path,
-                            name: name ?? path,
-                            path,
-                          }}
-                          serverId={serverId}
-                          compact
-                        />
-                      )
-                    })}
-                  </div>
-                )}
+                <SentAttachments
+                  content={text}
+                  sessionId={sessionId}
+                  worktreePath={worktreePath}
+                  serverId={serverId}
+                />
 
                 {displayText && (
                   <div className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">

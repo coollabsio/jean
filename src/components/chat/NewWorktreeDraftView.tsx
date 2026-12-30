@@ -358,18 +358,18 @@ export function NewWorktreeDraftView({
             }
             disabled={starting}
           />
-          <ImagePreview
-            images={attachments.images}
-            onRemove={id =>
-              useChatStore.getState().removePendingImage(attachments.key, id)
-            }
-            disabled={starting}
-            sessionId={attachments.key}
-          />
           <TextFilePreview
             textFiles={attachments.textFiles}
             onRemove={id =>
               useChatStore.getState().removePendingTextFile(attachments.key, id)
+            }
+            disabled={starting}
+            sessionId={attachments.key}
+          />
+          <ImagePreview
+            images={attachments.images}
+            onRemove={id =>
+              useChatStore.getState().removePendingImage(attachments.key, id)
             }
             disabled={starting}
             sessionId={attachments.key}

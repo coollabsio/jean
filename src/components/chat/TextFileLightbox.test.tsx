@@ -2,12 +2,14 @@ import { fireEvent, render, screen, waitFor } from '@/test/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PreviewDialogHost } from '@/components/ui/preview-dialog-host'
 import { usePreviewStore } from '@/store/preview-store'
+import { formatImageNotePrompt } from '@/lib/image-note-prompt'
 import { TextFileLightbox } from './TextFileLightbox'
 
 const invokeForOptionalServer = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/transport', () => ({
   invokeForOptionalServer,
+  convertServerFileSrc: (_: string | undefined, path: string) => path,
 }))
 
 describe('TextFileLightbox', () => {
@@ -25,6 +27,7 @@ describe('TextFileLightbox', () => {
       <>
         <TextFileLightbox
           path="/remote/app-data/pasted-texts/paste.txt"
+          sessionId="s1"
           serverId="remote-1"
         />
         <PreviewDialogHost />
@@ -43,10 +46,22 @@ describe('TextFileLightbox', () => {
     expect(await screen.findByText('remote text')).toBeVisible()
   })
 
+  it('shows a sent image note like the composer does', async () => {
+    invokeForOptionalServer.mockResolvedValue({
+      content: formatImageNotePrompt('/tmp/a.png', '18:24 · agent', 'cool'),
+      size: 90,
+    })
+    render(<TextFileLightbox path="/tmp/image-note-1-ab.txt" sessionId="s1" />)
+
+    expect(await screen.findByText('Image · 18:24 · agent')).toBeVisible()
+    expect(screen.getByText('cool')).toBeVisible()
+    expect(screen.queryByText(/image-note-1/)).not.toBeInTheDocument()
+  })
+
   it('stays open when the message that opened it remounts', async () => {
     const { rerender } = render(
       <>
-        <TextFileLightbox key="row-a" path="/tmp/paste.txt" />
+        <TextFileLightbox key="row-a" sessionId="s1" path="/tmp/paste.txt" />
         <PreviewDialogHost />
       </>
     )
@@ -57,7 +72,7 @@ describe('TextFileLightbox', () => {
     // New chat messages can change the row key, which remounts the trigger
     rerender(
       <>
-        <TextFileLightbox key="row-b" path="/tmp/paste.txt" />
+        <TextFileLightbox key="row-b" sessionId="s1" path="/tmp/paste.txt" />
         <PreviewDialogHost />
       </>
     )
