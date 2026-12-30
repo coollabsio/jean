@@ -41,12 +41,25 @@ export interface ProjectCanvasSettings {
 
 export type SidebarDensity = 'detailed' | 'compact'
 
+/** Sidebar "Show" options. All but `showStatusText` hide a whole section. */
 export interface RecentViewOptions {
+  showPinned: boolean
+  showNeedsYou: boolean
+  showRecent: boolean
+  showWorking: boolean
+  showMachines: boolean
+  showProjects: boolean
   showSnoozed: boolean
   showStatusText: boolean
 }
 
 export const DEFAULT_RECENT_VIEW_OPTIONS: RecentViewOptions = {
+  showPinned: true,
+  showNeedsYou: true,
+  showRecent: true,
+  showWorking: true,
+  showMachines: true,
+  showProjects: true,
   showSnoozed: true,
   showStatusText: true,
 }

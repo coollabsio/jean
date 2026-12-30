@@ -210,12 +210,14 @@ export function RecentWorktreesList({
   const isCompact = useProjectsStore(
     state => state.sidebarDensity === 'compact'
   )
-  const showSnoozed = useProjectsStore(
-    state => state.recentViewOptions.showSnoozed
-  )
-  const showStatusText = useProjectsStore(
-    state => state.recentViewOptions.showStatusText
-  )
+  const {
+    showPinned,
+    showNeedsYou,
+    showRecent,
+    showWorking,
+    showSnoozed,
+    showStatusText,
+  } = useProjectsStore(state => state.recentViewOptions)
   const [limit, setLimit] = useState(INITIAL_RECENT_LIMIT)
   // Snoozed starts collapsed
   const snoozedExpanded = useProjectsStore(
@@ -264,7 +266,7 @@ export function RecentWorktreesList({
   const rows = query.data?.items ?? EMPTY_RECENT_ROWS
   const pageSize = query.data?.pageSize ?? limit
   const pinned = useMemo(() => new Set(pinnedSessionIds), [pinnedSessionIds])
-  const inbox = useMemo(
+  const groupedRows = useMemo(
     () =>
       groupInboxRows(
         rows,
@@ -281,6 +283,17 @@ export function RecentWorktreesList({
         snoozedAt
       ),
     [pinned, rows, sendingSessionIds, snoozedAt, waitingForInputSessionIds]
+  )
+  // Hidden sections lose their rows here, so shortcuts skip them too.
+  const inbox = useMemo(
+    () => ({
+      ...groupedRows,
+      pinned: showPinned ? groupedRows.pinned : EMPTY_RECENT_ROWS,
+      needsYou: showNeedsYou ? groupedRows.needsYou : EMPTY_RECENT_ROWS,
+      recent: showRecent ? groupedRows.recent : EMPTY_RECENT_ROWS,
+      working: showWorking ? groupedRows.working : EMPTY_RECENT_ROWS,
+    }),
+    [groupedRows, showPinned, showNeedsYou, showRecent, showWorking]
   )
   const { depthById } = inbox
   const snoozedRows = inbox.snoozed

@@ -49,6 +49,13 @@ import {
 import { suppressSidebarChromeContextMenu } from './sidebar-context-menu'
 
 const SHOW_OPTIONS: { key: keyof RecentViewOptions; label: string }[] = [
+  // Sections, in sidebar order
+  { key: 'showPinned', label: 'Pinned' },
+  { key: 'showNeedsYou', label: 'Needs you' },
+  { key: 'showRecent', label: 'Recent' },
+  { key: 'showWorking', label: 'Working' },
+  { key: 'showMachines', label: 'Machines' },
+  { key: 'showProjects', label: 'Projects' },
   { key: 'showSnoozed', label: 'Snoozed' },
   { key: 'showStatusText', label: 'Status text' },
 ]

@@ -58,6 +58,12 @@ describe('client view state', () => {
         snoozed: false,
       },
       recent_view_options: {
+        show_pinned: false,
+        show_needs_you: false,
+        show_recent: false,
+        show_working: false,
+        show_machines: false,
+        show_projects: false,
         show_snoozed: false,
         show_status_text: false,
       },
@@ -116,25 +122,27 @@ describe('client view state', () => {
       return loadClientViewState().recent_view_options
     }
 
+    const defaults = defaultClientViewState.recent_view_options
     expect(
       loadWith({
         group_by_project: true,
+        show_needs_you: false,
         show_snoozed: false,
         show_status_text: false,
       })
-    ).toEqual({ show_snoozed: false, show_status_text: false })
+    ).toEqual({
+      ...defaults,
+      show_needs_you: false,
+      show_snoozed: false,
+      show_status_text: false,
+    })
     expect(loadWith({ show_snoozed: false, show_status_text: 1 })).toEqual({
+      ...defaults,
       show_snoozed: false,
       show_status_text: true,
     })
-    expect(loadWith(undefined)).toEqual({
-      show_snoozed: true,
-      show_status_text: true,
-    })
-    expect(loadWith([true, false])).toEqual({
-      show_snoozed: true,
-      show_status_text: true,
-    })
+    expect(loadWith(undefined)).toEqual(defaults)
+    expect(loadWith([true, false])).toEqual(defaults)
   })
 
   it('ignores the removed sidebar tab field', () => {

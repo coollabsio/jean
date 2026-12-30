@@ -913,7 +913,7 @@ MainWindow (Top-level orchestrator)
 ├── DevModeBanner (dev-only overlay)
 ├── TitleBar (Window controls + toolbar, Settings gear on desktop)
 ├── LeftSideBar (Collapsible, pixel-resizable)
-│   └── ProjectsSidebar: SidebarHeader, Inbox (Pinned / Needs you / Working),
+│   └── ProjectsSidebar: SidebarHeader, Inbox (Pinned / Needs you / Recent / Working),
 │       Projects (ServersList + ProjectTree), Snoozed shelf, SidebarFooter
 ├── MainWindowContent (Primary content area)
 │   ├── ChatWindow (when worktree selected — always shows chat view)

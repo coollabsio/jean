@@ -128,6 +128,12 @@ export function ProjectsSidebar() {
   const setServerFilter = useProjectsStore(
     state => state.setSidebarServerFilter
   )
+  const showMachines = useProjectsStore(
+    state => state.recentViewOptions.showMachines
+  )
+  const showProjects = useProjectsStore(
+    state => state.recentViewOptions.showProjects
+  )
   const [connectionsOpen, setConnectionsOpen] = useState(false)
   const serverSnapshots = useServerConnectionSnapshots()
   const serverIds = useMemo(
@@ -135,6 +141,9 @@ export function ProjectsSidebar() {
     [projects]
   )
   const showServerMenu = isNativeApp()
+  // An active filter also limits the Inbox, so it stays reachable.
+  const showServerSelect =
+    showServerMenu && (showProjects || serverFilter !== ALL_SERVERS)
   const showServerFilter = showServerMenu && serverIds.length > 1
   const visibleProjects = showServerFilter
     ? filterProjectsByServer(projects, serverFilter)
@@ -193,8 +202,10 @@ export function ProjectsSidebar() {
       />
       <RecentWorktreesList projects={visibleProjects}>
         <section aria-label="Projects" className="flex flex-1 flex-col">
-          {!isLoading && <ServersList servers={serverProjects} />}
-          {showServerMenu && (
+          {!isLoading && showMachines && (
+            <ServersList servers={serverProjects} />
+          )}
+          {showServerSelect && (
             <div className="px-1.5 pb-1">
               {/* 6px + 6px inset lines up with the section headers */}
               <DropdownMenu>
@@ -257,11 +268,6 @@ export function ProjectsSidebar() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <RemoteConnectionsDialog
-                open={connectionsOpen}
-                onOpenChange={setConnectionsOpen}
-                showTrigger={false}
-              />
             </div>
           )}
           {isLoading ? (
@@ -294,7 +300,7 @@ export function ProjectsSidebar() {
                 </span>
               )}
             </div>
-          ) : (
+          ) : showProjects ? (
             <div className="flex flex-1 flex-col">
               {!projects.some(project => !isServerProject(project)) ? (
                 <SidebarEmptySpaceMenu
@@ -319,10 +325,17 @@ export function ProjectsSidebar() {
                 />
               )}
             </div>
-          )}
+          ) : null}
         </section>
       </RecentWorktreesList>
       <SidebarFooter />
+      {showServerMenu && (
+        <RemoteConnectionsDialog
+          open={connectionsOpen}
+          onOpenChange={setConnectionsOpen}
+          showTrigger={false}
+        />
+      )}
     </div>
   )
 }

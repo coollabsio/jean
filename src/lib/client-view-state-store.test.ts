@@ -58,6 +58,12 @@ describe('client view state store bridge', () => {
       sidebarServerFilter: 'server',
       sidebarDensity: 'detailed',
       recentViewOptions: {
+        showPinned: false,
+        showNeedsYou: false,
+        showRecent: false,
+        showWorking: false,
+        showMachines: false,
+        showProjects: false,
         showSnoozed: false,
         showStatusText: false,
       },
@@ -78,6 +84,12 @@ describe('client view state store bridge', () => {
       sidebarServerFilter: null,
       sidebarDensity: 'compact',
       recentViewOptions: {
+        showPinned: true,
+        showNeedsYou: true,
+        showRecent: true,
+        showWorking: true,
+        showMachines: true,
+        showProjects: true,
         showSnoozed: true,
         showStatusText: true,
       },
@@ -103,6 +115,12 @@ describe('client view state store bridge', () => {
     expect(useProjectsStore.getState().sidebarServerFilter).toBe('server')
     expect(useProjectsStore.getState().sidebarDensity).toBe('detailed')
     expect(useProjectsStore.getState().recentViewOptions).toEqual({
+      showPinned: false,
+      showNeedsYou: false,
+      showRecent: false,
+      showWorking: false,
+      showMachines: false,
+      showProjects: false,
       showSnoozed: false,
       showStatusText: false,
     })

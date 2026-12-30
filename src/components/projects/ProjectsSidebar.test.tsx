@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@/test/test-utils'
 import { ProjectsSidebar } from './ProjectsSidebar'
-import { useProjectsStore } from '@/store/projects-store'
+import {
+  DEFAULT_RECENT_VIEW_OPTIONS,
+  useProjectsStore,
+} from '@/store/projects-store'
 import { useUIStore } from '@/store/ui-store'
 import type * as EnvironmentModule from '@/lib/environment'
 import type * as MobileShellModule from '@/lib/mobile-shell'
@@ -52,6 +55,7 @@ describe('ProjectsSidebar header, footer and folder creation', () => {
       addProjectDialogOpen: false,
       selectedProjectId: null,
       sidebarDensity: 'compact',
+      recentViewOptions: DEFAULT_RECENT_VIEW_OPTIONS,
     })
     useUIStore.setState({
       commandPaletteOpen: false,
@@ -110,6 +114,20 @@ describe('ProjectsSidebar header, footer and folder creation', () => {
     await user.click(screen.getByRole('button', { name: 'Sidebar options' }))
     await user.click(screen.getByRole('menuitem', { name: 'New folder' }))
     expect(mocks.createFolder).toHaveBeenCalledWith({ name: 'New Folder' })
+  })
+
+  it('hides the Projects section from the options menu', async () => {
+    const user = userEvent.setup()
+    render(<ProjectsSidebar />)
+    expect(screen.getByText('No projects found')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Sidebar options' }))
+    const option = screen.getByRole('menuitemcheckbox', { name: 'Projects' })
+    await user.click(option)
+    expect(screen.queryByText('No projects found')).not.toBeInTheDocument()
+
+    await user.click(option)
+    expect(screen.getByText('No projects found')).toBeInTheDocument()
   })
 
   it('opens the command palette from Search', async () => {

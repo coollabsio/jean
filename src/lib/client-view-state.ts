@@ -18,6 +18,12 @@ export interface ClientViewState {
   sidebar_density: SidebarDensity
   sidebar_section_collapsed: Record<string, boolean>
   recent_view_options: {
+    show_pinned: boolean
+    show_needs_you: boolean
+    show_recent: boolean
+    show_working: boolean
+    show_machines: boolean
+    show_projects: boolean
     show_snoozed: boolean
     show_status_text: boolean
   }
@@ -50,6 +56,12 @@ export const defaultClientViewState: ClientViewState = {
   sidebar_density: 'compact',
   sidebar_section_collapsed: {},
   recent_view_options: {
+    show_pinned: true,
+    show_needs_you: true,
+    show_recent: true,
+    show_working: true,
+    show_machines: true,
+    show_projects: true,
     show_snoozed: true,
     show_status_text: true,
   },
@@ -210,6 +222,12 @@ function parseClientViewState(value: unknown): ClientViewState {
     const flag = (key: keyof typeof defaults) =>
       isBoolean(options[key]) ? options[key] : defaults[key]
     assign('recent_view_options', {
+      show_pinned: flag('show_pinned'),
+      show_needs_you: flag('show_needs_you'),
+      show_recent: flag('show_recent'),
+      show_working: flag('show_working'),
+      show_machines: flag('show_machines'),
+      show_projects: flag('show_projects'),
       show_snoozed: flag('show_snoozed'),
       show_status_text: flag('show_status_text'),
     })
