@@ -14,7 +14,7 @@ import {
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 import { copyImageToClipboard, copyToClipboard } from '@/lib/clipboard'
-import { parseGitHubItemUrl } from '@/lib/github-item-link'
+import { parseForgeItemUrl } from '@/lib/github-item-link'
 import {
   downloadLocalFile,
   openLocalFile,
@@ -217,7 +217,7 @@ export function MessageThreadContextMenu({
       .catch(() => toast.error('Failed to copy'))
   }, [messageText, onCopyMessage])
 
-  const githubLink = linkUrl ? parseGitHubItemUrl(linkUrl) : null
+  const forgeLink = linkUrl ? parseForgeItemUrl(linkUrl) : null
   const canCopyMessage = Boolean(onCopyMessage || messageText.trim())
   const canCopySelection = selection.length > 0
 
@@ -234,8 +234,8 @@ export function MessageThreadContextMenu({
       >
         {children}
       </ContextMenuTrigger>
-      <ContextMenuContent className={githubLink ? 'w-60' : 'w-48'}>
-        {githubLink && <GitHubLinkMenuItems link={githubLink} url={linkUrl} />}
+      <ContextMenuContent className={forgeLink ? 'w-60' : 'w-48'}>
+        {forgeLink && <GitHubLinkMenuItems link={forgeLink} url={linkUrl} />}
         {imageSrc && (
           <ContextMenuItem onSelect={handleCopyImage}>
             <Copy className="h-4 w-4" />

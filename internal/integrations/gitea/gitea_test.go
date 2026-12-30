@@ -334,3 +334,61 @@ func TestNoTeaLoginForTheHostIsNotAuthenticated(t *testing.T) {
 		t.Fatalf("tea api ran %d times; want 0", n)
 	}
 }
+
+func TestGetPRHeadUsesHeadRepoCloneURLs(t *testing.T) {
+	same := `{"number":3,"head":{"ref":"feature","repo_id":1},"base":{"ref":"main","repo_id":1}}`
+	fork := `{"number":4,"head":{"ref":"fix","repo_id":9,"repo":{"id":9,"name":"repo","full_name":"contrib/repo","owner":{"login":"contrib"},"clone_url":"https://gitea.example.com/contrib/repo.git","ssh_url":"git@gitea.example.com:contrib/repo.git"}},"base":{"ref":"main","repo_id":1}}`
+	f := newFixture(t, origin).
+		on("/pulls/3", 200, same).
+		on("/pulls/4", 200, fork)
+
+	head, err := github.ForgeFor(f.repo).GetPRHead(t.Context(), f.rt, f.repo, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertEqual(t, head, github.PRHead{Branch: "feature"})
+
+	head, err = github.ForgeFor(f.repo).GetPRHead(t.Context(), f.rt, f.repo, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertEqual(t, head, github.PRHead{
+		Branch: "fix", IsFork: true, Owner: "contrib", Repo: "repo",
+		HTTPSURL: "https://gitea.example.com/contrib/repo.git",
+		SSHURL:   "git@gitea.example.com:contrib/repo.git",
+	})
+}
+
+func TestGetPRHeadReportsADeletedFork(t *testing.T) {
+	f := newFixture(t, origin).
+		on("/pulls/4", 200, `{"number":4,"head":{"ref":"fix","repo_id":9,"repo":null},"base":{"ref":"main","repo_id":1}}`)
+
+	_, err := github.ForgeFor(f.repo).GetPRHead(t.Context(), f.rt, f.repo, 4)
+	if err == nil || !strings.Contains(err.Error(), "Fork repository for PR #4 is not available") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestAddCommentPostsIssueAndPRCommentsAsJSON(t *testing.T) {
+	f := newFixture(t, origin).
+		on("/issues/4/comments", 201, `{}`).
+		on("/issues/5/comments", 201, `{}`)
+	body := "Looks good\nLine & two=\n" + strings.Repeat("x", 10000)
+	if err := github.AddComment(f.rt, f.repo, "issue", 4, body, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := github.AddComment(f.rt, f.repo, "pr", 5, body, ""); err != nil {
+		t.Fatal(err)
+	}
+	calls := f.calls()
+	assertEqual(t, len(calls), 2)
+	assertEqual(t, strings.Join(calls[0].Args, " "), "api -i -X POST -d @- /repos/owner/repo/issues/4/comments")
+	assertEqual(t, strings.Join(calls[1].Args, " "), "api -i -X POST -d @- /repos/owner/repo/issues/5/comments")
+	for _, call := range calls {
+		var sent map[string]string
+		if err := json.Unmarshal([]byte(call.Stdin), &sent); err != nil {
+			t.Fatal(err)
+		}
+		assertEqual(t, sent["body"], body)
+	}
+}

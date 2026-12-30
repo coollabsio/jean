@@ -38,6 +38,7 @@ import { useChatStore } from '@/store/chat-store'
 import { useMagicPreferences } from '@/services/magic'
 import { resolveMcpConfigForSend } from '@/services/mcp'
 import { buildReleaseNotesFromTagSessionPrompt } from '@/lib/release-notes-prompt'
+import { useProjectGitProvider } from '@/services/git-provider'
 import { isBaseSession, type GitHubRelease } from '@/types/projects'
 import {
   resolveMagicPromptBackend,
@@ -63,6 +64,12 @@ export function ReleaseNotesDialog() {
     { projectId: selectedProjectId },
     project?.serverId
   )
+  const { data: gitProviderInfo } = useProjectGitProvider(project?.path, {
+    projectId: selectedProjectId,
+  })
+  const isGitHub = (gitProviderInfo?.provider ?? 'github') === 'github'
+  const providerResolved = !project?.path || gitProviderInfo !== undefined
+  const notGitHub = providerResolved && !isGitHub
   const [releases, setReleases] = useState<GitHubRelease[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [isLaunching, setIsLaunching] = useState(false)
@@ -70,7 +77,7 @@ export function ReleaseNotesDialog() {
   const [selectedIndex, setSelectedIndex] = useState(0)
 
   const fetchReleases = useCallback(async () => {
-    if (!project?.path) return
+    if (!project?.path || !isGitHub) return
     setIsLoading(true)
     setError(null)
     try {
@@ -85,11 +92,13 @@ export function ReleaseNotesDialog() {
     } finally {
       setIsLoading(false)
     }
-  }, [project?.id, project?.path])
+  }, [project?.id, project?.path, isGitHub])
 
   useEffect(() => {
-    if (releaseNotesModalOpen) void fetchReleases()
-  }, [releaseNotesModalOpen, fetchReleases])
+    if (releaseNotesModalOpen && providerResolved && isGitHub) {
+      void fetchReleases()
+    }
+  }, [releaseNotesModalOpen, providerResolved, isGitHub, fetchReleases])
 
   const handleOpenChange = useCallback(
     (open: boolean) => {
@@ -228,7 +237,7 @@ export function ReleaseNotesDialog() {
     (event: React.KeyboardEvent) => {
       if (!['Enter', 'ArrowDown', 'ArrowUp'].includes(event.key)) return
       event.stopPropagation()
-      if (isLaunching || releases.length === 0) return
+      if (notGitHub || isLaunching || releases.length === 0) return
       event.preventDefault()
       if (event.key === 'ArrowDown') {
         setSelectedIndex(index => Math.min(index + 1, releases.length - 1))
@@ -238,7 +247,7 @@ export function ReleaseNotesDialog() {
         void handleSelectRelease(releases[selectedIndex])
       }
     },
-    [handleSelectRelease, isLaunching, releases, selectedIndex]
+    [handleSelectRelease, isLaunching, notGitHub, releases, selectedIndex]
   )
 
   return (
@@ -253,22 +262,24 @@ export function ReleaseNotesDialog() {
             <span className="flex-1">
               Release Notes for {project?.name ?? 'Project'}
             </span>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  onClick={fetchReleases}
-                  disabled={isLoading || isLaunching}
-                  aria-label="Refresh releases"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-md opacity-70 hover:bg-accent hover:opacity-100"
-                >
-                  <RefreshCw
-                    className={cn('size-4', isLoading && 'animate-spin')}
-                  />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>Refresh releases</TooltipContent>
-            </Tooltip>
+            {!notGitHub && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={fetchReleases}
+                    disabled={isLoading || isLaunching || !providerResolved}
+                    aria-label="Refresh releases"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md opacity-70 hover:bg-accent hover:opacity-100"
+                  >
+                    <RefreshCw
+                      className={cn('size-4', isLoading && 'animate-spin')}
+                    />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>Refresh releases</TooltipContent>
+              </Tooltip>
+            )}
             <DialogClose className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
               <XIcon className="size-4" />
               <span className="sr-only">Close</span>
@@ -277,51 +288,67 @@ export function ReleaseNotesDialog() {
         </DialogHeader>
 
         <ScrollArea className="flex-1">
-          {(isLoading || isLaunching) && (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-              <span className="ml-2 text-sm text-muted-foreground">
-                {isLaunching
-                  ? 'Opening release notes session...'
-                  : 'Loading releases...'}
-              </span>
+          {notGitHub ? (
+            <div className="flex items-center justify-center px-4 py-8 text-center text-sm text-muted-foreground">
+              Release notes are available only for GitHub projects.
             </div>
-          )}
-          {error &&
-            (isGhAuthError(error) ? (
-              <ForgeCliAuthError
-                provider="github"
-                onLogin={triggerLogin}
-                isCliInstalled={isGhInstalled}
-              />
-            ) : (
-              <div className="flex items-center justify-center gap-2 px-4 py-8 text-sm text-muted-foreground">
-                <AlertCircle className="h-5 w-5 text-destructive" />
-                {error.message || 'Failed to load releases'}
-              </div>
-            ))}
-          {!isLoading && !isLaunching && !error && releases.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-8 text-sm text-muted-foreground">
-              <Tag className="mb-2 h-5 w-5" />
-              No releases found
-            </div>
-          )}
-          {!isLoading && !isLaunching && !error && releases.length > 0 && (
-            <div className="py-1">
-              <div className="px-4 py-1 text-xs text-muted-foreground">
-                Select a release. Jean will open a session and generate copyable
-                Markdown notes for changes since that version.
-              </div>
-              {releases.map((release, index) => (
-                <ReleaseItem
-                  key={release.tagName}
-                  release={release}
-                  isSelected={index === selectedIndex}
-                  onMouseEnter={() => setSelectedIndex(index)}
-                  onClick={() => void handleSelectRelease(release)}
-                />
-              ))}
-            </div>
+          ) : (
+            <>
+              {(!providerResolved || isLoading || isLaunching) && (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                  <span className="ml-2 text-sm text-muted-foreground">
+                    {isLaunching
+                      ? 'Opening release notes session...'
+                      : 'Loading releases...'}
+                  </span>
+                </div>
+              )}
+              {error &&
+                (isGhAuthError(error) ? (
+                  <ForgeCliAuthError
+                    provider="github"
+                    onLogin={triggerLogin}
+                    isCliInstalled={isGhInstalled}
+                  />
+                ) : (
+                  <div className="flex items-center justify-center gap-2 px-4 py-8 text-sm text-muted-foreground">
+                    <AlertCircle className="h-5 w-5 text-destructive" />
+                    {error.message || 'Failed to load releases'}
+                  </div>
+                ))}
+              {providerResolved &&
+                !isLoading &&
+                !isLaunching &&
+                !error &&
+                releases.length === 0 && (
+                  <div className="flex flex-col items-center justify-center py-8 text-sm text-muted-foreground">
+                    <Tag className="mb-2 h-5 w-5" />
+                    No releases found
+                  </div>
+                )}
+              {providerResolved &&
+                !isLoading &&
+                !isLaunching &&
+                !error &&
+                releases.length > 0 && (
+                  <div className="py-1">
+                    <div className="px-4 py-1 text-xs text-muted-foreground">
+                      Select a release. Jean will open a session and generate
+                      copyable Markdown notes for changes since that version.
+                    </div>
+                    {releases.map((release, index) => (
+                      <ReleaseItem
+                        key={release.tagName}
+                        release={release}
+                        isSelected={index === selectedIndex}
+                        onMouseEnter={() => setSelectedIndex(index)}
+                        onClick={() => void handleSelectRelease(release)}
+                      />
+                    ))}
+                  </div>
+                )}
+            </>
           )}
         </ScrollArea>
       </DialogContent>

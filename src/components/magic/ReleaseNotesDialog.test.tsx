@@ -15,9 +15,20 @@ const mocks = vi.hoisted(() => ({
   setSelectedModel: vi.fn(),
   setSelectedProvider: vi.fn(),
   setEnabledMcpServers: vi.fn(),
+  provider: {
+    provider: 'github' as 'github' | 'gitlab' | 'gitea',
+    host: 'github.com',
+  },
 }))
 
 vi.mock('@/lib/transport', () => ({ invoke: mocks.invoke }))
+vi.mock('@/services/git-provider', async () => {
+  const actual = await vi.importActual('@/services/git-provider')
+  return {
+    ...actual,
+    useProjectGitProvider: () => ({ data: mocks.provider }),
+  }
+})
 vi.mock('@/store/ui-store', () => ({
   useUIStore: () => ({
     releaseNotesModalOpen: true,
@@ -89,6 +100,7 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 describe('ReleaseNotesDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.provider = { provider: 'github', host: 'github.com' }
     mocks.invoke.mockImplementation((command: string) => {
       if (command === 'list_github_releases') {
         return Promise.resolve([
@@ -143,5 +155,23 @@ describe('ReleaseNotesDialog', () => {
       expect.objectContaining({ type: 'open-session-modal' })
     )
     expect(mocks.close).toHaveBeenCalledWith(false)
+  })
+
+  it('shows a notice and does not load releases for a GitLab project', async () => {
+    mocks.provider = { provider: 'gitlab', host: 'gitlab.com' }
+    render(<ReleaseNotesDialog />)
+
+    expect(
+      await screen.findByText(
+        'Release notes are available only for GitHub projects.'
+      )
+    ).toBeInTheDocument()
+    expect(mocks.invoke).not.toHaveBeenCalledWith(
+      'list_github_releases',
+      expect.anything()
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Refresh releases' })
+    ).not.toBeInTheDocument()
   })
 })

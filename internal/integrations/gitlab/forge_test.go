@@ -1,6 +1,8 @@
 package gitlab
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/coollabsio/jean/internal/integrations/github"
@@ -58,5 +60,68 @@ func TestGitLabStatusMapping(t *testing.T) {
 	}
 	if mergeableStatus("conflict") != github.Conflicting || mergeableStatus("can_be_merged") != github.Mergeable || mergeableStatus("checking") != github.Unknown {
 		t.Error("merge status mapping")
+	}
+}
+
+func TestGetMRHeadLooksUpForkCloneURLs(t *testing.T) {
+	f := newFixture(t, origin).
+		on("/merge_requests/7", `{"iid":7,"source_branch":"fix","source_project_id":10,"target_project_id":10}`).
+		on("/merge_requests/8", `{"iid":8,"source_branch":"feat","source_project_id":55,"target_project_id":10}`).
+		on("projects/55", `{"path_with_namespace":"contrib/sub/repo","http_url_to_repo":"https://gitlab.example.com/contrib/sub/repo.git","ssh_url_to_repo":"git@gitlab.example.com:contrib/sub/repo.git"}`)
+
+	head, err := github.ForgeFor(f.repo).GetPRHead(t.Context(), f.rt, f.repo, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertEqual(t, head, github.PRHead{Branch: "fix"})
+
+	head, err = github.ForgeFor(f.repo).GetPRHead(t.Context(), f.rt, f.repo, 8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertEqual(t, head, github.PRHead{
+		Branch: "feat", IsFork: true, Owner: "contrib/sub", Repo: "repo",
+		HTTPSURL: "https://gitlab.example.com/contrib/sub/repo.git",
+		SSHURL:   "git@gitlab.example.com:contrib/sub/repo.git",
+	})
+	assertPaths(t, f,
+		"GET projects/"+enc+"/merge_requests/7",
+		"GET projects/"+enc+"/merge_requests/8",
+		"GET projects/55",
+	)
+}
+
+func TestGetMRHeadReportsAMissingForkProject(t *testing.T) {
+	f := newFixture(t, origin).
+		on("/merge_requests/8", `{"iid":8,"source_branch":"feat","source_project_id":55,"target_project_id":10}`).
+		fail("projects/55", "HTTP 404 Not Found")
+
+	_, err := github.ForgeFor(f.repo).GetPRHead(t.Context(), f.rt, f.repo, 8)
+	if err == nil || !strings.Contains(err.Error(), "Fork repository for MR !8 is not available") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestAddCommentSendsIssueAndMRNAJsonBodyOnStdin(t *testing.T) {
+	f := newFixture(t, origin).on("--method POST", `{}`)
+	body := "Looks good\nLine & two=\n" + strings.Repeat("x", 10000)
+	if err := github.AddComment(f.rt, f.repo, "issue", 7, body, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := github.AddComment(f.rt, f.repo, "pr", 8, body, ""); err != nil {
+		t.Fatal(err)
+	}
+	calls := f.calls()
+	wantPaths := []string{
+		"POST projects/" + enc + "/issues/7/notes",
+		"POST projects/" + enc + "/merge_requests/8/notes",
+	}
+	for i, call := range calls {
+		assertEqual(t, strings.Join(call.Args, " "), "api --method POST "+strings.TrimPrefix(wantPaths[i], "POST ")+" --header Content-Type: application/json --input -")
+		var sent map[string]string
+		if err := json.Unmarshal([]byte(call.Stdin), &sent); err != nil {
+			t.Fatal(err)
+		}
+		assertEqual(t, sent["body"], body)
 	}
 }

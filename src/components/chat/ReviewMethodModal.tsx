@@ -24,7 +24,8 @@ interface ReviewMethodModalProps {
   onOpenChange: (open: boolean) => void
   onAiReview: () => void
   onCodeRabbitCliReview: () => void
-  onCodeRabbitPrReview: () => void
+  /** Omit it to hide the PR choice (the project is not on GitHub). */
+  onCodeRabbitPrReview?: () => void
   codeRabbitPrAvailable: boolean
 }
 
@@ -71,7 +72,7 @@ export function ReviewMethodModal({
       return
     }
 
-    if (event.key === '3' && codeRabbitPrAvailable) {
+    if (event.key === '3' && codeRabbitPrAvailable && onCodeRabbitPrReview) {
       event.preventDefault()
       event.stopPropagation()
       choose(onCodeRabbitPrReview)
@@ -128,7 +129,9 @@ export function ReviewMethodModal({
             }
             showShortcuts={keyboardShortcutsEnabled}
             onCliReview={() => choose(onCodeRabbitCliReview)}
-            onPrReview={() => choose(onCodeRabbitPrReview)}
+            onPrReview={
+              onCodeRabbitPrReview && (() => choose(onCodeRabbitPrReview))
+            }
           />
         </div>
       </DialogContent>
@@ -153,7 +156,7 @@ function CodeRabbitChoice({
   prSubtitle: string
   showShortcuts: boolean
   onCliReview: () => void
-  onPrReview: () => void
+  onPrReview?: () => void
 }) {
   return (
     <div
@@ -169,7 +172,7 @@ function CodeRabbitChoice({
           CodeRabbit
         </span>
         <span className="mt-1 block text-xs leading-snug text-muted-foreground">
-          Trigger via CLI or PR comment
+          {onPrReview ? 'Trigger via CLI or PR comment' : 'Trigger via CLI'}
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1.5">
@@ -194,27 +197,29 @@ function CodeRabbitChoice({
           </TooltipTrigger>
           <TooltipContent>{cliSubtitle}</TooltipContent>
         </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="inline-flex">
-              <button
-                type="button"
-                disabled={prDisabled}
-                onClick={onPrReview}
-                className={cn(
-                  'inline-flex h-8 items-center gap-1.5 rounded-md border border-border/70 bg-background px-2 text-xs font-medium text-muted-foreground transition-colors',
-                  'hover:border-border hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  prDisabled &&
-                    'pointer-events-none cursor-not-allowed opacity-50 hover:bg-background'
-                )}
-              >
-                PR
-                {showShortcuts && <Kbd>3</Kbd>}
-              </button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>{prSubtitle}</TooltipContent>
-        </Tooltip>
+        {onPrReview && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex">
+                <button
+                  type="button"
+                  disabled={prDisabled}
+                  onClick={onPrReview}
+                  className={cn(
+                    'inline-flex h-8 items-center gap-1.5 rounded-md border border-border/70 bg-background px-2 text-xs font-medium text-muted-foreground transition-colors',
+                    'hover:border-border hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    prDisabled &&
+                      'pointer-events-none cursor-not-allowed opacity-50 hover:bg-background'
+                  )}
+                >
+                  PR
+                  {showShortcuts && <Kbd>3</Kbd>}
+                </button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{prSubtitle}</TooltipContent>
+          </Tooltip>
+        )}
       </span>
     </div>
   )

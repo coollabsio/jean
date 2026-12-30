@@ -72,6 +72,8 @@ type repo struct {
 	dir   string // the project; tea runs in it
 	login string // tea login for the project's host; "" only when Jean cannot read tea's logins
 	path  string // "/repos/<owner>/<name>"
+	owner string
+	name  string
 }
 
 // repoFor resolves the project's tea login and API path from its provider
@@ -92,7 +94,7 @@ func repoFor(ctx context.Context, projectPath string) (repo, error) {
 		return repo{}, fmt.Errorf("Could not parse owner/repo from remote: %s", remote)
 	}
 	owner, name := segments[len(segments)-2], segments[len(segments)-1]
-	r := repo{dir: projectPath, path: "/repos/" + url.PathEscape(owner) + "/" + url.PathEscape(name)}
+	r := repo{dir: projectPath, path: "/repos/" + url.PathEscape(owner) + "/" + url.PathEscape(name), owner: owner, name: name}
 	_, host := projects.ResolveGitProvider(projectPath)
 	if login, ok := projects.TeaLoginForHost(host); ok {
 		r.login = login.Name

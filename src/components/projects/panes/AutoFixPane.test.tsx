@@ -15,6 +15,7 @@ import type { CliBackend } from '@/types/preferences'
 const mutateMock = vi.fn()
 let projectsMock: Project[] = []
 let installedBackendsMock: CliBackend[] = ['claude', 'codex', 'cursor']
+let gitProviderMock: 'github' | 'gitlab' | 'gitea' = 'github'
 
 class ResizeObserverMock {
   observe() {
@@ -37,6 +38,19 @@ vi.mock('@/services/projects', async () => {
     ...actual,
     useProjects: () => ({ data: projectsMock }),
     useUpdateProjectSettings: () => ({ mutateAsync: mutateMock }),
+  }
+})
+
+vi.mock('@/services/git-provider', async () => {
+  const actual = await vi.importActual('@/services/git-provider')
+  return {
+    ...actual,
+    useProjectGitProvider: () => ({
+      data: {
+        provider: gitProviderMock,
+        host: gitProviderMock === 'github' ? 'github.com' : 'gitlab.com',
+      },
+    }),
   }
 })
 
@@ -200,6 +214,7 @@ describe('AutoFixPane', () => {
     mutateMock.mockResolvedValue(undefined)
     projectsMock = [project()]
     installedBackendsMock = ['claude', 'codex', 'cursor']
+    gitProviderMock = 'github'
     preferencesMock.favorite_models = []
     preferencesMock.fast_mode_models = []
     preferencesMock.custom_cli_profiles = []
@@ -224,6 +239,49 @@ describe('AutoFixPane', () => {
         dispatchEvent: vi.fn(),
       }))
     )
+  })
+
+  it('shows the Auto-Fix settings for a GitHub project', () => {
+    gitProviderMock = 'github'
+    renderPane()
+
+    expect(screen.getByLabelText('Enable Mr. Robot')).toBeInTheDocument()
+    expect(screen.getByLabelText('Scan interval')).toBeInTheDocument()
+    expect(
+      screen.queryByText('Auto-Fix is available only for GitHub projects.')
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows only a notice for a GitLab project that has Auto-Fix off', () => {
+    gitProviderMock = 'gitlab'
+    renderPane()
+
+    expect(
+      screen.getByText('Auto-Fix is available only for GitHub projects.')
+    ).toBeInTheDocument()
+    expect(screen.queryByLabelText('Enable Mr. Robot')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Scan interval')).not.toBeInTheDocument()
+  })
+
+  it('lets a GitLab project turn an enabled Auto-Fix off', async () => {
+    gitProviderMock = 'gitlab'
+    projectsMock = [project({ enabled: true })]
+    const user = userEvent.setup()
+    renderPane()
+
+    expect(
+      screen.getByText('Auto-Fix is available only for GitHub projects.')
+    ).toBeInTheDocument()
+    expect(screen.queryByLabelText('Scan interval')).not.toBeInTheDocument()
+    const toggle = screen.getByLabelText('Enable Mr. Robot')
+    expect(toggle).toBeChecked()
+
+    await user.click(toggle)
+
+    expect(mutateMock).toHaveBeenLastCalledWith({
+      projectId: 'project-id',
+      autoFixSettings: expect.objectContaining({ enabled: false }),
+    })
   })
 
   it('detects deep settings changes', () => {

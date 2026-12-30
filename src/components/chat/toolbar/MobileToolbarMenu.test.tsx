@@ -7,6 +7,13 @@ const mocks = vi.hoisted(() => ({
   favoriteMagicOptions: [] as string[],
   patchPreferences: vi.fn(),
   customCommands: [] as { id: string; name: string }[],
+  provider: 'github',
+}))
+
+vi.mock('@/services/git-provider', () => ({
+  useProjectGitProvider: () => ({
+    data: { provider: mocks.provider, host: 'example.com' },
+  }),
 }))
 
 vi.mock('@/services/magic', () => ({
@@ -26,6 +33,7 @@ beforeEach(() => {
   mocks.favoriteMagicOptions = []
   mocks.patchPreferences.mockReset()
   mocks.customCommands = []
+  mocks.provider = 'github'
   vi.stubGlobal(
     'matchMedia',
     vi.fn().mockImplementation(() => ({
@@ -440,7 +448,38 @@ describe('MobileToolbarMenu', () => {
     dispatchSpy.mockRestore()
   })
 
-  it('shows check GitHub issues and dispatches the magic command', async () => {
+  it.each([
+    ['github', true],
+    ['gitlab', false],
+  ])('offers release notes only on GitHub (%s)', async (provider, shown) => {
+    mocks.provider = provider
+    const user = userEvent.setup()
+    render(
+      <MobileToolbarMenu
+        isDisabled={false}
+        hasOpenPr={false}
+        hasIssueContexts={false}
+        hasPrContexts={false}
+        onLoadContext={vi.fn()}
+        onCommit={vi.fn()}
+        onCommitAndPush={vi.fn()}
+        onRevertLastCommit={vi.fn()}
+        onOpenPr={vi.fn()}
+        onReview={vi.fn()}
+        onMerge={vi.fn()}
+        onMergePr={vi.fn()}
+        handleSyncClick={vi.fn()}
+        handlePullClick={vi.fn()}
+        handlePushClick={vi.fn()}
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: /more actions/i }))
+    expect(screen.getByText('Check Issues')).toBeInTheDocument()
+    expect(Boolean(screen.queryByText('Generate Release Notes'))).toBe(shown)
+  })
+
+  it('shows check issues and dispatches the magic command', async () => {
     const user = userEvent.setup()
     const dispatchSpy = vi.spyOn(window, 'dispatchEvent')
 
@@ -465,7 +504,7 @@ describe('MobileToolbarMenu', () => {
     )
 
     await user.click(screen.getByRole('button', { name: /more actions/i }))
-    await user.click(screen.getByText('Check GitHub Issues'))
+    await user.click(screen.getByText('Check Issues'))
 
     expect(dispatchSpy).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -3,6 +3,8 @@ import { GitMerge, Star, Wand2 } from '@/components/icons/reicon'
 import { cn } from '@/lib/utils'
 import { usePatchPreferences, usePreferences } from '@/services/preferences'
 import { useEffectiveMagic } from '@/services/magic'
+import { useProjectGitProvider } from '@/services/git-provider'
+import { useWorktree } from '@/services/projects'
 import { isNativeApp } from '@/lib/environment'
 import {
   DropdownMenu,
@@ -117,9 +119,15 @@ export function MobileToolbarMenu({
   const { data: effectiveMagic } = useEffectiveMagic({ worktreeId })
   const customCommands =
     effectiveMagic?.custom_magic_commands ?? EMPTY_CUSTOM_COMMANDS
+  const { data: worktree } = useWorktree(worktreeId ?? null)
+  const { data: gitProviderInfo } = useProjectGitProvider(worktree?.path, {
+    worktreeId: worktreeId ?? undefined,
+    projectId: worktree?.project_id,
+  })
+  const isGitHub = (gitProviderInfo?.provider ?? 'github') === 'github'
   const magicColumns = useMemo(
-    () => buildMagicColumns(hasOpenPr, customCommands),
-    [hasOpenPr, customCommands]
+    () => buildMagicColumns(hasOpenPr, customCommands, { isGitHub }),
+    [hasOpenPr, customCommands, isGitHub]
   )
   const { data: preferences } = usePreferences()
   const patchPreferences = usePatchPreferences()

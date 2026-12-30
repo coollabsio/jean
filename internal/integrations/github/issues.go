@@ -517,8 +517,8 @@ func AddComment(rt *core.Runtime, projectPath, kind string, number uint32, body,
 	if strings.TrimSpace(body) == "" {
 		return errors.New("Comment is empty")
 	}
-	if ForgeFor(projectPath) != nil {
-		return errors.New("Commenting is only supported for GitHub projects")
+	if f := ForgeFor(projectPath); f != nil {
+		return f.AddComment(context.Background(), rt, projectPath, kind, number, body)
 	}
 	args := withRepo([]string{kind, "comment", strconv.FormatUint(uint64(number), 10), "--body-file", "-"}, repo)
 	out, err := runGhStdin(rt, projectPath, "gh "+kind+" comment", body, args...)

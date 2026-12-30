@@ -82,6 +82,10 @@ func (forge) GetPRStatus(ctx context.Context, rt *core.Runtime, projectPath stri
 	return status, nil
 }
 
+func (forge) GetPRHead(ctx context.Context, rt *core.Runtime, projectPath string, number uint32) (github.PRHead, error) {
+	return GetMRHead(ctx, rt, projectPath, number)
+}
+
 func (forge) FindOpenPRForBranch(ctx context.Context, rt *core.Runtime, projectPath, branch string) (*github.PRLink, error) {
 	mr, err := ViewOpenMRForBranch(ctx, rt, projectPath, branch)
 	if err != nil || mr == nil {
@@ -112,6 +116,10 @@ func (forge) MergePR(ctx context.Context, rt *core.Runtime, projectPath string, 
 
 func (forge) OpenNewPRPage(ctx context.Context, rt *core.Runtime, projectPath string, draft bool, base string) (string, error) {
 	return OpenMRWeb(ctx, rt, projectPath, draft, base)
+}
+
+func (forge) AddComment(ctx context.Context, rt *core.Runtime, projectPath, kind string, number uint32, body string) error {
+	return AddComment(ctx, rt, projectPath, kind, number, body)
 }
 
 // prState maps GitLab's MR state. locked (open, discussion locked) is open.

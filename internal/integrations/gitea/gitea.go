@@ -63,9 +63,19 @@ type gtIssue struct {
 }
 
 type gtBranch struct {
-	Ref    string `json:"ref"`
-	SHA    string `json:"sha"`
-	RepoID int64  `json:"repo_id"`
+	Ref    string     `json:"ref"`
+	SHA    string     `json:"sha"`
+	RepoID int64      `json:"repo_id"`
+	Repo   *gtRepoRef `json:"repo"`
+}
+
+type gtRepoRef struct {
+	ID       int64   `json:"id"`
+	Name     string  `json:"name"`
+	FullName string  `json:"full_name"`
+	Owner    *gtUser `json:"owner"`
+	CloneURL string  `json:"clone_url"`
+	SSHURL   string  `json:"ssh_url"`
 }
 
 type gtPull struct {
@@ -554,6 +564,86 @@ func (forge) GetPRDiff(ctx context.Context, rt *core.Runtime, projectPath string
 		return "", nil
 	}
 	return resp.body, nil
+}
+
+// GetPRHead returns a PR's source branch and, for a fork PR, the head
+// repository's clone URLs.
+func (forge) GetPRHead(ctx context.Context, rt *core.Runtime, projectPath string, n uint32) (github.PRHead, error) {
+	r, err := repoFor(ctx, projectPath)
+	if err != nil {
+		return github.PRHead{}, err
+	}
+	p, err := getPull(ctx, rt, r, n)
+	if err != nil {
+		return github.PRHead{}, err
+	}
+	if p.Head.Ref == "" {
+		return github.PRHead{}, fmt.Errorf("PR #%d did not return a head branch", n)
+	}
+	head := github.PRHead{Branch: p.Head.Ref}
+	if !isForkPull(p, r) {
+		return head, nil
+	}
+	head.IsFork = true
+	fork := p.Head.Repo
+	if fork == nil || (fork.CloneURL == "" && fork.SSHURL == "") {
+		return github.PRHead{}, fmt.Errorf("Fork repository for PR #%d is not available (it may have been deleted)", n)
+	}
+	head.HTTPSURL, head.SSHURL = fork.CloneURL, fork.SSHURL
+	fullName := strings.Trim(fork.FullName, "/")
+	if i := strings.LastIndex(fullName, "/"); i > 0 && i < len(fullName)-1 {
+		head.Owner, head.Repo = fullName[:i], fullName[i+1:]
+	}
+	if fork.Owner != nil && fork.Owner.Login != "" {
+		head.Owner = fork.Owner.Login
+	}
+	if fork.Name != "" {
+		head.Repo = fork.Name
+	}
+	if head.Owner == "" || head.Repo == "" {
+		for _, u := range []string{fork.CloneURL, fork.SSHURL} {
+			path, ok := projects.ExtractRepoPath(u)
+			if !ok {
+				continue
+			}
+			if i := strings.LastIndex(path, "/"); i > 0 && i < len(path)-1 {
+				head.Owner, head.Repo = path[:i], path[i+1:]
+				break
+			}
+		}
+	}
+	if head.Owner == "" || head.Repo == "" {
+		return github.PRHead{}, fmt.Errorf("Fork repository for PR #%d did not return a repository name", n)
+	}
+	return head, nil
+}
+
+// isForkPull reports whether the PR's head is in another repository.
+func isForkPull(p gtPull, r repo) bool {
+	if p.Head.RepoID != 0 && p.Base.RepoID != 0 {
+		return p.Head.RepoID != p.Base.RepoID
+	}
+	if p.Head.Repo != nil && p.Base.Repo != nil && p.Head.Repo.ID != 0 && p.Base.Repo.ID != 0 {
+		return p.Head.Repo.ID != p.Base.Repo.ID
+	}
+	if p.Head.Repo != nil && p.Head.Repo.FullName != "" {
+		return !strings.EqualFold(strings.Trim(p.Head.Repo.FullName, "/"), r.owner+"/"+r.name)
+	}
+	return false
+}
+
+// AddComment posts a comment on an issue ("issue") or PR ("pr"). Gitea uses
+// the issue comments endpoint for both.
+func (forge) AddComment(ctx context.Context, rt *core.Runtime, projectPath, kind string, n uint32, body string) error {
+	if kind != "issue" && kind != "pr" {
+		return fmt.Errorf("Cannot comment on item type '%s'", kind)
+	}
+	r, err := repoFor(ctx, projectPath)
+	if err != nil {
+		return err
+	}
+	_, err = r.call(ctx, rt, http.MethodPost, r.path+"/issues/"+number(n)+"/comments", map[string]string{"body": body})
+	return err
 }
 
 func (forge) GetPRStatus(ctx context.Context, rt *core.Runtime, projectPath string, n uint32) (github.ForgePRStatus, error) {

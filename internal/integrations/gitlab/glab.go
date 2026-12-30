@@ -3,6 +3,7 @@ package gitlab
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -28,8 +29,16 @@ type cmdOutput struct {
 // run runs cmd and kills it when ctx ends. A non-zero exit is not an error;
 // the error is set when the process could not run or ctx ended.
 func run(ctx context.Context, cmd *exec.Cmd) (cmdOutput, error) {
+	return runWithInput(ctx, cmd, nil)
+}
+
+// runWithInput is run with stdin, when not nil, sent to the process.
+func runWithInput(ctx context.Context, cmd *exec.Cmd, stdin []byte) (cmdOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return cmdOutput{}, err
+	}
+	if stdin != nil {
+		cmd.Stdin = bytes.NewReader(stdin)
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -57,9 +66,13 @@ func run(ctx context.Context, cmd *exec.Cmd) (cmdOutput, error) {
 // runGlab runs the resolved glab in projectPath with GITLAB_HOST set, so
 // self-hosted instances resolve even when glab's remote inference is off.
 func runGlab(ctx context.Context, rt *core.Runtime, projectPath string, args ...string) (cmdOutput, error) {
+	return runGlabInput(ctx, rt, projectPath, nil, args...)
+}
+
+func runGlabInput(ctx context.Context, rt *core.Runtime, projectPath string, stdin []byte, args ...string) (cmdOutput, error) {
 	cmd := platform.ResolvedCLICommand(glab.ResolveBinary(rt), projectPath, args...)
 	cmd.Env = append(os.Environ(), "GITLAB_HOST="+gitlabHost(projectPath))
-	return run(ctx, cmd)
+	return runWithInput(ctx, cmd, stdin)
 }
 
 // isGlabAuthError tells glab auth failures apart from "not a GitLab repo".
@@ -88,7 +101,22 @@ func glabAPI(ctx context.Context, rt *core.Runtime, projectPath, method, path st
 	for _, f := range fields {
 		args = append(args, "--raw-field", f.key+"="+f.value)
 	}
-	out, err := runGlab(ctx, rt, projectPath, args...)
+	return glabAPIRun(ctx, rt, projectPath, args, nil)
+}
+
+// glabAPIJSON sends body as a JSON request body on stdin (`--input -`).
+func glabAPIJSON(ctx context.Context, rt *core.Runtime, projectPath, method, path string, body any) (string, error) {
+	data, err := json.Marshal(body)
+	if err != nil {
+		return "", err
+	}
+	// Older glab sends no Content-Type for --input, which GitLab rejects (415).
+	args := []string{"api", "--method", method, path, "--header", "Content-Type: application/json", "--input", "-"}
+	return glabAPIRun(ctx, rt, projectPath, args, data)
+}
+
+func glabAPIRun(ctx context.Context, rt *core.Runtime, projectPath string, args []string, stdin []byte) (string, error) {
+	out, err := runGlabInput(ctx, rt, projectPath, stdin, args...)
 	if err != nil {
 		return "", fmt.Errorf("Failed to run glab api: %w", err)
 	}

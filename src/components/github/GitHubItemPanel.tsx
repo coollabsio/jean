@@ -639,7 +639,7 @@ function IssueContent({
   )
 }
 
-/** Reply box at the end of an issue or PR. Posts as the `gh` user. */
+/** Reply box at the end of an issue or PR. Posts as the provider CLI user. */
 function CommentForm({
   projectPath,
   projectId,
@@ -913,18 +913,17 @@ export function GitHubItemView({
             />
           )}
 
-          {github &&
-            ((type === 'issue' && issueQuery.data) ||
-              (type === 'pr' && prQuery.data)) && (
-              <CommentForm
-                key={`${type}:${repo ?? ''}#${number}`}
-                projectPath={projectPath}
-                projectId={projectId}
-                kind={type}
-                number={number}
-                repo={repo}
-              />
-            )}
+          {((type === 'issue' && issueQuery.data) ||
+            (type === 'pr' && prQuery.data)) && (
+            <CommentForm
+              key={`${type}:${repo ?? ''}#${number}`}
+              projectPath={projectPath}
+              projectId={projectId}
+              kind={type}
+              number={number}
+              repo={repo}
+            />
+          )}
 
           {!isLoading &&
             !error &&

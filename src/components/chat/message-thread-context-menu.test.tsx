@@ -610,6 +610,18 @@ describe('MessageThreadContextMenu GitHub links', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('shows Open on web for a GitLab link that does not belong to the project', async () => {
+    renderLink('https://gitlab.com/group/app/-/issues/7')
+    fireEvent.contextMenu(screen.getByText('the link'))
+
+    expect(
+      await screen.findByRole('menuitem', { name: /open on web/i })
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('menuitem', { name: /new worktree|new session/i })
+    ).not.toBeInTheDocument()
+  })
+
   it('opens the menu on a touch long press of a link', async () => {
     vi.useFakeTimers()
     try {

@@ -169,7 +169,7 @@ The issue and PR commands keep their `github` names for every provider. `interna
 - `internal/integrations/gitlab` runs `glab api` with `GITLAB_HOST` set to the provider host.
 - `internal/integrations/gitea` runs `tea api -i` with `--login <name>` for the tea login that serves the host. When no login matches, it omits `--login` and tea matches the git remote itself. API paths are `/repos/<owner>/<repo>/...`, from the last two path segments of the origin remote, so sub-path installs work.
 
-A `Forge` serves reads (issues, PRs, labels, review comments, diff), PR status for polling (`ForgePRStatus`), and the write path that `chatops` and `aiops` use: find the open PR for a branch, look up a PR, create, merge, and open the new-PR page. A forge maps its own vocabulary (pipeline states, merge statuses, review states) onto the `github` types, so no caller branches on the provider. Features that only GitHub has (Dependabot alerts, security advisories, Actions runs, discussions, comments) return empty lists or an error that names the provider.
+A `Forge` serves reads (issues, PRs, labels, review comments, diff), PR status for polling (`ForgePRStatus`), and the write path that `chatops` and `aiops` use: find the open PR for a branch, look up a PR and its head (`GetPRHead`, for pushes to a fork PR), create, merge, comment on an issue or PR, and open the new-PR page. A forge maps its own vocabulary (pipeline states, merge statuses, review states) onto the `github` types, so no caller branches on the provider. Features that only GitHub has (Dependabot alerts, security advisories, Actions runs, discussions) return empty lists or an error that names the provider.
 
 Notes on `tea api`:
 

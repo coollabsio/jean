@@ -52,6 +52,7 @@ import { useReasoningCatalog } from '@/services/opencode-variants'
 import { getMagicPromptModelReasoning } from '@/components/preferences/panes/magic-prompt-reasoning'
 import { resolveOverrideReasoning } from '@/components/preferences/panes/override-reasoning'
 import { usePreferences } from '@/services/preferences'
+import { useProjectGitProvider } from '@/services/git-provider'
 
 const DEFAULT_EFFORT_VALUE = '__default_effort__'
 const BACKEND_DEFAULT_MODEL_VALUE = '__backend_default__'
@@ -729,19 +730,55 @@ function useAutoFixSettings(
 export function AutoFixPane({ projectId }: { projectId: string }) {
   const { data: projects = [] } = useProjects()
   const project = projects.find(p => p.id === projectId)
+  const { data: gitProviderInfo } = useProjectGitProvider(project?.path, {
+    projectId,
+  })
+  const isGitHub = (gitProviderInfo?.provider ?? 'github') === 'github'
   const { installedBackends } = useInstalledBackends()
   const { data: preferences } = usePreferences()
   const profiles = preferences?.custom_cli_profiles ?? []
   const { data: githubLabels = [] } = useGitHubLabels(
     project?.path ?? null,
     project?.id,
-    { enabled: Boolean(project?.path && !project?.is_folder) }
+    { enabled: Boolean(project?.path && !project?.is_folder && isGitHub) }
   )
   const saved = useMemo(
     () => buildAutoFixSettings(project?.auto_fix_settings, installedBackends),
     [project?.auto_fix_settings, installedBackends]
   )
   const [settings, update] = useAutoFixSettings(projectId, saved)
+
+  if (!isGitHub) {
+    return (
+      <div className="space-y-10">
+        <SettingsSection
+          title={
+            <span className="inline-flex items-center gap-2">
+              Automation
+              <BetaBadge />
+            </span>
+          }
+        >
+          <p className="text-sm text-muted-foreground">
+            Auto-Fix is available only for GitHub projects.
+          </p>
+          {settings.enabled && (
+            <InlineField
+              label="Enable Mr. Robot"
+              description="Plans open GitHub issues, one worktree per issue"
+              htmlFor="mr-robot-enabled"
+            >
+              <Switch
+                id="mr-robot-enabled"
+                checked={settings.enabled}
+                onCheckedChange={enabled => update({ enabled })}
+              />
+            </InlineField>
+          )}
+        </SettingsSection>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-10">

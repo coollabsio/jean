@@ -131,7 +131,7 @@ type prGitPushResponse struct {
 	PermissionDenied bool   `json:"permissionDenied"`
 }
 
-func prGitPushCmd(_ context.Context, rt *core.Runtime, a prGitPushArgs) (prGitPushResponse, error) {
+func prGitPushCmd(ctx context.Context, rt *core.Runtime, a prGitPushArgs) (prGitPushResponse, error) {
 	data, err := projects.LoadProjectsData(rt)
 	if err != nil {
 		return prGitPushResponse{}, err
@@ -146,7 +146,7 @@ func prGitPushCmd(_ context.Context, rt *core.Runtime, a prGitPushArgs) (prGitPu
 
 	var resp prGitPushResponse
 	if effective != nil {
-		result, err := prGitPushToPR(a.WorktreePath, *effective, gh.ResolveBinary(rt))
+		result, err := prGitPushToPR(ctx, rt, a.WorktreePath, *effective)
 		if err != nil {
 			return prGitPushResponse{}, err
 		}

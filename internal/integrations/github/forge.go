@@ -31,6 +31,9 @@ type Forge interface {
 	GetPRReviewComments(ctx context.Context, rt *core.Runtime, projectPath string, number uint32) ([]ReviewComment, error)
 	GetPRDiff(ctx context.Context, rt *core.Runtime, projectPath string, number uint32) (string, error)
 	GetPRStatus(ctx context.Context, rt *core.Runtime, projectPath string, number uint32) (ForgePRStatus, error)
+	// GetPRHead returns the PR's source branch and, for a fork PR, the fork
+	// repository's clone URLs.
+	GetPRHead(ctx context.Context, rt *core.Runtime, projectPath string, number uint32) (PRHead, error)
 
 	// FindOpenPRForBranch is the newest open PR whose head is branch, or nil.
 	FindOpenPRForBranch(ctx context.Context, rt *core.Runtime, projectPath, branch string) (*PRLink, error)
@@ -45,6 +48,9 @@ type Forge interface {
 	// page in the browser (the `gh pr create --web` counterpart). A blank
 	// base keeps the forge's default. It returns what to show the user.
 	OpenNewPRPage(ctx context.Context, rt *core.Runtime, projectPath string, draft bool, base string) (string, error)
+
+	// AddComment posts a comment on an issue ("issue") or PR ("pr").
+	AddComment(ctx context.Context, rt *core.Runtime, projectPath, kind string, number uint32, body string) error
 }
 
 // PRLink is a PR's number, web URL, and title.
@@ -52,6 +58,17 @@ type PRLink struct {
 	Number uint32
 	URL    string
 	Title  string
+}
+
+// PRHead is a PR's source branch and fork details. Fork fields are empty for a
+// same-repository PR.
+type PRHead struct {
+	Branch   string
+	IsFork   bool
+	Owner    string
+	Repo     string
+	HTTPSURL string
+	SSHURL   string
 }
 
 // ForgePRStatus is a forge's PR status. GetPRStatus adds the worktree, URL,

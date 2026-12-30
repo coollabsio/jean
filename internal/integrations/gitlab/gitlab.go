@@ -13,6 +13,7 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 	"github.com/coollabsio/jean/internal/integrations/github"
 	"github.com/coollabsio/jean/internal/platform"
+	"github.com/coollabsio/jean/internal/projects"
 )
 
 // GitLab issues and merge requests through `glab api` (raw REST, whose field
@@ -43,18 +44,26 @@ type glIssue struct {
 }
 
 type glMR struct {
-	IID            uint32    `json:"iid"`
-	Title          string    `json:"title"`
-	Description    *string   `json:"description"`
-	State          string    `json:"state"`
-	SourceBranch   string    `json:"source_branch"`
-	TargetBranch   string    `json:"target_branch"`
-	Draft          bool      `json:"draft"`
-	WorkInProgress bool      `json:"work_in_progress"`
-	CreatedAt      string    `json:"created_at"`
-	Author         *glAuthor `json:"author"`
-	Labels         []string  `json:"labels"`
-	WebURL         string    `json:"web_url"`
+	IID             uint32    `json:"iid"`
+	Title           string    `json:"title"`
+	Description     *string   `json:"description"`
+	State           string    `json:"state"`
+	SourceBranch    string    `json:"source_branch"`
+	TargetBranch    string    `json:"target_branch"`
+	SourceProjectID *uint32   `json:"source_project_id"`
+	TargetProjectID *uint32   `json:"target_project_id"`
+	Draft           bool      `json:"draft"`
+	WorkInProgress  bool      `json:"work_in_progress"`
+	CreatedAt       string    `json:"created_at"`
+	Author          *glAuthor `json:"author"`
+	Labels          []string  `json:"labels"`
+	WebURL          string    `json:"web_url"`
+}
+
+type glProjectClone struct {
+	PathWithNamespace string `json:"path_with_namespace"`
+	HTTPURLToRepo     string `json:"http_url_to_repo"`
+	SSHURLToRepo      string `json:"ssh_url_to_repo"`
 }
 
 type glNote struct {
@@ -480,6 +489,88 @@ func GetMRBrief(ctx context.Context, rt *core.Runtime, projectPath string, mrNum
 		return MRBrief{}, fmt.Errorf("MR !%d did not return a valid URL", mrNumber)
 	}
 	return MRBrief{Number: m.IID, URL: m.WebURL, Title: m.Title}, nil
+}
+
+// GetMRHead returns an MR's source branch and, for a fork MR, the source
+// project's clone URLs.
+func GetMRHead(ctx context.Context, rt *core.Runtime, projectPath string, mrNumber uint32) (github.PRHead, error) {
+	enc, err := projectPathEncoded(ctx, projectPath)
+	if err != nil {
+		return github.PRHead{}, err
+	}
+	m, err := getJSON[glMR](ctx, rt, projectPath, mrEndpoint(enc, mrNumber), "glab MR")
+	if err != nil {
+		return github.PRHead{}, err
+	}
+	if m.SourceBranch == "" {
+		return github.PRHead{}, fmt.Errorf("MR !%d did not return a source branch", mrNumber)
+	}
+	head := github.PRHead{Branch: m.SourceBranch}
+	if m.SourceProjectID == nil || m.TargetProjectID == nil {
+		return github.PRHead{}, fmt.Errorf("Fork repository for MR !%d is not available (it may have been deleted)", mrNumber)
+	}
+	if *m.SourceProjectID == *m.TargetProjectID {
+		return head, nil
+	}
+	head.IsFork = true
+	project, err := getJSON[glProjectClone](ctx, rt, projectPath,
+		"projects/"+strconv.FormatUint(uint64(*m.SourceProjectID), 10), "glab fork project")
+	if err != nil {
+		return github.PRHead{}, fmt.Errorf("Fork repository for MR !%d is not available: %w", mrNumber, err)
+	}
+	if project.HTTPURLToRepo == "" && project.SSHURLToRepo == "" {
+		return github.PRHead{}, fmt.Errorf("Fork repository for MR !%d is not available (it may have been deleted)", mrNumber)
+	}
+	head.Owner, head.Repo = splitProjectPath(project.PathWithNamespace)
+	if head.Owner == "" || head.Repo == "" {
+		head.Owner, head.Repo = splitProjectPathFromURL(project.HTTPURLToRepo)
+	}
+	if head.Owner == "" || head.Repo == "" {
+		head.Owner, head.Repo = splitProjectPathFromURL(project.SSHURLToRepo)
+	}
+	if head.Owner == "" || head.Repo == "" {
+		return github.PRHead{}, fmt.Errorf("Fork repository for MR !%d did not return a project path", mrNumber)
+	}
+	head.HTTPSURL = project.HTTPURLToRepo
+	head.SSHURL = project.SSHURLToRepo
+	return head, nil
+}
+
+func splitProjectPath(path string) (owner, repo string) {
+	path = strings.Trim(strings.TrimSpace(path), "/")
+	i := strings.LastIndex(path, "/")
+	if i <= 0 || i == len(path)-1 {
+		return "", ""
+	}
+	return path[:i], path[i+1:]
+}
+
+func splitProjectPathFromURL(raw string) (owner, repo string) {
+	path, ok := projects.ExtractRepoPath(raw)
+	if !ok {
+		return "", ""
+	}
+	return splitProjectPath(path)
+}
+
+// AddComment posts a note on an issue ("issue") or merge request ("pr").
+func AddComment(ctx context.Context, rt *core.Runtime, projectPath, kind string, number uint32, body string) error {
+	var kindPath string
+	switch kind {
+	case "issue":
+		kindPath = "issues"
+	case "pr":
+		kindPath = "merge_requests"
+	default:
+		return fmt.Errorf("Cannot comment on item type '%s'", kind)
+	}
+	enc, err := projectPathEncoded(ctx, projectPath)
+	if err != nil {
+		return err
+	}
+	endpoint := fmt.Sprintf("projects/%s/%s/%d/notes", enc, kindPath, number)
+	_, err = glabAPIJSON(ctx, rt, projectPath, "POST", endpoint, map[string]string{"body": body})
+	return err
 }
 
 // CreateMR opens a merge request. Params go in the POST body, not the URL.

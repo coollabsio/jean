@@ -172,11 +172,17 @@ export function isMagicOptionUnavailable(
   }
 }
 
+export interface MagicColumnOptions {
+  /** GitHub-only actions are hidden for other git providers. */
+  isGitHub?: boolean
+}
+
 export function buildMagicColumns(
   hasOpenPr: boolean,
   customCommands: readonly (Pick<MagicCommand, 'id' | 'name'> & {
     source?: string
-  })[] = []
+  })[] = [],
+  { isGitHub = true }: MagicColumnOptions = {}
 ): MagicColumns {
   const left: MagicSection[] = [
     {
@@ -202,7 +208,7 @@ export function buildMagicColumns(
         },
         {
           id: 'check-github-issues',
-          label: 'Check GitHub Issues',
+          label: 'Check Issues',
           icon: Bug,
           key: 'Q',
         },
@@ -277,12 +283,16 @@ export function buildMagicColumns(
     {
       header: 'Release',
       options: [
-        {
-          id: 'release-notes',
-          label: 'Generate Release Notes',
-          icon: FileText,
-          key: 'G',
-        },
+        ...(isGitHub
+          ? [
+              {
+                id: 'release-notes' as const,
+                label: 'Generate Release Notes',
+                icon: FileText,
+                key: 'G',
+              },
+            ]
+          : []),
         {
           id: 'pre-release-review',
           label: 'Pre-release Review',

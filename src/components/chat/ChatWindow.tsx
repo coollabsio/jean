@@ -164,6 +164,7 @@ import { ChatToolbar } from './ChatToolbar'
 import { SendCancelButton } from './toolbar/SendCancelButton'
 import { ReviewResultsPanel } from './ReviewResultsPanel'
 import { ReviewMethodModal } from './ReviewMethodModal'
+import { useProjectGitProvider } from '@/services/git-provider'
 import { QueuedPromptsPanel } from './QueuedPromptsPanel'
 import { DelegatedByRow } from './SessionDelegation'
 import { SubSessionPanel, SubSessionStrip } from './SubSessionPanel'
@@ -199,7 +200,7 @@ import type { MessageListHandle } from './message-list-handle'
 import { RecentContexts } from './RecentContexts'
 import { useUIStore } from '@/store/ui-store'
 import { buildMcpConfigJson } from '@/services/mcp'
-import { CHECK_GITHUB_ISSUES_PROMPT } from '@/lib/github-discovery-prompt'
+import { CHECK_ISSUES_PROMPT } from '@/lib/check-issues-prompt'
 import { routeCurrentSessionMagicPrompt } from '@/lib/magic-prompt-pty'
 import type { CustomMagicCommandDetail } from '@/lib/custom-magic-command'
 import { buildCommentAndCloseIssuePrompt } from '@/lib/github-issue-close-prompt'
@@ -805,6 +806,11 @@ const ChatWindowContent = memo(function ChatWindowContent({
 
   // Fetch worktree data for PR link display
   const { data: worktree } = useWorktree(activeWorktreeId ?? null)
+  const { data: gitProviderInfo } = useProjectGitProvider(worktree?.path, {
+    worktreeId: activeWorktreeId ?? undefined,
+    projectId: worktree?.project_id,
+  })
+  const isGitHubProject = (gitProviderInfo?.provider ?? 'github') === 'github'
 
   // Fetch projects to get project path for run toggle
   const { data: projects } = useProjects()
@@ -1892,16 +1898,14 @@ const ChatWindowContent = memo(function ChatWindowContent({
 
   const handleCheckGitHubIssues = useCallback(() => {
     if (
-      routeCurrentSessionMagicPrompt(
-        activeSessionId,
-        CHECK_GITHUB_ISSUES_PROMPT
-      ) !== 'chat'
+      routeCurrentSessionMagicPrompt(activeSessionId, CHECK_ISSUES_PROMPT) !==
+      'chat'
     ) {
       return
     }
     sendMessageNow({
       id: generateId(),
-      message: CHECK_GITHUB_ISSUES_PROMPT,
+      message: CHECK_ISSUES_PROMPT,
       pendingImages: [],
       pendingFiles: [],
       pendingSkills: [],
@@ -2755,7 +2759,9 @@ const ChatWindowContent = memo(function ChatWindowContent({
           onOpenChange={setReviewMethodModalOpen}
           onAiReview={handleReview}
           onCodeRabbitCliReview={handleCodeRabbitReview}
-          onCodeRabbitPrReview={handleCodeRabbitPrReview}
+          onCodeRabbitPrReview={
+            isGitHubProject ? handleCodeRabbitPrReview : undefined
+          }
           codeRabbitPrAvailable={Boolean(worktree?.pr_number)}
         />
         {isTerminalPrimarySurface ? (

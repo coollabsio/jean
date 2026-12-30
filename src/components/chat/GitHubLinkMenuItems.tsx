@@ -12,10 +12,11 @@ import {
 } from '@/components/ui/context-menu'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { isNativeApp } from '@/lib/environment'
-import { githubLinkRepoArg, type GitHubItemLink } from '@/lib/github-item-link'
+import { forgeLinkRepoArg, type ForgeItemLink } from '@/lib/github-item-link'
 import { getCurrentWorktree } from '@/lib/local-file'
 import { getModifierSymbol, openExternal } from '@/lib/platform'
 import { fetchIssueContext, fetchPullRequestContext } from '@/services/github'
+import { providerLabels, useProjectGitProvider } from '@/services/git-provider'
 import { useMagicPreferences } from '@/services/magic'
 import {
   useCreateWorktree,
@@ -27,16 +28,16 @@ import type { GitHubIssue, GitHubPullRequest } from '@/types/github'
 import { investigateInNewSession } from './context-mention-investigation'
 
 /**
- * Menu items for a GitHub issue or PR link: open it on the web, and (when the
- * link belongs to a GitHub remote of the current worktree's project)
- * investigate it in a new session or open/investigate it in a new worktree.
- * Mounted only while the menu is open. Cmd/Ctrl+click runs in the background.
+ * Menu items for a forge issue or PR link: open it on the web, and (when the
+ * link belongs to the current worktree's project) investigate it in a new
+ * session or open/investigate it in a new worktree. Mounted only while the
+ * menu is open. Cmd/Ctrl+click runs in the background.
  */
 export function GitHubLinkMenuItems({
   link,
   url,
 }: {
-  link: GitHubItemLink
+  link: ForgeItemLink
   url: string
 }) {
   const isMobile = useIsMobile()
@@ -47,11 +48,27 @@ export function GitHubLinkMenuItems({
     { worktreeId: worktreeId ?? '' },
     Boolean(worktreeId && worktree)
   )
+  const { data: providerInfo } = useProjectGitProvider(worktree?.path ?? null, {
+    worktreeId: worktreeId ?? undefined,
+    projectId: worktree?.project_id,
+  })
+  const provider = providerInfo?.provider ?? 'github'
   const preferences = useMagicPreferences({ worktreeId })
   const createWorktree = useCreateWorktree()
 
-  const repo = worktree && remotes ? githubLinkRepoArg(link, remotes) : null
-  const label = `${link.kind === 'pr' ? 'PR' : 'Issue'} #${link.number}`
+  const repo =
+    worktree && remotes
+      ? forgeLinkRepoArg(
+          link,
+          provider,
+          providerInfo?.host ?? 'github.com',
+          remotes
+        )
+      : null
+  // GitHub keeps its existing wording even when another provider is resolved.
+  const labelProvider = link.form === 'github' ? 'github' : provider
+  const labels = providerLabels(labelProvider)
+  const label = `${link.kind === 'pr' ? labels.pullRequestShort : 'Issue'} #${link.number}`
 
   const openOnWeb = (
     <ContextMenuItem

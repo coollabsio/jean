@@ -125,6 +125,7 @@ import {
 } from '@/services/model-catalog'
 import { DesktopBackendModelPicker } from '@/components/chat/toolbar/DesktopBackendModelPicker'
 import { ReviewMethodModal } from '@/components/chat/ReviewMethodModal'
+import { useProjectGitProvider } from '@/services/git-provider'
 import { startJeanReviewSession } from '@/lib/jean-review'
 import { runCustomMagicCommand } from '@/lib/custom-magic-command'
 import { isNativeApp } from '@/lib/environment'
@@ -427,19 +428,6 @@ export function MagicModal() {
   const customCommands =
     effectiveMagic?.custom_magic_commands ?? EMPTY_CUSTOM_COMMANDS
 
-  // Build columns dynamically based on PR state and custom commands
-  const magicColumns = useMemo(
-    () => buildMagicColumns(hasOpenPr, customCommands),
-    [hasOpenPr, customCommands]
-  )
-
-  // Flatten all options for arrow key navigation
-  const allOptions = useMemo(
-    () =>
-      magicColumns.all.flatMap(section => section.options.map(opt => opt.id)),
-    [magicColumns]
-  )
-
   // Reset selection tracking when modal closes
   useEffect(() => {
     if (!magicModalOpen) {
@@ -474,6 +462,30 @@ export function MagicModal() {
   const project = worktree
     ? projects?.find(p => p.id === worktree.project_id)
     : null
+  const selectedProject =
+    project ?? projects?.find(p => p.id === selectedProjectId) ?? null
+  const { data: gitProviderInfo } = useProjectGitProvider(
+    worktree?.path ?? selectedProject?.path,
+    {
+      projectId: worktree?.project_id ?? selectedProjectId ?? undefined,
+      worktreeId: selectedWorktreeId ?? undefined,
+    }
+  )
+  const isGitHub = (gitProviderInfo?.provider ?? 'github') === 'github'
+
+  // Build columns dynamically based on PR state and custom commands
+  const magicColumns = useMemo(
+    () => buildMagicColumns(hasOpenPr, customCommands, { isGitHub }),
+    [hasOpenPr, customCommands, isGitHub]
+  )
+
+  // Flatten all options for arrow key navigation
+  const allOptions = useMemo(
+    () =>
+      magicColumns.all.flatMap(section => section.options.map(opt => opt.id)),
+    [magicColumns]
+  )
+
   const isServerProject = !!project?.server
   // Magic commands (git, GitHub, review) do not apply to servers (Servers tab).
   useEffect(() => {
@@ -1524,6 +1536,7 @@ ${resolveInstructions}`
           break
         }
         case 'review': {
+          if (reviewSource === 'coderabbit-pr' && !isGitHub) break
           setWorktreeLoading(selectedWorktreeId, 'review')
           const projectName = project?.name ?? 'project'
           const worktreeName = worktree.name ?? worktree.branch ?? ''
@@ -1793,6 +1806,7 @@ ${resolveInstructions}`
       queryClient,
       pickRemoteOrRun,
       sessionActions,
+      isGitHub,
     ]
   )
 
@@ -1999,6 +2013,7 @@ ${resolveInstructions}`
 
       // Release generation only needs a project selected, not a worktree
       if (option === 'release-notes') {
+        if (!isGitHub) return
         if (!selectedProjectId) {
           notify('No project selected', undefined, { type: 'error' })
           setMagicModalOpen(false)
@@ -2216,6 +2231,7 @@ ${resolveInstructions}`
       project,
       preferences,
       queryClient,
+      isGitHub,
     ]
   )
 
@@ -2258,6 +2274,13 @@ ${resolveInstructions}`
       // Check for direct key shortcuts (s, l, c, p, r)
       const mappedOption = KEY_TO_OPTION[key]
       if (mappedOption) {
+        // A hidden option has no shortcut.
+        if (
+          mappedOption === 'load-context' ||
+          !allOptions.includes(mappedOption)
+        ) {
+          return
+        }
         e.preventDefault()
         executeAction(mappedOption, shiftRunOptions(mappedOption, e.shiftKey))
         return
@@ -2421,8 +2444,10 @@ ${resolveInstructions}`
         onCodeRabbitCliReview={() =>
           executeGitDirectly('review', undefined, 'coderabbit-cli')
         }
-        onCodeRabbitPrReview={() =>
-          executeGitDirectly('review', undefined, 'coderabbit-pr')
+        onCodeRabbitPrReview={
+          isGitHub
+            ? () => executeGitDirectly('review', undefined, 'coderabbit-pr')
+            : undefined
         }
         codeRabbitPrAvailable={Boolean(worktree?.pr_number)}
       />

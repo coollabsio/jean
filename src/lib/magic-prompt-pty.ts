@@ -9,7 +9,7 @@ import { useUIStore } from '@/store/ui-store'
  *
  * Routed into the open native CLI PTY when that session's primary surface is
  * `terminal` and the PTY is still running:
- * - Check GitHub Issues
+ * - Check Issues
  * - Commit This Session
  * - Comment & Close Issue
  * - Pre-release Review

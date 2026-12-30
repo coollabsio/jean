@@ -41,6 +41,23 @@ describe('buildMagicColumns', () => {
       ?.options.map(option => option.key)
     expect(keys).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '', ''])
   })
+
+  it('shows release notes for GitHub projects', () => {
+    const columns = buildMagicColumns(false, [], { isGitHub: true })
+    expect(
+      columns.all.flatMap(section => section.options).map(option => option.id)
+    ).toContain('release-notes')
+  })
+
+  it('hides release notes for GitLab projects and keeps the other actions', () => {
+    const columns = buildMagicColumns(false, [], { isGitHub: false })
+    const ids = columns.all
+      .flatMap(section => section.options)
+      .map(option => option.id)
+    expect(ids).not.toContain('release-notes')
+    expect(ids).toContain('pre-release-review')
+    expect(ids).toContain('update-pr')
+  })
 })
 
 describe('Investigate Issue with Orbit tasks', () => {

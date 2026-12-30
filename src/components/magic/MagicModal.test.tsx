@@ -75,6 +75,11 @@ const mocks = vi.hoisted(() => {
     }[],
     runCustomMagicCommand: vi.fn(),
     isNativeApp: false,
+    setReleaseNotesModalOpen: vi.fn(),
+    gitProvider: {
+      provider: 'github' as 'github' | 'gitlab' | 'gitea',
+      host: 'github.com',
+    },
   }
 })
 
@@ -112,7 +117,7 @@ vi.mock('@/store/ui-store', () => ({
         sessionChatModalOpen: false,
         setUpdatePrModalOpen: vi.fn(),
         setReviewCommentsModalOpen: vi.fn(),
-        setReleaseNotesModalOpen: vi.fn(),
+        setReleaseNotesModalOpen: mocks.setReleaseNotesModalOpen,
         setLinkedProjectsModalOpen: vi.fn(),
       }
       return selector ? selector(state) : state
@@ -121,7 +126,7 @@ vi.mock('@/store/ui-store', () => ({
       getState: () => ({
         setUpdatePrModalOpen: vi.fn(),
         setReviewCommentsModalOpen: vi.fn(),
-        setReleaseNotesModalOpen: vi.fn(),
+        setReleaseNotesModalOpen: mocks.setReleaseNotesModalOpen,
         setLinkedProjectsModalOpen: vi.fn(),
         gitDiffSelectedFiles: new Set<string>(),
         clearGitDiffSelectedFiles: vi.fn(),
@@ -324,8 +329,15 @@ vi.mock('sonner', () => ({
   },
 }))
 
-vi.mock('@/components/chat/ReviewMethodModal', () => ({
-  ReviewMethodModal: () => null,
+vi.mock('@/services/git-provider', () => ({
+  useProjectGitProvider: () => ({ data: mocks.gitProvider }),
+}))
+
+vi.mock('@/services/coderabbit-cli', () => ({
+  useCodeRabbitCliStatus: () => ({
+    data: { installed: true, path: '/bin/coderabbit' },
+    isLoading: false,
+  }),
 }))
 
 vi.mock('@/components/chat/toolbar/DesktopBackendModelPicker', () => ({
@@ -367,6 +379,7 @@ describe('MagicModal manual PR link', () => {
     mocks.resolveConflictsBackend = 'codex'
     mocks.customCommands = []
     mocks.isNativeApp = false
+    mocks.gitProvider = { provider: 'github', host: 'github.com' }
     mocks.invokeMock.mockImplementation((command: string) => {
       if (command === 'detect_and_link_pr') return Promise.resolve(null)
       if (command === 'link_worktree_pr') {
@@ -517,6 +530,94 @@ describe('MagicModal manual PR link', () => {
       within(mobileMenu).getByRole('button', { name: 'Reference Session' })
     ).toHaveClass('min-h-12')
     expect(mobileMenu.querySelector('kbd')).not.toBeInTheDocument()
+  })
+
+  it('offers release notes and CodeRabbit PR review for a GitHub project', async () => {
+    const user = userEvent.setup()
+    mocks.worktree.pr_number = 42
+    mocks.worktree.pr_url = 'https://github.com/o/r/pull/42'
+    render(<MagicModal />)
+
+    expect(
+      screen.getByRole('button', { name: 'Generate Release Notes G' })
+    ).toBeInTheDocument()
+    await user.keyboard('g')
+    expect(mocks.setReleaseNotesModalOpen).toHaveBeenCalledWith(true)
+
+    await user.click(screen.getByRole('button', { name: 'Review R' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Review with' })
+    expect(
+      within(dialog).getByRole('button', { name: 'PR' })
+    ).toBeInTheDocument()
+  })
+
+  it('hides release notes for a GitLab project and ignores its shortcut', async () => {
+    const user = userEvent.setup()
+    mocks.gitProvider = { provider: 'gitlab', host: 'gitlab.com' }
+    render(<MagicModal />)
+
+    expect(
+      screen.queryByRole('button', { name: /generate release notes/i })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Pre-release Review X' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Generate PR Description E' })
+    ).toBeInTheDocument()
+
+    await user.keyboard('g')
+    expect(mocks.setReleaseNotesModalOpen).not.toHaveBeenCalled()
+  })
+
+  it('hides release notes in the GitLab mobile menu without a section gap', () => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: 390,
+    })
+    mocks.gitProvider = { provider: 'gitlab', host: 'gitlab.com' }
+    render(<MagicModal />)
+
+    const mobileMenu = screen.getByTestId('magic-mobile-menu')
+    expect(
+      within(mobileMenu).queryByText('Generate Release Notes')
+    ).not.toBeInTheDocument()
+    expect(within(mobileMenu).getByText('Release')).toBeInTheDocument()
+    expect(
+      within(mobileMenu).getByRole('button', { name: 'Pre-release Review' })
+    ).toBeInTheDocument()
+    expect(
+      within(mobileMenu).getByRole('button', {
+        name: 'Generate PR Description',
+      })
+    ).toBeInTheDocument()
+  })
+
+  it('offers only AI and local CodeRabbit CLI review for a GitLab project', async () => {
+    const user = userEvent.setup()
+    mocks.gitProvider = { provider: 'gitlab', host: 'gitlab.com' }
+    render(<MagicModal />)
+
+    await user.click(screen.getByRole('button', { name: 'Review R' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Review with' })
+    expect(
+      within(dialog).getByRole('button', { name: /Jean review/ })
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: 'CLI' })
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).queryByRole('button', { name: 'PR' })
+    ).not.toBeInTheDocument()
+
+    await user.keyboard('3')
+    expect(mocks.invokeMock).not.toHaveBeenCalledWith(
+      'trigger_coderabbit_pr_review',
+      expect.anything()
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'Review with' })
+    ).toBeInTheDocument()
   })
 
   it('uses the issue icon for the Issue investigation action', () => {
@@ -1055,11 +1156,11 @@ describe('MagicModal manual PR link', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('shows the check GitHub issues magic command', () => {
+  it('shows the check issues magic command', () => {
     render(<MagicModal />)
 
     expect(
-      screen.getByRole('button', { name: /check github issues/i })
+      screen.getByRole('button', { name: /check issues/i })
     ).toBeInTheDocument()
   })
 
@@ -1213,6 +1314,7 @@ describe('MagicModal commit and close session', () => {
       configurable: true,
       value: 1024,
     })
+    mocks.gitProvider = { provider: 'github', host: 'github.com' }
     mocks.activeWorktreePath = '/repo/worktree'
     mocks.activeSessionIds = { 'wt-1': 's-1' }
     mocks.selectedWorktreeId = 'wt-1'

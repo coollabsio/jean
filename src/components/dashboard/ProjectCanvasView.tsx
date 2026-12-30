@@ -748,18 +748,24 @@ export function ProjectCanvasView({
 
   // Integration tabs show when the integration is set up for the project, or
   // when a worktree still links to it.
+  const hasAutoFixSettings = Boolean(project?.auto_fix_settings)
   const hiddenFilterTabs = useMemo(() => {
     const hidden = new Set<CanvasFilterTab>()
     if (!linearConfigured && filterTabCounts.linear === 0) hidden.add('linear')
     if (!sentryConfigured && filterTabCounts.sentry === 0) hidden.add('sentry')
     if (!planeConfigured && filterTabCounts.plane === 0) hidden.add('plane')
     if (!orbitConfigured && filterTabCounts.orbit === 0) hidden.add('orbit')
+    // Mr. Robot works only on GitHub issues.
+    if (!isGithub && !hasAutoFixSettings && filterTabCounts.auto_fix === 0)
+      hidden.add('auto_fix')
     return hidden
   }, [
     linearConfigured,
     sentryConfigured,
     planeConfigured,
     orbitConfigured,
+    isGithub,
+    hasAutoFixSettings,
     filterTabCounts,
   ])
 

@@ -33,6 +33,7 @@ type fakeCall struct {
 	Args       []string `json:"args"`
 	GitLabHost string   `json:"gitlabHost"`
 	Dir        string   `json:"dir"`
+	Stdin      string   `json:"stdin"`
 }
 
 func TestMain(m *testing.M) {
@@ -45,7 +46,16 @@ func TestMain(m *testing.M) {
 func runFakeGlab(args []string) int {
 	dir := os.Getenv(fakeDirEnv)
 	cwd, _ := os.Getwd()
-	call, _ := json.Marshal(fakeCall{Args: args, GitLabHost: os.Getenv("GITLAB_HOST"), Dir: cwd})
+	stdin := ""
+	for i, a := range args {
+		if (a == "--input" || a == "-d") && i+1 < len(args) &&
+			(args[i+1] == "-" || args[i+1] == "@-") {
+			data, _ := io.ReadAll(os.Stdin)
+			stdin = string(data)
+			break
+		}
+	}
+	call, _ := json.Marshal(fakeCall{Args: args, GitLabHost: os.Getenv("GITLAB_HOST"), Dir: cwd, Stdin: stdin})
 	f, err := os.OpenFile(filepath.Join(dir, "calls.jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
