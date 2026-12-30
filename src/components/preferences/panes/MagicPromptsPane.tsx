@@ -17,11 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
+import { PickerPopover } from '@/components/ui/picker-popover'
 import {
   Command,
   CommandEmpty,
@@ -1793,11 +1789,12 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
           className="mb-4 flex shrink-0 flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-card px-5 py-4"
         >
           <span className="text-xs text-muted-foreground">All prompts:</span>
-          <Popover
+          <PickerPopover
             open={bulkModelPopoverOpen}
             onOpenChange={setBulkModelPopoverOpen}
-          >
-            <PopoverTrigger asChild>
+            title="Model for all prompts"
+            description="Search and select the backend and model for all prompts."
+            trigger={
               <Button
                 variant="outline"
                 size="sm"
@@ -1820,34 +1817,33 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
                 )}
                 <ChevronsUpDown className="size-3.5" />
               </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              align="start"
-              className="w-[min(36rem,calc(100vw-2rem))] p-0"
-            >
-              <BackendModelPickerContent
-                open={bulkModelPopoverOpen}
-                selectedBackend={
-                  bulkSelection?.backend ?? installedBackends[0] ?? 'claude'
-                }
-                selectedModel={bulkSelection?.model ?? ''}
-                selectedProvider={bulkProvider}
-                installedBackends={installedBackends}
-                customCliProfiles={profiles}
-                onProviderChange={
-                  profiles.length > 0 ? handleBulkProviderChange : undefined
-                }
-                onModelChange={model =>
-                  handleBulkModelChange(
-                    bulkSelection?.backend ?? installedBackends[0] ?? 'claude',
-                    model
-                  )
-                }
-                onBackendModelChange={handleBulkModelChange}
-                onRequestClose={() => setBulkModelPopoverOpen(false)}
-              />
-            </PopoverContent>
-          </Popover>
+            }
+            align="start"
+            className="w-[min(36rem,calc(100vw-2rem))] p-0"
+          >
+            <BackendModelPickerContent
+              open={bulkModelPopoverOpen}
+              selectedBackend={
+                bulkSelection?.backend ?? installedBackends[0] ?? 'claude'
+              }
+              selectedModel={bulkSelection?.model ?? ''}
+              selectedProvider={bulkProvider}
+              installedBackends={installedBackends}
+              customCliProfiles={profiles}
+              onProviderChange={
+                profiles.length > 0 ? handleBulkProviderChange : undefined
+              }
+              onModelChange={model =>
+                handleBulkModelChange(
+                  bulkSelection?.backend ?? installedBackends[0] ?? 'claude',
+                  model
+                )
+              }
+              onBackendModelChange={handleBulkModelChange}
+              onRequestClose={() => setBulkModelPopoverOpen(false)}
+              commandListClassName="max-md:max-h-none max-md:min-h-0 max-md:flex-1"
+            />
+          </PickerPopover>
           <Select
             value={bulkMode}
             onValueChange={value =>
@@ -2333,11 +2329,12 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
                 className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-2"
               >
                 <span className="text-xs text-muted-foreground">Model</span>
-                <Popover
+                <PickerPopover
                   open={modelPopoverOpen}
                   onOpenChange={setModelPopoverOpen}
-                >
-                  <PopoverTrigger asChild>
+                  title="Select Model"
+                  description="Search and select the model for this prompt."
+                  trigger={
                     <Button
                       variant="outline"
                       role="combobox"
@@ -2411,274 +2408,266 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
                         <ChevronsUpDown className="h-3 w-3 shrink-0 opacity-50" />
                       )}
                     </Button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    align="start"
-                    className="w-[var(--radix-popover-trigger-width)] p-0"
-                  >
-                    <Command>
-                      <CommandInput
-                        placeholder="Search models..."
-                        className="text-xs"
-                      />
-                      <CommandList>
-                        <CommandEmpty>No models found.</CommandEmpty>
-                        {effectiveBackend === 'claude' && (
-                          <CommandGroup heading="Claude">
-                            {filteredClaudeOptions.map(opt => (
-                              <CommandItem
-                                key={opt.value}
-                                value={`${opt.label} ${opt.value}`}
-                                onSelect={() => {
-                                  handleModelChange(opt.value)
-                                  setModelPopoverOpen(false)
-                                }}
-                              >
-                                <span className="text-xs">{opt.label}</span>
-                                <Check
-                                  className={cn(
-                                    'ml-auto h-3 w-3',
-                                    currentModel === opt.value
-                                      ? 'opacity-100'
-                                      : 'opacity-0'
-                                  )}
-                                />
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                        )}
-                        {effectiveBackend === 'codex' && (
-                          <CommandGroup heading="Codex">
-                            {codexModelOptions.map(opt => (
-                              <CommandItem
-                                key={opt.value}
-                                value={`${opt.label} ${opt.value}`}
-                                onSelect={() => {
-                                  handleModelChange(opt.value)
-                                  setModelPopoverOpen(false)
-                                }}
-                              >
-                                <span className="text-xs">{opt.label}</span>
-                                <Check
-                                  className={cn(
-                                    'ml-auto h-3 w-3',
-                                    currentModel === opt.value
-                                      ? 'opacity-100'
-                                      : 'opacity-0'
-                                  )}
-                                />
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                        )}
-                        {effectiveBackend === 'opencode' && (
-                          <CommandGroup heading="OpenCode">
-                            {opencodeModelOptions.map(opt => (
-                              <CommandItem
-                                key={opt.value}
-                                value={`${opt.label} ${opt.value}`}
-                                onSelect={() => {
-                                  handleModelChange(opt.value)
-                                  setModelPopoverOpen(false)
-                                }}
-                              >
-                                <span className="text-xs">{opt.label}</span>
-                                <Check
-                                  className={cn(
-                                    'ml-auto h-3 w-3',
-                                    currentModel === opt.value
-                                      ? 'opacity-100'
-                                      : 'opacity-0'
-                                  )}
-                                />
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                        )}
-                        {effectiveBackend === 'cursor' && (
-                          <CommandGroup
-                            heading={<BackendLabel backend="cursor" />}
-                          >
-                            {cursorModelOptions.map(opt => (
-                              <CommandItem
-                                key={opt.value}
-                                value={`${opt.label} ${opt.value}`}
-                                onSelect={() => {
-                                  handleModelChange(opt.value)
-                                  setModelPopoverOpen(false)
-                                }}
-                              >
-                                <span className="text-xs">{opt.label}</span>
-                                <Check
-                                  className={cn(
-                                    'ml-auto h-3 w-3',
-                                    currentModel === opt.value
-                                      ? 'opacity-100'
-                                      : 'opacity-0'
-                                  )}
-                                />
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                        )}
-                        {effectiveBackend === 'pi' && (
-                          <CommandGroup heading={<BackendLabel backend="pi" />}>
-                            {piModelOptions.map(opt => (
-                              <CommandItem
-                                key={opt.value}
-                                value={`${opt.label} ${opt.value}`}
-                                onSelect={() => {
-                                  handleModelChange(opt.value)
-                                  setModelPopoverOpen(false)
-                                }}
-                              >
-                                <span className="text-xs">{opt.label}</span>
-                                <Check
-                                  className={cn(
-                                    'ml-auto h-3 w-3',
-                                    currentModel === opt.value
-                                      ? 'opacity-100'
-                                      : 'opacity-0'
-                                  )}
-                                />
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                        )}
-                        {effectiveBackend === 'commandcode' && (
-                          <CommandGroup
-                            heading={<BackendLabel backend="commandcode" />}
-                          >
-                            {commandCodeModelOptions.map(opt => (
-                              <CommandItem
-                                key={opt.value}
-                                value={`${opt.label} ${opt.value}`}
-                                onSelect={() => {
-                                  handleModelChange(opt.value)
-                                  setModelPopoverOpen(false)
-                                }}
-                              >
-                                <span className="text-xs">{opt.label}</span>
-                                <Check
-                                  className={cn(
-                                    'ml-auto h-3 w-3',
-                                    currentModel === opt.value
-                                      ? 'opacity-100'
-                                      : 'opacity-0'
-                                  )}
-                                />
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                        )}
-                        {effectiveBackend === 'grok' && (
-                          <CommandGroup
-                            heading={<BackendLabel backend="grok" />}
-                          >
-                            {grokModelOptions.map(opt => (
-                              <CommandItem
-                                key={opt.value}
-                                value={`${opt.label} ${opt.value}`}
-                                onSelect={() => {
-                                  handleModelChange(opt.value)
-                                  setModelPopoverOpen(false)
-                                }}
-                              >
-                                <span className="text-xs">{opt.label}</span>
-                                <Check
-                                  className={cn(
-                                    'ml-auto h-3 w-3',
-                                    currentModel === opt.value
-                                      ? 'opacity-100'
-                                      : 'opacity-0'
-                                  )}
-                                />
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                        )}
-                        {effectiveBackend === 'kimi' && (
-                          <CommandGroup
-                            heading={<BackendLabel backend="kimi" />}
-                          >
-                            {kimiModelOptions.map(opt => (
-                              <CommandItem
-                                key={opt.value}
-                                value={`${opt.label} ${opt.value}`}
-                                onSelect={() => {
-                                  handleModelChange(opt.value)
-                                  setModelPopoverOpen(false)
-                                }}
-                              >
-                                <span className="text-xs">{opt.label}</span>
-                                <Check
-                                  className={cn(
-                                    'ml-auto h-3 w-3',
-                                    currentModel === opt.value
-                                      ? 'opacity-100'
-                                      : 'opacity-0'
-                                  )}
-                                />
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                        )}
-                        {effectiveBackend === 'antigravity' && (
-                          <CommandGroup
-                            heading={<BackendLabel backend="antigravity" />}
-                          >
-                            {antigravityModelOptions.map(opt => (
-                              <CommandItem
-                                key={opt.value}
-                                value={`${opt.label} ${opt.value}`}
-                                onSelect={() => {
-                                  handleModelChange(opt.value)
-                                  setModelPopoverOpen(false)
-                                }}
-                              >
-                                <span className="text-xs">{opt.label}</span>
-                                <Check
-                                  className={cn(
-                                    'ml-auto h-3 w-3',
-                                    currentModel === opt.value
-                                      ? 'opacity-100'
-                                      : 'opacity-0'
-                                  )}
-                                />
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                        )}
-                        {effectiveBackend === 'muse' && (
-                          <CommandGroup
-                            heading={<BackendLabel backend="muse" />}
-                          >
-                            {museModelOptions.map(opt => (
-                              <CommandItem
-                                key={opt.value}
-                                value={`${opt.label} ${opt.value}`}
-                                onSelect={() => {
-                                  handleModelChange(opt.value)
-                                  setModelPopoverOpen(false)
-                                }}
-                              >
-                                <span className="text-xs">{opt.label}</span>
-                                <Check
-                                  className={cn(
-                                    'ml-auto h-3 w-3',
-                                    currentModel === opt.value
-                                      ? 'opacity-100'
-                                      : 'opacity-0'
-                                  )}
-                                />
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                        )}
-                      </CommandList>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
+                  }
+                  align="start"
+                  className="w-[var(--radix-popover-trigger-width)] p-0"
+                >
+                  <Command className="max-md:rounded-none max-md:[&_[data-slot=command-item]]:min-h-12 max-md:[&_[data-slot=command-item]_span]:text-sm">
+                    <CommandInput
+                      placeholder="Search models..."
+                      className="text-xs"
+                    />
+                    <CommandList className="max-md:max-h-none max-md:min-h-0 max-md:flex-1">
+                      <CommandEmpty>No models found.</CommandEmpty>
+                      {effectiveBackend === 'claude' && (
+                        <CommandGroup heading="Claude">
+                          {filteredClaudeOptions.map(opt => (
+                            <CommandItem
+                              key={opt.value}
+                              value={`${opt.label} ${opt.value}`}
+                              onSelect={() => {
+                                handleModelChange(opt.value)
+                                setModelPopoverOpen(false)
+                              }}
+                            >
+                              <span className="text-xs">{opt.label}</span>
+                              <Check
+                                className={cn(
+                                  'ml-auto h-3 w-3',
+                                  currentModel === opt.value
+                                    ? 'opacity-100'
+                                    : 'opacity-0'
+                                )}
+                              />
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      )}
+                      {effectiveBackend === 'codex' && (
+                        <CommandGroup heading="Codex">
+                          {codexModelOptions.map(opt => (
+                            <CommandItem
+                              key={opt.value}
+                              value={`${opt.label} ${opt.value}`}
+                              onSelect={() => {
+                                handleModelChange(opt.value)
+                                setModelPopoverOpen(false)
+                              }}
+                            >
+                              <span className="text-xs">{opt.label}</span>
+                              <Check
+                                className={cn(
+                                  'ml-auto h-3 w-3',
+                                  currentModel === opt.value
+                                    ? 'opacity-100'
+                                    : 'opacity-0'
+                                )}
+                              />
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      )}
+                      {effectiveBackend === 'opencode' && (
+                        <CommandGroup heading="OpenCode">
+                          {opencodeModelOptions.map(opt => (
+                            <CommandItem
+                              key={opt.value}
+                              value={`${opt.label} ${opt.value}`}
+                              onSelect={() => {
+                                handleModelChange(opt.value)
+                                setModelPopoverOpen(false)
+                              }}
+                            >
+                              <span className="text-xs">{opt.label}</span>
+                              <Check
+                                className={cn(
+                                  'ml-auto h-3 w-3',
+                                  currentModel === opt.value
+                                    ? 'opacity-100'
+                                    : 'opacity-0'
+                                )}
+                              />
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      )}
+                      {effectiveBackend === 'cursor' && (
+                        <CommandGroup
+                          heading={<BackendLabel backend="cursor" />}
+                        >
+                          {cursorModelOptions.map(opt => (
+                            <CommandItem
+                              key={opt.value}
+                              value={`${opt.label} ${opt.value}`}
+                              onSelect={() => {
+                                handleModelChange(opt.value)
+                                setModelPopoverOpen(false)
+                              }}
+                            >
+                              <span className="text-xs">{opt.label}</span>
+                              <Check
+                                className={cn(
+                                  'ml-auto h-3 w-3',
+                                  currentModel === opt.value
+                                    ? 'opacity-100'
+                                    : 'opacity-0'
+                                )}
+                              />
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      )}
+                      {effectiveBackend === 'pi' && (
+                        <CommandGroup heading={<BackendLabel backend="pi" />}>
+                          {piModelOptions.map(opt => (
+                            <CommandItem
+                              key={opt.value}
+                              value={`${opt.label} ${opt.value}`}
+                              onSelect={() => {
+                                handleModelChange(opt.value)
+                                setModelPopoverOpen(false)
+                              }}
+                            >
+                              <span className="text-xs">{opt.label}</span>
+                              <Check
+                                className={cn(
+                                  'ml-auto h-3 w-3',
+                                  currentModel === opt.value
+                                    ? 'opacity-100'
+                                    : 'opacity-0'
+                                )}
+                              />
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      )}
+                      {effectiveBackend === 'commandcode' && (
+                        <CommandGroup
+                          heading={<BackendLabel backend="commandcode" />}
+                        >
+                          {commandCodeModelOptions.map(opt => (
+                            <CommandItem
+                              key={opt.value}
+                              value={`${opt.label} ${opt.value}`}
+                              onSelect={() => {
+                                handleModelChange(opt.value)
+                                setModelPopoverOpen(false)
+                              }}
+                            >
+                              <span className="text-xs">{opt.label}</span>
+                              <Check
+                                className={cn(
+                                  'ml-auto h-3 w-3',
+                                  currentModel === opt.value
+                                    ? 'opacity-100'
+                                    : 'opacity-0'
+                                )}
+                              />
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      )}
+                      {effectiveBackend === 'grok' && (
+                        <CommandGroup heading={<BackendLabel backend="grok" />}>
+                          {grokModelOptions.map(opt => (
+                            <CommandItem
+                              key={opt.value}
+                              value={`${opt.label} ${opt.value}`}
+                              onSelect={() => {
+                                handleModelChange(opt.value)
+                                setModelPopoverOpen(false)
+                              }}
+                            >
+                              <span className="text-xs">{opt.label}</span>
+                              <Check
+                                className={cn(
+                                  'ml-auto h-3 w-3',
+                                  currentModel === opt.value
+                                    ? 'opacity-100'
+                                    : 'opacity-0'
+                                )}
+                              />
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      )}
+                      {effectiveBackend === 'kimi' && (
+                        <CommandGroup heading={<BackendLabel backend="kimi" />}>
+                          {kimiModelOptions.map(opt => (
+                            <CommandItem
+                              key={opt.value}
+                              value={`${opt.label} ${opt.value}`}
+                              onSelect={() => {
+                                handleModelChange(opt.value)
+                                setModelPopoverOpen(false)
+                              }}
+                            >
+                              <span className="text-xs">{opt.label}</span>
+                              <Check
+                                className={cn(
+                                  'ml-auto h-3 w-3',
+                                  currentModel === opt.value
+                                    ? 'opacity-100'
+                                    : 'opacity-0'
+                                )}
+                              />
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      )}
+                      {effectiveBackend === 'antigravity' && (
+                        <CommandGroup
+                          heading={<BackendLabel backend="antigravity" />}
+                        >
+                          {antigravityModelOptions.map(opt => (
+                            <CommandItem
+                              key={opt.value}
+                              value={`${opt.label} ${opt.value}`}
+                              onSelect={() => {
+                                handleModelChange(opt.value)
+                                setModelPopoverOpen(false)
+                              }}
+                            >
+                              <span className="text-xs">{opt.label}</span>
+                              <Check
+                                className={cn(
+                                  'ml-auto h-3 w-3',
+                                  currentModel === opt.value
+                                    ? 'opacity-100'
+                                    : 'opacity-0'
+                                )}
+                              />
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      )}
+                      {effectiveBackend === 'muse' && (
+                        <CommandGroup heading={<BackendLabel backend="muse" />}>
+                          {museModelOptions.map(opt => (
+                            <CommandItem
+                              key={opt.value}
+                              value={`${opt.label} ${opt.value}`}
+                              onSelect={() => {
+                                handleModelChange(opt.value)
+                                setModelPopoverOpen(false)
+                              }}
+                            >
+                              <span className="text-xs">{opt.label}</span>
+                              <Check
+                                className={cn(
+                                  'ml-auto h-3 w-3',
+                                  currentModel === opt.value
+                                    ? 'opacity-100'
+                                    : 'opacity-0'
+                                )}
+                              />
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      )}
+                    </CommandList>
+                  </Command>
+                </PickerPopover>
               </div>
             )}
             {selectedKey !== 'code_review' &&

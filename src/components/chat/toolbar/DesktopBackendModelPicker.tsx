@@ -6,16 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+import { PickerPopover } from '@/components/ui/picker-popover'
 import {
   getModelFastInfo,
   type CliBackend,
@@ -287,120 +278,124 @@ export function DesktopBackendModelPicker({
   )
 
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              disabled={disabled}
-              aria-label="Choose backend and model"
-              className={cn(
-                'hidden @xl:flex h-8 max-w-[22rem] shrink-0 items-center gap-2 rounded-md border border-border/70 bg-background px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground disabled:pointer-events-none disabled:opacity-50',
-                plainTrigger &&
-                  'flex min-w-0 max-w-full shrink gap-1.5 rounded-sm border-0 bg-transparent px-0 text-sm font-normal hover:bg-transparent',
-                triggerClassName
-              )}
-            >
-              {triggerLabel ? (
-                <span className="min-w-0 truncate">{triggerLabel}</span>
-              ) : (
-                <span className="min-w-0 flex items-center gap-1.5">
-                  {!plainTrigger &&
-                    createElement(getBackendIcon(selectedBackend), {
-                      className: 'h-3.5 w-3.5 shrink-0',
+    <PickerPopover
+      open={open}
+      onOpenChange={handleOpenChange}
+      title="Select Backend &amp; Model"
+      description="Search and select the backend and model."
+      trigger={
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label="Choose backend and model"
+          className={cn(
+            'hidden @xl:flex h-8 max-w-[22rem] shrink-0 items-center gap-2 rounded-md border border-border/70 bg-background px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground disabled:pointer-events-none disabled:opacity-50',
+            plainTrigger &&
+              'flex min-w-0 max-w-full shrink gap-1.5 rounded-sm border-0 bg-transparent px-0 text-sm font-normal hover:bg-transparent',
+            triggerClassName
+          )}
+        >
+          {triggerLabel ? (
+            <span className="min-w-0 truncate">{triggerLabel}</span>
+          ) : (
+            <span className="min-w-0 flex items-center gap-1.5">
+              {!plainTrigger &&
+                createElement(getBackendIcon(selectedBackend), {
+                  className: 'h-3.5 w-3.5 shrink-0',
 
-                      role: 'img',
+                  role: 'img',
 
-                      'aria-label': backendName,
-                    })}
-                  <span
-                    className={cn(
-                      'truncate',
-                      plainTrigger && 'font-medium text-foreground'
-                    )}
-                  >
-                    {selectedModelLabel}
-                  </span>
-                  {onProviderChange && selectedBackend === 'claude' && (
-                    <span className="truncate text-muted-foreground">
-                      · {getProviderDisplayName(selectedProvider)}
-                    </span>
-                  )}
-                  {getModelFastInfo(selectedBackend, selectedModel).isFast && (
-                    <Zap
-                      className="h-3 w-3 shrink-0 fill-current text-warning"
-                      aria-label="Fast mode"
-                    />
-                  )}
-                  {triggerSuffix}
+                  'aria-label': backendName,
+                })}
+              <span
+                className={cn(
+                  'truncate',
+                  plainTrigger && 'font-medium text-foreground'
+                )}
+              >
+                {selectedModelLabel}
+              </span>
+              {onProviderChange && selectedBackend === 'claude' && (
+                <span className="truncate text-muted-foreground">
+                  · {getProviderDisplayName(selectedProvider)}
                 </span>
               )}
-              {keyboardShortcutsEnabled && installedBackends.length > 1 && (
-                <Kbd className="ml-1 hidden 2xl:inline-flex">Tab</Kbd>
+              {getModelFastInfo(selectedBackend, selectedModel).isFast && (
+                <Zap
+                  className="h-3 w-3 shrink-0 fill-current text-warning"
+                  aria-label="Fast mode"
+                />
               )}
-              {hasMultipleChoices &&
-                (plainTrigger ? (
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
-                ) : (
-                  <ChevronsUpDown
-                    className="h-3.5 w-3.5 shrink-0 opacity-50"
-                    data-testid="backend-model-picker-chevron"
-                  />
-                ))}
-            </button>
-          </PopoverTrigger>
-        </TooltipTrigger>
-        <TooltipContent>
+              {triggerSuffix}
+            </span>
+          )}
+          {keyboardShortcutsEnabled && installedBackends.length > 1 && (
+            <Kbd className="ml-1 hidden 2xl:inline-flex">Tab</Kbd>
+          )}
+          {hasMultipleChoices &&
+            (plainTrigger ? (
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
+            ) : (
+              <ChevronsUpDown
+                className="h-3.5 w-3.5 shrink-0 opacity-50"
+                data-testid="backend-model-picker-chevron"
+              />
+            ))}
+        </button>
+      }
+      tooltip={
+        <>
           {`${backendName} · ${selectedModelLabel}`}
           {keyboardShortcutsEnabled &&
             (installedBackends.length > 1
               ? ' (⌘⇧M) · Tab cycles backend'
               : ' (⌘⇧M)')}
-        </TooltipContent>
-      </Tooltip>
-      <PopoverContent
-        align="end"
-        className={cn(
-          'flex max-h-(--radix-popover-content-available-height) flex-col overflow-y-auto p-0',
-          sidePanel
-            ? 'w-[min(46rem,calc(100vw-4rem))]'
-            : 'w-[min(36rem,calc(100vw-4rem))]',
-          popoverClassName
-        )}
-        onKeyDown={event => {
-          if (event.key === 'Escape') {
-            event.stopPropagation()
-          }
-        }}
-      >
-        <div className="flex min-h-0 max-md:shrink-0 max-md:flex-col">
-          <BackendModelPickerContent
-            className="min-w-0"
-            commandListClassName={sidePanel ? 'max-md:max-h-52' : undefined}
-            open={open}
-            selectedBackend={selectedBackend}
-            selectedProvider={selectedProvider}
-            selectedModel={selectedModel}
-            installedBackends={installedBackends}
-            customCliProfiles={customCliProfiles}
-            sessionHasMessages={sessionHasMessages}
-            providerLocked={providerLocked}
-            onProviderChange={onProviderChange}
-            onModelChange={onModelChange}
-            onBackendModelChange={onBackendModelChange}
-            onRequestClose={() => handleOpenChange(false)}
-            closeOnSelect={closeOnSelect}
-            defaultModelOption={defaultModelOption}
-          />
-          {sidePanel}
-        </div>
-        {footer && (
-          <div className="flex items-center gap-1 border-t px-2 py-1.5">
-            {footer}
+        </>
+      }
+      align="end"
+      className={cn(
+        'flex max-h-(--radix-popover-content-available-height) flex-col overflow-y-auto p-0',
+        sidePanel
+          ? 'w-[min(46rem,calc(100vw-4rem))]'
+          : 'w-[min(36rem,calc(100vw-4rem))]',
+        popoverClassName
+      )}
+      onKeyDown={event => {
+        if (event.key === 'Escape') {
+          event.stopPropagation()
+        }
+      }}
+    >
+      <div className="flex min-h-0 max-md:flex-1 max-md:flex-col">
+        <BackendModelPickerContent
+          className="min-w-0"
+          commandListClassName="max-md:max-h-none max-md:min-h-0 max-md:flex-1"
+          open={open}
+          selectedBackend={selectedBackend}
+          selectedProvider={selectedProvider}
+          selectedModel={selectedModel}
+          installedBackends={installedBackends}
+          customCliProfiles={customCliProfiles}
+          sessionHasMessages={sessionHasMessages}
+          providerLocked={providerLocked}
+          onProviderChange={onProviderChange}
+          onModelChange={onModelChange}
+          onBackendModelChange={onBackendModelChange}
+          onRequestClose={() => handleOpenChange(false)}
+          closeOnSelect={closeOnSelect}
+          defaultModelOption={defaultModelOption}
+        />
+        {sidePanel && (
+          <div className="flex max-md:max-h-[45%] max-md:shrink-0 max-md:flex-col max-md:overflow-y-auto">
+            {sidePanel}
           </div>
         )}
-      </PopoverContent>
-    </Popover>
+      </div>
+      {footer && (
+        <div className="flex items-center gap-1 border-t px-2 py-1.5">
+          {footer}
+        </div>
+      )}
+    </PickerPopover>
   )
 }

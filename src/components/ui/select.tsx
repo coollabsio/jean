@@ -8,7 +8,15 @@ import {
   ChevronUpIcon,
 } from '@/components/icons/reicon'
 
+import {
+  MOBILE_MENU_SHEET_CLASS,
+  useMobileSheetPointerDownOutside,
+} from '@/components/ui/mobile-menu-sheet'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
+
+const POPOVER_CLASS =
+  'bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 relative z-[80] max-h-(--radix-select-content-available-height) min-w-[8rem] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border shadow-md'
 
 function Select({
   ...props
@@ -63,30 +71,42 @@ function SelectContent({
   children,
   position = 'popper',
   onEscapeKeyDown,
+  onPointerDownOutside,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
+  const isMobile = useIsMobile()
+  const handlePointerDownOutside = useMobileSheetPointerDownOutside(
+    isMobile,
+    onPointerDownOutside
+  )
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
         data-slot="select-content"
+        data-mobile-sheet={isMobile ? '' : undefined}
+        onPointerDownOutside={handlePointerDownOutside}
         onEscapeKeyDown={e => {
           // Keep ESC from reaching window-level handlers (e.g. SessionChatModal)
           e.stopPropagation()
           onEscapeKeyDown?.(e)
         }}
         className={cn(
-          'bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 relative z-[80] max-h-(--radix-select-content-available-height) min-w-[8rem] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border shadow-md',
-          position === 'popper' &&
+          !isMobile && POPOVER_CLASS,
+          !isMobile &&
+            position === 'popper' &&
             'data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1',
-          className
+          className,
+          isMobile && MOBILE_MENU_SHEET_CLASS
         )}
-        position={position}
         {...props}
+        // Only popper content has the wrapper that App.css pins to the bottom
+        position={isMobile ? 'popper' : position}
       >
         <SelectPrimitive.Viewport
           className={cn(
-            'p-1',
-            position === 'popper' &&
+            !isMobile && 'p-1',
+            !isMobile &&
+              position === 'popper' &&
               'h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1'
           )}
         >

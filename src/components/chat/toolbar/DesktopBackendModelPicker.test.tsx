@@ -407,4 +407,40 @@ describe('DesktopBackendModelPicker', () => {
       await screen.findByText('No OpenCode models found.')
     ).toBeInTheDocument()
   })
+
+  it('on mobile opens the bottom sheet with backend tabs, models and side panel', async () => {
+    const user = userEvent.setup()
+    const onBackendModelChange = vi.fn()
+    envMocks.isMobile = true
+
+    render(
+      <DesktopBackendModelPicker
+        selectedBackend="opencode"
+        selectedModel="openai/gpt-5.4"
+        selectedProvider={null}
+        installedBackends={['opencode', 'pi']}
+        customCliProfiles={[]}
+        onModelChange={vi.fn()}
+        onBackendModelChange={onBackendModelChange}
+        closeOnSelect={false}
+        sidePanel={<div>Effort levels</div>}
+      />
+    )
+    await user.click(
+      screen.getByRole('button', { name: /choose backend and model/i })
+    )
+
+    const sheet = screen.getByRole('dialog', { name: 'Select Backend & Model' })
+    expect(sheet).toHaveAttribute('data-slot', 'sheet-content')
+    expect(within(sheet).getByText('Effort levels')).toBeInTheDocument()
+
+    await user.click(within(sheet).getByRole('tab', { name: /^pi$/i }))
+    await user.click(within(sheet).getByText('gpt-5.5 (openai-codex)'))
+    expect(onBackendModelChange).toHaveBeenCalledWith(
+      'pi',
+      'pi/openai-codex/gpt-5.5'
+    )
+    // closeOnSelect={false}: stays open so the effort can be changed too
+    expect(sheet).toBeInTheDocument()
+  })
 })

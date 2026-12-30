@@ -5,6 +5,7 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  SheetTrigger,
 } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 
@@ -36,6 +37,7 @@ export function BottomSheet({
   showDescription = false,
   fullHeight = false,
   scrollBody = true,
+  trigger,
   children,
 }: {
   open: boolean
@@ -45,10 +47,13 @@ export function BottomSheet({
   showDescription?: boolean
   fullHeight?: boolean
   scrollBody?: boolean
+  /** Button that opens the sheet. Omit it when the caller sets `open`. */
+  trigger?: ReactNode
   children: ReactNode
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
+      {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
       <SheetContent
         side="bottom"
         showCloseButton={false}

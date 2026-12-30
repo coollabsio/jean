@@ -810,7 +810,9 @@ function SidebarBackends({
     <div
       className={cn(
         'flex shrink-0 gap-1 bg-muted/30',
-        isVertical ? 'w-12 flex-col border-r p-1.5' : 'flex-row border-b p-1.5'
+        isVertical
+          ? 'w-12 flex-col border-r p-1.5'
+          : 'flex-row overflow-x-auto border-b p-1.5'
       )}
       role="tablist"
       aria-orientation={orientation}
