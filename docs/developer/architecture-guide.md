@@ -383,9 +383,9 @@ The models are hidden when the Jean MCP server is off. Only backends that
 `normalizeBackendName` accepts are listed.
 
 **Parallel proposal in the recap.** The recap instruction asks the model to end
-with a fenced `parallel` block, one part per line, when 2 to 10 independent
-parts of work are open (`parallelPlanInstruction` in
-`internal/chat/prompt_text.go`). Only turns that carry the parallel execution
+with a fenced `parallel` block of 2 to 10 parts, one per line, when 2 or more
+items are open, also when it asks the user a question
+(`parallelPlanInstruction` in `internal/chat/prompt_text.go`). Only turns that carry the parallel execution
 prompt get it, so delegated children and result updates do not. The chat removes
 the block from the text of the last message and shows `ParallelPlanCard` below
 the question buttons. Its button sends a normal user message that asks for one
