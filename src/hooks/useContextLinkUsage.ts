@@ -1,5 +1,5 @@
-import { useCallback, useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import { parseServerResourceKey, scopeLikeOwner } from '@/lib/server-resource'
 import { invoke } from '@/lib/transport'
 import { useAllSessions } from '@/services/chat'
@@ -8,6 +8,7 @@ import { useChatStore } from '@/store/chat-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useUIStore } from '@/store/ui-store'
 import { orbitTaskLinkKey } from '@/types/orbit'
+import type { AllSessionsResponse } from '@/types/chat'
 import type { Worktree } from '@/types/projects'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
 
@@ -103,6 +104,106 @@ export interface ContextLinkLookup {
 
 export const contextLinkUsageQueryKey = ['context-link-usage'] as const
 
+/** Lookup for one project from its loaded usage, worktrees, and sessions. */
+export function buildContextLinkLookup({
+  projectId,
+  usage,
+  worktrees,
+  allSessions,
+  currentSessionId,
+}: {
+  projectId: string | null
+  usage: ContextLinkUsageResponse | undefined
+  worktrees: Worktree[] | undefined
+  allSessions: AllSessionsResponse | undefined
+  currentSessionId?: string
+}): ContextLinkLookup {
+  const worktreeById = new Map<string, ContextLinkMatch>()
+  const sessionById = new Map<string, ContextLinkMatch>()
+  const projectWorktrees = (worktrees ?? []).filter(
+    wt => !wt.archived_at && wt.status !== 'pending' && wt.status !== 'deleting'
+  )
+  for (const wt of projectWorktrees) {
+    worktreeById.set(wt.id, {
+      worktreeId: wt.id,
+      worktreeName: wt.name,
+      worktreePath: wt.path,
+    })
+  }
+  // Remote-server projects and worktrees have scoped ids, but session
+  // lists and usage refs come back raw: scope them like the project.
+  const scope = (id: string) => (projectId ? scopeLikeOwner(projectId, id) : id)
+  const projectServerId =
+    (projectId && parseServerResourceKey(projectId)?.serverId) ||
+    LOCAL_SERVER_ID
+  for (const entry of allSessions?.entries ?? []) {
+    if ((entry.serverId ?? LOCAL_SERVER_ID) !== projectServerId) continue
+    const worktree = worktreeById.get(scope(entry.worktree_id))
+    if (!worktree || scope(entry.project_id) !== projectId) continue
+    for (const session of entry.sessions) {
+      if (session.archived_at) continue
+      sessionById.set(scope(session.id), {
+        ...worktree,
+        sessionId: scope(session.id),
+        sessionName: session.name,
+      })
+    }
+  }
+  const currentWorktreeId = currentSessionId
+    ? sessionById.get(currentSessionId)?.worktreeId
+    : undefined
+
+  const getMatches = (ref: ContextLinkRef): ContextLinkMatch[] => {
+    const id = normalizeId(ref.id)
+    // One match per worktree; prefer a match that names a session
+    const byWorktree = new Map<string, ContextLinkMatch>()
+    const add = (match: ContextLinkMatch | undefined) => {
+      if (!match) return
+      const existing = byWorktree.get(match.worktreeId)
+      if (!existing || (!existing.sessionId && match.sessionId)) {
+        byWorktree.set(match.worktreeId, match)
+      }
+    }
+    for (const wt of projectWorktrees) {
+      const linkId = worktreeLinkId(wt, ref.type)
+      if (linkId != null && normalizeId(linkId) === id) {
+        add(worktreeById.get(wt.id))
+      }
+    }
+    const field = usageField[ref.type]
+    const refs = (field && usage?.[field]) || {}
+    for (const [key, ids] of Object.entries(refs)) {
+      if (normalizeId(key) !== id) continue
+      for (const rawId of ids) {
+        const refId = scope(rawId)
+        add(sessionById.get(refId) ?? worktreeById.get(refId))
+      }
+    }
+    return Array.from(byWorktree.values()).filter(match =>
+      match.sessionId
+        ? match.sessionId !== currentSessionId
+        : match.worktreeId !== currentWorktreeId
+    )
+  }
+
+  return { getMatches, currentWorktreeId }
+}
+
+export function contextLinkUsageQueryOptions(
+  projectId: string | null,
+  projectPath: string | null
+) {
+  return queryOptions({
+    queryKey: [...contextLinkUsageQueryKey, projectPath, projectId],
+    queryFn: () =>
+      invoke<ContextLinkUsageResponse>('get_context_link_usage', {
+        projectPath,
+        projectId,
+      }),
+    staleTime: 0,
+  })
+}
+
 /**
  * Find existing worktrees/sessions of a project that already use an issue,
  * PR, security alert, advisory, or Linear issue. Sources: the worktree link
@@ -123,98 +224,25 @@ export function useContextLinkUsage({
 }): ContextLinkLookup {
   const active = enabled && Boolean(projectId || projectPath)
   const { data: usage } = useQuery({
-    queryKey: [...contextLinkUsageQueryKey, projectPath, projectId],
-    queryFn: () =>
-      invoke<ContextLinkUsageResponse>('get_context_link_usage', {
-        projectPath,
-        projectId,
-      }),
+    ...contextLinkUsageQueryOptions(projectId, projectPath),
     enabled: active,
-    staleTime: 0,
   })
   const { data: worktrees } = useWorktrees(projectId, {
     enabled: active && Boolean(projectId),
   })
   const { data: allSessions } = useAllSessions(active)
 
-  const index = useMemo(() => {
-    const worktreeById = new Map<string, ContextLinkMatch>()
-    const sessionById = new Map<string, ContextLinkMatch>()
-    const projectWorktrees = (worktrees ?? []).filter(
-      wt =>
-        !wt.archived_at && wt.status !== 'pending' && wt.status !== 'deleting'
-    )
-    for (const wt of projectWorktrees) {
-      worktreeById.set(wt.id, {
-        worktreeId: wt.id,
-        worktreeName: wt.name,
-        worktreePath: wt.path,
-      })
-    }
-    // Remote-server projects and worktrees have scoped ids, but session
-    // lists and usage refs come back raw: scope them like the project.
-    const scope = (id: string) =>
-      projectId ? scopeLikeOwner(projectId, id) : id
-    const projectServerId =
-      (projectId && parseServerResourceKey(projectId)?.serverId) ||
-      LOCAL_SERVER_ID
-    for (const entry of allSessions?.entries ?? []) {
-      if ((entry.serverId ?? LOCAL_SERVER_ID) !== projectServerId) continue
-      const worktree = worktreeById.get(scope(entry.worktree_id))
-      if (!worktree || scope(entry.project_id) !== projectId) continue
-      for (const session of entry.sessions) {
-        if (session.archived_at) continue
-        sessionById.set(scope(session.id), {
-          ...worktree,
-          sessionId: scope(session.id),
-          sessionName: session.name,
-        })
-      }
-    }
-    return { projectWorktrees, worktreeById, sessionById, scope }
-  }, [allSessions, projectId, worktrees])
-
-  const currentWorktreeId = currentSessionId
-    ? index.sessionById.get(currentSessionId)?.worktreeId
-    : undefined
-
-  const getMatches = useCallback(
-    (ref: ContextLinkRef): ContextLinkMatch[] => {
-      const id = normalizeId(ref.id)
-      // One match per worktree; prefer a match that names a session
-      const byWorktree = new Map<string, ContextLinkMatch>()
-      const add = (match: ContextLinkMatch | undefined) => {
-        if (!match) return
-        const existing = byWorktree.get(match.worktreeId)
-        if (!existing || (!existing.sessionId && match.sessionId)) {
-          byWorktree.set(match.worktreeId, match)
-        }
-      }
-      for (const wt of index.projectWorktrees) {
-        const linkId = worktreeLinkId(wt, ref.type)
-        if (linkId != null && normalizeId(linkId) === id) {
-          add(index.worktreeById.get(wt.id))
-        }
-      }
-      const field = usageField[ref.type]
-      const refs = (field && usage?.[field]) || {}
-      for (const [key, ids] of Object.entries(refs)) {
-        if (normalizeId(key) !== id) continue
-        for (const rawId of ids) {
-          const refId = index.scope(rawId)
-          add(index.sessionById.get(refId) ?? index.worktreeById.get(refId))
-        }
-      }
-      return Array.from(byWorktree.values()).filter(match =>
-        match.sessionId
-          ? match.sessionId !== currentSessionId
-          : match.worktreeId !== currentWorktreeId
-      )
-    },
-    [currentSessionId, currentWorktreeId, index, usage]
+  return useMemo(
+    () =>
+      buildContextLinkLookup({
+        projectId,
+        usage,
+        worktrees,
+        allSessions,
+        currentSessionId,
+      }),
+    [allSessions, currentSessionId, projectId, usage, worktrees]
   )
-
-  return { getMatches, currentWorktreeId }
 }
 
 /** "worktree › session"; only the session name inside the current worktree */
@@ -229,7 +257,9 @@ export function contextLinkMatchLabel(
 }
 
 /** Open the worktree/session of a match, keeping the current presentation */
-export function openContextLinkMatch(match: ContextLinkMatch): void {
+export function openContextLinkMatch(
+  match: Pick<ContextLinkMatch, 'worktreeId' | 'worktreePath' | 'sessionId'>
+): void {
   const projects = useProjectsStore.getState()
   const chat = useChatStore.getState()
   projects.selectWorktree(match.worktreeId)

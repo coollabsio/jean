@@ -10,6 +10,7 @@ export type KeybindingAction =
   | 'open_preferences'
   | 'open_commit_modal'
   | 'open_git_diff'
+  | 'open_github_view'
   | 'execute_run'
   | 'open_in_modal'
   | 'open_magic_modal'
@@ -78,6 +79,7 @@ export const DEFAULT_KEYBINDINGS: KeybindingsMap = {
   open_preferences: 'mod+comma',
   open_commit_modal: 'mod+shift+c',
   open_git_diff: 'mod+g',
+  open_github_view: 'mod+shift+g',
   execute_run: 'mod+r',
   open_in_modal: 'mod+o',
   open_magic_modal: 'mod+m',
@@ -166,6 +168,13 @@ export const KEYBINDING_DEFINITIONS: KeybindingDefinition[] = [
     label: 'Open git diff',
     description: 'Open the git diff view for uncommitted changes',
     default_shortcut: 'mod+g',
+    category: 'git',
+  },
+  {
+    action: 'open_github_view',
+    label: 'GitHub view',
+    description: 'Open or close the GitHub view of all projects',
+    default_shortcut: 'mod+shift+g',
     category: 'git',
   },
   {

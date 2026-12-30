@@ -484,8 +484,12 @@ export function shouldAllowKeybindingThroughOpenOverlay(
   action: KeybindingAction | null,
   uiState: ReturnType<typeof useUIStore.getState>
 ): boolean {
-  // The command palette is itself a dialog; its shortcut must close it again.
-  if (action === 'open_command_palette' && uiState.commandPaletteOpen) {
+  // The command palette and the GitHub view are dialogs themselves; their
+  // shortcut must close them again.
+  if (
+    (action === 'open_command_palette' && uiState.commandPaletteOpen) ||
+    (action === 'open_github_view' && uiState.githubViewOpen)
+  ) {
     return true
   }
 
@@ -1018,6 +1022,11 @@ function executeKeybindingAction(
       const { commandPaletteOpen, setCommandPaletteOpen } =
         useUIStore.getState()
       setCommandPaletteOpen(!commandPaletteOpen)
+      break
+    }
+    case 'open_github_view': {
+      const { githubViewOpen, setGitHubViewOpen } = useUIStore.getState()
+      setGitHubViewOpen(!githubViewOpen)
       break
     }
     case 'toggle_session_label': {

@@ -35,23 +35,14 @@ export function reportBulkInvestigateResults(
   }
 }
 
-/**
- * Starts a bulk investigation one item at a time and shows the progress in a
- * loading toast. When an item creates a worktree, the next item starts only
- * after the backend reports that worktree as created (or failed), so a large
- * selection does not set up many worktrees and sessions at the same time.
- */
-export async function runBulkInvestigation<T>(
-  items: T[],
-  nounSingular: string,
-  nounPlural: string,
-  start: (item: T) => Promise<Worktree>
-): Promise<void> {
-  const total = items.length
-  const noun = total === 1 ? nounSingular : nounPlural
-  const toastId = toast.loading(`Starting investigation of ${total} ${noun}…`)
+export interface WorktreeCreationTracker {
+  /** Resolves when the worktree exists; rejects when its creation failed. */
+  waitFor: (worktreeId: string) => Promise<void>
+  stop: () => void
+}
 
-  // Listen before the first create so no created/error event is missed.
+/** Watches worktree creations. Start it before you create the worktree. */
+export async function trackWorktreeCreations(): Promise<WorktreeCreationTracker> {
   const outcomes = new Map<string, string | null>()
   const waiters = new Map<string, (error: string | null) => void>()
   const settle = (id: string, error: string | null) => {
@@ -72,7 +63,7 @@ export async function runBulkInvestigation<T>(
     ),
   ])
 
-  const waitForWorktree = async (id: string) => {
+  const waitFor = async (id: string) => {
     const error = outcomes.has(id)
       ? (outcomes.get(id) ?? null)
       : await new Promise<string | null>(resolve => {
@@ -89,6 +80,33 @@ export async function runBulkInvestigation<T>(
     if (error) throw new Error(error)
   }
 
+  return {
+    waitFor,
+    stop: () => {
+      for (const unlisten of unlisteners) unlisten()
+    },
+  }
+}
+
+/**
+ * Starts a bulk investigation one item at a time and shows the progress in a
+ * loading toast. When an item creates a worktree, the next item starts only
+ * after the backend reports that worktree as created (or failed), so a large
+ * selection does not set up many worktrees and sessions at the same time.
+ */
+export async function runBulkInvestigation<T>(
+  items: T[],
+  nounSingular: string,
+  nounPlural: string,
+  start: (item: T) => Promise<Worktree>
+): Promise<void> {
+  const total = items.length
+  const noun = total === 1 ? nounSingular : nounPlural
+  const toastId = toast.loading(`Starting investigation of ${total} ${noun}…`)
+
+  // Track before the first create so no created/error event is missed.
+  const tracker = await trackWorktreeCreations()
+
   let succeeded = 0
   try {
     for (const [index, item] of items.entries()) {
@@ -100,14 +118,14 @@ export async function runBulkInvestigation<T>(
       }
       try {
         const worktree = await start(item)
-        await waitForWorktree(worktree.id)
+        await tracker.waitFor(worktree.id)
         succeeded++
       } catch {
         // Counted as failed in the summary toast.
       }
     }
   } finally {
-    for (const unlisten of unlisteners) unlisten()
+    tracker.stop()
   }
 
   reportBulkInvestigateResults(

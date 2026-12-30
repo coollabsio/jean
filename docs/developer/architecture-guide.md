@@ -1003,6 +1003,16 @@ Shared infrastructure in `src/components/chat/`:
 - `hooks/useCanvasShortcutEvents.ts` - Event handlers for plan/recap/approve shortcuts
 - `hooks/useCanvasStoreState.ts` - Store state subscriptions for card data
 
+### GitHub view (all projects)
+
+`src/components/github-view/` is a full-screen dialog with the issues, PRs, discussions, and security items of several projects. Open it from the title bar, the sidebar footer (also on mobile), the command palette (`open-github-view`), or `Cmd/Ctrl+Shift+G` (`open_github_view`). `ui-store.githubViewOpen` controls it.
+
+- **Projects**: the view starts empty. The user adds projects in `ProjectsPicker`. The IDs are in `projects-store.githubViewProjectIds` and persist in the client view state, so each device has its own list. Only GitHub projects can be added.
+- **Data**: `useGitHubViewData` runs one query per project and item type. It uses the same `*QueryOptions` builders as the New Session window, so both share the cache. The active tab loads first; the other tabs load after it for their counts.
+- **Start**: `useStartGitHubItems` creates the worktree in the project of the row. An item that already has a worktree is not started again.
+- **Toasts**: while the bulk bar shows, the dialog has `data-github-view-bulk`, and `src/App.css` moves the toasts above the bar.
+- **Click meaning**: rows are shared with the New Session window, where Cmd/Ctrl+click starts in the background. `BackgroundByDefaultContext` inverts this: in the GitHub view a click starts in the background and Cmd/Ctrl+click opens the session. A new shared row must use `useIsBackgroundClick`, not read the modifier keys itself.
+
 ### Magic prompts in new sessions
 
 A magic prompt or investigation that opens a NEW session follows the `default_new_session_kind` preference (the CMD+T default). Call `openMagicPromptInTerminal()` from `src/lib/magic-prompt-session.ts` before you create the chat session:

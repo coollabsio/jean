@@ -22,6 +22,7 @@ import {
   ROW_TYPE_ICON,
   githubAvatarUrl,
 } from './compact-list'
+import { useIsBackgroundClick } from './background-click'
 import type { GitHubDiscussion } from '@/types/github'
 
 interface GitHubDiscussionsTabProps {
@@ -174,7 +175,7 @@ export function GitHubDiscussionsTab({
   )
 }
 
-function DiscussionItem({
+export function DiscussionItem({
   discussion,
   index,
   isSelected,
@@ -191,13 +192,14 @@ function DiscussionItem({
   onMouseEnter: () => void
   onClick: (background: boolean) => void
 }) {
+  const isBackgroundClick = useIsBackgroundClick()
   const login = discussion.author?.login
   return (
     // react-doctor-disable-next-line react-doctor/no-static-element-interactions -- pointer mirror of useNewWorktreeKeyboard arrow/Enter list navigation
     <div
       data-item-index={index}
       onMouseEnter={onMouseEnter}
-      onClick={e => !isCreating && onClick(e.metaKey || e.ctrlKey)}
+      onClick={e => !isCreating && onClick(isBackgroundClick(e))}
       className={compactRowClass(isSelected, false, isCreating)}
     >
       {isCreating ? (

@@ -1,3 +1,4 @@
+import { useContext } from 'react'
 import { getModifierSymbol } from '@/lib/platform'
 import { labelPillStyle } from '@/lib/label-colors'
 import {
@@ -37,6 +38,10 @@ import type {
   DependabotAlert,
   RepositoryAdvisory,
 } from '@/types/github'
+import {
+  BackgroundByDefaultContext,
+  useIsBackgroundClick,
+} from './background-click'
 import type { TabId, Tab } from './new-worktree-tabs'
 import {
   AuthorAvatar,
@@ -204,12 +209,13 @@ export function IssueItem({
   showSource = false,
   githubAvatars = true,
 }: IssueItemProps) {
+  const isBackgroundClick = useIsBackgroundClick()
   return (
     // react-doctor-disable-next-line react-doctor/no-static-element-interactions -- pointer mirror of the parent modal's arrow/Enter list navigation (useNewWorktreeKeyboard/useLoadContextKeyboard)
     <div
       data-item-index={index}
       onMouseEnter={onMouseEnter}
-      onClick={e => !isCreating && onClick(e.metaKey || e.ctrlKey)}
+      onClick={e => !isCreating && onClick(isBackgroundClick(e))}
       className={compactRowClass(isSelected, isChecked, isCreating)}
     >
       {onCheckedChange && (
@@ -304,13 +310,14 @@ export function PRItem({
   showSource = false,
   githubAvatars = true,
 }: PRItemProps) {
+  const isBackgroundClick = useIsBackgroundClick()
   const busy = isCreating || isStacking
   return (
     // react-doctor-disable-next-line react-doctor/no-static-element-interactions -- pointer mirror of the parent modal's arrow/Enter list navigation (useNewWorktreeKeyboard/useLoadContextKeyboard)
     <div
       data-item-index={index}
       onMouseEnter={onMouseEnter}
-      onClick={e => !busy && onClick(e.metaKey || e.ctrlKey)}
+      onClick={e => !busy && onClick(isBackgroundClick(e))}
       className={compactRowClass(isSelected, isChecked, busy)}
     >
       {onCheckedChange && (
@@ -395,6 +402,7 @@ export function BranchItem({
   onMouseEnter,
   onClick,
 }: BranchItemProps) {
+  const isBackgroundClick = useIsBackgroundClick()
   return (
     <div
       data-item-index={index}
@@ -408,7 +416,7 @@ export function BranchItem({
       )}
       <button
         type="button"
-        onClick={e => onClick(e.metaKey || e.ctrlKey)}
+        onClick={e => onClick(isBackgroundClick(e))}
         disabled={isCreating}
         className="h-full min-w-0 flex-1 truncate text-left focus:outline-none disabled:cursor-not-allowed"
       >
@@ -470,6 +478,8 @@ function ItemActions({
   onStack?: (background: boolean) => void
 }) {
   const isMobile = useIsMobile()
+  const isBackgroundClick = useIsBackgroundClick()
+  const backgroundByDefault = useContext(BackgroundByDefaultContext)
 
   const previewButton = (
     <Tooltip>
@@ -499,7 +509,7 @@ function ItemActions({
           type="button"
           onClick={e => {
             e.stopPropagation()
-            onStack(e.metaKey || e.ctrlKey)
+            onStack(isBackgroundClick(e))
           }}
           disabled={isCreating}
           aria-label={stackLabel}
@@ -552,7 +562,7 @@ function ItemActions({
             Investigate in Background
           </DropdownMenuItem>
           {onStack && (
-            <DropdownMenuItem onClick={() => onStack(false)}>
+            <DropdownMenuItem onClick={() => onStack(backgroundByDefault)}>
               <GitBranchPlus className="h-4 w-4" />
               <span className="min-w-0 break-words">{stackLabel}</span>
             </DropdownMenuItem>
@@ -572,7 +582,7 @@ function ItemActions({
             aria-label={investigateLabel}
             onClick={e => {
               e.stopPropagation()
-              onInvestigate(e.metaKey || e.ctrlKey)
+              onInvestigate(isBackgroundClick(e))
             }}
             disabled={isCreating}
             className={ROW_ACTION_BUTTON}
@@ -620,6 +630,7 @@ export function SecurityAlertItem({
   onInvestigate,
   onPreview,
 }: SecurityAlertItemProps) {
+  const isBackgroundClick = useIsBackgroundClick()
   return (
     <div
       data-item-index={index}
@@ -647,7 +658,7 @@ export function SecurityAlertItem({
       )}
       <button
         type="button"
-        onClick={e => onClick(e.metaKey || e.ctrlKey)}
+        onClick={e => onClick(isBackgroundClick(e))}
         disabled={isCreating}
         className="flex h-full min-w-0 flex-1 items-center gap-2 text-left focus:outline-none disabled:cursor-not-allowed"
       >
@@ -715,6 +726,7 @@ export function AdvisoryItem({
   onInvestigate,
   onPreview,
 }: AdvisoryItemProps) {
+  const isBackgroundClick = useIsBackgroundClick()
   return (
     <div
       data-item-index={index}
@@ -744,7 +756,7 @@ export function AdvisoryItem({
       )}
       <button
         type="button"
-        onClick={e => onClick(e.metaKey || e.ctrlKey)}
+        onClick={e => onClick(isBackgroundClick(e))}
         disabled={isCreating}
         className="flex h-full min-w-0 flex-1 items-center gap-2 text-left focus:outline-none disabled:cursor-not-allowed"
       >

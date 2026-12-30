@@ -7,7 +7,7 @@
  * CLI-auth state, etc.
  */
 
-import { useQuery } from '@tanstack/react-query'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import { invoke } from '@/lib/transport'
 import { hasBackendTransport } from '@/lib/environment'
 import type { GitProvider } from '@/types/provider'
@@ -44,11 +44,11 @@ export function parseGitProviderInfo(info: GitProviderInfo): GitProviderInfo {
  * Resolve a project's git host provider. Defaults to GitHub when unknown or
  * without a backend connection, matching the backend's fallback.
  */
-export function useProjectGitProvider(
+export function gitProviderQueryOptions(
   projectPath: string | null | undefined,
   owner: GitProviderOwner
 ) {
-  return useQuery<GitProviderInfo>({
+  return queryOptions<GitProviderInfo>({
     queryKey: gitProviderQueryKeys.forPath(projectPath, owner),
     queryFn: async () => {
       if (!hasBackendTransport() || !projectPath) {
@@ -69,6 +69,13 @@ export function useProjectGitProvider(
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 30,
   })
+}
+
+export function useProjectGitProvider(
+  projectPath: string | null | undefined,
+  owner: GitProviderOwner
+) {
+  return useQuery(gitProviderQueryOptions(projectPath, owner))
 }
 
 /** Provider-specific wording and defaults used across issue/PR UI. */

@@ -1,4 +1,9 @@
-import { CircleDot, GitPullRequest, Activity } from '@/components/icons/reicon'
+import {
+  Activity,
+  CircleDot,
+  Github,
+  GitPullRequest,
+} from '@/components/icons/reicon'
 import type { AppCommand } from './types'
 import { useUIStore } from '@/store/ui-store'
 import { useProjectsStore } from '@/store/projects-store'
@@ -10,6 +15,18 @@ import {
 import type { Project } from '@/types/projects'
 
 export const githubCommands: AppCommand[] = [
+  {
+    id: 'open-github-view',
+    label: 'Open GitHub View',
+    description: 'Issues, PRs, discussions, and security of several projects',
+    icon: Github,
+    group: 'github',
+    keywords: ['github', 'dashboard', 'all', 'projects', 'issues', 'prs'],
+
+    execute: () => useUIStore.getState().setGitHubViewOpen(true),
+    isAvailable: () => true,
+  },
+
   {
     id: 'open-github-issues',
     label: 'Open GitHub Issues',

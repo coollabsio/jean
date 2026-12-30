@@ -694,6 +694,19 @@ describe('dialog overlay keybinding passthrough', () => {
     ).toBe(true)
   })
 
+  it('lets the GitHub view shortcut close the open view only', () => {
+    const allowed = () =>
+      shouldAllowKeybindingThroughOpenOverlay(
+        'open_github_view',
+        useUIStore.getState()
+      )
+    useUIStore.setState({ githubViewOpen: false })
+    expect(allowed()).toBe(false)
+    useUIStore.setState({ githubViewOpen: true })
+    expect(allowed()).toBe(true)
+    useUIStore.setState({ githubViewOpen: false })
+  })
+
   it('does not allow Open In through other dialogs', () => {
     expect(
       shouldAllowKeybindingThroughOpenOverlay(

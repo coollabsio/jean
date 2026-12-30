@@ -52,6 +52,7 @@ export function captureClientViewState(): ClientViewState {
     },
     pinned_recent_session_ids: projects.pinnedRecentSessionIds,
     snoozed_recent_sessions: projects.snoozedRecentSessions,
+    github_view_project_ids: projects.githubViewProjectIds,
     left_sidebar_visible: ui.leftSidebarVisible,
     left_sidebar_size: ui.leftSidebarSize,
     file_browser_visible: ui.fileBrowserVisible,
@@ -109,6 +110,7 @@ export function applyClientViewState(state: ClientViewState): void {
     },
     pinnedRecentSessionIds: currentProjects.pinnedRecentSessionIds,
     snoozedRecentSessions: state.snoozed_recent_sessions,
+    githubViewProjectIds: state.github_view_project_ids,
   })
   useUIStore.setState({
     leftSidebarVisible: state.left_sidebar_visible,
@@ -156,6 +158,7 @@ export function scopeClientViewStateResources(
       state.dashboard_worktree_collapse_overrides
     ),
     snoozed_recent_sessions: scopeKeys(state.snoozed_recent_sessions),
+    github_view_project_ids: state.github_view_project_ids.map(scope),
     terminal_visible_by_worktree: scopeKeys(state.terminal_visible_by_worktree),
     terminal_panel_open: scopeKeys(state.terminal_panel_open),
     modal_terminal_open: scopeKeys(state.modal_terminal_open),

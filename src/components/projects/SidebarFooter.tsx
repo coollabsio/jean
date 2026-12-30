@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import {
   BarChart3,
   CircleDot,
+  Github,
   GitPullRequestArrow,
   Settings,
 } from '@/components/icons/reicon'
@@ -85,6 +86,11 @@ export function SidebarFooter() {
         Icon={CircleDot}
         disabled={!hasProject}
         onClick={() => openNewWorktreeModalTab('issues')}
+      />
+      <FooterButton
+        label="GitHub view"
+        Icon={Github}
+        onClick={() => useUIStore.getState().setGitHubViewOpen(true)}
       />
       <FooterButton
         label="Usage"

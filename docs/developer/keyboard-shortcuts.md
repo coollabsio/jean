@@ -10,26 +10,27 @@ Keybindings are user-configurable in Preferences. Common defaults are listed
 below; the complete list lives in `src/types/keybindings.ts` and the Keybindings
 preferences pane.
 
-| Action                      | Default Shortcut  | Description                             |
-| --------------------------- | ----------------- | --------------------------------------- |
-| `focus_chat_input`          | `Cmd+L`           | Move focus to chat textarea             |
-| `toggle_left_sidebar`       | `Cmd+B`           | Show/hide projects sidebar              |
-| `open_preferences`          | `Cmd+,`           | Open preferences dialog                 |
-| `open_commit_modal`         | `Cmd+Shift+C`     | Open git commit dialog                  |
-| `open_pull_request`         | `Cmd+Shift+P`     | Open pull request dialog                |
-| `open_git_diff`             | `Cmd+G`           | Open git diff view                      |
-| `execute_run`               | `Cmd+R`           | Start/stop workspace run script         |
-| `open_in_modal`             | `Cmd+O`           | Open worktree in editor/terminal/finder |
-| `open_magic_modal`          | `Cmd+M`           | Open magic git commands menu            |
-| `new_session`               | `Cmd+T`           | Create new chat session                 |
-| `next_session`              | `Cmd+Right`       | Switch to next session tab              |
-| `previous_session`          | `Cmd+Left`        | Switch to previous session tab          |
-| `close_session_or_worktree` | `Cmd+W`           | Close session or remove worktree        |
-| `new_worktree`              | `Cmd+N`           | Create new worktree                     |
-| `next_worktree`             | `Cmd+Alt+Down`    | Switch to next worktree                 |
-| `previous_worktree`         | `Cmd+Alt+Up`      | Switch to previous worktree             |
-| `cycle_execution_mode`      | `Shift+Tab`       | Cycle through Plan/Build/Yolo modes     |
-| `approve_plan`              | `Cmd+Enter`       | Approve plan or answer question         |
+| Action                      | Default Shortcut  | Description                               |
+| --------------------------- | ----------------- | ----------------------------------------- |
+| `focus_chat_input`          | `Cmd+L`           | Move focus to chat textarea               |
+| `toggle_left_sidebar`       | `Cmd+B`           | Show/hide projects sidebar                |
+| `open_preferences`          | `Cmd+,`           | Open preferences dialog                   |
+| `open_commit_modal`         | `Cmd+Shift+C`     | Open git commit dialog                    |
+| `open_pull_request`         | `Cmd+Shift+P`     | Open pull request dialog                  |
+| `open_git_diff`             | `Cmd+G`           | Open git diff view                        |
+| `open_github_view`          | `Cmd+Shift+G`     | Open or close the GitHub view             |
+| `execute_run`               | `Cmd+R`           | Start/stop workspace run script           |
+| `open_in_modal`             | `Cmd+O`           | Open worktree in editor/terminal/finder   |
+| `open_magic_modal`          | `Cmd+M`           | Open magic git commands menu              |
+| `new_session`               | `Cmd+T`           | Create new chat session                   |
+| `next_session`              | `Cmd+Right`       | Switch to next session tab                |
+| `previous_session`          | `Cmd+Left`        | Switch to previous session tab            |
+| `close_session_or_worktree` | `Cmd+W`           | Close session or remove worktree          |
+| `new_worktree`              | `Cmd+N`           | Create new worktree                       |
+| `next_worktree`             | `Cmd+Alt+Down`    | Switch to next worktree                   |
+| `previous_worktree`         | `Cmd+Alt+Up`      | Switch to previous worktree               |
+| `cycle_execution_mode`      | `Shift+Tab`       | Cycle through Plan/Build/Yolo modes       |
+| `approve_plan`              | `Cmd+Enter`       | Approve plan or answer question           |
 | `approve_plan_yolo`         | `Cmd+Shift+Alt+Y` | Approve the current plan with Full access |
 
 **Note:** `Cmd` on Mac, `Ctrl` on Windows/Linux.

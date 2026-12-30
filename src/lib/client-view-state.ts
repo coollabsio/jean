@@ -29,6 +29,7 @@ export interface ClientViewState {
   }
   pinned_recent_session_ids: string[]
   snoozed_recent_sessions: Record<string, number>
+  github_view_project_ids: string[]
   left_sidebar_visible: boolean
   left_sidebar_size: number
   file_browser_visible: boolean
@@ -67,6 +68,7 @@ export const defaultClientViewState: ClientViewState = {
   },
   pinned_recent_session_ids: [],
   snoozed_recent_sessions: {},
+  github_view_project_ids: [],
   left_sidebar_visible: false,
   left_sidebar_size: 250,
   file_browser_visible: false,
@@ -240,6 +242,7 @@ function parseClientViewState(value: unknown): ClientViewState {
     'snoozed_recent_sessions',
     recordOf(value.snoozed_recent_sessions, isNumber)
   )
+  assign('github_view_project_ids', stringArray(value.github_view_project_ids))
 
   for (const key of [
     'left_sidebar_visible',

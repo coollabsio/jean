@@ -120,6 +120,11 @@ const NewWorktreeModal = lazyWithPreload(() =>
     default: mod.NewWorktreeModal,
   }))
 )
+const GitHubView = lazyWithPreload(() =>
+  import('@/components/github-view/GitHubView').then(mod => ({
+    default: mod.GitHubView,
+  }))
+)
 const AddProjectDialog = lazyWithPreload(() =>
   import('@/components/projects/AddProjectDialog').then(mod => ({
     default: mod.AddProjectDialog,
@@ -173,6 +178,7 @@ const IDLE_PRELOADS = [
   MagicModal,
   CommitModal,
   NewWorktreeModal,
+  GitHubView,
   FileContentModal,
   PreferencesDialog,
   ProjectSettingsDialog,
@@ -305,6 +311,7 @@ export function MainWindow() {
     state => state.setResolveConflictsDialogOpen
   )
   const newWorktreeModalOpen = useUIStore(state => state.newWorktreeModalOpen)
+  const githubViewOpen = useUIStore(state => state.githubViewOpen)
   const releaseNotesModalOpen = useUIStore(state => state.releaseNotesModalOpen)
   const updatePrModalOpen = useUIStore(state => state.updatePrModalOpen)
   const reviewCommentsModalOpen = useUIStore(
@@ -563,6 +570,7 @@ export function MainWindow() {
   )
   const shouldRenderReleaseNotesDialog = useRetainedMount(releaseNotesModalOpen)
   const shouldRenderNewWorktreeModal = useRetainedMount(newWorktreeModalOpen)
+  const shouldRenderGitHubView = useRetainedMount(githubViewOpen)
   const shouldRenderAddProjectDialog = useRetainedMount(addProjectDialogOpen)
   const shouldRenderServerDialog = useRetainedMount(serverDialogOpen)
   const shouldRenderGitInitModal = useRetainedMount(gitInitModalOpen)
@@ -875,6 +883,11 @@ export function MainWindow() {
       {shouldRenderNewWorktreeModal && (
         <Suspense fallback={null}>
           <NewWorktreeModal />
+        </Suspense>
+      )}
+      {shouldRenderGitHubView && (
+        <Suspense fallback={null}>
+          <GitHubView />
         </Suspense>
       )}
       {shouldRenderNewSessionModeModal && (

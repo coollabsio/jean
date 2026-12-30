@@ -37,6 +37,7 @@ export function dismissTransientUi(): void {
     magicModalOpen: false,
     resolveConflictsDialogOpen: false,
     newWorktreeModalOpen: false,
+    githubViewOpen: false,
     newWorktreeModalDefaultTab: null,
     releaseNotesModalOpen: false,
     updatePrModalOpen: false,

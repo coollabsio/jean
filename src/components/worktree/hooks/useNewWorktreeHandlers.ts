@@ -5,8 +5,10 @@ import { useUIStore, type InvestigationOverride } from '@/store/ui-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useChatStore } from '@/store/chat-store'
 import {
+  fetchAdvisoryContext,
   fetchIssueContext,
   fetchPullRequestContext,
+  fetchSecurityAlertContext,
   getGitHubDiscussion,
   githubQueryKeys,
 } from '@/services/github'
@@ -17,8 +19,6 @@ import type {
   DependabotAlert,
   RepositoryAdvisory,
   GitHubDiscussion,
-  SecurityAlertContext,
-  AdvisoryContext,
 } from '@/types/github'
 import type { LinearIssue, LinearIssueDetail } from '@/types/linear'
 import type { PlaneWorkItem } from '@/types/plane'
@@ -33,6 +33,7 @@ import { runBulkInvestigation } from '../bulkInvestigateUtils'
 import {
   contextLinkMatchLabel,
   openContextLinkMatch,
+  type ContextLinkMatch,
   type ContextLinkRef,
 } from '@/hooks/useContextLinkUsage'
 import type { GetContextLinkMatches } from '../ContextLinkBadge'
@@ -62,6 +63,19 @@ function openInOtherProject(
     return
   }
   useUIStore.getState().markWorktreeForAutoOpenSession(worktreeId, sessionId)
+}
+
+/** Open a worktree/session of any project, and select that project first. */
+export function openProjectMatch(
+  projectId: string,
+  match: Pick<ContextLinkMatch, 'worktreeId' | 'worktreePath' | 'sessionId'>
+): void {
+  if (isSelectedProject(projectId)) {
+    openContextLinkMatch(match)
+    return
+  }
+  selectProjectWorktree(projectId, match.worktreeId)
+  openInOtherProject(match.worktreeId, match.worktreePath, match.sessionId)
 }
 
 interface Setters {
@@ -250,16 +264,8 @@ export function useNewWorktreeHandlers(
       const match = getMatches?.(ref)[0]
       if (!match) return false
       handleOpenChange(false)
-      if (selectedProjectId && !isSelectedProject(selectedProjectId)) {
-        selectProjectWorktree(selectedProjectId, match.worktreeId)
-        openInOtherProject(
-          match.worktreeId,
-          match.worktreePath,
-          match.sessionId
-        )
-      } else {
-        openContextLinkMatch(match)
-      }
+      if (selectedProjectId) openProjectMatch(selectedProjectId, match)
+      else openContextLinkMatch(match)
       toast.info(
         `${label} already has a worktree — opened ${contextLinkMatchLabel(match)}`
       )
@@ -471,7 +477,6 @@ export function useNewWorktreeHandlers(
           issue
         )
 
-
         const worktree = await createWorktree.mutateAsync({
           projectId: selectedProjectId,
           issueContext,
@@ -616,26 +621,11 @@ export function useNewWorktreeHandlers(
       setIsBulkInvestigating(true)
       await runBulkInvestigation(items, 'item', 'items', async item => {
         if (item.kind === 'alert') {
-          const alertDetail = await invoke<DependabotAlert>(
-            'get_dependabot_alert',
-            {
-              projectPath,
-              projectId: selectedProjectId,
-              alertNumber: item.alert.number,
-            }
+          const securityContext = await fetchSecurityAlertContext(
+            projectPath,
+            selectedProjectId,
+            item.alert.number
           )
-          const securityContext: SecurityAlertContext = {
-            number: alertDetail.number,
-            packageName: alertDetail.packageName,
-            packageEcosystem: alertDetail.packageEcosystem,
-            severity: alertDetail.severity,
-            summary: alertDetail.summary,
-            description: alertDetail.description,
-            ghsaId: alertDetail.ghsaId,
-            cveId: alertDetail.cveId,
-            manifestPath: alertDetail.manifestPath,
-            htmlUrl: alertDetail.htmlUrl,
-          }
           const worktree = await createWorktree.mutateAsync({
             projectId: selectedProjectId,
             securityContext,
@@ -647,28 +637,11 @@ export function useNewWorktreeHandlers(
           return worktree
         }
 
-        const advisoryDetail = await invoke<RepositoryAdvisory>(
-          'get_repository_advisory',
-          {
-            projectPath,
-            projectId: selectedProjectId,
-            ghsaId: item.advisory.ghsaId,
-          }
+        const advisoryContext = await fetchAdvisoryContext(
+          projectPath,
+          selectedProjectId,
+          item.advisory.ghsaId
         )
-        const advisoryContext: AdvisoryContext = {
-          ghsaId: advisoryDetail.ghsaId,
-          severity: advisoryDetail.severity,
-          summary: advisoryDetail.summary,
-          description: advisoryDetail.description,
-          cveId: advisoryDetail.cveId,
-          vulnerabilities: advisoryDetail.vulnerabilities.map(v => ({
-            packageName: v.packageName,
-            packageEcosystem: v.packageEcosystem,
-            vulnerableVersionRange: v.vulnerableVersionRange,
-            patchedVersions: v.patchedVersions,
-          })),
-          htmlUrl: advisoryDetail.htmlUrl,
-        }
         const worktree = await createWorktree.mutateAsync({
           projectId: selectedProjectId,
           advisoryContext,
@@ -829,7 +802,6 @@ export function useNewWorktreeHandlers(
           pr
         )
 
-
         const worktree = await createWorktree.mutateAsync({
           projectId: selectedProjectId,
           prContext,
@@ -881,27 +853,11 @@ export function useNewWorktreeHandlers(
       setCreatingFromNumber(alert.number)
 
       try {
-        const alertDetail = await invoke<DependabotAlert>(
-          'get_dependabot_alert',
-          {
-            projectPath,
-            projectId: selectedProjectId,
-            alertNumber: alert.number,
-          }
+        const securityContext = await fetchSecurityAlertContext(
+          projectPath,
+          selectedProjectId,
+          alert.number
         )
-
-        const securityContext: SecurityAlertContext = {
-          number: alertDetail.number,
-          packageName: alertDetail.packageName,
-          packageEcosystem: alertDetail.packageEcosystem,
-          severity: alertDetail.severity,
-          summary: alertDetail.summary,
-          description: alertDetail.description,
-          ghsaId: alertDetail.ghsaId,
-          cveId: alertDetail.cveId,
-          manifestPath: alertDetail.manifestPath,
-          htmlUrl: alertDetail.htmlUrl,
-        }
 
         createWorktree.mutate({
           projectId: selectedProjectId,
@@ -947,28 +903,11 @@ export function useNewWorktreeHandlers(
       setCreatingFromNumber(alert.number)
 
       try {
-        const alertDetail = await invoke<DependabotAlert>(
-          'get_dependabot_alert',
-          {
-            projectPath,
-            projectId: selectedProjectId,
-            alertNumber: alert.number,
-          }
+        const securityContext = await fetchSecurityAlertContext(
+          projectPath,
+          selectedProjectId,
+          alert.number
         )
-
-        const securityContext: SecurityAlertContext = {
-          number: alertDetail.number,
-          packageName: alertDetail.packageName,
-          packageEcosystem: alertDetail.packageEcosystem,
-          severity: alertDetail.severity,
-          summary: alertDetail.summary,
-          description: alertDetail.description,
-          ghsaId: alertDetail.ghsaId,
-          cveId: alertDetail.cveId,
-          manifestPath: alertDetail.manifestPath,
-          htmlUrl: alertDetail.htmlUrl,
-        }
-
 
         const worktree = await createWorktree.mutateAsync({
           projectId: selectedProjectId,
@@ -1017,29 +956,11 @@ export function useNewWorktreeHandlers(
       setCreatingFromGhsaId(advisory.ghsaId)
 
       try {
-        const advisoryDetail = await invoke<RepositoryAdvisory>(
-          'get_repository_advisory',
-          {
-            projectPath,
-            projectId: selectedProjectId,
-            ghsaId: advisory.ghsaId,
-          }
+        const advisoryContext = await fetchAdvisoryContext(
+          projectPath,
+          selectedProjectId,
+          advisory.ghsaId
         )
-
-        const advisoryContext: AdvisoryContext = {
-          ghsaId: advisoryDetail.ghsaId,
-          severity: advisoryDetail.severity,
-          summary: advisoryDetail.summary,
-          description: advisoryDetail.description,
-          cveId: advisoryDetail.cveId,
-          vulnerabilities: advisoryDetail.vulnerabilities.map(v => ({
-            packageName: v.packageName,
-            packageEcosystem: v.packageEcosystem,
-            vulnerableVersionRange: v.vulnerableVersionRange,
-            patchedVersions: v.patchedVersions,
-          })),
-          htmlUrl: advisoryDetail.htmlUrl,
-        }
 
         createWorktree.mutate({
           projectId: selectedProjectId,
@@ -1085,30 +1006,11 @@ export function useNewWorktreeHandlers(
       setCreatingFromGhsaId(advisory.ghsaId)
 
       try {
-        const advisoryDetail = await invoke<RepositoryAdvisory>(
-          'get_repository_advisory',
-          {
-            projectPath,
-            projectId: selectedProjectId,
-            ghsaId: advisory.ghsaId,
-          }
+        const advisoryContext = await fetchAdvisoryContext(
+          projectPath,
+          selectedProjectId,
+          advisory.ghsaId
         )
-
-        const advisoryContext: AdvisoryContext = {
-          ghsaId: advisoryDetail.ghsaId,
-          severity: advisoryDetail.severity,
-          summary: advisoryDetail.summary,
-          description: advisoryDetail.description,
-          cveId: advisoryDetail.cveId,
-          vulnerabilities: advisoryDetail.vulnerabilities.map(v => ({
-            packageName: v.packageName,
-            packageEcosystem: v.packageEcosystem,
-            vulnerableVersionRange: v.vulnerableVersionRange,
-            patchedVersions: v.patchedVersions,
-          })),
-          htmlUrl: advisoryDetail.htmlUrl,
-        }
-
 
         const worktree = await createWorktree.mutateAsync({
           projectId: selectedProjectId,

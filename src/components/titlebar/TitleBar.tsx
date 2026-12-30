@@ -10,6 +10,7 @@ import {
 import { useUIStore } from '@/store/ui-store'
 import { Badge } from '@/components/ui/badge'
 import {
+  Github,
   Minimize2,
   PanelLeft,
   PanelRight,
@@ -68,6 +69,10 @@ export function TitleBar({
   const sidebarShortcut = formatShortcutDisplay(
     (preferences?.keybindings?.toggle_left_sidebar ||
       DEFAULT_KEYBINDINGS.toggle_left_sidebar) as string
+  )
+  const githubViewShortcut = formatShortcutDisplay(
+    (preferences?.keybindings?.open_github_view ||
+      DEFAULT_KEYBINDINGS.open_github_view) as string
   )
   const settingsShortcut = formatShortcutDisplay(
     (preferences?.keybindings?.open_preferences ||
@@ -196,6 +201,30 @@ export function TitleBar({
                 </Kbd>
               </TooltipContent>
             </Tooltip>
+            {/* On mobile the sidebar footer has this button */}
+            {!isMobile && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    onClick={() =>
+                      useUIStore.getState().setGitHubViewOpen(true)
+                    }
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Open GitHub view"
+                    className="rounded-none text-foreground/70 hover:text-foreground"
+                  >
+                    <Github className="size-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  GitHub view{' '}
+                  <Kbd modHint className="ml-1">
+                    {githubViewShortcut}
+                  </Kbd>
+                </TooltipContent>
+              </Tooltip>
+            )}
             {/* The project canvas / session view portals its actions menu here */}
             {!isMobile && (
               <div

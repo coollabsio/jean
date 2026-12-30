@@ -94,6 +94,8 @@ interface ProjectsUIState {
   sidebarDensity: SidebarDensity
   // Left sidebar section headers (Folders, Projects, Servers, Snoozed): true=collapsed
   sidebarSectionCollapsed: Record<string, boolean>
+  // Projects the user added to the GitHub view, in the order they were added
+  githubViewProjectIds: string[]
   // Inbox rows reachable by Cmd/Ctrl+1-9 and Cmd/Ctrl+Shift+Arrow
   inboxHasRows: boolean
   recentViewOptions: RecentViewOptions
@@ -160,6 +162,7 @@ interface ProjectsUIState {
   setProjectsExpanded: (ids: readonly string[], expanded: boolean) => void
   setWorktreesExpanded: (ids: readonly string[], expanded: boolean) => void
   setSidebarSectionCollapsed: (id: string, collapsed: boolean) => void
+  toggleGitHubViewProject: (projectId: string) => void
 
   setAddProjectDialogOpen: (
     open: boolean,
@@ -225,6 +228,7 @@ export const useProjectsStore = create<ProjectsUIState>()(
       sidebarServerFilter: null,
       sidebarDensity: 'compact',
       sidebarSectionCollapsed: {},
+      githubViewProjectIds: [],
       inboxHasRows: false,
       recentViewOptions: DEFAULT_RECENT_VIEW_OPTIONS,
       pinnedRecentSessionIds: [],
@@ -744,6 +748,17 @@ export const useProjectsStore = create<ProjectsUIState>()(
                 },
           undefined,
           'setSidebarSectionCollapsed'
+        ),
+
+      toggleGitHubViewProject: projectId =>
+        set(
+          state => ({
+            githubViewProjectIds: state.githubViewProjectIds.includes(projectId)
+              ? state.githubViewProjectIds.filter(id => id !== projectId)
+              : [...state.githubViewProjectIds, projectId],
+          }),
+          undefined,
+          'toggleGitHubViewProject'
         ),
 
       // Dialog actions

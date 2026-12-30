@@ -178,6 +178,7 @@ interface UIState {
   magicModalOpen: boolean
   resolveConflictsDialogOpen: boolean
   newWorktreeModalOpen: boolean
+  githubViewOpen: boolean
   /** Draft composer that starts a new worktree from a first prompt (native only). */
   worktreeDraft: { projectId: string } | null
   newWorktreeModalDefaultTab:
@@ -328,6 +329,7 @@ interface UIState {
   setMagicModalOpen: (open: boolean) => void
   setResolveConflictsDialogOpen: (open: boolean) => void
   setNewWorktreeModalOpen: (open: boolean) => void
+  setGitHubViewOpen: (open: boolean) => void
   openWorktreeDraft: (projectId: string) => void
   closeWorktreeDraft: () => void
   setNewWorktreeModalDefaultTab: (
@@ -511,6 +513,7 @@ export const useUIStore = create<UIState>()(
       magicModalOpen: false,
       resolveConflictsDialogOpen: false,
       newWorktreeModalOpen: false,
+      githubViewOpen: false,
       worktreeDraft: null,
       newWorktreeModalDefaultTab: null,
       releaseNotesModalOpen: false,
@@ -950,6 +953,21 @@ export const useUIStore = create<UIState>()(
           }),
           undefined,
           'setNewWorktreeModalOpen'
+        ),
+
+      setGitHubViewOpen: open =>
+        set(
+          state =>
+            state.githubViewOpen === open
+              ? state
+              : {
+                  githubViewOpen: open,
+                  ...(open && mustCloseMobileSidebar(state)
+                    ? { leftSidebarVisible: false }
+                    : {}),
+                },
+          undefined,
+          'setGitHubViewOpen'
         ),
 
       openWorktreeDraft: projectId =>

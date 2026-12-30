@@ -1,4 +1,5 @@
 import {
+  queryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -17,7 +18,9 @@ import type {
   LoadedIssueContext,
   LoadedPullRequestContext,
   PullRequestContext,
+  AdvisoryContext,
   DependabotAlert,
+  SecurityAlertContext,
   LoadedSecurityAlertContext,
   RepositoryAdvisory,
   LoadedAdvisoryContext,
@@ -231,12 +234,12 @@ export function useGitHubLabels(
  * @param projectPath - Path to the git repository
  * @param state - Issue state: "open", "closed", or "all"
  */
-export function useGitHubIssues(
+export function githubIssuesQueryOptions(
   projectPath: string | null,
   state: 'open' | 'closed' | 'all' = 'open',
   options?: { enabled?: boolean; staleTime?: number; ownerId?: string }
 ) {
-  return useQuery({
+  return queryOptions({
     queryKey: [
       ...githubQueryKeys.issues(projectPath ?? '', state),
       options?.ownerId ?? '',
@@ -271,6 +274,12 @@ export function useGitHubIssues(
     gcTime: 1000 * 60 * 10, // 10 minutes
     retry: 1, // Only retry once for API errors
   })
+}
+
+export function useGitHubIssues(
+  ...args: Parameters<typeof githubIssuesQueryOptions>
+) {
+  return useQuery(githubIssuesQueryOptions(...args))
 }
 
 /**
@@ -582,12 +591,12 @@ export async function removeIssueContext(
  * @param projectPath - Path to the git repository
  * @param state - PR state: "open", "closed", "merged", or "all"
  */
-export function useGitHubPRs(
+export function githubPRsQueryOptions(
   projectPath: string | null,
   state: 'open' | 'closed' | 'merged' | 'all' = 'open',
   options?: { enabled?: boolean; staleTime?: number; ownerId?: string }
 ) {
-  return useQuery({
+  return queryOptions({
     queryKey: [
       ...githubQueryKeys.prs(projectPath ?? '', state),
       options?.ownerId ?? '',
@@ -616,6 +625,12 @@ export function useGitHubPRs(
     gcTime: 1000 * 60 * 10, // 10 minutes
     retry: 1, // Only retry once for API errors
   })
+}
+
+export function useGitHubPRs(
+  ...args: Parameters<typeof githubPRsQueryOptions>
+) {
+  return useQuery(githubPRsQueryOptions(...args))
 }
 
 /**
@@ -803,6 +818,58 @@ export async function fetchPullRequestContext(
         : []
     ),
     ...repoArgs,
+  }
+}
+
+/** Fetch a Dependabot alert as the context for a new worktree */
+export async function fetchSecurityAlertContext(
+  projectPath: string,
+  projectId: string,
+  alertNumber: number
+): Promise<SecurityAlertContext> {
+  const alert = await invoke<DependabotAlert>('get_dependabot_alert', {
+    projectPath,
+    projectId,
+    alertNumber,
+  })
+  return {
+    number: alert.number,
+    packageName: alert.packageName,
+    packageEcosystem: alert.packageEcosystem,
+    severity: alert.severity,
+    summary: alert.summary,
+    description: alert.description,
+    ghsaId: alert.ghsaId,
+    cveId: alert.cveId,
+    manifestPath: alert.manifestPath,
+    htmlUrl: alert.htmlUrl,
+  }
+}
+
+/** Fetch a repository advisory as the context for a new worktree */
+export async function fetchAdvisoryContext(
+  projectPath: string,
+  projectId: string,
+  ghsaId: string
+): Promise<AdvisoryContext> {
+  const advisory = await invoke<RepositoryAdvisory>('get_repository_advisory', {
+    projectPath,
+    projectId,
+    ghsaId,
+  })
+  return {
+    ghsaId: advisory.ghsaId,
+    severity: advisory.severity,
+    summary: advisory.summary,
+    description: advisory.description,
+    cveId: advisory.cveId,
+    vulnerabilities: advisory.vulnerabilities.map(v => ({
+      packageName: v.packageName,
+      packageEcosystem: v.packageEcosystem,
+      vulnerableVersionRange: v.vulnerableVersionRange,
+      patchedVersions: v.patchedVersions,
+    })),
+    htmlUrl: advisory.htmlUrl,
   }
 }
 
@@ -1387,14 +1454,17 @@ export function filterDiscussions(
  * @param projectPath - Path to the git repository
  * @param state - Alert state filter: "open" or "all"
  */
-export function useDependabotAlerts(
+export function dependabotAlertsQueryOptions(
   projectPath: string | null,
   projectId: string | null | undefined,
   state: 'open' | 'all' = 'open',
   options?: { enabled?: boolean; staleTime?: number }
 ) {
-  return useQuery({
-    queryKey: githubQueryKeys.securityAlerts(projectPath ?? '', state),
+  return queryOptions({
+    queryKey: [
+      ...githubQueryKeys.securityAlerts(projectPath ?? '', state),
+      projectId ?? '',
+    ],
     queryFn: async (): Promise<DependabotAlert[]> => {
       if (!isTauri() || !projectPath) {
         return []
@@ -1430,6 +1500,12 @@ export function useDependabotAlerts(
     gcTime: 1000 * 60 * 10, // 10 minutes
     retry: 1,
   })
+}
+
+export function useDependabotAlerts(
+  ...args: Parameters<typeof dependabotAlertsQueryOptions>
+) {
+  return useQuery(dependabotAlertsQueryOptions(...args))
 }
 
 /**
@@ -1621,14 +1697,17 @@ export function sortAdvisoriesByState(
  * @param projectPath - Path to the git repository
  * @param state - Advisory state filter: "published" or "all"
  */
-export function useRepositoryAdvisories(
+export function repositoryAdvisoriesQueryOptions(
   projectPath: string | null,
   projectId: string | null | undefined,
   state?: string,
   options?: { enabled?: boolean; staleTime?: number }
 ) {
-  return useQuery({
-    queryKey: githubQueryKeys.advisories(projectPath ?? '', state ?? 'all'),
+  return queryOptions({
+    queryKey: [
+      ...githubQueryKeys.advisories(projectPath ?? '', state ?? 'all'),
+      projectId ?? '',
+    ],
     queryFn: async (): Promise<RepositoryAdvisory[]> => {
       if (!isTauri() || !projectPath) {
         return []
@@ -1664,6 +1743,12 @@ export function useRepositoryAdvisories(
     gcTime: 1000 * 60 * 10, // 10 minutes
     retry: 1,
   })
+}
+
+export function useRepositoryAdvisories(
+  ...args: Parameters<typeof repositoryAdvisoriesQueryOptions>
+) {
+  return useQuery(repositoryAdvisoriesQueryOptions(...args))
 }
 
 /**

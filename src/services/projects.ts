@@ -372,7 +372,7 @@ function projectBootstrapQueryOptions(
   }
 }
 
-function worktreesQueryOptions(
+export function worktreesQueryOptions(
   projectId: string,
   queryClient: QueryClient,
   enabled = true
