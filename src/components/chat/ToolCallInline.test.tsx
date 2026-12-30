@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@/test/test-utils'
+import { act, fireEvent, render, screen } from '@/test/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { extractJeanMcpBareToolName } from './tool-call-utils'
 import {
@@ -11,6 +11,8 @@ import {
   ToolCallInline,
 } from './ToolCallInline'
 import { ToolOutputSessionContext } from './ToolOutputText'
+import { parseServerResourceKey } from '@/lib/server-resource'
+import { usePreviewStore } from '@/store/preview-store'
 import type { ComponentProps } from 'react'
 import type * as InlineFileDiffModule from './InlineFileDiff'
 
@@ -20,9 +22,11 @@ type InlineFileDiffProps = ComponentProps<
 >
 
 const invoke = vi.hoisted(() => vi.fn())
+const invokeForOptionalServer = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/transport', async importOriginal => ({
   ...(await importOriginal<object>()),
   invoke,
+  invokeForOptionalServer,
 }))
 
 vi.mock('@/services/preferences', () => ({
@@ -1057,6 +1061,98 @@ describe('StackedGroup', () => {
     expect(screen.getByText('1 Jean: List Projects')).toBeInTheDocument()
     expect(screen.queryByText('1 use_tool')).not.toBeInTheDocument()
   })
+})
+
+describe('screenshot link', () => {
+  const path = '/data/browser-screenshots/screenshot-1.png'
+  const claudeOutput = `[image]\n[Image: source: /x/blob.png]\n${JSON.stringify(
+    { exitCode: 0, response: { data: { path }, success: true } }
+  )}`
+
+  it.each([
+    ['mcp__agent-browser__agent_browser_screenshot', claudeOutput, path],
+    ['mcp:agent-browser:agent_browser_screenshot', `${path}\n[image]`, path],
+    [
+      'mcp__agent-browser__agent_browser_screenshot',
+      JSON.stringify({ path: 'C:\\shots\\a.png' }),
+      'C:\\shots\\a.png',
+    ],
+  ])(
+    'opens the image without opening the row: %s',
+    async (name, output, expected) => {
+      invokeForOptionalServer.mockResolvedValueOnce(true)
+      const openPreview = vi.fn()
+      usePreviewStore.setState({ openPreview })
+      render(
+        <ToolCallInline
+          toolCall={{ id: `shot-${expected}-${name}`, name, input: {}, output }}
+        />
+      )
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'View screenshot' })
+      )
+      expect(openPreview.mock.calls[0]?.[0].props.items).toEqual([
+        expect.objectContaining({ path: expected }),
+      ])
+      expect(screen.queryByText('Output:')).not.toBeInTheDocument()
+    }
+  )
+
+  const renderShot = (id: string) =>
+    render(
+      <ToolOutputSessionContext.Provider value="srv:s1">
+        <ToolCallInline
+          toolCall={{
+            id,
+            name: 'mcp__agent-browser__agent_browser_screenshot',
+            input: {},
+            output: claudeOutput,
+          }}
+        />
+      </ToolOutputSessionContext.Provider>
+    )
+
+  it('hides the link when the file is gone', async () => {
+    let answer: (exists: boolean) => void = () => undefined
+    invokeForOptionalServer.mockReturnValueOnce(
+      new Promise<boolean>(resolve => (answer = resolve))
+    )
+    renderShot('gone-shot')
+    await act(async () => answer(false))
+    expect(invokeForOptionalServer).toHaveBeenLastCalledWith(
+      parseServerResourceKey('srv:s1')?.serverId,
+      'file_exists',
+      { path }
+    )
+    expect(screen.queryByText('View screenshot')).not.toBeInTheDocument()
+  })
+
+  it('keeps the link when the server does not know the command', async () => {
+    invokeForOptionalServer.mockRejectedValueOnce('Unknown command')
+    renderShot('old-server-shot')
+    expect(await screen.findByText('View screenshot')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['mcp__agent-browser__agent_browser_screenshot', true],
+    ['mcp__agent-browser__agent_browser_read', false],
+  ])(
+    'shows no link for a failed call or another tool: %s',
+    (name, is_error) => {
+      render(
+        <ToolCallInline
+          toolCall={{
+            id: `no-shot-${name}`,
+            name,
+            input: {},
+            output: claudeOutput,
+            is_error,
+          }}
+        />
+      )
+      expect(screen.queryByText('View screenshot')).not.toBeInTheDocument()
+    }
+  )
 })
 
 describe('TaskCallInline', () => {

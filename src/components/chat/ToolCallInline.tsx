@@ -1,5 +1,9 @@
-import { memo, useCallback, useMemo, useState } from 'react'
-import { ToolOutputText } from './ToolOutputText'
+import { memo, useCallback, useContext, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { parseServerResourceKey } from '@/lib/server-resource'
+import { invokeForOptionalServer } from '@/lib/transport'
+import { openImageGallery } from './ImageGallery'
+import { ToolOutputSessionContext, ToolOutputText } from './ToolOutputText'
 import { useSubagentToolCalls } from './hooks/useSubagentToolCalls'
 import { useChatStore } from '@/store/chat-store'
 import { useVisibilityAwareTicker } from '@/hooks/useVisibilityAwareTicker'
@@ -144,6 +148,74 @@ function ToolErrorBadge({ compact }: { compact?: boolean }) {
       <XCircle className={compact ? 'h-2.5 w-2.5' : 'h-3 w-3'} />
       failed
     </span>
+  )
+}
+
+const IMAGE_PATH_RE = /^(?:\/|[a-z]:[\\/]).*\.(?:png|jpe?g|webp)$/i
+
+/**
+ * Absolute path of the image an agent-browser screenshot call saved.
+ * Claude reports it as `"path"` in a JSON result, Codex as a plain text line.
+ */
+function getScreenshotPath(toolCall: ToolCall): string | null {
+  const { output } = toolCall
+  if (!output || toolCall.is_error) return null
+  const { name } = normalizeToolCallForDisplay(
+    toolCall.name,
+    (toolCall.input ?? {}) as Record<string, unknown>
+  )
+  if (!name.endsWith('agent_browser_screenshot')) return null
+
+  const candidates = output.split('\n').map(line => line.trim())
+  const quoted = /"path":\s*("(?:[^"\\]|\\.)*")/.exec(output)?.[1]
+  if (quoted) {
+    try {
+      candidates.unshift(JSON.parse(quoted) as string)
+    } catch {
+      // Not valid JSON: use the plain lines.
+    }
+  }
+  return candidates.find(path => IMAGE_PATH_RE.test(path)) ?? null
+}
+
+/**
+ * Row link that opens the screenshot of an agent-browser call. Jean deletes
+ * old screenshots, so the link shows only while the file is there. A server
+ * that cannot tell (older version) keeps the link.
+ */
+function ScreenshotLink({ toolCall }: { toolCall: ToolCall }) {
+  const sessionId = useContext(ToolOutputSessionContext)
+  const path = useMemo(() => getScreenshotPath(toolCall), [toolCall])
+  const serverId = sessionId
+    ? parseServerResourceKey(sessionId)?.serverId
+    : undefined
+  const { data: exists, isPending } = useQuery({
+    queryKey: ['file-exists', serverId ?? 'local', path],
+    queryFn: () =>
+      invokeForOptionalServer<boolean>(serverId, 'file_exists', { path }),
+    enabled: path !== null,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+  if (!path || isPending || exists === false) return null
+  return (
+    <button
+      type="button"
+      title={path}
+      onClick={e => {
+        // The link sits in the row that opens and closes the tool call.
+        e.preventDefault()
+        e.stopPropagation()
+        openImageGallery({
+          sessionId: sessionId ?? undefined,
+          initialPath: path,
+        })
+      }}
+      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1 text-[length:calc(var(--chat-font-size)*0.6875)] text-foreground/80 underline underline-offset-2 hover:text-foreground"
+    >
+      <ImageIcon className="h-3 w-3" />
+      View screenshot
+    </button>
   )
 }
 
@@ -649,6 +721,7 @@ export const ToolCallInline = memo(function ToolCallInline({
                 <ExternalLink className="h-3 w-3 opacity-60" />
               </button>
             ) : null}
+            <ScreenshotLink toolCall={toolCall} />
             {isToolCallError(toolCall) ? <ToolErrorBadge /> : null}
             <span className="ml-auto flex flex-1 items-center justify-end">
               {isStreaming && isIncomplete ? (
@@ -1101,6 +1174,7 @@ const SubToolItem = memo(function SubToolItem({
                 <ExternalLink className="h-2.5 w-2.5 opacity-60" />
               </button>
             ) : null}
+            <ScreenshotLink toolCall={toolCall} />
             {isToolCallError(toolCall) ? <ToolErrorBadge compact /> : null}
             <span className="ml-auto flex flex-1 items-center justify-end">
               <ChevronRight

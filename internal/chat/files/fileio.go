@@ -48,6 +48,18 @@ func readPreview(path string) ([]byte, error) {
 	return data, nil
 }
 
+// fileExistsCmd lets a client hide a link to a file that was deleted.
+func fileExistsCmd(_ context.Context, _ *core.Runtime, a pathArgs) (bool, error) {
+	info, err := os.Stat(a.Path)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("Failed to read file metadata: %w", err)
+	}
+	return info.Mode().IsRegular(), nil
+}
+
 func readFileContentCmd(_ context.Context, _ *core.Runtime, a pathArgs) (string, error) {
 	data, err := readPreview(a.Path)
 	if err != nil {

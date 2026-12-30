@@ -266,15 +266,7 @@ func ParseRunToMessage(lines []string, run *model.RunEntry) (model.ChatMessage, 
 					blocks = append(blocks, model.ThinkingBlock(text))
 				}
 			case "mcp_tool_call":
-				output := ""
-				if jv.Has(item, "output") {
-					value := jv.Get(item, "output")
-					if s, ok := value.(string); ok {
-						output = s
-					} else {
-						output = jv.Marshal(value)
-					}
-				}
+				output := MCPToolOutput(item)
 				if toolID := takePending(); toolID != "" {
 					if tc := findTool(toolCalls, toolID); tc != nil {
 						tc.Output = &output
@@ -379,6 +371,32 @@ func existingInput(toolCalls []model.ToolCall, toolID string) any {
 		return Input(tc)
 	}
 	return nil
+}
+
+// MCPToolOutput is the text of an MCP tool result. The app-server sends
+// result.content blocks or an error; old run logs have a plain output.
+// Image data is replaced by "[image]".
+func MCPToolOutput(item any) string {
+	if jv.Has(item, "output") {
+		value := jv.Get(item, "output")
+		if s, ok := value.(string); ok {
+			return s
+		}
+		return jv.Marshal(value)
+	}
+	if msg, ok := jv.Str(jv.Get(item, "error"), "message"); ok && msg != "" {
+		return msg
+	}
+	content, _ := jv.Get(jv.Get(item, "result"), "content").([]any)
+	parts := make([]string, 0, len(content))
+	for _, block := range content {
+		if text, ok := jv.Str(block, "text"); ok {
+			parts = append(parts, text)
+		} else if kind := jv.StrOr(block, "type", ""); kind != "" {
+			parts = append(parts, "["+kind+"]")
+		}
+	}
+	return strings.Join(parts, "\n")
 }
 
 // CollabToolOutput summarizes agents_states as "<thread>: <status> — <msg>"

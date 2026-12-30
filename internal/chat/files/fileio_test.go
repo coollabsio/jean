@@ -101,3 +101,16 @@ func TestReadPlanFile(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestFileExists(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "shot.png")
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]bool{file: true, dir: false, filepath.Join(dir, "gone.png"): false} {
+		if got, err := fileExistsCmd(t.Context(), nil, pathArgs{Path: path}); err != nil || got != want {
+			t.Errorf("%s = %v, %v; want %v", path, got, err, want)
+		}
+	}
+}

@@ -415,11 +415,7 @@ func (s *turnState) itemCompleted(item any) {
 			s.events.Thinking(text)
 		}
 	case "mcp_tool_call":
-		output := ""
-		if jv.Has(item, "output") {
-			output = jsonOutput(jv.Get(item, "output"))
-		}
-		s.finishTool(itemID, output, nil)
+		s.finishTool(itemID, transcript.MCPToolOutput(item), nil)
 	case "collab_tool_call":
 		s.finishTool(itemID, transcript.CollabToolOutput(item), item)
 	case "sub_agent_activity":

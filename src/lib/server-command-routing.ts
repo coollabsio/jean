@@ -223,6 +223,7 @@ export const COMMAND_OWNERS: Record<
   | { fanOut: string }
   | { routeBy: readonly string[] }
 > = {
+  file_exists: { owner: ['sessionId', 'worktreeId', 'projectId'] },
   read_file_content: { owner: ['sessionId', 'worktreeId', 'projectId'] },
   open_media_preview: { owner: ['sessionId', 'worktreeId', 'projectId'] },
   read_file_base64: { owner: ['sessionId', 'worktreeId', 'projectId'] },

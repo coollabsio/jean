@@ -68,7 +68,8 @@ func previewedTool(name string) bool {
 	case "Bash", "Read", "read", "Grep", "Glob", "WebFetch":
 		return true
 	}
-	return strings.HasPrefix(name, "mcp__")
+	// Claude names MCP tools mcp__server__tool, Codex mcp:server:tool.
+	return strings.HasPrefix(name, "mcp__") || strings.HasPrefix(name, "mcp:")
 }
 
 // PreviewToolOutput returns the preview of one output of tool name, and the
@@ -113,7 +114,7 @@ func PreviewToolOutputs(calls []ToolCall) []ToolCall {
 // agent. Calls that a client reads elsewhere (file changes, questions,
 // todos, nested agents, Jean's own MCP tools) stay in the message.
 func heldBackTool(name string) bool {
-	return previewedTool(name) && !strings.HasPrefix(name, "mcp__jean")
+	return previewedTool(name) && !strings.HasPrefix(name, "mcp__jean") && !strings.HasPrefix(name, "mcp:jean")
 }
 
 // HoldBackSubagentCalls removes the calls that a subagent made from msg and

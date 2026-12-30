@@ -20,6 +20,7 @@ func init() {
 	core.CommandRequired("delete_pasted_text", []string{"path"}, deletePastedTextCmd)
 	core.CommandRequired("read_pasted_text", []string{"path"}, readPastedTextCmd)
 
+	core.CommandRequired("file_exists", []string{"path"}, fileExistsCmd)
 	core.CommandRequired("read_file_content", []string{"path"}, readFileContentCmd)
 	core.CommandRequired("open_media_preview", []string{"path"}, openMediaPreview)
 	core.CommandRequired("read_file_base64", []string{"path"}, readFileBase64Cmd)

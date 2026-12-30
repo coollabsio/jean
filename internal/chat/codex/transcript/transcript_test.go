@@ -414,6 +414,20 @@ func TestParseRunMapsCollabAndMCPTools(t *testing.T) {
 	}
 }
 
+func TestMCPToolOutput(t *testing.T) {
+	for in, want := range map[string]string{
+		`{"result":{"content":[{"type":"text","text":"/tmp/a.png"},{"type":"image","data":"aGk="}]},"error":null}`: "/tmp/a.png\n[image]",
+		`{"result":null,"error":{"message":"no browser"}}`:                                                         "no browser",
+		`{"output":"old"}`: "old",
+		`{}`:               "",
+	} {
+		v, _ := jv.DecodeString(in)
+		if got := MCPToolOutput(v); got != want {
+			t.Errorf("%s = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestErrorHelpers(t *testing.T) {
 	for in, want := range map[string]string{
 		`{"error":"plain"}`:              "plain",

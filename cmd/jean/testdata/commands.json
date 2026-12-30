@@ -836,6 +836,11 @@
       "projectId"
     ]
   },
+  "file_exists": {
+    "args": [
+      "path"
+    ]
+  },
   "finalize_ai_checkpoint": {
     "args": [
       "checkpointId",
@@ -1263,6 +1268,9 @@
     "args": null
   },
   "get_opencode_server_status": {
+    "args": []
+  },
+  "get_opencode_usage": {
     "args": []
   },
   "get_orbit_task": {
@@ -2775,6 +2783,7 @@
   "respond_claude_permission": {
     "args": [
       "approved",
+      "promoteToYolo",
       "rpcId",
       "sessionId"
     ]
