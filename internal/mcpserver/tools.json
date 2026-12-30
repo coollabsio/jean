@@ -496,7 +496,7 @@
  },
  {
   "name": "create_session",
-  "description": "Get a chat session for a prompt in an existing worktree. Reuses an empty chat session when one is available; otherwise creates a new session. Returns the session id needed for send_chat_message.",
+  "description": "Get a chat session for a prompt in an existing worktree. Reuses an empty chat session when one is available; otherwise creates a new session. Returns the session id needed for send_chat_message. To start two or more sessions with work, use delegate_task: one call starts them all at the same time.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -530,7 +530,7 @@
  },
  {
   "name": "send_chat_message",
-  "description": "Send a message to an existing session. Deleted sessions are rejected, and so is a session that is still working for another session (wait for its result or use a different session). Returns as soon as the session begins processing. When the run ends, its result comes back to you automatically as a message; if the session was already running, the result of that run comes back instead. End your turn after sending; do not poll. Omitted settings inherit the session selections, then the user's defaults. Supplied settings override one turn only.",
+  "description": "Send a message to an existing session. Deleted sessions are rejected, and so is a session that is still working for another session (wait for its result or use a different session). Returns as soon as the session begins processing. When the run ends, its result comes back to you automatically as a message; if the session was already running, the result of that run comes back instead. End your turn after sending; do not poll. Omitted settings inherit the session selections, then the user's defaults. Supplied settings override one turn only. To give work to two or more new sessions, use delegate_task: one call starts them all at the same time.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -633,13 +633,13 @@
  },
  {
   "name": "delegate_task",
-  "description": "Start one child session per target with the same task, on any backend or model. Use it for a second opinion, a review by several models, or parallel work on another provider, and when the user mentions a model as @<model id>: the text after @ is the target's model, unchanged. Children do not see this conversation, so put everything they need in task. Put children that work at the same time in one call: you then get one message with all results when the last child ends. End your turn after the call; do not poll. Two or more targets in the shared worktree run read-only; set isolation to \"worktree\" when they must edit. Stopping this session's run also stops its working children. To continue with a child, use send_chat_message with its sessionId.",
+  "description": "Start one child session per target, on any backend or model. All children start at the same time and work in parallel, so use this instead of create_session and send_chat_message when you start two or more. Use it to divide work into independent parts, for a second opinion, or for a review by several models, and when the user mentions a model as @<model id>: the text after @ is the target's model, unchanged. Children do not see this conversation. Put what all children need in task, and the part of one child in the task of its target. No child starts before you finish writing this call, so keep it short: name the finding, file or brief to read, and let the child read the details. Put children that work at the same time in one call: you then get one message with all results when the last child ends. End your turn after the call; do not poll. Two or more targets in the shared worktree can edit only when each lists its own files; a target without files runs read-only. Set isolation to \"worktree\" when they must edit the same files. Stopping this session's run also stops its working children. To continue with a child, use send_chat_message with its sessionId.",
   "inputSchema": {
    "type": "object",
    "properties": {
     "task": {
      "type": "string",
-     "description": "Complete instructions for each child."
+     "description": "Instructions for every child. Required unless each target has its own task."
     },
     "name": {
      "type": "string",
@@ -648,7 +648,7 @@
     "targets": {
      "type": "array",
      "minItems": 1,
-     "maxItems": 5,
+     "maxItems": 10,
      "items": {
       "type": "object",
       "properties": {
@@ -695,6 +695,21 @@
          "megathink",
          "ultrathink"
         ]
+       },
+       "task": {
+        "type": "string",
+        "description": "The part of this child only. It gets the shared task first, then this."
+       },
+       "name": {
+        "type": "string",
+        "description": "Label of this child's session. Default: the start of its own task."
+       },
+       "files": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Files and folders this child may change, relative to the worktree, without patterns. Lists of two targets in the shared worktree must not overlap."
        }
       },
       "additionalProperties": false
@@ -722,7 +737,6 @@
     }
    },
    "required": [
-    "task",
     "targets"
    ],
    "additionalProperties": false

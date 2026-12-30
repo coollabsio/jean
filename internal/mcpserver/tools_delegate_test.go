@@ -91,6 +91,38 @@ func TestDelegateTaskStartsReadOnlyChildrenInTheSharedWorktree(t *testing.T) {
 	}
 }
 
+func TestDelegateTaskDividesWorkInTheSharedWorktree(t *testing.T) {
+	f := newFixture(t)
+	f.addSession(t, "lead", "wt-1", inMode("build"))
+	rec := fakeDispatch(t, f.delegateCommands(t))
+	v := f.mustRun(t, "lead", "delegate_task", `{"task":"Read BRIEF.md","name":"Fixes","targets":[
+		{"backend":"claude","task":"Do F1.\nCarefully.","files":["src/a","docs/x.md"]},
+		{"backend":"claude","task":"Do F2.","name":"Second","files":["src/ab"]},
+		{"backend":"codex"}]}`)
+	rec.waitFor(t, "send_chat_message", 3)
+	messages := map[any]string{}
+	for _, a := range rec.all("send_chat_message") {
+		messages[a["sessionId"]] = a["message"].(string)
+	}
+	for i, want := range []struct {
+		name, mode, start string
+		files             bool
+	}{
+		{"Do F1. · claude", "build", "Read BRIEF.md\n\n## Your part\n\nDo F1.\nCarefully.\n\n## Your files\n\nChange only these files and folders:\n- src/a\n- docs/x.md\n\nOther sessions", true},
+		{"Second · claude", "build", "Read BRIEF.md\n\n## Your part\n\nDo F2.\n\n## Your files\n", true},
+		{"Fixes · codex", "plan", "Read BRIEF.md\n\n---\n", false},
+	} {
+		c := path(v, "children").([]any)[i]
+		if path(c, "name") != want.name || path(c, "executionMode") != want.mode {
+			t.Errorf("child %d = %v", i, c)
+		}
+		message := messages[path(c, "sessionId")]
+		if !strings.HasPrefix(message, want.start) || strings.Contains(message, "Your files") != want.files {
+			t.Errorf("child %d message = %q", i, message)
+		}
+	}
+}
+
 func TestDelegateTaskWorktreeChildrenKeepTheLeadMode(t *testing.T) {
 	f := newFixture(t)
 	f.addSession(t, "lead", "wt-1", inMode("build"))
@@ -118,11 +150,19 @@ func TestDelegateTaskRejections(t *testing.T) {
 		{"manual-dev", `{"task":"x",` + two + `}`, "only from a Jean chat session"},
 		{"opencode-server", `{"task":"x",` + two + `}`, "only from a Jean chat session"},
 		{"deep", `{"task":"x",` + two + `}`, "depth limit"},
-		{"lead", `{"task":"x"}`, "1 to 5 targets"},
+		{"lead", `{"task":"x"}`, "1 to 10 targets"},
 		{"lead", `{"task":"x","targets":[{}]}`, "needs a backend or a model"},
 		{"lead", `{"task":"x","targets":[{"backend":"claude","model":"gpt-6.3-astra"}]}`, "belongs to backend codex"},
 		{"lead", `{"task":"x","executionMode":"yolo","targets":[{"backend":"claude"}]}`, "higher than this session's own mode (build)"},
-		{"lead", `{"task":"x","executionMode":"build",` + two + `}`, "read-only"},
+		{"lead", `{"task":"x","executionMode":"build",` + two + `}`, "has no files"},
+		{"lead", `{` + two + `}`, "targets[0] has no work"},
+		{"lead", `{"targets":[{"backend":"claude","task":"x"},{"backend":"codex"}]}`, "targets[1] has no work"},
+		{"lead", `{"task":"x","targets":[{"backend":"claude","files":["/etc/passwd"]}]}`, "relative to the worktree"},
+		{"lead", `{"task":"x","targets":[{"backend":"claude","files":["a/../../b"]}]}`, "relative to the worktree"},
+		{"lead", `{"task":"x","targets":[{"backend":"claude","files":["src/*.go"]}]}`, "Patterns are not supported"},
+		{"lead", `{"task":"x","targets":[{"backend":"claude","files":"src"}]}`, "must be a list"},
+		{"lead", `{"task":"x","targets":[{"backend":"claude","files":["src/a.go"]},{"backend":"codex","files":["./Src/"]}]}`, "overlap"},
+		{"lead", `{"task":"x","targets":[{"backend":"claude","files":["."]},{"backend":"codex","files":["b"]}]}`, "overlap"},
 	} {
 		if terr := f.mustFail(t, tc.source, "delegate_task", tc.args); !strings.Contains(terr.Message, tc.want) {
 			t.Errorf("%s: %s", tc.args, terr.Message)

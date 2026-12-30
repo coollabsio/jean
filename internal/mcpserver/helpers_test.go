@@ -149,6 +149,19 @@ func (d *dispatched) last(command string) map[string]any {
 	return nil
 }
 
+// all returns the arguments of every run of command.
+func (d *dispatched) all(command string) []map[string]any {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var out []map[string]any
+	for _, c := range d.calls {
+		if c.Command == command {
+			out = append(out, c.Args)
+		}
+	}
+	return out
+}
+
 // fakeDispatch replaces Jean's commands for the test: handlers answers by
 // command name; any other command fails like an unregistered one.
 func fakeDispatch(t *testing.T, handlers map[string]func(args map[string]any) (any, error)) *dispatched {

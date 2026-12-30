@@ -31,9 +31,11 @@ import (
 const MaxHops = 3
 
 const (
-	replyChars   = 6000
+	replyChars   = 16000
 	updateHeader = "[Jean session update]"
-	updateFooter = "Use read_session_messages for a full transcript. Reply briefly; the user sees sub-session status in the side panel."
+	// For the lead, on a reply that is not complete.
+	fullReplyHint = "read_session_messages with limit 1 has the full reply."
+	updateFooter  = "Use read_session_messages for a full transcript. Reply briefly; the user sees sub-session status in the side panel."
 )
 
 // flushMu: one flush at a time, so two children ending together cannot both
@@ -486,7 +488,7 @@ func updateText(children []*model.SessionMetadata) string {
 }
 
 // lastReply is the last non-empty assistant reply of the session's last
-// run, with the plan a plan tool carried, truncated.
+// run, shortened to replyChars.
 func lastReply(rt *core.Runtime, sessionID string) string {
 	limit := 1
 	loaded, err := store.LoadSessionMessagesWindow(rt, sessionID, &limit, nil)
@@ -497,15 +499,45 @@ func lastReply(rt *core.Runtime, sessionID string) string {
 		if loaded.Messages[i].Role != model.RoleAssistant {
 			continue
 		}
-		if text := replyText(&loaded.Messages[i]); text != "" {
-			return truncate(text, replyChars)
+		if text := reportText(&loaded.Messages[i], replyChars); text != "" {
+			return text
 		}
 	}
 	return ""
 }
 
-func replyText(m *model.ChatMessage) string {
-	text := strings.TrimSpace(m.Content)
+// reportText is the reply of m with its plan. A reply above max keeps only
+// the text after the last tool call: the progress notes before it must not
+// push out the answer. What is still too long is cut at the end.
+func reportText(m *model.ChatMessage, max int) string {
+	text := withPlan(m.Content, m)
+	if utf8.RuneCountInString(text) <= max {
+		return text
+	}
+	final := strings.TrimSpace(finalText(m))
+	if final == "" || final == strings.TrimSpace(m.Content) {
+		return truncate(text, max)
+	}
+	return truncate(withPlan(final, m), max) + "\n[Progress notes left out. " + fullReplyHint + "]"
+}
+
+// finalText is the text after the last tool call of m, "" when there is none.
+func finalText(m *model.ChatMessage) string {
+	text := ""
+	for i := len(m.ContentBlocks) - 1; i >= 0; i-- {
+		switch block := m.ContentBlocks[i]; block.Type {
+		case model.BlockToolUse:
+			return text
+		case model.BlockText:
+			text = block.Text + text
+		}
+	}
+	return text
+}
+
+// withPlan adds the plan that a plan tool of m carried to text.
+func withPlan(text string, m *model.ChatMessage) string {
+	text = strings.TrimSpace(text)
 	for i := len(m.ToolCalls) - 1; i >= 0; i-- {
 		call := &m.ToolCalls[i]
 		if call.Name != "ExitPlanMode" && call.Name != "CodexPlan" {
@@ -578,5 +610,5 @@ func truncate(text string, max int) string {
 		return text
 	}
 	runes := []rune(text)
-	return fmt.Sprintf("%s…\n[Cut: first %d of %d characters]", string(runes[:max]), max, len(runes))
+	return fmt.Sprintf("%s…\n[Cut: first %d of %d characters. %s]", string(runes[:max]), max, len(runes), fullReplyHint)
 }

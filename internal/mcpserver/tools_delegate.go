@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"log"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -13,17 +14,20 @@ import (
 	"github.com/coollabsio/jean/internal/core"
 )
 
-// delegate_task: one call starts a child session per target. Every child is
+// delegate_task: one call starts a child session per target, with the shared
+// task, its own task, or both. Every child is
 // created and linked before the first one runs, so the lead gets one update
 // when the last child ends.
 
 const (
-	maxDelegateTargets = 5
+	maxDelegateTargets = 10
 	// Below the 120 s response limit of the stdio proxy.
 	delegateWorktreeTimeout = 60 * time.Second
 	// A slow creation (large checkout, fetch) can end long after the call.
 	delegateUndoTimeout  = 10 * time.Minute
 	delegateReplyNote    = "\n\n---\nAnother Jean session sent this task. Your final message goes back to it as the result, so put the complete answer there."
+	delegateFilesNote    = "\n\n## Your files\n\nChange only these files and folders:\n"
+	delegateSharedNote   = "\n\nOther sessions change other files in this worktree at the same time. If your task needs a change outside your files, do not make it: put it in your result. Do not run a command that changes the whole worktree, for example git stash, checkout, reset or commit, or a formatter on all files."
 	delegateReadOnlyNote = " Work read-only: do not change files. Answer directly; do not write an implementation plan unless the task asks for one."
 )
 
@@ -33,6 +37,11 @@ func init() {
 
 type delegateTarget struct {
 	backend, model, effort, thinking string
+	// task is this child's own part, "" when it does only the shared task.
+	task, name string
+	// files are the only paths this child may change, slash-separated and
+	// relative to the worktree.
+	files []string
 }
 
 // label names the target in the child's session name.
@@ -51,13 +60,15 @@ type delegateChild struct {
 }
 
 func delegateTask(c *call) (any, error) {
-	task, err := c.args.requireNonEmptyStr("task")
-	if err != nil {
-		return nil, err
-	}
+	task := c.args.optionalStr("task")
 	targets, err := parseDelegateTargets(c)
 	if err != nil {
 		return nil, err
+	}
+	for i, t := range targets {
+		if task == "" && t.task == "" {
+			return nil, invalidParams("targets[%d] has no work: set 'task', or a task on each target", i)
+		}
 	}
 	isolation := c.args.optionalStr("isolation")
 	if err := c.args.validateOptionalEnum("isolation", []string{"shared", "worktree"}); err != nil {
@@ -85,12 +96,22 @@ func delegateTask(c *call) (any, error) {
 		wanted = requested
 	}
 	ownWorktrees := isolation == "worktree"
-	if !ownWorktrees && len(targets) > 1 {
-		// Agents that edit the same files at the same time break each other.
-		if requested != "" && requested != "plan" {
-			return nil, invalidParams("Two or more targets in the shared worktree are read-only. Omit executionMode, or set isolation to \"worktree\" so each child can edit.")
+	// Agents that edit the same files at the same time break each other.
+	siblings := !ownWorktrees && len(targets) > 1
+	if siblings {
+		if err := checkSeparateFiles(targets); err != nil {
+			return nil, err
 		}
-		wanted = "plan"
+	}
+	modes := make([]string, len(targets))
+	for i, t := range targets {
+		modes[i] = wanted
+		if siblings && len(t.files) == 0 {
+			if requested != "" && requested != "plan" {
+				return nil, invalidParams("targets[%d] has no files. Two or more targets in the shared worktree can edit only when each one lists its own files. List them, omit executionMode, or set isolation to \"worktree\".", i)
+			}
+			modes[i] = "plan"
+		}
 	}
 	if err := ensureWorktreeNotArchived(c.rt, lead.WorktreeID); err != nil {
 		return nil, err
@@ -113,7 +134,7 @@ func delegateTask(c *call) (any, error) {
 		children = append(children, child)
 	}
 	deadline := time.Now().Add(delegateWorktreeTimeout)
-	name := delegateName(c.args.optionalStr("name"), task)
+	sharedName := c.args.optionalStr("name")
 	for i, target := range targets {
 		child := &children[i]
 		if child.ownWorktree {
@@ -125,8 +146,8 @@ func delegateTask(c *call) (any, error) {
 				return fail(err)
 			}
 		}
-		child.name = name + " · " + target.label()
-		child.mode = capExecutionMode(leadMode, target.backend, wanted)
+		child.name = target.sessionName(sharedName, task) + " · " + target.label()
+		child.mode = capExecutionMode(leadMode, target.backend, modes[i])
 		if err := createDelegateSession(c, child, target); err != nil {
 			return fail(err)
 		}
@@ -142,11 +163,7 @@ func delegateTask(c *call) (any, error) {
 
 	started := make([]any, len(children))
 	for i, child := range children {
-		message := task + delegateReplyNote
-		if child.mode == "plan" {
-			message += delegateReadOnlyNote
-		}
-		go runDelegate(c.rt, child, message)
+		go runDelegate(c.rt, child, targets[i].message(task, child.mode == "plan", siblings))
 		started[i] = map[string]any{
 			"sessionId": child.sessionID, "name": child.name, "backend": child.backend, "model": child.model,
 			"executionMode": child.mode, "worktreeId": child.worktreeID, "worktreePath": child.worktreePath,
@@ -168,7 +185,14 @@ func parseDelegateTargets(c *call) ([]delegateTarget, error) {
 	for i, item := range raw {
 		obj, _ := item.(map[string]any)
 		a := args(obj)
-		t := delegateTarget{model: a.optionalStr("model"), effort: a.optionalStr("effortLevel"), thinking: a.optionalStr("thinkingLevel")}
+		t := delegateTarget{
+			model: a.optionalStr("model"), effort: a.optionalStr("effortLevel"), thinking: a.optionalStr("thinkingLevel"),
+			task: a.optionalStr("task"), name: a.optionalStr("name"),
+		}
+		var err error
+		if t.files, err = parseDelegateFiles(i, a["files"]); err != nil {
+			return nil, err
+		}
 		if err := a.validateOptionalEnum("effortLevel", effortLevels); err != nil {
 			return nil, err
 		}
@@ -188,7 +212,6 @@ func parseDelegateTargets(c *call) ([]delegateTarget, error) {
 		case b == "":
 			b = inferBackendFromModel(t.model)
 		}
-		var err error
 		if t.backend, err = normalizeBackendName(b); err != nil {
 			return nil, err
 		}
@@ -209,10 +232,81 @@ func parseDelegateTargets(c *call) ([]delegateTarget, error) {
 	return targets, nil
 }
 
-// delegateName is the given name, else the start of the task's first line.
-func delegateName(name, task string) string {
-	if name == "" {
-		name, _, _ = strings.Cut(task, "\n")
+// parseDelegateFiles reads the files of targets[i]: paths inside the
+// worktree, without patterns, so that two lists can be compared.
+func parseDelegateFiles(i int, raw any) ([]string, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	items, ok := raw.([]any)
+	if !ok {
+		return nil, invalidParams("targets[%d]: 'files' must be a list of paths", i)
+	}
+	files := make([]string, len(items))
+	for j, item := range items {
+		file, _ := item.(string)
+		file = strings.ReplaceAll(strings.TrimSpace(file), "\\", "/")
+		if !filepath.IsLocal(file) || strings.ContainsAny(file, "*?\n\r") {
+			return nil, invalidParams("targets[%d]: %q is not a file or folder path relative to the worktree. Patterns are not supported; name the folder.", i, file)
+		}
+		files[j] = filepath.ToSlash(filepath.Clean(file))
+	}
+	return files, nil
+}
+
+// checkSeparateFiles fails when two targets list the same file, or a folder
+// and something in it. Case is ignored, as macOS and Windows do.
+func checkSeparateFiles(targets []delegateTarget) error {
+	inside := func(file, folder string) bool {
+		file, folder = strings.ToLower(file), strings.ToLower(folder)
+		return folder == "." || file == folder || strings.HasPrefix(file, folder+"/")
+	}
+	for i, a := range targets {
+		for j, b := range targets[:i] {
+			for _, x := range a.files {
+				for _, y := range b.files {
+					if inside(x, y) || inside(y, x) {
+						return invalidParams("targets[%d] (%s) and targets[%d] (%s) overlap. Give each file to one target, or set isolation to \"worktree\".", j, y, i, x)
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// message is the prompt of the child: the shared task, its own part, and
+// its limits.
+func (t delegateTarget) message(shared string, readOnly, siblings bool) string {
+	text := shared
+	switch {
+	case shared == "":
+		text = t.task
+	case t.task != "":
+		text += "\n\n## Your part\n\n" + t.task
+	}
+	if len(t.files) > 0 && !readOnly {
+		text += delegateFilesNote + "- " + strings.Join(t.files, "\n- ")
+		if siblings {
+			text += delegateSharedNote
+		}
+	}
+	text += delegateReplyNote
+	if readOnly {
+		text += delegateReadOnlyNote
+	}
+	return text
+}
+
+// sessionName is the target's name, else the start of its own task, else
+// the shared name, else the start of the shared task.
+func (t delegateTarget) sessionName(sharedName, sharedTask string) string {
+	name := t.name
+	for _, next := range []string{t.task, sharedName, sharedTask} {
+		if name != "" {
+			break
+		}
+		name, _, _ = strings.Cut(next, "\n")
 	}
 	if r := []rune(strings.TrimSpace(name)); len(r) > 40 {
 		return strings.TrimSpace(string(r[:40])) + "…"

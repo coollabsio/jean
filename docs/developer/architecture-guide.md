@@ -276,8 +276,10 @@ at startup for runs that ended while Jean was closed
 (`ReportArmedLinksOnStartup`). Each path reports before the session's next
 queued prompt starts, so the report sees the run as finished. It disarms under
 the metadata lock first and records a `DelegationOutcome` (status, error plus
-last reply of up to 6000 chars, `ended_at`, `reported_at`) on the link, so a repeat
-call records nothing; `waiting_plan` and `question` outcomes keep the link
+last reply of up to 16,000 chars, `ended_at`, `reported_at`) on the link, so a repeat
+call records nothing. A longer reply keeps only the text after the last tool
+call (`reportText`), so progress notes can not push out the answer, and a note
+names `read_session_messages` for the rest. `waiting_plan` and `question` outcomes keep the link
 armed so the run after the user's answer reports too. A child that ends its
 turn while its own children work, or while their update is in its queue, stays
 armed without an outcome (`expectsUpdate`): the run that reads their results
@@ -287,14 +289,20 @@ never report. If the child was busy and the MCP message was rejected or
 steered, the link stays armed and the run already going reports when it ends.
 Manual MCP clients (`manual-dev`, `manual-prod`) never arm a link.
 
-`delegate_task` (`internal/mcpserver/tools_delegate.go`) starts one new child
-per target (backend, model, effort) with the same task. It creates every
-child, saves its model and mode on the session, and arms every link before the
-first child runs, so the lead gets one update. A failed call removes what it
-created. `isolation: "worktree"` gives each child a worktree from the local tip
-of the lead's branch, without uncommitted changes. Two or more children in the
-shared worktree run in Plan mode so they can not edit the same files. Their
-link has `read_only`: a plan-mode answer is then the result and does not wait
+`delegate_task` (`internal/mcpserver/tools_delegate.go`) starts up to 10 new
+children, one per target (backend, model, effort). A child gets the shared
+`task`, then the `task` of its own target; one of the two is required. It
+creates every child, saves its model and mode on the session, and arms every
+link before the first child runs, so all children start together and the lead
+gets one update. Separate `create_session` and `send_chat_message` calls start
+children one by one, because the lead writes each prompt first. A failed call
+removes what it created. `isolation: "worktree"` gives each child a worktree
+from the local tip of the lead's branch, without uncommitted changes. Two or
+more children in the shared worktree can edit only when each target lists its
+own `files`. Lists that overlap are refused (`checkSeparateFiles`). The list is
+an instruction to the child: Jean does not block other edits, and does not
+compare it with children of earlier calls. A target without `files` runs in
+Plan mode there. The link has `read_only`: a plan-mode answer is then the result and does not wait
 for approval (`send.go`, and `Events.Done` for backends with their own
 `chat:done`). A follow-up of the same lead keeps the flag while the child stays
 in Plan mode. A target can be `<backend>:<model id>`. `list_models` gives agents the model ids; its Claude

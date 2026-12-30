@@ -100,7 +100,7 @@ func initializeResult() map[string]any {
 			"version": preferences.GetServerCapabilities().AppVersion,
 		},
 		// Clients that load tool descriptions on demand still see this.
-		"instructions": "When the user writes @ followed by a model id (for example @claude-opus-5-6), they want that model to do the work: call delegate_task with one target per mentioned model. Copy the text after @ to the target's model field unchanged, also when it has a backend in front (@opencode:anthropic/claude-sonnet-4-6).",
+		"instructions": "To start two or more Jean sessions with work, use one delegate_task call: all children start at the same time, each target can have its own task, and you get one message with all results. When the user writes @ followed by a model id (for example @claude-opus-5-6), they want that model to do the work: call delegate_task with one target per mentioned model. Copy the text after @ to the target's model field unchanged, also when it has a backend in front (@opencode:anthropic/claude-sonnet-4-6).",
 	}
 }
 

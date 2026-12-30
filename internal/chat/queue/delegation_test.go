@@ -396,8 +396,29 @@ func TestReplyIsTruncatedToTheLimit(t *testing.T) {
 	}
 	text := updateText([]*model.SessionMetadata{&m})
 	_, body, _ := strings.Cut(text, "---\n")
-	if !strings.HasPrefix(body, strings.Repeat("é", replyChars)+fmt.Sprintf("…\n[Cut: first %d of %d characters]\n\n", replyChars, replyChars+10)+updateFooter) {
+	if !strings.HasPrefix(body, strings.Repeat("é", replyChars)+fmt.Sprintf("…\n[Cut: first %d of %d characters. %s]\n\n", replyChars, replyChars+10, fullReplyHint)+updateFooter) {
 		t.Fatalf("body = %q", body[:40])
+	}
+}
+
+func TestALongReplyKeepsTheFinalAnswer(t *testing.T) {
+	notes, answer := strings.Repeat("n", 15), "The answer."
+	m := &model.ChatMessage{Content: notes + answer, ContentBlocks: []model.ContentBlock{
+		model.TextBlock(notes), model.ToolUseBlock("t1"), model.ThinkingBlock("hm"), model.TextBlock("The "), model.TextBlock("answer."),
+	}}
+	if got := reportText(m, 100); got != notes+answer {
+		t.Errorf("a reply below the limit must stay complete, got %q", got)
+	}
+	if got := reportText(m, 20); !strings.HasPrefix(got, answer+"\n[Progress notes left out.") {
+		t.Errorf("long reply = %q", got)
+	}
+	if got := reportText(m, 5); !strings.HasPrefix(got, "The a…\n[Cut: first 5 of 11 characters.") {
+		t.Errorf("long answer = %q", got)
+	}
+	// The run ended on a tool call: there is no final answer to prefer.
+	m.ContentBlocks = m.ContentBlocks[:2]
+	if got := reportText(m, 20); !strings.HasPrefix(got, notes+"The a…\n[Cut: first 20 of 26") {
+		t.Errorf("no final answer = %q", got)
 	}
 }
 
@@ -439,8 +460,8 @@ func TestReplyIncludesThePlanOfAPlanTool(t *testing.T) {
 	must(t, err)
 	call := []model.ToolCall{{Name: "ExitPlanMode", Input: input}}
 	for content, want := range map[string]string{"": "1. Do it", "Intro": "Intro\n\n1. Do it", "All: 1. Do it": "All: 1. Do it"} {
-		if got := replyText(&model.ChatMessage{Content: content, ToolCalls: call}); got != want {
-			t.Errorf("replyText(%q) = %q, want %q", content, got, want)
+		if got := reportText(&model.ChatMessage{Content: content, ToolCalls: call}, replyChars); got != want {
+			t.Errorf("reportText(%q) = %q, want %q", content, got, want)
 		}
 	}
 }
