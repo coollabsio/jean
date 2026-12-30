@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
+import type { Session } from '@/types/chat'
 import type { RecentWorktreeItem } from '@/types/projects'
 
 interface RecentWorktreesCache {
@@ -22,6 +23,45 @@ export function removeWorktreeFromRecentCaches(
         ...old,
         items,
         total: Math.max(0, old.total - removedCount),
+      }
+    }
+  )
+}
+
+/**
+ * Show a run-state change in the sidebar Inbox at once. A list refetch reads
+ * every session on every server, so rows would keep the old status until it
+ * ends. A refetch already in flight can hold the old status: it is cancelled,
+ * so the caller must invalidate `recent-worktrees` afterwards.
+ */
+export function patchRecentSession(
+  queryClient: QueryClient,
+  sessionId: string,
+  patch: Partial<
+    Pick<
+      Session,
+      | 'last_run_status'
+      | 'waiting_for_input'
+      | 'is_reviewing'
+      | 'last_opened_at'
+    >
+  >
+): void {
+  void queryClient.cancelQueries({
+    queryKey: ['recent-worktrees'],
+    predicate: query => query.state.data !== undefined,
+  })
+  queryClient.setQueriesData<RecentWorktreesCache>(
+    { queryKey: ['recent-worktrees'] },
+    old => {
+      if (!old?.items.some(item => item.session.id === sessionId)) return old
+      return {
+        ...old,
+        items: old.items.map(item =>
+          item.session.id === sessionId
+            ? { ...item, session: { ...item.session, ...patch } }
+            : item
+        ),
       }
     }
   )

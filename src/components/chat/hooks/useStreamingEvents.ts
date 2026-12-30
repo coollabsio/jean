@@ -115,6 +115,8 @@ import {
   serverResourceKey,
 } from '@/lib/server-resource'
 import { isLivePermissionRequest } from '@/components/chat/permission-approval-utils'
+import { isWindowActive } from '@/lib/native-window'
+import { patchRecentSession } from '@/lib/recent-worktree-cache'
 import { clearLiveRequests } from '@/services/live-requests'
 
 interface UseStreamingEventsParams {
@@ -267,6 +269,13 @@ function lookupSessionLabel(
 
   const parts = [projectName, worktreeName, sessionName].filter(Boolean)
   return parts.length > 0 ? parts.join(' / ') : ''
+}
+
+/** Keeps the Inbox row of a run that ended on screen out of "unread". */
+function openedNow(seen: boolean): Pick<Session, 'last_opened_at'> {
+  return seen && isWindowActive()
+    ? { last_opened_at: Math.floor(Date.now() / 1000) }
+    : {}
 }
 
 /**
@@ -469,6 +478,12 @@ export default function useStreamingEvents({
               }
             : old
       )
+      // The backend invalidates the Inbox list once the run is on disk.
+      patchRecentSession(queryClient, session_id, {
+        last_run_status: 'running',
+        waiting_for_input: false,
+        is_reviewing: false,
+      })
       // Only invalidate for non-sender clients. The sender already has correct
       // optimistic state; refetching can overwrite it with stale disk data
       // (especially on WebSocket where dispatch is concurrent).
@@ -1842,6 +1857,13 @@ export default function useStreamingEvents({
       })
       queryClient.invalidateQueries({ queryKey: ['all-sessions'] })
       // The sidebar Inbox reads status from its own cached session snapshot.
+      patchRecentSession(queryClient, sessionId, {
+        last_run_status: 'completed',
+        waiting_for_input:
+          !!useChatStore.getState().waitingForInputSessionIds[sessionId],
+        is_reviewing: false,
+        ...openedNow(isUserInitiated || isCurrentlyViewing),
+      })
       queryClient.invalidateQueries({ queryKey: ['recent-worktrees'] })
       // Invalidate individual session so cross-client viewers get the
       // complete conversation (user message + assistant response).
@@ -1939,6 +1961,12 @@ export default function useStreamingEvents({
           }
         )
       }
+
+      patchRecentSession(queryClient, session_id, {
+        last_run_status: 'crashed',
+        waiting_for_input: false,
+        ...openedNow(isUserInitiatedErr || isCurrentlyViewing),
+      })
 
       // Batch-clear all streaming state in a single Zustand set()
       useChatStore.getState().failSession(session_id)
@@ -2094,6 +2122,13 @@ export default function useStreamingEvents({
             }
           )
         }
+
+        patchRecentSession(queryClient, session_id, {
+          last_run_status: 'cancelled',
+          waiting_for_input: false,
+          is_reviewing: false,
+          ...openedNow(isUserInitiatedCan || isCurrentlyViewing),
+        })
 
         // Keep the partial assistant output (text + tool calls) visible in
         // history, marked cancelled. Append it to the cache before the

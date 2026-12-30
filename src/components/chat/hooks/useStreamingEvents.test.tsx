@@ -505,6 +505,72 @@ describe('useStreamingEvents sidebar Inbox refresh', () => {
       expect(queryClient.getQueryState(recentKey)?.isInvalidated).toBe(true)
     }
   )
+
+  it.each([
+    ['chat:cancelled', 'cancelled'],
+    ['chat:done', 'completed'],
+    ['chat:error', 'crashed'],
+    ['chat:sending', 'running'],
+  ])(
+    'shows the new status on %s before any refetch ends',
+    async (eventName, expected) => {
+      const queryClient = createQueryClient()
+      const recentKey = ['recent-worktrees', 'project-1', 20, []]
+      const row = (id: string, status: string) => ({
+        session: { id, last_run_status: status, waiting_for_input: true },
+      })
+      const before = expected === 'running' ? 'completed' : 'running'
+      const stale = {
+        items: [row('session-1', before), row('session-2', 'running')],
+        total: 2,
+      }
+      queryClient.setQueryData(recentKey, stale)
+      useChatStore.setState({
+        sendingSessionIds: {},
+        sendStartedAt: {},
+        waitingForInputSessionIds: {},
+        runStateVersions: {},
+        worktreePaths: { 'worktree-1': '/tmp/worktree' },
+      })
+      // The follow-up state save never answers, as on a slow server.
+      mockInvoke.mockImplementation(() => new Promise(() => undefined))
+      renderHook(() => useStreamingEvents({ queryClient }), {
+        wrapper: createWrapper(queryClient),
+      })
+      await waitFor(() => expect(registeredListeners.has(eventName)).toBe(true))
+
+      // A list load that read the old status is still in flight.
+      let finishStaleLoad: (value: typeof stale) => void = () => undefined
+      const staleLoad = queryClient
+        .fetchQuery({
+          queryKey: recentKey,
+          queryFn: () =>
+            new Promise<typeof stale>(resolve => {
+              finishStaleLoad = resolve
+            }),
+          staleTime: 0,
+        })
+        .catch(() => undefined)
+
+      registeredListeners.get(eventName)?.({
+        payload: {
+          session_id: 'session-1',
+          worktree_id: 'worktree-1',
+          emitted_at_ms: Date.now(),
+          error: 'boom',
+        },
+      })
+      finishStaleLoad(stale)
+      await staleLoad
+
+      const items = queryClient.getQueryData<typeof stale>(recentKey)?.items
+      expect(items?.[0]?.session).toMatchObject({
+        last_run_status: expected,
+        waiting_for_input: false,
+      })
+      expect(items?.[1]).toBe(stale.items[1])
+    }
+  )
 })
 
 describe('useStreamingEvents Codex MCP elicitation', () => {

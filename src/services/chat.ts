@@ -2369,6 +2369,9 @@ export function useSendMessage() {
           ),
         }
       )
+      // chat:sending marked the Inbox row as running; a send that never
+      // started a run gets no chat:error to correct it.
+      queryClient.invalidateQueries({ queryKey: ['recent-worktrees'] })
 
       if (isCancellation) {
         logger.debug('Message cancelled', { sessionId })
