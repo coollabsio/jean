@@ -24,7 +24,7 @@ vi.mock('@/services/projects', () => ({
 }))
 
 describe('SessionUpdateLine', () => {
-  it('names each sub-session with its outcome and nothing else', () => {
+  it('names each sub-session and shows the messages after a click', async () => {
     render(
       <SessionUpdateLine
         updates={[
@@ -49,7 +49,14 @@ describe('SessionUpdateLine', () => {
     const line = screen.getByTestId('session-update-line')
     expect(line).toHaveTextContent('Write changelog finished, Check CI failed')
     expect(line).not.toHaveTextContent('Added 1.2.0 notes.')
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+
+    const toggle = screen.getByRole('button', { name: /Write changelog/ })
+    await userEvent.click(toggle)
+    expect(screen.getByText('Added 1.2.0 notes.')).toBeVisible()
+    expect(screen.getByText('Error: tests failed')).toBeVisible()
+
+    await userEvent.click(toggle)
+    expect(screen.queryByText('Added 1.2.0 notes.')).not.toBeInTheDocument()
   })
 })
 

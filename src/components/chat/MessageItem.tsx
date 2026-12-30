@@ -1034,7 +1034,7 @@ export const MessageItem = memo(function MessageItem({
 
   // Custom right-click menu replaces the unusable browser default on the thread.
   if (message.role === 'user') {
-    // Sub-session results live in the side panel; the stream keeps one line
+    // Sub-session results are one line in the stream; a click expands them
     const sessionUpdates = parseSessionUpdates(message.content)
     if (sessionUpdates) return <SessionUpdateLine updates={sessionUpdates} />
     return (

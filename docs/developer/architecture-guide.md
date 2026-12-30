@@ -349,7 +349,7 @@ the update turn writes no recap table. The text is one block per child
 lines, `---`, then the error and last reply) joined by blank lines, then a
 footer telling the model to reply briefly. The frontend
 (`src/components/chat/session-update.ts`) parses every block; the chat shows
-the update as one muted line, and the lead's sub-sessions live in `SubSessionPanel.tsx`: a
+the update as one muted line (a click expands each reply), and the lead's sub-sessions live in `SubSessionPanel.tsx`: a
 column docked right of the messages when the chat is at least `@4xl` wide,
 otherwise a strip above the composer. Sub-sessions have no tab in the session
 tab row (`topLevelTabs` in `session-lifecycle.ts`): the lead's tab stays active

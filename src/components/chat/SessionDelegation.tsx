@@ -1,5 +1,11 @@
 import { useCallback } from 'react'
 import { FolderGit2 } from '@/components/icons/reicon'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
+import { Markdown } from '@/components/ui/markdown'
 import { useWorktree } from '@/services/projects'
 import type { SessionDelegator } from '@/types/chat'
 import { openSessionInWorktree } from './open-session'
@@ -19,16 +25,38 @@ function useOpenSession(
 
 /**
  * One muted line in place of the update a lead receives when sub-sessions
- * finish. The details live in the lead's sub-session panel.
+ * finish. A click shows the message each sub-session sent.
  */
 export function SessionUpdateLine({ updates }: { updates: SessionUpdate[] }) {
   return (
-    <div
-      className="flex justify-center py-1 text-center text-xs text-muted-foreground"
+    <Collapsible
+      className="min-w-0 py-1 text-xs text-muted-foreground"
       data-testid="session-update-line"
     >
-      <span className="truncate">{describeSessionUpdates(updates)}</span>
-    </div>
+      <CollapsibleTrigger className="flex w-full min-w-0 cursor-pointer justify-center rounded-md text-center transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+        <span className="truncate">{describeSessionUpdates(updates)}</span>
+      </CollapsibleTrigger>
+      {/* Unmounts while closed, so the replies are parsed only when read */}
+      <CollapsibleContent>
+        <div className="mt-2 space-y-4 text-left">
+          {updates.map((update, index) => (
+            <div
+              key={`${update.sessionId}-${index}`}
+              className="min-w-0 border-l-2 border-border pl-3"
+            >
+              <div className="mb-1 font-medium text-foreground [overflow-wrap:anywhere]">
+                {describeSessionUpdates([update])}
+              </div>
+              {update.body ? (
+                <Markdown variant="tool-call">{update.body}</Markdown>
+              ) : (
+                <p>No message</p>
+              )}
+            </div>
+          ))}
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 
