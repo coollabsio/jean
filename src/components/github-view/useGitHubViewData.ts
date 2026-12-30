@@ -5,9 +5,12 @@ import {
   type UseQueryOptions,
   type UseQueryResult,
 } from '@tanstack/react-query'
+import type { ProjectCopies } from '@/components/command-palette/project-copies'
 import {
   buildContextLinkLookup,
   contextLinkUsageQueryOptions,
+  type ContextLinkMatch,
+  type ContextLinkRef,
 } from '@/hooks/useContextLinkUsage'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import {
@@ -37,6 +40,7 @@ import type {
   RepositoryAdvisory,
 } from '@/types/github'
 import type { Project } from '@/types/projects'
+import { LOCAL_SERVER_ID } from '@/types/server-resource'
 import {
   TAB_KINDS,
   entryKey,
@@ -57,6 +61,9 @@ interface ItemList {
 }
 
 type ListOptions = UseQueryOptions<unknown, Error, ItemList>
+
+const serverIdOf = (project: Project | undefined) =>
+  project?.serverId ?? LOCAL_SERVER_ID
 
 const EMPTY_LIST: ItemList = { items: [], hasMore: false }
 const KINDS: readonly GitHubViewKind[] = Object.values(TAB_KINDS).flat()
@@ -199,12 +206,15 @@ const combineSearch = (results: UseQueryResult<GitHubViewItem[], Error>[]) => ({
 export function useGitHubViewData({
   enabled,
   projects,
+  repos,
   tab,
   query,
   includeClosed,
 }: {
   enabled: boolean
   projects: Project[]
+  /** Repositories with their copies on the Jean servers */
+  repos: ProjectCopies[]
   tab: GitHubViewTab
   query: string
   includeClosed: boolean
@@ -265,33 +275,64 @@ export function useGitHubViewData({
   const found =
     searchEnabled && searchQuery === query.trim() ? search.data : null
 
+  // Worktrees can be in any copy of the repository. The copy that gets the
+  // sessions is first, so its worktrees are the first matches.
+  const copies = useMemo(
+    () =>
+      projects.map(project => [
+        project,
+        ...(
+          repos.find(repo => repo.copies.some(copy => copy.id === project.id))
+            ?.copies ?? []
+        ).filter(copy => copy.id !== project.id && !copy.offline),
+      ]),
+    [projects, repos]
+  )
+  const allCopies = useMemo(() => copies.flat(), [copies])
   const usage = useQueries({
-    queries: projects.map(project => ({
+    queries: allCopies.map(project => ({
       ...contextLinkUsageQueryOptions(project.id, project.path),
       enabled,
     })),
     combine: combineData,
   })
   const worktrees = useQueries({
-    queries: projects.map(project =>
+    queries: allCopies.map(project =>
       worktreesQueryOptions(project.id, queryClient, enabled)
     ),
     combine: combineData,
   })
   const { data: allSessions } = useAllSessions(enabled && projects.length > 0)
 
-  const lookups = useMemo(
-    () =>
-      projects.map((project, index) =>
+  /** Matches of an item in every copy, one function per project. */
+  const matchers = useMemo(() => {
+    const lookups = new Map(
+      allCopies.map((copy, index) => [
+        copy.id,
         buildContextLinkLookup({
-          projectId: project.id,
+          projectId: copy.id,
           usage: usage[index],
           worktrees: worktrees[index],
           allSessions,
-        })
-      ),
-    [allSessions, projects, usage, worktrees]
-  )
+        }),
+      ])
+    )
+    return copies.map(
+      ([project, ...others]) =>
+        (ref: ContextLinkRef): ContextLinkMatch[] => [
+          ...(lookups.get(project?.id ?? '')?.getMatches(ref) ?? []),
+          ...others.flatMap(copy =>
+            (lookups.get(copy.id)?.getMatches(ref) ?? []).map(match => ({
+              ...match,
+              projectId: copy.id,
+              ...(serverIdOf(copy) !== serverIdOf(project) && {
+                serverName: copy.serverName ?? 'Local',
+              }),
+            }))
+          ),
+        ]
+    )
+  }, [allCopies, allSessions, copies, usage, worktrees])
 
   const groups = useMemo<GitHubViewGroup[]>(
     () =>
@@ -311,7 +352,7 @@ export function useGitHubViewData({
         const primaryRemote = primaryGitHubRemote(sources)
         const hasMultipleRemotes =
           new Set(sources.map(s => s.remote?.trim()).filter(Boolean)).size > 1
-        const lookup = lookups[index]
+        const getMatches = matchers[index]
         return {
           project,
           entries: visibleItems(
@@ -324,14 +365,14 @@ export function useGitHubViewData({
             project,
             item,
             matches:
-              lookup &&
+              getMatches &&
               ((item.kind !== 'issue' && item.kind !== 'pr') ||
                 reusesPrimaryGitHubSource(
                   item.data,
                   hasMultipleRemotes,
                   primaryRemote
                 ))
-                ? lookup.getMatches(itemRef(item))
+                ? getMatches(itemRef(item))
                 : [],
           })),
           isLoading: results.some(result => result?.isPending),
@@ -340,7 +381,7 @@ export function useGitHubViewData({
           showSource: distinctGitHubRepos(sources).length > 1,
         }
       }),
-    [found, includeClosed, lists, lookups, projects, query, tab]
+    [found, includeClosed, lists, matchers, projects, query, tab]
   )
 
   /** Open items per tab; undefined until every project has loaded. */

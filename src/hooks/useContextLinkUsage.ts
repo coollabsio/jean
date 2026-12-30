@@ -37,6 +37,10 @@ export interface ContextLinkMatch {
   worktreePath: string
   sessionId?: string
   sessionName?: string
+  /** Set when the worktree is in another copy of the project */
+  projectId?: string
+  /** Set when that copy is on another Jean server */
+  serverName?: string
 }
 
 interface ContextLinkUsageResponse {
@@ -245,15 +249,20 @@ export function useContextLinkUsage({
   )
 }
 
-/** "worktree › session"; only the session name inside the current worktree */
+/**
+ * "worktree › session", with the server first when it is another one. Only
+ * the session name inside the current worktree.
+ */
 export function contextLinkMatchLabel(
   match: ContextLinkMatch,
   currentWorktreeId?: string
 ): string {
-  if (!match.sessionName) return match.worktreeName
-  return match.worktreeId === currentWorktreeId
-    ? match.sessionName
-    : `${match.worktreeName} › ${match.sessionName}`
+  if (match.sessionName && match.worktreeId === currentWorktreeId)
+    return match.sessionName
+  // The server is first: narrow rows cut the end of the label.
+  return [match.serverName, match.worktreeName, match.sessionName]
+    .filter(Boolean)
+    .join(' › ')
 }
 
 /** Open the worktree/session of a match, keeping the current presentation */

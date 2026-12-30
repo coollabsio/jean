@@ -44,7 +44,7 @@ export interface GitHubViewEntry {
   key: string
   project: Project
   item: GitHubViewItem
-  /** Existing worktrees/sessions of this item */
+  /** Existing worktrees/sessions of this item, on every Jean server */
   matches: ContextLinkMatch[]
 }
 

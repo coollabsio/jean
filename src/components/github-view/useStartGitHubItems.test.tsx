@@ -152,6 +152,29 @@ describe('useStartGitHubItems', () => {
     expect(useUIStore.getState().githubViewOpen).toBe(false)
   })
 
+  it('opens a worktree on another server in the project of that server', async () => {
+    const result = setup()
+    const match = {
+      worktreeId: 'dev:wt-old',
+      worktreeName: 'old',
+      worktreePath: '/old',
+      projectId: 'dev:api',
+      serverName: 'Dev server',
+    }
+    await act(() =>
+      result.current.start(entry('api', 7, [match]), 'start', true)
+    )
+    expect(toast.info).toHaveBeenCalledWith(
+      expect.stringContaining('already in Dev server › old'),
+      expect.anything()
+    )
+    await act(() =>
+      result.current.start(entry('api', 7, [match]), 'start', false)
+    )
+    expect(created()).toEqual([])
+    expect(useProjectsStore.getState().selectedProjectId).toBe('dev:api')
+  })
+
   it('ignores a second click while the first one is in progress', async () => {
     const result = setup()
     await act(() =>

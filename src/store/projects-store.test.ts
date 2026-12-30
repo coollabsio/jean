@@ -389,3 +389,19 @@ describe('bulk sidebar expansion', () => {
     ])
   })
 })
+
+describe('GitHub view projects', () => {
+  it('adds one copy, moves it to another server, and removes any copy', () => {
+    useProjectsStore.setState({ githubViewProjectIds: ['api'] })
+    const { toggleGitHubViewProject, replaceGitHubViewProject } =
+      useProjectsStore.getState()
+    const ids = () => useProjectsStore.getState().githubViewProjectIds
+
+    toggleGitHubViewProject(['web', 'dev:web'])
+    expect(ids()).toEqual(['api', 'web'])
+    replaceGitHubViewProject('web', 'dev:web')
+    expect(ids()).toEqual(['api', 'dev:web'])
+    toggleGitHubViewProject(['web', 'dev:web'])
+    expect(ids()).toEqual(['api'])
+  })
+})

@@ -7,6 +7,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
 } from 'react'
+import { groupProjectCopies } from '@/components/command-palette/project-copies'
 import { GitHubItemPanel } from '@/components/github/GitHubItemPanel'
 import {
   AlertCircle,
@@ -18,6 +19,7 @@ import {
   X,
 } from '@/components/icons/reicon'
 import { ProjectAvatar } from '@/components/projects/ProjectAvatar'
+import { RunOnSelect } from '@/components/projects/RunOnSelect'
 import { ForgeCliAuthError } from '@/components/shared/ForgeCliAuthError'
 import { LinuxWindowControls } from '@/components/titlebar/LinuxWindowControls'
 import { Button } from '@/components/ui/button'
@@ -44,6 +46,7 @@ import { getModifierSymbol, isClientLinux, isClientMacOS } from '@/lib/platform'
 import { SettingsTargetProvider } from '@/lib/settings-target'
 import { cn } from '@/lib/utils'
 import { isGhAuthError, isUnsupportedGitHubRepoError } from '@/services/github'
+import { useProjectRepoKeys } from '@/services/project-server-targets'
 import { useProjects } from '@/services/projects'
 import { useProjectsStore } from '@/store/projects-store'
 import { useUIStore, type InvestigationOverride } from '@/store/ui-store'
@@ -111,18 +114,37 @@ export function GitHubView() {
       ),
     [allProjects]
   )
-  const projects = useMemo(
-    () =>
-      addedIds.flatMap(id => available.filter(project => project.id === id)),
-    [addedIds, available]
+  // Copies of one repository on several Jean servers are one project here.
+  const repoKeys = useProjectRepoKeys(available, open)
+  const accessedAt = useProjectsStore(state => state.projectAccessTimestamps)
+  const repos = useMemo(
+    () => groupProjectCopies(available, repoKeys, accessedAt),
+    [accessedAt, available, repoKeys]
   )
+  const projects = useMemo(() => {
+    const added = addedIds.flatMap(id =>
+      available.filter(project => project.id === id)
+    )
+    const keyOf = (project: Project) => repoKeys.get(project.id) ?? project.id
+    return added.filter(
+      (project, index) =>
+        added.findIndex(other => keyOf(other) === keyOf(project)) === index
+    )
+  }, [addedIds, available, repoKeys])
   const projectIds = useMemo(
     () => projects.map(project => project.id),
     [projects]
   )
 
   const { groups, counts, isSearching, isRefreshing, refresh } =
-    useGitHubViewData({ enabled: open, projects, tab, query, includeClosed })
+    useGitHubViewData({
+      enabled: open,
+      projects,
+      repos,
+      tab,
+      query,
+      includeClosed,
+    })
   const { start, investigateAll, startingKeys, isBulkStarting } =
     useStartGitHubItems(investigation)
 
@@ -221,7 +243,7 @@ export function GitHubView() {
     setHeldEmpty(next ? isEmpty : null)
   const projectsButton = (
     <ProjectsPicker
-      projects={available}
+      repos={repos}
       addedIds={projectIds}
       align="end"
       onOpenChange={handlePickerOpenChange}
@@ -276,7 +298,9 @@ export function GitHubView() {
               className={cn(
                 'flex h-10 shrink-0 items-center gap-3 border-b border-border px-3',
                 native && isClientLinux && 'pr-0',
-                native && isClientMacOS && 'pl-20'
+                native &&
+                  isClientMacOS &&
+                  'pl-[calc(var(--mac-titlebar-action-left-inset,68px)+20px)]'
               )}
             >
               <DialogTitle className="flex shrink-0 items-center gap-2 text-sm font-medium max-sm:sr-only">
@@ -307,7 +331,7 @@ export function GitHubView() {
             {isEmpty ? (
               <EmptyView>
                 <ProjectsPicker
-                  projects={available}
+                  repos={repos}
                   addedIds={projectIds}
                   align="center"
                   onOpenChange={handlePickerOpenChange}
@@ -496,29 +520,39 @@ function GroupHeader({
 }) {
   const Chevron = collapsed ? ChevronRight : ChevronDown
   return (
-    <button
-      type="button"
-      aria-expanded={!collapsed}
-      onClick={onToggle}
-      className="mt-1 mb-0.5 flex h-7 w-full items-center gap-1.5 rounded-md bg-muted/50 px-2 text-left text-xs transition-colors hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <Chevron className="size-3 shrink-0 text-muted-foreground" />
-      <ProjectAvatar project={group.project} />
-      <span className="truncate font-medium">{group.project.name}</span>
-      {group.isLoading ? (
-        <Loader2 className="size-3 animate-spin text-muted-foreground" />
-      ) : (
-        <span className="tabular-nums text-muted-foreground">
-          {group.entries.length}
-          {group.hasMore && '+'}
-        </span>
-      )}
-      {group.project.serverName && (
-        <span className="ml-auto truncate text-muted-foreground">
-          {group.project.serverName}
-        </span>
-      )}
-    </button>
+    <div className="mt-1 mb-0.5 flex h-7 items-center rounded-md bg-muted/50 text-xs transition-colors hover:bg-muted">
+      <button
+        type="button"
+        aria-expanded={!collapsed}
+        onClick={onToggle}
+        className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Chevron className="size-3 shrink-0 text-muted-foreground" />
+        <ProjectAvatar project={group.project} />
+        <span className="truncate font-medium">{group.project.name}</span>
+        {group.isLoading ? (
+          <Loader2 className="size-3 animate-spin text-muted-foreground" />
+        ) : (
+          <span className="tabular-nums text-muted-foreground">
+            {group.entries.length}
+            {group.hasMore && '+'}
+          </span>
+        )}
+      </button>
+      {/* The view must not use keys typed in this menu or its clone dialog. */}
+      <div onKeyDown={event => event.stopPropagation()}>
+        <RunOnSelect
+          sourceProjectId={group.project.id}
+          value={group.project.id}
+          onChange={nextId =>
+            useProjectsStore
+              .getState()
+              .replaceGitHubViewProject(group.project.id, nextId)
+          }
+          variant="strip"
+        />
+      </div>
+    </div>
   )
 }
 

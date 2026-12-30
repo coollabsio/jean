@@ -1007,9 +1007,9 @@ Shared infrastructure in `src/components/chat/`:
 
 `src/components/github-view/` is a full-screen dialog with the issues, PRs, discussions, and security items of several projects. Open it from the title bar, the sidebar footer (also on mobile), the command palette (`open-github-view`), or `Cmd/Ctrl+Shift+G` (`open_github_view`). `ui-store.githubViewOpen` controls it.
 
-- **Projects**: the view starts empty. The user adds projects in `ProjectsPicker`. The IDs are in `projects-store.githubViewProjectIds` and persist in the client view state, so each device has its own list. Only GitHub projects can be added.
+- **Projects**: the view starts empty. The user adds projects in `ProjectsPicker`. The IDs are in `projects-store.githubViewProjectIds` and persist in the client view state, so each device has its own list. Only GitHub projects can be added. Copies of one repository on several Jean servers are one entry (`groupProjectCopies`): the copy on the server last chosen in "Run on" is added, else the copy used last. The "Run on" menu in the project header moves the entry to another server.
 - **Data**: `useGitHubViewData` runs one query per project and item type. It uses the same `*QueryOptions` builders as the New Session window, so both share the cache. The active tab loads first; the other tabs load after it for their counts.
-- **Start**: `useStartGitHubItems` creates the worktree in the project of the row. An item that already has a worktree is not started again.
+- **Start**: `useStartGitHubItems` creates the worktree in the project of the row. An item that already has a worktree, in any online copy of the repository, is not started again: a match in another copy has its `projectId`, and its `serverName` when it is on another server.
 - **Toasts**: while the bulk bar shows, the dialog has `data-github-view-bulk`, and `src/App.css` moves the toasts above the bar.
 - **Click meaning**: rows are shared with the New Session window, where Cmd/Ctrl+click starts in the background. `BackgroundByDefaultContext` inverts this: in the GitHub view a click starts in the background and Cmd/Ctrl+click opens the session. A new shared row must use `useIsBackgroundClick`, not read the modifier keys itself.
 

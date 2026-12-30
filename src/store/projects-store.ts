@@ -162,7 +162,10 @@ interface ProjectsUIState {
   setProjectsExpanded: (ids: readonly string[], expanded: boolean) => void
   setWorktreesExpanded: (ids: readonly string[], expanded: boolean) => void
   setSidebarSectionCollapsed: (id: string, collapsed: boolean) => void
-  toggleGitHubViewProject: (projectId: string) => void
+  /** Removes every copy of a repository, or adds the first one. */
+  toggleGitHubViewProject: (copyIds: string[]) => void
+  /** Moves a repository of the view to its copy on another Jean server. */
+  replaceGitHubViewProject: (projectId: string, nextId: string) => void
 
   setAddProjectDialogOpen: (
     open: boolean,
@@ -750,15 +753,35 @@ export const useProjectsStore = create<ProjectsUIState>()(
           'setSidebarSectionCollapsed'
         ),
 
-      toggleGitHubViewProject: projectId =>
+      toggleGitHubViewProject: copyIds =>
         set(
-          state => ({
-            githubViewProjectIds: state.githubViewProjectIds.includes(projectId)
-              ? state.githubViewProjectIds.filter(id => id !== projectId)
-              : [...state.githubViewProjectIds, projectId],
-          }),
+          state => {
+            const others = state.githubViewProjectIds.filter(
+              id => !copyIds.includes(id)
+            )
+            const wasAdded = others.length < state.githubViewProjectIds.length
+            return {
+              githubViewProjectIds: wasAdded
+                ? others
+                : [...others, ...copyIds.slice(0, 1)],
+            }
+          },
           undefined,
           'toggleGitHubViewProject'
+        ),
+
+      replaceGitHubViewProject: (projectId, nextId) =>
+        set(
+          state =>
+            projectId === nextId
+              ? state
+              : {
+                  githubViewProjectIds: state.githubViewProjectIds
+                    .filter(id => id !== nextId)
+                    .map(id => (id === projectId ? nextId : id)),
+                },
+          undefined,
+          'replaceGitHubViewProject'
         ),
 
       // Dialog actions

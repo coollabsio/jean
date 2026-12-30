@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { Search } from '@/components/icons/reicon'
+import type { ProjectCopies } from '@/components/command-palette/project-copies'
 import { ProjectAvatar } from '@/components/projects/ProjectAvatar'
 import { Checkbox } from '@/components/ui/checkbox'
 import { PickerPopover } from '@/components/ui/picker-popover'
@@ -8,6 +9,7 @@ import { normalizeRepoKey } from '@/lib/repo-key'
 import { invokeForServer } from '@/lib/transport'
 import { gitProviderQueryOptions } from '@/services/git-provider'
 import {
+  getRememberedServerForRepo,
   projectOriginUrlsQueryKey,
   type OriginUrls,
 } from '@/services/project-server-targets'
@@ -43,16 +45,30 @@ function useRepoSlugs(projects: Project[], enabled: boolean) {
   }
 }
 
+/**
+ * Copies of a repository, the one that gets the sessions first: the server
+ * last chosen in "Run on", else the copy that was used last.
+ */
+function copyIdsToAdd({ copies, repoKey }: ProjectCopies): string[] {
+  const remembered = repoKey && getRememberedServerForRepo(repoKey)
+  const isPreferred = (copy: Project) =>
+    !copy.offline && serverIdOf(copy) === remembered
+  return [
+    ...copies.filter(isPreferred),
+    ...copies.filter(copy => !isPreferred(copy)),
+  ].map(copy => copy.id)
+}
+
 /** Dropdown with search and checkboxes that sets the projects of the view. */
 export function ProjectsPicker({
-  projects,
+  repos,
   addedIds,
   align,
   onOpenChange,
   children,
 }: {
-  /** Every project that can be added */
-  projects: Project[]
+  /** Every repository that can be added, with its copies on the Jean servers */
+  repos: ProjectCopies[]
   addedIds: string[]
   align: 'center' | 'end'
   onOpenChange: (open: boolean) => void
@@ -65,6 +81,7 @@ export function ProjectsPicker({
   // jump to the other group under the pointer.
   const [initialIds, setInitialIds] = useState(addedIds)
   const toggle = useProjectsStore(state => state.toggleGitHubViewProject)
+  const projects = useMemo(() => repos.map(repo => repo.primary), [repos])
   const slugOf = useRepoSlugs(projects, open)
   const providers = useQueries({
     queries: projects.map(project => ({
@@ -72,28 +89,28 @@ export function ProjectsPicker({
       enabled: open,
     })),
   })
-  const serverCount = new Set(projects.map(serverIdOf)).size
 
   const term = search.trim().toLowerCase()
-  const shown = projects.filter((project, index) => {
-    if (addedIds.includes(project.id) || initialIds.includes(project.id))
-      return !term || project.name.toLowerCase().includes(term)
+  const has = (ids: string[], { copies }: ProjectCopies) =>
+    copies.some(copy => ids.includes(copy.id))
+  const shown = repos.filter((repo, index) => {
+    const isKept = has(addedIds, repo) || has(initialIds, repo)
     const provider = providers[index]?.data?.provider
-    if (provider && provider !== 'github') return false
+    if (!isKept && provider && provider !== 'github') return false
     return (
       !term ||
-      project.name.toLowerCase().includes(term) ||
-      slugOf(project)?.toLowerCase().includes(term)
+      repo.copies.some(copy => copy.name.toLowerCase().includes(term)) ||
+      slugOf(repo.primary)?.toLowerCase().includes(term)
     )
   })
   const sections = [
     {
       label: 'In this view',
-      items: shown.filter(project => initialIds.includes(project.id)),
+      items: shown.filter(repo => has(initialIds, repo)),
     },
     {
       label: initialIds.length > 0 ? 'Other projects' : 'Your projects',
-      items: shown.filter(project => !initialIds.includes(project.id)),
+      items: shown.filter(repo => !has(initialIds, repo)),
     },
   ]
 
@@ -133,27 +150,28 @@ export function ProjectsPicker({
                 <div className="px-2 pt-1.5 pb-0.5 text-xs text-muted-foreground">
                   {section.label}
                 </div>
-                {section.items.map(project => (
-                  <label
-                    key={project.id}
-                    className="flex h-10 cursor-pointer items-center gap-2 rounded-md px-2 text-sm hover:bg-accent md:h-8"
-                  >
-                    <Checkbox
-                      checked={addedIds.includes(project.id)}
-                      onCheckedChange={() => toggle(project.id)}
-                      className="size-4"
-                    />
-                    <ProjectAvatar project={project} />
-                    <span className="max-w-[60%] shrink-0 truncate">
-                      {project.name}
-                    </span>
-                    <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">
-                      {[slugOf(project), serverCount > 1 && project.serverName]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </label>
-                ))}
+                {section.items.map(repo => {
+                  const project = repo.primary
+                  return (
+                    <label
+                      key={project.id}
+                      className="flex h-10 cursor-pointer items-center gap-2 rounded-md px-2 text-sm hover:bg-accent md:h-8"
+                    >
+                      <Checkbox
+                        checked={has(addedIds, repo)}
+                        onCheckedChange={() => toggle(copyIdsToAdd(repo))}
+                        className="size-4"
+                      />
+                      <ProjectAvatar project={project} />
+                      <span className="max-w-[60%] shrink-0 truncate">
+                        {project.name}
+                      </span>
+                      <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">
+                        {slugOf(project)}
+                      </span>
+                    </label>
+                  )
+                })}
               </section>
             )
         )}

@@ -152,11 +152,11 @@ export function useStartGitHubItems(
       const open = (
         match: Pick<
           ContextLinkMatch,
-          'worktreeId' | 'worktreePath' | 'sessionId'
+          'worktreeId' | 'worktreePath' | 'sessionId' | 'projectId'
         >
       ) => {
         useUIStore.getState().setGitHubViewOpen(false)
-        openProjectMatch(project.id, match)
+        openProjectMatch(match.projectId ?? project.id, match)
       }
 
       const match = action === 'stack' ? undefined : entry.matches[0]
