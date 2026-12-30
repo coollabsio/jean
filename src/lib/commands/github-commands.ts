@@ -1,7 +1,7 @@
 import {
   Activity,
   CircleDot,
-  LayoutList,
+  PullRequestIcon,
   GitPullRequest,
 } from '@/components/icons/reicon'
 import type { AppCommand } from './types'
@@ -19,7 +19,7 @@ export const githubCommands: AppCommand[] = [
     id: 'open-github-view',
     label: 'Open Issues & PRs',
     description: 'Issues, PRs, security, and tracker items of all projects',
-    icon: LayoutList,
+    icon: PullRequestIcon,
     group: 'github',
     keywords: [
       'github',

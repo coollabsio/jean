@@ -155,18 +155,17 @@ describe('ProjectsSidebar header, footer and folder creation', () => {
     expect(useUIStore.getState().leftSidebarVisible).toBe(false)
   })
 
-  it('opens the New Worktree modal on the PR tab once a project is selected', async () => {
+  it('opens the Issues & PRs view from the footer without a selected project', async () => {
     const user = userEvent.setup()
+    useUIStore.setState({ githubViewOpen: false })
     render(<ProjectsSidebar />)
-    expect(screen.getByRole('button', { name: 'Pull requests' })).toBeDisabled()
 
-    useProjectsStore.setState({ selectedProjectId: 'project-1' })
     await user.click(
-      await screen.findByRole('button', { name: 'Pull requests' })
+      screen.getByRole('button', { name: 'Issues & PRs of all projects' })
     )
 
-    expect(useUIStore.getState().newWorktreeModalOpen).toBe(true)
-    expect(useUIStore.getState().newWorktreeModalDefaultTab).toBe('prs')
+    expect(useUIStore.getState().githubViewOpen).toBe(true)
+    useUIStore.setState({ githubViewOpen: false })
   })
 
   it('closes the mobile drawer from the header only on mobile', async () => {
