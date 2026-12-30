@@ -1223,7 +1223,7 @@ export const CompactMessageList = memo(
                 {showLatestText && (
                   <div className="pb-4">
                     {latestTextMarkdown}
-                    {inlineQuestion && onSendAnswer && (
+                    {inlineQuestion && !item.parallelParts && onSendAnswer && (
                       <InlineQuestionOptions
                         questions={inlineQuestion.questions}
                         disabled={isSending}
@@ -1233,6 +1233,7 @@ export const CompactMessageList = memo(
                     {item.parallelParts && onSendAnswer && (
                       <ParallelPlanCard
                         parts={item.parallelParts}
+                        questions={inlineQuestion?.questions}
                         worktreeId={worktreeId}
                         sessionId={sessionId}
                         disabled={isSending}

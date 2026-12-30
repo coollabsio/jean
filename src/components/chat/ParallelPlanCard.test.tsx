@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { chatQueryKeys } from '@/services/chat'
 import { fireEvent, render, screen } from '@/test/test-utils'
 import { defaultPreferences, type AppPreferences } from '@/types/preferences'
+import type { InlineQuestion } from './inline-question-utils'
 import { ParallelPlanCard } from './ParallelPlanCard'
 
 const state = vi.hoisted(() => ({ preferences: null as unknown }))
@@ -47,12 +48,13 @@ function preferences(patch: Partial<AppPreferences> = {}): AppPreferences {
 
 const queryClient = new QueryClient()
 
-function renderCard() {
+function renderCard(questions?: InlineQuestion[]) {
   const onSend = vi.fn()
   render(
     <QueryClientProvider client={queryClient}>
       <ParallelPlanCard
         parts={['F1: fix a', 'F2: fix b']}
+        questions={questions}
         sessionId="s"
         disabled={false}
         onSend={onSend}
@@ -143,5 +145,48 @@ describe('ParallelPlanCard', () => {
     })
     renderCard()
     expect(start()).toBeDisabled()
+  })
+
+  it('starts only the picked parts', () => {
+    const onSend = renderCard()
+    fireEvent.click(screen.getByRole('button', { name: /^F1/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start 1 sub-agent' }))
+    const message = onSend.mock.calls[0]?.[0]
+    expect(message).toContain('1. F2: fix b')
+    expect(message).not.toContain('F1')
+  })
+
+  describe('with a question', () => {
+    const question = { question: 'Mode?', options: ['Hash', 'Full'] }
+    const pick = (name: RegExp) =>
+      fireEvent.click(screen.getByRole('button', { name }))
+
+    it('sends the answer and starts the parts in one message', () => {
+      const onSend = renderCard([{ ...question, multiple: false }])
+      pick(/Full/)
+      expect(onSend).not.toHaveBeenCalled()
+      pick(/^Send and start 2 sub-agents$/)
+      expect(onSend).toHaveBeenCalledTimes(1)
+      expect(onSend.mock.calls[0]?.[0]).toMatch(
+        /^2\. Full\n[\s\S]*Run these parts in parallel:\n\n1\. F1: fix a/
+      )
+    })
+
+    it('sends only the answer when all parts are cleared', () => {
+      const onSend = renderCard([{ ...question, multiple: true }])
+      pick(/^Run in parallel$/)
+      const send = screen.getByRole('button', { name: 'Send answer' })
+      expect(send).toBeDisabled()
+      pick(/Hash/)
+      fireEvent.click(send)
+      expect(onSend).toHaveBeenCalledWith('1. Hash')
+    })
+
+    it('still asks while the preferences load', () => {
+      state.preferences = null
+      const onSend = renderCard([{ ...question, multiple: false }])
+      pick(/Hash/)
+      expect(onSend).toHaveBeenCalledWith('1. Hash')
+    })
   })
 })

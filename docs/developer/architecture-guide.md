@@ -391,13 +391,15 @@ with a fenced `parallel` block of 2 to 10 parts, one per line, when 2 or more
 items are open, also when it asks the user a question
 (`parallelPlanInstruction` in `internal/chat/prompt_text.go`). Only turns that carry the parallel execution
 prompt get it, so delegated children and result updates do not. The chat removes
-the block from the text of the last message and shows `ParallelPlanCard` below
-the question buttons. Its button sends a normal user message that asks for one
-`delegate_task` call, so the mode limits and the file checks above still apply.
+the block from the text of the last message and shows `ParallelPlanCard`, which
+also shows the numbered questions of that message (`QuestionRows`). Without a
+`parallel` block, `InlineQuestionOptions` shows them. The parts are folded into
+one row below a question, and the user can clear parts. The button sends one
+normal user message with the answers and a request for one `delegate_task` call, so the mode limits and the file checks above still apply.
 The model, backend and effort come from the "Parallel Execution" magic prompt
 (`parallel_execution_model`, `_backend`, `_effort`); a change in the card is for
 that start only. A part can have its own model in the card; "Default" follows
-the "Sub-agents" row. The "Review" row says who checks the results
+the model next to the button. The review choice says who checks the results
 (`parallel_review_mode`): nobody (`off`), the lead (`parent`, the default), or
 one read-only (`plan`) sub-session per part (`sub_sessions`), on
 `parallel_review_model` or else the model of the session. With `sub_sessions`

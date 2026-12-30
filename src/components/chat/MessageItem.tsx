@@ -930,7 +930,7 @@ export const MessageItem = memo(function MessageItem({
         </>
       )}
 
-      {shownInlineQuestion && onSendAnswer && (
+      {shownInlineQuestion && !shownParallelPlan && onSendAnswer && (
         <InlineQuestionOptions
           questions={shownInlineQuestion.questions}
           disabled={isSending}
@@ -940,6 +940,7 @@ export const MessageItem = memo(function MessageItem({
       {shownParallelPlan && onSendAnswer && (
         <ParallelPlanCard
           parts={shownParallelPlan.parts}
+          questions={shownInlineQuestion?.questions}
           worktreeId={worktreeId}
           sessionId={sessionId}
           disabled={isSending}

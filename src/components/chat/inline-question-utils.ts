@@ -184,6 +184,22 @@ export function withoutInlineQuestions(
     : text
 }
 
+/** `picks` after a click on an option. A click on a picked option clears it. */
+export function togglePick(
+  questions: InlineQuestion[],
+  picks: number[][],
+  questionIndex: number,
+  optionIndex: number
+): number[][] {
+  return questions.map((q, i) => {
+    const picked = picks[i] ?? []
+    if (i !== questionIndex) return picked
+    if (picked.includes(optionIndex))
+      return picked.filter(index => index !== optionIndex)
+    return q.multiple ? [...picked, optionIndex] : [optionIndex]
+  })
+}
+
 /**
  * User reply for the picked options: "N. option" per pick. With more than
  * one question, each answer block starts with its question.

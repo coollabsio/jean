@@ -40,17 +40,26 @@ export function splitPart(part: string): { title: string; detail: string } {
 export const PARALLEL_REVIEW_MODES: readonly {
   value: ParallelReviewMode
   label: string
+  /** Next to the start button */
+  summary: string
   description: string
 }[] = [
-  { value: 'off', label: 'Off', description: 'Only run the checks' },
+  {
+    value: 'off',
+    label: 'Off',
+    summary: 'No review',
+    description: 'Only run the checks',
+  },
   {
     value: 'parent',
     label: 'Parent session',
+    summary: 'Parent reviews',
     description: 'Reviews all parts together',
   },
   {
     value: 'sub_sessions',
     label: 'Sub-sessions',
+    summary: 'Sub-sessions review',
     description: 'One reviewer per part',
   },
 ]
@@ -98,7 +107,9 @@ export function parallelPlanMessage(
   parts: string[],
   /** One per part */
   agents: DelegateAgent[],
-  review: ParallelReview
+  review: ParallelReview,
+  /** The user's answer to the questions of the same message */
+  answer = ''
 ): string {
   const models = agents.map(describeAgent)
   const useModels =
@@ -106,6 +117,12 @@ export function parallelPlanMessage(
       ? `Use ${models[0]} for every target.`
       : `Use these models: ${models.map((model, index) => `part ${index + 1}: ${model}`).join('; ')}.`
   return [
+    ...(answer
+      ? [
+          answer,
+          'Do first what the parts depend on. If an answer changes a part or makes it unnecessary, change or drop that part. Do the rest after you start the parts.',
+        ]
+      : []),
     'Run these parts in parallel:',
     parts.map((part, index) => `${index + 1}. ${part}`).join('\n'),
     `Start them with one Jean MCP \`delegate_task\` call, one target per part. ${useModels} List the files of each part, so that all parts can edit. Use absolute paths for files outside this worktree.`,
