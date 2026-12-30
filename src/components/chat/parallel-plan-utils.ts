@@ -2,6 +2,7 @@ import type { ParallelReviewMode } from '@/types/preferences'
 
 /** The recap's `parallel` block: one independent part of the open work per line. */
 const BLOCK_RE = /^```parallel[ \t]*\n([\s\S]*?)\n```[ \t]*$/m
+const FILES_RE = /\s+\(?Files?: .*$/
 const MARKER_RE = /^\s*(?:[-*]|\d{1,2}[.)])\s+/
 
 export interface ParallelPlan {
@@ -24,12 +25,16 @@ export function splitParallelPlan(text: string): ParallelPlan | null {
   return { parts, rest: [before, after].filter(Boolean).join('\n\n') }
 }
 
-/** "F1: fix the lease" → title "F1", detail "fix the lease" */
+/**
+ * What the card shows of a part: "F1: fix the lease. Files: a.go" → title
+ * "F1", detail "fix the lease." The files are only for the sub-session.
+ */
 export function splitPart(part: string): { title: string; detail: string } {
-  const separator = part.indexOf(': ')
+  const shown = part.replace(FILES_RE, '') || part
+  const separator = shown.indexOf(': ')
   return separator > 0
-    ? { title: part.slice(0, separator), detail: part.slice(separator + 2) }
-    : { title: part, detail: '' }
+    ? { title: shown.slice(0, separator), detail: shown.slice(separator + 2) }
+    : { title: shown, detail: '' }
 }
 
 export const PARALLEL_REVIEW_MODES: readonly {

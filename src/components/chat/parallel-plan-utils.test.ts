@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { parseInlineQuestions } from './inline-question-utils'
-import { parallelPlanMessage, splitParallelPlan } from './parallel-plan-utils'
+import {
+  parallelPlanMessage,
+  splitParallelPlan,
+  splitPart,
+} from './parallel-plan-utils'
 
 describe('splitParallelPlan', () => {
   it('takes the parts out and leaves the question readable', () => {
@@ -22,6 +26,17 @@ describe('splitParallelPlan', () => {
     ['a block that still streams', '```parallel\nF1: a\nF2: b'],
   ])('ignores %s', (_, text) => {
     expect(splitParallelPlan(text)).toBeNull()
+  })
+})
+
+describe('splitPart', () => {
+  it.each([
+    ['F1: fix the lease. Files: `a.go`, b/c.go', 'F1', 'fix the lease.'],
+    ['F1: fix the lease (File: a.go)', 'F1', 'fix the lease'],
+    ['F1: remove the Files tab', 'F1', 'remove the Files tab'],
+    ['Fix the lease. Files: a.go', 'Fix the lease.', ''],
+  ])('shows %s without its files', (part, title, detail) => {
+    expect(splitPart(part)).toEqual({ title, detail })
   })
 })
 

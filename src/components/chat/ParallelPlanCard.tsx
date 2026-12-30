@@ -189,17 +189,20 @@ export function ParallelPlanCard({
   return (
     <section
       aria-label="Run in parallel"
-      className="mt-3 flex max-w-2xl flex-col items-start gap-2.5"
+      className="mt-3 flex w-full flex-col items-start gap-2.5"
     >
       <h3 className="text-xs font-medium text-muted-foreground">
         Run in parallel
       </h3>
-      <div className="w-full divide-y rounded-lg border text-sm">
-        <ol className="grid grid-cols-[fit-content(40%)_minmax(0,1fr)] gap-x-3 gap-y-2.5 px-3.5 py-3">
+      <div className="w-full divide-y rounded-md bg-muted/60 text-sm">
+        <ol className="flex flex-col gap-3 px-3.5 py-3 md:grid md:grid-cols-[fit-content(40%)_minmax(0,1fr)] md:gap-x-4 md:gap-y-2.5">
           {parts.map((part, index) => {
             const { title, detail } = splitPart(part)
             return (
-              <li key={`${index}-${part}`} className="contents">
+              <li
+                key={`${index}-${part}`}
+                className="flex flex-col gap-0.5 md:contents"
+              >
                 {detail && (
                   <span className="break-words text-muted-foreground">
                     <InlineCode text={title} />
@@ -208,7 +211,7 @@ export function ParallelPlanCard({
                 <div
                   className={cn(
                     'flex min-w-0 flex-col items-start gap-x-4 gap-y-1 md:flex-row md:justify-between',
-                    !detail && 'col-span-2'
+                    !detail && 'md:col-span-2'
                   )}
                 >
                   <span className="min-w-0 max-w-full break-words">
