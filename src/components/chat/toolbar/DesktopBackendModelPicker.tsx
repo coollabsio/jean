@@ -1,4 +1,4 @@
-import { ChevronsUpDown, Zap } from '@/components/icons/reicon'
+import { ChevronDown, ChevronsUpDown, Zap } from '@/components/icons/reicon'
 import {
   createElement,
   useCallback,
@@ -76,6 +76,8 @@ interface DesktopBackendModelPickerProps {
   footer?: ReactNode
   /** Extra text after the model name in the trigger */
   triggerSuffix?: ReactNode
+  /** Text trigger without icon and box, for a row in a card */
+  plainTrigger?: boolean
   /** Close after a model pick. False keeps the picker open for more changes. */
   closeOnSelect?: boolean
 }
@@ -100,6 +102,7 @@ export function DesktopBackendModelPicker({
   sidePanel,
   footer,
   triggerSuffix,
+  plainTrigger = false,
   closeOnSelect = true,
 }: DesktopBackendModelPickerProps) {
   const isMobile = useIsMobile()
@@ -294,6 +297,8 @@ export function DesktopBackendModelPicker({
               aria-label="Choose backend and model"
               className={cn(
                 'hidden @xl:flex h-8 max-w-[22rem] shrink-0 items-center gap-2 rounded-md border border-border/70 bg-background px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground disabled:pointer-events-none disabled:opacity-50',
+                plainTrigger &&
+                  'flex min-w-0 max-w-full shrink gap-1.5 rounded-sm border-0 bg-transparent px-0 text-sm font-normal hover:bg-transparent',
                 triggerClassName
               )}
             >
@@ -301,14 +306,22 @@ export function DesktopBackendModelPicker({
                 <span className="min-w-0 truncate">{triggerLabel}</span>
               ) : (
                 <span className="min-w-0 flex items-center gap-1.5">
-                  {createElement(getBackendIcon(selectedBackend), {
-                    className: 'h-3.5 w-3.5 shrink-0',
+                  {!plainTrigger &&
+                    createElement(getBackendIcon(selectedBackend), {
+                      className: 'h-3.5 w-3.5 shrink-0',
 
-                    role: 'img',
+                      role: 'img',
 
-                    'aria-label': backendName,
-                  })}
-                  <span className="truncate">{selectedModelLabel}</span>
+                      'aria-label': backendName,
+                    })}
+                  <span
+                    className={cn(
+                      'truncate',
+                      plainTrigger && 'font-medium text-foreground'
+                    )}
+                  >
+                    {selectedModelLabel}
+                  </span>
                   {onProviderChange && selectedBackend === 'claude' && (
                     <span className="truncate text-muted-foreground">
                       · {getProviderDisplayName(selectedProvider)}
@@ -326,12 +339,15 @@ export function DesktopBackendModelPicker({
               {keyboardShortcutsEnabled && installedBackends.length > 1 && (
                 <Kbd className="ml-1 hidden 2xl:inline-flex">Tab</Kbd>
               )}
-              {hasMultipleChoices && (
-                <ChevronsUpDown
-                  className="h-3.5 w-3.5 shrink-0 opacity-50"
-                  data-testid="backend-model-picker-chevron"
-                />
-              )}
+              {hasMultipleChoices &&
+                (plainTrigger ? (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
+                ) : (
+                  <ChevronsUpDown
+                    className="h-3.5 w-3.5 shrink-0 opacity-50"
+                    data-testid="backend-model-picker-chevron"
+                  />
+                ))}
             </button>
           </PopoverTrigger>
         </TooltipTrigger>
@@ -346,7 +362,7 @@ export function DesktopBackendModelPicker({
       <PopoverContent
         align="end"
         className={cn(
-          'flex flex-col p-0',
+          'flex max-h-(--radix-popover-content-available-height) flex-col overflow-y-auto p-0',
           sidePanel
             ? 'w-[min(46rem,calc(100vw-4rem))]'
             : 'w-[min(36rem,calc(100vw-4rem))]',
@@ -358,9 +374,10 @@ export function DesktopBackendModelPicker({
           }
         }}
       >
-        <div className="flex min-h-0">
+        <div className="flex min-h-0 max-md:shrink-0 max-md:flex-col">
           <BackendModelPickerContent
             className="min-w-0"
+            commandListClassName={sidePanel ? 'max-md:max-h-52' : undefined}
             open={open}
             selectedBackend={selectedBackend}
             selectedProvider={selectedProvider}

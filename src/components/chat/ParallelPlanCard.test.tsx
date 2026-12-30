@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { chatQueryKeys } from '@/services/chat'
 import { fireEvent, render, screen } from '@/test/test-utils'
 import { defaultPreferences, type AppPreferences } from '@/types/preferences'
 import { ParallelPlanCard } from './ParallelPlanCard'
@@ -43,15 +45,19 @@ function preferences(patch: Partial<AppPreferences> = {}): AppPreferences {
   }
 }
 
+const queryClient = new QueryClient()
+
 function renderCard() {
   const onSend = vi.fn()
   render(
-    <ParallelPlanCard
-      parts={['F1: fix a', 'F2: fix b']}
-      sessionId="s"
-      disabled={false}
-      onSend={onSend}
-    />
+    <QueryClientProvider client={queryClient}>
+      <ParallelPlanCard
+        parts={['F1: fix a', 'F2: fix b']}
+        sessionId="s"
+        disabled={false}
+        onSend={onSend}
+      />
+    </QueryClientProvider>
   )
   return onSend
 }
@@ -75,11 +81,57 @@ describe('ParallelPlanCard', () => {
 
   it('uses another model for this start only', () => {
     const onSend = renderCard()
-    fireEvent.click(screen.getByRole('button', { name: /picker/ }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'picker claude-sonnet-5-6' })
+    )
     fireEvent.click(start())
     expect(onSend).toHaveBeenCalledWith(
       expect.stringContaining('model `gpt-6.3-astra`')
     )
+  })
+
+  it('gives one part its own model', () => {
+    const onSend = renderCard()
+    const [, second] = screen.getAllByRole('button', { name: 'picker default' })
+    if (second) fireEvent.click(second)
+    fireEvent.click(start())
+    const message = onSend.mock.calls[0]?.[0]
+    expect(message).toContain('part 1: model `claude-sonnet-5-6`')
+    expect(message).toContain('part 2: model `gpt-6.3-astra`')
+  })
+
+  it('lets the parent review by default', () => {
+    const onSend = renderCard()
+    fireEvent.click(start())
+    expect(onSend.mock.calls[0]?.[0]).toContain('review the changes together')
+  })
+
+  it('reviews in sub-sessions on the model of the session', () => {
+    state.preferences = preferences({ parallel_review_mode: 'sub_sessions' })
+    queryClient.setQueryData(chatQueryKeys.session('s'), {
+      id: 's',
+      backend: 'claude',
+      selected_model: 'claude-fable-5-2',
+      selected_effort_level: 'high',
+    })
+    const onSend = renderCard()
+    fireEvent.click(start())
+    const message = onSend.mock.calls[0]?.[0]
+    expect(message).toContain('model `claude-sonnet-5-6` and effortLevel `low`')
+    expect(message).toContain('model `claude-fable-5-2` and effortLevel `high`')
+  })
+
+  it('reviews on another backend from the settings', () => {
+    state.preferences = preferences({
+      parallel_review_mode: 'sub_sessions',
+      parallel_review_backend: 'codex',
+      parallel_review_model: 'gpt-6.3-astra',
+    })
+    const onSend = renderCard()
+    fireEvent.click(start())
+    const message = onSend.mock.calls[0]?.[0]
+    expect(message).toContain('model `claude-sonnet-5-6`')
+    expect(message).toContain('model `gpt-6.3-astra`')
   })
 
   it('does not start on a backend that delegate_task does not accept', () => {

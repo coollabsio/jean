@@ -1333,6 +1333,8 @@ const magicPromptDefinitions: {
       'sub-agent model',
       'subagent model',
       'run in parallel',
+      'review sub-sessions',
+      'parallel review',
     ],
   },
   {

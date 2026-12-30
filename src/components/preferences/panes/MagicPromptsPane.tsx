@@ -132,6 +132,7 @@ import {
   type MagicGroup,
   type MagicPatch,
 } from '@/components/projects/panes/project-magic-writes'
+import { ParallelReviewSettings } from './ParallelReviewSettings'
 import { MagicOverrideHint } from './MagicOverrideHint'
 import { MagicCommandsSection } from './MagicCommandsSection'
 
@@ -567,7 +568,7 @@ const PROMPT_SECTIONS: PromptSection[] = [
         key: 'parallel_execution',
         label: 'Parallel Execution',
         description:
-          'Sub-agent prompting for every chat session. Clear this prompt to tell the model not to spawn Task sub-agents. The model and reasoning are the default for "Run in parallel" below a recap.',
+          'Sub-agent prompting for every chat session. Clear this prompt to tell the model not to spawn Task sub-agents. The model, reasoning and review are the defaults for "Run in parallel" below a recap.',
         variables: [],
         defaultValue: DEFAULT_PARALLEL_EXECUTION_PROMPT,
         modelKey: 'parallel_execution_model',
@@ -2756,6 +2757,9 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
                   DEFAULT_MAGIC_PROMPT_MODES[selectedConfig.modeKey],
                 value => (value === 'yolo' ? 'Full access' : 'Plan')
               )}
+            {selectedKey === 'parallel_execution' && !isProject && (
+              <ParallelReviewSettings />
+            )}
             {selectedKey === 'commit_message' && !isProject && (
               <div className="flex flex-col gap-2">
                 <label className="flex items-center gap-2 text-xs">

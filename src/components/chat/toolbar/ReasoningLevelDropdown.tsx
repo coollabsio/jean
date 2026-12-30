@@ -157,7 +157,7 @@ export function ReasoningLevelList({
   onValueChange,
 }: ReasoningLevelListProps) {
   return (
-    <div className="flex w-60 shrink-0 flex-col border-l">
+    <div className="flex w-60 shrink-0 flex-col border-l max-md:w-full max-md:border-t max-md:border-l-0">
       <div className="flex border-b p-2">
         <div className="flex h-9 min-w-0 flex-1 items-center justify-between gap-2 px-2 text-sm text-muted-foreground">
           <span>{title}</span>

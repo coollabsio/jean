@@ -392,7 +392,15 @@ the question buttons. Its button sends a normal user message that asks for one
 `delegate_task` call, so the mode limits and the file checks above still apply.
 The model, backend and effort come from the "Parallel Execution" magic prompt
 (`parallel_execution_model`, `_backend`, `_effort`); a change in the card is for
-that start only.
+that start only. A part can have its own model in the card; "Default" follows
+the "Sub-agents" row. The "Review" row says who checks the results
+(`parallel_review_mode`): nobody (`off`), the lead (`parent`, the default), or
+one read-only (`plan`) sub-session per part (`sub_sessions`), on
+`parallel_review_model` or else the model of the session. With `sub_sessions`
+the message asks the lead to start the reviewers after all results arrive, and
+to send confirmed problems back to the sub-session that made the change, one
+time. The lead does this: Jean itself does not start or enforce the reviews.
+The `parallel_review_*` preferences are global, not per project.
 
 **Sidebar Inbox refresh.** `useRecentWorktrees` (`src/services/recent-worktrees.ts`)
 has one query per server, so a slow or failing server does not hold back or

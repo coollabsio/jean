@@ -1485,6 +1485,9 @@ export function resolveMagicPromptBackend(
   ) as CliBackend | null
 }
 
+/** Who reviews the parts that "Run in parallel" gives to sub-sessions. */
+export type ParallelReviewMode = 'off' | 'parent' | 'sub_sessions'
+
 // Types that match the Rust AppPreferences struct
 // Only contains settings that should be persisted to disk
 // Note: Field names use snake_case to match Rust struct exactly
@@ -1625,6 +1628,10 @@ export interface AppPreferences {
   yolo_thinking_level: string | null // Thinking level override for yolo mode, null = use session thinking level
   build_effort_level: string | null // Effort level override for build mode (Claude adaptive / Codex), null = use session effort
   yolo_effort_level: string | null // Effort level override for yolo mode (Claude adaptive / Codex), null = use session effort
+  parallel_review_mode?: ParallelReviewMode // Who reviews the parts of "Run in parallel"
+  parallel_review_backend?: string | null // Reviewer backend for 'sub_sessions', null = use session backend
+  parallel_review_model?: string | null // Reviewer model for 'sub_sessions', null = use session model
+  parallel_review_effort_level?: string | null // Reviewer effort or thinking level, null = use model default
   linear_api_key: string | null // Global Linear personal API key (inherited by all projects)
   sentry_auth_token?: string | null // Global Sentry auth token (inherited by all projects)
   plane_api_key?: string | null // Global Plane API key (inherited by all projects)
@@ -3146,6 +3153,10 @@ export const defaultPreferences: AppPreferences = {
   yolo_thinking_level: null, // Default: use session thinking level
   build_effort_level: null, // Default: use session effort level
   yolo_effort_level: null, // Default: use session effort level
+  parallel_review_mode: 'parent',
+  parallel_review_backend: null, // Default: use session backend
+  parallel_review_model: null, // Default: use session model
+  parallel_review_effort_level: null,
   linear_api_key: null, // Default: no global Linear API key
   sentry_auth_token: null, // Default: no global Sentry auth token
   magic_models_auto_initialized: false, // Default: not yet auto-set

@@ -131,6 +131,10 @@ type AppPreferences struct {
 	YoloThinkingLevel               *string                     `json:"yolo_thinking_level"`
 	BuildEffortLevel                *string                     `json:"build_effort_level"`
 	YoloEffortLevel                 *string                     `json:"yolo_effort_level"`
+	ParallelReviewMode              string                      `json:"parallel_review_mode"`
+	ParallelReviewBackend           *string                     `json:"parallel_review_backend"`
+	ParallelReviewModel             *string                     `json:"parallel_review_model"`
+	ParallelReviewEffortLevel       *string                     `json:"parallel_review_effort_level"`
 	LinearAPIKey                    *string                     `json:"linear_api_key,omitempty"`
 	PlaneAPIKey                     *string                     `json:"plane_api_key,omitempty"`
 	PlaneWorkspaceSlug              *string                     `json:"plane_workspace_slug,omitempty"`
@@ -302,6 +306,10 @@ func defaultAppPreferences() AppPreferences {
 		YoloThinkingLevel:               nil,
 		BuildEffortLevel:                nil,
 		YoloEffortLevel:                 nil,
+		ParallelReviewMode:              "parent",
+		ParallelReviewBackend:           nil,
+		ParallelReviewModel:             nil,
+		ParallelReviewEffortLevel:       nil,
 		LinearAPIKey:                    nil,
 		PlaneAPIKey:                     nil,
 		PlaneWorkspaceSlug:              nil,
@@ -476,6 +484,10 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		YoloThinkingLevel:               nil,
 		BuildEffortLevel:                nil,
 		YoloEffortLevel:                 nil,
+		ParallelReviewMode:              "parent",
+		ParallelReviewBackend:           nil,
+		ParallelReviewModel:             nil,
+		ParallelReviewEffortLevel:       nil,
 		LinearAPIKey:                    nil,
 		PlaneAPIKey:                     nil,
 		PlaneWorkspaceSlug:              nil,
@@ -641,6 +653,10 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "yolo_thinking_level", alias: "", required: false, nullable: true}, &x.YoloThinkingLevel),
 		decodeField(obj, fieldSpec{key: "build_effort_level", alias: "", required: false, nullable: true}, &x.BuildEffortLevel),
 		decodeField(obj, fieldSpec{key: "yolo_effort_level", alias: "", required: false, nullable: true}, &x.YoloEffortLevel),
+		decodeField(obj, fieldSpec{key: "parallel_review_mode", alias: "", required: false, nullable: false}, &x.ParallelReviewMode),
+		decodeField(obj, fieldSpec{key: "parallel_review_backend", alias: "", required: false, nullable: true}, &x.ParallelReviewBackend),
+		decodeField(obj, fieldSpec{key: "parallel_review_model", alias: "", required: false, nullable: true}, &x.ParallelReviewModel),
+		decodeField(obj, fieldSpec{key: "parallel_review_effort_level", alias: "", required: false, nullable: true}, &x.ParallelReviewEffortLevel),
 		decodeField(obj, fieldSpec{key: "linear_api_key", alias: "", required: false, nullable: true}, &x.LinearAPIKey),
 		decodeField(obj, fieldSpec{key: "plane_api_key", alias: "", required: false, nullable: true}, &x.PlaneAPIKey),
 		decodeField(obj, fieldSpec{key: "plane_workspace_slug", alias: "", required: false, nullable: true}, &x.PlaneWorkspaceSlug),

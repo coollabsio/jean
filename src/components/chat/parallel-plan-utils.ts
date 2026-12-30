@@ -1,3 +1,5 @@
+import type { ParallelReviewMode } from '@/types/preferences'
+
 /** The recap's `parallel` block: one independent part of the open work per line. */
 const BLOCK_RE = /^```parallel[ \t]*\n([\s\S]*?)\n```[ \t]*$/m
 const MARKER_RE = /^\s*(?:[-*]|\d{1,2}[.)])\s+/
@@ -30,18 +32,78 @@ export function splitPart(part: string): { title: string; detail: string } {
     : { title: part, detail: '' }
 }
 
-/** The user message that makes the session start one sub-session per part. */
-export function parallelPlanMessage(
-  parts: string[],
-  model: string,
+export const PARALLEL_REVIEW_MODES: readonly {
+  value: ParallelReviewMode
+  label: string
+  description: string
+}[] = [
+  { value: 'off', label: 'Off', description: 'Only run the checks' },
+  {
+    value: 'parent',
+    label: 'Parent session',
+    description: 'Reviews all parts together',
+  },
+  {
+    value: 'sub_sessions',
+    label: 'Sub-sessions',
+    description: 'One reviewer per part',
+  },
+]
+
+export type ParallelReview =
+  | { mode: 'off' | 'parent' }
+  | { mode: 'sub_sessions'; reviewer: DelegateAgent }
+
+/** What a `delegate_task` target runs on. */
+export interface DelegateAgent {
+  model: string
   reasoning: { type: 'effort' | 'thinking'; value: string } | null
-): string {
+}
+
+function describeAgent({ model, reasoning }: DelegateAgent): string {
   const level = reasoning
     ? ` and ${reasoning.type === 'thinking' ? 'thinkingLevel' : 'effortLevel'} \`${reasoning.value}\``
     : ''
+  return `model \`${model}\`${level}`
+}
+
+function reviewSteps(review: ParallelReview): string[] {
+  switch (review.mode) {
+    case 'off':
+      return [
+        'When the results arrive, run the checks. Do not review the changes.',
+      ]
+    case 'parent':
+      return [
+        'When the results arrive, review the changes together and run the checks. Do not start sub-sessions for the review.',
+      ]
+    case 'sub_sessions':
+      return [
+        `When the results arrive, do not review the parts yourself. Start one more \`delegate_task\` call with \`executionMode\` \`plan\`, one target per part that changed files. Use ${describeAgent(review.reviewer)} for every target. Give each reviewer the goal of the part, its files, and what must be true when it is done.`,
+        'When the reviews arrive, send each confirmed problem to the sub-session that made the change with `send_chat_message`, one time only. Then check that the parts work together and run the checks.',
+      ]
+  }
+}
+
+/**
+ * The user message that makes the session start one sub-session per part and
+ * says who reviews the results.
+ */
+export function parallelPlanMessage(
+  parts: string[],
+  /** One per part */
+  agents: DelegateAgent[],
+  review: ParallelReview
+): string {
+  const models = agents.map(describeAgent)
+  const useModels =
+    new Set(models).size === 1
+      ? `Use ${models[0]} for every target.`
+      : `Use these models: ${models.map((model, index) => `part ${index + 1}: ${model}`).join('; ')}.`
   return [
     'Run these parts in parallel:',
     parts.map((part, index) => `${index + 1}. ${part}`).join('\n'),
-    `Start them with one Jean MCP \`delegate_task\` call, one target per part. Use model \`${model}\`${level} for every target. List the files of each part, so that all parts can edit in this worktree. When the results arrive, review the changes together and run the checks.`,
+    `Start them with one Jean MCP \`delegate_task\` call, one target per part. ${useModels} List the files of each part, so that all parts can edit in this worktree.`,
+    ...reviewSteps(review),
   ].join('\n\n')
 }
