@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@/test/test-utils'
+import { fireEvent, render, screen, waitFor, within } from '@/test/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PreviewDialogHost } from '@/components/ui/preview-dialog-host'
 import { usePreviewStore } from '@/store/preview-store'
@@ -56,6 +56,24 @@ describe('TextFileLightbox', () => {
     expect(await screen.findByText('Image · 18:24 · agent')).toBeVisible()
     expect(screen.getByText('cool')).toBeVisible()
     expect(screen.queryByText(/image-note-1/)).not.toBeInTheDocument()
+  })
+
+  it('shows the text of a sent image note in the gallery', async () => {
+    invokeForOptionalServer.mockResolvedValue({
+      content: formatImageNotePrompt('/tmp/a.png', '18:24 · agent', 'cool'),
+      size: 90,
+    })
+    render(
+      <>
+        <TextFileLightbox path="/tmp/image-note-1-ab.txt" sessionId="s1" />
+        <PreviewDialogHost />
+      </>
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /cool/ }))
+    expect(
+      within(await screen.findByRole('dialog')).getByText('cool')
+    ).toBeVisible()
   })
 
   it('stays open when the message that opened it remounts', async () => {

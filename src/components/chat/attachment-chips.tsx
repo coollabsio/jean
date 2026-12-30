@@ -34,9 +34,11 @@ export function ImageNoteChip({
           serverId,
           initialPath: imagePath,
           focusNote,
+          // A pending note is already in the gallery's note box.
+          sentNote: focusNote ? undefined : note,
         })
       }
-      className="flex h-16 max-w-60 items-center gap-2 rounded-md border border-border/50 bg-muted pr-3 pl-1.5 cursor-pointer transition-colors hover:border-foreground/20 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+      className="flex min-h-16 max-w-full items-center gap-2 rounded-md border border-border/50 bg-muted py-1.5 pr-3 pl-1.5 sm:max-w-md cursor-pointer transition-colors hover:border-foreground/20 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
     >
       <PathImage
         path={imagePath}
@@ -46,7 +48,9 @@ export function ImageNoteChip({
       />
       <div className="flex min-w-0 flex-col items-start text-left">
         <span className="text-xs text-muted-foreground">Image · {label}</span>
-        <span className="w-full truncate text-xs font-medium">{note}</span>
+        <span className="w-full text-xs font-medium break-words whitespace-pre-wrap">
+          {note}
+        </span>
       </div>
     </button>
   )

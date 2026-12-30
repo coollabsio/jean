@@ -14,6 +14,8 @@ import {
 } from '@/components/ui/dialog'
 import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { parseMediaLink } from '@/lib/media-link'
+import { isNativeApp } from '@/lib/environment'
+import { isClientMacOS } from '@/lib/platform'
 import { getCurrentWorktree } from '@/lib/local-file'
 import { MediaPlayer } from '@/components/ui/media-player'
 import { MediaDownload } from '@/components/ui/media-download'
@@ -44,6 +46,8 @@ interface GalleryItem {
   path: string
   caption?: string
   noteLabel?: string
+  /** Text of a note that was already sent. */
+  sentNote?: string
 }
 
 export function fileName(path: string): string {
@@ -310,6 +314,10 @@ function ImageGalleryContent({
       <div
         className={cn(
           'relative flex h-12 shrink-0 items-center px-2 pt-[env(safe-area-inset-top)] box-content',
+          // Keep Close clear of the native traffic lights.
+          isNativeApp() &&
+            isClientMacOS &&
+            'pl-[calc(var(--mac-titlebar-action-left-inset,68px)+0.5rem)]',
           chromeClass
         )}
       >
@@ -427,6 +435,11 @@ function ImageGalleryContent({
             {fileName(media.path)}
           </p>
         )}
+        {item.sentNote && (
+          <p className="mx-auto max-h-32 max-w-2xl overflow-y-auto px-4 text-center text-sm break-words whitespace-pre-wrap select-text">
+            {item.sentNote}
+          </p>
+        )}
         {item.caption && (
           <p className="truncate px-4 text-center text-xs text-white/70">
             {item.caption}
@@ -494,6 +507,8 @@ export interface OpenImageGalleryOptions {
   initialPath: string
   /** Put the cursor in the note box (opened from a note chip). */
   focusNote?: boolean
+  /** Sent note to show with the initial image (opened from a sent note). */
+  sentNote?: string
 }
 
 function galleryItems(
@@ -544,7 +559,9 @@ export function openImageGallery(options: OpenImageGalleryOptions) {
   const textFiles = sessionId
     ? useChatStore.getState().pendingTextFiles[sessionId]
     : undefined
-  const items = galleryItems(options, textFiles)
+  const items = galleryItems(options, textFiles).map(item =>
+    item.path === initialPath ? { ...item, sentNote: options.sentNote } : item
+  )
   const initialIndex = Math.max(
     0,
     items.findIndex(item => item.path === initialPath)
