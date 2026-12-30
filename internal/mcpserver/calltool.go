@@ -60,6 +60,7 @@ var rateLimitedTools = map[string]bool{
 	"move_session":                         true,
 	"push_worktree":                        true,
 	"remove_project":                       true,
+	"reopen_session":                       true,
 	"run_review":                           true,
 	"send_chat_message":                    true,
 	"set_session_model":                    true,

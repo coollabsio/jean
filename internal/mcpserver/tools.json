@@ -745,6 +745,22 @@
   }
  },
  {
+  "name": "reopen_session",
+  "description": "Reopen a closed chat session. It returns to the session list as the active session in its worktree with its history and settings. Fails if the session was purged or closed without history. Calling it on an open session only selects it.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "sessionId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "sessionId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
   "name": "move_session",
   "description": "Move a Jean session to another active worktree while preserving its session id, complete message/run history, attachments, settings, and backend resume context. An idle session moves immediately. A running session is scheduled to move automatically after its current turn finishes; do not cancel the run or retry the move.",
   "inputSchema": {

@@ -52,6 +52,23 @@ func init() {
 			}
 			return map[string]any{"sessionId": sessionID, "action": "delete", "ok": true}, nil
 		},
+		"reopen_session": func(c *call) (any, error) {
+			sessionID, err := c.args.requireStr("sessionId")
+			if err != nil {
+				return nil, err
+			}
+			worktreeID, path, err := resolveSessionWorktree(c.rt, sessionID)
+			if err != nil {
+				return nil, err
+			}
+			if err := ensureWorktreeNotArchived(c.rt, worktreeID); err != nil {
+				return nil, err
+			}
+			if _, err := dispatch(c.ctx, c.rt, "restore_session", map[string]any{"sessionId": sessionID, "worktreeId": worktreeID, "worktreePath": path}); err != nil {
+				return nil, err
+			}
+			return map[string]any{"sessionId": sessionID, "action": "reopen", "ok": true}, nil
+		},
 		"move_session": moveSession,
 		"get_session_status": func(c *call) (any, error) {
 			sessionID, err := c.args.requireStr("sessionId")

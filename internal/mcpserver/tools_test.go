@@ -40,6 +40,7 @@ func TestUnknownIdsAreRejectedBeforeDispatch(t *testing.T) {
 		"send_chat_message":     `{"sessionId":"nope","message":"hi"}`,
 		"get_session_status":    `{"sessionId":"nope"}`,
 		"delete_session":        `{"sessionId":"nope"}`,
+		"reopen_session":        `{"sessionId":"nope"}`,
 		"read_session_messages": `{"sessionId":"nope"}`,
 		"set_session_model":     `{"sessionId":"nope","model":"opus"}`,
 		"set_session_settings":  `{"sessionId":"nope","model":"opus"}`,
@@ -543,6 +544,26 @@ func TestBackendNames(t *testing.T) {
 	}
 	if _, err := normalizeBackendName("openai"); err == nil {
 		t.Error("openai is not a backend")
+	}
+}
+
+func TestReopenSessionRestoresClosedSession(t *testing.T) {
+	f := newFixture(t)
+	f.addSession(t, "closed", "wt-1", nil)
+	f.addSession(t, "old", "wt-old", nil)
+	rec := fakeDispatch(t, map[string]func(map[string]any) (any, error){
+		"restore_session": ok(nil),
+	})
+	if terr := f.mustFail(t, "anon", "reopen_session", `{"sessionId":"old"}`); terr.Message != "Worktree is no longer active (worktreeId: wt-old)." {
+		t.Fatalf("archived worktree: %s", terr.Message)
+	}
+	v := f.mustRun(t, "anon", "reopen_session", `{"sessionId":"closed"}`)
+	if !reflect.DeepEqual(v, map[string]any{"sessionId": "closed", "action": "reopen", "ok": true}) {
+		t.Fatalf("got %v", v)
+	}
+	got := rec.last("restore_session")
+	if got["sessionId"] != "closed" || got["worktreeId"] != "wt-1" || !strings.HasSuffix(got["worktreePath"].(string), "/wt-1") {
+		t.Fatalf("restore payload %v", got)
 	}
 }
 
