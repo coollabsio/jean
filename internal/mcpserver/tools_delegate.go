@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"log"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -27,7 +28,7 @@ const (
 	delegateUndoTimeout  = 10 * time.Minute
 	delegateReplyNote    = "\n\n---\nAnother Jean session sent this task. Your final message goes back to it as the result, so put the complete answer there."
 	delegateFilesNote    = "\n\n## Your files\n\nChange only these files and folders:\n"
-	delegateSharedNote   = "\n\nOther sessions change other files in this worktree at the same time. If your task needs a change outside your files, do not make it: put it in your result. Do not run a command that changes the whole worktree, for example git stash, checkout, reset or commit, or a formatter on all files."
+	delegateSharedNote   = "\n\nOther sessions change other files in this worktree at the same time. If your task needs a change outside your files, do not make it: put it in your result. Do not run a command that changes a whole worktree or repository, for example git stash, checkout, reset or commit, or a formatter on all files."
 	delegateReadOnlyNote = " Work read-only: do not change files. Answer directly; do not write an implementation plan unless the task asks for one."
 )
 
@@ -39,8 +40,8 @@ type delegateTarget struct {
 	backend, model, effort, thinking string
 	// task is this child's own part, "" when it does only the shared task.
 	task, name string
-	// files are the only paths this child may change, slash-separated and
-	// relative to the worktree.
+	// files are the only paths this child may change, slash-separated:
+	// relative inside the worktree, absolute outside it.
 	files []string
 }
 
@@ -98,10 +99,13 @@ func delegateTask(c *call) (any, error) {
 	ownWorktrees := isolation == "worktree"
 	// Agents that edit the same files at the same time break each other.
 	siblings := !ownWorktrees && len(targets) > 1
-	if siblings {
-		if err := checkSeparateFiles(targets); err != nil {
-			return nil, err
-		}
+	leadPath, err := resolveWorktreePath(c.rt, lead.WorktreeID)
+	if err != nil {
+		return nil, err
+	}
+	resolveDelegateFiles(targets, leadPath)
+	if err := checkSeparateFiles(targets, leadPath, ownWorktrees); err != nil {
+		return nil, err
 	}
 	modes := make([]string, len(targets))
 	for i, t := range targets {
@@ -128,8 +132,8 @@ func delegateTask(c *call) (any, error) {
 			if child, err = createDelegateWorktree(c, lead.WorktreeID); err != nil {
 				return fail(err)
 			}
-		} else if child.worktreePath, err = resolveWorktreePath(c.rt, lead.WorktreeID); err != nil {
-			return fail(err)
+		} else {
+			child.worktreePath = leadPath
 		}
 		children = append(children, child)
 	}
@@ -232,8 +236,8 @@ func parseDelegateTargets(c *call) ([]delegateTarget, error) {
 	return targets, nil
 }
 
-// parseDelegateFiles reads the files of targets[i]: paths inside the
-// worktree, without patterns, so that two lists can be compared.
+// parseDelegateFiles reads the files of targets[i]: paths without patterns,
+// so that two lists can be compared.
 func parseDelegateFiles(i int, raw any) ([]string, error) {
 	if raw == nil {
 		return nil, nil
@@ -246,27 +250,62 @@ func parseDelegateFiles(i int, raw any) ([]string, error) {
 	for j, item := range items {
 		file, _ := item.(string)
 		file = strings.ReplaceAll(strings.TrimSpace(file), "\\", "/")
-		if !filepath.IsLocal(file) || strings.ContainsAny(file, "*?\n\r") {
-			return nil, invalidParams("targets[%d]: %q is not a file or folder path relative to the worktree. Patterns are not supported; name the folder.", i, file)
+		if file == "" || strings.ContainsAny(file, "*?\n\r") {
+			return nil, invalidParams("targets[%d]: %q is not a file or folder path. Patterns are not supported; name the folder.", i, file)
 		}
-		files[j] = filepath.ToSlash(filepath.Clean(file))
+		if file == "~" || strings.HasPrefix(file, "~/") {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return nil, invalidParams("targets[%d]: %q: %s", i, file, err)
+			}
+			file = filepath.Join(home, file[1:])
+		}
+		files[j] = file
 	}
 	return files, nil
 }
 
+// resolveDelegateFiles makes paths inside the worktree relative, so that they
+// also fit a child with its own worktree, and all other paths absolute.
+func resolveDelegateFiles(targets []delegateTarget, worktree string) {
+	for _, t := range targets {
+		for i, file := range t.files {
+			if !filepath.IsAbs(file) {
+				file = filepath.Join(worktree, file)
+			}
+			if rel, err := filepath.Rel(worktree, file); err == nil && filepath.IsLocal(rel) {
+				file = rel
+			}
+			t.files[i] = filepath.ToSlash(filepath.Clean(file))
+		}
+	}
+}
+
 // checkSeparateFiles fails when two targets list the same file, or a folder
-// and something in it. Case is ignored, as macOS and Windows do.
-func checkSeparateFiles(targets []delegateTarget) error {
+// and something in it. Case is ignored, as macOS and Windows do. Children with
+// their own worktree share only the files outside it.
+func checkSeparateFiles(targets []delegateTarget, worktree string, ownWorktrees bool) error {
 	inside := func(file, folder string) bool {
 		file, folder = strings.ToLower(file), strings.ToLower(folder)
-		return folder == "." || file == folder || strings.HasPrefix(file, folder+"/")
+		return file == folder || strings.HasPrefix(file, strings.TrimSuffix(folder, "/")+"/")
+	}
+	shared := func(t delegateTarget) []string {
+		var files []string
+		for _, file := range t.files {
+			if filepath.IsAbs(file) {
+				files = append(files, file)
+			} else if !ownWorktrees {
+				files = append(files, filepath.ToSlash(filepath.Join(worktree, file)))
+			}
+		}
+		return files
 	}
 	for i, a := range targets {
 		for j, b := range targets[:i] {
-			for _, x := range a.files {
-				for _, y := range b.files {
+			for _, x := range shared(a) {
+				for _, y := range shared(b) {
 					if inside(x, y) || inside(y, x) {
-						return invalidParams("targets[%d] (%s) and targets[%d] (%s) overlap. Give each file to one target, or set isolation to \"worktree\".", j, y, i, x)
+						return invalidParams("targets[%d] (%s) and targets[%d] (%s) overlap. Give each file to one target. For files in this worktree, you can also set isolation to \"worktree\".", j, y, i, x)
 					}
 				}
 			}

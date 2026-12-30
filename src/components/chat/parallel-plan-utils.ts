@@ -108,7 +108,7 @@ export function parallelPlanMessage(
   return [
     'Run these parts in parallel:',
     parts.map((part, index) => `${index + 1}. ${part}`).join('\n'),
-    `Start them with one Jean MCP \`delegate_task\` call, one target per part. ${useModels} List the files of each part, so that all parts can edit in this worktree.`,
+    `Start them with one Jean MCP \`delegate_task\` call, one target per part. ${useModels} List the files of each part, so that all parts can edit. Use absolute paths for files outside this worktree.`,
     ...reviewSteps(review),
   ].join('\n\n')
 }

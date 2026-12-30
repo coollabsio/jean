@@ -299,7 +299,11 @@ children one by one, because the lead writes each prompt first. A failed call
 removes what it created. `isolation: "worktree"` gives each child a worktree
 from the local tip of the lead's branch, without uncommitted changes. Two or
 more children in the shared worktree can edit only when each target lists its
-own `files`. Lists that overlap are refused (`checkSeparateFiles`). The list is
+own `files`: relative to the worktree, or absolute for files outside it, for
+example in another repository. Lists that overlap are refused
+(`checkSeparateFiles`); children with their own worktree share only the outside
+files, so only those are compared. The list gives no extra access: the
+permission mode and sandbox of the backend still apply. The list is
 an instruction to the child: Jean does not block other edits, and does not
 compare it with children of earlier calls. A target without `files` runs in
 Plan mode there. The link has `read_only`: a plan-mode answer is then the result and does not wait

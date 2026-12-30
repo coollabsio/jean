@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -123,6 +125,28 @@ func TestDelegateTaskDividesWorkInTheSharedWorktree(t *testing.T) {
 	}
 }
 
+func TestDelegateFilesOutsideTheWorktree(t *testing.T) {
+	root := t.TempDir()
+	worktree := filepath.Join(root, "wt")
+	outside := filepath.ToSlash(filepath.Join(root, "docs", "a.md"))
+	targets := []delegateTarget{
+		{files: []string{"./src/", filepath.Join(worktree, "b.go"), "../docs/a.md"}},
+		{files: []string{"src2", filepath.Join(root, "cli")}},
+	}
+	resolveDelegateFiles(targets, worktree)
+	if want := []string{"src", "b.go", outside}; !slices.Equal(targets[0].files, want) {
+		t.Errorf("files = %v, want %v", targets[0].files, want)
+	}
+	if err := checkSeparateFiles(targets, worktree, false); err != nil {
+		t.Error(err)
+	}
+	// Own worktrees: the same path inside is a different file for each child.
+	targets[1].files = []string{"src"}
+	if err := checkSeparateFiles(targets, worktree, true); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestDelegateTaskWorktreeChildrenKeepTheLeadMode(t *testing.T) {
 	f := newFixture(t)
 	f.addSession(t, "lead", "wt-1", inMode("build"))
@@ -157,8 +181,10 @@ func TestDelegateTaskRejections(t *testing.T) {
 		{"lead", `{"task":"x","executionMode":"build",` + two + `}`, "has no files"},
 		{"lead", `{` + two + `}`, "targets[0] has no work"},
 		{"lead", `{"targets":[{"backend":"claude","task":"x"},{"backend":"codex"}]}`, "targets[1] has no work"},
-		{"lead", `{"task":"x","targets":[{"backend":"claude","files":["/etc/passwd"]}]}`, "relative to the worktree"},
-		{"lead", `{"task":"x","targets":[{"backend":"claude","files":["a/../../b"]}]}`, "relative to the worktree"},
+		{"lead", `{"task":"x","targets":[{"backend":"claude","files":[""]}]}`, "not a file or folder path"},
+		{"lead", `{"task":"x","targets":[{"backend":"claude","files":["/other/docs"]},{"backend":"codex","files":["/other/docs/a.md"]}]}`, "overlap"},
+		{"lead", `{"task":"x","targets":[{"backend":"claude","files":["/"]},{"backend":"codex","files":["b"]}]}`, "overlap"},
+		{"lead", `{"task":"x","isolation":"worktree","targets":[{"backend":"claude","files":["a","/other/a"]},{"backend":"codex","files":["a","/other/a"]}]}`, "overlap"},
 		{"lead", `{"task":"x","targets":[{"backend":"claude","files":["src/*.go"]}]}`, "Patterns are not supported"},
 		{"lead", `{"task":"x","targets":[{"backend":"claude","files":"src"}]}`, "must be a list"},
 		{"lead", `{"task":"x","targets":[{"backend":"claude","files":["src/a.go"]},{"backend":"codex","files":["./Src/"]}]}`, "overlap"},

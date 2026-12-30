@@ -709,7 +709,7 @@
         "items": {
          "type": "string"
         },
-        "description": "Files and folders this child may change, relative to the worktree, without patterns. Lists of two targets in the shared worktree must not overlap."
+        "description": "Files and folders this child may change, without patterns: relative to the worktree, or absolute for files outside it (another repository). Lists of two targets must not overlap; with isolation \"worktree\" this applies only to files outside the worktree."
        }
       },
       "additionalProperties": false
