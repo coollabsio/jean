@@ -260,7 +260,7 @@ export function ParallelPlanCard({
             )
           }
         />
-        <div className="flex items-start">
+        <div className={cn('flex items-start', questions.length > 0 && 'mt-3')}>
           <button
             type="button"
             disabled={disabled}
