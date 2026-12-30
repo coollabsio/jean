@@ -1327,7 +1327,13 @@ const magicPromptDefinitions: {
     title: 'Parallel Execution Prompt',
     description:
       'Sub-agent prompting for every chat session. Clear it to stop Task sub-agents.',
-    keywords: ['parallel execution prompt', 'parallelization prompt'],
+    keywords: [
+      'parallel execution prompt',
+      'parallelization prompt',
+      'sub-agent model',
+      'subagent model',
+      'run in parallel',
+    ],
   },
   {
     key: 'global_system_prompt',

@@ -61,6 +61,8 @@ import {
   type InlineQuestions,
 } from './inline-question-utils'
 import { InlineQuestionOptions } from './InlineQuestionOptions'
+import { ParallelPlanCard } from './ParallelPlanCard'
+import { splitParallelPlan } from './parallel-plan-utils'
 import {
   TOOL_CALL_ROW_CLASS,
   TOOL_CALL_DETAIL_PILL_CLASS,
@@ -131,6 +133,7 @@ type RenderItem =
       latestText: string | null
       /** Numbered question that the latest text asks ("reply with a number") */
       inlineQuestion: InlineQuestions | null
+      parallelParts: string[] | null
     }
   | { kind: 'question'; message: ChatMessage; globalIndex: number }
   | {
@@ -827,17 +830,21 @@ export const CompactMessageList = memo(
               : `compact-${first.message.id}-${last.message.id}`
           const text = findLatestAssistantText(buffer)
           // A `## Recap` section replaces the whole turn in the compact view
-          const shown = text && (extractRecapSection(text) ?? text)
+          const recap = text && (extractRecapSection(text) ?? text)
+          // Proposed parallel work shows as a card below the text
+          const plan = recap ? splitParallelPlan(recap) : null
+          const shown = plan?.rest ?? recap
           // A numbered question shows as a question block below the text
           const asked = shown ? parseInlineQuestions(shown) : null
           const askedBefore =
-            !asked && text && text !== shown ? parseInlineQuestions(text) : null
+            !asked && text && text !== recap ? parseInlineQuestions(text) : null
           items.push({
             kind: 'compact',
             messages: buffer,
             key: compactKey,
             latestText: asked?.rest ?? shown,
             inlineQuestion: asked ?? askedBefore,
+            parallelParts: plan?.parts ?? null,
           })
           buffer = []
         }
@@ -1219,6 +1226,15 @@ export const CompactMessageList = memo(
                     {inlineQuestion && onSendAnswer && (
                       <InlineQuestionOptions
                         questions={inlineQuestion.questions}
+                        disabled={isSending}
+                        onSend={onSendAnswer}
+                      />
+                    )}
+                    {item.parallelParts && onSendAnswer && (
+                      <ParallelPlanCard
+                        parts={item.parallelParts}
+                        worktreeId={worktreeId}
+                        sessionId={sessionId}
                         disabled={isSending}
                         onSend={onSendAnswer}
                       />

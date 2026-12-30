@@ -288,6 +288,9 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 		ExecutionMode: deref(executionMode), AILanguage: deref(req.AILanguage),
 		ParallelPrompt: parallelPrompt, IncludeRecap: includeRecap,
 		DevinLocal: session.DevinLocation == model.DevinLocal,
+		// A run that another session started has no parallel prompt: only the
+		// user can press the button.
+		ProposeParallel: parallelPrompt != nil,
 	})
 	mcpConfig := req.MCPConfig
 	if mcpConfig == nil && req.DefaultMCPConfig {

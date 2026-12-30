@@ -912,6 +912,7 @@ type MagicPromptModels struct {
 	InvestigateSentryIssueModel   string `json:"investigate_sentry_issue_model"`
 	InvestigateOrbitTaskModel     string `json:"investigate_orbit_task_model"`
 	ReviewCommentsModel           string `json:"review_comments_model"`
+	ParallelExecutionModel        string `json:"parallel_execution_model"`
 }
 
 // defaultMagicPromptModels returns the default MagicPromptModels.
@@ -934,6 +935,7 @@ func defaultMagicPromptModels() MagicPromptModels {
 		InvestigateSentryIssueModel:   "claude-opus-5-5",
 		InvestigateOrbitTaskModel:     "claude-opus-5-5",
 		ReviewCommentsModel:           "claude-opus-5-5",
+		ParallelExecutionModel:        "claude-opus-5-5",
 	}
 }
 
@@ -962,6 +964,7 @@ func (x *MagicPromptModels) UnmarshalJSON(data []byte) error {
 		InvestigateSentryIssueModel:   "claude-opus-5-5",
 		InvestigateOrbitTaskModel:     "claude-opus-5-5",
 		ReviewCommentsModel:           "claude-opus-5-5",
+		ParallelExecutionModel:        "claude-opus-5-5",
 	}
 	return firstError(
 		decodeField(obj, fieldSpec{key: "investigate_issue_model", alias: "", required: false, nullable: false}, &x.InvestigateIssueModel),
@@ -981,6 +984,7 @@ func (x *MagicPromptModels) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "investigate_sentry_issue_model", alias: "", required: false, nullable: false}, &x.InvestigateSentryIssueModel),
 		decodeField(obj, fieldSpec{key: "investigate_orbit_task_model", alias: "", required: false, nullable: false}, &x.InvestigateOrbitTaskModel),
 		decodeField(obj, fieldSpec{key: "review_comments_model", alias: "", required: false, nullable: false}, &x.ReviewCommentsModel),
+		decodeField(obj, fieldSpec{key: "parallel_execution_model", alias: "", required: false, nullable: false}, &x.ParallelExecutionModel),
 	)
 }
 
@@ -1118,6 +1122,7 @@ type MagicPromptBackends struct {
 	InvestigateSentryIssueBackend   *string `json:"investigate_sentry_issue_backend"`
 	InvestigateOrbitTaskBackend     *string `json:"investigate_orbit_task_backend"`
 	ReviewCommentsBackend           *string `json:"review_comments_backend"`
+	ParallelExecutionBackend        *string `json:"parallel_execution_backend"`
 }
 
 // defaultMagicPromptBackends returns the default MagicPromptBackends.
@@ -1140,6 +1145,7 @@ func defaultMagicPromptBackends() MagicPromptBackends {
 		InvestigateSentryIssueBackend:   nil,
 		InvestigateOrbitTaskBackend:     nil,
 		ReviewCommentsBackend:           nil,
+		ParallelExecutionBackend:        nil,
 	}
 }
 
@@ -1168,6 +1174,7 @@ func (x *MagicPromptBackends) UnmarshalJSON(data []byte) error {
 		InvestigateSentryIssueBackend:   nil,
 		InvestigateOrbitTaskBackend:     nil,
 		ReviewCommentsBackend:           nil,
+		ParallelExecutionBackend:        nil,
 	}
 	return firstError(
 		decodeField(obj, fieldSpec{key: "investigate_issue_backend", alias: "", required: false, nullable: true}, &x.InvestigateIssueBackend),
@@ -1187,6 +1194,7 @@ func (x *MagicPromptBackends) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "investigate_sentry_issue_backend", alias: "", required: false, nullable: true}, &x.InvestigateSentryIssueBackend),
 		decodeField(obj, fieldSpec{key: "investigate_orbit_task_backend", alias: "", required: false, nullable: true}, &x.InvestigateOrbitTaskBackend),
 		decodeField(obj, fieldSpec{key: "review_comments_backend", alias: "", required: false, nullable: true}, &x.ReviewCommentsBackend),
+		decodeField(obj, fieldSpec{key: "parallel_execution_backend", alias: "", required: false, nullable: true}, &x.ParallelExecutionBackend),
 	)
 }
 
@@ -1208,6 +1216,7 @@ type MagicPromptReasoningEfforts struct {
 	InvestigateSentryIssueEffort   *string `json:"investigate_sentry_issue_effort"`
 	InvestigateOrbitTaskEffort     *string `json:"investigate_orbit_task_effort"`
 	ReviewCommentsEffort           *string `json:"review_comments_effort"`
+	ParallelExecutionEffort        *string `json:"parallel_execution_effort"`
 }
 
 // defaultMagicPromptReasoningEfforts returns the default MagicPromptReasoningEfforts.
@@ -1230,6 +1239,7 @@ func defaultMagicPromptReasoningEfforts() MagicPromptReasoningEfforts {
 		InvestigateSentryIssueEffort:   nil,
 		InvestigateOrbitTaskEffort:     nil,
 		ReviewCommentsEffort:           nil,
+		ParallelExecutionEffort:        nil,
 	}
 }
 
@@ -1258,6 +1268,7 @@ func (x *MagicPromptReasoningEfforts) UnmarshalJSON(data []byte) error {
 		InvestigateSentryIssueEffort:   nil,
 		InvestigateOrbitTaskEffort:     nil,
 		ReviewCommentsEffort:           nil,
+		ParallelExecutionEffort:        nil,
 	}
 	return firstError(
 		decodeField(obj, fieldSpec{key: "investigate_issue_effort", alias: "", required: false, nullable: true}, &x.InvestigateIssueEffort),
@@ -1277,6 +1288,7 @@ func (x *MagicPromptReasoningEfforts) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "investigate_sentry_issue_effort", alias: "", required: false, nullable: true}, &x.InvestigateSentryIssueEffort),
 		decodeField(obj, fieldSpec{key: "investigate_orbit_task_effort", alias: "", required: false, nullable: true}, &x.InvestigateOrbitTaskEffort),
 		decodeField(obj, fieldSpec{key: "review_comments_effort", alias: "", required: false, nullable: true}, &x.ReviewCommentsEffort),
+		decodeField(obj, fieldSpec{key: "parallel_execution_effort", alias: "", required: false, nullable: true}, &x.ParallelExecutionEffort),
 	)
 }
 

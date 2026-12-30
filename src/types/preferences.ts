@@ -1101,6 +1101,7 @@ export interface MagicPromptModels {
   investigate_sentry_issue_model: MagicPromptModel
   investigate_orbit_task_model: MagicPromptModel
   review_comments_model: MagicPromptModel
+  parallel_execution_model: MagicPromptModel
 }
 
 /**
@@ -1124,6 +1125,7 @@ export interface MagicPromptReasoningEfforts {
   investigate_sentry_issue_effort: MagicPromptReasoningEffort
   investigate_orbit_task_effort: MagicPromptReasoningEffort
   review_comments_effort: MagicPromptReasoningEffort
+  parallel_execution_effort: MagicPromptReasoningEffort
 }
 
 /** Default models for each magic prompt */
@@ -1144,6 +1146,7 @@ export const DEFAULT_MAGIC_PROMPT_MODELS: MagicPromptModels = {
   investigate_sentry_issue_model: 'claude-opus-5-5',
   investigate_orbit_task_model: 'claude-opus-5-5',
   review_comments_model: 'claude-opus-5-5',
+  parallel_execution_model: 'claude-opus-5-5',
 }
 
 function makeMagicPromptModelsPreset(
@@ -1166,6 +1169,7 @@ function makeMagicPromptModelsPreset(
     investigate_sentry_issue_model: model,
     investigate_orbit_task_model: model,
     review_comments_model: model,
+    parallel_execution_model: model,
   }
 }
 
@@ -1238,6 +1242,7 @@ export const DEFAULT_MAGIC_PROMPT_EFFORTS: MagicPromptReasoningEfforts = {
   investigate_sentry_issue_effort: null,
   investigate_orbit_task_effort: null,
   review_comments_effort: null,
+  parallel_execution_effort: null,
 }
 
 export type MagicPromptExecutionMode = Extract<ExecutionMode, 'plan' | 'yolo'>
@@ -1310,6 +1315,7 @@ export const CODEX_DEFAULT_MAGIC_PROMPT_EFFORTS: MagicPromptReasoningEfforts = {
   investigate_sentry_issue_effort: 'medium',
   investigate_orbit_task_effort: 'medium',
   review_comments_effort: 'medium',
+  parallel_execution_effort: 'medium',
 }
 
 /** OpenCode preset: same as Codex */
@@ -1383,6 +1389,7 @@ export interface MagicPromptBackends {
   investigate_sentry_issue_backend: string | null
   investigate_orbit_task_backend: string | null
   review_comments_backend: string | null
+  parallel_execution_backend: string | null
 }
 
 /** Default backends for each magic prompt (null = use project/global default_backend) */
@@ -1403,6 +1410,7 @@ export const DEFAULT_MAGIC_PROMPT_BACKENDS: MagicPromptBackends = {
   investigate_sentry_issue_backend: null,
   investigate_orbit_task_backend: null,
   review_comments_backend: null,
+  parallel_execution_backend: null,
 }
 
 function makeBackendsPreset(backend: string): MagicPromptBackends {
@@ -1423,6 +1431,7 @@ function makeBackendsPreset(backend: string): MagicPromptBackends {
     investigate_sentry_issue_backend: backend,
     investigate_orbit_task_backend: backend,
     review_comments_backend: backend,
+    parallel_execution_backend: backend,
   }
 }
 

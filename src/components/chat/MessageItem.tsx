@@ -7,6 +7,8 @@ import {
   withoutInlineQuestions,
 } from './inline-question-utils'
 import { InlineQuestionOptions } from './InlineQuestionOptions'
+import { ParallelPlanCard } from './ParallelPlanCard'
+import { splitParallelPlan } from './parallel-plan-utils'
 import { cn } from '@/lib/utils'
 import { normalizePath } from '@/lib/path-utils'
 import { copyToClipboard } from '@/lib/clipboard'
@@ -277,6 +279,14 @@ export const MessageItem = memo(function MessageItem({
         : null,
     [isLastMessage, hasFollowUpMessage, onSendAnswer, assistantResponse]
   )
+  // Open work that the user can start as parallel sub-sessions
+  const parallelPlan = useMemo(
+    () =>
+      isLastMessage && !hasFollowUpMessage && onSendAnswer
+        ? splitParallelPlan(assistantResponse)
+        : null,
+    [isLastMessage, hasFollowUpMessage, onSendAnswer, assistantResponse]
+  )
   // Show content if it's not empty
   const showContent = displayContent.trim()
 
@@ -286,11 +296,16 @@ export const MessageItem = memo(function MessageItem({
     isSending && isLastMessage && message.role === 'assistant'
   const shownInlineQuestion =
     inlineQuestion && onSendAnswer && !skipToolCalls ? inlineQuestion : null
-  // The question buttons replace the same question in the text
-  const withoutShownQuestion = (text: string) =>
-    shownInlineQuestion
-      ? withoutInlineQuestions(text, shownInlineQuestion)
+  const shownParallelPlan = skipToolCalls ? null : parallelPlan
+  // The question buttons and the parallel card replace the same text
+  const withoutShownQuestion = (text: string) => {
+    const rest = shownParallelPlan
+      ? (splitParallelPlan(text)?.rest ?? text)
       : text
+    return shownInlineQuestion
+      ? withoutInlineQuestions(rest, shownInlineQuestion)
+      : rest
+  }
   const shouldRenderTimeline =
     message.role === 'assistant' &&
     !!message.content_blocks &&
@@ -1030,6 +1045,15 @@ export const MessageItem = memo(function MessageItem({
       {shownInlineQuestion && onSendAnswer && (
         <InlineQuestionOptions
           questions={shownInlineQuestion.questions}
+          disabled={isSending}
+          onSend={onSendAnswer}
+        />
+      )}
+      {shownParallelPlan && onSendAnswer && (
+        <ParallelPlanCard
+          parts={shownParallelPlan.parts}
+          worktreeId={worktreeId}
+          sessionId={sessionId}
           disabled={isSending}
           onSend={onSendAnswer}
         />

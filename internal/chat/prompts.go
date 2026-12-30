@@ -30,6 +30,8 @@ type promptRequest struct {
 	// ParallelPrompt is the sub-agent fan-out prompt; nil means fan-out off.
 	ParallelPrompt *string
 	IncludeRecap   bool
+	// ProposeParallel: the recap can offer open work as parallel sub-sessions.
+	ProposeParallel bool
 	// DevinLocal: Devin runs on this machine and can read linked projects.
 	DevinLocal bool
 }
@@ -91,10 +93,19 @@ func standardPromptParts(rt *core.Runtime, req promptRequest) []string {
 	appendProjectPrompts(rt, &parts, req.WorktreeID, linkedLong, false)
 	gh.AppendSystemPrompt(rt, &parts)
 	appendEmbeddedCLIPaths(rt, &parts)
-	if req.IncludeRecap {
-		parts = append(parts, recapInstruction)
-	}
+	appendRecap(&parts, req)
 	return parts
+}
+
+// appendRecap adds the recap instructions of a turn that ends with a recap.
+func appendRecap(parts *[]string, req promptRequest) {
+	if !req.IncludeRecap {
+		return
+	}
+	*parts = append(*parts, recapInstruction)
+	if req.ProposeParallel {
+		*parts = append(*parts, parallelPlanInstruction)
+	}
 }
 
 // claudeSystemPrompt is the combined file build_claude_args passes with
@@ -115,9 +126,7 @@ func claudeSystemPrompt(rt *core.Runtime, req promptRequest) string {
 	appendProjectPrompts(rt, &parts, req.WorktreeID, linkedLong, false)
 	gh.AppendSystemPrompt(rt, &parts)
 	appendEmbeddedCLIPaths(rt, &parts)
-	if req.IncludeRecap {
-		parts = append(parts, recapInstruction)
-	}
+	appendRecap(&parts, req)
 
 	paths := collectContextPaths(rt, req.SessionID, req.WorktreeID, true)
 	if len(paths) == 0 && len(parts) == 0 {
@@ -146,9 +155,7 @@ func codexSystemPrompt(rt *core.Runtime, req promptRequest) string {
 	appendProjectPrompts(rt, &parts, req.WorktreeID, linkedLong, false)
 	gh.AppendSystemPrompt(rt, &parts)
 	appendEmbeddedCLIPaths(rt, &parts)
-	if req.IncludeRecap {
-		parts = append(parts, recapInstruction)
-	}
+	appendRecap(&parts, req)
 	if instruction := codexExecutionModeInstruction(req.ExecutionMode); instruction != "" {
 		parts = append(parts, instruction)
 	}
@@ -197,9 +204,7 @@ func kimiSystemPrompt(rt *core.Runtime, req promptRequest, localFilesAvailable b
 	}
 	appendProjectPrompts(rt, &parts, req.WorktreeID, style, true)
 	gh.AppendSystemPrompt(rt, &parts)
-	if req.IncludeRecap {
-		parts = append(parts, recapInstruction)
-	}
+	appendRecap(&parts, req)
 	return strings.Join(parts, "\n\n")
 }
 

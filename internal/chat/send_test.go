@@ -226,6 +226,33 @@ func writeOutput(t *testing.T, path string, lines ...string) {
 	}
 }
 
+func TestRecapProposesParallelWorkOnlyWhenTheUserCanStartIt(t *testing.T) {
+	for name, tc := range map[string]struct {
+		args map[string]any
+		want bool
+	}{
+		"user send":                {map[string]any{"parallelExecutionPrompt": "Use sub-agents."}, true},
+		"no recap":                 {map[string]any{"parallelExecutionPrompt": "Use sub-agents.", "includeRecap": false}, false},
+		"sub-agents off, or child": {map[string]any{}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newSendHarness(t)
+			session := h.createSession("")
+			var prompt string
+			setFakeRun(t, model.BackendClaude, func(_ context.Context, _ *core.Runtime, req *backend.TurnRequest) (*backend.TurnResult, error) {
+				prompt = req.SystemPrompt
+				return &backend.TurnResult{Content: "Done."}, nil
+			})
+			if _, err := h.send(session.ID, "go", tc.args); err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Contains(prompt, parallelPlanInstruction); got != tc.want {
+				t.Errorf("proposes = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestSendChatMessageRunsTheTurnAndPersistsIt(t *testing.T) {
 	h := newSendHarness(t)
 	session := h.createSession("")

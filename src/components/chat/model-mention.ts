@@ -3,7 +3,7 @@ import type { WorktreeFile } from '@/types/chat'
 import type { CliBackend } from '@/types/preferences'
 
 /** Backends the Jean MCP `delegate_task` tool accepts as a target. */
-const DELEGATE_BACKENDS: ReadonlySet<CliBackend> = new Set([
+export const DELEGATE_BACKENDS: ReadonlySet<CliBackend> = new Set([
   'claude',
   'codex',
   'cursor',
@@ -29,7 +29,7 @@ export interface ModelMention {
  * `delegate_task` reads the backend from the model id. An id that does not
  * name its backend (OpenCode's `openai/gpt-5-codex`) gets a `<backend>:` prefix.
  */
-function mentionValue(backend: CliBackend, value: string): string {
+export function delegateModelId(backend: CliBackend, value: string): string {
   return backend === 'claude' ||
     backend === 'codex' ||
     value.startsWith(`${backend}/`)
@@ -56,7 +56,7 @@ export function matchModelMentions(
       options
         .map(({ value, label }) => ({
           backend,
-          value: mentionValue(backend, value),
+          value: delegateModelId(backend, value),
           label,
         }))
         // A mention ends at the first space
