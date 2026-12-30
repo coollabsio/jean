@@ -1,6 +1,15 @@
+import { createElement, type ReactNode } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { refreshRecentWorktrees } from '@/lib/recent-worktree-cache'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Project, RecentWorktreesResponse } from '@/types/projects'
-import { fetchRecentWorktrees } from './projects'
+import {
+  fetchRecentPage,
+  mergeRecentPages,
+  recentRequestsByServer,
+  useRecentWorktrees,
+} from './recent-worktrees'
 
 const invokeForServer = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/transport', async importOriginal => ({
@@ -56,8 +65,25 @@ const response = (
   ],
 })
 
-describe('fetchRecentWorktrees', () => {
-  beforeEach(() => invokeForServer.mockReset())
+/** Load every server page, then merge them as the hook does. */
+async function loadRecent(
+  projects: Project[],
+  limit: number,
+  pinned: string[],
+  activeSince = 0
+) {
+  const pages = await Promise.all(
+    recentRequestsByServer(projects, pinned).map(request =>
+      fetchRecentPage(request, limit, activeSince)
+    )
+  )
+  return mergeRecentPages(pages, limit, pinned)
+}
+
+describe('recent worktree pages', () => {
+  beforeEach(() => {
+    invokeForServer.mockReset()
+  })
 
   it('does not mix automation sessions into Recent, even from older servers or pinned rows', async () => {
     const normal = response('local', 'normal', 10)
@@ -70,7 +96,7 @@ describe('fetchRecentWorktrees', () => {
       total: 2,
       failedWorktreeIds: [],
     })
-    const result = await fetchRecentWorktrees([project('normal')], 10, [
+    const result = await loadRecent([project('normal')], 10, [
       robotItem.session.id,
     ])
     expect(result.items.map(item => item.projectName)).toEqual(['normal'])
@@ -87,7 +113,7 @@ describe('fetchRecentWorktrees', () => {
     }))
     invokeForServer.mockResolvedValue(data)
 
-    const result = await fetchRecentWorktrees([project('project')], 1, [], 10)
+    const result = await loadRecent([project('project')], 1, [], 10)
 
     expect(invokeForServer.mock.calls[0]?.[2].activeSince).toBe(10)
     expect(result.pageSize).toBe(2)
@@ -103,7 +129,7 @@ describe('fetchRecentWorktrees', () => {
       )
     )
 
-    const result = await fetchRecentWorktrees(
+    const result = await loadRecent(
       [project('local-project'), project('remote-project', 'remote')],
       10,
       []
@@ -114,23 +140,6 @@ describe('fetchRecentWorktrees', () => {
       'remote-project',
       'local-project',
     ])
-  })
-
-  it('keeps successful server rows when another server fails', async () => {
-    invokeForServer.mockImplementation((serverId: string) =>
-      serverId === 'remote'
-        ? Promise.reject(new Error('offline'))
-        : Promise.resolve(response('local', 'local-project', 10))
-    )
-
-    const result = await fetchRecentWorktrees(
-      [project('local-project'), project('remote-project', 'remote')],
-      10,
-      []
-    )
-
-    expect(result.items).toHaveLength(1)
-    expect(result.failedServerIds).toEqual(['remote'])
   })
 
   it('keeps separate recent sessions from the same worktree', async () => {
@@ -145,7 +154,7 @@ describe('fetchRecentWorktrees', () => {
     })
     invokeForServer.mockResolvedValue(data)
 
-    const result = await fetchRecentWorktrees([project('project')], 10, [])
+    const result = await loadRecent([project('project')], 10, [])
 
     expect(result.items.map(item => item.session.name)).toEqual([
       'project',
@@ -173,18 +182,19 @@ describe('fetchRecentWorktrees', () => {
     ]
     invokeForServer.mockResolvedValue(data)
 
-    const result = await fetchRecentWorktrees([project('project')], 1, [
-      'local:session-project',
-      'local:pinned-old',
-      'local:pinned-older',
-    ])
+    const result = await loadRecent(
+      [project('project')],
+      1,
+      ['local:session-project', 'local:pinned-old', 'local:pinned-older'],
+      100
+    )
 
     expect(invokeForServer).toHaveBeenCalledWith(
       'local',
       'get_recent_worktrees',
       expect.objectContaining({
         limit: 1,
-        includeSessionIds: ['session-project', 'pinned-old', 'pinned-older'],
+        includeSessionIds: ['pinned-old', 'pinned-older', 'session-project'],
       })
     )
     expect(result.items.map(item => item.session.id)).toEqual([
@@ -200,11 +210,10 @@ describe('fetchRecentWorktrees', () => {
       Promise.resolve(response(serverId, serverId, 10))
     )
 
-    await fetchRecentWorktrees(
-      [project('local'), project('remote', 'remote')],
-      10,
-      ['local:local-pin', 'remote:remote-pin']
-    )
+    await loadRecent([project('local'), project('remote', 'remote')], 10, [
+      'local:local-pin',
+      'remote:remote-pin',
+    ])
 
     expect(invokeForServer).toHaveBeenCalledWith(
       'local',
@@ -216,5 +225,66 @@ describe('fetchRecentWorktrees', () => {
       'get_recent_worktrees',
       expect.objectContaining({ includeSessionIds: ['remote-pin'] })
     )
+  })
+})
+
+describe('useRecentWorktrees', () => {
+  const projects = [project('here'), project('there', 'remote')]
+  const noPins: string[] = []
+  const render = () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children)
+    const hook = renderHook(
+      ({ limit }) => useRecentWorktrees(projects, limit, noPins),
+      { wrapper, initialProps: { limit: 10 } }
+    )
+    const names = () => hook.result.current.items.map(item => item.projectName)
+    return { queryClient, hook, names }
+  }
+
+  beforeEach(() => {
+    invokeForServer.mockReset()
+  })
+
+  it('shows the rows of a fast server while another server still loads', async () => {
+    invokeForServer.mockImplementation((serverId: string) =>
+      serverId === 'remote'
+        ? new Promise(() => undefined)
+        : Promise.resolve(response('local', 'here', 10))
+    )
+    const { names } = render()
+    await waitFor(() => expect(names()).toEqual(['here']))
+  })
+
+  it('keeps the last rows of a server whose refresh fails', async () => {
+    let remoteFails = false
+    invokeForServer.mockImplementation((serverId: string) => {
+      if (serverId !== 'remote')
+        return Promise.resolve(response('local', 'here', 10))
+      return remoteFails
+        ? Promise.reject(new Error('timeout'))
+        : Promise.resolve(response('remote', 'there', 20))
+    })
+    const { queryClient, hook, names } = render()
+    await waitFor(() => expect(names()).toEqual(['there', 'here']))
+
+    remoteFails = true
+    act(() => refreshRecentWorktrees(queryClient))
+    await waitFor(() => expect(hook.result.current.failedServerCount).toBe(1))
+    expect(names()).toEqual(['there', 'here'])
+  })
+
+  it('keeps the rows on screen while a larger page loads', async () => {
+    invokeForServer.mockImplementation((serverId: string) =>
+      Promise.resolve(response(serverId, serverId, 10))
+    )
+    const { hook, names } = render()
+    await waitFor(() => expect(names()).toHaveLength(2))
+    invokeForServer.mockImplementation(() => new Promise(() => undefined))
+    hook.rerender({ limit: 35 })
+    expect(names()).toHaveLength(2)
   })
 })

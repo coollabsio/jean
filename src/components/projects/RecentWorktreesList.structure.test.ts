@@ -40,7 +40,7 @@ describe('RecentWorktreesList structure', () => {
     )
     expect(source).toContain("'Generating…'")
     expect(source).toContain('`${row.projectName} · ${row.worktree.name}`')
-    expect(source).toContain('formatRecentActivity(row.lastActivityAt)')
+    expect(source).toContain('formatRecentActivity(row.lastActivityAt, now)')
     expect(source).not.toContain('+{row.added}')
     expect(source).not.toContain('-{row.removed}')
     expect(source).not.toContain('fetchWorktreesStatus')
@@ -105,18 +105,6 @@ describe('RecentWorktreesList structure', () => {
     expect(source).not.toContain('border-l-yellow-500')
     expect(source).not.toContain('border-l-green-500')
     expect(source).toContain("status.tone !== 'completed'")
-  })
-
-  it('fetches pinned sessions without creating a list for each selected session', () => {
-    expect(source).toMatch(
-      /queryKey: \[\s*'recent-worktrees',\s*projectKey,\s*limit,\s*pinnedSessionIds,?\s*\]/
-    )
-    expect(source).toMatch(
-      /fetchRecentWorktrees\(\s*projects,\s*limit,\s*pinnedSessionIds,/
-    )
-    expect(source).not.toContain(
-      "queryKey: ['recent-worktrees', projectKey, limit, selectedSessionId]"
-    )
   })
 
   it('keeps the snoozed footer stable during background refreshes', () => {

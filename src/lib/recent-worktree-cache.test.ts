@@ -2,6 +2,7 @@ import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   keepRecentWorktreesFresh,
+  refreshRecentWorktrees,
   removeWorktreeFromRecentCaches,
 } from './recent-worktree-cache'
 
@@ -68,12 +69,12 @@ describe('keepRecentWorktreesFresh', () => {
     const oldFn = vi.fn().mockResolvedValue('old')
     const latestFn = vi.fn().mockResolvedValue('fresh')
     await queryClient.fetchQuery({
-      queryKey: ['recent-worktrees', 'a'],
+      queryKey: ['recent-worktrees', 'local', 'a'],
       queryFn: oldFn,
     })
     vi.advanceTimersByTime(10)
     await queryClient.fetchQuery({
-      queryKey: ['recent-worktrees', 'b'],
+      queryKey: ['recent-worktrees', 'local', 'b'],
       queryFn: latestFn,
     })
 
@@ -83,17 +84,19 @@ describe('keepRecentWorktreesFresh', () => {
 
     expect(latestFn).toHaveBeenCalledTimes(2)
     expect(oldFn).toHaveBeenCalledTimes(1)
-    expect(queryClient.getQueryData(['recent-worktrees', 'a'])).toBeUndefined()
+    expect(
+      queryClient.getQueryData(['recent-worktrees', 'local', 'a'])
+    ).toBeUndefined()
     const latest = queryClient
       .getQueryCache()
-      .find({ queryKey: ['recent-worktrees', 'b'] })
+      .find({ queryKey: ['recent-worktrees', 'local', 'b'] })
     expect(latest?.state.isInvalidated).toBe(false)
   })
 
   it('leaves refetching to React Query while the sidebar is open', async () => {
     const queryFn = vi.fn().mockResolvedValue('rows')
     const observer = new QueryObserver(queryClient, {
-      queryKey: ['recent-worktrees', 'b'],
+      queryKey: ['recent-worktrees', 'local', 'b'],
       queryFn,
     })
     const unsubscribe = observer.subscribe(() => undefined)
@@ -106,5 +109,69 @@ describe('keepRecentWorktreesFresh', () => {
     // One refetch from React Query itself, none extra from the background job.
     expect(queryFn).toHaveBeenCalledTimes(2)
     unsubscribe()
+  })
+
+  it('keeps the latest list of every server', async () => {
+    const localFn = vi.fn().mockResolvedValue('local')
+    const remoteFn = vi.fn().mockResolvedValue('remote')
+    await queryClient.fetchQuery({
+      queryKey: ['recent-worktrees', 'local', 'a'],
+      queryFn: localFn,
+    })
+    vi.advanceTimersByTime(10)
+    await queryClient.fetchQuery({
+      queryKey: ['recent-worktrees', 'remote', 'a'],
+      queryFn: remoteFn,
+    })
+
+    await queryClient.invalidateQueries({ queryKey: ['recent-worktrees'] })
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(localFn).toHaveBeenCalledTimes(2)
+    expect(remoteFn).toHaveBeenCalledTimes(2)
+  })
+
+  it('refreshes a closed sidebar during constant invalidations', async () => {
+    const queryFn = vi.fn().mockResolvedValue('rows')
+    const queryKey = ['recent-worktrees', 'local', 'a']
+    await queryClient.fetchQuery({ queryKey, queryFn })
+    for (let i = 0; i < 20; i++) {
+      await queryClient.invalidateQueries({ queryKey })
+      await vi.advanceTimersByTimeAsync(200)
+    }
+    expect(queryFn.mock.calls.length).toBeGreaterThan(1)
+  })
+})
+
+describe('refreshRecentWorktrees', () => {
+  it('lets a slow load finish and then loads once more', async () => {
+    vi.useFakeTimers()
+    const queryClient = new QueryClient()
+    let loads = 0
+    const observer = new QueryObserver(queryClient, {
+      queryKey: ['recent-worktrees', 'remote', 'a'],
+      queryFn: async () => {
+        const load = ++loads
+        await new Promise(resolve => setTimeout(resolve, 1000))
+        return load
+      },
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(observer.getCurrentResult().data).toBe(1)
+
+    // An event every 250ms, while each load takes 1s.
+    for (let i = 0; i < 6; i++) {
+      refreshRecentWorktrees(queryClient)
+      await vi.advanceTimersByTimeAsync(250)
+    }
+    expect(observer.getCurrentResult().data).toBe(2)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(observer.getCurrentResult().data).toBe(loads)
+    expect(loads).toBeLessThanOrEqual(4)
+
+    unsubscribe()
+    queryClient.clear()
+    vi.useRealTimers()
   })
 })

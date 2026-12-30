@@ -60,14 +60,16 @@ func lcGetRecentWorktreesCmd(_ context.Context, rt *core.Runtime, a lcRecentArgs
 		}
 	}
 
+	worktrees := slices.DeleteFunc(slices.Clone(data.Worktrees), func(w projects.Worktree) bool {
+		_, listed := projectNames[w.ProjectID]
+		return !listed || w.ArchivedAt != nil || (w.Origin != nil && *w.Origin == projects.OriginAutoFix)
+	})
+	loaded := lcLoadLiveSessions(rt, worktrees)
+
 	items := []RecentWorktreeItem{}
 	failed := []string{}
-	for _, w := range data.Worktrees {
-		name, ok := projectNames[w.ProjectID]
-		if w.ArchivedAt != nil || (w.Origin != nil && *w.Origin == projects.OriginAutoFix) || !ok {
-			continue
-		}
-		ws, err := store.LoadSessions(rt, w.ID)
+	for i, w := range worktrees {
+		ws, err := loaded[i].sessions, loaded[i].err
 		if err != nil {
 			log.Printf("get_recent_worktrees: sessions failed for %s: %v", w.ID, err)
 			failed = append(failed, w.ID)
@@ -92,7 +94,7 @@ func lcGetRecentWorktreesCmd(_ context.Context, rt *core.Runtime, a lcRecentArgs
 				lastActivity = *s.LastMessageAt
 			}
 			items = append(items, RecentWorktreeItem{
-				ProjectID: w.ProjectID, ProjectName: name, Worktree: w, Session: s,
+				ProjectID: w.ProjectID, ProjectName: projectNames[w.ProjectID], Worktree: w, Session: s,
 				LastActivityAt: lastActivity, Added: added, Removed: removed,
 			})
 		}
@@ -132,6 +134,34 @@ func lcGetRecentWorktreesCmd(_ context.Context, rt *core.Runtime, a lcRecentArgs
 		}
 	}
 	return &RecentWorktreesResponse{Items: page, Total: total, FailedWorktreeIDs: failed}, nil
+}
+
+type lcLoadedSessions struct {
+	sessions model.WorktreeSessions
+	err      error
+}
+
+// lcLoadLiveSessions loads the sessions of several worktrees, in their order.
+// Parsing the metadata is most of the work, so a few workers share it.
+func lcLoadLiveSessions(rt *core.Runtime, worktrees []projects.Worktree) []lcLoadedSessions {
+	loaded := make([]lcLoadedSessions, len(worktrees))
+	next := make(chan int)
+	var wg sync.WaitGroup
+	for range min(4, len(worktrees)) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range next {
+				loaded[i].sessions, loaded[i].err = store.LoadLiveSessions(rt, worktrees[i].ID)
+			}
+		}()
+	}
+	for i := range worktrees {
+		next <- i
+	}
+	close(next)
+	wg.Wait()
+	return loaded
 }
 
 func lcOr(p *uint, fallback uint) uint {

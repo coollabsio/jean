@@ -31,6 +31,7 @@ import {
   notifySessionNeedsAttention,
 } from '@/lib/session-notifications'
 import { markSessionOpenedWhenSeen } from '@/lib/session-read'
+import { refreshRecentWorktrees } from '@/lib/recent-worktree-cache'
 import { disposeTerminal, startHeadless } from '@/lib/terminal-instances'
 import { toast } from 'sonner'
 import { useCommandContext } from './use-command-context'
@@ -262,14 +263,10 @@ export function applyCacheInvalidationKeys(
         queryClient.invalidateQueries({
           queryKey: chatQueryKeys.unreadSessionCount(),
         })
-        queryClient.invalidateQueries({
-          queryKey: ['recent-worktrees'],
-        })
+        refreshRecentWorktrees(queryClient)
         break
       case 'recent-worktrees':
-        queryClient.invalidateQueries({
-          queryKey: ['recent-worktrees'],
-        })
+        refreshRecentWorktrees(queryClient)
         break
       case 'agents':
         queryClient.invalidateQueries({ queryKey: ['agents'] })
@@ -340,6 +337,31 @@ export function applyCacheInvalidationKeys(
         queryClient.invalidateQueries({ queryKey: ['diff-viewed'] })
         break
     }
+  }
+}
+
+/**
+ * Collect backend invalidation keys for 250ms, then apply them once. The
+ * window starts at the first key and later keys do not extend it: with many
+ * running sessions the events never stop, and the UI would not refresh.
+ */
+export function createCacheInvalidationBatch(queryClient: QueryClient) {
+  const pendingKeys = new Set<string>()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  return {
+    add(keys: string[]) {
+      for (const key of keys) pendingKeys.add(key)
+      timer ??= setTimeout(() => {
+        timer = undefined
+        const keysToApply = [...pendingKeys]
+        pendingKeys.clear()
+        applyCacheInvalidationKeys(queryClient, keysToApply)
+      }, 250)
+    },
+    stop() {
+      clearTimeout(timer)
+      timer = undefined
+    },
   }
 }
 
@@ -1520,9 +1542,7 @@ export function useMainWindowEventListeners() {
           queryClient.invalidateQueries({
             queryKey: ['all-sessions'],
           })
-          queryClient.invalidateQueries({
-            queryKey: ['recent-worktrees'],
-          })
+          refreshRecentWorktrees(queryClient)
         }),
 
         listen<{
@@ -1585,32 +1605,14 @@ export function useMainWindowEventListeners() {
         }),
 
         // Real-time cache sync between native + web clients.
-        // Debounce: collect keys over a 250ms window, then flush once.
-        // This coalesces rapid-fire events (e.g. bulk mutations) into a
-        // single invalidation wave instead of N separate ones.
         (async () => {
-          const pendingKeys = new Set<string>()
-          let flushTimer: ReturnType<typeof setTimeout> | null = null
-
-          const flushInvalidations = () => {
-            flushTimer = null
-            applyCacheInvalidationKeys(queryClient, pendingKeys)
-            pendingKeys.clear()
-          }
-
+          const batch = createCacheInvalidationBatch(queryClient)
           const unlisten = await listen<{ keys: string[] }>(
             'cache:invalidate',
-            event => {
-              for (const key of event.payload.keys) pendingKeys.add(key)
-              if (flushTimer) clearTimeout(flushTimer)
-              flushTimer = setTimeout(flushInvalidations, 250)
-            }
+            event => batch.add(event.payload.keys)
           )
-
-          // Return a cleanup function that clears the pending timer
-          // and unregisters the event listener
           return () => {
-            if (flushTimer) clearTimeout(flushTimer)
+            batch.stop()
             unlisten()
           }
         })(),

@@ -60,6 +60,7 @@ import type {
   Worktree,
 } from '@/types/projects'
 import { preserveQueryCacheOnError } from '@/lib/query-error'
+import { refreshRecentWorktrees } from '@/lib/recent-worktree-cache'
 import { renameTableKeyMessage } from '@/lib/pinned-table-reveal'
 import { mergeSessionTail } from '@/services/session-tail'
 import {
@@ -2371,7 +2372,7 @@ export function useSendMessage() {
       )
       // chat:sending marked the Inbox row as running; a send that never
       // started a run gets no chat:error to correct it.
-      queryClient.invalidateQueries({ queryKey: ['recent-worktrees'] })
+      refreshRecentWorktrees(queryClient)
 
       if (isCancellation) {
         logger.debug('Message cancelled', { sessionId })

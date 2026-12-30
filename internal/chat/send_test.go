@@ -428,8 +428,14 @@ func TestProviderErrorKeepsTheFailedPromptButAuthFailureWithdrawsIt(t *testing.T
 	if !run.ProviderRejected || run.Status != model.RunCancelled {
 		t.Fatalf("rejected run %+v", run)
 	}
-	if turn, _ := eventNamed(h.takeEvents(), "chat:user-turn"); turn["user_turn"] != "persisted" || turn["failed"] != true {
+	events := h.takeEvents()
+	if turn, _ := eventNamed(events, "chat:user-turn"); turn["user_turn"] != "persisted" || turn["failed"] != true {
 		t.Errorf("chat:user-turn %v", turn)
+	}
+	// chat:error went out while the run was still "running" on disk: clients
+	// must refetch after the final status.
+	if last := events[len(events)-1]; last.name != "cache:invalidate" || !strings.Contains(last.payload, `"sessions"`) {
+		t.Errorf("last event %+v, want a sessions refresh", last)
 	}
 
 	message = "Invalid API key · Please run /login"

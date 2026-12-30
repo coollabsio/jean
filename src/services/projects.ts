@@ -47,11 +47,8 @@ import type {
   WorktreePathExistsEvent,
   WorktreeBranchExistsEvent,
   WorktreeSetupCompleteEvent,
-  RecentWorktreeItem,
-  RecentWorktreesResponse,
   JeanMagic,
 } from '@/types/projects'
-import { isFolder } from '@/types/projects'
 import type {
   AllSessionsResponse,
   RunState,
@@ -82,8 +79,10 @@ import {
   useMultiServerProjects,
   type MultiServerProject,
 } from './multi-server-projects'
-import { projectServerId } from '@/components/projects/server-filter'
-import { removeWorktreeFromRecentCaches } from '@/lib/recent-worktree-cache'
+import {
+  refreshRecentWorktrees,
+  removeWorktreeFromRecentCaches,
+} from '@/lib/recent-worktree-cache'
 
 // Check if a backend is available (native bridge or WebSocket).
 // Kept as `isTauri` because many modules and test mocks import that name.
@@ -161,103 +160,6 @@ export function invalidateProjectLists(
     queryClient.invalidateQueries({ queryKey: projectsQueryKeys.list() }),
     queryClient.invalidateQueries({ queryKey: ['multi-server', 'projects'] }),
   ])
-}
-
-export interface RecentWorktreesData {
-  items: RecentWorktreeItem[]
-  /** Rows in the activity-ordered page, before pinned extras. */
-  pageSize: number
-  total: number
-  failedServerIds: string[]
-  failedWorktreeIds: string[]
-}
-
-/** Load one recent-worktree page per owning server, then merge it globally. */
-export async function fetchRecentWorktrees(
-  projects: Project[],
-  limit: number,
-  includeSessionIds: string[],
-  /** Unix seconds. The page grows to hold every session active after it. */
-  activeSince?: number
-): Promise<RecentWorktreesData> {
-  const projectsByServer = new Map<string, Project[]>()
-  for (const project of projects.filter(
-    project => !isFolder(project) && !project.offline
-  )) {
-    const serverId = projectServerId(project)
-    projectsByServer.set(serverId, [
-      ...(projectsByServer.get(serverId) ?? []),
-      project,
-    ])
-  }
-  const serverEntries = [...projectsByServer]
-  const results = await Promise.allSettled(
-    serverEntries.map(async ([serverId, serverProjects]) => {
-      const serverSessionIds = includeSessionIds.flatMap(sessionId => {
-        const ref = parseServerResourceKey(sessionId)
-        if (ref) return ref.serverId === serverId ? [ref.resourceId] : []
-        return serverId === LOCAL_SERVER_ID ? [sessionId] : []
-      })
-      const response = await invokeForServer<RecentWorktreesResponse>(
-        serverId,
-        'get_recent_worktrees',
-        {
-          projectIds: serverProjects.map(
-            project => project.resourceId ?? project.id
-          ),
-          offset: 0,
-          limit,
-          includeSessionIds: serverSessionIds,
-          activeSince,
-        }
-      )
-      return { serverId, response }
-    })
-  )
-  const successful = results.flatMap(result =>
-    result.status === 'fulfilled' ? [result.value] : []
-  )
-  if (projectsByServer.size > 0 && successful.length === 0) {
-    throw new Error('Unable to load recent worktrees from any server')
-  }
-  const items = successful
-    .flatMap(result => result.response.items)
-    .filter(item => item.worktree.origin !== 'auto_fix')
-    .sort(
-      (a, b) =>
-        b.lastActivityAt - a.lastActivityAt ||
-        b.worktree.created_at - a.worktree.created_at ||
-        a.worktree.id.localeCompare(b.worktree.id)
-    )
-  const activeCount =
-    activeSince === undefined
-      ? 0
-      : items.findIndex(item => item.lastActivityAt <= activeSince)
-  const pageSize = Math.max(
-    limit,
-    activeCount === -1 ? items.length : activeCount
-  )
-  const visibleItems = items.slice(0, pageSize)
-  const visibleIds = new Set(visibleItems.map(item => item.session.id))
-  const pinnedIds = new Set(includeSessionIds)
-  for (const item of items) {
-    if (pinnedIds.has(item.session.id) && !visibleIds.has(item.session.id)) {
-      visibleItems.push(item)
-      visibleIds.add(item.session.id)
-    }
-  }
-  return {
-    items: visibleItems,
-    pageSize,
-    total: successful.reduce((sum, result) => sum + result.response.total, 0),
-    failedServerIds: results.flatMap((result, index) => {
-      const serverId = serverEntries[index]?.[0]
-      return result.status === 'rejected' && serverId ? [serverId] : []
-    }),
-    failedWorktreeIds: successful.flatMap(
-      result => result.response.failedWorktreeIds
-    ),
-  }
 }
 
 // ============================================================================
@@ -1814,7 +1716,7 @@ export function useWorktreeEvents() {
           }
         )
         removeWorktreeFromRecentCaches(queryClient, id)
-        queryClient.invalidateQueries({ queryKey: ['recent-worktrees'] })
+        refreshRecentWorktrees(queryClient)
         invalidateProjectLists(queryClient)
 
         // Clear chat/selection if this worktree was active
@@ -1843,7 +1745,7 @@ export function useWorktreeEvents() {
         queryClient.invalidateQueries({
           queryKey: projectsQueryKeys.worktrees(project_id),
         })
-        queryClient.invalidateQueries({ queryKey: ['recent-worktrees'] })
+        refreshRecentWorktrees(queryClient)
         invalidateProjectLists(queryClient)
 
         const toastId = `teardown-${id}`

@@ -7,11 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import {
-  keepPreviousData,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
   BellDot,
@@ -29,11 +25,7 @@ import { WorkingWaveform } from '@/components/ui/status-indicator'
 import { cn } from '@/lib/utils'
 import { isNativeApp } from '@/lib/environment'
 import { formatShortcutDisplay } from '@/types/keybindings'
-import {
-  SNOOZE_AFTER_SECONDS,
-  formatRecentActivity,
-  isSnoozedSession,
-} from './recent-activity'
+import { formatRecentActivity, isSnoozedSession } from './recent-activity'
 import {
   decideSessionClose,
   finishedSubSessionIds,
@@ -52,7 +44,13 @@ import {
   useRenameSession,
 } from '@/services/chat'
 import { useHoverIntent } from '@/hooks/useHoverIntent'
-import { fetchRecentWorktrees, useDeleteWorktree } from '@/services/projects'
+import { useDeleteWorktree } from '@/services/projects'
+import { useRecentWorktrees } from '@/services/recent-worktrees'
+import {
+  patchRecentSession,
+  refreshRecentWorktrees,
+} from '@/lib/recent-worktree-cache'
+import { useNow } from '@/hooks/useNow'
 import { invoke } from '@/lib/transport'
 import { SwipeActionRow } from '@/components/ui/swipe-action-row'
 import { CloseWorktreeDialog } from '@/components/chat/CloseWorktreeDialog'
@@ -265,25 +263,10 @@ export function RecentWorktreesList({
     setLimit(INITIAL_RECENT_LIMIT)
   }
 
-  const query = useQuery({
-    // Selection only changes the highlighted row. Keep it out of the query so
-    // switching sessions cannot swap between cached list variants with
-    // different ordering.
-    queryKey: ['recent-worktrees', projectKey, limit, pinnedSessionIds],
-    // Every non-snoozed session loads at once; only snoozed ones page.
-    queryFn: () =>
-      fetchRecentWorktrees(
-        projects,
-        limit,
-        pinnedSessionIds,
-        Math.floor(Date.now() / 1000) - SNOOZE_AFTER_SECONDS
-      ),
-    enabled: projects.length > 0,
-    placeholderData: keepPreviousData,
-    staleTime: 30_000,
-  })
-  const rows = query.data?.items ?? EMPTY_RECENT_ROWS
-  const pageSize = query.data?.pageSize ?? limit
+  const recent = useRecentWorktrees(projects, limit, pinnedSessionIds)
+  const { items: rows, pageSize } = recent
+  // Moves rows to Snoozed and updates their age while nothing else changes.
+  const now = useNow()
   const pinned = useMemo(() => new Set(pinnedSessionIds), [pinnedSessionIds])
   const groupedRows = useMemo(
     () =>
@@ -298,10 +281,10 @@ export function RecentWorktreesList({
           hasPendingPlan: !!row.session.pending_plan_message_id,
           isUnread: isUnreadSession(row.session),
         }),
-        undefined,
+        now,
         snoozedAt
       ),
-    [pinned, rows, sendingSessionIds, snoozedAt, waitingForInputSessionIds]
+    [now, pinned, rows, sendingSessionIds, snoozedAt, waitingForInputSessionIds]
   )
   // Hidden sections lose their rows here, so shortcuts skip them too.
   const inbox = useMemo(
@@ -344,6 +327,16 @@ export function RecentWorktreesList({
     (row: RecentWorktreeItem) => {
       const worktreeId = row.worktree.id
       const sessionId = row.session.id
+      // setActiveSession saves this; the backend then refreshes the list.
+      if (isUnreadSession(row.session)) {
+        patchRecentSession(queryClient, sessionId, {
+          // The server clock can be ahead of this one.
+          last_opened_at: Math.max(
+            Math.floor(Date.now() / 1000),
+            row.session.updated_at
+          ),
+        })
+      }
       for (const queryKey of [
         chatQueryKeys.sessions(worktreeId),
         [...chatQueryKeys.sessions(worktreeId), 'with-counts'],
@@ -404,8 +397,7 @@ export function RecentWorktreesList({
     finishedSubSessionIds: string[]
   } | null>(null)
   const refreshRecent = useCallback(
-    () =>
-      void queryClient.invalidateQueries({ queryKey: ['recent-worktrees'] }),
+    () => refreshRecentWorktrees(queryClient),
     [queryClient]
   )
   const closeRow = useCallback(
@@ -558,10 +550,8 @@ export function RecentWorktreesList({
       window.removeEventListener('open-recent-session-by-index', listener)
   }, [])
 
-  const failedCount =
-    (query.data?.failedServerIds.length ?? 0) +
-    (query.data?.failedWorktreeIds.length ?? 0)
-  const hiddenCount = Math.max(0, (query.data?.total ?? rows.length) - pageSize)
+  const failedCount = recent.failedServerCount + recent.failedWorktreeIds.length
+  const hiddenCount = Math.max(0, recent.total - pageSize)
   // The page can be larger than the limit, so grow from the loaded size.
   const loadMore = () => setLimit(pageSize + RECENT_PAGE_SIZE)
   // Unloaded rows are all snoozed: the page holds every active session.
@@ -571,7 +561,7 @@ export function RecentWorktreesList({
   const renderRow = (row: RecentWorktreeItem, index: number) => {
     const depth = depthById.get(row.session.id) ?? 0
     const isCurrent = row.session.id === selectedSessionId
-    const activity = formatRecentActivity(row.lastActivityAt)
+    const activity = formatRecentActivity(row.lastActivityAt, now)
     const activityLabel =
       activity === 'now' ? 'active now' : `active ${activity} ago`
     const status = getRecentSessionStatus(row.session, {
@@ -845,7 +835,7 @@ export function RecentWorktreesList({
       data-testid="recent-worktrees-list"
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]">
-        {query.isError && rows.length === 0 && (
+        {recent.failedServerCount > 0 && rows.length === 0 && (
           <div
             role="alert"
             className="flex items-center justify-center gap-1 px-3 py-2 text-2xs text-muted-foreground"
@@ -855,7 +845,7 @@ export function RecentWorktreesList({
             <button
               type="button"
               className="text-primary hover:underline"
-              onClick={() => void query.refetch()}
+              onClick={() => recent.refetch()}
             >
               Retry
             </button>
@@ -953,7 +943,7 @@ export function RecentWorktreesList({
             : undefined
         }
       />
-      {failedCount > 0 && (
+      {failedCount > 0 && rows.length > 0 && (
         <div className="shrink-0 border-t border-border/20 p-2">
           <div
             role="status"
@@ -964,7 +954,7 @@ export function RecentWorktreesList({
             <button
               type="button"
               className="underline"
-              onClick={() => void query.refetch()}
+              onClick={() => recent.refetch()}
             >
               Retry
             </button>

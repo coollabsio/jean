@@ -9,6 +9,7 @@ import {
   addTerminalTabForShortcut,
   allowsKeybindingRepeat,
   applyCacheInvalidationKeys,
+  createCacheInvalidationBatch,
   applySessionRenamedToCaches,
   blurFocusedTerminalForShortcut,
   closeActiveTerminalTabForShortcut,
@@ -834,14 +835,12 @@ describe('applyCacheInvalidationKeys', () => {
 
   it('refreshes Recent when a first prompt is persisted', () => {
     const queryClient = new QueryClient()
-    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+    const recentKey = ['recent-worktrees', 'local']
+    queryClient.setQueryData(recentKey, { items: [] })
 
     applyCacheInvalidationKeys(queryClient, ['recent-worktrees'])
 
-    expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: ['recent-worktrees'],
-    })
-    expect(invalidateSpy).toHaveBeenCalledTimes(1)
+    expect(queryClient.getQueryState(recentKey)?.isInvalidated).toBe(true)
   })
 
   it('refreshes the finished-sessions bell when a new run starts', () => {
@@ -871,6 +870,8 @@ describe('applyCacheInvalidationKeys', () => {
 
   it('invalidates chat queries and all-sessions for sessions keys', () => {
     const queryClient = new QueryClient()
+    const recentKey = ['recent-worktrees', 'local']
+    queryClient.setQueryData(recentKey, { items: [] })
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
 
     applyCacheInvalidationKeys(queryClient, ['sessions'])
@@ -884,9 +885,7 @@ describe('applyCacheInvalidationKeys', () => {
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: chatQueryKeys.unreadSessionCount(),
     })
-    expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: ['recent-worktrees'],
-    })
+    expect(queryClient.getQueryState(recentKey)?.isInvalidated).toBe(true)
   })
 
   it('invalidates projects queries for projects keys', () => {
@@ -1262,5 +1261,21 @@ describe('toggleBrowserKeybinding (desktop right panel)', () => {
     toggleBrowserKeybinding()
 
     expect(useUIStore.getState().fileBrowserVisible).toBe(false)
+  })
+})
+
+describe('createCacheInvalidationBatch', () => {
+  it('applies keys within 250ms even when events never stop', () => {
+    vi.useFakeTimers()
+    const queryClient = new QueryClient()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const batch = createCacheInvalidationBatch(queryClient)
+    for (let i = 0; i < 6; i++) {
+      batch.add(['ui-state'])
+      vi.advanceTimersByTime(100)
+    }
+    expect(invalidate).toHaveBeenCalledTimes(2)
+    batch.stop()
+    vi.useRealTimers()
   })
 })

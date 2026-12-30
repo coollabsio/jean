@@ -862,6 +862,9 @@ func emitUserTurnOutcome(rt *core.Runtime, sid, wid, runID string) model.UserTur
 	event.RestoreDraft = outcome.RestoreDraft()
 	log.Printf("[SendChat] user turn session=%s run=%s outcome=%v failed=%t", sid, runID, outcome, event.Failed)
 	emit(rt, "chat:user-turn", event)
+	// chat:error and chat:cancelled go out before the final status is on disk.
+	// A client that refetched on them can hold the old "running" status.
+	store.EmitSessionsCacheInvalidation(rt)
 	return outcome
 }
 

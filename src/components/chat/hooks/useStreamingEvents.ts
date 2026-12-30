@@ -116,7 +116,11 @@ import {
 } from '@/lib/server-resource'
 import { isLivePermissionRequest } from '@/components/chat/permission-approval-utils'
 import { isWindowActive } from '@/lib/native-window'
-import { patchRecentSession } from '@/lib/recent-worktree-cache'
+import {
+  RUN_END_REFRESH_DELAY_MS,
+  patchRecentSession,
+  refreshRecentWorktrees,
+} from '@/lib/recent-worktree-cache'
 import { clearLiveRequests } from '@/services/live-requests'
 
 interface UseStreamingEventsParams {
@@ -1864,7 +1868,7 @@ export default function useStreamingEvents({
         is_reviewing: false,
         ...openedNow(isUserInitiated || isCurrentlyViewing),
       })
-      queryClient.invalidateQueries({ queryKey: ['recent-worktrees'] })
+      refreshRecentWorktrees(queryClient, RUN_END_REFRESH_DELAY_MS)
       // Invalidate individual session so cross-client viewers get the
       // complete conversation (user message + assistant response).
       queryClient.invalidateQueries({
@@ -1983,7 +1987,7 @@ export default function useStreamingEvents({
         queryKey: chatQueryKeys.unreadSessionCount(),
       })
       queryClient.invalidateQueries({ queryKey: ['all-sessions'] })
-      queryClient.invalidateQueries({ queryKey: ['recent-worktrees'] })
+      refreshRecentWorktrees(queryClient, RUN_END_REFRESH_DELAY_MS)
     })
 
     // Handle cancellation (stop button / shortcut). This fires as soon as the
@@ -2219,7 +2223,7 @@ export default function useStreamingEvents({
             queryKey: chatQueryKeys.unreadSessionCount(),
           })
           queryClient.invalidateQueries({ queryKey: ['all-sessions'] })
-          queryClient.invalidateQueries({ queryKey: ['recent-worktrees'] })
+          refreshRecentWorktrees(queryClient, RUN_END_REFRESH_DELAY_MS)
         }
 
         if (resolvedWorktreeId && wtPath) {
@@ -2558,7 +2562,7 @@ export default function useStreamingEvents({
       queryClient.invalidateQueries({
         queryKey: chatQueryKeys.unreadSessionCount(),
       })
-      queryClient.invalidateQueries({ queryKey: ['recent-worktrees'] })
+      refreshRecentWorktrees(queryClient)
     })
 
     // A provider backoff (rate limit, overload) can last minutes with no

@@ -387,6 +387,14 @@ The model, backend and effort come from the "Parallel Execution" magic prompt
 (`parallel_execution_model`, `_backend`, `_effort`); a change in the card is for
 that start only.
 
+**Sidebar Inbox refresh.** `useRecentWorktrees` (`src/services/recent-worktrees.ts`)
+has one query per server, so a slow or failing server does not hold back or
+remove other rows. To refresh the list, call `refreshRecentWorktrees`
+(`src/lib/recent-worktree-cache.ts`), not `invalidateQueries`: it lets a load in
+flight finish and then loads once more. Show a known change at once with
+`patchRecentSession`. The backend must send `cache:invalidate` after the final
+run status is on disk, also for failed and cancelled turns.
+
 **Versioned run state.** The backend is the single source of run state. Each
 `SessionMetadata` carries `status_version` (`uint64`), bumped in one place:
 `saveMetadataLocked` (`internal/chat/store/storage.go`) compares the on-disk

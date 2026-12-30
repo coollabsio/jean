@@ -60,6 +60,17 @@ func sessionFromIndexEntry(rt *core.Runtime, worktreeID string, entry *model.Ses
 // LoadSessions loads a worktree's sessions: the index plus each session's
 // metadata.
 func LoadSessions(rt *core.Runtime, worktreeID string) (model.WorktreeSessions, error) {
+	return loadSessions(rt, worktreeID, true)
+}
+
+// LoadLiveSessions is LoadSessions without deleted sessions. It does not
+// read their metadata: old worktrees keep many more deleted sessions than
+// live ones, and the sidebar loads this list after every run.
+func LoadLiveSessions(rt *core.Runtime, worktreeID string) (model.WorktreeSessions, error) {
+	return loadSessions(rt, worktreeID, false)
+}
+
+func loadSessions(rt *core.Runtime, worktreeID string, withDeleted bool) (model.WorktreeSessions, error) {
 	index, err := LoadIndex(rt, worktreeID)
 	if err != nil {
 		return model.WorktreeSessions{}, err
@@ -67,6 +78,9 @@ func LoadSessions(rt *core.Runtime, worktreeID string) (model.WorktreeSessions, 
 	sessions := make([]model.Session, 0, len(index.Sessions))
 	for i := range index.Sessions {
 		entry := &index.Sessions[i]
+		if entry.ArchivedAt != nil && !withDeleted {
+			continue
+		}
 		if metadata, err := LoadMetadata(rt, entry.ID); err == nil && metadata != nil {
 			sessions = append(sessions, ClientSession(rt, metadata))
 		} else {

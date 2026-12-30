@@ -20,7 +20,7 @@ import (
 // sessions. With includeMessageCounts each session's message_count comes
 // from its metadata (no run log reads).
 func GetSessions(rt *core.Runtime, worktreeID string, includeMessageCounts bool) (model.WorktreeSessions, error) {
-	sessions, err := store.LoadSessions(rt, worktreeID)
+	sessions, err := store.LoadLiveSessions(rt, worktreeID)
 	if err != nil {
 		return sessions, err
 	}

@@ -21,6 +21,10 @@ import {
 } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { invoke, invokeForServer } from '@/lib/transport'
+import {
+  patchRecentSession,
+  refreshRecentWorktrees,
+} from '@/lib/recent-worktree-cache'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import { useQueryClient } from '@tanstack/react-query'
 import { chatQueryKeys, useUnreadSessions } from '@/services/chat'
@@ -293,6 +297,9 @@ export function UnreadBell() {
     (sessionIds: string[]) => {
       const now = Math.floor(Date.now() / 1000)
       const sessionIdSet = new Set(sessionIds)
+      for (const id of sessionIds) {
+        patchRecentSession(queryClient, id, { last_opened_at: now })
+      }
       queryClient.setQueriesData({ queryKey: ['all-sessions'] }, old => {
         if (!old) return old
         const data = old as { entries?: { sessions?: Session[] }[] }
@@ -366,6 +373,7 @@ export function UnreadBell() {
           queryKey: chatQueryKeys.unreadSessionCount(),
         })
         queryClient.invalidateQueries({ queryKey: ['all-sessions'] })
+        refreshRecentWorktrees(queryClient)
         window.dispatchEvent(
           new CustomEvent('session-opened', { detail: { sessionIds: ids } })
         )
