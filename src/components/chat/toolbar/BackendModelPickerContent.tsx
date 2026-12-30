@@ -707,7 +707,7 @@ export function BackendModelPickerContent({
                                 )}
                               />
                               <span>Fast</span>
-                              <Kbd modHint className="ml-0.5">
+                              <Kbd modHint solid className="ml-0.5">
                                 {fastShortcutLabel}
                               </Kbd>
                             </button>

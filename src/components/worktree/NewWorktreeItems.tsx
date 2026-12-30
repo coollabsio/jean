@@ -87,7 +87,7 @@ export function SessionTabBar({
               </span>
             )}
             {tab.key && (
-              <Kbd modHint>
+              <Kbd modHint solid>
                 {getModifierSymbol()}+{tab.key}
               </Kbd>
             )}

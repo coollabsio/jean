@@ -392,7 +392,7 @@ export function LoadContextModal({
             >
               <tab.icon className="h-4 w-4" />
               <span className="text-xs sm:text-sm">{tab.label}</span>
-              <Kbd modHint className="ml-0.5">
+              <Kbd modHint solid className="ml-0.5">
                 {getModifierSymbol()}+{tab.key}
               </Kbd>
             </button>

@@ -661,7 +661,7 @@ export function RecentWorktreesList({
       : row.session.name
     const activityHint =
       showShortcutHints && index < MAX_RECENT_SHORTCUTS ? (
-        <Kbd>{formatShortcutDisplay(`mod+${index + 1}`)}</Kbd>
+        <Kbd solid>{formatShortcutDisplay(`mod+${index + 1}`)}</Kbd>
       ) : (
         <time dateTime={new Date(row.lastActivityAt * 1000).toISOString()}>
           {activity}

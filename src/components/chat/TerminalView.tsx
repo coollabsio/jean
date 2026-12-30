@@ -594,7 +594,7 @@ export function TerminalView({
                     {terminal.label}
                   </button>
                   {shortcutLabel && (
-                    <Kbd modHint data-terminal-tab-hint>
+                    <Kbd modHint solid data-terminal-tab-hint>
                       {shortcutLabel}
                     </Kbd>
                   )}

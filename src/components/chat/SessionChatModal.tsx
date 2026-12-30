@@ -1515,9 +1515,11 @@ export const SessionChatModal = memo(function SessionChatModal({
                                 <TooltipContent
                                   side="bottom"
                                   hideWhenDetached
-                                  className="px-1.5 py-0.5 text-2xs font-medium tabular-nums"
+                                  className="border-0 bg-transparent p-0"
                                 >
-                                  {formatShortcutDisplay(`mod+${idx + 1}`)}
+                                  <Kbd solid>
+                                    {formatShortcutDisplay(`mod+${idx + 1}`)}
+                                  </Kbd>
                                 </TooltipContent>
                               </Tooltip>
                             )}
