@@ -411,7 +411,7 @@ describe('ReviewCommentsDialog', () => {
       expect(detail.prompt).toContain('Second comment body')
       expect(detail.prompt).toContain('resolveReviewThread')
       expect(detail.prompt).toContain('coderabbitai')
-      expect(detail.prompt).toContain('implemented and verified')
+      expect(detail.prompt).toContain('verified and pushed')
       expect(detail.prompts).toBeUndefined()
     } finally {
       window.removeEventListener('magic-command', magicCommand)

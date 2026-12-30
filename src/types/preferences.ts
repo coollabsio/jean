@@ -941,12 +941,17 @@ Address the following review comments from PR #{prNumber}
 2. Understand what the reviewer is asking for in each comment
 3. Make the requested changes to address each comment
 4. If a comment is unclear or you disagree with it, explain your reasoning
-5. After making changes, briefly summarize what you changed for each comment
-6. After the requested changes are implemented and verified, resolve each matching GitHub PR review conversation
+5. Verify the changes: run the relevant tests. If a change affects runtime behavior that tests cannot prove, also test it against the running dev instance (call Jean MCP \`get_run_environments\` to find it, or \`start_run_environment\` if none is running)
+6. Make sure the fix is committed and pushed to the remote branch of PR #{prNumber}:
+   - Commit only the changes that belong to the review comments
+   - Push without force, then confirm that the remote branch contains the commit
+   - If the commit or push fails, report the error and do not resolve any thread
+7. After the fix is verified and pushed, resolve each matching GitHub PR review conversation
    - Look for unresolved review threads from coderabbitai when the comment came from CodeRabbit
    - Match threads by PR #{prNumber}, file path, line number, reviewer, and comment body
    - Use GitHub GraphQL mutation resolveReviewThread on the matching PullRequestReviewThread
-   - Do not resolve a thread if you cannot complete or verify the fix
+   - Do not resolve a thread if you cannot complete, verify, or push the fix
+8. Briefly summarize what you changed for each comment, how you tested it, and the pushed commit
 
 </instructions>
 
@@ -955,7 +960,7 @@ Address the following review comments from PR #{prNumber}
 
 - Be thorough but focused — address exactly what was requested
 - If a comment requires a larger refactor, explain the scope before proceeding
-- Run tests after making changes to ensure nothing is broken
+- Skip the dev instance test for changes with no runtime effect (docs, comments, types), and say that you skipped it
 
 </guidelines>`
 
