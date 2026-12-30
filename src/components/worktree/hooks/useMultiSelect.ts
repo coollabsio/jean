@@ -14,7 +14,9 @@ export function useMultiSelect<T, K extends string | number>(
   items: T[],
   getKey: (item: T) => K,
   /** Highlighted row; Shift+Space toggles its checkbox */
-  activeIndex?: number
+  activeIndex?: number,
+  /** Items that "Select all" checks (default: every item) */
+  selectAllItems: T[] = items
 ) {
   const [checkedKeys, setCheckedKeys] = useState<Set<K>>(() => new Set())
 
@@ -40,8 +42,13 @@ export function useMultiSelect<T, K extends string | number>(
   const checkedCount = checkedKeys.size
   const showBulkBar = checkedCount >= 1
 
+  const selectAllKeys = useMemo(
+    () => selectAllItems.map(item => getKey(item)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- getKey is expected to be stable
+    [selectAllItems]
+  )
   const allVisibleChecked =
-    visibleKeys.length > 0 && visibleKeys.every(key => checkedKeys.has(key))
+    selectAllKeys.length > 0 && selectAllKeys.every(key => checkedKeys.has(key))
   const someVisibleChecked =
     visibleKeys.some(key => checkedKeys.has(key)) && !allVisibleChecked
 
@@ -59,14 +66,14 @@ export function useMultiSelect<T, K extends string | number>(
       setCheckedKeys(prev => {
         const next = new Set(prev)
         if (checked) {
-          for (const key of visibleKeys) next.add(key)
+          for (const key of selectAllKeys) next.add(key)
         } else {
           for (const key of visibleKeys) next.delete(key)
         }
         return next
       })
     },
-    [visibleKeys]
+    [selectAllKeys, visibleKeys]
   )
 
   // Shift+Space toggles the highlighted row, also from the search field

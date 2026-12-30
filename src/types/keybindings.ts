@@ -172,8 +172,8 @@ export const KEYBINDING_DEFINITIONS: KeybindingDefinition[] = [
   },
   {
     action: 'open_github_view',
-    label: 'GitHub view',
-    description: 'Open or close the GitHub view of all projects',
+    label: 'Issues & PRs',
+    description: 'Open or close the issues and PRs of all projects',
     default_shortcut: 'mod+shift+g',
     category: 'git',
   },

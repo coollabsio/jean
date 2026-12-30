@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { GitHubIssue } from '@/types/github'
+import type { LinearIssue } from '@/types/linear'
 import {
   entryKey,
+  itemLabel,
+  pullRequestsLabel,
+  uniqueEntries,
+  type GitHubViewEntry,
   visibleItems,
   type GitHubViewItem,
 } from './github-view-items'
@@ -21,7 +26,7 @@ const issue = (number: number, extra: Partial<GitHubIssue> = {}) =>
   }) satisfies GitHubViewItem
 
 const numbers = (items: GitHubViewItem[]) =>
-  items.map(item => (item.kind === 'advisory' ? 0 : item.data.number))
+  items.map(item => ('number' in item.data ? item.data.number : 0))
 
 describe('visibleItems', () => {
   it('adds the items that only the GitHub search found, without duplicates', () => {
@@ -49,6 +54,45 @@ describe('visibleItems', () => {
       numbers(visibleItems([], [issue(12, { state: 'CLOSED' })], '12', false))
     ).toEqual([12])
   })
+})
+
+it('finds a tracker item by the number in its identifier', () => {
+  const linear = (identifier: string): GitHubViewItem => ({
+    kind: 'linear',
+    data: { id: identifier, identifier, title: 'Bug' } as LinearIssue,
+  })
+  const loaded = [linear('ENG-12'), linear('ENG-7')]
+  expect(visibleItems(loaded, [], '#12', false)).toEqual([loaded[0]])
+})
+
+it('names pull requests as the git provider does', () => {
+  const pr = { kind: 'pr', data: { number: 4 } } as GitHubViewItem
+  expect(itemLabel(pr, 'gitlab')).toBe('MR #4')
+  expect(itemLabel(pr, 'gitea')).toBe('PR #4')
+  expect(pullRequestsLabel(['gitlab', 'gitlab'])).toBe('MRs')
+  expect(pullRequestsLabel(['gitlab', 'github'])).toBe('PRs & MRs')
+  expect(pullRequestsLabel([])).toBe('PRs')
+})
+
+it('selects a tracker item of several projects once', () => {
+  const linear: GitHubViewItem = {
+    kind: 'linear',
+    data: { id: 'l1', identifier: 'ENG-1' } as LinearIssue,
+  }
+  const entry = (projectId: string, item: GitHubViewItem, matches = 0) =>
+    ({
+      key: entryKey(projectId, item),
+      item,
+      matches: Array(matches).fill({}),
+    }) as GitHubViewEntry
+  const web = entry('web', linear)
+  const app = entry('app', linear)
+  const started = entry('forge', linear, 1)
+  expect(uniqueEntries([web, app])).toEqual([web])
+  expect(uniqueEntries([web, app, started])).toEqual([started])
+
+  const issues = [entry('web', issue(12)), entry('app', issue(12))]
+  expect(uniqueEntries(issues)).toEqual(issues)
 })
 
 describe('entryKey', () => {

@@ -594,7 +594,7 @@ html[data-keyboard-open] {
   pointer-events: auto !important;
 }
 
-/* GitHub view: keep toasts above the bulk bar and the hint line below it. */
+/* Issues & PRs view: keep toasts above the bulk bar and the hint line below it. */
 html:has([data-github-view-bulk])
   [data-sonner-toaster][data-y-position='bottom'] {
   margin-bottom: 5rem;

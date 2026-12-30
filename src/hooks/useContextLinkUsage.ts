@@ -19,13 +19,15 @@ export type ContextLinkType =
   | 'security'
   | 'advisory'
   | 'linear'
+  | 'sentry'
+  | 'plane'
   | 'orbit'
 
 export interface ContextLinkRef {
   type: ContextLinkType
   /**
-   * Issue/PR/discussion/alert number, GHSA ID, Linear identifier, or
-   * `orbitTaskLinkKey` of an Orbit task
+   * Issue/PR/discussion/alert number, GHSA ID, Linear or Plane
+   * identifier, Sentry short ID, or `orbitTaskLinkKey` of an Orbit task
    */
   id: number | string
 }
@@ -52,7 +54,7 @@ interface ContextLinkUsageResponse {
   linear: Record<string, string[]>
 }
 
-/** Context references per type; Orbit has none, only worktree links */
+/** Context references per type; null = only worktree links */
 const usageField: Record<
   ContextLinkType,
   keyof ContextLinkUsageResponse | null
@@ -63,6 +65,8 @@ const usageField: Record<
   security: 'security',
   advisory: 'advisories',
   linear: 'linear',
+  sentry: null,
+  plane: null,
   orbit: null,
 }
 
@@ -83,6 +87,10 @@ function worktreeLinkId(
       return worktree.advisory_ghsa_id
     case 'linear':
       return worktree.linear_issue_identifier
+    case 'sentry':
+      return worktree.sentry_issue_short_id
+    case 'plane':
+      return worktree.plane_work_item_identifier
     case 'orbit': {
       const task = worktree.orbit_task
       if (!task?.task_id) return undefined

@@ -1,7 +1,7 @@
 import {
   Activity,
   CircleDot,
-  Github,
+  LayoutList,
   GitPullRequest,
 } from '@/components/icons/reicon'
 import type { AppCommand } from './types'
@@ -17,11 +17,23 @@ import type { Project } from '@/types/projects'
 export const githubCommands: AppCommand[] = [
   {
     id: 'open-github-view',
-    label: 'Open GitHub View',
-    description: 'Issues, PRs, discussions, and security of several projects',
-    icon: Github,
+    label: 'Open Issues & PRs',
+    description: 'Issues, PRs, security, and tracker items of all projects',
+    icon: LayoutList,
     group: 'github',
-    keywords: ['github', 'dashboard', 'all', 'projects', 'issues', 'prs'],
+    keywords: [
+      'github',
+      'gitlab',
+      'gitea',
+      'linear',
+      'sentry',
+      'plane',
+      'orbit',
+      'dashboard',
+      'view',
+      'all',
+      'projects',
+    ],
 
     execute: () => useUIStore.getState().setGitHubViewOpen(true),
     isAvailable: () => true,
@@ -29,11 +41,11 @@ export const githubCommands: AppCommand[] = [
 
   {
     id: 'open-github-issues',
-    label: 'Open GitHub Issues',
+    label: 'Open Issues',
     description: 'View issues for current project',
     icon: CircleDot,
     group: 'github',
-    keywords: ['github', 'issues', 'bugs', 'tickets'],
+    keywords: ['github', 'gitlab', 'gitea', 'issues', 'bugs', 'tickets'],
 
     execute: () => {
       const { setNewWorktreeModalDefaultTab, setNewWorktreeModalOpen } =
@@ -46,11 +58,11 @@ export const githubCommands: AppCommand[] = [
 
   {
     id: 'open-github-pull-requests',
-    label: 'Open GitHub Pull Requests',
-    description: 'View pull requests for current project',
+    label: 'Open Pull or Merge Requests',
+    description: 'View pull or merge requests for current project',
     icon: GitPullRequest,
     group: 'github',
-    keywords: ['github', 'pull', 'requests', 'pr', 'merge'],
+    keywords: ['github', 'gitlab', 'gitea', 'pr', 'mr'],
 
     execute: () => {
       const { setNewWorktreeModalDefaultTab, setNewWorktreeModalOpen } =

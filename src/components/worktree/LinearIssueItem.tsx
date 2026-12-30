@@ -10,6 +10,7 @@ import type { LinearIssue } from '@/types/linear'
 import { ItemSelectCheckbox } from './ItemSelectCheckbox'
 import { ContextLinkBadge } from './ContextLinkBadge'
 import type { ContextLinkMatch } from '@/hooks/useContextLinkUsage'
+import { useIsBackgroundClick } from './background-click'
 import {
   ROW_ACTION_BUTTON,
   RowActions,
@@ -60,6 +61,7 @@ export function LinearIssueItem({
   onInvestigate,
   onPreview,
 }: LinearIssueItemProps) {
+  const isBackgroundClick = useIsBackgroundClick()
   return (
     <div
       data-item-index={index}
@@ -90,7 +92,7 @@ export function LinearIssueItem({
       )}
       <button
         type="button"
-        onClick={e => onClick(e.metaKey || e.ctrlKey)}
+        onClick={e => onClick(isBackgroundClick(e))}
         disabled={isCreating}
         className="flex h-full min-w-0 flex-1 items-center gap-2 text-left focus:outline-none disabled:cursor-not-allowed"
       >
@@ -164,7 +166,7 @@ export function LinearIssueItem({
                   type="button"
                   onClick={e => {
                     e.stopPropagation()
-                    onInvestigate(e.metaKey || e.ctrlKey)
+                    onInvestigate(isBackgroundClick(e))
                   }}
                   disabled={isCreating}
                   aria-label="Investigate"

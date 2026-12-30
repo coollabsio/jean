@@ -26,10 +26,15 @@ import {
   githubIssuesQueryOptions,
   githubPRsQueryOptions,
   githubQueryKeys,
+  isUnsupportedGitHubRepoError,
   parseItemNumber,
   repositoryAdvisoriesQueryOptions,
 } from '@/services/github'
+import { linearIssuesQueryOptions } from '@/services/linear'
+import { orbitQueryKeys } from '@/services/orbit'
+import { planeWorkItemsQueryOptions } from '@/services/plane'
 import { worktreesQueryOptions } from '@/services/projects'
+import { sentryIssuesQueryOptions } from '@/services/sentry'
 import type {
   DependabotAlert,
   GitHubDiscussion,
@@ -39,12 +44,17 @@ import type {
   GitHubPullRequest,
   RepositoryAdvisory,
 } from '@/types/github'
+import type { LinearIssue, LinearIssueListResult } from '@/types/linear'
+import type { OrbitTask, OrbitTaskPage } from '@/types/orbit'
+import type { PlaneWorkItem } from '@/types/plane'
 import type { Project } from '@/types/projects'
+import type { SentryIssue } from '@/types/sentry'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
 import {
   TAB_KINDS,
   entryKey,
   isOpenItem,
+  isTracker,
   itemRef,
   visibleItems,
   type GitHubViewGroup,
@@ -52,12 +62,20 @@ import {
   type GitHubViewKind,
   type GitHubViewTab,
 } from './github-view-items'
+import { useAvailableKinds } from './useAvailableKinds'
 
 type ListState = 'open' | 'all'
 
 interface ItemList {
   items: GitHubViewItem[]
   hasMore: boolean
+}
+
+interface ListResult {
+  data: ItemList | undefined
+  error: Error | null
+  isPending: boolean
+  isFetching: boolean
 }
 
 type ListOptions = UseQueryOptions<unknown, Error, ItemList>
@@ -89,8 +107,27 @@ const selectAdvisories = (advisories: RepositoryAdvisory[]): ItemList => ({
   items: advisories.map(data => ({ kind: 'advisory', data })),
   hasMore: false,
 })
+const selectLinear = (result: LinearIssueListResult): ItemList => ({
+  items: result.issues.map(data => ({ kind: 'linear', data })),
+  hasMore: false,
+})
+const selectSentry = (issues: SentryIssue[]): ItemList => ({
+  items: issues.map(data => ({ kind: 'sentry', data })),
+  hasMore: false,
+})
+const selectPlane = (items: PlaneWorkItem[]): ItemList => ({
+  items: items.map(data => ({ kind: 'plane', data })),
+  hasMore: false,
+})
+const selectOrbit = (page: OrbitTaskPage): ItemList => ({
+  items: page.items.map(data => ({ kind: 'orbit', data })),
+  hasMore: page.nextCursor !== null,
+})
 
-/** The first four share their cache with the New Session window. */
+/**
+ * All but discussions and Orbit share their cache with the New Session window.
+ * That window loads those two page by page; this view needs only one page.
+ */
 function listOptions(
   kind: GitHubViewKind,
   { id, path }: Project,
@@ -133,10 +170,30 @@ function listOptions(
         },
         selectDiscussions
       )
+    case 'linear':
+      return typed(linearIssuesQueryOptions(id), selectLinear)
+    case 'sentry':
+      return typed(sentryIssuesQueryOptions(id), selectSentry)
+    case 'plane':
+      return typed(planeWorkItemsQueryOptions(id), selectPlane)
+    case 'orbit':
+      return typed(
+        {
+          queryKey: [...orbitQueryKeys.tasks(id), 'first-page'],
+          queryFn: () =>
+            invoke<OrbitTaskPage>('list_orbit_tasks', {
+              projectId: id,
+              cursor: null,
+            }),
+          staleTime: 1000 * 60 * 2,
+          retry: 1,
+        },
+        selectOrbit
+      )
   }
 }
 
-/** Items that GitHub finds beyond the loaded lists. Alerts have no search. */
+/** Items that the server finds beyond the loaded lists. Alerts have no search. */
 async function searchItems(
   tab: GitHubViewTab,
   { id: projectId, path: projectPath }: Project,
@@ -183,12 +240,50 @@ async function searchItems(
     }
     case 'security':
       return []
+    case 'linear': {
+      const [found, exact] = await Promise.all([
+        invoke<LinearIssue[]>('search_linear_issues', { projectId, query }),
+        number === null
+          ? null
+          : invoke<LinearIssue | null>('get_linear_issue_by_number', {
+              projectId,
+              issueNumber: number,
+            }),
+      ])
+      const issues = exact
+        ? [exact, ...found.filter(issue => issue.id !== exact.id)]
+        : found
+      return issues.map(data => ({ kind: 'linear', data }))
+    }
+    case 'sentry': {
+      const issues = await invoke<SentryIssue[]>('list_sentry_issues', {
+        projectId,
+        query,
+      })
+      return issues.map(data => ({ kind: 'sentry', data }))
+    }
+    case 'plane': {
+      const items = await invoke<PlaneWorkItem[]>('search_plane_work_items', {
+        projectId,
+        query,
+      })
+      return items.map(data => ({ kind: 'plane', data }))
+    }
+    case 'orbit': {
+      const tasks = await invoke<OrbitTask[]>('search_orbit_tasks', {
+        projectId,
+        query,
+      })
+      return tasks.map(data => ({ kind: 'orbit', data }))
+    }
   }
 }
 
 // Stable `combine` functions: useQueries then returns the same reference until
 // a result changes, so the lists below are not rebuilt on every render.
-const combineLists = (results: UseQueryResult<ItemList, Error>[]) =>
+const combineLists = (
+  results: UseQueryResult<ItemList, Error>[]
+): ListResult[] =>
   results.map(({ data, error, isPending, isFetching }) => ({
     data,
     error,
@@ -224,17 +319,36 @@ export function useGitHubViewData({
   const activeKinds = TAB_KINDS[tab]
 
   // The active tab loads first. The other tabs follow for their counts, so
-  // opening the view does not start every GitHub request at the same time.
+  // opening the view does not start every request at the same time. A tracker
+  // loads only when its tab is open: many projects do not use one.
   const [loadOtherTabs, setLoadOtherTabs] = useState(false)
-  const lists = useQueries({
-    queries: projects.flatMap(project =>
+  const sources = useAvailableKinds(projects, enabled)
+  const rawLists = useQueries({
+    queries: projects.flatMap((project, index) =>
       KINDS.map(kind => ({
         ...listOptions(kind, project, state),
-        enabled: enabled && (loadOtherTabs || activeKinds.includes(kind)),
+        enabled:
+          enabled &&
+          (activeKinds.includes(kind) || (loadOtherTabs && !isTracker(kind))) &&
+          !!sources[index]?.isAvailable(kind),
       }))
     ),
     combine: combineLists,
   })
+  /** null: the project cannot have items of this kind */
+  const lists = useMemo(
+    () =>
+      rawLists.map((list, index) => {
+        const source = sources[Math.floor(index / KINDS.length)]
+        const kind = KINDS[index % KINDS.length]
+        return kind &&
+          source?.isAvailable(kind) &&
+          !isUnsupportedGitHubRepoError(list.error)
+          ? list
+          : null
+      }),
+    [rawLists, sources]
+  )
   const listAt = (projectIndex: number, kind: GitHubViewKind) =>
     lists[projectIndex * KINDS.length + KINDS.indexOf(kind)]
   if (
@@ -254,7 +368,7 @@ export function useGitHubViewData({
     tab !== 'security' &&
     (searchQuery.length >= 2 || parseItemNumber(searchQuery) !== null)
   const search = useQueries({
-    queries: projects.map(project => ({
+    queries: projects.map((project, index) => ({
       queryKey: [
         ...githubQueryKeys.all,
         'view-search',
@@ -263,7 +377,8 @@ export function useGitHubViewData({
         searchQuery,
       ],
       queryFn: () => searchItems(tab, project, searchQuery),
-      enabled: searchEnabled,
+      enabled:
+        searchEnabled && activeKinds.some(kind => listAt(index, kind) !== null),
       staleTime: 1000 * 30,
       // The rows also contain the local matches, so a failed search (such as
       // GitHub's rate limit) only means fewer rows.
@@ -336,66 +451,78 @@ export function useGitHubViewData({
 
   const groups = useMemo<GitHubViewGroup[]>(
     () =>
-      projects.map((project, index) => {
+      projects.flatMap((project, index) => {
         const at = (kind: GitHubViewKind) =>
           lists[index * KINDS.length + KINDS.indexOf(kind)]
-        const results = TAB_KINDS[tab].map(at)
+        const results = TAB_KINDS[tab].map(at).filter(result => result)
+        if (results.length === 0) return []
         const loaded = results.flatMap(
           result => (result?.data ?? EMPTY_LIST).items
         )
         // Several remotes: only items of the primary one reuse a worktree.
-        const sources = (['issue', 'pr'] as const).flatMap(kind =>
+        const gitItems = (['issue', 'pr'] as const).flatMap(kind =>
           (at(kind)?.data ?? EMPTY_LIST).items.map(
             item => item.data as GitHubIssue | GitHubPullRequest
           )
         )
-        const primaryRemote = primaryGitHubRemote(sources)
+        const primaryRemote = primaryGitHubRemote(gitItems)
         const hasMultipleRemotes =
-          new Set(sources.map(s => s.remote?.trim()).filter(Boolean)).size > 1
+          new Set(gitItems.map(s => s.remote?.trim()).filter(Boolean)).size > 1
         const getMatches = matchers[index]
-        return {
-          project,
-          entries: visibleItems(
-            loaded,
-            found?.[index] ?? [],
-            query,
-            includeClosed
-          ).map(item => ({
-            key: entryKey(project.id, item),
+        const provider = sources[index]?.provider ?? 'github'
+        return [
+          {
             project,
-            item,
-            matches:
-              getMatches &&
-              ((item.kind !== 'issue' && item.kind !== 'pr') ||
-                reusesPrimaryGitHubSource(
-                  item.data,
-                  hasMultipleRemotes,
-                  primaryRemote
-                ))
-                ? getMatches(itemRef(item))
-                : [],
-          })),
-          isLoading: results.some(result => result?.isPending),
-          error: results.find(result => result?.error)?.error ?? null,
-          hasMore: results.some(result => result?.data?.hasMore),
-          showSource: distinctGitHubRepos(sources).length > 1,
-        }
+            provider,
+            entries: visibleItems(
+              loaded,
+              found?.[index] ?? [],
+              query,
+              includeClosed
+            ).map(item => ({
+              key: entryKey(project.id, item),
+              project,
+              provider,
+              item,
+              matches:
+                getMatches &&
+                ((item.kind !== 'issue' && item.kind !== 'pr') ||
+                  reusesPrimaryGitHubSource(
+                    item.data,
+                    hasMultipleRemotes,
+                    primaryRemote
+                  ))
+                  ? getMatches(itemRef(item))
+                  : [],
+            })),
+            isLoading: results.some(result => result?.isPending ?? false),
+            error: results.find(result => result?.error)?.error ?? null,
+            hasMore: results.some(result => result?.data?.hasMore ?? false),
+            showSource: distinctGitHubRepos(gitItems).length > 1,
+          },
+        ]
       }),
-    [found, includeClosed, lists, matchers, projects, query, tab]
+    [found, includeClosed, lists, matchers, projects, query, sources, tab]
   )
 
   /** Open items per tab; undefined until every project has loaded. */
   const counts = useMemo(() => {
     const countOf = (kinds: readonly GitHubViewKind[]) => {
-      let total = 0
+      const keys = new Set<string>()
       for (let index = 0; index < projects.length; index++) {
         for (const kind of kinds) {
           const result = lists[index * KINDS.length + KINDS.indexOf(kind)]
-          if (!result || result.isPending) return undefined
-          total += (result.data?.items ?? []).filter(isOpenItem).length
+          if (!result) continue
+          if (result.isPending) return undefined
+          for (const item of (result.data?.items ?? []).filter(isOpenItem)) {
+            // Projects can list the same items of one tracker workspace.
+            keys.add(
+              entryKey(isTracker(kind) ? '' : (projects[index]?.id ?? ''), item)
+            )
+          }
         }
       }
-      return total
+      return keys.size
     }
     if (projects.length === 0) return {}
     return {
@@ -403,8 +530,27 @@ export function useGitHubViewData({
       prs: countOf(TAB_KINDS.prs),
       discussions: countOf(TAB_KINDS.discussions),
       security: countOf(TAB_KINDS.security),
+      linear: countOf(TAB_KINDS.linear),
+      sentry: countOf(TAB_KINDS.sentry),
+      plane: countOf(TAB_KINDS.plane),
+      orbit: countOf(TAB_KINDS.orbit),
     }
   }, [lists, projects])
+
+  /** Tabs that at least one project can fill */
+  const tabs = useMemo(
+    () =>
+      (Object.keys(TAB_KINDS) as GitHubViewTab[]).filter(id =>
+        lists.some((list, index) => {
+          const kind = KINDS[index % KINDS.length]
+          return list && kind && TAB_KINDS[id].includes(kind)
+        })
+      ),
+    [lists]
+  )
+  const pullRequestProviders = projects.flatMap((_, index) =>
+    listAt(index, 'pr') ? [sources[index]?.provider ?? 'github'] : []
+  )
 
   const isRefreshing = projects.some((_, index) =>
     activeKinds.some(kind => listAt(index, kind)?.isFetching)
@@ -421,6 +567,8 @@ export function useGitHubViewData({
 
   return {
     groups,
+    tabs,
+    pullRequestProviders,
     counts,
     isSearching: searchEnabled && search.isFetching,
     isRefreshing,

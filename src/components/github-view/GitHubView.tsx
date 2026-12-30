@@ -10,17 +10,15 @@ import {
 import { groupProjectCopies } from '@/components/command-palette/project-copies'
 import { GitHubItemPanel } from '@/components/github/GitHubItemPanel'
 import {
-  AlertCircle,
   ChevronDown,
   ChevronRight,
   ChevronsUpDown,
-  Github,
+  LayoutList,
   Loader2,
   X,
 } from '@/components/icons/reicon'
 import { ProjectAvatar } from '@/components/projects/ProjectAvatar'
 import { RunOnSelect } from '@/components/projects/RunOnSelect'
-import { ForgeCliAuthError } from '@/components/shared/ForgeCliAuthError'
 import { LinuxWindowControls } from '@/components/titlebar/LinuxWindowControls'
 import { Button } from '@/components/ui/button'
 import {
@@ -38,14 +36,13 @@ import { SessionTabBar } from '@/components/worktree/NewWorktreeItems'
 import { BackgroundByDefaultContext } from '@/components/worktree/background-click'
 import { ListToolbar, OpenAllToggle } from '@/components/worktree/compact-list'
 import { useMultiSelect } from '@/components/worktree/hooks/useMultiSelect'
+import { OrbitTaskPreviewDialog } from '@/components/worktree/OrbitTaskPreviewDialog'
 import { TABS } from '@/components/worktree/new-worktree-tabs'
-import { useGhLogin } from '@/hooks/useGhLogin'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { isDesktopWindow } from '@/lib/environment'
 import { getModifierSymbol, isClientLinux, isClientMacOS } from '@/lib/platform'
 import { SettingsTargetProvider } from '@/lib/settings-target'
 import { cn } from '@/lib/utils'
-import { isGhAuthError, isUnsupportedGitHubRepoError } from '@/services/github'
 import { useProjectRepoKeys } from '@/services/project-server-targets'
 import { useProjects } from '@/services/projects'
 import { useProjectsStore } from '@/store/projects-store'
@@ -53,24 +50,25 @@ import { useUIStore, type InvestigationOverride } from '@/store/ui-store'
 import { isFolder, isServerProject, type Project } from '@/types/projects'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
 import { GitHubViewRow } from './GitHubViewRow'
+import { GroupNote, NoSourceNote } from './GroupNote'
 import { InvestigateWithPicker } from './InvestigateWithPicker'
 import { ProjectsPicker } from './ProjectsPicker'
-import type {
-  GitHubViewEntry,
-  GitHubViewGroup,
-  GitHubViewTab,
+import {
+  TAB_KINDS,
+  canInvestigate,
+  canPreview,
+  isTracker,
+  pullRequestsLabel,
+  uniqueEntries,
+  type GitHubViewEntry,
+  type GitHubViewGroup,
+  type GitHubViewTab,
 } from './github-view-items'
 import { useGitHubViewData } from './useGitHubViewData'
 import { useStartGitHubItems } from './useStartGitHubItems'
 
-const VIEW_TABS = (
-  ['issues', 'prs', 'discussions', 'security'] satisfies GitHubViewTab[]
-).flatMap((id, index) =>
-  TABS.filter(tab => tab.id === id).map(tab => ({
-    ...tab,
-    id,
-    key: String(index + 1),
-  }))
+const VIEW_TABS = (Object.keys(TAB_KINDS) as GitHubViewTab[]).flatMap(id =>
+  TABS.filter(tab => tab.id === id).map(tab => ({ ...tab, id }))
 )
 
 const SEARCH_PLACEHOLDER: Record<GitHubViewTab, string> = {
@@ -78,16 +76,19 @@ const SEARCH_PLACEHOLDER: Record<GitHubViewTab, string> = {
   prs: 'Search all projects by #number, title, label…',
   discussions: 'Search all projects by #number, title, category…',
   security: 'Search all projects by #number, package, CVE, or GHSA ID…',
+  linear: 'Search all projects by identifier, title…',
+  sentry: 'Search all projects by ID, title, culprit…',
+  plane: 'Search all projects by identifier, title…',
+  orbit: 'Search all projects by identifier, title…',
 }
 
 const NO_PROJECTS: Project[] = []
 const getEntryKey = (entry: GitHubViewEntry) => entry.key
 
-/** Issues, PRs, discussions, and security items of the added projects. */
+/** Issues, PRs, security items, and tracker items of the added projects. */
 export function GitHubView() {
   const open = useUIStore(state => state.githubViewOpen)
   const isMobile = useIsMobile()
-  const { triggerLogin, isGhInstalled } = useGhLogin()
   const { data: allProjects = NO_PROJECTS } = useProjects()
   const addedIds = useProjectsStore(state => state.githubViewProjectIds)
 
@@ -136,15 +137,37 @@ export function GitHubView() {
     [projects]
   )
 
-  const { groups, counts, isSearching, isRefreshing, refresh } =
-    useGitHubViewData({
-      enabled: open,
-      projects,
-      repos,
-      tab,
-      query,
-      includeClosed,
+  const {
+    groups,
+    tabs: availableTabs,
+    pullRequestProviders,
+    counts,
+    isSearching,
+    isRefreshing,
+    refresh,
+  } = useGitHubViewData({
+    enabled: open,
+    projects,
+    repos,
+    tab,
+    query,
+    includeClosed,
+  })
+  // The settings or the projects changed: the open tab can be gone.
+  const [firstTab] = availableTabs
+  if (open && firstTab && !availableTabs.includes(tab)) {
+    setTab(firstTab)
+    setSelectedIndex(0)
+  }
+  const tabs = VIEW_TABS.filter(item => availableTabs.includes(item.id)).map(
+    (item, index) => ({
+      ...item,
+      key: String(index + 1),
+      ...(item.id === 'prs' && {
+        label: pullRequestsLabel(pullRequestProviders),
+      }),
     })
+  )
   const { start, investigateAll, startingKeys, isBulkStarting } =
     useStartGitHubItems(investigation)
 
@@ -159,7 +182,15 @@ export function GitHubView() {
     return { entries: visible, startIndexes: indexes }
   }, [collapsedIds, groups])
   const activeIndex = Math.min(selectedIndex, Math.max(entries.length - 1, 0))
-  const multi = useMultiSelect(entries, getEntryKey, activeIndex)
+  const selectAllEntries = useMemo(() => uniqueEntries(entries), [entries])
+  const multi = useMultiSelect(
+    entries,
+    getEntryKey,
+    activeIndex,
+    selectAllEntries
+  )
+
+  const hasCheckboxes = TAB_KINDS[tab].every(canInvestigate)
 
   const resetList = () => {
     setSelectedIndex(0)
@@ -188,14 +219,13 @@ export function GitHubView() {
 
   const handleKeyDown = (e: KeyboardEvent) => {
     if (preview) return
-    // Discussions have no checkboxes.
-    if (tab !== 'discussions') multi.onKeyDown(e)
+    if (hasCheckboxes) multi.onKeyDown(e)
     if (e.defaultPrevented) return
     const key = e.key.toLowerCase()
     const mod = e.metaKey || e.ctrlKey
     const entry = entries[activeIndex]
 
-    const shortcutTab = mod && VIEW_TABS.find(item => item.key === key)
+    const shortcutTab = mod && tabs.find(item => item.key === key)
     if (shortcutTab) {
       e.preventDefault()
       changeTab(shortcutTab.id)
@@ -210,10 +240,10 @@ export function GitHubView() {
       if ((e.target as HTMLElement).closest('button')) return
       e.preventDefault()
       void start(entry, 'start', !mod)
-    } else if (mod && key === 'o' && entry.item.kind !== 'discussion') {
+    } else if (mod && key === 'o' && canPreview(entry.item.kind)) {
       e.preventDefault()
       setPreview(entry)
-    } else if (mod && key === 'm' && entry.item.kind !== 'discussion') {
+    } else if (mod && key === 'm' && canInvestigate(entry.item.kind)) {
       e.preventDefault()
       void start(entry, 'investigate', true)
     }
@@ -231,7 +261,6 @@ export function GitHubView() {
     clearChecked()
   }, [open, clearChecked])
 
-  const authError = groups.some(group => isGhAuthError(group.error))
   const serverId = projects[0]?.serverId
   const native = isDesktopWindow()
   const checkedProjects = new Set(
@@ -304,8 +333,8 @@ export function GitHubView() {
               )}
             >
               <DialogTitle className="flex shrink-0 items-center gap-2 text-sm font-medium max-sm:sr-only">
-                <Github className="size-3.5" />
-                GitHub
+                <LayoutList className="size-3.5" />
+                Issues & PRs
               </DialogTitle>
               <div
                 className="flex min-w-0 flex-1 items-center gap-3"
@@ -314,7 +343,7 @@ export function GitHubView() {
                 <SessionTabBar
                   activeTab={tab}
                   onTabChange={next => changeTab(next as GitHubViewTab)}
-                  tabs={VIEW_TABS}
+                  tabs={tabs}
                   counts={counts}
                 />
                 {!isMobile && !isEmpty && projectsButton}
@@ -357,13 +386,16 @@ export function GitHubView() {
                   refreshLabel="Refresh"
                 >
                   {isMobile && projectsButton}
-                  <OpenAllToggle
-                    includeClosed={includeClosed}
-                    setIncludeClosed={setIncludeClosed}
-                    ariaLabel="Item state"
-                    allTitle="Include closed items"
-                  />
-                  {tab !== 'discussions' && entries.length > 0 && (
+                  {/* The trackers list only open items. */}
+                  {!isTracker(tab) && (
+                    <OpenAllToggle
+                      includeClosed={includeClosed}
+                      setIncludeClosed={setIncludeClosed}
+                      ariaLabel="Item state"
+                      allTitle="Include closed items"
+                    />
+                  )}
+                  {hasCheckboxes && entries.length > 0 && (
                     <SelectAllControl
                       id="select-all-github-view"
                       allChecked={multi.allVisibleChecked}
@@ -384,18 +416,16 @@ export function GitHubView() {
                 </ListToolbar>
 
                 <ScrollArea className="min-h-0 flex-1" viewportRef={listRef}>
-                  {authError && (
-                    <ForgeCliAuthError
-                      provider="github"
-                      onLogin={triggerLogin}
-                      isCliInstalled={isGhInstalled}
-                    />
-                  )}
                   <div className="px-2 py-1">
+                    {groups.length === 0 && <NoSourceNote />}
                     {groups.map(group => {
                       const { id } = group.project
                       const collapsed = collapsedIds.has(id)
                       const startIndex = startIndexes.get(id) ?? 0
+                      const idColumnChars =
+                        tab === 'sentry'
+                          ? sentryIdChars(group.entries)
+                          : undefined
                       return (
                         <section key={id} aria-label={group.project.name}>
                           <GroupHeader
@@ -422,6 +452,7 @@ export function GitHubView() {
                                   isChecked={multi.isChecked(entry.key)}
                                   isStarting={startingKeys.has(entry.key)}
                                   showSource={group.showSource}
+                                  idColumnChars={idColumnChars}
                                   onHover={setSelectedIndex}
                                   onCheck={multi.toggle}
                                   onStart={start}
@@ -431,6 +462,7 @@ export function GitHubView() {
                               ))}
                               <GroupNote
                                 group={group}
+                                tab={tab}
                                 hasQuery={query.trim() !== ''}
                               />
                             </>
@@ -467,24 +499,8 @@ export function GitHubView() {
                 )}
               </>
             )}
-            {preview && preview.item.kind !== 'discussion' && (
-              <GitHubItemPanel
-                open
-                onOpenChange={next => {
-                  if (!next) setPreview(null)
-                }}
-                projectPath={preview.project.path}
-                projectId={preview.project.id}
-                type={preview.item.kind}
-                {...(preview.item.kind === 'advisory'
-                  ? { number: 0, ghsaId: preview.item.data.ghsaId }
-                  : { number: preview.item.data.number })}
-                repo={
-                  preview.item.kind === 'issue' || preview.item.kind === 'pr'
-                    ? preview.item.data.repo
-                    : undefined
-                }
-              />
+            {preview && (
+              <ItemPreview entry={preview} onClose={() => setPreview(null)} />
             )}
           </BackgroundByDefaultContext.Provider>
         </SettingsTargetProvider>
@@ -493,15 +509,71 @@ export function GitHubView() {
   )
 }
 
+/** Longest Sentry ID, so that the titles of a project start at one column. */
+function sentryIdChars(entries: GitHubViewEntry[]) {
+  return entries.reduce(
+    (longest, { item }) =>
+      item.kind === 'sentry'
+        ? Math.max(longest, item.data.shortId.length)
+        : longest,
+    1
+  )
+}
+
+function ItemPreview({
+  entry: { item, project },
+  onClose,
+}: {
+  entry: GitHubViewEntry
+  onClose: () => void
+}) {
+  const onOpenChange = (next: boolean) => {
+    if (!next) onClose()
+  }
+  switch (item.kind) {
+    case 'issue':
+    case 'pr':
+    case 'security':
+    case 'advisory':
+      return (
+        <GitHubItemPanel
+          open
+          onOpenChange={onOpenChange}
+          projectPath={project.path}
+          projectId={project.id}
+          type={item.kind}
+          {...(item.kind === 'advisory'
+            ? { number: 0, ghsaId: item.data.ghsaId }
+            : { number: item.data.number })}
+          repo={
+            item.kind === 'issue' || item.kind === 'pr'
+              ? item.data.repo
+              : undefined
+          }
+        />
+      )
+    case 'orbit':
+      return (
+        <OrbitTaskPreviewDialog
+          projectId={project.id}
+          task={item.data}
+          onOpenChange={onOpenChange}
+        />
+      )
+    default:
+      return null
+  }
+}
+
 function EmptyView({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-      <Github className="size-8 text-muted-foreground" />
+      <LayoutList className="size-8 text-muted-foreground" />
       <div>
         <div className="text-sm font-medium">No projects in this view</div>
         <div className="mt-1 max-w-sm text-sm text-muted-foreground">
-          Add projects to see their issues, pull requests, discussions, and
-          security alerts in one list.
+          Add projects to see their issues, pull requests, security alerts, and
+          tracker items in one list.
         </div>
       </div>
       {children}
@@ -552,36 +624,6 @@ function GroupHeader({
           variant="strip"
         />
       </div>
-    </div>
-  )
-}
-
-/** Why a project has no rows, or that its list is not complete. */
-function GroupNote({
-  group,
-  hasQuery,
-}: {
-  group: GitHubViewGroup
-  hasQuery: boolean
-}) {
-  const { error, entries, isLoading, hasMore } = group
-  let text: string | null = null
-  if (error)
-    text = isUnsupportedGitHubRepoError(error)
-      ? 'This project has no GitHub repository'
-      : isGhAuthError(error)
-        ? 'Sign in to GitHub to load this project'
-        : String(error.message || error)
-  else if (isLoading) return null
-  else if (entries.length === 0)
-    text = hasQuery ? 'No items match your search' : 'No open items'
-  else if (hasMore && !hasQuery)
-    text = 'Only the newest items are shown. Search to find older ones.'
-  if (!text) return null
-  return (
-    <div className="flex min-h-8 items-center gap-2 px-2 py-1 text-xs text-muted-foreground">
-      {error && <AlertCircle className="size-3.5 shrink-0 text-destructive" />}
-      {text}
     </div>
   )
 }

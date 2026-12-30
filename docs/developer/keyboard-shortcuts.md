@@ -18,7 +18,7 @@ preferences pane.
 | `open_commit_modal`         | `Cmd+Shift+C`     | Open git commit dialog                    |
 | `open_pull_request`         | `Cmd+Shift+P`     | Open pull request dialog                  |
 | `open_git_diff`             | `Cmd+G`           | Open git diff view                        |
-| `open_github_view`          | `Cmd+Shift+G`     | Open or close the GitHub view             |
+| `open_github_view`          | `Cmd+Shift+G`     | Open or close the Issues & PRs view       |
 | `execute_run`               | `Cmd+R`           | Start/stop workspace run script           |
 | `open_in_modal`             | `Cmd+O`           | Open worktree in editor/terminal/finder   |
 | `open_magic_modal`          | `Cmd+M`           | Open magic git commands menu              |

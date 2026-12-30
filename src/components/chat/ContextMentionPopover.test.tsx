@@ -79,8 +79,8 @@ describe('ContextMentionPopover', () => {
     linkUsage.open.mockReset()
     useContextMentionDataMock.mockImplementation(() => ({
       groups: [
-        { id: 'issue', heading: 'GitHub Issues', items: [items[0]] },
-        { id: 'pr', heading: 'GitHub Pull Requests', items: [items[1]] },
+        { id: 'issue', heading: 'Issues', items: [items[0]] },
+        { id: 'pr', heading: 'Pull Requests', items: [items[1]] },
       ],
       isFetching: false,
     }))
@@ -111,8 +111,8 @@ describe('ContextMentionPopover', () => {
       />
     )
 
-    expect(screen.getByText('GitHub Issues')).toBeInTheDocument()
-    expect(screen.getByText('GitHub Pull Requests')).toBeInTheDocument()
+    expect(screen.getByLabelText('Issues')).toBeInTheDocument()
+    expect(screen.getByLabelText('Pull Requests')).toBeInTheDocument()
     expect(screen.getByText('#123')).toBeInTheDocument()
     expect(screen.getByText('Fix login bug')).toBeInTheDocument()
     expect(screen.getByText('PR #45')).toBeInTheDocument()
@@ -126,10 +126,10 @@ describe('ContextMentionPopover', () => {
 
   it('shows a tab with 0 for an empty section and keeps it selectable', () => {
     useContextMentionDataMock.mockImplementation(() => ({
-      groups: [{ id: 'issue', heading: 'GitHub Issues', items: [items[0]] }],
+      groups: [{ id: 'issue', heading: 'Issues', items: [items[0]] }],
       sections: [
-        { id: 'issue', heading: 'GitHub Issues', items: [items[0]] },
-        { id: 'pr', heading: 'GitHub Pull Requests', items: [] },
+        { id: 'issue', heading: 'Issues', items: [items[0]] },
+        { id: 'pr', heading: 'Pull Requests', items: [] },
       ],
       isFetching: false,
       loadMoreDiscussions: vi.fn(),
@@ -160,7 +160,7 @@ describe('ContextMentionPopover', () => {
       groups: [
         {
           id: 'issue',
-          heading: 'GitHub Issues',
+          heading: 'Issues',
           items: [{ ...items[0], issue: { number: 123 } as GitHubIssue }],
         },
       ],
@@ -199,7 +199,7 @@ describe('ContextMentionPopover', () => {
       groups: [
         {
           id: 'issue',
-          heading: 'GitHub Issues',
+          heading: 'Issues',
           items: [{ ...items[0], issue: { number: 123 } as GitHubIssue }],
         },
       ],
@@ -461,7 +461,7 @@ describe('ContextMentionPopover', () => {
         groups: [
           {
             id: 'discussion',
-            heading: 'GitHub Discussions',
+            heading: 'Discussions',
             items: discussions.slice(0, discussionLimit),
             hasMore: true,
           },
@@ -517,13 +517,13 @@ describe('ContextMentionPopover', () => {
         groups: [
           {
             id: 'issue',
-            heading: 'GitHub Issues',
+            heading: 'Issues',
             items: issues.slice(0, issueLimit),
             hasMore: issues.length > issueLimit,
           },
           {
             id: 'pr',
-            heading: 'GitHub Pull Requests',
+            heading: 'Pull Requests',
             items: prs.slice(0, prLimit),
             hasMore: prs.length > prLimit,
           },
@@ -591,7 +591,7 @@ describe('ContextMentionPopover', () => {
         groups: [
           {
             id: 'issue',
-            heading: 'GitHub Issues',
+            heading: 'Issues',
             items: issues.slice(0, issueLimit),
             hasMore: issues.length > issueLimit,
           },
@@ -639,10 +639,10 @@ describe('ContextMentionPopover', () => {
       groups: [
         {
           id: 'issue',
-          heading: 'GitHub Issues',
+          heading: 'Issues',
           items: [items[0], investigated],
         },
-        { id: 'pr', heading: 'GitHub Pull Requests', items: [items[1]] },
+        { id: 'pr', heading: 'Pull Requests', items: [items[1]] },
       ],
       isFetching: false,
     }))
@@ -807,7 +807,7 @@ describe('ContextMentionPopover', () => {
       groups: [
         {
           id: 'issue',
-          heading: 'GitHub Issues',
+          heading: 'Issues',
           items: [{ ...items[0], issue: { number: 123 } as GitHubIssue }],
         },
       ],

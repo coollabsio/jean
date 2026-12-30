@@ -5,8 +5,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import type { ContextLinkMatch } from '@/hooks/useContextLinkUsage'
 import type { SentryIssue } from '@/types/sentry'
+import { ContextLinkBadge } from './ContextLinkBadge'
 import { ItemSelectCheckbox } from './ItemSelectCheckbox'
+import { useIsBackgroundClick } from './background-click'
 import {
   ROW_ACTION_BUTTON,
   RowActions,
@@ -23,6 +26,7 @@ interface SentryIssueItemProps {
   isCreating: boolean
   /** Shared issue-id column, in characters, so every row lines up. */
   idColumnChars?: number
+  contextMatches?: ContextLinkMatch[]
   isChecked?: boolean
   onCheckedChange?: (checked: boolean) => void
   onMouseEnter: () => void
@@ -47,12 +51,14 @@ export function SentryIssueItem({
   isSelected,
   isCreating,
   idColumnChars,
+  contextMatches,
   isChecked = false,
   onCheckedChange,
   onMouseEnter,
   onClick,
   onInvestigate,
 }: SentryIssueItemProps) {
+  const isBackgroundClick = useIsBackgroundClick()
   const idColumn = Math.max(idColumnChars ?? issue.shortId.length, 1)
   const users = `${formatCompactCount(issue.userCount)} ${issue.userCount === 1 ? 'user' : 'users'}`
   return (
@@ -77,7 +83,7 @@ export function SentryIssueItem({
       )}
       <button
         type="button"
-        onClick={event => onClick(event.metaKey || event.ctrlKey)}
+        onClick={event => onClick(isBackgroundClick(event))}
         disabled={isCreating}
         className="flex h-full min-w-0 flex-1 items-center gap-2 text-left focus:outline-none disabled:cursor-not-allowed"
       >
@@ -111,6 +117,7 @@ export function SentryIssueItem({
           <span className="hidden sm:inline"> · {users}</span>
         </span>
       </button>
+      <ContextLinkBadge matches={contextMatches} />
       <RowActions shown={isSelected}>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -118,7 +125,7 @@ export function SentryIssueItem({
               type="button"
               onClick={event => {
                 event.stopPropagation()
-                onInvestigate(event.metaKey || event.ctrlKey)
+                onInvestigate(isBackgroundClick(event))
               }}
               disabled={isCreating}
               aria-label="Investigate"

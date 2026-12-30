@@ -27,6 +27,10 @@ import { LOCAL_SERVER_ID } from '@/types/server-resource'
 
 type CloneTarget = Extract<ProjectServerTarget, { kind: 'clone' }>
 
+// One text line high and at the top: the icon is level with the server name,
+// not with the middle of the name and the path below it.
+const MENU_ICON_CLASS = 'size-4 h-lh self-start text-muted-foreground'
+
 export interface RunOnSelectProps {
   sourceProjectId: string | null
   /** Selected target project id (scoped). */
@@ -124,10 +128,7 @@ export function RunOnSelect({
               onSelect={() => select(t.serverId, t.projectId)}
               className="gap-2"
             >
-              <TargetIcon
-                serverId={t.serverId}
-                className="size-4 text-muted-foreground"
-              />
+              <TargetIcon serverId={t.serverId} className={MENU_ICON_CLASS} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex items-center gap-1.5 truncate">
                   {t.serverName}
@@ -138,7 +139,7 @@ export function RunOnSelect({
                     )}
                   />
                 </span>
-                <span className="truncate font-mono text-2xs text-muted-foreground">
+                <span className="truncate text-2xs text-muted-foreground">
                   {t.online ? t.path : 'Offline'}
                 </span>
               </span>
@@ -153,10 +154,7 @@ export function RunOnSelect({
           ))}
           {turnedOff.map(t => (
             <DropdownMenuItem key={t.serverId} disabled className="gap-2">
-              <TargetIcon
-                serverId={t.serverId}
-                className="size-4 text-muted-foreground"
-              />
+              <TargetIcon serverId={t.serverId} className={MENU_ICON_CLASS} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex items-center gap-1.5 truncate">
                   {t.serverName}
@@ -180,10 +178,10 @@ export function RunOnSelect({
                   onSelect={() => setCloneTarget(t)}
                   className="gap-2"
                 >
-                  <Download className="size-4 text-muted-foreground" />
+                  <Download className={MENU_ICON_CLASS} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate">Clone to {t.serverName}…</span>
-                    <span className="truncate font-mono text-2xs text-muted-foreground">
+                    <span className="truncate text-2xs text-muted-foreground">
                       {repoKey}
                     </span>
                   </span>

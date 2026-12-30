@@ -22,6 +22,7 @@ import {
   useSearchGitHubIssues,
   useSearchGitHubPRs,
 } from '@/services/github'
+import { providerLabels, useProjectGitProvider } from '@/services/git-provider'
 import {
   filterLinearIssues,
   parseLinearItemNumber,
@@ -63,6 +64,8 @@ export interface ContextMentionItem {
 export interface ContextMentionGroup {
   id: ContextMentionType
   heading: string
+  /** Short name for the tab, when it depends on the git provider */
+  tabLabel?: string
   items: ContextMentionItem[]
   hasMore?: boolean
 }
@@ -88,11 +91,14 @@ function issueToItem(issue: GitHubIssue): ContextMentionItem {
   }
 }
 
-function prToItem(pr: GitHubPullRequest): ContextMentionItem {
+function prToItem(
+  pr: GitHubPullRequest,
+  shortName: string
+): ContextMentionItem {
   return {
     id: `pr:${pr.number}`,
     type: 'pr',
-    label: `PR #${pr.number}`,
+    label: `${shortName} #${pr.number}`,
     title: pr.title,
     badge: pr.isDraft ? 'draft' : undefined,
     pr,
@@ -196,6 +202,11 @@ export function useContextMentionData({
   const itemNumber = parseItemNumber(activeQuery)
   const linearNumber = parseLinearItemNumber(activeQuery)
   const ghsaId = parseGhsaId(activeQuery)
+
+  const { data: providerInfo } = useProjectGitProvider(enabledProjectPath, {
+    projectId: enabledProjectId,
+  })
+  const prLabels = providerLabels(providerInfo?.provider ?? 'github')
 
   const issueState = includeClosed ? 'all' : 'open'
   const prState = includeClosed ? 'all' : 'open'
@@ -360,19 +371,22 @@ export function useContextMentionData({
     const allGroups: ContextMentionGroup[] = [
       {
         id: 'issue',
-        heading: 'GitHub Issues',
+        heading: 'Issues',
         items: filteredIssues.slice(0, issueLimit).map(issueToItem),
         hasMore: filteredIssues.length > issueLimit,
       },
       {
         id: 'pr',
-        heading: 'GitHub Pull Requests',
-        items: filteredPRs.slice(0, prLimit).map(prToItem),
+        heading: `${prLabels.pullRequest}s`,
+        tabLabel: prLabels.pullRequestsShort,
+        items: filteredPRs
+          .slice(0, prLimit)
+          .map(pr => prToItem(pr, prLabels.pullRequestShort)),
         hasMore: filteredPRs.length > prLimit,
       },
       {
         id: 'discussion',
-        heading: 'GitHub Discussions',
+        heading: 'Discussions',
         items: filteredDiscussions
           .slice(0, discussionLimit)
           .map(discussionToItem),
@@ -421,6 +435,7 @@ export function useContextMentionData({
     open,
     prs,
     prLimit,
+    prLabels,
     searchedDiscussions,
     searchedIssues,
     searchedLinear,

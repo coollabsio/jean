@@ -10,7 +10,7 @@ import {
 import { useUIStore } from '@/store/ui-store'
 import { Badge } from '@/components/ui/badge'
 import {
-  Github,
+  LayoutList,
   Minimize2,
   PanelLeft,
   PanelRight,
@@ -211,14 +211,14 @@ export function TitleBar({
                     }
                     variant="ghost"
                     size="icon-xs"
-                    aria-label="Open GitHub view"
+                    aria-label="Open Issues & PRs"
                     className="rounded-none text-foreground/70 hover:text-foreground"
                   >
-                    <Github className="size-3.5" />
+                    <LayoutList className="size-3.5" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
-                  GitHub view{' '}
+                  Issues & PRs{' '}
                   <Kbd modHint className="ml-1">
                     {githubViewShortcut}
                   </Kbd>

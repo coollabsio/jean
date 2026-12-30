@@ -41,3 +41,16 @@ describe('useMultiSelect Shift+Space', () => {
     expect(result.current.checkedCount).toBe(0)
   })
 })
+
+it('selects only the given items with "Select all" and clears every item', () => {
+  const only = items.slice(0, 1)
+  const { result } = renderHook(() => useMultiSelect(items, getKey, 0, only))
+
+  act(() => result.current.toggleAllVisible(true))
+  expect(result.current.selectedItems).toEqual(only)
+  expect(result.current.allVisibleChecked).toBe(true)
+
+  act(() => result.current.toggle('b', true))
+  act(() => result.current.toggleAllVisible(false))
+  expect(result.current.selectedItems).toEqual([])
+})

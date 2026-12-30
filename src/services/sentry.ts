@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import { invoke, invokeForOptionalServer } from '@/lib/transport'
 import { logger } from '@/lib/logger'
 import type {
@@ -116,8 +116,9 @@ export function filterSentryIssues(
   )
 }
 
-export function useSentryIssues(projectId: string | null, query = '') {
-  return useQuery({
+/** Unresolved Sentry issues of a project, filtered by Sentry when `query` is set. */
+export function sentryIssuesQueryOptions(projectId: string | null, query = '') {
+  return queryOptions({
     queryKey: sentryQueryKeys.issues(projectId ?? '', query),
     queryFn: async (): Promise<SentryIssue[]> => {
       if (!projectId) return []
@@ -133,10 +134,16 @@ export function useSentryIssues(projectId: string | null, query = '') {
         throw error
       }
     },
-    enabled: !!projectId,
     staleTime: 1000 * 60 * 2,
     gcTime: 1000 * 60 * 10,
     retry: 1,
+  })
+}
+
+export function useSentryIssues(projectId: string | null, query = '') {
+  return useQuery({
+    ...sentryIssuesQueryOptions(projectId, query),
+    enabled: !!projectId,
   })
 }
 

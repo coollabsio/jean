@@ -94,7 +94,7 @@ interface ProjectsUIState {
   sidebarDensity: SidebarDensity
   // Left sidebar section headers (Folders, Projects, Servers, Snoozed): true=collapsed
   sidebarSectionCollapsed: Record<string, boolean>
-  // Projects the user added to the GitHub view, in the order they were added
+  // Projects the user added to the Issues & PRs view, in the order they were added
   githubViewProjectIds: string[]
   // Inbox rows reachable by Cmd/Ctrl+1-9 and Cmd/Ctrl+Shift+Arrow
   inboxHasRows: boolean

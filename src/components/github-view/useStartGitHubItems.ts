@@ -18,9 +18,14 @@ import {
   fetchSecurityAlertContext,
   getGitHubDiscussion,
 } from '@/services/github'
+import { invoke } from '@/lib/transport'
+import { getOrbitTask } from '@/services/orbit'
+import { getPlaneWorkItem } from '@/services/plane'
 import { useCreateWorktree } from '@/services/projects'
 import { useUIStore, type InvestigationOverride } from '@/store/ui-store'
+import type { LinearIssueDetail } from '@/types/linear'
 import type { Worktree } from '@/types/projects'
+import type { SentryIssueContext } from '@/types/sentry'
 import { itemLabel, type GitHubViewEntry } from './github-view-items'
 
 /**
@@ -72,6 +77,32 @@ async function createArgs(
       return {
         advisoryContext: await fetchAdvisoryContext(path, id, item.data.ghsaId),
       }
+    case 'linear': {
+      const detail = await invoke<LinearIssueDetail>('get_linear_issue', {
+        projectId: id,
+        issueId: item.data.id,
+      })
+      return {
+        linearContext: {
+          id: detail.id,
+          identifier: detail.identifier,
+          title: detail.title,
+          description: detail.description,
+          comments: detail.comments ?? [],
+        },
+      }
+    }
+    case 'sentry':
+      return {
+        sentryContext: await invoke<SentryIssueContext>('get_sentry_issue', {
+          projectId: id,
+          issueId: item.data.id,
+        }),
+      }
+    case 'plane':
+      return { planeContext: await getPlaneWorkItem(id, item.data.identifier) }
+    case 'orbit':
+      return { orbitContext: await getOrbitTask(id, item.data.id) }
   }
 }
 
@@ -90,7 +121,14 @@ function markForInvestigation(
       return ui.markWorktreeForAutoInvestigateSecurityAlert(worktreeId)
     case 'advisory':
       return ui.markWorktreeForAutoInvestigateAdvisory(worktreeId)
+    case 'linear':
+      return ui.markWorktreeForAutoInvestigateLinearIssue(worktreeId)
+    case 'sentry':
+      return ui.markWorktreeForAutoInvestigateSentryIssue(worktreeId)
+    case 'orbit':
+      return ui.markWorktreeForAutoInvestigateOrbitTask(worktreeId)
     case 'discussion':
+    case 'plane':
       return
   }
 }
@@ -148,7 +186,7 @@ export function useStartGitHubItems(
     ) => {
       const { key, project, item } = entry
       if (inFlight.current.has(key)) return
-      const label = itemLabel(item)
+      const label = itemLabel(item, entry.provider)
       const open = (
         match: Pick<
           ContextLinkMatch,

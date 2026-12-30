@@ -548,7 +548,7 @@ function getGroupLabel(groupName: string): string {
     case 'notification':
       return 'Notifications'
     case 'github':
-      return 'GitHub'
+      return 'Issues & PRs'
     case 'sessions':
       return 'Sessions'
     case 'other':

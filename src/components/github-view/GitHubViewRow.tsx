@@ -1,12 +1,19 @@
 import { memo } from 'react'
 import { DiscussionItem } from '@/components/worktree/GitHubDiscussionsTab'
+import { LinearIssueItem } from '@/components/worktree/LinearIssueItem'
 import {
   AdvisoryItem,
   IssueItem,
   PRItem,
   SecurityAlertItem,
 } from '@/components/worktree/NewWorktreeItems'
-import type { GitHubViewEntry } from './github-view-items'
+import { SentryIssueItem } from '@/components/worktree/SentryIssueItem'
+import { WORK_ITEM_PROVIDERS } from '@/components/worktree/work-item-providers'
+import {
+  canInvestigate,
+  canPreview,
+  type GitHubViewEntry,
+} from './github-view-items'
 import type { StartAction } from './useStartGitHubItems'
 
 interface GitHubViewRowProps {
@@ -16,6 +23,8 @@ interface GitHubViewRowProps {
   isChecked: boolean
   isStarting: boolean
   showSource: boolean
+  /** Width of the Sentry ID column, in characters */
+  idColumnChars: number | undefined
   onHover: (index: number) => void
   onCheck: (key: string, checked: boolean) => void
   onStart: (
@@ -35,6 +44,7 @@ export const GitHubViewRow = memo(function GitHubViewRow({
   isChecked,
   isStarting,
   showSource,
+  idColumnChars,
   onHover,
   onCheck,
   onStart,
@@ -65,6 +75,7 @@ export const GitHubViewRow = memo(function GitHubViewRow({
           {...actions}
           issue={item.data}
           showSource={showSource}
+          githubAvatars={entry.provider === 'github'}
           onLabelClick={onLabelClick}
         />
       )
@@ -75,6 +86,7 @@ export const GitHubViewRow = memo(function GitHubViewRow({
           {...actions}
           pr={item.data}
           showSource={showSource}
+          githubAvatars={entry.provider === 'github'}
           onLabelClick={onLabelClick}
           onStack={background => onStart(entry, 'stack', background)}
         />
@@ -85,5 +97,28 @@ export const GitHubViewRow = memo(function GitHubViewRow({
       return <SecurityAlertItem {...common} {...actions} alert={item.data} />
     case 'advisory':
       return <AdvisoryItem {...common} {...actions} advisory={item.data} />
+    case 'linear':
+    case 'plane':
+    case 'orbit':
+      return (
+        <LinearIssueItem
+          {...common}
+          {...(canInvestigate(item.kind) && actions)}
+          onPreview={canPreview(item.kind) ? actions.onPreview : undefined}
+          issue={item.data}
+          providerLabel={WORK_ITEM_PROVIDERS[item.kind].label}
+        />
+      )
+    case 'sentry': {
+      const { onPreview: _, ...sentryActions } = actions
+      return (
+        <SentryIssueItem
+          {...common}
+          {...sentryActions}
+          issue={item.data}
+          idColumnChars={idColumnChars}
+        />
+      )
+    }
   }
 })

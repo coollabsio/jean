@@ -92,11 +92,6 @@ const tabLabels: Record<ContextMentionTab, string> = {
   linear: 'Linear',
 }
 
-const loadMoreLabels: Partial<Record<ContextMentionType, string>> = {
-  issue: 'issues',
-  pr: 'pull requests',
-  discussion: 'discussions',
-}
 /**
  * "Load more" limits per project, filter, and search. Kept at module level so
  * they survive closing the menu; cleared only by refresh or an app restart.
@@ -633,7 +628,7 @@ export function ContextMentionPopover({
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                   )}
                 >
-                  {tabLabels[tab]}
+                  {tabGroup?.tabLabel ?? tabLabels[tab]}
                   {tabGroup && (
                     <span className="tabular-nums opacity-70">
                       {tabGroup.items.length}
@@ -828,13 +823,13 @@ export function ContextMentionPopover({
                   {/* Last child renders on top (the list is flex-col-reverse) */}
                   <div className="flex items-center justify-between gap-2 px-2 py-1.5 text-xs font-medium text-muted-foreground">
                     <span>{group.heading}</span>
-                    {group.hasMore && loadMoreLabels[group.id] && (
+                    {group.hasMore && (
                       <button
                         type="button"
                         className="rounded px-1.5 py-0.5 text-2xs font-normal hover:bg-muted hover:text-foreground"
                         onClick={() => loadMore(group.id)}
                       >
-                        Load more {loadMoreLabels[group.id]}
+                        Load more {group.heading.toLowerCase()}
                       </button>
                     )}
                   </div>

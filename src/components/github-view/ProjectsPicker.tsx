@@ -2,12 +2,16 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { Search } from '@/components/icons/reicon'
 import type { ProjectCopies } from '@/components/command-palette/project-copies'
+import { GIT_PROVIDER_ICONS } from '@/components/icons/git-provider-icons'
 import { ProjectAvatar } from '@/components/projects/ProjectAvatar'
 import { Checkbox } from '@/components/ui/checkbox'
 import { PickerPopover } from '@/components/ui/picker-popover'
 import { normalizeRepoKey } from '@/lib/repo-key'
 import { invokeForServer } from '@/lib/transport'
-import { gitProviderQueryOptions } from '@/services/git-provider'
+import {
+  gitProviderQueryOptions,
+  providerLabels,
+} from '@/services/git-provider'
 import {
   getRememberedServerForRepo,
   projectOriginUrlsQueryKey,
@@ -93,16 +97,12 @@ export function ProjectsPicker({
   const term = search.trim().toLowerCase()
   const has = (ids: string[], { copies }: ProjectCopies) =>
     copies.some(copy => ids.includes(copy.id))
-  const shown = repos.filter((repo, index) => {
-    const isKept = has(addedIds, repo) || has(initialIds, repo)
-    const provider = providers[index]?.data?.provider
-    if (!isKept && provider && provider !== 'github') return false
-    return (
+  const shown = repos.filter(
+    repo =>
       !term ||
       repo.copies.some(copy => copy.name.toLowerCase().includes(term)) ||
       slugOf(repo.primary)?.toLowerCase().includes(term)
-    )
-  })
+  )
   const sections = [
     {
       label: 'In this view',
@@ -124,7 +124,7 @@ export function ProjectsPicker({
         setInitialIds(addedIds)
       }}
       title="Projects"
-      description="Select the projects of the GitHub view"
+      description="Select the projects of the Issues & PRs view"
       align={align}
       className="flex max-h-[min(28rem,var(--radix-popover-content-available-height))] w-96 flex-col p-0"
       // The view must not use keys typed in this menu for its own list.
@@ -152,6 +152,10 @@ export function ProjectsPicker({
                 </div>
                 {section.items.map(repo => {
                   const project = repo.primary
+                  const slug = slugOf(project)
+                  const provider =
+                    providers[repos.indexOf(repo)]?.data?.provider
+                  const ProviderIcon = provider && GIT_PROVIDER_ICONS[provider]
                   return (
                     <label
                       key={project.id}
@@ -167,8 +171,16 @@ export function ProjectsPicker({
                         {project.name}
                       </span>
                       <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">
-                        {slugOf(project)}
+                        {slug}
                       </span>
+                      {/* Without a remote, the provider is only a default. */}
+                      {slug && ProviderIcon && (
+                        <ProviderIcon
+                          role="img"
+                          aria-label={providerLabels(provider).name}
+                          className="size-3.5 shrink-0 text-muted-foreground"
+                        />
+                      )}
                     </label>
                   )
                 })}
@@ -177,7 +189,7 @@ export function ProjectsPicker({
         )}
         {shown.length === 0 && (
           <div className="px-2 py-6 text-center text-sm text-muted-foreground">
-            {term ? 'No projects match your search' : 'No GitHub projects'}
+            {term ? 'No projects match your search' : 'No projects'}
           </div>
         )}
       </div>

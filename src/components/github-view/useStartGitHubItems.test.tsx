@@ -7,6 +7,7 @@ import { invoke, listen } from '@/lib/transport'
 import { useChatStore } from '@/store/chat-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useUIStore } from '@/store/ui-store'
+import type { LinearIssue } from '@/types/linear'
 import type { Project } from '@/types/projects'
 import type { GitHubViewEntry } from './github-view-items'
 import { useStartGitHubItems } from './useStartGitHubItems'
@@ -45,6 +46,7 @@ const entry = (
     name: projectId,
     path: `/repo/${projectId}`,
   } as Project,
+  provider: 'github',
   item: {
     kind: 'issue',
     data: {
@@ -91,6 +93,8 @@ describe('useStartGitHubItems', () => {
     ) => {
       if (command === 'get_github_issue')
         return { number: args.issueNumber, title: 'Bug', comments: [] }
+      if (command === 'get_linear_issue')
+        return { id: args.issueId, identifier: 'ENG-12', title: 'Bug' }
       if (command !== 'create_worktree') return undefined
       const worktree = { id: `wt-${args.projectId}`, path: '/wt' }
       queueMicrotask(() =>
@@ -101,6 +105,7 @@ describe('useStartGitHubItems', () => {
     useUIStore.setState({
       githubViewOpen: true,
       autoInvestigateWorktreeIds: new Set(),
+      autoInvestigateLinearIssueWorktreeIds: new Set(),
     })
     useProjectsStore.setState({ selectedProjectId: 'web' })
     useChatStore.setState({ activeWorktreePath: null })
@@ -173,6 +178,30 @@ describe('useStartGitHubItems', () => {
     )
     expect(created()).toEqual([])
     expect(useProjectsStore.getState().selectedProjectId).toBe('dev:api')
+  })
+
+  it('investigates a Linear issue with its own prompt', async () => {
+    const result = setup()
+    const linear: GitHubViewEntry = {
+      ...entry('api', 0),
+      item: {
+        kind: 'linear',
+        data: { id: 'uuid', identifier: 'ENG-12' } as LinearIssue,
+      },
+    }
+    await act(() => result.current.start(linear, 'investigate', true))
+    expect(created()).toEqual([
+      expect.objectContaining({
+        projectId: 'api',
+        linearContext: expect.objectContaining({
+          identifier: 'ENG-12',
+          comments: [],
+        }),
+      }),
+    ])
+    expect([
+      ...useUIStore.getState().autoInvestigateLinearIssueWorktreeIds,
+    ]).toEqual(['wt-api'])
   })
 
   it('ignores a second click while the first one is in progress', async () => {

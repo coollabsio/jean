@@ -5,7 +5,12 @@
  * the embedded Gitea CLI (tea) binary. Mirrors `gh-cli.ts`.
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  queryOptions,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { invokeForOptionalServer, useWsConnectionStatus } from '@/lib/transport'
 import { listen } from '@/lib/transport'
 import { toast } from 'sonner'
@@ -94,16 +99,9 @@ export function useTeaPathDetection(options?: { enabled?: boolean }) {
   })
 }
 
-/**
- * Hook to check if Gitea CLI is installed and get its status
- */
-export function useTeaCliStatus(options?: {
-  enabled?: boolean
-  serverId?: string
-}) {
-  const settingsServerId = useOptionalSettingsTargetServerId()
-  const serverId = options?.serverId ?? settingsServerId
-  return useQuery({
+/** Installation status of the CLI on a server (default: the active one). */
+export function teaCliStatusQueryOptions(serverId?: string) {
+  return queryOptions({
     queryKey: [...teaCliQueryKeys.status(), serverId ?? 'local'],
     queryFn: async (): Promise<TeaCliStatus> => {
       if (!hasBackendTransport()) {
@@ -121,10 +119,23 @@ export function useTeaCliStatus(options?: {
         throw error
       }
     },
-    enabled: options?.enabled ?? true,
     staleTime: 1000 * 60 * 5, // 5 minutes
     gcTime: 1000 * 60 * 10, // 10 minutes
     refetchInterval: 1000 * 60 * 60, // Re-check every hour
+  })
+}
+
+/**
+ * Hook to check if Gitea CLI is installed and get its status
+ */
+export function useTeaCliStatus(options?: {
+  enabled?: boolean
+  serverId?: string
+}) {
+  const settingsServerId = useOptionalSettingsTargetServerId()
+  return useQuery({
+    ...teaCliStatusQueryOptions(options?.serverId ?? settingsServerId),
+    enabled: options?.enabled ?? true,
   })
 }
 

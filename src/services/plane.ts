@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { invoke } from '@/lib/transport'
 import { logger } from '@/lib/logger'
@@ -89,11 +94,8 @@ export const planeQueryKeys = {
  * Active Plane work items for a Jean project. Missing or invalid settings
  * surface as errors so the UI can show PlaneAuthError.
  */
-export function usePlaneWorkItems(
-  projectId: string | null,
-  options?: { enabled?: boolean }
-) {
-  return useQuery({
+export function planeWorkItemsQueryOptions(projectId: string | null) {
+  return queryOptions({
     queryKey: planeQueryKeys.workItems(projectId ?? ''),
     queryFn: async (): Promise<PlaneWorkItem[]> => {
       if (!projectId) return []
@@ -106,10 +108,19 @@ export function usePlaneWorkItems(
         throw error
       }
     },
-    enabled: (options?.enabled ?? true) && !!projectId,
     staleTime: 1000 * 60 * 2,
     gcTime: 1000 * 60 * 10,
     retry: 1,
+  })
+}
+
+export function usePlaneWorkItems(
+  projectId: string | null,
+  options?: { enabled?: boolean }
+) {
+  return useQuery({
+    ...planeWorkItemsQueryOptions(projectId),
+    enabled: (options?.enabled ?? true) && !!projectId,
   })
 }
 

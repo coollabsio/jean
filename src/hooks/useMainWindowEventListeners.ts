@@ -484,7 +484,7 @@ export function shouldAllowKeybindingThroughOpenOverlay(
   action: KeybindingAction | null,
   uiState: ReturnType<typeof useUIStore.getState>
 ): boolean {
-  // The command palette and the GitHub view are dialogs themselves; their
+  // The command palette and the Issues & PRs view are dialogs themselves; their
   // shortcut must close them again.
   if (
     (action === 'open_command_palette' && uiState.commandPaletteOpen) ||

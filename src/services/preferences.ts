@@ -1,4 +1,9 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  queryOptions,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { invoke, invokeForServer } from '@/lib/transport'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
@@ -217,10 +222,8 @@ export function useUpdateServerPreferences() {
 }
 
 // TanStack Query hooks following the architectural patterns
-export function usePreferences(serverIdOverride?: ServerId) {
-  const settingsTargetServerId = useSettingsTargetServerId()
-  const serverId = serverIdOverride ?? settingsTargetServerId
-  return useQuery({
+export function preferencesQueryOptions(serverId: ServerId) {
+  return queryOptions({
     queryKey: preferencesQueryKeys.preferences(serverId),
     queryFn: async (): Promise<AppPreferences> => {
       try {
@@ -237,6 +240,13 @@ export function usePreferences(serverIdOverride?: ServerId) {
     staleTime: 1000 * 60 * 5, // 5 minutes
     gcTime: 1000 * 60 * 10, // 10 minutes
   })
+}
+
+export function usePreferences(serverIdOverride?: ServerId) {
+  const settingsTargetServerId = useSettingsTargetServerId()
+  return useQuery(
+    preferencesQueryOptions(serverIdOverride ?? settingsTargetServerId)
+  )
 }
 
 /**
