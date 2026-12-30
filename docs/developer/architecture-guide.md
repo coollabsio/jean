@@ -1268,6 +1268,12 @@ to the 1.x files.
 - **Responses**: success bodies are `{data: ...}`; errors are
   `{_tag, message}`. Bare GET paths return the web UI HTML with status 200,
   so never treat a 200 as proof of the API.
+- **OpenCode Go usage**: `get_opencode_usage` (`internal/opencodeserver/usage.go`)
+  reads `GET /api/experimental/usage/limits` from a 2.x server, which refreshes
+  its own Console login. 1.x, and 2.x without a Console login, ask
+  `https://opencode.ai/zen/go/v1/usage` with `OPENCODE_API_KEY` or the
+  `opencode-go` key in `auth.json`. The result is `null` without a Go
+  subscription, and the UI then shows nothing.
 - **Turns**: `POST /api/session/{id}/prompt {text, files, delivery:"steer"}`
   returns an inbox id at once. The turn ends with
   `session.execution.succeeded|failed|interrupted` on the global

@@ -2,6 +2,7 @@ import type React from 'react'
 import { ClaudeIcon } from '@/components/icons/ClaudeIcon'
 import { CodexIcon } from '@/components/icons/CodexIcon'
 import { GrokIcon } from '@/components/icons/GrokIcon'
+import { OpenCodeIcon } from '@/components/icons/OpenCodeIcon'
 import {
   useClaudeCliAuth,
   useClaudeCliStatus,
@@ -17,6 +18,7 @@ import {
   useGrokCliStatus,
   useGrokUsage,
 } from '@/services/grok-cli'
+import { useOpencodeCliStatus, useOpencodeUsage } from '@/services/opencode-cli'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import {
   Tooltip,
@@ -32,7 +34,7 @@ import {
 } from '@/lib/usage-format'
 import { cn } from '@/lib/utils'
 
-export type UsageBackendId = 'claude' | 'codex' | 'grok'
+export type UsageBackendId = 'claude' | 'codex' | 'grok' | 'opencode'
 
 interface UsageWindow {
   usedPercent: number
@@ -47,6 +49,7 @@ export interface UsageEntry {
   sessionLabel: string
   session: UsageWindow | null
   weekly: UsageWindow | null
+  monthly?: UsageWindow | null
 }
 
 /**
@@ -84,6 +87,11 @@ export function useUsageEntries(fetchEnabled: boolean): UsageEntry[] {
     enabled: grokAvailable && fetchEnabled,
   })
 
+  const opencodeStatus = useOpencodeCliStatus()
+  const opencodeUsage = useOpencodeUsage({
+    enabled: !!opencodeStatus.data?.installed && fetchEnabled,
+  })
+
   const entries: (UsageEntry & { available: boolean })[] = [
     {
       id: 'claude',
@@ -118,6 +126,18 @@ export function useUsageEntries(fetchEnabled: boolean): UsageEntry[] {
       weekly: grokUsage.data?.weekly ?? null,
       available: grokAvailable,
     },
+    {
+      id: 'opencode',
+      label: 'OpenCode',
+      Icon: OpenCodeIcon,
+      plan: 'Go',
+      sessionLabel: 'Session',
+      session: opencodeUsage.data?.session ?? null,
+      weekly: opencodeUsage.data?.weekly ?? null,
+      monthly: opencodeUsage.data?.monthly ?? null,
+      // Usage is null without a Go subscription.
+      available: !!opencodeUsage.data,
+    },
   ]
   return entries.filter(entry => entry.available)
 }
@@ -142,6 +162,7 @@ export function UsageEntryWindows({
   const windows = [
     { label: entry.sessionLabel, usage: entry.session },
     { label: 'Weekly', usage: entry.weekly },
+    { label: 'Monthly', usage: entry.monthly ?? null },
   ].filter(
     (window): window is { label: string; usage: UsageWindow } =>
       window.usage !== null

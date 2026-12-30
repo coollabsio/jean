@@ -1006,7 +1006,7 @@
  },
  {
   "name": "get_usage",
-  "description": "Fetch subscription/usage snapshots for Claude, Codex, and/or Grok (same data as Jean Settings → Usage). Use to decide whether to switch models when a plan is near limits. Optional backend filters to one provider; omit or pass \"all\" for every available snapshot. Per-backend failures are reported in errors without failing the whole call.",
+  "description": "Fetch subscription/usage snapshots for Claude, Codex, Grok, and/or OpenCode Go (same data as Jean Settings → Usage). Use to decide whether to switch models when a plan is near limits. Optional backend filters to one provider; omit or pass \"all\" for every available snapshot. opencode is null without an OpenCode Go subscription. Per-backend failures are reported in errors without failing the whole call.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -1016,6 +1016,7 @@
       "claude",
       "codex",
       "grok",
+      "opencode",
       "all"
      ],
      "default": "all",

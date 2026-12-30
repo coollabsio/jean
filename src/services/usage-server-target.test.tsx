@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { useClaudeUsage } from './claude-cli'
 import { useCodexUsage } from './codex-cli'
 import { useGrokUsage } from './grok-cli'
+import { useOpencodeUsage } from './opencode-cli'
 import { SettingsTargetProvider } from '@/lib/settings-target'
 
 vi.mock('@/lib/environment', () => ({
@@ -26,6 +27,7 @@ describe('usage queries follow the settings target server', () => {
     ['claude', useClaudeUsage, 'get_claude_usage'],
     ['codex', useCodexUsage, 'get_codex_usage'],
     ['grok', useGrokUsage, 'get_grok_usage'],
+    ['opencode', useOpencodeUsage, 'get_opencode_usage'],
   ] as const)('%s usage', async (_name, useUsage, command) => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },

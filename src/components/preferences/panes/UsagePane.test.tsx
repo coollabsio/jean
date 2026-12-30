@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   useGrokCliStatus: vi.fn(),
   useGrokCliAuth: vi.fn(),
   useGrokUsage: vi.fn(),
+  useOpencodeUsage: vi.fn(),
 }))
 
 vi.mock('@/services/claude-cli', () => ({
@@ -31,6 +32,11 @@ vi.mock('@/services/grok-cli', () => ({
   useGrokCliStatus: () => mocks.useGrokCliStatus(),
   useGrokCliAuth: () => mocks.useGrokCliAuth(),
   useGrokUsage: () => mocks.useGrokUsage(),
+}))
+
+vi.mock('@/services/opencode-cli', () => ({
+  useOpencodeCliStatus: () => idleQuery({ installed: true }),
+  useOpencodeUsage: () => mocks.useOpencodeUsage(),
 }))
 
 function idleQuery(data: unknown = undefined) {
@@ -68,6 +74,7 @@ describe('UsagePane', () => {
       idleQuery({ authenticated: true, error: null, timedOut: false })
     )
     mocks.useGrokUsage.mockReturnValue(idleQuery())
+    mocks.useOpencodeUsage.mockReturnValue(idleQuery(null))
   })
 
   it('renders Claude plan summary and usage windows', () => {
@@ -240,6 +247,31 @@ describe('UsagePane', () => {
     expect(screen.getByText('Weekly credits')).toBeInTheDocument()
     expect(screen.getByText('Grok Code access: Yes')).toBeInTheDocument()
     expect(screen.getByText(/Frequent: 1 \/ 10/)).toBeInTheDocument()
+  })
+
+  it('shows OpenCode only with a Go subscription', () => {
+    const { rerender } = render(<UsagePane />)
+    expect(screen.queryByText('OpenCode')).not.toBeInTheDocument()
+
+    const window = (usedPercent: number) => ({
+      usedPercent,
+      resetsAt: Math.floor(Date.now() / 1000) + 3600,
+      limitWindowSeconds: null,
+    })
+    mocks.useOpencodeUsage.mockReturnValue(
+      idleQuery({
+        session: { ...window(12), limitWindowSeconds: 5 * 3600 },
+        weekly: window(34),
+        monthly: window(56),
+        fetchedAt: Math.floor(Date.now() / 1000),
+      })
+    )
+    rerender(<UsagePane />)
+
+    expect(screen.getByText('OpenCode')).toBeInTheDocument()
+    expect(screen.getByText('Go plan')).toBeInTheDocument()
+    expect(screen.getByText('5-hour session')).toBeInTheDocument()
+    expect(screen.getByText('Monthly')).toBeInTheDocument()
   })
 
   it('retries Claude usage on error', async () => {

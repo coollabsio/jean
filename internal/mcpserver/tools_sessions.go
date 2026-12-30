@@ -160,9 +160,9 @@ func init() {
 		"get_usage": func(c *call) (any, error) {
 			filter := asciiLower(strings.TrimSpace(c.args.strOr("backend", "all")))
 			switch filter {
-			case "all", "claude", "codex", "grok":
+			case "all", "claude", "codex", "grok", "opencode":
 			default:
-				return nil, invalidParams("backend must be one of claude, codex, grok, all (got '%s')", filter)
+				return nil, invalidParams("backend must be one of claude, codex, grok, opencode, all (got '%s')", filter)
 			}
 			return usageSnapshots(c, filter), nil
 		},
@@ -609,7 +609,7 @@ func contains(list []string, s string) bool {
 func usageSnapshots(c *call, filter string) map[string]any {
 	result := map[string]any{}
 	errs := map[string]any{}
-	for _, b := range []string{"claude", "codex", "grok"} {
+	for _, b := range []string{"claude", "codex", "grok", "opencode"} {
 		if filter != "all" && filter != b {
 			continue
 		}

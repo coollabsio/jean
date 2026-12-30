@@ -116,7 +116,7 @@ func TestToolRegistrySchemas(t *testing.T) {
 	}
 
 	enums := map[[2]string][]string{
-		{"get_usage", "backend"}:                     {"claude", "codex", "grok", "all"},
+		{"get_usage", "backend"}:                     {"claude", "codex", "grok", "opencode", "all"},
 		{"set_session_model", "backend"}:             {"claude", "codex", "cursor", "opencode", "pi", "commandcode", "grok", "kimi", "antigravity", "muse"},
 		{"update_worktree_labels", "action"}:         {"add", "remove", "set", "clear"},
 		{"list_security_issues", "state"}:            {"open", "dismissed", "fixed", "auto_dismissed", "all"},

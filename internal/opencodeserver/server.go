@@ -98,6 +98,9 @@ func init() {
 	core.Command("get_opencode_server_status", func(_ context.Context, _ *core.Runtime, _ struct{}) (Status, error) {
 		return servers.status(), nil
 	})
+	core.Command("get_opencode_usage", func(ctx context.Context, rt *core.Runtime, _ struct{}) (*GoUsage, error) {
+		return servers.goUsage(ctx, rt)
+	})
 
 	// The orphan cleanup runs off the startup path.
 	core.OnStart(func(rt *core.Runtime) { go servers.cleanupOrphaned(rt) })

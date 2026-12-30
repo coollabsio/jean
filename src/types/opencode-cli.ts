@@ -29,3 +29,19 @@ export interface OpencodeInstallProgress {
   percent: number
 }
 export type OpenCodeInstallProgress = OpencodeInstallProgress
+
+export interface OpencodeUsageWindowSnapshot {
+  usedPercent: number
+  resetsAt: number | null
+  limitWindowSeconds: number | null
+}
+
+/** OpenCode Go allowance. */
+export interface OpencodeUsageSnapshot {
+  /** Rolling 5-hour window */
+  session: OpencodeUsageWindowSnapshot
+  weekly: OpencodeUsageWindowSnapshot
+  /** Follows the billing month, so it has no fixed length */
+  monthly: OpencodeUsageWindowSnapshot
+  fetchedAt: number
+}

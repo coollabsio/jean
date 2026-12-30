@@ -9,4 +9,7 @@
 //
 // A server with unfinished turns survives Jean's exit on Unix. The next
 // Jean adopts it from opencode-server.pid in the app data directory.
+//
+// usage.go reads the OpenCode Go subscription usage (get_opencode_usage). It is
+// here because a 2.x server reports it for its own login.
 package opencodeserver

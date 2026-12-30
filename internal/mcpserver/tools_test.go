@@ -593,7 +593,7 @@ func TestUsageSnapshotsReportErrorsPerBackend(t *testing.T) {
 	if path(v, "claude", "pct") != json.Number("10") || path(v, "codex") != nil || path(v, "errors", "codex") != "Unknown command: get_codex_usage" {
 		t.Errorf("usage %v", v)
 	}
-	if terr := f.mustFail(t, "anon", "get_usage", `{"backend":"cursor"}`); terr.Message != "backend must be one of claude, codex, grok, all (got 'cursor')" {
+	if terr := f.mustFail(t, "anon", "get_usage", `{"backend":"cursor"}`); terr.Message != "backend must be one of claude, codex, grok, opencode, all (got 'cursor')" {
 		t.Error(terr.Message)
 	}
 }

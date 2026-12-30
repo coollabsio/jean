@@ -964,6 +964,17 @@ const sectionEntries: PreferenceSearchEntry[] = [
     fallbackAnchorId: 'pref-pane-usage',
   },
   {
+    id: 'usage-opencode',
+    pane: 'usage',
+    paneTitle: 'Usage',
+    type: 'section',
+    title: 'OpenCode Go Usage',
+    sectionTitle: 'Usage',
+    keywords: ['opencode go usage', 'limits', 'weekly', 'monthly'],
+    anchorId: 'pref-usage-section-opencode',
+    fallbackAnchorId: 'pref-pane-usage',
+  },
+  {
     id: 'mcp-recommended',
     pane: 'mcp-servers',
     paneTitle: 'MCP Servers',

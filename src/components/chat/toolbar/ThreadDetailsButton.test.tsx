@@ -12,6 +12,7 @@ const environment = vi.hoisted(() => ({
   mobile: false,
   claudeReady: false,
   claudeUsage: undefined as unknown,
+  opencodeUsage: null as unknown,
 }))
 
 vi.mock('@/hooks/use-mobile', () => ({
@@ -46,6 +47,10 @@ vi.mock('@/services/grok-cli', () => ({
   useGrokCliAuth: () => ({ data: { authenticated: false } }),
   useGrokUsage: () => ({ data: undefined }),
 }))
+vi.mock('@/services/opencode-cli', () => ({
+  useOpencodeCliStatus: () => ({ data: { installed: true } }),
+  useOpencodeUsage: () => ({ data: environment.opencodeUsage }),
+}))
 
 const platform = vi.hoisted(() => ({ openExternal: vi.fn() }))
 vi.mock('@/lib/platform', async importOriginal => ({
@@ -59,6 +64,7 @@ beforeEach(() => {
   environment.mobile = false
   environment.claudeReady = false
   environment.claudeUsage = undefined
+  environment.opencodeUsage = null
 })
 const git = vi.hoisted(() => ({
   status: undefined as unknown,
@@ -406,5 +412,26 @@ describe('ThreadDetailsButton', () => {
     expect(screen.getByText('· Max 5x')).toBeInTheDocument()
     expect(screen.getByText('9%')).toBeInTheDocument()
     expect(screen.getByText('resets in 3d 11h')).toBeInTheDocument()
+  })
+
+  it('shows OpenCode usage only with a Go subscription', async () => {
+    const resetsAt = Math.floor(Date.now() / 1000) + 3600
+    const user = userEvent.setup()
+    const { unmount } = renderDetails()
+    await user.click(screen.getByRole('button', { name: /^details/i }))
+    expect(screen.queryByText('OpenCode')).toBeNull()
+    unmount()
+
+    environment.opencodeUsage = {
+      session: { usedPercent: 12, resetsAt },
+      weekly: { usedPercent: 34, resetsAt },
+      monthly: { usedPercent: 56, resetsAt },
+      fetchedAt: resetsAt,
+    }
+    renderDetails()
+    await user.click(screen.getByRole('button', { name: /^details/i }))
+    expect(screen.getByText('· Go')).toBeInTheDocument()
+    expect(screen.getByText('Monthly')).toBeInTheDocument()
+    expect(screen.getByText('56%')).toBeInTheDocument()
   })
 })

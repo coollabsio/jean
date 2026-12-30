@@ -21,6 +21,7 @@ const (
 	envVersion = "FAKE_OPENCODE_VERSION" // `--version` output; "2" in it serves the 2.x API
 	envRecord  = "FAKE_OPENCODE_RECORD"  // file that gets one JSON line per `serve`
 	envCrash   = "FAKE_OPENCODE_CRASH"   // print to stderr and exit instead of serving
+	envUsage   = "FAKE_OPENCODE_USAGE"   // body of the 2.x usage limits route
 )
 
 func TestMain(m *testing.M) {
@@ -106,6 +107,13 @@ func fakeHandler(v2 bool, password string) http.Handler {
 			return
 		}
 		_, _ = w.Write([]byte(`{"version":"2.3.0","pid":1}`))
+	})
+	mux.HandleFunc(usageLimitsPath, func(w http.ResponseWriter, r *http.Request) {
+		if user, pass, _ := r.BasicAuth(); !v2 || user != Username || pass != password {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(os.Getenv(envUsage)))
 	})
 	return mux
 }

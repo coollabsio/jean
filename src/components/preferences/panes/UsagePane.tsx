@@ -10,6 +10,7 @@ import {
 import { ClaudeIcon } from '@/components/icons/ClaudeIcon'
 import { CodexIcon } from '@/components/icons/CodexIcon'
 import { GrokIcon } from '@/components/icons/GrokIcon'
+import { OpenCodeIcon } from '@/components/icons/OpenCodeIcon'
 import {
   useClaudeCliAuth,
   useClaudeCliStatus,
@@ -25,6 +26,7 @@ import {
   useGrokCliStatus,
   useGrokUsage,
 } from '@/services/grok-cli'
+import { useOpencodeCliStatus, useOpencodeUsage } from '@/services/opencode-cli'
 import type { ClaudeUsageSnapshot } from '@/types/claude-cli'
 import type { CodexUsageSnapshot } from '@/types/codex-cli'
 import { useNow } from '@/hooks/useNow'
@@ -288,6 +290,11 @@ export const UsagePane: React.FC = () => {
     enabled: !!grokStatus.data?.installed && !!grokAuth.data?.authenticated,
   })
 
+  const opencodeStatus = useOpencodeCliStatus()
+  const opencodeUsage = useOpencodeUsage({
+    enabled: !!opencodeStatus.data?.installed,
+  })
+
   const claudeErrorMessage = getQueryErrorMessage(
     claudeUsage.error,
     'Failed to load Claude usage.'
@@ -300,13 +307,18 @@ export const UsagePane: React.FC = () => {
     grokUsage.error,
     'Failed to load Grok usage.'
   )
+  const opencodeErrorMessage = getQueryErrorMessage(
+    opencodeUsage.error,
+    'Failed to load OpenCode Go usage.'
+  )
   const isRefreshing =
     claudeUsage.isFetching ||
     claudeAuth.isFetching ||
     codexUsage.isFetching ||
     codexAuth.isFetching ||
     grokUsage.isFetching ||
-    grokAuth.isFetching
+    grokAuth.isFetching ||
+    opencodeUsage.isFetching
 
   const handleRefresh = useCallback(() => {
     void Promise.all([
@@ -319,6 +331,8 @@ export const UsagePane: React.FC = () => {
       grokStatus.refetch(),
       grokAuth.refetch(),
       grokUsage.refetch(),
+      opencodeStatus.refetch(),
+      opencodeUsage.refetch(),
     ])
   }, [
     claudeAuth,
@@ -330,12 +344,15 @@ export const UsagePane: React.FC = () => {
     grokAuth,
     grokStatus,
     grokUsage,
+    opencodeStatus,
+    opencodeUsage,
   ])
 
   const latestFetchedAt = Math.max(
     claudeUsage.data?.fetchedAt ?? 0,
     codexUsage.data?.fetchedAt ?? 0,
-    grokUsage.data?.fetchedAt ?? 0
+    grokUsage.data?.fetchedAt ?? 0,
+    opencodeUsage.data?.fetchedAt ?? 0
   )
 
   // Only surface backends that are installed and logged in.
@@ -354,10 +371,16 @@ export const UsagePane: React.FC = () => {
   const showClaude = claudeReady || claudePendingAuth
   const showCodex = codexReady || codexPendingAuth
   const showGrok = grokReady || grokPendingAuth
-  const hasAnyBackend = showClaude || showCodex || showGrok
+  // Usage is null without a Go subscription.
+  const showOpencode = !!opencodeUsage.data || opencodeUsage.isError
+  const hasAnyBackend = showClaude || showCodex || showGrok || showOpencode
 
   const statusLoading =
-    claudeStatus.isLoading || codexStatus.isLoading || grokStatus.isLoading
+    claudeStatus.isLoading ||
+    codexStatus.isLoading ||
+    grokStatus.isLoading ||
+    opencodeStatus.isLoading ||
+    opencodeUsage.isLoading
 
   const nowMs = useNow(hasAnyBackend)
   const claudePlan = formatPlanName(
@@ -540,7 +563,7 @@ export const UsagePane: React.FC = () => {
         {!statusLoading && !hasAnyBackend ? (
           <InlineStatus>
             No AI backends with usage are installed and signed in. Install and
-            log in to Claude, Codex, or Grok to see limits here.
+            log in to Claude, Codex, Grok, or OpenCode Go to see limits here.
           </InlineStatus>
         ) : null}
 
@@ -577,6 +600,47 @@ export const UsagePane: React.FC = () => {
           anchorId="pref-usage-section-grok"
         >
           {renderGrok()}
+        </UsageCard>
+      ) : null}
+
+      {showOpencode ? (
+        <UsageCard
+          title="OpenCode"
+          Icon={OpenCodeIcon}
+          plan="Go"
+          anchorId="pref-usage-section-opencode"
+        >
+          {opencodeUsage.data ? (
+            <UsageWindows
+              nowMs={nowMs}
+              primary={[
+                {
+                  key: 'session',
+                  label: sessionLabel(
+                    opencodeUsage.data.session.limitWindowSeconds
+                  ),
+                  usage: opencodeUsage.data.session,
+                },
+                {
+                  key: 'weekly',
+                  label: 'Weekly',
+                  usage: opencodeUsage.data.weekly,
+                },
+              ]}
+              secondary={[
+                {
+                  key: 'monthly',
+                  label: 'Monthly',
+                  usage: opencodeUsage.data.monthly,
+                },
+              ]}
+            />
+          ) : (
+            <ErrorLine
+              message={opencodeErrorMessage}
+              onRetry={() => opencodeUsage.refetch()}
+            />
+          )}
         </UsageCard>
       ) : null}
 

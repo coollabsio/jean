@@ -13,10 +13,13 @@ import type {
   OpencodeCliStatus,
   OpencodeInstallProgress,
   OpencodeReleaseInfo,
+  OpencodeUsageSnapshot,
 } from '@/types/opencode-cli'
 import { hasBackendTransport } from '@/lib/environment'
 import { opencodeVariantsQueryKey } from '@/services/opencode-variants'
 import { useOptionalSettingsTargetServerId } from '@/lib/settings-target'
+
+const USAGE_REFRESH_MS = 1000 * 60 * 5
 
 export const opencodeCliQueryKeys = {
   all: ['opencode-cli'] as const,
@@ -24,6 +27,7 @@ export const opencodeCliQueryKeys = {
   auth: () => [...opencodeCliQueryKeys.all, 'auth'] as const,
   versions: () => [...opencodeCliQueryKeys.all, 'versions'] as const,
   models: () => [...opencodeCliQueryKeys.all, 'models'] as const,
+  usage: () => [...opencodeCliQueryKeys.all, 'usage'] as const,
 }
 
 // Backward-compatible alias used by existing components.
@@ -147,6 +151,29 @@ export function useOpencodeCliAuth(options?: {
   })
 }
 export const useOpenCodeCliAuth = useOpencodeCliAuth
+
+/** OpenCode Go subscription usage; `null` without a Go subscription. */
+export function useOpencodeUsage(options?: { enabled?: boolean }) {
+  const serverId = useOptionalSettingsTargetServerId()
+  return useQuery({
+    queryKey: [...opencodeCliQueryKeys.usage(), serverId ?? 'local'],
+    queryFn: async (): Promise<OpencodeUsageSnapshot | null> => {
+      if (!hasBackendTransport()) {
+        throw new Error(
+          'OpenCode usage is only available when connected to Jean'
+        )
+      }
+      return invokeForOptionalServer<OpencodeUsageSnapshot | null>(
+        serverId,
+        'get_opencode_usage'
+      )
+    },
+    enabled: options?.enabled ?? true,
+    staleTime: USAGE_REFRESH_MS,
+    gcTime: 1000 * 60 * 10,
+    refetchInterval: USAGE_REFRESH_MS,
+  })
+}
 
 export function useAvailableOpencodeVersions(options?: { enabled?: boolean }) {
   const serverId = useOptionalSettingsTargetServerId()
