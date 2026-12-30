@@ -2243,6 +2243,13 @@ ${resolveInstructions}`
     [hasOpenPr]
   )
 
+  const shiftHint = [
+    canCloseAfter && 'commit and close the session',
+    !hasOpenPr && 'create a PR, merge it, and remove the worktree',
+  ]
+    .filter(Boolean)
+    .join(', or ')
+
   // Handle keyboard navigation
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -2488,6 +2495,11 @@ ${resolveInstructions}`
                 )
               )}
             </div>
+            {shiftHint && (
+              <p className="shrink-0 border-t px-4 py-2.5 text-xs text-muted-foreground">
+                Hold <Kbd data-web-visible>Shift</Kbd> to {shiftHint}.
+              </p>
+            )}
           </DialogContent>
         </Dialog>
       )}
