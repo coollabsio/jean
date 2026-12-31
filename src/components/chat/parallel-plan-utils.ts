@@ -1,28 +1,49 @@
 import type { ParallelReviewMode } from '@/types/preferences'
 
-/** The recap's `parallel` block: one independent part of the open work per line. */
+/** The recap's `parallel` block: one task of the open work per line. */
 const BLOCK_RE = /^```parallel[ \t]*\n([\s\S]*?)\n```[ \t]*$/m
 const FILES_RE = /\s+\(?Files?: .*$/
 const MARKER_RE = /^\s*(?:[-*]|\d{1,2}[.)])\s+/
+const CHECKBOX_RE = /^\s*\[([ xX]?)\]\s*/
+const OWN_RE = /^\(this session\)\s*:?\s*/i
+
+export interface PlanTask {
+  text: string
+  /** False for a task that the model does not select for the user */
+  picked: boolean
+  /** The main session does it, also when the other tasks run in parallel */
+  own: boolean
+}
 
 export interface ParallelPlan {
-  parts: string[]
+  tasks: PlanTask[]
   /** The text without the block */
   rest: string
 }
 
-/** The proposed parts in `text`. Null without a block of 2 or more parts. */
+/** "- [ ] (this session) T1: test it" → an own task that is not picked. */
+function parseTask(line: string): PlanTask {
+  const item = line.replace(MARKER_RE, '')
+  const text = item.replace(CHECKBOX_RE, '').trim()
+  return {
+    text: text.replace(OWN_RE, ''),
+    picked: !CHECKBOX_RE.test(item) || /^\s*\[x\]/i.test(item),
+    own: OWN_RE.test(text),
+  }
+}
+
+/** The proposed tasks in `text`. Null without a block of 2 or more tasks. */
 export function splitParallelPlan(text: string): ParallelPlan | null {
   const match = BLOCK_RE.exec(text)
   if (!match) return null
-  const parts = (match[1] ?? '')
+  const tasks = (match[1] ?? '')
     .split('\n')
-    .map(line => line.replace(MARKER_RE, '').trim())
-    .filter(Boolean)
-  if (parts.length < 2) return null
+    .map(parseTask)
+    .filter(({ text }) => text)
+  if (tasks.length < 2) return null
   const before = text.slice(0, match.index).trimEnd()
   const after = text.slice(match.index + match[0].length).trimStart()
-  return { parts, rest: [before, after].filter(Boolean).join('\n\n') }
+  return { tasks, rest: [before, after].filter(Boolean).join('\n\n') }
 }
 
 /**
@@ -40,26 +61,21 @@ export function splitPart(part: string): { title: string; detail: string } {
 export const PARALLEL_REVIEW_MODES: readonly {
   value: ParallelReviewMode
   label: string
-  /** Next to the start button */
-  summary: string
   description: string
 }[] = [
   {
     value: 'off',
     label: 'Off',
-    summary: 'No review',
     description: 'Only run the checks',
   },
   {
     value: 'parent',
     label: 'Parent session',
-    summary: 'Parent reviews',
     description: 'Reviews all parts together',
   },
   {
     value: 'sub_sessions',
     label: 'Sub-sessions',
-    summary: 'Sub-sessions review',
     description: 'One reviewer per part',
   },
 ]
@@ -100,32 +116,68 @@ function reviewSteps(review: ParallelReview): string[] {
 }
 
 /**
- * The user message that makes the session start one sub-session per part and
- * says who reviews the results.
+ * The user message for the picked tasks. `parallel` tasks go to one
+ * sub-session each, `own` tasks stay in this session. It also says what the
+ * user left out, so that the session does not start it or do work twice.
  */
-export function parallelPlanMessage(
-  parts: string[],
-  /** One per part */
-  agents: DelegateAgent[],
-  review: ParallelReview,
+export function planMessage({
+  answer = '',
+  unanswered = false,
+  parallel,
+  own,
+  cleared,
+  review,
+}: {
   /** The user's answer to the questions of the same message */
-  answer = ''
-): string {
-  const models = agents.map(describeAgent)
-  const useModels =
-    new Set(models).size === 1
-      ? `Use ${models[0]} for every target.`
-      : `Use these models: ${models.map((model, index) => `part ${index + 1}: ${model}`).join('; ')}.`
-  return [
-    ...(answer
-      ? [
-          answer,
-          'Do first what the parts depend on. If an answer changes a part or makes it unnecessary, change or drop that part. Do the rest after you start the parts.',
-        ]
-      : []),
-    'Run these parts in parallel:',
-    parts.map((part, index) => `${index + 1}. ${part}`).join('\n'),
-    `Start them with one Jean MCP \`delegate_task\` call, one target per part. ${useModels} List the files of each part, so that all parts can edit. Use absolute paths for files outside this worktree.`,
-    ...reviewSteps(review),
-  ].join('\n\n')
+  answer?: string
+  /** The message has questions and the user picked no option */
+  unanswered?: boolean
+  parallel: { task: string; agent: DelegateAgent }[]
+  own: string[]
+  /** Tasks that the user did not pick */
+  cleared: string[]
+  review: ParallelReview
+}): string {
+  const numbered = (tasks: string[]) =>
+    tasks.map((task, index) => `${index + 1}. ${task}`).join('\n')
+  const blocks = answer ? [answer] : []
+
+  if (parallel.length > 0) {
+    const models = parallel.map(({ agent }) => describeAgent(agent))
+    const useModels =
+      new Set(models).size === 1
+        ? `Use ${models[0]} for every target.`
+        : `Use these models: ${models.map((model, index) => `part ${index + 1}: ${model}`).join('; ')}.`
+    blocks.push(
+      'Run these parts in parallel:',
+      numbered(parallel.map(({ task }) => task)),
+      `Start them with one Jean MCP \`delegate_task\` call, one target per part. ${useModels} List the files of each part, so that all parts can edit. Use absolute paths for files outside this worktree.`,
+      ...reviewSteps(review)
+    )
+  }
+  if (own.length > 0) {
+    blocks.push(
+      parallel.length > 0
+        ? 'Do these tasks yourself in this session, not in a sub-session. Do a task before you start the parts if a part needs its result. Do the other tasks after the results arrive:'
+        : 'Do these tasks yourself in this session, one after the other. Do not start sub-sessions for them:',
+      numbered(own)
+    )
+  }
+  if (answer && parallel.length + own.length > 0) {
+    blocks.push(
+      'Do each item only once, also when an answer and a task describe the same work. If an answer changes a task or makes it unnecessary, change or drop that task. If a task needs work from an answer, do that work first.'
+    )
+  }
+  if (unanswered) {
+    blocks.push(
+      'I did not answer the questions. Do not do work that is only in their options.'
+    )
+  }
+  if (cleared.length > 0) {
+    blocks.push(
+      `Do not do these tasks now${answer ? ', unless my answer asks for them' : ''}:`,
+      cleared.map(task => `- ${splitPart(task).title}`).join('\n')
+    )
+  }
+  return blocks.join('\n\n')
 }

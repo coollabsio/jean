@@ -388,20 +388,33 @@ and the `delegate_task` description tell the lead to use that id as a target.
 The models are hidden when the Jean MCP server is off. Only backends that
 `normalizeBackendName` accepts are listed.
 
-**Parallel proposal in the recap.** The recap instruction asks the model to end
-with a fenced `parallel` block of 2 to 10 parts, one per line, when 2 or more
-items are open, also when it asks the user a question
-(`parallelPlanInstruction` in `internal/chat/prompt_text.go`). Only turns that carry the parallel execution
-prompt get it, so delegated children and result updates do not. The chat removes
-the block from the text of the last message and shows `ParallelPlanCard`, which
-also shows the numbered questions of that message (`QuestionRows`). Without a
-`parallel` block, `InlineQuestionOptions` shows them. The parts are folded into
-one row below a question, and the user can clear parts. The button sends one
-normal user message with the answers and a request for one `delegate_task` call, so the mode limits and the file checks above still apply.
+**Next steps in the recap.** The recap instruction asks the model to end
+with a fenced `parallel` block of 2 to 10 tasks, one per line, when 2 or more
+items are open (`parallelPlanInstruction` in `internal/chat/prompt_text.go`).
+Only turns that carry the parallel execution prompt get it, so delegated
+children and result updates do not. A line is
+`[x] (this session) <title>: <what to do>. Files: <files>`:
+
+- `[ ]` instead of `[x]`: the task starts cleared, because the user must decide
+  (risky, slow, optional). A line without a check box is selected.
+- `(this session)`, optional: the task cannot run at the same time as the
+  others, so the main session does it.
+
+Each piece of work is in one place only: tasks are in the block, and questions
+are only for decisions. The chat removes the block from the text of the last
+message and shows `ParallelPlanCard`, which also shows the numbered questions of
+that message (`QuestionRows`). Without a `parallel` block,
+`InlineQuestionOptions` shows them. The user picks the tasks and how they run:
+in parallel (one `delegate_task` call, so the mode limits and the file checks
+above still apply), or with "Run in this session" one by one in the main session. Both
+buttons send one normal user message (`planMessage` in `parallel-plan-utils.ts`). It also names
+the cleared tasks and says when the questions have no answer, so that the
+session does not start that work. A model can still repeat a task in a question:
+the message then says to do each item only once.
 The model, backend and effort come from the "Parallel Execution" magic prompt
 (`parallel_execution_model`, `_backend`, `_effort`); a change in the card is for
 that start only. A part can have its own model in the card; "Default" follows
-the model next to the button. The review choice says who checks the results
+the model in the "…" menu next to the buttons. The review choice there says who checks the results
 (`parallel_review_mode`): nobody (`off`), the lead (`parent`, the default), or
 one read-only (`plan`) sub-session per part (`sub_sessions`), on
 `parallel_review_model` or else the model of the session. With `sub_sessions`

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { parseInlineQuestions } from './inline-question-utils'
 import {
-  parallelPlanMessage,
+  planMessage,
   splitParallelPlan,
   splitPart,
+  type DelegateAgent,
 } from './parallel-plan-utils'
 
 describe('splitParallelPlan', () => {
@@ -11,13 +12,25 @@ describe('splitParallelPlan', () => {
     const plan = splitParallelPlan(
       '## Recap\n\nTwo defects.\n\nDo I start?\n\nReply with a number:\n1. Yes\n2. No\n\n```parallel\n- F1: fix the lease in `a.go`\n2. F2: fix the port in `b.go`\n\n```\n'
     )
-    expect(plan?.parts).toEqual([
-      'F1: fix the lease in `a.go`',
-      'F2: fix the port in `b.go`',
+    expect(plan?.tasks).toEqual([
+      { text: 'F1: fix the lease in `a.go`', picked: true, own: false },
+      { text: 'F2: fix the port in `b.go`', picked: true, own: false },
     ])
     const asked = parseInlineQuestions(plan?.rest ?? '')
     expect(asked?.questions[0]?.options).toEqual(['Yes', 'No'])
     expect(asked?.rest).toBe('## Recap\n\nTwo defects.')
+  })
+
+  it.each([
+    ['[x] F1: a', 'F1: a', true, false],
+    ['- [ ] F1: a', 'F1: a', false, false],
+    ['[x] (this session) M1: merge', 'M1: merge', true, true],
+    ['1. [ ] (This session): T1: test', 'T1: test', false, true],
+    ['(this session) M1: merge', 'M1: merge', true, true],
+    ['[X] [api] F1: a', '[api] F1: a', true, false],
+  ])('reads the marks of %s', (line, text, picked, own) => {
+    const plan = splitParallelPlan(`\`\`\`parallel\n${line}\nF2: b\n\`\`\``)
+    expect(plan?.tasks[0]).toEqual({ text, picked, own })
   })
 
   it.each([
@@ -40,32 +53,39 @@ describe('splitPart', () => {
   })
 })
 
-describe('parallelPlanMessage', () => {
-  const worker = {
+describe('planMessage', () => {
+  const worker: DelegateAgent = {
     model: 'opencode:x/y',
-    reasoning: { type: 'thinking' as const, value: 'think' },
+    reasoning: { type: 'thinking', value: 'think' },
   }
+  const base = { own: [], cleared: [], review: { mode: 'off' as const } }
+  const both = (first: DelegateAgent, second = first) => [
+    { task: 'F1: a', agent: first },
+    { task: 'F2: b', agent: second },
+  ]
 
   it('names the model and the level of the sub-agents', () => {
-    const message = parallelPlanMessage(['F1: a', 'F2: b'], [worker, worker], {
-      mode: 'parent',
+    const message = planMessage({
+      ...base,
+      parallel: both(worker),
+      review: { mode: 'parent' },
     })
     expect(message).toContain('1. F1: a\n2. F2: b')
     expect(message).toContain('model `opencode:x/y` and thinkingLevel `think`')
     expect(message).not.toContain('executionMode')
     expect(
-      parallelPlanMessage(['a', 'b'], [{ model: 'm', reasoning: null }], {
-        mode: 'off',
+      planMessage({
+        ...base,
+        parallel: both({ model: 'm', reasoning: null }),
       })
     ).toContain('model `m` for')
   })
 
   it('names the model of each part when they differ', () => {
-    const message = parallelPlanMessage(
-      ['F1: a', 'F2: b'],
-      [worker, { model: 'gpt-6.3-astra', reasoning: null }],
-      { mode: 'off' }
-    )
+    const message = planMessage({
+      ...base,
+      parallel: both(worker, { model: 'gpt-6.3-astra', reasoning: null }),
+    })
     expect(message).toContain(
       'part 1: model `opencode:x/y` and thinkingLevel `think`; part 2: model `gpt-6.3-astra`.'
     )
@@ -73,11 +93,15 @@ describe('parallelPlanMessage', () => {
   })
 
   it('asks for read-only reviewers on their own model', () => {
-    const message = parallelPlanMessage(['F1: a', 'F2: b'], [worker, worker], {
-      mode: 'sub_sessions',
-      reviewer: {
-        model: 'claude-opus-5-6',
-        reasoning: { type: 'effort', value: 'high' },
+    const message = planMessage({
+      ...base,
+      parallel: both(worker),
+      review: {
+        mode: 'sub_sessions',
+        reviewer: {
+          model: 'claude-opus-5-6',
+          reasoning: { type: 'effort', value: 'high' },
+        },
       },
     })
     expect(message).toContain('`executionMode` `plan`')

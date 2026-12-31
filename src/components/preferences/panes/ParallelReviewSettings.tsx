@@ -15,7 +15,7 @@ import type { CliBackend, ParallelReviewMode } from '@/types/preferences'
 
 const SESSION_MODEL = { value: 'session', label: 'Same as the session' }
 
-/** Defaults for the review row of the "Run in parallel" card. */
+/** Defaults for the review choice of the "Next steps" card. */
 export function ParallelReviewSettings() {
   const { data: preferences } = usePreferences()
   const patchPreferences = usePatchPreferences()

@@ -17,7 +17,7 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 
 /**
- * A search picker behind a button: a popover on desktop, the standard bottom
+ * A picker or a small form behind a button: a popover on desktop, the standard bottom
  * sheet on mobile. The children own their scroll area.
  */
 export function PickerPopover({
@@ -27,6 +27,7 @@ export function PickerPopover({
   tooltip,
   title,
   description,
+  fullHeight = true,
   children,
   ...contentProps
 }: {
@@ -40,6 +41,8 @@ export function PickerPopover({
   title: string
   /** Screen reader text of the mobile sheet */
   description: string
+  /** False: the mobile sheet is only as high as its content */
+  fullHeight?: boolean
   children: ReactNode
 } & Pick<
   ComponentProps<typeof PopoverContent>,
@@ -55,7 +58,7 @@ export function PickerPopover({
         title={title}
         description={description}
         trigger={trigger}
-        fullHeight
+        fullHeight={fullHeight}
         scrollBody={false}
       >
         <div

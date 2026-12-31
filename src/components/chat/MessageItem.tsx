@@ -939,7 +939,7 @@ export const MessageItem = memo(function MessageItem({
       )}
       {shownParallelPlan && onSendAnswer && (
         <ParallelPlanCard
-          parts={shownParallelPlan.parts}
+          tasks={shownParallelPlan.tasks}
           questions={shownInlineQuestion?.questions}
           worktreeId={worktreeId}
           sessionId={sessionId}

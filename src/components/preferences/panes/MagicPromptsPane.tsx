@@ -564,7 +564,7 @@ const PROMPT_SECTIONS: PromptSection[] = [
         key: 'parallel_execution',
         label: 'Parallel Execution',
         description:
-          'Sub-agent prompting for every chat session. Clear this prompt to tell the model not to spawn Task sub-agents. The model, reasoning and review are the defaults for "Run in parallel" below a recap.',
+          'Sub-agent prompting for every chat session. Clear this prompt to tell the model not to spawn Task sub-agents. The model, reasoning and review are the defaults for "Next steps" below a recap.',
         variables: [],
         defaultValue: DEFAULT_PARALLEL_EXECUTION_PROMPT,
         modelKey: 'parallel_execution_model',
