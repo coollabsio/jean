@@ -258,8 +258,8 @@ vi.mock('@/services/preferences', () => ({
 vi.mock('@/services/chat', async importOriginal => ({
   ...(await importOriginal()),
   useSession: () => ({ data: mocks.investigationSession }),
-  useCloseSession: () => ({ mutate: mocks.closeSession }),
-  useRestoreSession: () => ({ mutate: vi.fn() }),
+  useCloseSession: () => ({ mutateAsync: mocks.closeSession }),
+  useRestoreSession: () => ({ mutateAsync: vi.fn() }),
 }))
 
 vi.mock('@/services/opencode-cli', () => ({
@@ -1351,14 +1351,11 @@ describe('MagicModal commit and close session', () => {
     await user.keyboard('{Shift>}C{/Shift}')
 
     await waitFor(() =>
-      expect(mocks.closeSession).toHaveBeenCalledWith(
-        {
-          worktreeId: 'wt-1',
-          worktreePath: '/repo/worktree',
-          sessionId: 's-1',
-        },
-        expect.anything()
-      )
+      expect(mocks.closeSession).toHaveBeenCalledWith({
+        worktreeId: 'wt-1',
+        worktreePath: '/repo/worktree',
+        sessionId: 's-1',
+      })
     )
   })
 

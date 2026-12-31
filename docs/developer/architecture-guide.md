@@ -371,6 +371,12 @@ unfinished sub-sessions. When a lead sends `send_chat_message` to its own closed
 sub-session, Jean reopens it (`restore_session` with `keepActive`); other callers
 get an error.
 
+"Commit and close session" also closes the idle sub-sessions of the same
+worktree, before the session itself. The background commit does it in
+`closeSessionWithUndo` (`src/lib/close-session-toast-action.ts`; Undo restores
+them too). An action that runs in the session tells the agent to do it through
+Jean MCP (`src/lib/close-session-prompt.ts`).
+
 An open sub-session shows its parent session in the same panel and strip, above
 its own sub-sessions if it has any. A closed parent is not shown.
 

@@ -28,7 +28,6 @@ import { formatShortcutDisplay } from '@/types/keybindings'
 import { formatRecentActivity, isSnoozedSession } from './recent-activity'
 import {
   decideSessionClose,
-  finishedSubSessionIds,
   leadIdsOf,
   mergeSessionIntoWorktreeSessions,
   nestUnderLeads,
@@ -69,6 +68,7 @@ import { ServerTag, serverTagName } from './ServerTag'
 import { spansMultipleServers } from './server-filter'
 import {
   getRecentSessionStatus,
+  idleSubSessionIds,
   type RecentSessionStatus,
 } from './recent-session-status'
 
@@ -517,22 +517,7 @@ export function RecentWorktreesList({
         includeMessageCounts: false,
       })
       const chat = useChatStore.getState()
-      const subSessionIds = finishedSubSessionIds(
-        row.session.id,
-        sessions,
-        session => session,
-        session => {
-          const tone = getRecentSessionStatus(session, {
-            sending: chat.sendingSessionIds[session.id] ?? false,
-            waiting: chat.waitingForInputSessionIds[session.id] ?? false,
-          }).tone
-          return (
-            tone !== 'working' &&
-            tone !== 'waiting' &&
-            !session.scheduled_wakeup
-          )
-        }
-      )
+      const subSessionIds = idleSubSessionIds(row.session.id, sessions)
       const decision = decideSessionClose({
         target: row.session,
         sessions,

@@ -449,8 +449,8 @@ export function MagicModal() {
   )
 
   const queryClient = useQueryClient()
-  const { mutate: closeSession } = useCloseSession()
-  const { mutate: restoreSession } = useRestoreSession()
+  const { mutateAsync: closeSession } = useCloseSession()
+  const { mutateAsync: restoreSession } = useRestoreSession()
   const sessionActions = useMemo(
     () => ({ close: closeSession, restore: restoreSession }),
     [closeSession, restoreSession]

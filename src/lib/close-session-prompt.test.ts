@@ -11,6 +11,14 @@ describe('withCloseSessionStep', () => {
     expect(prompt).not.toContain('\n')
   })
 
+  it('asks the agent to close the sub-sessions before the session', () => {
+    const prompt = withCloseSessionStep('Do the task.', 'server-1:s-1')
+
+    const subSessions = prompt.indexOf('delegatedBy.origin_session_id` "s-1"')
+    expect(subSessions).toBeGreaterThan(-1)
+    expect(prompt.indexOf('sessionId: "s-1"')).toBeGreaterThan(subSessions)
+  })
+
   it('sends the raw session id for a session on a remote server', () => {
     const prompt = withCloseSessionStep(
       'Do the task.',
