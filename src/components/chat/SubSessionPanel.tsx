@@ -62,6 +62,11 @@ interface LinkedSessions {
   subSessions: LinkedSession[]
 }
 
+interface LinkedSessionCards {
+  parent: LinkedSessionCard | null
+  subSessions: LinkedSessionCard[]
+}
+
 interface LinkedSessionGroup {
   label: string
   cards: LinkedSessionCard[]
@@ -105,10 +110,10 @@ function useLinkedSessions(props: LinkedSessionsProps): LinkedSessions | null {
 }
 
 /** Live status for each session, the same derivation the tab bar uses. */
-function useLinkedSessionGroups({
+function useLinkedSessionCards({
   parent,
   subSessions,
-}: LinkedSessions): LinkedSessionGroup[] {
+}: LinkedSessions): LinkedSessionCards {
   const storeState = useCanvasStoreState()
   const cache = useMemo(() => createSessionCardDataCache(), [])
   return useMemo(() => {
@@ -116,11 +121,21 @@ function useLinkedSessionGroups({
       card: cache(session, storeState),
       worktree,
     })
-    return [
-      { label: 'Parent session', cards: parent ? [toCard(parent)] : [] },
-      { label: 'Sub-sessions', cards: subSessions.map(toCard) },
-    ].filter(({ cards }) => cards.length > 0)
+    return {
+      parent: parent && toCard(parent),
+      subSessions: subSessions.map(toCard),
+    }
   }, [cache, storeState, parent, subSessions])
+}
+
+function toGroups({
+  parent,
+  subSessions,
+}: LinkedSessionCards): LinkedSessionGroup[] {
+  return [
+    { label: 'Parent session', cards: parent ? [parent] : [] },
+    { label: 'Sub-sessions', cards: subSessions },
+  ].filter(({ cards }) => cards.length > 0)
 }
 
 function groupsLabel(groups: LinkedSessionGroup[]): string {
@@ -155,6 +170,22 @@ function LiveElapsed({ startedAt }: { startedAt: number | undefined }) {
   return <>{formatAgentElapsed(now - startedAt * 1000)}</>
 }
 
+/** Run time while the session works, otherwise when it last ended. */
+function LinkedSessionTime({ card }: { card: SessionCardData }) {
+  const { session } = card
+  return (
+    <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">
+      {isLive(card) ? (
+        <LiveElapsed startedAt={session.last_run_started_at} />
+      ) : (
+        formatRelative(
+          session.delegated_by?.outcome?.ended_at ?? session.updated_at
+        )
+      )}
+    </span>
+  )
+}
+
 const LinkedSessionRow = memo(function LinkedSessionRow({
   card,
   worktree,
@@ -164,8 +195,6 @@ const LinkedSessionRow = memo(function LinkedSessionRow({
 }) {
   const { session } = card
   const config = statusConfig[card.status]
-  const live = isLive(card)
-  const endedAt = session.delegated_by?.outcome?.ended_at
   return (
     <button
       type="button"
@@ -183,13 +212,7 @@ const LinkedSessionRow = memo(function LinkedSessionRow({
         <span className="truncate font-medium text-foreground">
           {session.name}
         </span>
-        <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">
-          {live ? (
-            <LiveElapsed startedAt={session.last_run_started_at} />
-          ) : (
-            formatRelative(endedAt ?? session.updated_at)
-          )}
-        </span>
+        <LinkedSessionTime card={card} />
       </span>
       {worktree && (
         <span className="mt-1 flex min-w-0 items-center gap-1 text-muted-foreground">
@@ -236,7 +259,7 @@ function SubSessionPanelBody({
   worktreeId,
   className,
 }: LinkedSessionsProps & { linked: LinkedSessions }) {
-  const groups = useLinkedSessionGroups(linked)
+  const groups = toGroups(useLinkedSessionCards(linked))
   const rail = useSubSessionStore(state =>
     state.railPanelSessionIds.has(sessionId)
   )
@@ -337,8 +360,9 @@ function SubSessionPanelBody({
 }
 
 /**
- * The same sessions as a one-line strip above the composer, for chat areas
- * too narrow for the docked panel. Expands to the same cards.
+ * The same sessions as one-line strips above the composer, for chat areas too
+ * narrow for the docked panel. The parent opens directly; the sub-sessions
+ * expand to the same cards.
  */
 export function SubSessionStrip(props: LinkedSessionsProps) {
   const linked = useLinkedSessions(props)
@@ -352,7 +376,72 @@ function SubSessionStripBody({
   worktreeId,
   className,
 }: LinkedSessionsProps & { linked: LinkedSessions }) {
-  const groups = useLinkedSessionGroups(linked)
+  const { parent, subSessions } = useLinkedSessionCards(linked)
+  const open = useOpenLinkedSession(worktreeId)
+
+  return (
+    <div
+      className={cn('flex flex-col sm:gap-1', className)}
+      data-testid="sub-session-strip"
+    >
+      {parent && <ParentSessionLink {...parent} onOpen={open} />}
+      {subSessions.length > 0 && (
+        <SubSessionDropdown
+          sessionId={sessionId}
+          cards={subSessions}
+          onOpen={open}
+        />
+      )}
+    </div>
+  )
+}
+
+function ParentSessionLink({
+  card,
+  worktree,
+  onOpen,
+}: LinkedSessionCard & {
+  onOpen: (sessionId: string, worktree?: Worktree) => void
+}) {
+  const config = statusConfig[card.status]
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(card.session.id, worktree)}
+      className={cn(
+        'flex w-full min-w-0 cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-xs text-muted-foreground select-none hover:bg-muted/50 sm:rounded-lg',
+        COMPOSER_SURFACE_CLASS
+      )}
+    >
+      <GitFork className="size-4 shrink-0" />
+      <span className="shrink-0 font-medium">Parent session</span>
+      <StatusIndicator
+        status={config.indicatorStatus}
+        shape={config.indicatorShape}
+        label={config.label}
+        className="h-2 w-2 shrink-0"
+      />
+      <span className="truncate text-foreground">{card.session.name}</span>
+      {worktree && (
+        <span className="flex min-w-0 items-center gap-1">
+          <FolderGit2 className="size-3 shrink-0" aria-hidden />
+          <span className="truncate">{worktree.name}</span>
+        </span>
+      )}
+      <LinkedSessionTime card={card} />
+    </button>
+  )
+}
+
+function SubSessionDropdown({
+  sessionId,
+  cards,
+  onOpen,
+}: {
+  sessionId: string
+  cards: LinkedSessionCard[]
+  onOpen: (sessionId: string, worktree?: Worktree) => void
+}) {
   const isOpen = useSubSessionStore(state =>
     state.openStripSessionIds.has(sessionId)
   )
@@ -360,31 +449,20 @@ function SubSessionStripBody({
     () => useSubSessionStore.getState().toggleStripOpen(sessionId),
     [sessionId]
   )
-  const open = useOpenLinkedSession(worktreeId)
-  const cards = groups.flatMap(group => group.cards)
   const runningCount = cards.filter(({ card }) => isLive(card)).length
-  const summary =
-    linked.subSessions.length === 0
-      ? linked.parent?.session.name
-      : runningCount > 0
-        ? `${runningCount} running`
-        : cards.length
 
   return (
-    <Collapsible
-      open={isOpen}
-      onOpenChange={toggleOpen}
-      className={className}
-      data-testid="sub-session-strip"
-    >
+    <Collapsible open={isOpen} onOpenChange={toggleOpen}>
       <div
         className={cn('overflow-hidden sm:rounded-lg', COMPOSER_SURFACE_CLASS)}
       >
         <CollapsibleTrigger className="flex w-full min-w-0 cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-xs text-muted-foreground select-none hover:bg-muted/50">
           <GitFork className="size-4 shrink-0" />
-          <span className="shrink-0 font-medium">{groupsLabel(groups)}</span>
+          <span className="shrink-0 font-medium">Sub-sessions</span>
           {!isOpen && runningCount > 0 && <WorkingWaveform />}
-          <span className="truncate tabular-nums">{summary}</span>
+          <span className="truncate tabular-nums">
+            {runningCount > 0 ? `${runningCount} running` : cards.length}
+          </span>
           <ChevronRight
             className={cn(
               'ml-auto size-3.5 shrink-0 transition-transform',
@@ -396,20 +474,7 @@ function SubSessionStripBody({
           {/* will-change-scroll: WebKit leaves rows of a scroll list inside an
               animated Collapsible unpainted until the user scrolls it */}
           <div className="will-change-scroll flex max-h-[40vh] flex-col gap-1.5 overflow-y-auto px-2 pb-2">
-            {groups.map(({ label, cards: groupCards }) => (
-              <section
-                key={label}
-                aria-label={label}
-                className="flex flex-col gap-1.5"
-              >
-                {groups.length > 1 && (
-                  <span className="px-1 text-xs font-medium text-muted-foreground">
-                    {label}
-                  </span>
-                )}
-                <LinkedSessionList cards={groupCards} onOpen={open} />
-              </section>
-            ))}
+            <LinkedSessionList cards={cards} onOpen={onOpen} />
           </div>
         </CollapsibleContent>
       </div>
