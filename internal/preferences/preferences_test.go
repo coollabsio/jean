@@ -282,6 +282,9 @@ func TestLegacyVariantShapes(t *testing.T) {
 		!strings.Contains(s, "Keep all work on the current branch.\n\n## Jean Run Environment") {
 		t.Error("without-links variant has the wrong shape")
 	}
+	if s := globalPromptWithoutSimilarIssuesRule(); s == DefaultGlobalSystemPrompt || !strings.Contains(s, "## Jean Links") {
+		t.Error("without-similar-issues variant has the wrong shape")
+	}
 	if s := globalPromptWithoutSecrets(); strings.Contains(s, "Jean Secrets") ||
 		!strings.Contains(s, "URL/port you used.\n\n## Important!") {
 		t.Error("without-secrets variant has the wrong shape")
@@ -298,6 +301,7 @@ func TestLoadClearsStoredPromptsThatEqualABuiltInDefault(t *testing.T) {
 		previousDefaultGlobalSystemPrompt,
 		globalPromptWithoutSecurity(),
 		globalPromptWithoutLinks(),
+		globalPromptWithoutSimilarIssuesRule(),
 		globalPromptWithoutSecrets(),
 		globalPromptWithLegacyUIVerification(),
 		previousGlobalSystemPrompt(),

@@ -35,8 +35,12 @@ func globalPromptWithoutSecurity() string {
 	return withoutSection(previousDefaultGlobalSystemPrompt, securitySectionStart)
 }
 
+func globalPromptWithoutSimilarIssuesRule() string {
+	return strings.Replace(DefaultGlobalSystemPrompt, similarIssuesRuleLine, "", 1)
+}
+
 func globalPromptWithoutLinks() string {
-	return withoutSection(DefaultGlobalSystemPrompt, linksSectionStart)
+	return withoutSection(globalPromptWithoutSimilarIssuesRule(), linksSectionStart)
 }
 
 func globalPromptWithoutSecrets() string {
@@ -68,6 +72,7 @@ func isLegacyDefaultGlobalSystemPrompt(prompt string) bool {
 		globalPromptWithoutSecrets(),
 		globalPromptWithLegacyUIVerification(),
 		globalPromptWithoutLinks(),
+		globalPromptWithoutSimilarIssuesRule(),
 	} {
 		if trimmed == strings.TrimSpace(legacy) {
 			return true

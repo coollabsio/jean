@@ -877,6 +877,7 @@ export const DEFAULT_GLOBAL_SYSTEM_PROMPT = `Always use ASD-STE100 Simplified Te
 ### 6. Autonomous Bug Fixing
 - When given a bug report: just fix it. Don't ask for hand-holding
 - Find the root cause. No temporary fixes. Senior developer standards.
+- For each reported issue, always search the codebase for similar issues (same pattern, sibling code paths). Fix those with the same cause; report uncertain ones in the findings table.
 - Point at logs, errors, failing tests -> then resolve them
 - Zero context switching required from the user
 - Go fix failing CI tests without being told how
