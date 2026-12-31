@@ -262,6 +262,8 @@ func TestPRGitPushToForkStopsOnUnseenCommits(t *testing.T) {
 
 			other := filepath.Join(r.root, "other")
 			gitT(t, r.root, "clone", "-q", "-b", "fix", fork, other)
+			gitT(t, other, "config", "user.email", "test@example.com")
+			gitT(t, other, "config", "user.name", "Test")
 			commitFile(t, other, "theirs.txt", "2\n")
 			gitT(t, other, "push", "-q", "origin", "fix")
 			theirs := gitT(t, fork, "rev-parse", "fix")
@@ -309,6 +311,8 @@ func TestPRGitPushToSameRepoStopsOnUnseenCommits(t *testing.T) {
 
 			other := filepath.Join(r.root, "other")
 			gitT(t, r.root, "clone", "-q", "-b", "pr-head", r.origin, other)
+			gitT(t, other, "config", "user.email", "test@example.com")
+			gitT(t, other, "config", "user.name", "Test")
 			commitFile(t, other, "theirs.txt", "2\n")
 			gitT(t, other, "push", "-q", "origin", "pr-head")
 			theirs := gitT(t, r.origin, "rev-parse", "pr-head")
