@@ -66,6 +66,9 @@ type UsageData struct {
 	// Cost in USD as reported by the CLI itself (Claude `total_cost_usd`,
 	// OpenCode message/step `cost`). nil when the backend reports no cost.
 	CostUSD *F64 `json:"cost_usd,omitempty"`
+	// Cost of the whole Claude session up to the end of this run, when the
+	// CLI carries earlier runs over on resume. CostUSD is this run's part.
+	SessionCostUSD *F64 `json:"session_cost_usd,omitempty"`
 	// Tokens in the context window at the latest API call, and the size of
 	// that window. 0 when the backend does not report them. The counters
 	// above add up every call of a turn, so they are not the context size.
@@ -86,6 +89,7 @@ func (x *UsageData) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "cache_read_input_tokens", alias: "", required: false, option: false, nullOK: false}, &x.CacheReadInputTokens),
 		decodeField(obj, fieldSpec{key: "cache_creation_input_tokens", alias: "", required: false, option: false, nullOK: false}, &x.CacheCreationInputTokens),
 		decodeField(obj, fieldSpec{key: "cost_usd", alias: "", required: false, option: true, nullOK: false}, &x.CostUSD),
+		decodeField(obj, fieldSpec{key: "session_cost_usd", alias: "", required: false, option: true, nullOK: false}, &x.SessionCostUSD),
 		decodeField(obj, fieldSpec{key: "context_tokens", alias: "", required: false, option: false, nullOK: false}, &x.ContextTokens),
 		decodeField(obj, fieldSpec{key: "context_window", alias: "", required: false, option: false, nullOK: false}, &x.ContextWindow),
 	)

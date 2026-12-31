@@ -78,6 +78,38 @@ func TestStartRunCrashesOrphanAndCompletesRunWithResult(t *testing.T) {
 	}
 }
 
+func TestCompleteStoresOnlyTheRunsOwnClaudeCost(t *testing.T) {
+	type run struct {
+		session     string
+		total, want float64
+		restored    bool // the CLI's total includes the session's earlier runs
+	}
+	for name, runs := range map[string][]run{
+		"resumed":                     {{"c1", 0.25, 0.25, true}, {"c1", 0.75, 0.5, true}, {"c1", 1, 0.25, true}},
+		"another session between":     {{"c1", 0.25, 0.25, true}, {"c2", 0.5, 0.5, true}, {"c1", 0.75, 0.5, true}},
+		"older CLI":                   {{"c1", 0.25, 0.25, false}, {"c1", 0.75, 0.75, false}},
+		"saved before this was fixed": {{"c1", 0.25, 0.25, false}, {"c1", 0.75, 0.5, true}},
+		"CLI started over":            {{"c1", 0.75, 0.75, true}, {"c1", 0.25, 0.25, true}},
+		"nothing spent":               {{"c1", 0.75, 0.75, true}, {"c1", 0.75, 0, true}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rt := newRuntime(t)
+			for i, r := range runs {
+				usage := &model.UsageData{CostUSD: core.Ptr(model.F64(r.total))}
+				if r.restored {
+					usage.SessionCostUSD = core.Ptr(model.F64(r.total))
+				}
+				w := startRun(t, rt, "s1", model.BackendClaude)
+				must(t, w.Complete("a", core.Ptr(r.session), usage))
+				got := mustLoad(t, rt, "s1").FindRun(w.RunID()).Usage
+				if got == nil || got.CostUSD == nil || float64(*got.CostUSD) != r.want {
+					t.Fatalf("run %d: %+v, want %v", i+1, got, r.want)
+				}
+			}
+		})
+	}
+}
+
 func TestRunWriterTransitions(t *testing.T) {
 	rt := newRuntime(t)
 	w := startRun(t, rt, "s1", model.BackendClaude)

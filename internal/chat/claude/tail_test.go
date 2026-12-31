@@ -69,6 +69,26 @@ func TestHostBackedTailEndsAtExitMarkerAndSumsUsage(t *testing.T) {
 	}
 }
 
+func TestSteeredRunCostsTheLatestTotal(t *testing.T) {
+	run := func(name, version string) *model.UsageData {
+		resp, _ := tailFixture(t, name, `{"type":"jean_claude_host_start"}
+{"type":"system","subtype":"init","session_id":"cs-1","claude_code_version":"`+version+`"}
+{"type":"assistant","message":{"content":[{"type":"text","text":"one"}]}}
+{"type":"result","subtype":"success","usage":{"input_tokens":1},"total_cost_usd":0.25}
+{"type":"result","subtype":"success","usage":{"input_tokens":1},"total_cost_usd":0.75}
+{"type":"jean_claude_host_exit","code":0}
+`, "")
+		return resp.usage
+	}
+	if u := run("cost-new", "2.1.277"); u.InputTokens != 2 || *u.CostUSD != 0.75 || u.SessionCostUSD == nil || *u.SessionCostUSD != 0.75 {
+		t.Fatalf("%+v", u)
+	}
+	// An older CLI starts every run at 0: there is no session cost.
+	if u := run("cost-old", "2.1.276"); *u.CostUSD != 0.75 || u.SessionCostUSD != nil {
+		t.Fatalf("%+v", u)
+	}
+}
+
 func TestHostBackedTailDoesNotStopAtFirstResult(t *testing.T) {
 	resp, _ := tailFixture(t, "multi", hostTurnOne,
 		`{"type":"assistant","message":{"content":[{"type":"text","text":" third"}]}}`+"\n"+
