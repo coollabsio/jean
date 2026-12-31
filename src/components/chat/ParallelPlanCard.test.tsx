@@ -200,6 +200,18 @@ describe('ParallelPlanCard', () => {
     expect(message).toContain('Do not do these tasks now:\n\n- F1')
   })
 
+  it('collapses the tasks and still starts the picked ones', () => {
+    const onSend = renderCard()
+    fireEvent.click(screen.getByRole('button', { name: /^F1/ }))
+    const toggle = screen.getByRole('button', { name: /^Next steps/ })
+    fireEvent.click(toggle)
+    expect(screen.queryByRole('button', { name: /^F2/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Start 1 sub-agent' }))
+    expect(onSend.mock.calls[0]?.[0]).toContain('1. F2: fix b')
+    fireEvent.click(toggle)
+    expect(screen.getByRole('button', { name: /^F2/ })).toBeVisible()
+  })
+
   describe('with a question', () => {
     const question = { question: 'Mode?', options: ['Hash', 'Full'] }
     const pick = (name: RegExp) =>

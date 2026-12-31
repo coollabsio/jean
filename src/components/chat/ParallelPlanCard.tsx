@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useId,
   useState,
   useSyncExternalStore,
   type ComponentProps,
@@ -120,6 +121,7 @@ export function ParallelPlanCard({
     ),
     () => queryClient.getQueryData<Session>(chatQueryKeys.session(sessionId))
   )
+  const listId = useId()
   const [picks, setPicks] = useState<number[][]>([])
   /** Indexes of the tasks that do not start */
   const [cleared, setCleared] = useState<number[]>(() =>
@@ -127,6 +129,7 @@ export function ParallelPlanCard({
   )
   const [picked, setPicked] = useState<AgentChoice | null>(null)
   const [partAgents, setPartAgents] = useState<Record<number, AgentChoice>>({})
+  const [expanded, setExpanded] = useState(true)
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [pickedMode, setPickedMode] = useState<ParallelReviewMode | null>(null)
   const [pickedReviewer, setPickedReviewer] = useState<AgentChoice | null>(null)
@@ -283,24 +286,44 @@ export function ParallelPlanCard({
             )
           }
         />
-        <button
-          type="button"
-          disabled={disabled}
-          aria-label="All next steps"
-          aria-pressed={allMark}
-          onClick={() =>
-            setCleared(chosen.length > 0 ? tasks.map((_, i) => i) : [])
-          }
-          className={cn(
-            ANSWER_ROW_CLASS,
-            'text-base font-semibold',
-            questions.length > 0 && 'mt-3'
-          )}
-        >
-          <PickMark picked={allMark} />
-          Next steps
-        </button>
-        <ol>
+        <div className={cn('flex', questions.length > 0 && 'mt-3')}>
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label="All next steps"
+            aria-pressed={allMark}
+            onClick={() =>
+              setCleared(chosen.length > 0 ? tasks.map((_, i) => i) : [])
+            }
+            className={cn(ANSWER_ROW_CLASS, 'w-auto shrink-0 pr-2.5')}
+          >
+            <PickMark picked={allMark} />
+          </button>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={listId}
+            onClick={() => setExpanded(!expanded)}
+            className={cn(
+              ANSWER_ROW_CLASS,
+              'flex-1 items-center gap-1.5 pl-0 text-base font-semibold'
+            )}
+          >
+            Next steps
+            {!expanded && (
+              <span className="font-normal text-muted-foreground">
+                ({tasks.length})
+              </span>
+            )}
+            <ChevronDown
+              className={cn(
+                'size-4 text-muted-foreground transition-transform',
+                !expanded && '-rotate-90'
+              )}
+            />
+          </button>
+        </div>
+        <ol id={listId} hidden={!expanded}>
           {tasks.map(({ text, own }, index) => {
             const { title, detail } = splitPart(text)
             const picked = !cleared.includes(index)
