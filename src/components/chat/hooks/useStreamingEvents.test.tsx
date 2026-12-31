@@ -8,6 +8,7 @@ import useStreamingEvents, {
   formatBackendRetryToast,
 } from './useStreamingEvents'
 import { useChatStore } from '@/store/chat-store'
+import { hydrateRunningSnapshot } from '@/lib/hydrate-running-snapshot'
 import { preferencesQueryKeys } from '@/services/preferences'
 import {
   SEND_MESSAGE_MUTATION_KEY,
@@ -2307,6 +2308,58 @@ describe('useStreamingEvents replay dedupe', () => {
     expect(
       useChatStore.getState().streamingReplayContentBlocks['session-1']
     ).toBeUndefined()
+  })
+
+  it('does not repeat buffered text when a snapshot loads before the next flush', async () => {
+    const queryClient = createQueryClient()
+    const wrapper = createWrapper(queryClient)
+    vi.stubGlobal('requestAnimationFrame', () => 1)
+    useChatStore.setState({
+      streamingContents: {},
+      streamingContentBlocks: {},
+      streamingReplayContentBlocks: {},
+      activeToolCalls: {},
+    })
+
+    const { unmount } = renderHook(() => useStreamingEvents({ queryClient }), {
+      wrapper,
+    })
+    await waitFor(() =>
+      expect(registeredListeners.has('chat:tool_block')).toBe(true)
+    )
+    const ids = { session_id: 'session-1', worktree_id: 'worktree-1' }
+    const emit = (name: string, payload: object) =>
+      registeredListeners.get(name)?.({ payload: { ...ids, ...payload } })
+
+    // The text is still in the buffer when the snapshot, which has it, loads.
+    emit('chat:chunk', { content: 'Intro.' })
+    hydrateRunningSnapshot(
+      'session-1',
+      {
+        id: 'running-1',
+        session_id: 'session-1',
+        role: 'assistant',
+        content: 'Intro.',
+        timestamp: 1,
+        tool_calls: [{ id: 'tool-1', name: 'Bash', input: {} }],
+        content_blocks: [
+          { type: 'text', text: 'Intro.' },
+          { type: 'tool_use', tool_call_id: 'tool-1' },
+        ],
+      },
+      { allowWhileSending: true, dedupeReplayedOutput: true }
+    )
+    emit('chat:tool_block', { tool_call_id: 'tool-1' })
+    emit('chat:chunk', { content: 'Reply.' })
+    unmount() // flushes the buffer
+
+    const state = useChatStore.getState()
+    expect(state.streamingContentBlocks['session-1']).toEqual([
+      { type: 'text', text: 'Intro.' },
+      { type: 'tool_use', tool_call_id: 'tool-1' },
+      { type: 'text', text: 'Reply.' },
+    ])
+    expect(state.streamingContents['session-1']).toBe('Intro.Reply.')
   })
 
   it('does not double snapshot content when Grok re-emits tool_block for the same id', async () => {

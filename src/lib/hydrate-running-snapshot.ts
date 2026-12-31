@@ -2,6 +2,29 @@ import type { ChatMessage, ContentBlock, ToolCall } from '@/types/chat'
 import { useChatStore } from '@/store/chat-store'
 import { coalesceContentBlocks } from '@/components/chat/tool-call-utils'
 
+type PendingStreamFlusher = (sessionId: string) => void
+
+let pendingStreamFlusher: PendingStreamFlusher | null = null
+
+/**
+ * `useStreamingEvents` holds streamed text for about a frame before it goes to
+ * the store. It registers here so a snapshot can merge with that text too.
+ * Returns the cleanup.
+ */
+export function registerPendingStreamFlusher(
+  flusher: PendingStreamFlusher
+): () => void {
+  pendingStreamFlusher = flusher
+  return () => {
+    if (pendingStreamFlusher === flusher) pendingStreamFlusher = null
+  }
+}
+
+/** Commit the session's buffered text and thinking to the store now. */
+export function flushPendingStream(sessionId: string): void {
+  pendingStreamFlusher?.(sessionId)
+}
+
 /** The snapshot block already holds the live block (live can lag behind). */
 function snapshotHas(snapshot: ContentBlock, live: ContentBlock): boolean {
   switch (live.type) {
@@ -140,6 +163,9 @@ export function hydrateRunningSnapshot(
   lastMsg: ChatMessage,
   options: { allowWhileSending?: boolean; dedupeReplayedOutput?: boolean } = {}
 ): void {
+  // Text still in the buffer would land after the snapshot, which can already
+  // hold it, and show twice.
+  flushPendingStream(sessionId)
   const store = useChatStore.getState()
   // Live streaming never adds empty text/thinking blocks. Drop them here so
   // the snapshot and live blocks line up and merge without duplicates.

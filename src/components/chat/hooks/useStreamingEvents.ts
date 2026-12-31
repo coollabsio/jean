@@ -8,6 +8,7 @@ import { LOCAL_SERVER_ID } from '@/types/server-resource'
 import { toast } from 'sonner'
 import type { QueryClient } from '@tanstack/react-query'
 import { useChatStore } from '@/store/chat-store'
+import { registerPendingStreamFlusher } from '@/lib/hydrate-running-snapshot'
 import { useUIStore } from '@/store/ui-store'
 import {
   chatQueryKeys,
@@ -717,6 +718,10 @@ export default function useStreamingEvents({
         appendStreamingChunk(sessionId, text)
       }
     }
+
+    const unregisterStreamFlusher = registerPendingStreamFlusher(
+      flushPendingStreamFor
+    )
 
     function scheduleThinkingFlush() {
       if (thinkingRafId !== null || thinkingTimeoutId !== null) return
@@ -2592,6 +2597,7 @@ export default function useStreamingEvents({
     )
 
     return () => {
+      unregisterStreamFlusher()
       // Flush any buffered chunks/thinking before tearing down
       if (
         chunkRafId !== null ||
