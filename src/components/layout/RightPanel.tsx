@@ -147,16 +147,19 @@ export function RightPanel() {
     return true
   })
   // GitHub tabs are pinned first and cannot be closed
-  const tabs: PanelTab[] = openTabs.flatMap(id =>
-    available.filter(t => t.id === id)
-  )
   const hasGitHubTab = githubItems.length > 0
+  const openedTabs = openTabs.flatMap(id => available.filter(t => t.id === id))
+  // Files is the default when nothing else is open
+  const tabs: PanelTab[] =
+    openedTabs.length === 0 && !hasGitHubTab
+      ? available.filter(t => t.id === 'files')
+      : openedTabs
   const activeTab =
     (tab === 'github' && hasGitHubTab) || tabs.some(t => t.id === tab)
       ? tab
       : hasGitHubTab
         ? 'github'
-        : (tabs[0]?.id ?? null)
+        : (tabs[0]?.id ?? 'files')
 
   // Show the item each time the panel opens or moves to another worktree,
   // but keep the tab the panel was opened on (e.g. terminal via ⌘`)
@@ -176,9 +179,14 @@ export function RightPanel() {
   const closeTab = (id: RightPanelTab) => {
     const ui = useUIStore.getState()
     ui.closeRightPanelTab(id)
-    // Closing the last other tab must not hide the pinned GitHub tab
-    if (hasGitHubTab && !useUIStore.getState().fileBrowserVisible) {
-      ui.openRightPanelTab('github')
+    if (hasGitHubTab) {
+      // Closing the last other tab must not hide the pinned GitHub tab
+      if (!useUIStore.getState().fileBrowserVisible) {
+        ui.openRightPanelTab('github')
+      }
+    } else if (tabs.length === 1) {
+      // The open tab list can still hold tabs this worktree cannot show
+      ui.setFileBrowserVisible(false)
     }
   }
 
@@ -296,9 +304,6 @@ export function RightPanel() {
       </div>
 
       <div role="tabpanel" className="min-h-0 flex-1 overflow-hidden">
-        {activeTab === null && (
-          <EmptyState>Add a tab with the + button.</EmptyState>
-        )}
         {activeTab === 'files' && <FileBrowserSidebar />}
         {activeTab === 'github' && githubItem && (
           <GitHubItemView key={JSON.stringify(githubItem)} {...githubItem} />
