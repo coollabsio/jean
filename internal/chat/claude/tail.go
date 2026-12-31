@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -80,6 +81,9 @@ type response struct {
 	// Prompt size and model of the latest main-agent API call.
 	contextTokens uint64
 	contextModel  string
+	// restoresCost: the CLI's total_cost_usd includes the earlier runs of a
+	// resumed session.
+	restoresCost bool
 	// errorEmitted: chat:error was emitted for a failed turn.
 	errorEmitted bool
 	// errorText is the chat:error text, for auth-failure detection.
@@ -732,6 +736,9 @@ func (t *tail) handleResult(msg any) {
 	// One result per turn; Monitor wake-ups and steers make several turns.
 	if usage, ok := msg.(map[string]any)["usage"]; ok {
 		t.resp.usage = addResultUsage(t.resp.usage, usage, field(msg, "total_cost_usd"))
+		if t.resp.restoresCost {
+			t.resp.usage.SessionCostUSD = t.resp.usage.CostUSD
+		}
 		t.resp.usage.ContextTokens = t.resp.contextTokens
 		t.resp.usage.ContextWindow = store.ClaudeContextWindow(field(msg, "modelUsage"), t.resp.contextModel)
 	}
@@ -782,6 +789,8 @@ func (t *tail) handleResult(msg any) {
 func (t *tail) handleSystem(msg any) {
 	subtype := strOr(msg, "subtype", "")
 	switch subtype {
+	case "init":
+		t.resp.restoresCost = restoresSessionCost(strOr(msg, "claude_code_version", ""))
 	case "task_started", "task_updated", "task_notification":
 		// Monitor lifecycle. task_started and task_notification carry
 		// tool_use_id; task_updated carries task_id only.
@@ -954,7 +963,19 @@ func (r *response) noteContext(message any) {
 	}
 }
 
-// addResultUsage adds one result's usage object to the run total.
+// restoresSessionCost reports whether this CLI version starts a resumed
+// session at the cost of its earlier runs (2.1.277 and later).
+func restoresSessionCost(version string) bool {
+	var major, minor, patch int
+	if _, err := fmt.Sscanf(version, "%d.%d.%d", &major, &minor, &patch); err != nil {
+		return false
+	}
+	return slices.Compare([]int{major, minor, patch}, []int{2, 1, 277}) >= 0
+}
+
+// addResultUsage adds one result's usage object to the run total. The token
+// counts cover one turn, but total_cost_usd is a running total, so the latest
+// one replaces the others. A crashed CLI can report 0: that keeps the last one.
 func addResultUsage(total *model.UsageData, usage, cost any) *model.UsageData {
 	if total == nil {
 		total = &model.UsageData{}
@@ -963,12 +984,8 @@ func addResultUsage(total *model.UsageData, usage, cost any) *model.UsageData {
 	total.OutputTokens += u64Or(usage, "output_tokens", 0)
 	total.CacheReadInputTokens += u64Or(usage, "cache_read_input_tokens", 0)
 	total.CacheCreationInputTokens += u64Or(usage, "cache_creation_input_tokens", 0)
-	if c, ok := asF64(cost); ok {
-		sum := c
-		if total.CostUSD != nil {
-			sum += float64(*total.CostUSD)
-		}
-		f := model.F64(sum)
+	if c, ok := asF64(cost); ok && (c > 0 || total.CostUSD == nil) {
+		f := model.F64(c)
 		total.CostUSD = &f
 	}
 	return total

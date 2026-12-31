@@ -572,6 +572,8 @@ export interface UsageData {
   cache_creation_input_tokens?: number
   /** Cost in USD as reported by the CLI (Claude, OpenCode); absent otherwise */
   cost_usd?: number
+  /** Claude session cost up to the end of this run, earlier runs included */
+  session_cost_usd?: number
   /** Tokens in the context window at the latest API call (Claude, Grok) */
   context_tokens?: number
   /** Size of that context window */

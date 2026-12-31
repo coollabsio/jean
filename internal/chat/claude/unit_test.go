@@ -257,11 +257,28 @@ func TestResultErrorText(t *testing.T) {
 func TestAddResultUsageAccumulates(t *testing.T) {
 	usage := addResultUsage(nil, mustParse(t, `{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":100,"cache_creation_input_tokens":1}`), mustParse(t, `0.25`))
 	usage = addResultUsage(usage, mustParse(t, `{"input_tokens":3,"output_tokens":2}`), mustParse(t, `0.5`))
-	if usage.InputTokens != 13 || usage.OutputTokens != 7 || usage.CacheReadInputTokens != 100 || usage.CacheCreationInputTokens != 1 || usage.CostUSD == nil || *usage.CostUSD != 0.75 {
+	if usage.InputTokens != 13 || usage.OutputTokens != 7 || usage.CacheReadInputTokens != 100 || usage.CacheCreationInputTokens != 1 || usage.CostUSD == nil || *usage.CostUSD != 0.5 {
 		t.Fatalf("%+v", usage)
+	}
+	if u := addResultUsage(usage, mustParse(t, `{"input_tokens":1}`), mustParse(t, `0`)); *u.CostUSD != 0.5 {
+		t.Fatalf("a crashed CLI's 0 replaced the cost: %v", *u.CostUSD)
+	}
+	if u := addResultUsage(nil, mustParse(t, `{"input_tokens":1}`), mustParse(t, `0`)); u.CostUSD == nil || *u.CostUSD != 0 {
+		t.Fatal("a reported cost of 0 is still a reported cost")
 	}
 	if u := addResultUsage(nil, mustParse(t, `{"input_tokens":1}`), nil); u.CostUSD != nil {
 		t.Fatal("cost set without total_cost_usd")
+	}
+}
+
+func TestRestoresSessionCost(t *testing.T) {
+	for version, want := range map[string]bool{
+		"2.1.276": false, "2.1.277": true, "2.1.300": true, "2.2.0": true, "3.0.0": true,
+		"2.0.999": false, "1.9.999": false, "2.1.277-beta.1": true, "": false, "unknown": false,
+	} {
+		if got := restoresSessionCost(version); got != want {
+			t.Errorf("%q = %t", version, got)
+		}
 	}
 }
 

@@ -90,6 +90,7 @@ func (w *RunLogWriter) Complete(assistantMessageID string, claudeSessionID *stri
 			run.AssistantMessageID = core.Ptr(assistantMessageID)
 			run.ClaudeSessionID = clonePtr(claudeSessionID)
 			run.Usage = clonePtr(usage)
+			subtractEarlierRunsCost(m, run)
 			checkpointID = clonePtr(run.CheckpointID)
 		}
 		// The session resumes from the latest Claude session.
@@ -102,6 +103,35 @@ func (w *RunLogWriter) Complete(assistantMessageID string, claudeSessionID *stri
 	}
 	w.finalizeCheckpoint(checkpointID, "complete")
 	return nil
+}
+
+// subtractEarlierRunsCost leaves only this run's part in its cost when the CLI
+// reported the cost of the whole Claude session. A total below the last known
+// one means the CLI started over, so it is all this run's.
+func subtractEarlierRunsCost(m *model.SessionMetadata, run *model.RunEntry) {
+	if run.Usage == nil || run.Usage.SessionCostUSD == nil || run.ClaudeSessionID == nil {
+		return
+	}
+	total := *run.Usage.SessionCostUSD
+	for i := len(m.Runs) - 1; i >= 0; i-- {
+		earlier := &m.Runs[i]
+		if earlier.RunID == run.RunID || earlier.Usage == nil ||
+			earlier.ClaudeSessionID == nil || *earlier.ClaudeSessionID != *run.ClaudeSessionID {
+			continue
+		}
+		before := earlier.Usage.SessionCostUSD
+		if before == nil {
+			// Saved before Jean kept the session cost apart: this is the CLI's total.
+			before = earlier.Usage.CostUSD
+		}
+		if before == nil {
+			continue
+		}
+		if total >= *before {
+			run.Usage.CostUSD = core.Ptr(total - *before)
+		}
+		return
+	}
 }
 
 // Cancel marks the run cancelled. With a Claude session id, the next run
