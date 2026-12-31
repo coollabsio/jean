@@ -75,13 +75,19 @@ export const MessageSettingsBadges = memo(function MessageSettingsBadges({
       : null
 
   return (
-    <div className="flex items-center text-2xs text-muted-foreground">
-      <span>{modelLabel}</span>
-      {provider && <span>&nbsp;· {provider}</span>}
-      {executionModeLabel && <span>&nbsp;· {executionModeLabel}</span>}
-      {!isCursor && effortLabel && <span>&nbsp;· {effortLabel}</span>}
+    <div className="flex min-w-0 items-center whitespace-nowrap text-2xs text-muted-foreground">
+      <span className="truncate" title={modelLabel}>
+        {modelLabel}
+      </span>
+      {provider && <span className="truncate">&nbsp;· {provider}</span>}
+      {executionModeLabel && (
+        <span className="shrink-0">&nbsp;· {executionModeLabel}</span>
+      )}
+      {!isCursor && effortLabel && (
+        <span className="shrink-0">&nbsp;· {effortLabel}</span>
+      )}
       {!isCursor && !effortLabel && thinkingLabel && (
-        <span>&nbsp;· {thinkingLabel}</span>
+        <span className="shrink-0">&nbsp;· {thinkingLabel}</span>
       )}
     </div>
   )
