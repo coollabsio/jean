@@ -2047,6 +2047,8 @@ type RunState struct {
 	ExecutionMode       *string        `json:"executionMode,omitempty"`
 	WaitingForInput     bool           `json:"waitingForInput"`
 	WaitingForInputType *string        `json:"waitingForInputType,omitempty"`
+	// WaitingForMonitor names the Monitors a complete reply still waits for.
+	WaitingForMonitor string `json:"waitingForMonitor,omitempty"`
 }
 
 // UnmarshalJSON decodes with the rules in decodeField.
@@ -2067,6 +2069,7 @@ func (x *RunState) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "executionMode", alias: "", required: false, option: true, nullOK: false}, &x.ExecutionMode),
 		decodeField(obj, fieldSpec{key: "waitingForInput", alias: "", required: true, option: false, nullOK: false}, &x.WaitingForInput),
 		decodeField(obj, fieldSpec{key: "waitingForInputType", alias: "", required: false, option: true, nullOK: false}, &x.WaitingForInputType),
+		decodeField(obj, fieldSpec{key: "waitingForMonitor", alias: "", required: false, option: false, nullOK: false}, &x.WaitingForMonitor),
 	)
 }
 

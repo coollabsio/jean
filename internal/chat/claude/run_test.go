@@ -544,3 +544,61 @@ func TestAskPermissionExpiresWhenRunStops(t *testing.T) {
 		t.Fatal("expired ask must count as a live denial")
 	}
 }
+
+func TestHostRunWaitsForMonitorAndAnswersMeanwhile(t *testing.T) {
+	f := newFixture(t, "monitor", nil)
+	sid := "s-monitor"
+	input, output := f.newRun(t, sid, "run-1", "hi")
+	claude := model.BackendClaude
+	if err := store.WithMetadataMut(f.rt, sid, "w1", "S", 0, func(m *model.SessionMetadata) error {
+		m.Runs = append(m.Runs, model.RunEntry{RunID: "run-1", Status: model.RunRunning, Backend: &claude})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		res *backend.TurnResult
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		res, err := claudeBackend{}.Run(context.Background(), f.rt, &backend.TurnRequest{
+			SessionID: sid, WorktreeID: "w1", WorkingDir: f.work, RunID: "run-1",
+			InputFile: input, OutputFile: output,
+		})
+		done <- result{res, err}
+	}()
+	waitFor(t, "the monitor wait", func() bool { return registry.MonitorWait(sid) == "CI" })
+	if err := (claudeBackend{}).Steer(context.Background(), f.rt, backend.SteerRequest{WorktreeID: "w1", SessionID: sid, Text: "status?"}); err != nil {
+		t.Fatal(err)
+	}
+	var r result
+	select {
+	case r = <-done:
+	case <-time.After(15 * time.Second):
+		t.Fatal("host run did not end after the monitor")
+	}
+	if r.err != nil {
+		t.Fatal(r.err)
+	}
+	const want = "Pushed. Still running.\n\n CI passed."
+	if r.res.Content != want || r.res.Cancelled {
+		t.Fatalf("%+v", r.res)
+	}
+	if registry.MonitorWait(sid) != "" {
+		t.Fatal("monitor wait left after the run")
+	}
+	var waits []string
+	for _, e := range f.named(eventMonitorWait) {
+		waits = append(waits, e["description"].(string))
+	}
+	if len(waits) < 2 || waits[0] != "CI" || waits[len(waits)-1] != "" {
+		t.Fatalf("chat:monitor_wait %q", waits)
+	}
+	// History shows the same reply after a reload.
+	data, _ := os.ReadFile(output)
+	msg, err := store.ParseRunToMessage(strings.Split(string(data), "\n"), &model.RunEntry{UserMessage: "hi"})
+	if err != nil || msg.Content != want {
+		t.Fatalf("history %q %v", msg.Content, err)
+	}
+}

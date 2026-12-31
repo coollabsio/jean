@@ -74,7 +74,7 @@ func TestHostBackedTailDoesNotStopAtFirstResult(t *testing.T) {
 		`{"type":"assistant","message":{"content":[{"type":"text","text":" third"}]}}`+"\n"+
 			`{"type":"result","subtype":"success","usage":{"input_tokens":1}}`+"\n"+
 			`{"type":"jean_claude_host_exit","code":0}`+"\n")
-	if resp.cancelled || resp.content != "first second third" {
+	if resp.cancelled || resp.content != "first second\n\n third" {
 		t.Fatalf("%+v", resp)
 	}
 }

@@ -3066,6 +3066,7 @@ const ChatWindowContent = memo(function ChatWindowContent({
                                     />
                                   )}
                                   <StreamingStatusBar
+                                    sessionId={activeSessionId}
                                     isSending={isSending}
                                     sendStartedAt={sendStartedAt}
                                     completedDurationMs={completedDurationMs}

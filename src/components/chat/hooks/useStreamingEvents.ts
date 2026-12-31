@@ -68,6 +68,7 @@ import type {
   CodexMcpElicitationRequestEvent,
   CodexDynamicToolCallRequestEvent,
   ApiRetryEvent,
+  MonitorWaitEvent,
   CompactingEvent,
   CompactedEvent,
   BackendRetryEvent,
@@ -2366,6 +2367,15 @@ export default function useStreamingEvents({
       }
     )
 
+    // The reply is complete, but Claude still waits for a Monitor.
+    const unlistenMonitorWait = listen<MonitorWaitEvent>(
+      'chat:monitor_wait',
+      event => {
+        const { session_id, description } = event.payload
+        useChatStore.getState().setMonitorWait(session_id, description)
+      }
+    )
+
     // Claude CLI retries failed API requests silently (can take minutes).
     // Surface each attempt; the toast expires after the retry delay.
     const unlistenApiRetry = listen<ApiRetryEvent>('chat:api-retry', event => {
@@ -2623,6 +2633,7 @@ export default function useStreamingEvents({
       unlistenUserTurn.then(f => f())
       unlistenCompacting.then(f => f())
       unlistenApiRetry.then(f => f())
+      unlistenMonitorWait.then(f => f())
       unlistenCompacted.then(f => f())
       unlistenBackendRetry.then(f => f())
       unlistenWakeupScheduled.then(f => f())

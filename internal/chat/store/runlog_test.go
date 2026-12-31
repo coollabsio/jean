@@ -750,7 +750,7 @@ func TestParseRunRoutesMonitorTextToEventLog(t *testing.T) {
 		jsonLine(obj{"type": "assistant", "message": obj{"content": arr{obj{"type": "text", "text": "Final."}}}}),
 	), &run)
 	must(t, err)
-	if msg.Content != "Arming.Watching.\nFinal." {
+	if msg.Content != "Arming.Watching.\n\n\nFinal." {
 		t.Fatalf("content = %q", msg.Content)
 	}
 	want := "10000|task started — tail log\n10000|armed\n10000|[Monitor notification] line 1\n10005|tick text\n10005|completed — done"

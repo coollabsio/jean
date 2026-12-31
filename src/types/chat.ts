@@ -653,6 +653,13 @@ export interface CompactingEvent {
 /**
  * Event payload when the Claude CLI retries a failed API request
  */
+export interface MonitorWaitEvent {
+  session_id: string
+  worktree_id: string
+  /** Monitors a complete reply still waits for. Empty when the wait ends. */
+  description: string
+}
+
 export interface ApiRetryEvent {
   session_id: string
   worktree_id: string
@@ -762,6 +769,8 @@ export interface RunState {
   executionMode?: string
   waitingForInput: boolean
   waitingForInputType?: string | null
+  /** Monitors a complete reply still waits for. Absent for none. */
+  waitingForMonitor?: string
 }
 
 /**

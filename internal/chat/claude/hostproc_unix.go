@@ -149,7 +149,7 @@ func runHost(argv []string) error {
 			time.Sleep(500 * time.Millisecond)
 			shared.mu.Lock()
 			if shared.state.shouldForceClose(time.Now()) {
-				log.Print("[claude-host] pending steer not consumed; closing stdin")
+				log.Print("[claude-host] no further turn started; closing stdin")
 				shared.closeStdinLocked()
 			}
 			shared.mu.Unlock()

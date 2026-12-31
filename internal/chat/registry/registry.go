@@ -67,6 +67,8 @@ var (
 	// Sessions whose Codex and OpenCode approvals are auto-accepted (the
 	// turn runs in yolo, or the user chose yolo mid-turn, issue #328).
 	yoloSessions = map[string]struct{}{}
+	// Monitors a session waits for after its reply is complete.
+	monitorWaits = map[string]string{}
 	// Sessions with a send_chat_message call in flight, by claim generation.
 	// Closes the window before a process is registered in which two sends
 	// could both pass the "actively managed" check (#329).
@@ -334,6 +336,25 @@ func IsYoloAutoApprove(sessionID string) bool {
 	defer mu.Unlock()
 	_, ok := yoloSessions[sessionID]
 	return ok
+}
+
+// SetMonitorWait records which Monitors the session waits for after its reply
+// is complete. "" ends the wait.
+func SetMonitorWait(sessionID, description string) {
+	mu.Lock()
+	defer mu.Unlock()
+	if description == "" {
+		delete(monitorWaits, sessionID)
+		return
+	}
+	monitorWaits[sessionID] = description
+}
+
+// MonitorWait returns the Monitors the session waits for, "" for none.
+func MonitorWait(sessionID string) string {
+	mu.Lock()
+	defer mu.Unlock()
+	return monitorWaits[sessionID]
 }
 
 // CleanupSessionRegistrations removes all registry state of a session after a
