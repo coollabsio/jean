@@ -15,11 +15,13 @@ import {
   resolveSendReasoning,
   targetUsesEffort,
 } from '@/lib/model-utils'
-import { applyYoloInvestigationFixDirective } from '@/lib/investigation-prompt'
+import {
+  applyYoloInvestigationFixDirective,
+  getInvestigateIssueTemplate,
+} from '@/lib/investigation-prompt'
 import { routeCurrentSessionMagicPrompt } from '@/lib/magic-prompt-pty'
 import { openMagicPromptInTerminal } from '@/lib/magic-prompt-session'
 import {
-  DEFAULT_INVESTIGATE_ISSUE_PROMPT,
   DEFAULT_INVESTIGATE_PR_PROMPT,
   DEFAULT_INVESTIGATE_SECURITY_ALERT_PROMPT,
   DEFAULT_INVESTIGATE_ADVISORY_PROMPT,
@@ -477,11 +479,7 @@ export function useInvestigateHandlers({
           toast.error('No issue context loaded for this session or worktree')
           return
         }
-        const customPrompt = preferences?.magic_prompts?.investigate_issue
-        const template =
-          customPrompt && customPrompt.trim()
-            ? customPrompt
-            : DEFAULT_INVESTIGATE_ISSUE_PROMPT
+        const template = getInvestigateIssueTemplate(preferences)
         const render = (numbers: number[]) =>
           template
             .replace(
@@ -866,6 +864,7 @@ export function useInvestigateHandlers({
       sendMessage,
       queryClient,
       preferences?.magic_prompts?.investigate_issue,
+      preferences?.magic_prompt_options,
       preferences?.magic_prompts?.investigate_pr,
       preferences?.magic_prompts?.investigate_security_alert,
       preferences?.magic_prompts?.investigate_advisory,

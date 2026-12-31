@@ -12,6 +12,7 @@ import {
   type MagicPromptBackends,
   type MagicPromptModels,
   type MagicPromptModes,
+  type MagicPromptOptions,
   type MagicPromptProviders,
   type MagicPromptReasoningEfforts,
   type MagicPrompts,
@@ -42,6 +43,8 @@ export interface EffectiveMagic {
   magic_prompt_backends: MagicPromptBackends
   magic_prompt_efforts: MagicPromptReasoningEfforts
   magic_prompt_modes: MagicPromptModes
+  /** Absent on older servers. */
+  magic_prompt_options?: MagicPromptOptions
   magic_code_review_configs: MagicCodeReviewConfig[]
   custom_magic_commands: EffectiveMagicCommand[]
   /** group -> key -> source. Keys from global/default are absent. */
@@ -123,6 +126,7 @@ export function applyEffectiveMagic<T extends AppPreferences | undefined>(
     magic_prompt_backends: magic.magic_prompt_backends,
     magic_prompt_efforts: magic.magic_prompt_efforts,
     magic_prompt_modes: magic.magic_prompt_modes,
+    magic_prompt_options: magic.magic_prompt_options,
     magic_code_review_configs: magic.magic_code_review_configs,
   }
 }

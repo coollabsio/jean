@@ -15,6 +15,7 @@ export interface MagicOverrides {
   providers?: Record<string, string>
   efforts?: Record<string, string>
   modes?: Record<string, string>
+  options?: Record<string, string>
   review_configs?: MagicCodeReviewConfig[]
   commands?: MagicCommand[]
 }

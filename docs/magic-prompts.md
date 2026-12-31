@@ -11,6 +11,7 @@ If a layer does not set a value, Jean uses the next layer.
 |---|---|---|---|
 | Prompt text (all built-in prompts) | Yes | Yes | Yes |
 | Backend, model, provider, effort, mode | Yes | No | Yes |
+| Investigate issue options | Yes | No | Yes |
 | Code review runners | Yes | No | Yes |
 | Custom commands | Yes | Yes (text only) | Yes |
 
@@ -18,6 +19,15 @@ If a layer does not set a value, Jean uses the next layer.
 a model, or an execution mode. Commands from `jean.json` always run in plan mode
 with your default backend and model. To change this for one project, open the
 command in Project Settings → Magic Prompts and click **Customize locally**.
+
+## Investigate issue options
+
+The **Investigate Issue** prompt has two options. Both are off by default.
+
+- **Open a pull request when the fix is done**: Jean adds steps to the prompt that tell the agent to commit, push, and open a pull request. In plan mode, the agent does these steps after you approve the plan.
+- **Request a CodeRabbit review on the pull request**: Jean adds a step that posts `@coderabbitai review` on the pull request. This option needs the first option, and the CodeRabbit app on the repository.
+
+Jean adds the steps after your prompt text, so they also work with a custom prompt. Mr. Robot does not use these options, because it opens its own pull requests.
 
 ## Custom commands
 

@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary'
 import { invoke } from '@/lib/transport'
+import { getInvestigateIssueTemplate } from '@/lib/investigation-prompt'
 import { hydrateRunningSnapshot } from '@/lib/hydrate-running-snapshot'
 import { generateId } from '@/lib/uuid'
 import {
@@ -3587,10 +3588,9 @@ const ChatWindowContent = memo(function ChatWindowContent({
                                       onSteerModifierChange={
                                         setSteerModifierActive
                                       }
-                                      investigateIssuePrompt={
-                                        preferences?.magic_prompts
-                                          ?.investigate_issue
-                                      }
+                                      investigateIssuePrompt={getInvestigateIssueTemplate(
+                                        preferences
+                                      )}
                                       investigatePRPrompt={
                                         preferences?.magic_prompts
                                           ?.investigate_pr

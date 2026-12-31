@@ -39,6 +39,7 @@ type AppPreferences struct {
 	MagicPromptBackends             MagicPromptBackends         `json:"magic_prompt_backends"`
 	MagicPromptEfforts              MagicPromptReasoningEfforts `json:"magic_prompt_efforts"`
 	MagicPromptModes                MagicPromptModes            `json:"magic_prompt_modes"`
+	MagicPromptOptions              MagicPromptOptions          `json:"magic_prompt_options"`
 	CustomMagicCommands             []MagicCommand              `json:"custom_magic_commands"`
 	MagicModelsAutoInitialized      bool                        `json:"magic_models_auto_initialized"`
 	CommitCloseIssue                bool                        `json:"commit_close_issue"`
@@ -215,6 +216,7 @@ func defaultAppPreferences() AppPreferences {
 		MagicPromptBackends:             defaultMagicPromptBackends(),
 		MagicPromptEfforts:              defaultMagicPromptReasoningEfforts(),
 		MagicPromptModes:                defaultMagicPromptModes(),
+		MagicPromptOptions:              defaultMagicPromptOptions(),
 		CustomMagicCommands:             []MagicCommand{},
 		MagicModelsAutoInitialized:      false,
 		CommitCloseIssue:                false,
@@ -393,6 +395,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		MagicPromptBackends:             defaultMagicPromptBackends(),
 		MagicPromptEfforts:              defaultMagicPromptReasoningEfforts(),
 		MagicPromptModes:                defaultMagicPromptModes(),
+		MagicPromptOptions:              defaultMagicPromptOptions(),
 		CustomMagicCommands:             []MagicCommand{},
 		MagicModelsAutoInitialized:      false,
 		CommitCloseIssue:                false,
@@ -561,6 +564,7 @@ func (x *AppPreferences) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "magic_prompt_backends", alias: "", required: false, nullable: false}, &x.MagicPromptBackends),
 		decodeField(obj, fieldSpec{key: "magic_prompt_efforts", alias: "", required: false, nullable: false}, &x.MagicPromptEfforts),
 		decodeField(obj, fieldSpec{key: "magic_prompt_modes", alias: "", required: false, nullable: false}, &x.MagicPromptModes),
+		decodeField(obj, fieldSpec{key: "magic_prompt_options", alias: "", required: false, nullable: false}, &x.MagicPromptOptions),
 		decodeField(obj, fieldSpec{key: "custom_magic_commands", alias: "", required: false, nullable: false}, &x.CustomMagicCommands),
 		decodeField(obj, fieldSpec{key: "magic_models_auto_initialized", alias: "", required: false, nullable: false}, &x.MagicModelsAutoInitialized),
 		decodeField(obj, fieldSpec{key: "commit_close_issue", alias: "", required: false, nullable: false}, &x.CommitCloseIssue),
@@ -1375,6 +1379,33 @@ func (x *MagicPromptModes) UnmarshalJSON(data []byte) error {
 		decodeField(obj, fieldSpec{key: "review_comments_mode", alias: "", required: false, nullable: false}, &x.ReviewCommentsMode),
 		decodeField(obj, fieldSpec{key: "final_review_mode", alias: "", required: false, nullable: false}, &x.FinalReviewMode),
 		decodeField(obj, fieldSpec{key: "resolve_conflicts_mode", alias: "", required: false, nullable: false}, &x.ResolveConflictsMode),
+	)
+}
+
+// MagicPromptOptions turns on optional steps that Jean appends to a magic
+// prompt. Values are "on" or "off": project overrides store strings.
+type MagicPromptOptions struct {
+	InvestigateIssueOpenPR string `json:"investigate_issue_open_pr"`
+	// Needs InvestigateIssueOpenPR.
+	InvestigateIssueCoderabbitReview string `json:"investigate_issue_coderabbit_review"`
+}
+
+// defaultMagicPromptOptions returns the default MagicPromptOptions.
+func defaultMagicPromptOptions() MagicPromptOptions {
+	return MagicPromptOptions{InvestigateIssueOpenPR: "off", InvestigateIssueCoderabbitReview: "off"}
+}
+
+// UnmarshalJSON fills missing keys with the field default, rejects null, and
+// drops unknown keys.
+func (x *MagicPromptOptions) UnmarshalJSON(data []byte) error {
+	obj, err := decodeObject(data, "MagicPromptOptions")
+	if err != nil {
+		return err
+	}
+	*x = defaultMagicPromptOptions()
+	return firstError(
+		decodeField(obj, fieldSpec{key: "investigate_issue_open_pr", alias: "", required: false, nullable: false}, &x.InvestigateIssueOpenPR),
+		decodeField(obj, fieldSpec{key: "investigate_issue_coderabbit_review", alias: "", required: false, nullable: false}, &x.InvestigateIssueCoderabbitReview),
 	)
 }
 

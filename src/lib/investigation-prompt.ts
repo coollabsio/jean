@@ -1,3 +1,31 @@
+import {
+  DEFAULT_INVESTIGATE_ISSUE_CODERABBIT_PROMPT,
+  DEFAULT_INVESTIGATE_ISSUE_OPEN_PR_PROMPT,
+  DEFAULT_INVESTIGATE_ISSUE_PROMPT,
+  type AppPreferences,
+} from '@/types/preferences'
+
+/**
+ * The investigate issue template: the custom or default prompt, plus the
+ * steps the user turned on. Go twin: `AppPreferences.InvestigateIssueTemplate`.
+ */
+export function getInvestigateIssueTemplate(
+  preferences:
+    | Pick<AppPreferences, 'magic_prompts' | 'magic_prompt_options'>
+    | undefined
+): string {
+  const custom = preferences?.magic_prompts?.investigate_issue
+  const parts = [custom?.trim() ? custom : DEFAULT_INVESTIGATE_ISSUE_PROMPT]
+  const options = preferences?.magic_prompt_options
+  if (options?.investigate_issue_open_pr === 'on') {
+    parts.push(DEFAULT_INVESTIGATE_ISSUE_OPEN_PR_PROMPT)
+    if (options.investigate_issue_coderabbit_review === 'on') {
+      parts.push(DEFAULT_INVESTIGATE_ISSUE_CODERABBIT_PROMPT)
+    }
+  }
+  return parts.join('\n\n')
+}
+
 /**
  * When an investigation runs in YOLO mode, Jean appends an unconditional
  * "fix after investigation" directive instead of relying on weak

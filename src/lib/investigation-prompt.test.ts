@@ -1,10 +1,65 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyYoloInvestigationFixDirective,
+  getInvestigateIssueTemplate,
   stripInvestigationAntiFixLines,
   YOLO_INVESTIGATION_FIX_APPEND,
   YOLO_INVESTIGATION_FIX_MARKER,
 } from './investigation-prompt'
+import {
+  DEFAULT_INVESTIGATE_ISSUE_CODERABBIT_PROMPT as CODERABBIT,
+  DEFAULT_INVESTIGATE_ISSUE_OPEN_PR_PROMPT as OPEN_PR,
+  DEFAULT_INVESTIGATE_ISSUE_PROMPT,
+  DEFAULT_MAGIC_PROMPTS,
+  defaultPreferences,
+} from '@/types/preferences'
+
+describe('getInvestigateIssueTemplate', () => {
+  const template = (
+    openPr: 'on' | 'off',
+    coderabbit: 'on' | 'off',
+    prompt: string | null = 'Look at {issueRefs}'
+  ) =>
+    getInvestigateIssueTemplate({
+      magic_prompts: { ...DEFAULT_MAGIC_PROMPTS, investigate_issue: prompt },
+      magic_prompt_options: {
+        investigate_issue_open_pr: openPr,
+        investigate_issue_coderabbit_review: coderabbit,
+      },
+    })
+
+  it('adds no steps by default', () => {
+    expect(getInvestigateIssueTemplate(defaultPreferences)).toBe(
+      DEFAULT_INVESTIGATE_ISSUE_PROMPT
+    )
+    expect(getInvestigateIssueTemplate(undefined)).toBe(
+      DEFAULT_INVESTIGATE_ISSUE_PROMPT
+    )
+  })
+
+  it('adds only the steps that are on', () => {
+    expect(template('on', 'off')).toBe(`Look at {issueRefs}\n\n${OPEN_PR}`)
+    expect(template('on', 'on')).toBe(
+      `Look at {issueRefs}\n\n${OPEN_PR}\n\n${CODERABBIT}`
+    )
+    expect(template('on', 'off', '  ')).toContain(
+      DEFAULT_INVESTIGATE_ISSUE_PROMPT
+    )
+  })
+
+  it('ignores the CodeRabbit option without a pull request', () => {
+    expect(template('off', 'on')).toBe('Look at {issueRefs}')
+  })
+
+  it('keeps the added steps in full access mode', () => {
+    const result = applyYoloInvestigationFixDirective(
+      template('on', 'on'),
+      'yolo'
+    )
+    expect(result).toContain(OPEN_PR)
+    expect(result).toContain(CODERABBIT)
+  })
+})
 
 describe('applyYoloInvestigationFixDirective', () => {
   it('leaves non-yolo prompts unchanged', () => {

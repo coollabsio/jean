@@ -100,11 +100,12 @@ func TestMergeMagicSettingsComeFromProjectOnly(t *testing.T) {
 		Providers: map[string]string{"pr_content_provider": "work"},
 		Efforts:   map[string]string{"pr_content_effort": "high"},
 		Modes:     map[string]string{"investigate_issue_mode": "build"},
+		Options:   map[string]string{"investigate_issue_open_pr": "on"},
 	}
 	e = MergeMagic(nil, nil, project)
 	if e.MagicPromptModels.PRContentModel != "opus" || deref(e.MagicPromptBackends.PRContentBackend) != "codex" ||
 		deref(e.MagicPromptProviders.PRContentProvider) != "work" || deref(e.MagicPromptEfforts.PRContentEffort) != "high" ||
-		e.MagicPromptModes.InvestigateIssueMode != "build" {
+		e.MagicPromptModes.InvestigateIssueMode != "build" || e.MagicPromptOptions.InvestigateIssueOpenPR != "on" {
 		t.Fatalf("project settings not applied: %+v", e)
 	}
 	want := map[string]map[string]string{
@@ -113,6 +114,7 @@ func TestMergeMagicSettingsComeFromProjectOnly(t *testing.T) {
 		MagicGroupProviders: {"pr_content_provider": MagicSourceProject},
 		MagicGroupEfforts:   {"pr_content_effort": MagicSourceProject},
 		MagicGroupModes:     {"investigate_issue_mode": MagicSourceProject},
+		MagicGroupOptions:   {"investigate_issue_open_pr": MagicSourceProject},
 	}
 	if !reflect.DeepEqual(e.Sources, want) {
 		t.Fatalf("sources %v", e.Sources)
@@ -224,5 +226,26 @@ func TestReadDropsInvalidCustomMagicCommands(t *testing.T) {
 	}
 	if len(p.CustomMagicCommands) != 1 || p.CustomMagicCommands[0].ID != "ok" {
 		t.Fatalf("got %+v", p.CustomMagicCommands)
+	}
+}
+
+func TestInvestigateIssueTemplate(t *testing.T) {
+	custom := "Look at {issueRefs}"
+	for _, tc := range []struct{ openPR, coderabbit, want string }{
+		{"off", "off", custom},
+		{"off", "on", custom}, // no pull request to review
+		{"on", "off", custom + "\n\n" + DefaultInvestigateIssueOpenPRPrompt},
+		{"on", "on", custom + "\n\n" + DefaultInvestigateIssueOpenPRPrompt + "\n\n" + DefaultInvestigateIssueCoderabbitPrompt},
+	} {
+		p := Default()
+		p.MagicPrompts.InvestigateIssue = &custom
+		p.MagicPromptOptions = MagicPromptOptions{InvestigateIssueOpenPR: tc.openPR, InvestigateIssueCoderabbitReview: tc.coderabbit}
+		if got := p.InvestigateIssueTemplate(); got != tc.want {
+			t.Errorf("open_pr=%s coderabbit=%s: got %q", tc.openPR, tc.coderabbit, got)
+		}
+	}
+	p := Default()
+	if got := p.InvestigateIssueTemplate(); got != DefaultInvestigateIssuePrompt {
+		t.Errorf("options are not off by default: %q", got)
 	}
 }

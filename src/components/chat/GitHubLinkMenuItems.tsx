@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/context-menu'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { isNativeApp } from '@/lib/environment'
+import { getInvestigateIssueTemplate } from '@/lib/investigation-prompt'
 import { forgeLinkRepoArg, type ForgeItemLink } from '@/lib/github-item-link'
 import { getCurrentWorktree } from '@/lib/local-file'
 import { getModifierSymbol, openExternal } from '@/lib/platform'
@@ -138,7 +139,7 @@ export function GitHubLinkMenuItems({
         worktreePath: worktree.path,
         projectId: worktree.project_id,
         templates: {
-          issue: preferences?.magic_prompts?.investigate_issue,
+          issue: getInvestigateIssueTemplate(preferences),
           pr: preferences?.magic_prompts?.investigate_pr,
         },
         openSession: !background,

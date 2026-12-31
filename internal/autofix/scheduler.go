@@ -422,6 +422,7 @@ func (s *state) startInvestigation(ctx context.Context, rt *core.Runtime, projec
 		return err
 	}
 	projects.ApplyEffectiveMagic(rt, &prefs, worktree.ID, project.ID)
+	// Not InvestigateIssueTemplate: the pipeline opens the pull request itself.
 	prompt := investigationPrompt(prefs.MagicPrompts.InvestigateIssue, preferences.DefaultInvestigateIssuePrompt, worktree.IssueNumber)
 	var planModel string
 	if settings.PlanningModel != nil {

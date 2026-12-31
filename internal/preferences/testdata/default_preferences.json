@@ -152,6 +152,10 @@
     "final_review_mode": "yolo",
     "resolve_conflicts_mode": "yolo"
   },
+  "magic_prompt_options": {
+    "investigate_issue_open_pr": "off",
+    "investigate_issue_coderabbit_review": "off"
+  },
   "custom_magic_commands": [],
   "magic_models_auto_initialized": false,
   "commit_close_issue": false,

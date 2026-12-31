@@ -193,6 +193,28 @@ Investigate the loaded GitHub {issueWord} ({issueRefs})
 
 </guidelines>`
 
+/** Appended to the investigate issue prompt when "Open a pull request" is on. */
+export const DEFAULT_INVESTIGATE_ISSUE_OPEN_PR_PROMPT = `<open_pull_request>
+
+When the fix is implemented and verified, open a pull request for it. Do not wait for the user to ask:
+
+- Commit only the changes for this fix, push the branch, and open the pull request (for example with Jean MCP \`create_pull_request\` or \`gh pr create\`)
+- Never push to the default branch. If it is the current branch, create a new branch for the fix first
+- Describe the root cause, the fix, and the tests in the pull request, and add one \`Fixes #<number>\` line for each fixed issue ({issueRefs})
+- If a pull request is already open for this branch, push to it and do not open a second one
+- If you must propose a plan first, make these steps the last steps of the plan and do them after the plan is approved
+- If the investigation shows that no change is needed, do not open a pull request
+- Give the pull request URL in your final message
+
+</open_pull_request>`
+
+/** Appended after the pull request steps when the CodeRabbit option is on. */
+export const DEFAULT_INVESTIGATE_ISSUE_CODERABBIT_PROMPT = `<coderabbit_review>
+
+After the pull request is open, request a CodeRabbit review: add one comment with exactly \`@coderabbitai review\` to it (for example \`gh pr comment <number> --body "@coderabbitai review"\`). If you must propose a plan first, add this step to the plan after the pull request step. Do not wait for the review. If no pull request is open, skip this step.
+
+</coderabbit_review>`
+
 /** Default prompt for investigating GitHub pull requests */
 export const DEFAULT_INVESTIGATE_PR_PROMPT = `<task>
 
@@ -1263,6 +1285,24 @@ export interface MagicPromptModes {
   resolve_conflicts_mode: MagicPromptExecutionMode
 }
 
+export type MagicPromptToggle = 'on' | 'off'
+
+/**
+ * Optional steps that Jean appends to a magic prompt. String toggles, because
+ * project overrides store every magic value as a string.
+ */
+export interface MagicPromptOptions {
+  /** Open a pull request when the fix is done. */
+  investigate_issue_open_pr: MagicPromptToggle
+  /** Request a CodeRabbit review on that pull request. Needs open_pr. */
+  investigate_issue_coderabbit_review: MagicPromptToggle
+}
+
+export const DEFAULT_MAGIC_PROMPT_OPTIONS: MagicPromptOptions = {
+  investigate_issue_open_pr: 'off',
+  investigate_issue_coderabbit_review: 'off',
+}
+
 /** Default execution modes for chat-style magic prompts */
 export const DEFAULT_MAGIC_PROMPT_MODES: MagicPromptModes = {
   investigate_issue_mode: 'plan',
@@ -1528,6 +1568,7 @@ export interface AppPreferences {
   magic_prompt_backends: MagicPromptBackends // Per-prompt backend overrides (null = use project/global default_backend)
   magic_prompt_efforts: MagicPromptReasoningEfforts // Per-prompt reasoning effort overrides (null = model default)
   magic_prompt_modes: MagicPromptModes // Per-prompt execution modes for magic prompts that send chat turns
+  magic_prompt_options?: MagicPromptOptions // Optional steps appended to magic prompts (absent on older servers)
   custom_magic_commands?: MagicCommand[] // User-defined magic commands (global layer)
   file_edit_mode: FileEditMode // How to edit files: inline (Pierre) or external (VS Code, etc.)
   ai_language: string // Preferred language for AI responses (empty = default)
@@ -3063,6 +3104,7 @@ export const defaultPreferences: AppPreferences = {
   magic_prompt_backends: DEFAULT_MAGIC_PROMPT_BACKENDS,
   magic_prompt_efforts: DEFAULT_MAGIC_PROMPT_EFFORTS,
   magic_prompt_modes: DEFAULT_MAGIC_PROMPT_MODES,
+  magic_prompt_options: DEFAULT_MAGIC_PROMPT_OPTIONS,
   custom_magic_commands: [],
   file_edit_mode: 'inline',
   ai_language: '', // Default: empty (Claude's default behavior)

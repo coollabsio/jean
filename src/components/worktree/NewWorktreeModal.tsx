@@ -5,13 +5,13 @@ import { useProjects } from '@/services/projects'
 import {
   resolveMagicPromptProvider,
   resolveMagicPromptBackend,
-  DEFAULT_INVESTIGATE_ISSUE_PROMPT,
   type CliBackend,
 } from '@/types/preferences'
 import { DesktopBackendModelPicker } from '@/components/chat/toolbar/DesktopBackendModelPicker'
 import { useInstalledBackends } from '@/hooks/useInstalledBackends'
 import { useContextLinkUsage } from '@/hooks/useContextLinkUsage'
 import { resolveSelectedModelForBackend } from '@/lib/session-defaults'
+import { getInvestigateIssueTemplate } from '@/lib/investigation-prompt'
 import { useForgeLogin } from '@/hooks/useForgeLogin'
 import { useProjectGitProvider, providerLabels } from '@/services/git-provider'
 import {
@@ -214,9 +214,7 @@ function NewWorktreeModalContent({
         investigationProvider === '__anthropic__'
           ? null
           : investigationProvider,
-      promptTemplate:
-        preferences?.magic_prompts?.investigate_issue ??
-        DEFAULT_INVESTIGATE_ISSUE_PROMPT,
+      promptTemplate: getInvestigateIssueTemplate(preferences),
     },
     getContextMatches
   )

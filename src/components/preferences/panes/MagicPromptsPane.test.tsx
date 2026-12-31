@@ -1075,6 +1075,33 @@ describe('MagicPromptsPane in project mode', () => {
     expect(mutateMock).not.toHaveBeenCalled()
   })
 
+  it('turns on the pull request step as a project override', async () => {
+    const user = userEvent.setup()
+    effectiveMagicMock = makeEffectiveMagic()
+    render(<MagicPromptsPane projectId="proj-1" />)
+
+    expect(
+      screen.getByRole('switch', { name: /CodeRabbit review/ })
+    ).toBeDisabled()
+    await user.click(
+      screen.getByRole('switch', { name: /Open a pull request/ })
+    )
+
+    await vi.waitFor(() =>
+      expect(invokeForServerMock).toHaveBeenCalledWith(
+        'local',
+        'set_project_magic_value',
+        {
+          projectId: 'proj-1',
+          group: 'options',
+          key: 'investigate_issue_open_pr',
+          value: 'on',
+        }
+      )
+    )
+    expect(invokeForServerMock).toHaveBeenCalledTimes(1)
+  })
+
   it('removes a project override on reset', async () => {
     const user = userEvent.setup()
     effectiveMagicMock = makeEffectiveMagic({

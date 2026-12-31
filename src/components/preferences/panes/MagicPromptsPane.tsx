@@ -88,6 +88,7 @@ import {
   DEFAULT_MAGIC_PROMPT_BACKENDS,
   DEFAULT_MAGIC_PROMPT_EFFORTS,
   DEFAULT_MAGIC_PROMPT_MODES,
+  DEFAULT_MAGIC_PROMPT_OPTIONS,
   isCommandCodeModel,
   isCodexModel,
   isCursorModel,
@@ -131,6 +132,7 @@ import {
 import { ParallelReviewSettings } from './ParallelReviewSettings'
 import { MagicOverrideHint } from './MagicOverrideHint'
 import { MagicCommandsSection } from './MagicCommandsSection'
+import { InvestigateIssueOptions } from './InvestigateIssueOptions'
 
 interface VariableInfo {
   name: string
@@ -898,6 +900,8 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
     magicSource?.magic_prompt_efforts ?? DEFAULT_MAGIC_PROMPT_EFFORTS
   const currentModes =
     magicSource?.magic_prompt_modes ?? DEFAULT_MAGIC_PROMPT_MODES
+  const currentOptions =
+    magicSource?.magic_prompt_options ?? DEFAULT_MAGIC_PROMPT_OPTIONS
   const profiles = useMemo(
     () => preferences?.custom_cli_profiles ?? [],
     [preferences?.custom_cli_profiles]
@@ -917,6 +921,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
           magic_prompt_backends: currentBackends,
           magic_prompt_efforts: currentEfforts,
           magic_prompt_modes: currentModes,
+          magic_prompt_options: currentOptions,
         },
         patch
       )
@@ -931,6 +936,7 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
       currentBackends,
       currentEfforts,
       currentModes,
+      currentOptions,
     ]
   )
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -2746,6 +2752,19 @@ export const MagicPromptsPane: React.FC<MagicPromptsPaneProps> = ({
                   DEFAULT_MAGIC_PROMPT_MODES[selectedConfig.modeKey],
                 value => (value === 'yolo' ? 'Full access' : 'Plan')
               )}
+            {selectedKey === 'investigate_issue' && (
+              <InvestigateIssueOptions
+                options={currentOptions}
+                onChange={options =>
+                  writeMagic({ magic_prompt_options: options })
+                }
+                renderHint={(key, label) =>
+                  renderOverrideHint('options', key, label, 'off', value =>
+                    value === 'on' ? 'On' : 'Off'
+                  )
+                }
+              />
+            )}
             {selectedKey === 'parallel_execution' && !isProject && (
               <ParallelReviewSettings />
             )}

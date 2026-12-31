@@ -10,7 +10,7 @@ import (
 
 // Magic prompt layers. Precedence per key (an absent or empty key inherits):
 //   - prompt text: project (projects.json) > jean.json > global prefs > default
-//   - models, backends, providers, efforts, modes, review runners:
+//   - models, backends, providers, efforts, modes, options, review runners:
 //     project > global prefs > default
 //   - custom commands, merged by id: project > jean.json > global
 //
@@ -45,6 +45,7 @@ type MagicOverrides struct {
 	Providers     map[string]string       `json:"providers,omitempty"`
 	Efforts       map[string]string       `json:"efforts,omitempty"`
 	Modes         map[string]string       `json:"modes,omitempty"`
+	Options       map[string]string       `json:"options,omitempty"`
 	ReviewConfigs []MagicCodeReviewConfig `json:"review_configs,omitzero"`
 	Commands      []MagicCommand          `json:"commands,omitempty"`
 }
@@ -71,6 +72,7 @@ type EffectiveMagic struct {
 	MagicPromptBackends    MagicPromptBackends         `json:"magic_prompt_backends"`
 	MagicPromptEfforts     MagicPromptReasoningEfforts `json:"magic_prompt_efforts"`
 	MagicPromptModes       MagicPromptModes            `json:"magic_prompt_modes"`
+	MagicPromptOptions     MagicPromptOptions          `json:"magic_prompt_options"`
 	MagicCodeReviewConfigs []MagicCodeReviewConfig     `json:"magic_code_review_configs"`
 	CustomMagicCommands    []EffectiveMagicCommand     `json:"custom_magic_commands"`
 	// Sources is group -> key -> MagicSourceProject | MagicSourceJeanJSON.
@@ -100,6 +102,7 @@ const (
 	MagicGroupProviders     = "providers"
 	MagicGroupEfforts       = "efforts"
 	MagicGroupModes         = "modes"
+	MagicGroupOptions       = "options"
 	MagicGroupReviewConfigs = "review_configs"
 )
 
@@ -110,6 +113,7 @@ var magicGroupTypes = map[string]reflect.Type{
 	MagicGroupProviders: reflect.TypeFor[MagicPromptProviders](),
 	MagicGroupEfforts:   reflect.TypeFor[MagicPromptReasoningEfforts](),
 	MagicGroupModes:     reflect.TypeFor[MagicPromptModes](),
+	MagicGroupOptions:   reflect.TypeFor[MagicPromptOptions](),
 }
 
 // MagicKeyValid reports whether key is a json key of the group's global
@@ -143,6 +147,8 @@ func (o *MagicOverrides) Map(group string) map[string]string {
 		return o.Efforts
 	case MagicGroupModes:
 		return o.Modes
+	case MagicGroupOptions:
+		return o.Options
 	}
 	return nil
 }
@@ -165,13 +171,15 @@ func (o *MagicOverrides) SetMap(group string, m map[string]string) {
 		o.Efforts = m
 	case MagicGroupModes:
 		o.Modes = m
+	case MagicGroupOptions:
+		o.Options = m
 	}
 }
 
 // IsEmpty reports whether the overrides set nothing.
 func (o *MagicOverrides) IsEmpty() bool {
 	return len(o.Prompts) == 0 && len(o.Models) == 0 && len(o.Backends) == 0 && len(o.Providers) == 0 &&
-		len(o.Efforts) == 0 && len(o.Modes) == 0 && o.ReviewConfigs == nil && len(o.Commands) == 0
+		len(o.Efforts) == 0 && len(o.Modes) == 0 && len(o.Options) == 0 && o.ReviewConfigs == nil && len(o.Commands) == 0
 }
 
 // ValidateMagicCommand checks a custom command before it is stored or run.
@@ -212,6 +220,7 @@ func MergeMagic(prefs *AppPreferences, jean *JeanMagic, project *MagicOverrides)
 		MagicPromptBackends:    base.MagicPromptBackends,
 		MagicPromptEfforts:     base.MagicPromptEfforts,
 		MagicPromptModes:       base.MagicPromptModes,
+		MagicPromptOptions:     base.MagicPromptOptions,
 		MagicCodeReviewConfigs: append([]MagicCodeReviewConfig{}, base.MagicCodeReviewConfigs...),
 		Sources:                map[string]map[string]string{},
 	}
@@ -246,6 +255,8 @@ func (e *EffectiveMagic) groupValue(group string) reflect.Value {
 		p = &e.MagicPromptEfforts
 	case MagicGroupModes:
 		p = &e.MagicPromptModes
+	case MagicGroupOptions:
+		p = &e.MagicPromptOptions
 	default:
 		return reflect.Value{}
 	}
@@ -320,5 +331,24 @@ func (e EffectiveMagic) ApplyTo(p *AppPreferences) {
 	p.MagicPromptBackends = e.MagicPromptBackends
 	p.MagicPromptEfforts = e.MagicPromptEfforts
 	p.MagicPromptModes = e.MagicPromptModes
+	p.MagicPromptOptions = e.MagicPromptOptions
 	p.MagicCodeReviewConfigs = e.MagicCodeReviewConfigs
+}
+
+// InvestigateIssueTemplate is the custom or default investigate issue prompt
+// plus the steps the user turned on. Frontend twin: getInvestigateIssueTemplate
+// in src/lib/investigation-prompt.ts.
+func (p *AppPreferences) InvestigateIssueTemplate() string {
+	template := DefaultInvestigateIssuePrompt
+	if custom := p.MagicPrompts.InvestigateIssue; custom != nil && strings.TrimSpace(*custom) != "" {
+		template = *custom
+	}
+	if p.MagicPromptOptions.InvestigateIssueOpenPR != "on" {
+		return template
+	}
+	template += "\n\n" + DefaultInvestigateIssueOpenPRPrompt
+	if p.MagicPromptOptions.InvestigateIssueCoderabbitReview == "on" {
+		template += "\n\n" + DefaultInvestigateIssueCoderabbitPrompt
+	}
+	return template
 }

@@ -20,6 +20,7 @@ export const MAGIC_GROUP_FIELDS = {
   providers: 'magic_prompt_providers',
   efforts: 'magic_prompt_efforts',
   modes: 'magic_prompt_modes',
+  options: 'magic_prompt_options',
 } as const satisfies Record<string, keyof AppPreferences & keyof EffectiveMagic>
 
 export type MagicGroup = keyof typeof MAGIC_GROUP_FIELDS

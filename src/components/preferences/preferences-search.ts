@@ -1230,7 +1230,12 @@ const magicPromptDefinitions: {
     key: 'investigate_issue',
     title: 'Investigate Issue Prompt',
     description: 'Analyze GitHub issues loaded into the context.',
-    keywords: ['investigate issue', 'github issue prompt'],
+    keywords: [
+      'investigate issue',
+      'github issue prompt',
+      'open pull request',
+      'coderabbit review',
+    ],
   },
   {
     key: 'investigate_pr',

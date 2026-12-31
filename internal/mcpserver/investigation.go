@@ -573,7 +573,7 @@ func BuildInvestigationPrompt(prefs preferences.AppPreferences, worktree any, ki
 	switch kind {
 	case InvestigationIssue:
 		return strings.ReplaceAll(
-			strings.ReplaceAll(template(m.InvestigateIssue, preferences.DefaultInvestigateIssuePrompt), "{issueWord}", "issue"),
+			strings.ReplaceAll(prefs.InvestigateIssueTemplate(), "{issueWord}", "issue"),
 			"{issueRefs}", number("issue_number", "issueNumber", "the loaded issue"))
 	case InvestigationPR:
 		return strings.ReplaceAll(

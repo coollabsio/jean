@@ -13,9 +13,11 @@ import {
   providerSupportsAdaptiveThinking,
   resolveBackend,
 } from '@/lib/model-utils'
-import { applyYoloInvestigationFixDirective } from '@/lib/investigation-prompt'
 import {
-  DEFAULT_INVESTIGATE_ISSUE_PROMPT,
+  applyYoloInvestigationFixDirective,
+  getInvestigateIssueTemplate,
+} from '@/lib/investigation-prompt'
+import {
   DEFAULT_INVESTIGATE_PR_PROMPT,
   DEFAULT_INVESTIGATE_SECURITY_ALERT_PROMPT,
   DEFAULT_INVESTIGATE_ADVISORY_PROMPT,
@@ -351,11 +353,7 @@ async function buildPrompt(
     )
     const refs = (contexts ?? []).map(c => `#${c.number}`).join(', ')
     const word = (contexts ?? []).length === 1 ? 'issue' : 'issues'
-    const customPrompt = preferences?.magic_prompts?.investigate_issue
-    const template =
-      customPrompt && customPrompt.trim()
-        ? customPrompt
-        : DEFAULT_INVESTIGATE_ISSUE_PROMPT
+    const template = getInvestigateIssueTemplate(preferences)
     return template
       .replace(/\{issueWord\}/g, word)
       .replace(/\{issueRefs\}/g, refs)
