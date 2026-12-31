@@ -61,6 +61,7 @@ var rateLimitedTools = map[string]bool{
 	"push_worktree":                        true,
 	"remove_project":                       true,
 	"reopen_session":                       true,
+	"request_coderabbit_review":            true,
 	"run_review":                           true,
 	"send_chat_message":                    true,
 	"set_session_model":                    true,

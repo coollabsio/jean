@@ -17,5 +17,6 @@ Clicking Review opens a chooser:
 
 - Jean AI review: existing `run_review_with_ai` path.
 - CodeRabbit review: `run_coderabbit_review`, which runs `coderabbit review --agent --dir <worktree>`.
+- CodeRabbit PR review: `trigger_coderabbit_pr_review`, which posts `@coderabbitai review` on the linked PR. Agents use the same command through the Jean MCP tool `request_coderabbit_review`.
 
 The backend parses CodeRabbit JSONL events into the existing `ReviewResponse` shape so `ReviewResultsPanel` and Fix actions can be reused.

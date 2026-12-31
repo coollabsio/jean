@@ -1476,5 +1476,26 @@
    ],
    "additionalProperties": false
   }
+ },
+ {
+  "name": "request_coderabbit_review",
+  "description": "Request a CodeRabbit review on an open GitHub PR (same path as Jean UI Review > CodeRabbit PR). Posts one `@coderabbitai review` comment on the PR and labels the worktree. Uses the PR linked to the worktree unless prNumber is given. Does not wait for the review. The repository needs the CodeRabbit app.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "worktreeId": {
+     "type": "string"
+    },
+    "prNumber": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Optional PR number. Required when no PR is linked to the worktree. A worktree without a linked PR gets linked to this PR."
+    }
+   },
+   "required": [
+    "worktreeId"
+   ],
+   "additionalProperties": false
+  }
  }
 ]

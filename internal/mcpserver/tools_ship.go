@@ -172,6 +172,7 @@ func init() {
 			setOptional(payload, "backend", named)
 			return dispatch(c.ctx, c.rt, "run_review_with_ai", payload)
 		},
+		"request_coderabbit_review": requestCodeRabbitReview,
 		"get_run_environments": func(c *call) (any, error) {
 			return dispatch(c.ctx, c.rt, "get_run_environments", map[string]any{
 				"worktreeId": optionalEither(c.args, "worktreeId", "worktree_id"),
@@ -392,6 +393,43 @@ func createPullRequest(c *call) (any, error) {
 		return nil, err
 	}
 	return result, nil
+}
+
+// requestCodeRabbitReview posts the CodeRabbit trigger comment on prNumber,
+// else on the linked PR. The command also links the PR and labels the
+// worktree, so it gets the worktree id only when that keeps the link valid:
+// base worktrees have no PR link, and another PR must not replace a link.
+func requestCodeRabbitReview(c *call) (any, error) {
+	id, path, err := activeWorktree(c)
+	if err != nil {
+		return nil, err
+	}
+	worktree, err := resolveWorktree(c.rt, id)
+	if err != nil {
+		return nil, err
+	}
+	base, err := isBaseWorktree(c.rt, id)
+	if err != nil {
+		return nil, err
+	}
+	linked := worktree.PRNumber
+	payload := map[string]any{"worktreePath": path}
+	if either(c.args, "prNumber", "pr_number") != nil {
+		prNumber, ok := positiveU32(c.args, "prNumber", "pr_number")
+		if !ok {
+			return nil, invalidParams("missing or invalid 'prNumber'")
+		}
+		payload["prNumber"] = prNumber
+		if !base && (linked == nil || *linked == prNumber) {
+			payload["worktreeId"] = id
+		}
+	} else if linked != nil && !base {
+		payload["prNumber"] = *linked
+		payload["worktreeId"] = id
+	} else {
+		return nil, invalidParams("No PR is linked to this worktree. Pass 'prNumber'.")
+	}
+	return dispatch(c.ctx, c.rt, "trigger_coderabbit_pr_review", payload)
 }
 
 // startRunEnvironment reuses a running environment, else starts a run

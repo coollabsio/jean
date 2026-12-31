@@ -211,7 +211,7 @@ When the fix is implemented and verified, open a pull request for it. Do not wai
 /** Appended after the pull request steps when the CodeRabbit option is on. */
 export const DEFAULT_INVESTIGATE_ISSUE_CODERABBIT_PROMPT = `<coderabbit_review>
 
-After the pull request is open, request a CodeRabbit review: add one comment with exactly \`@coderabbitai review\` to it (for example \`gh pr comment <number> --body "@coderabbitai review"\`). If you must propose a plan first, add this step to the plan after the pull request step. Do not wait for the review. If no pull request is open, skip this step.
+After the pull request is open, request a CodeRabbit review: call the Jean MCP tool \`request_coderabbit_review\` with the worktreeId (from \`get_current_context\`) and the PR number. If that tool is not available, add one comment with exactly \`@coderabbitai review\` to the pull request instead (\`gh pr comment <number> --body "@coderabbitai review"\`). Request the review only one time. If you must propose a plan first, add this step to the plan after the pull request step. Do not wait for the review. If no pull request is open, skip this step.
 
 </coderabbit_review>`
 

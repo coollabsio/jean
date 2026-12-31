@@ -25,28 +25,29 @@ func TestUnknownIdsAreRejectedBeforeDispatch(t *testing.T) {
 	f := newFixture(t)
 	rec := fakeDispatch(t, nil)
 	cases := map[string]string{
-		"list_github_issues":    `{"projectId":"nope"}`,
-		"list_security_issues":  `{"projectId":"nope"}`,
-		"list_sessions":         `{"worktreeId":"nope"}`,
-		"create_session":        `{"worktreeId":"nope"}`,
-		"create_commit":         `{"worktreeId":"nope"}`,
-		"push_worktree":         `{"worktreeId":"nope"}`,
-		"merge_pull_request":    `{"worktreeId":"nope"}`,
-		"run_review":            `{"worktreeId":"nope"}`,
-		"link_worktree_pr":      `{"worktreeId":"nope","prNumber":1}`,
-		"create_pull_request":   `{"worktreeId":"nope"}`,
-		"detect_open_pr":        `{"worktreeId":"nope"}`,
-		"start_run_environment": `{"worktreeId":"nope"}`,
-		"send_chat_message":     `{"sessionId":"nope","message":"hi"}`,
-		"get_session_status":    `{"sessionId":"nope"}`,
-		"delete_session":        `{"sessionId":"nope"}`,
-		"reopen_session":        `{"sessionId":"nope"}`,
-		"read_session_messages": `{"sessionId":"nope"}`,
-		"set_session_model":     `{"sessionId":"nope","model":"opus"}`,
-		"set_session_settings":  `{"sessionId":"nope","model":"opus"}`,
-		"cancel_session_run":    `{"sessionId":"nope"}`,
-		"link_session_issue":    `{"sessionId":"nope","issueNumber":1}`,
-		"move_session":          `{"sessionId":"nope","targetWorktreeId":"wt-1"}`,
+		"list_github_issues":        `{"projectId":"nope"}`,
+		"list_security_issues":      `{"projectId":"nope"}`,
+		"list_sessions":             `{"worktreeId":"nope"}`,
+		"create_session":            `{"worktreeId":"nope"}`,
+		"create_commit":             `{"worktreeId":"nope"}`,
+		"push_worktree":             `{"worktreeId":"nope"}`,
+		"merge_pull_request":        `{"worktreeId":"nope"}`,
+		"run_review":                `{"worktreeId":"nope"}`,
+		"link_worktree_pr":          `{"worktreeId":"nope","prNumber":1}`,
+		"request_coderabbit_review": `{"worktreeId":"nope","prNumber":1}`,
+		"create_pull_request":       `{"worktreeId":"nope"}`,
+		"detect_open_pr":            `{"worktreeId":"nope"}`,
+		"start_run_environment":     `{"worktreeId":"nope"}`,
+		"send_chat_message":         `{"sessionId":"nope","message":"hi"}`,
+		"get_session_status":        `{"sessionId":"nope"}`,
+		"delete_session":            `{"sessionId":"nope"}`,
+		"reopen_session":            `{"sessionId":"nope"}`,
+		"read_session_messages":     `{"sessionId":"nope"}`,
+		"set_session_model":         `{"sessionId":"nope","model":"opus"}`,
+		"set_session_settings":      `{"sessionId":"nope","model":"opus"}`,
+		"cancel_session_run":        `{"sessionId":"nope"}`,
+		"link_session_issue":        `{"sessionId":"nope","issueNumber":1}`,
+		"move_session":              `{"sessionId":"nope","targetWorktreeId":"wt-1"}`,
 	}
 	for name, a := range cases {
 		terr := f.mustFail(t, "anon", name, a)
@@ -63,12 +64,13 @@ func TestMutationsOnArchivedWorktreeAreRejected(t *testing.T) {
 	f := newFixture(t)
 	rec := fakeDispatch(t, nil)
 	for name, a := range map[string]string{
-		"create_session":        `{"worktreeId":"wt-old"}`,
-		"create_commit":         `{"worktreeId":"wt-old"}`,
-		"push_worktree":         `{"worktreeId":"wt-old"}`,
-		"unlink_worktree_pr":    `{"worktreeId":"wt-old"}`,
-		"start_run_environment": `{"worktreeId":"wt-old"}`,
-		"link_worktree_pr":      `{"worktreeId":"wt-old","prNumber":2}`,
+		"create_session":            `{"worktreeId":"wt-old"}`,
+		"create_commit":             `{"worktreeId":"wt-old"}`,
+		"push_worktree":             `{"worktreeId":"wt-old"}`,
+		"unlink_worktree_pr":        `{"worktreeId":"wt-old"}`,
+		"start_run_environment":     `{"worktreeId":"wt-old"}`,
+		"link_worktree_pr":          `{"worktreeId":"wt-old","prNumber":2}`,
+		"request_coderabbit_review": `{"worktreeId":"wt-old","prNumber":2}`,
 	} {
 		terr := f.mustFail(t, "anon", name, a)
 		if terr.Message != "Worktree is no longer active (worktreeId: wt-old)." {
@@ -678,6 +680,45 @@ func TestWorktreeDiffIsBounded(t *testing.T) {
 	f.mustRun(t, "anon", "get_worktree_changes", `{"worktreeId":"wt-1","maxFiles":100000}`)
 	if got := rec.last("get_worktree_changes"); got["maxFiles"] != json.Number("500") {
 		t.Errorf("maxFiles %v", got)
+	}
+}
+
+func TestRequestCodeRabbitReviewKeepsThePRLinkValid(t *testing.T) {
+	f := newFixture(t)
+	linked := uint32(7)
+	data, err := projects.LoadProjectsData(f.rt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data.FindWorktree("wt-2").PRNumber = &linked
+	if err := projects.SaveProjectsData(f.rt, data); err != nil {
+		t.Fatal(err)
+	}
+	rec := fakeDispatch(t, map[string]func(map[string]any) (any, error){"trigger_coderabbit_pr_review": ok(nil)})
+	for _, tc := range []struct {
+		args, prNumber string
+		worktreeID     any // nil: the command must not link the PR
+	}{
+		{`{"worktreeId":"wt-1","prNumber":12}`, "12", "wt-1"},
+		{`{"worktreeId":"wt-2"}`, "7", "wt-2"},
+		{`{"worktreeId":"wt-2","prNumber":7}`, "7", "wt-2"},
+		{`{"worktreeId":"wt-2","prNumber":8}`, "8", nil},
+		{`{"worktreeId":"wt-base","prNumber":9}`, "9", nil},
+	} {
+		f.mustRun(t, "anon", "request_coderabbit_review", tc.args)
+		got := rec.last("trigger_coderabbit_pr_review")
+		if got["prNumber"] != json.Number(tc.prNumber) || got["worktreeId"] != tc.worktreeID || got["worktreePath"] == nil {
+			t.Errorf("%s -> %v", tc.args, got)
+		}
+	}
+	ran := len(rec.commands())
+	for _, a := range []string{`{"worktreeId":"wt-1"}`, `{"worktreeId":"wt-base"}`, `{"worktreeId":"wt-2","prNumber":0}`} {
+		if terr := f.mustFail(t, "anon", "request_coderabbit_review", a); terr.Code != codeInvalidParams {
+			t.Errorf("%s: %+v", a, terr)
+		}
+	}
+	if len(rec.commands()) != ran {
+		t.Errorf("commands ran for invalid calls: %v", rec.commands())
 	}
 }
 

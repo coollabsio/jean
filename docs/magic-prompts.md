@@ -25,7 +25,7 @@ command in Project Settings → Magic Prompts and click **Customize locally**.
 The **Investigate Issue** prompt has two options. Both are off by default.
 
 - **Open a pull request when the fix is done**: Jean adds steps to the prompt that tell the agent to commit, push, and open a pull request. In plan mode, the agent does these steps after you approve the plan.
-- **Request a CodeRabbit review on the pull request**: Jean adds a step that posts `@coderabbitai review` on the pull request. This option needs the first option, and the CodeRabbit app on the repository.
+- **Request a CodeRabbit review on the pull request**: Jean adds a step that posts `@coderabbitai review` on the pull request after it is open. The agent uses the Jean MCP tool `request_coderabbit_review`, or `gh pr comment` when Jean MCP is off. This option needs the first option, and the CodeRabbit app on the repository.
 
 Jean adds the steps after your prompt text, so they also work with a custom prompt. Mr. Robot does not use these options, because it opens its own pull requests.
 
