@@ -255,6 +255,8 @@ export interface Project {
   server?: ProjectServer | null
   /** Per-project magic prompt/setting overrides (absent = inherit global) */
   magic?: MagicOverrides
+  /** Unix ms when added to the Issues & PRs view; absent = not in the view */
+  github_view_added_at?: number
 }
 
 export function isServerProject(project: Project): boolean {

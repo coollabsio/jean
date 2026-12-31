@@ -54,6 +54,10 @@ import { GroupNote, NoSourceNote } from './GroupNote'
 import { InvestigateWithPicker } from './InvestigateWithPicker'
 import { ProjectsPicker } from './ProjectsPicker'
 import {
+  githubViewProjects,
+  useShareDeviceProjects,
+} from './github-view-projects'
+import {
   TAB_KINDS,
   canInvestigate,
   canPreview,
@@ -90,7 +94,7 @@ export function GitHubView() {
   const open = useUIStore(state => state.githubViewOpen)
   const isMobile = useIsMobile()
   const { data: allProjects = NO_PROJECTS } = useProjects()
-  const addedIds = useProjectsStore(state => state.githubViewProjectIds)
+  const deviceIds = useProjectsStore(state => state.githubViewProjectIds)
 
   const [tab, setTab] = useState<GitHubViewTab>('issues')
   const [query, setQuery] = useState('')
@@ -117,21 +121,25 @@ export function GitHubView() {
   )
   // Copies of one repository on several Jean servers are one project here.
   const repoKeys = useProjectRepoKeys(available, open)
-  const accessedAt = useProjectsStore(state => state.projectAccessTimestamps)
+  // Read once per visit: a started session must not move its project to
+  // another copy of the repository.
+  const accessedAt = useMemo(
+    () => useProjectsStore.getState().projectAccessTimestamps,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [open]
+  )
   const repos = useMemo(
     () => groupProjectCopies(available, repoKeys, accessedAt),
     [accessedAt, available, repoKeys]
   )
-  const projects = useMemo(() => {
-    const added = addedIds.flatMap(id =>
-      available.filter(project => project.id === id)
-    )
-    const keyOf = (project: Project) => repoKeys.get(project.id) ?? project.id
-    return added.filter(
-      (project, index) =>
-        added.findIndex(other => keyOf(other) === keyOf(project)) === index
-    )
-  }, [addedIds, available, repoKeys])
+  useShareDeviceProjects(repos, open)
+  const [runOnChanges, setRunOnChanges] = useState(0)
+  const projects = useMemo(
+    () => githubViewProjects(repos, deviceIds),
+    // The server chosen in "Run on" is in localStorage, not in React state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [deviceIds, open, repos, runOnChanges]
+  )
   const projectIds = useMemo(
     () => projects.map(project => project.id),
     [projects]
@@ -438,6 +446,9 @@ export function GitHubView() {
                                 return next
                               })
                             }
+                            onRunOnChange={() =>
+                              setRunOnChanges(count => count + 1)
+                            }
                           />
                           {!collapsed && (
                             <>
@@ -585,10 +596,13 @@ function GroupHeader({
   group,
   collapsed,
   onToggle,
+  onRunOnChange,
 }: {
   group: GitHubViewGroup
   collapsed: boolean
   onToggle: () => void
+  /** "Run on" saved another server for the repository */
+  onRunOnChange: () => void
 }) {
   const Chevron = collapsed ? ChevronRight : ChevronDown
   return (
@@ -616,11 +630,7 @@ function GroupHeader({
         <RunOnSelect
           sourceProjectId={group.project.id}
           value={group.project.id}
-          onChange={nextId =>
-            useProjectsStore
-              .getState()
-              .replaceGitHubViewProject(group.project.id, nextId)
-          }
+          onChange={onRunOnChange}
           variant="strip"
         />
       </div>
