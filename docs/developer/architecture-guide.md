@@ -354,7 +354,7 @@ column docked right of the messages when the chat is at least `@4xl` wide,
 otherwise a strip above the composer. Sub-sessions have no tab in the session
 tab row (`topLevelTabs` in `session-lifecycle.ts`): the lead's tab stays active
 while one is open. Only a sub-session whose lead is not in the same worktree
-list keeps its own tab. The mobile session switcher still lists them all.
+list keeps its own tab. The mobile session switcher uses the same list.
 
 The sidebar Inbox lists leads (`groupInboxRows` in `RecentWorktreesList.tsx`).
 A sub-session has a row only while it works, indented under its lead. One that
