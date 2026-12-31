@@ -305,20 +305,7 @@ type TriggerCodeRabbitPRReviewResponse struct {
 	CommentBody string `json:"comment_body"`
 }
 
-const (
-	coderabbitReviewLabelName  = "CodeRabbit review"
-	coderabbitReviewLabelColor = "#ff6a00"
-	coderabbitTriggerComment   = "@coderabbitai review"
-)
-
-func appendCoderabbitReviewLabel(labels []projects.LabelData) []projects.LabelData {
-	for _, l := range labels {
-		if strings.EqualFold(l.Name, coderabbitReviewLabelName) {
-			return labels
-		}
-	}
-	return append(labels, projects.LabelData{Name: coderabbitReviewLabelName, Color: coderabbitReviewLabelColor})
-}
+const coderabbitTriggerComment = "@coderabbitai review"
 
 type triggerCodeRabbitArgs struct {
 	WorktreeID   *string `json:"worktreeId"`
@@ -366,7 +353,7 @@ func triggerCodeRabbitPRReview(_ context.Context, rt *core.Runtime, a triggerCod
 				if prURL != "" {
 					wt.PRURL = &prURL
 				}
-				wt.Labels = appendCoderabbitReviewLabel(wt.Labels)
+				wt.Labels = projects.AppendCodeRabbitReviewLabel(wt.Labels)
 				wt.Label = nil
 				_ = projects.SaveProjectsData(rt, data)
 			}

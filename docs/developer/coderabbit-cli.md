@@ -19,4 +19,6 @@ Clicking Review opens a chooser:
 - CodeRabbit review: `run_coderabbit_review`, which runs `coderabbit review --agent --dir <worktree>`.
 - CodeRabbit PR review: `trigger_coderabbit_pr_review`, which posts `@coderabbitai review` on the linked PR. Agents use the same command through the Jean MCP tool `request_coderabbit_review`.
 
+The `CodeRabbit review` worktree label is added by `trigger_coderabbit_pr_review`, and by `sendInner` (`internal/chat/send.go`) when a message contains the built-in CodeRabbit step of Investigate Issue. Prompts typed into a native CLI terminal do not go through `sendInner`: there the label comes with the review request.
+
 The backend parses CodeRabbit JSONL events into the existing `ReviewResponse` shape so `ReviewResultsPanel` and Fix actions can be reused.

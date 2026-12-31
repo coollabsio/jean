@@ -190,11 +190,11 @@ esac`)
 }
 
 func TestAppendCoderabbitReviewLabel(t *testing.T) {
-	labels := appendCoderabbitReviewLabel([]projects.LabelData{{Name: "coderabbit REVIEW", Color: "#000"}})
+	labels := projects.AppendCodeRabbitReviewLabel([]projects.LabelData{{Name: "coderabbit REVIEW", Color: "#000"}})
 	if len(labels) != 1 || labels[0].Color != "#000" {
 		t.Errorf("dedupe %+v", labels)
 	}
-	raw, _ := json.Marshal(appendCoderabbitReviewLabel(nil))
+	raw, _ := json.Marshal(projects.AppendCodeRabbitReviewLabel(nil))
 	if string(raw) != `[{"name":"CodeRabbit review","color":"#ff6a00"}]` {
 		t.Errorf("new label %s", raw)
 	}

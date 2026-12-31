@@ -225,6 +225,13 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 	}
 	defer writer.Close()
 	runID := writer.RunID()
+	// Every client and the MCP server send the investigation prompt through
+	// here, so the built-in step itself tells that a review will follow.
+	if strings.Contains(req.Message, preferences.DefaultInvestigateIssueCoderabbitPrompt) {
+		if err := projects.LabelCodeRabbitReview(rt, wid); err != nil {
+			log.Printf("Failed to add the CodeRabbit label to worktree %s: %v", wid, err)
+		}
+	}
 	if needsSyntheticReply(effectiveBackend) {
 		// The reply reaches the run log only when the turn ends: keep it in
 		// memory meanwhile, for clients that reconnect mid-turn (#1021).
