@@ -395,6 +395,120 @@ func TestAFollowUpKeepsAReadOnlyChildReadOnly(t *testing.T) {
 	}
 }
 
+func TestSendChatMessageReopensClosedChildOfItsLead(t *testing.T) {
+	closedAt := uint64(5)
+	closedChild := func(m *model.SessionMetadata) {
+		m.ArchivedAt = &closedAt
+		m.DelegatedBy = &model.SessionDelegation{OriginSessionID: "lead", OriginWorktreeID: "wt-1", Hop: 1}
+	}
+	handlers := func(f *fixture) map[string]func(map[string]any) (any, error) {
+		return map[string]func(map[string]any) (any, error){
+			"restore_session": func(a map[string]any) (any, error) {
+				return nil, store.WithExistingMetadataMut(f.rt, a["sessionId"].(string), func(m *model.SessionMetadata) {
+					m.ArchivedAt = nil
+				})
+			},
+			"send_chat_message": ok(nil),
+		}
+	}
+	archivedAt := func(t *testing.T, f *fixture, id string) *uint64 {
+		t.Helper()
+		m, err := store.LoadMetadata(f.rt, id)
+		if err != nil || m == nil {
+			t.Fatalf("metadata %s: %v", id, err)
+		}
+		return m.ArchivedAt
+	}
+
+	t.Run("lead reopens its own closed child", func(t *testing.T) {
+		f := newFixture(t)
+		f.addSession(t, "lead", "wt-1", nil)
+		f.addSession(t, "child", "wt-2", closedChild)
+		rec := fakeDispatch(t, handlers(f))
+		v := f.mustRun(t, "lead", "send_chat_message", `{"sessionId":"child","message":"more"}`)
+		rec.waitFor(t, "send_chat_message", 1)
+		if path(v, "status") != "started" {
+			t.Fatalf("result %v", v)
+		}
+		if archivedAt(t, f, "child") != nil {
+			t.Fatal("child is still closed")
+		}
+		a := rec.last("restore_session")
+		if a["sessionId"] != "child" || a["worktreeId"] != "wt-2" || a["keepActive"] != true || !strings.HasSuffix(a["worktreePath"].(string), "/wt-2") {
+			t.Fatalf("restore payload %v", a)
+		}
+	})
+
+	t.Run("another session gets the present error", func(t *testing.T) {
+		f := newFixture(t)
+		f.addSession(t, "lead", "wt-1", nil)
+		f.addSession(t, "other", "wt-1", nil)
+		f.addSession(t, "child", "wt-2", closedChild)
+		rec := fakeDispatch(t, handlers(f))
+		terr := f.mustFail(t, "other", "send_chat_message", `{"sessionId":"child","message":"more"}`)
+		if terr.Message != "Session was deleted and cannot run (sessionId: child)." {
+			t.Fatalf("error %s", terr.Message)
+		}
+		if archivedAt(t, f, "child") == nil {
+			t.Fatal("child was reopened")
+		}
+		if cmds := rec.commands(); len(cmds) != 0 {
+			t.Fatalf("commands ran %v", cmds)
+		}
+	})
+
+	t.Run("closed lead cannot reopen", func(t *testing.T) {
+		f := newFixture(t)
+		f.addSession(t, "lead", "wt-1", func(m *model.SessionMetadata) { m.ArchivedAt = &closedAt })
+		f.addSession(t, "child", "wt-2", closedChild)
+		rec := fakeDispatch(t, handlers(f))
+		terr := f.mustFail(t, "lead", "send_chat_message", `{"sessionId":"child","message":"more"}`)
+		if terr.Message != "Session was deleted and cannot run (sessionId: child)." {
+			t.Fatalf("error %s", terr.Message)
+		}
+		if archivedAt(t, f, "child") == nil {
+			t.Fatal("child was reopened")
+		}
+		if cmds := rec.commands(); len(cmds) != 0 {
+			t.Fatalf("commands ran %v", cmds)
+		}
+	})
+
+	t.Run("invalid argument keeps child closed", func(t *testing.T) {
+		f := newFixture(t)
+		f.addSession(t, "lead", "wt-1", nil)
+		f.addSession(t, "child", "wt-2", closedChild)
+		rec := fakeDispatch(t, handlers(f))
+		terr := f.mustFail(t, "lead", "send_chat_message", `{"sessionId":"child","message":"more","effortLevel":"huge"}`)
+		if !strings.Contains(terr.Message, "Invalid effortLevel") {
+			t.Fatalf("error %s", terr.Message)
+		}
+		if archivedAt(t, f, "child") == nil {
+			t.Fatal("child was reopened")
+		}
+		if cmds := rec.commands(); len(cmds) != 0 {
+			t.Fatalf("commands ran %v", cmds)
+		}
+	})
+
+	t.Run("inactive worktree is refused", func(t *testing.T) {
+		f := newFixture(t)
+		f.addSession(t, "lead", "wt-1", nil)
+		f.addSession(t, "child", "wt-old", closedChild)
+		rec := fakeDispatch(t, handlers(f))
+		terr := f.mustFail(t, "lead", "send_chat_message", `{"sessionId":"child","message":"more"}`)
+		if terr.Message != "Worktree is no longer active and cannot run sessions (worktreeId: wt-old)." {
+			t.Fatalf("error %s", terr.Message)
+		}
+		if archivedAt(t, f, "child") == nil {
+			t.Fatal("child was reopened")
+		}
+		if cmds := rec.commands(); len(cmds) != 0 {
+			t.Fatalf("commands ran %v", cmds)
+		}
+	})
+}
+
 func TestCustomPromptOnKimiNeedsYolo(t *testing.T) {
 	f := newFixture(t)
 	f.addSession(t, "planner", "wt-1", inMode("plan"))

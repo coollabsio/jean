@@ -363,6 +363,14 @@ dot on the lead's row (orange: waiting, red: failed) unless the lead has its own
 mark. A pinned sub-session, or one whose lead is not in the list, keeps its own
 row. While an open sub-session has no row, its lead's row is highlighted.
 
+The panel and the strip fold finished sub-sessions (outcome `done`, not busy)
+into one "Finished (N)" row. "Close finished" closes them (`close_session`, so
+they can be restored for 30 days) together with their own finished
+sub-sessions. It keeps those in another worktree, with queued messages, or with
+unfinished sub-sessions. When a lead sends `send_chat_message` to its own closed
+sub-session, Jean reopens it (`restore_session` with `keepActive`); other callers
+get an error.
+
 An open sub-session shows its parent session in the same panel and strip, above
 its own sub-sessions if it has any. A closed parent is not shown.
 

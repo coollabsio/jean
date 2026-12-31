@@ -30,11 +30,11 @@ test.describe('Sub-sessions', () => {
         'Fix flaky test',
       ])
       if (width === 390) {
-        // The mobile session switcher still lists every session.
-        await mockPage.getByText('1/4', { exact: true }).click()
+        // The mobile session switcher leaves them out too.
+        await mockPage.getByText('1/2', { exact: true }).click()
         await expect(
           mockPage.getByTestId('mobile-session-switcher-row')
-        ).toHaveCount(4)
+        ).toHaveCount(2)
       }
     })
   }
@@ -48,6 +48,7 @@ test.describe('Sub-sessions', () => {
 
     const panel = mockPage.getByRole('complementary', { name: 'Sub-sessions' })
     await expect(panel).toBeVisible()
+    await panel.getByRole('button', { name: 'Finished (1)' }).click()
     await expect(panel.getByTestId('linked-session-card')).toHaveText([
       /Write changelog/,
       /Check CI/,
@@ -66,6 +67,41 @@ test.describe('Sub-sessions', () => {
     ])
   })
 
+  for (const width of [1700, 390]) {
+    test(`Close finished removes only finished sub-sessions at ${width}px`, async ({
+      mockPage,
+    }) => {
+      await openFixture(mockPage, 'delegation')
+      await mockPage.setViewportSize({ width, height: 900 })
+      if (width === 390) {
+        await mockPage
+          .getByTestId('mobile-left-sidebar')
+          .getByText('Plan the release')
+          .click()
+        await mockPage
+          .getByTestId('sub-session-strip')
+          .getByRole('button', { name: /Sub-sessions/ })
+          .click()
+      } else {
+        await tabNames(mockPage).filter({ hasText: 'Plan the release' }).click()
+      }
+      const finished = mockPage
+        .getByRole('button', { name: 'Finished (1)' })
+        .filter({ visible: true })
+      await expect(finished).toBeVisible()
+      await mockPage
+        .getByRole('button', { name: 'Close finished sub-sessions' })
+        .filter({ visible: true })
+        .click()
+      await expect(finished).toHaveCount(0)
+      await expect(
+        mockPage
+          .getByTestId('linked-session-card')
+          .filter({ hasText: 'Write changelog', visible: true })
+      ).toBeVisible()
+    })
+  }
+
   test('an open sub-session keeps its lead tab active, and closing it returns to the lead', async ({
     mockPage,
   }) => {
@@ -82,6 +118,10 @@ test.describe('Sub-sessions', () => {
         .click()
 
     await leadTab.click()
+    await mockPage
+      .getByRole('button', { name: 'Finished (1)' })
+      .filter({ visible: true })
+      .click()
     await openSubSession()
     await expect(startedBy).toBeVisible()
     await expect(leadTab).toHaveAttribute('aria-selected', 'true')
@@ -154,11 +194,12 @@ test.describe('Sub-sessions', () => {
           .getByTestId('sub-session-strip')
           .getByRole('button', { name: /Parent session/ })
           .click()
+      } else {
+        await mockPage
+          .getByTestId('linked-session-card')
+          .filter({ hasText: 'Plan the release', visible: true })
+          .click()
       }
-      await mockPage
-        .getByTestId('linked-session-card')
-        .filter({ hasText: 'Plan the release', visible: true })
-        .click()
       await expect(card).toBeVisible()
       await expect(
         mockPage.getByRole('button', { name: 'Started by Plan the release' })

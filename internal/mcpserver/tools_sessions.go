@@ -267,7 +267,8 @@ func sendChatMessage(c *call) (any, error) {
 	}
 	// Reject deleted sessions before the send starts, so agents get an error
 	// now instead of a log line after "started".
-	if err := ensureSessionCanRun(c.rt, sessionID, worktreeID); err != nil {
+	reopen, err := ensureSessionCanRun(c.rt, c.source, sessionID, worktreeID)
+	if err != nil {
 		return nil, err
 	}
 	if b := c.args.optionalStr("backend"); b != "" {
@@ -290,6 +291,15 @@ func sendChatMessage(c *call) (any, error) {
 	// A chat caller gets the end of this run back as a queued message.
 	origin := chatDelegationOrigin(c.rt, c.source, sessionID)
 	if origin != nil {
+		if err := queue.CheckDepth(origin); err != nil {
+			return nil, invalidParams("%s", err.Error())
+		}
+		if reopen {
+			// keepActive: the user did not ask to open this session.
+			if _, err := dispatch(c.ctx, c.rt, "restore_session", map[string]any{"sessionId": sessionID, "worktreeId": worktreeID, "worktreePath": path, "keepActive": true}); err != nil {
+				return nil, err
+			}
+		}
 		stops := queue.StopCount(origin.ID)
 		if err := queue.Arm(c.rt, origin, sessionID, staysReadOnly(c.rt, origin.ID, sessionID, mode)); err != nil {
 			return nil, invalidParams("%s", err.Error())

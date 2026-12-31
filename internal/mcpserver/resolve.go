@@ -150,19 +150,35 @@ func chatDelegationOrigin(rt *core.Runtime, source, targetSessionID string) *mod
 	return metadata
 }
 
+// canReopenArchivedSession reports whether the caller may reopen a closed
+// session: it is the session's delegation origin and is not closed itself.
+func canReopenArchivedSession(rt *core.Runtime, source, sessionID string, metadata *model.SessionMetadata) bool {
+	if metadata == nil || metadata.DelegatedBy == nil {
+		return false
+	}
+	origin := chatDelegationOrigin(rt, source, sessionID)
+	return origin != nil && origin.ArchivedAt == nil && origin.ID == metadata.DelegatedBy.OriginSessionID
+}
+
 // ensureSessionCanRun rejects MCP send_chat_message when the session was
-// deleted or its worktree is inactive. A new session has no metadata until
-// its first run and can not be deleted yet.
-func ensureSessionCanRun(rt *core.Runtime, sessionID, worktreeID string) error {
+// deleted or its worktree is inactive. A closed session can run again when
+// its own open lead reopens it. A new session has no metadata until its first
+// run and can not be deleted yet. The result is true when the caller must
+// reopen the session first.
+func ensureSessionCanRun(rt *core.Runtime, source, sessionID, worktreeID string) (bool, error) {
 	metadata, err := store.LoadMetadata(rt, sessionID)
 	if err != nil {
-		return internalErr("load_metadata: %s", err.Error())
+		return false, internalErr("load_metadata: %s", err.Error())
 	}
+	reopen := false
 	if metadata != nil && metadata.ArchivedAt != nil {
-		return invalidParams("Session was deleted and cannot run (sessionId: %s).", sessionID)
+		if !canReopenArchivedSession(rt, source, sessionID, metadata) {
+			return false, invalidParams("Session was deleted and cannot run (sessionId: %s).", sessionID)
+		}
+		reopen = true
 	}
 	if worktreeArchivedAt(rt, worktreeID) != nil {
-		return invalidParams("Worktree is no longer active and cannot run sessions (worktreeId: %s).", worktreeID)
+		return false, invalidParams("Worktree is no longer active and cannot run sessions (worktreeId: %s).", worktreeID)
 	}
-	return nil
+	return reopen, nil
 }

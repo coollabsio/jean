@@ -104,8 +104,11 @@ func init() {
 	core.CommandRequired("close_session", []string{"worktree_id", "worktree_path", "session_id"}, func(ctx context.Context, rt *core.Runtime, a sessionArgs) (*string, error) {
 		return CloseSession(ctx, rt, a.WorktreeID, a.WorktreePath, a.SessionID)
 	})
-	core.CommandRequired("restore_session", []string{"worktree_id", "worktree_path", "session_id"}, func(_ context.Context, rt *core.Runtime, a sessionArgs) (any, error) {
-		return nil, RestoreSession(rt, a.WorktreeID, a.SessionID)
+	core.CommandRequired("restore_session", []string{"worktree_id", "worktree_path", "session_id"}, func(_ context.Context, rt *core.Runtime, a struct {
+		sessionArgs
+		KeepActive bool `json:"keepActive"`
+	}) (any, error) {
+		return nil, RestoreSession(rt, a.WorktreeID, a.SessionID, a.KeepActive)
 	})
 	core.CommandRequired("reorder_sessions", []string{"worktree_id", "worktree_path", "session_ids"}, func(_ context.Context, rt *core.Runtime, a struct {
 		WorktreeID string   `json:"worktreeId"`

@@ -159,6 +159,13 @@ func TestSessionLifecycleThroughCommands(t *testing.T) {
 		t.Fatalf("after restore: %d active %v", len(sessions.Sessions), sessions.ActiveSessionID)
 	}
 
+	h.mustCall("close_session", wt(map[string]any{"sessionId": created.ID}), nil)
+	h.mustCall("restore_session", wt(map[string]any{"sessionId": created.ID, "keepActive": true}), nil)
+	h.mustCall("get_sessions", wt(nil), &sessions)
+	if len(sessions.Sessions) != 2 || *sessions.ActiveSessionID == created.ID {
+		t.Fatalf("after restore with keepActive: %d active %v", len(sessions.Sessions), *sessions.ActiveSessionID)
+	}
+
 	// Closing the last live session opens a new one. The deleted session
 	// still counts for the "Session N" number.
 	h.mustCall("close_session", wt(map[string]any{"sessionId": sessions.Sessions[0].ID}), &active)

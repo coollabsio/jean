@@ -120,6 +120,14 @@ export async function installBackendMock(
             version: 2,
           }
         },
+        close_session: args => {
+          const store = getWorktreeStore(args?.worktreeId as string)
+          store.sessions = store.sessions.filter(s => s.id !== args?.sessionId)
+          if (store.active_session_id === args?.sessionId) {
+            store.active_session_id = (store.sessions[0]?.id as string) ?? null
+          }
+          return store.active_session_id
+        },
         list_worktrees: args => {
           const projectId = (args?.projectId ?? args?.project_id) as
             | string

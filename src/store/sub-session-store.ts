@@ -21,6 +21,9 @@ interface SubSessionState {
   /** Sessions whose narrow strip above the composer is open */
   openStripSessionIds: ReadonlySet<string>
   toggleStripOpen: (sessionId: string) => void
+  /** Sessions whose finished sub-sessions are unfolded */
+  openFinishedSessionIds: ReadonlySet<string>
+  toggleFinishedOpen: (sessionId: string) => void
 }
 
 export const useSubSessionStore = create<SubSessionState>()(set => ({
@@ -47,5 +50,10 @@ export const useSubSessionStore = create<SubSessionState>()(set => ({
   toggleStripOpen: sessionId =>
     set(state => ({
       openStripSessionIds: toggled(state.openStripSessionIds, sessionId),
+    })),
+  openFinishedSessionIds: new Set(),
+  toggleFinishedOpen: sessionId =>
+    set(state => ({
+      openFinishedSessionIds: toggled(state.openFinishedSessionIds, sessionId),
     })),
 }))

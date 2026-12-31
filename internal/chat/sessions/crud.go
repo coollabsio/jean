@@ -298,9 +298,16 @@ func neighborLiveSessionID(sessions []model.Session, removed int) *string {
 // RestoreSession brings back a soft-deleted session and selects it.
 // Repeating it only selects the session; a session removed outright or
 // already purged cannot come back.
-func RestoreSession(rt *core.Runtime, worktreeID, sessionID string) error {
+func RestoreSession(rt *core.Runtime, worktreeID, sessionID string, keepActive bool) error {
 	err := store.WithSessionsMut(rt, worktreeID, func(sessions *model.WorktreeSessions) error {
-		return restoreSessionIn(sessions, sessionID)
+		active := sessions.ActiveSessionID
+		if err := restoreSessionIn(sessions, sessionID); err != nil {
+			return err
+		}
+		if keepActive && active != nil {
+			sessions.ActiveSessionID = active
+		}
+		return nil
 	})
 	if err != nil {
 		return err

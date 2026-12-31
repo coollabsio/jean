@@ -17,6 +17,7 @@ vi.mock('@/lib/transport', async importOriginal => ({
 vi.mock('@/lib/environment', async importOriginal => ({
   ...(await importOriginal<typeof Environment>()),
   hasBackendTransport: () => true,
+  hasBackend: () => true,
 }))
 
 const now = Math.floor(Date.now() / 1000)
@@ -69,27 +70,33 @@ beforeEach(() => {
   useSubSessionStore.setState({
     railPanelSessionIds: new Set(),
     openStripSessionIds: new Set(),
+    openFinishedSessionIds: new Set(),
   })
 })
 
 describe('SubSessionPanel', () => {
-  it('lists the sub-sessions with live status and time, without the last reply', () => {
+  it('lists the sub-sessions with live status and time, without the last reply', async () => {
     render(
       <SubSessionPanel sessionId="lead" sessions={sessions} worktreeId="wt" />
     )
 
     const panel = screen.getByRole('complementary', { name: 'Sub-sessions' })
-    const [first, second, ...rest] = within(panel).getAllByTestId(
-      'linked-session-card'
-    )
+    const [first, ...rest] = within(panel).getAllByTestId('linked-session-card')
     expect(rest).toHaveLength(0)
-    if (!first || !second) throw new Error('expected two sub-session cards')
+    if (!first) throw new Error('expected a sub-session card')
 
     expect(first).toHaveTextContent('Write changelog')
     expect(within(first).getByRole('img', { name: 'Vibing' })).toBeVisible()
     expect(first).toHaveTextContent(/1m [56]s/)
+    expect(
+      within(panel).getByRole('button', { name: /Finished \(1\)/ })
+    ).toBeVisible()
 
-    expect(second).toHaveTextContent('Check CI')
+    await userEvent.click(
+      within(panel).getByRole('button', { name: /Finished \(1\)/ })
+    )
+    const second = within(panel).getByText('Check CI').closest('button')
+    if (!second) throw new Error('expected finished sub-session card')
     expect(within(second).getByRole('img', { name: 'Completed' })).toBeVisible()
     expect(second).toHaveTextContent('2m ago')
     expect(second).not.toHaveTextContent('CI is green on main.')
@@ -103,6 +110,9 @@ describe('SubSessionPanel', () => {
       <SubSessionPanel sessionId="lead" sessions={sessions} worktreeId="wt" />
     )
 
+    await userEvent.click(
+      screen.getByRole('button', { name: /Finished \(1\)/ })
+    )
     await userEvent.click(screen.getByText('Check CI'))
 
     expect(useChatStore.getState().activeSessionIds['wt']).toBe('child-b')
@@ -125,6 +135,7 @@ describe('SubSessionPanel', () => {
         if (command === 'list_sub_session_worktrees') {
           return [worktree('wt', 'base'), worktree('wt-2', 'fuzzy-tiger')]
         }
+        if (command === 'get_worktree') return worktree('wt', 'base')
         if (command === 'get_sessions' && args.worktreeId === 'wt-2') {
           return { worktree_id: 'wt-2', sessions: [away, unrelated] }
         }
@@ -138,8 +149,8 @@ describe('SubSessionPanel', () => {
     await userEvent.click(await screen.findByText('Fix the login bug'))
 
     const cards = screen.getAllByTestId('linked-session-card')
-    expect(cards).toHaveLength(3)
-    expect(cards[2]).toHaveTextContent('fuzzy-tiger')
+    expect(cards).toHaveLength(2)
+    expect(cards[1]).toHaveTextContent('fuzzy-tiger')
     expect(cards[0]).not.toHaveTextContent('base')
     expect(useChatStore.getState().activeSessionIds['wt-2']).toBe('child-c')
     expect(useProjectsStore.getState().selectedWorktreeId).toBe('wt-2')
@@ -159,11 +170,24 @@ describe('SubSessionPanel', () => {
     expect(
       within(rail).getByRole('button', { name: 'Write changelog: Vibing' })
     ).toBeVisible()
+    expect(
+      within(rail).queryByRole('button', { name: 'Check CI: Completed' })
+    ).toBeNull()
     await userEvent.click(
-      within(rail).getByRole('button', { name: 'Check CI: Completed' })
+      within(rail).getByRole('button', {
+        name: 'Show 1 finished sub-session',
+      })
     )
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /Finished \(1\)/ })
+    )
+    await userEvent.click(screen.getByText('Check CI'))
     expect(useChatStore.getState().activeSessionIds['wt']).toBe('child-b')
 
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Collapse session panel' })
+    )
     await userEvent.click(
       screen.getByRole('button', { name: 'Expand session panel' })
     )
@@ -268,6 +292,189 @@ describe('SubSessionPanel', () => {
 
     expect(screen.queryByRole('complementary')).toBeNull()
   })
+
+  it('folds finished sub-sessions and keeps failed ones visible', async () => {
+    const failed = session({
+      id: 'child-f',
+      name: 'Fix build',
+      last_run_status: 'completed',
+      delegated_by: {
+        origin_session_id: 'lead',
+        origin_worktree_id: 'wt',
+        outcome: {
+          status: 'failed',
+          body: 'Build failed.',
+          ended_at: now - 90,
+        },
+      },
+    })
+    render(
+      <SubSessionPanel
+        sessionId="lead"
+        sessions={[lead, running, finished, failed]}
+        worktreeId="wt"
+      />
+    )
+
+    const panel = screen.getByRole('complementary', { name: 'Sub-sessions' })
+    expect(within(panel).getAllByTestId('linked-session-card')).toHaveLength(2)
+    expect(within(panel).getByText('Fix build')).toBeVisible()
+    expect(within(panel).queryByText('Check CI')).toBeNull()
+
+    await userEvent.click(
+      within(panel).getByRole('button', { name: /Finished \(1\)/ })
+    )
+    expect(within(panel).getByText('Check CI')).toBeVisible()
+  })
+
+  it('closes only finished sub-sessions of the same worktree', async () => {
+    const wt = {
+      id: 'wt',
+      name: 'base',
+      path: '/tmp/wt',
+      project_id: 'project',
+    }
+    const wt2 = {
+      id: 'wt-2',
+      name: 'fuzzy-tiger',
+      path: '/tmp/wt-2',
+      project_id: 'project',
+    }
+    const done = (id: string) =>
+      session({
+        id,
+        name: id,
+        last_run_status: 'completed',
+        delegated_by: {
+          origin_session_id: 'lead',
+          origin_worktree_id: 'wt',
+          outcome: { status: 'done', body: '', ended_at: now - 40 },
+        },
+      })
+    const doneA = done('done-a')
+    const doneB = done('done-b')
+    const withBusyChild = done('done-parent')
+    const busyChild = session({
+      id: 'busy-child',
+      name: 'Busy child',
+      last_run_status: 'running',
+      delegated_by: {
+        origin_session_id: 'done-parent',
+        origin_worktree_id: 'wt',
+      },
+    })
+    const nested = done('done-nested')
+    nested.delegated_by = {
+      origin_session_id: 'done-b',
+      origin_worktree_id: 'wt',
+      outcome: { status: 'done', body: '', ended_at: now - 50 },
+    }
+    const away = done('away')
+    const localSessions = [
+      lead,
+      doneA,
+      doneB,
+      nested,
+      withBusyChild,
+      busyChild,
+      unrelated,
+    ]
+    const closed: {
+      worktreeId: string
+      worktreePath: string
+      sessionId: string
+    }[] = []
+    invoke.mockImplementation(
+      async (command: string, args: Record<string, string>) => {
+        if (command === 'list_sub_session_worktrees') return [wt, wt2]
+        if (command === 'get_worktree') return wt
+        if (command === 'get_sessions') {
+          return {
+            worktree_id: args.worktreeId,
+            sessions: args.worktreeId === 'wt-2' ? [away] : [],
+          }
+        }
+        if (command === 'close_session') {
+          closed.push(args as never)
+          return null
+        }
+        throw new Error(`unexpected ${command}`)
+      }
+    )
+    render(
+      <SubSessionPanel
+        sessionId="lead"
+        sessions={localSessions}
+        worktreeId="wt"
+      />
+    )
+
+    await screen.findByRole('button', { name: /Finished \(4\)/ })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Close finished sub-sessions' })
+    )
+
+    expect(closed).toEqual([
+      { worktreeId: 'wt', worktreePath: '/tmp/wt', sessionId: 'done-a' },
+      { worktreeId: 'wt', worktreePath: '/tmp/wt', sessionId: 'done-nested' },
+      { worktreeId: 'wt', worktreePath: '/tmp/wt', sessionId: 'done-b' },
+    ])
+  })
+
+  it('skips a finished sub-session that started to work again', async () => {
+    const done = (id: string) =>
+      session({
+        id,
+        name: id,
+        last_run_status: 'completed',
+        delegated_by: {
+          origin_session_id: 'lead',
+          origin_worktree_id: 'wt',
+          outcome: { status: 'done', body: '', ended_at: now - 40 },
+        },
+      })
+    const first = done('done-first')
+    const second = done('done-second')
+    const wt = {
+      id: 'wt',
+      name: 'base',
+      path: '/tmp/wt',
+      project_id: 'project',
+    }
+    const closed: string[] = []
+    invoke.mockImplementation(
+      async (command: string, args: Record<string, string>) => {
+        if (command === 'list_sub_session_worktrees') return []
+        if (command === 'get_worktree') return wt
+        if (command === 'close_session') {
+          closed.push(args.sessionId ?? '')
+          if (args.sessionId === 'done-first') {
+            useChatStore.setState(state => ({
+              sendingSessionIds: {
+                ...state.sendingSessionIds,
+                'done-second': true,
+              },
+            }))
+          }
+          return null
+        }
+        throw new Error(`unexpected ${command}`)
+      }
+    )
+    render(
+      <SubSessionPanel
+        sessionId="lead"
+        sessions={[lead, first, second]}
+        worktreeId="wt"
+      />
+    )
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Close finished sub-sessions' })
+    )
+
+    expect(closed).toEqual(['done-first'])
+  })
 })
 
 describe('SubSessionStrip', () => {
@@ -285,8 +492,14 @@ describe('SubSessionStrip', () => {
     )
 
     const cards = within(strip).getAllByTestId('linked-session-card')
+    expect(cards).toHaveLength(1)
     expect(cards[0]).toHaveTextContent('Write changelog')
-    expect(cards[1]).toHaveTextContent('Check CI')
+    expect(within(strip).queryByText('Check CI')).toBeNull()
+
+    await userEvent.click(
+      within(strip).getByRole('button', { name: /Finished \(1\)/ })
+    )
+    expect(within(strip).getByText('Check CI')).toBeVisible()
   })
 
   it('opens the parent of a sub-session with one click', async () => {

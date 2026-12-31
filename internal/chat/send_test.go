@@ -959,7 +959,7 @@ func TestSessionScreenshotsSurviveSourceCleanup(t *testing.T) {
 	if _, err := sessions.CloseSession(context.Background(), h.rt, "wt-1", h.wtPath, session.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := sessions.RestoreSession(h.rt, "wt-1", session.ID); err != nil {
+	if err := sessions.RestoreSession(h.rt, "wt-1", session.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := clearSessionHistory(h.rt, "wt-1", session.ID); err != nil {
