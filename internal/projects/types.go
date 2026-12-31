@@ -417,6 +417,9 @@ type Project struct {
 	AutoFixDaily *AutoFixDaily               `json:"auto_fix_daily,omitempty"`
 	Server       *ProjectServer              `json:"server,omitempty"`
 	Magic        *preferences.MagicOverrides `json:"magic,omitempty"`
+	// GitHubViewAddedAt is set (Unix ms) while the project is in the
+	// Issues & PRs view, so every client shows the same projects.
+	GitHubViewAddedAt *uint64 `json:"github_view_added_at,omitempty"`
 }
 
 // EffectiveSentryLinks returns the assigned Sentry projects. A stored list

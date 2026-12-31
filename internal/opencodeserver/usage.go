@@ -24,6 +24,7 @@ const (
 	usageLimitsPath   = "/api/experimental/usage/limits"
 	usageTimeout      = 20 * time.Second
 	usageMaxBody      = 1 << 20
+	usageCacheTTLSecs = 5 * 60
 	rollingWindowSecs = 5 * 60 * 60
 	weeklyWindowSecs  = 7 * 24 * 60 * 60
 )
@@ -77,6 +78,67 @@ func (g goMeters[T]) usage(unix func(T) int64) *GoUsage {
 		Monthly:   window(g.Monthly, 0),
 		FetchedAt: time.Now().Unix(),
 	}
+}
+
+// usageCacheEntry stores a nil Snapshot too: "no Go subscription" costs the same
+// requests to find out.
+type usageCacheEntry struct {
+	CachedAt uint64   `json:"cachedAt"`
+	Snapshot *GoUsage `json:"snapshot"`
+}
+
+// usageCachePath is <cache dir>/jean/usage-cache/opencode.json.
+func usageCachePath() (string, bool) {
+	base, err := os.UserCacheDir()
+	if err != nil {
+		home, herr := os.UserHomeDir()
+		if herr != nil {
+			return "", false
+		}
+		base = filepath.Join(home, ".cache")
+	}
+	return filepath.Join(base, "jean", "usage-cache", "opencode.json"), true
+}
+
+func loadCachedUsage(now uint64) (usage *GoUsage, ok bool) {
+	path, ok := usageCachePath()
+	if !ok {
+		return nil, false
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, false
+	}
+	var entry usageCacheEntry
+	if json.Unmarshal(data, &entry) != nil || now-min(now, entry.CachedAt) > usageCacheTTLSecs {
+		return nil, false
+	}
+	return entry.Snapshot, true
+}
+
+func saveCachedUsage(usage *GoUsage, now uint64) {
+	path, ok := usageCachePath()
+	if !ok {
+		return
+	}
+	_ = os.MkdirAll(filepath.Dir(path), 0o755)
+	if data, err := json.MarshalIndent(usageCacheEntry{CachedAt: now, Snapshot: usage}, "", "  "); err == nil {
+		_ = os.WriteFile(path, data, 0o644)
+	}
+}
+
+// cachedGoUsage is goUsage behind a five-minute disk cache. Errors are not
+// cached.
+func (m *manager) cachedGoUsage(ctx context.Context, rt *core.Runtime) (*GoUsage, error) {
+	if usage, ok := loadCachedUsage(core.NowSecs()); ok {
+		return usage, nil
+	}
+	usage, err := m.goUsage(ctx, rt)
+	if err != nil {
+		return nil, err
+	}
+	saveCachedUsage(usage, core.NowSecs())
+	return usage, nil
 }
 
 // goUsage returns the OpenCode Go usage, or nil without a Go subscription.

@@ -3172,6 +3172,12 @@
       "projectId"
     ]
   },
+  "set_project_github_view": {
+    "args": [
+      "addedAt",
+      "projectId"
+    ]
+  },
   "set_project_magic_review_configs": {
     "args": [
       "configs",

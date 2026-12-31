@@ -5,6 +5,7 @@ import { fireEvent, render, screen } from '@/test/test-utils'
 import { defaultPreferences, type AppPreferences } from '@/types/preferences'
 import type { InlineQuestion } from './inline-question-utils'
 import { ParallelPlanCard } from './ParallelPlanCard'
+import type { PlanTask } from './parallel-plan-utils'
 
 const state = vi.hoisted(() => ({ preferences: null as unknown }))
 
@@ -48,12 +49,22 @@ function preferences(patch: Partial<AppPreferences> = {}): AppPreferences {
 
 const queryClient = new QueryClient()
 
-function renderCard(questions?: InlineQuestion[]) {
+const task = (text: string, patch: Partial<PlanTask> = {}): PlanTask => ({
+  text,
+  picked: true,
+  own: false,
+  ...patch,
+})
+
+function renderCard(
+  questions?: InlineQuestion[],
+  tasks = [task('F1: fix a'), task('F2: fix b')]
+) {
   const onSend = vi.fn()
   render(
     <QueryClientProvider client={queryClient}>
       <ParallelPlanCard
-        parts={['F1: fix a', 'F2: fix b']}
+        tasks={tasks}
         questions={questions}
         sessionId="s"
         disabled={false}
@@ -83,9 +94,13 @@ describe('ParallelPlanCard', () => {
 
   it('uses another model for this start only', () => {
     const onSend = renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'Sub-agent options' }))
     fireEvent.click(
       screen.getByRole('button', { name: 'picker claude-sonnet-5-6' })
     )
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    })
     fireEvent.click(start())
     expect(onSend).toHaveBeenCalledWith(
       expect.stringContaining('model `gpt-6.3-astra`')
@@ -147,13 +162,42 @@ describe('ParallelPlanCard', () => {
     expect(start()).toBeDisabled()
   })
 
+  it('keeps a task of this session out of the sub-sessions', () => {
+    const onSend = renderCard(undefined, [
+      task('F1: fix a'),
+      task('M1: merge', { own: true }),
+      task('T1: slow test', { own: true, picked: false }),
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'Start 1 sub-agent' }))
+    const message = onSend.mock.calls[0]?.[0]
+    expect(message).toMatch(/Run these parts in parallel:\n\n1\. F1: fix a\n\n/)
+    expect(message).toMatch(
+      /yourself in this session[^\n]*\n\n1\. M1: merge\n\n/
+    )
+    expect(message).toMatch(/Do not do these tasks now:\n\n- T1$/)
+  })
+
+  it('runs all tasks in this session, also without a usable sub-agent', () => {
+    state.preferences = preferences({
+      magic_prompt_backends: {
+        ...defaultPreferences.magic_prompt_backends,
+        parallel_execution_backend: 'devin',
+      },
+    })
+    const onSend = renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'Run in this session' }))
+    const message = onSend.mock.calls[0]?.[0]
+    expect(message).toContain('1. F1: fix a\n2. F2: fix b')
+    expect(message).not.toContain('delegate_task')
+  })
+
   it('starts only the picked parts', () => {
     const onSend = renderCard()
     fireEvent.click(screen.getByRole('button', { name: /^F1/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Start 1 sub-agent' }))
     const message = onSend.mock.calls[0]?.[0]
     expect(message).toContain('1. F2: fix b')
-    expect(message).not.toContain('F1')
+    expect(message).toContain('Do not do these tasks now:\n\n- F1')
   })
 
   describe('with a question', () => {
@@ -165,21 +209,31 @@ describe('ParallelPlanCard', () => {
       const onSend = renderCard([{ ...question, multiple: false }])
       pick(/Full/)
       expect(onSend).not.toHaveBeenCalled()
-      pick(/^Send and start 2 sub-agents$/)
+      pick(/^Start 2 sub-agents$/)
       expect(onSend).toHaveBeenCalledTimes(1)
       expect(onSend.mock.calls[0]?.[0]).toMatch(
         /^2\. Full\n[\s\S]*Run these parts in parallel:\n\n1\. F1: fix a/
       )
     })
 
-    it('sends only the answer when all parts are cleared', () => {
+    it('says when the questions have no answer', () => {
       const onSend = renderCard([{ ...question, multiple: true }])
-      pick(/^Run in parallel$/)
+      pick(/^Start 2 sub-agents$/)
+      expect(onSend.mock.calls[0]?.[0]).toContain(
+        'I did not answer the questions.'
+      )
+    })
+
+    it('starts no task when all are cleared', () => {
+      const onSend = renderCard([{ ...question, multiple: true }])
+      pick(/^All next steps$/)
       const send = screen.getByRole('button', { name: 'Send answer' })
       expect(send).toBeDisabled()
       pick(/Hash/)
       fireEvent.click(send)
-      expect(onSend).toHaveBeenCalledWith('1. Hash')
+      expect(onSend).toHaveBeenCalledWith(
+        '1. Hash\n\nDo not do these tasks now, unless my answer asks for them:\n\n- F1\n- F2'
+      )
     })
 
     it('still asks while the preferences load', () => {

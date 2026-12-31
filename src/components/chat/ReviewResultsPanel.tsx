@@ -55,7 +55,7 @@ interface ReviewResultsPanelProps {
   sessionId: string
   isReviewing?: boolean
   onSendFix?: (
-    message: string | string[],
+    messages: string[],
     executionMode: 'plan' | 'yolo',
     options?: ReviewFixOptions
   ) => void
@@ -188,29 +188,6 @@ ${formatBaseBehavior(finding)}
 ${suggestionToApply || '(Please determine the best fix)'}
 
 Please apply this fix to the file.`
-}
-
-function formatCombinedFindingsMessage(
-  findings: { finding: ReviewFinding; id: string }[]
-): string {
-  return `Fix the following ${findings.length} code review findings:
-
-${findings
-  .map(
-    ({ finding, id }) => `
-### ${id}. ${finding.title}
-**File:** ${finding.file}
-**Line:** ${finding.line ?? 'N/A'}
-
-${finding.description}
-${formatBaseBehavior(finding)}
-**Suggested fix:**
-${finding.suggestion ?? '(Please determine the best fix)'}
-`
-  )
-  .join('\n---\n')}
-
-Please apply all these fixes to the codebase.`
 }
 
 function SeverityBadge({ severity }: { severity: string }) {
@@ -506,30 +483,6 @@ export function ReviewResultsPanel({
     }
   }, [selectedReviewEntry])
 
-  const handleSendToChat = useCallback(() => {
-    if (!onSendFix) return
-    const selectedFindings = getSelectedFindings()
-    if (selectedFindings.length === 0) return
-
-    setIsSending(true)
-    try {
-      markSelectedFixed(selectedFindings.map(f => f.originalIndex))
-      onSendFix(
-        formatCombinedFindingsMessage(selectedFindings),
-        fixExecutionMode,
-        reviewFixOptions
-      )
-    } finally {
-      setIsSending(false)
-    }
-  }, [
-    fixExecutionMode,
-    getSelectedFindings,
-    markSelectedFixed,
-    onSendFix,
-    reviewFixOptions,
-  ])
-
   const handleSendSeparately = useCallback(() => {
     if (!onSendFix) return
     const selectedFindings = getSelectedFindings()
@@ -564,8 +517,7 @@ export function ReviewResultsPanel({
         event.key === 'Enter' && (event.metaKey || event.ctrlKey)
       if (sendShortcut) {
         event.preventDefault()
-        if (event.shiftKey) handleSendToChat()
-        else handleSendSeparately()
+        handleSendSeparately()
         return
       }
 
@@ -603,7 +555,6 @@ export function ReviewResultsPanel({
     [
       focusActiveRow,
       handleSendSeparately,
-      handleSendToChat,
       safeActiveIndex,
       sortedFindings,
       toggleExpand,
@@ -936,25 +887,6 @@ export function ReviewResultsPanel({
 
           {/* Footer actions */}
           <div className="flex shrink-0 justify-end gap-2 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={selectedCount === 0 || isSending || !onSendFix}
-              onClick={handleSendToChat}
-            >
-              {isSending ? (
-                <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-              ) : (
-                <MessageSquare className="mr-1.5 size-3.5" />
-              )}
-              Send to Chat ({selectedCount})
-              {showKeyboardHints && (
-                <KbdGroup modHint className="ml-1.5">
-                  <Kbd>⇧</Kbd>
-                  <Kbd>⌘↵</Kbd>
-                </KbdGroup>
-              )}
-            </Button>
             <Button
               size="sm"
               disabled={selectedCount === 0 || isSending || !onSendFix}

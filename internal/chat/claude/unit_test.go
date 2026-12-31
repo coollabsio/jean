@@ -438,11 +438,40 @@ func TestHostForceCloseAfterGrace(t *testing.T) {
 	if s.shouldForceClose(time.Now()) {
 		t.Fatal("closed before grace")
 	}
-	if !s.shouldForceClose(time.Now().Add(pendingSteerGrace)) {
+	if !s.shouldForceClose(time.Now().Add(idleGrace)) {
 		t.Fatal("not closed after grace")
 	}
 	if _, err := s.acceptSteer("late"); err == nil {
 		t.Fatal("steer after force close")
+	}
+}
+
+func TestHostKeepsStdinOpenWhileMonitorRuns(t *testing.T) {
+	const (
+		monitorUse = `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"m1","name":"Monitor","input":{}}]}}`
+		started    = `{"type":"system","subtype":"task_started","task_id":"k1","tool_use_id":"m1"}`
+		ended      = `{"type":"system","subtype":"task_notification","task_id":"k1","tool_use_id":"m1","status":"completed"}`
+	)
+	var s hostState
+	for _, line := range []string{initialEcho, monitorUse, started} {
+		s.onStdoutLine(line)
+	}
+	if s.onStdoutLine(resultLine).closeStdin || s.shouldForceClose(time.Now().Add(time.Hour)) {
+		t.Fatal("closed while the monitor runs")
+	}
+	s.onStdoutLine(ended)
+	// No wake-up turn: the safety net must still end the run.
+	s.onStdoutLine(`{"type":"keep_alive"}`)
+	if s.shouldForceClose(time.Now()) || !s.shouldForceClose(time.Now().Add(idleGrace)) {
+		t.Fatal("idle CLI must close after the grace only")
+	}
+
+	// A background shell is no Monitor and does not hold the run.
+	var shell hostState
+	shell.onStdoutLine(initialEcho)
+	shell.onStdoutLine(started)
+	if !shell.onStdoutLine(resultLine).closeStdin {
+		t.Fatal("background shell held stdin open")
 	}
 }
 

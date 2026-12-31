@@ -289,7 +289,7 @@ describe('SubSessionStrip', () => {
     expect(cards[1]).toHaveTextContent('Check CI')
   })
 
-  it('names the parent of a sub-session while closed', () => {
+  it('opens the parent of a sub-session with one click', async () => {
     render(
       <SubSessionStrip
         sessionId="child-b"
@@ -298,9 +298,36 @@ describe('SubSessionStrip', () => {
       />
     )
 
-    expect(screen.getByTestId('sub-session-strip')).toHaveTextContent(
-      'Parent sessionPlan the release'
+    await userEvent.click(
+      screen.getByRole('button', { name: /Parent session.*Plan the release/ })
     )
+
+    expect(useChatStore.getState().activeSessionIds['wt']).toBe('lead')
+  })
+
+  it('keeps the parent out of the sub-session dropdown of a nested session', async () => {
+    const nested = session({
+      id: 'grandchild',
+      name: 'Read the logs',
+      delegated_by: { origin_session_id: 'child-b', origin_worktree_id: 'wt' },
+    })
+    render(
+      <SubSessionStrip
+        sessionId="child-b"
+        sessions={[...sessions, nested]}
+        worktreeId="wt"
+      />
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: /Sub-sessions/ }))
+    expect(screen.getByTestId('linked-session-card')).toHaveTextContent(
+      'Read the logs'
+    )
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /Parent session/ })
+    )
+    expect(useChatStore.getState().activeSessionIds['wt']).toBe('lead')
   })
 
   it('renders nothing for a session without a parent or sub-sessions', () => {

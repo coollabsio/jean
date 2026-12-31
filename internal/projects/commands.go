@@ -29,6 +29,7 @@ func init() {
 	core.CommandRequired("get_project_branches", []string{"project_id"}, getProjectBranches)
 	core.CommandRequired("list_worktree_branches", []string{"project_id"}, listWorktreeBranches)
 	core.CommandRequired("update_project_settings", []string{"project_id"}, updateProjectSettings)
+	core.CommandRequired("set_project_github_view", []string{"project_id"}, setProjectGitHubView)
 	core.CommandRequired("reorder_projects", []string{"project_ids"}, reorderProjects)
 	core.CommandRequired("reorder_worktrees", []string{"project_id", "worktree_ids"}, reorderWorktrees)
 	core.CommandRequired("rename_worktree", []string{"worktree_id", "new_name"}, renameWorktree)
@@ -369,6 +370,28 @@ func updateProjectSettings(_ context.Context, rt *core.Runtime, a updateProjectS
 	}
 	rt.EmitCacheInvalidation("projects")
 	return &updated, nil
+}
+
+type setProjectGitHubViewArgs struct {
+	ProjectID string  `json:"projectId"`
+	AddedAt   *uint64 `json:"addedAt"` // Unix ms; absent or null removes the project
+}
+
+// setProjectGitHubView adds a project to the Issues & PRs view or removes it.
+func setProjectGitHubView(_ context.Context, rt *core.Runtime, a setProjectGitHubViewArgs) (any, error) {
+	err := UpdateProjectsData(rt, func(data *ProjectsData) error {
+		project := data.FindProject(a.ProjectID)
+		if project == nil {
+			return errProjectNotFound(a.ProjectID)
+		}
+		project.GitHubViewAddedAt = a.AddedAt
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	rt.EmitCacheInvalidation("projects")
+	return nil, nil
 }
 
 type reorderProjectsArgs struct {

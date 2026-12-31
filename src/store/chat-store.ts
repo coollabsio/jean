@@ -104,7 +104,23 @@ type RunStateSlice = Pick<
   | 'executingModes'
   | 'waitingForInputSessionIds'
   | 'runStateVersions'
+  | 'monitorWaits'
 >
+
+function withMonitorWait<T extends Pick<ChatUIState, 'monitorWaits'>>(
+  state: T,
+  sessionId: string,
+  description: string | undefined
+): T {
+  if ((state.monitorWaits[sessionId] ?? '') === (description ?? '')) {
+    return state
+  }
+  const { [sessionId]: _mw, ...rest } = state.monitorWaits
+  return {
+    ...state,
+    monitorWaits: description ? { ...rest, [sessionId]: description } : rest,
+  }
+}
 
 /** The session's run is over: drop every live-turn indicator. */
 function withRunEnded(state: RunStateSlice, sessionId: string): RunStateSlice {
@@ -245,6 +261,7 @@ function withRunState(
   } else if (snapshotMayEndRun(next, sessionId, requestedAt)) {
     next = withRunEnded(next, sessionId)
   }
+  next = withMonitorWait(next, sessionId, runState.waitingForMonitor)
   return withWaitingForInput(next, sessionId, runState.waitingForInput)
 }
 
@@ -509,6 +526,9 @@ interface ChatUIState {
 
   // Sessions currently compacting context
   compactingSessions: Record<string, boolean>
+
+  // Monitors a session waits for after its reply is complete
+  monitorWaits: Record<string, string>
 
   // Sessions marked as "reviewing" (persisted)
   reviewingSessions: Record<string, boolean>
@@ -1013,6 +1033,8 @@ interface ChatUIState {
 
   // Actions - Compaction tracking
   setCompacting: (sessionId: string, compacting: boolean) => void
+  /** An empty description ends the wait. */
+  setMonitorWait: (sessionId: string, description: string) => void
   setLastCompaction: (sessionId: string, trigger: string) => void
   getLastCompaction: (
     sessionId: string
@@ -1098,6 +1120,7 @@ const SESSION_SCOPED_RECORD_KEYS = [
   'deniedMessageContext',
   'lastCompaction',
   'compactingSessions',
+  'monitorWaits',
   'reviewingSessions',
   'sessionStatusOverrides',
   'planFilePaths',
@@ -1286,6 +1309,7 @@ export const useChatStore = create<ChatUIState>()(
       deniedMessageContext: {},
       lastCompaction: {},
       compactingSessions: {},
+      monitorWaits: {},
       reviewingSessions: {},
       sessionStatusOverrides: {},
       planFilePaths: {},
@@ -4284,6 +4308,7 @@ export const useChatStore = create<ChatUIState>()(
                 if (listed.has(sessionId) || !ownsSession(sessionId)) continue
                 if (!snapshotMayEndRun(next, sessionId, requestedAt)) continue
                 next = withRunEnded(next, sessionId)
+                next = withMonitorWait(next, sessionId, undefined)
               }
             }
             for (const runState of states) {
@@ -4679,6 +4704,13 @@ export const useChatStore = create<ChatUIState>()(
           }),
           undefined,
           'setCompacting'
+        ),
+
+      setMonitorWait: (sessionId, description) =>
+        set(
+          state => withMonitorWait(state, sessionId, description),
+          undefined,
+          'setMonitorWait'
         ),
 
       setLastCompaction: (sessionId, trigger) =>

@@ -62,7 +62,7 @@ import {
 } from './inline-question-utils'
 import { InlineQuestionOptions } from './InlineQuestionOptions'
 import { ParallelPlanCard } from './ParallelPlanCard'
-import { splitParallelPlan } from './parallel-plan-utils'
+import { splitParallelPlan, type PlanTask } from './parallel-plan-utils'
 import {
   TOOL_CALL_ROW_CLASS,
   TOOL_CALL_DETAIL_PILL_CLASS,
@@ -133,7 +133,7 @@ type RenderItem =
       latestText: string | null
       /** Numbered question that the latest text asks ("reply with a number") */
       inlineQuestion: InlineQuestions | null
-      parallelParts: string[] | null
+      planTasks: PlanTask[] | null
     }
   | { kind: 'question'; message: ChatMessage; globalIndex: number }
   | {
@@ -844,7 +844,7 @@ export const CompactMessageList = memo(
             key: compactKey,
             latestText: asked?.rest ?? shown,
             inlineQuestion: asked ?? askedBefore,
-            parallelParts: plan?.parts ?? null,
+            planTasks: plan?.tasks ?? null,
           })
           buffer = []
         }
@@ -1223,16 +1223,16 @@ export const CompactMessageList = memo(
                 {showLatestText && (
                   <div className="pb-4">
                     {latestTextMarkdown}
-                    {inlineQuestion && !item.parallelParts && onSendAnswer && (
+                    {inlineQuestion && !item.planTasks && onSendAnswer && (
                       <InlineQuestionOptions
                         questions={inlineQuestion.questions}
                         disabled={isSending}
                         onSend={onSendAnswer}
                       />
                     )}
-                    {item.parallelParts && onSendAnswer && (
+                    {item.planTasks && onSendAnswer && (
                       <ParallelPlanCard
-                        parts={item.parallelParts}
+                        tasks={item.planTasks}
                         questions={inlineQuestion?.questions}
                         worktreeId={worktreeId}
                         sessionId={sessionId}

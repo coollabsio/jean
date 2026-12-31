@@ -257,6 +257,26 @@ func TestReorderProjectsAndWorktrees(t *testing.T) {
 	}
 }
 
+func TestSetProjectGitHubViewIsSharedThroughTheProjectList(t *testing.T) {
+	h := newHarness(t)
+	seedWorktrees(h, t.TempDir())
+
+	h.mustCall("set_project_github_view", `{"projectId":"p","addedAt":1700000000123}`)
+	if out := h.mustCall("list_projects", `{}`); strings.Count(out, `"github_view_added_at":1700000000123`) != 1 {
+		t.Fatalf("projects %s", out)
+	}
+	h.mustCall("set_project_github_view", `{"projectId":"p","addedAt":null}`)
+	if out := h.mustCall("list_projects", `{}`); strings.Contains(out, "github_view_added_at") {
+		t.Fatalf("still added: %s", out)
+	}
+	if ev := h.takeEvents(); len(ev) != 2 || ev[0] != projectsInvalidated {
+		t.Fatalf("events %v", ev)
+	}
+	if _, err := h.call("set_project_github_view", `{"projectId":"nope","addedAt":1}`); err == nil {
+		t.Fatal("unknown project accepted")
+	}
+}
+
 func TestListWorktreesHidesArchived(t *testing.T) {
 	h := newHarness(t)
 	seedWorktrees(h, t.TempDir())

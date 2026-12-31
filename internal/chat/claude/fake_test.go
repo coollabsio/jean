@@ -128,6 +128,27 @@ func runFakeClaude(scenario string, args []string) int {
 				return 0
 			}
 		}
+	case "monitor":
+		// Host mode: a Monitor outlives the reply, a message is answered during
+		// the wait, then the Monitor ends and the CLI starts one more turn.
+		time.Sleep(200 * time.Millisecond)
+		out(`{"type":"user","message":{"role":"user","content":"hi"},"isReplay":true}`)
+		out(`{"type":"system","subtype":"init","session_id":"cs-mon"}`)
+		out(`{"type":"assistant","message":{"content":[{"type":"text","text":"Pushed."},{"type":"tool_use","id":"toolu_m","name":"Monitor","input":{"description":"CI","timeout_ms":60000}}]}}`)
+		out(`{"type":"system","subtype":"task_started","task_id":"task-1","tool_use_id":"toolu_m"}`)
+		out(`{"type":"result","subtype":"success","usage":{"input_tokens":1}}`)
+		if _, err := stdin.ReadString('\n'); err != nil {
+			return 0 // stdin closed too early: the real CLI kills the Monitor
+		}
+		out(`{"type":"user","message":{"role":"user","content":"status?"},"isReplay":true}`)
+		out(`{"type":"assistant","message":{"content":[{"type":"text","text":" Still running."}]}}`)
+		out(`{"type":"result","subtype":"success","usage":{"input_tokens":1}}`)
+		time.Sleep(300 * time.Millisecond)
+		out(`{"type":"system","subtype":"task_notification","task_id":"task-1","tool_use_id":"toolu_m","status":"stopped"}`)
+		out(`{"type":"system","subtype":"init","session_id":"cs-mon"}`)
+		out(`{"type":"assistant","message":{"content":[{"type":"text","text":" CI passed."}]}}`)
+		out(`{"type":"result","subtype":"success","usage":{"input_tokens":1}}`)
+		_, _ = stdin.ReadString('\n')
 	case "delayed":
 		out(`{"type":"system","subtype":"init","session_id":"cs-resumed"}`)
 		out(`{"type":"assistant","message":{"content":[{"type":"text","text":"resumed"}]}}`)

@@ -93,7 +93,7 @@ export const SteeredPromptGroup = memo(function SteeredPromptGroup({
         {!zenMode && (
           <div
             className={cn(
-              'flex shrink-0 items-center gap-1 pr-0.5',
+              'flex max-w-full shrink-0 items-center gap-1 pr-0.5',
               USER_HOVER_REVEAL,
               !showDetails && USER_TAP_HIDDEN
             )}

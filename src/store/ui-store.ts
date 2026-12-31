@@ -711,7 +711,11 @@ export const useUIStore = create<UIState>()(
               t => t !== tab
             )
             if (rightPanelOpenTabs.length === 0) {
-              return { rightPanelOpenTabs, fileBrowserVisible: false }
+              return {
+                rightPanelOpenTabs,
+                rightPanelTab: 'files',
+                fileBrowserVisible: false,
+              }
             }
             if (state.rightPanelTab !== tab) return { rightPanelOpenTabs }
             // Select the neighbor that took the closed tab's place

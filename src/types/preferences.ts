@@ -12,7 +12,7 @@ export interface MagicCodeReviewConfig {
   reasoning_effort?: string | null
   /**
    * Execution mode for sessions created when sending this reviewer's findings
-   * to chat (Send to Chat / Send Separately). Defaults to plan when omitted.
+   * (Send Separately). Defaults to plan when omitted.
    */
   fix_mode?: MagicPromptExecutionMode | null
 }
@@ -1485,7 +1485,7 @@ export function resolveMagicPromptBackend(
   ) as CliBackend | null
 }
 
-/** Who reviews the parts that "Run in parallel" gives to sub-sessions. */
+/** Who reviews the tasks that "Next steps" gives to sub-sessions. */
 export type ParallelReviewMode = 'off' | 'parent' | 'sub_sessions'
 
 // Types that match the Rust AppPreferences struct
@@ -1628,7 +1628,7 @@ export interface AppPreferences {
   yolo_thinking_level: string | null // Thinking level override for yolo mode, null = use session thinking level
   build_effort_level: string | null // Effort level override for build mode (Claude adaptive / Codex), null = use session effort
   yolo_effort_level: string | null // Effort level override for yolo mode (Claude adaptive / Codex), null = use session effort
-  parallel_review_mode?: ParallelReviewMode // Who reviews the parts of "Run in parallel"
+  parallel_review_mode?: ParallelReviewMode // Who reviews the parallel tasks of "Next steps"
   parallel_review_backend?: string | null // Reviewer backend for 'sub_sessions', null = use session backend
   parallel_review_model?: string | null // Reviewer model for 'sub_sessions', null = use session model
   parallel_review_effort_level?: string | null // Reviewer effort or thinking level, null = use model default

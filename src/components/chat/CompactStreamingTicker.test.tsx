@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@/test/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@/test/test-utils'
 import { CompactStreamingTicker } from './CompactStreamingTicker'
+import { useChatStore } from '@/store/chat-store'
 import type { Question, QuestionAnswer } from '@/types/chat'
 
 describe('CompactStreamingTicker', () => {
@@ -22,6 +23,55 @@ describe('CompactStreamingTicker', () => {
     getSubmittedAnswers: vi.fn(() => undefined),
     areQuestionsSkipped: vi.fn(() => false),
   }
+
+  afterEach(() => useChatStore.setState({ monitorWaits: {} }))
+
+  const reply = `All parts are done.\n\n${'Long detail. '.repeat(20)}\n\nThe end.`
+  const monitorTurn = {
+    contentBlocks: [
+      { type: 'tool_use' as const, tool_call_id: 'mon-1' },
+      { type: 'text' as const, text: reply },
+    ],
+    toolCalls: [
+      { id: 'mon-1', name: 'Monitor', input: { description: 'CI run' } },
+    ],
+    streamingContent: reply,
+  }
+
+  it('shows the full reply below the activity while a monitor keeps the run open', () => {
+    render(<CompactStreamingTicker {...baseProps} {...monitorTurn} />)
+    expect(screen.queryByText('The end.')).toBeNull()
+
+    act(() => useChatStore.getState().setMonitorWait('session-1', 'CI run'))
+    expect(screen.getByText('The end.')).toBeVisible()
+    expect(screen.getByRole('button', { name: /Monitor/ })).toBeVisible()
+
+    // Opening the activity must not show the reply twice.
+    fireEvent.click(screen.getByRole('button', { name: /Monitor/ }))
+    expect(screen.getAllByText('The end.')).toHaveLength(1)
+
+    // A new turn makes the ticker compact again.
+    act(() => useChatStore.getState().setMonitorWait('session-1', ''))
+    expect(screen.getByRole('button', { name: /All parts/ })).toBeVisible()
+  })
+
+  it('shows only the newest reply in full after a message during the wait', () => {
+    useChatStore.setState({ monitorWaits: { 'session-1': 'CI run' } })
+    render(
+      <CompactStreamingTicker
+        {...baseProps}
+        {...monitorTurn}
+        contentBlocks={[
+          ...monitorTurn.contentBlocks,
+          { type: 'user_input', text: 'What is the state?' },
+          { type: 'text', text: 'Two of five are complete.' },
+        ]}
+      />
+    )
+    expect(screen.queryByText('The end.')).toBeNull()
+    expect(screen.getByText('Two of five are complete.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Two of five/ })).toBeNull()
+  })
 
   it('shows Jean MCP details from normalized wrapper arguments', () => {
     render(

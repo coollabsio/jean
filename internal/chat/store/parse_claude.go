@@ -248,6 +248,26 @@ func isBlockingTool(name string) bool {
 	return name == "AskUserQuestion" || name == "ExitPlanMode" || name == "CodexPlan" || name == "question"
 }
 
+// TurnSeparator is the text to put before the first text of a later turn in
+// the same run, so it does not join the last line of the turn before it.
+func TurnSeparator(blocks []model.ContentBlock) string {
+	if n := len(blocks); n > 0 && blocks[n-1].Type == model.BlockText {
+		return "\n\n"
+	}
+	return ""
+}
+
+// IsFinalTaskStatus reports whether a task_notification status ends the
+// background task. The CLI reports "stopped" for a Monitor it killed at its
+// timeout.
+func IsFinalTaskStatus(status string) bool {
+	switch status {
+	case "completed", "error", "timeout", "stopped", "failed", "killed":
+		return true
+	}
+	return false
+}
+
 // monitorArms tracks armed Monitor tool calls in arming order. The oldest
 // armed Monitor is the event target.
 type monitorArms struct {
@@ -274,6 +294,13 @@ func (a *monitorArms) disarm(id string) {
 			a.order = append(a.order[:i:i], a.order[i+1:]...)
 			break
 		}
+	}
+}
+
+// setFinished marks whether the turn that armed the Monitors ended.
+func (a *monitorArms) setFinished(finished bool) {
+	for id := range a.finished {
+		a.finished[id] = finished
 	}
 }
 
@@ -316,9 +343,11 @@ type claudeRunParser struct {
 	// turn finished, assistant text is a per-notification wake-up and goes
 	// to the Monitor's event log ("<unix_ms>|<text>" lines, which the UI
 	// reads from tool_call.output after a reload), not into the reply.
-	arms     monitorArms
-	eventLog map[string][]string
-	lastMs   uint64
+	arms monitorArms
+	// turnEnded: a result came and no chat text since.
+	turnEnded bool
+	eventLog  map[string][]string
+	lastMs    uint64
 }
 
 func newClaudeRunParser(run *model.RunEntry) *claudeRunParser {
@@ -369,6 +398,8 @@ func (p *claudeRunParser) line(line string) {
 	case "steered_user_message":
 		if text, ok := jsonStr(msg, "text"); ok {
 			p.blocks = append(p.blocks, model.UserInputBlock(text))
+			// The next turn answers the user; it is not a Monitor wake-up.
+			p.arms.setFinished(false)
 		}
 	case "assistant":
 		// A synthetic API-error message (top-level error code, not a
@@ -404,6 +435,10 @@ func (p *claudeRunParser) line(line string) {
 				chatBuf := ""
 				flush := func() {
 					if chatBuf != "" {
+						if p.turnEnded {
+							p.turnEnded = false
+							chatBuf = TurnSeparator(p.blocks) + chatBuf
+						}
 						p.content += chatBuf
 						p.blocks = append(p.blocks, model.TextBlock(chatBuf))
 						chatBuf = ""
@@ -476,6 +511,10 @@ func (p *claudeRunParser) line(line string) {
 				p.erroredIDs[toolID] = true
 				p.erroredOutputs[toolID] = output
 			}
+			// A Monitor that failed to start never sends events.
+			if isError {
+				p.arms.disarm(toolID)
+			}
 			// An armed Monitor's results go to its event log; its output
 			// is filled from that log at the end.
 			if p.arms.has(toolID) {
@@ -495,9 +534,8 @@ func (p *claudeRunParser) line(line string) {
 	case "result":
 		// Each result closes a turn: later text from armed Monitors is
 		// wake-up text.
-		for id := range p.arms.finished {
-			p.arms.finished[id] = true
-		}
+		p.arms.setFinished(true)
+		p.turnEnded = true
 		if d, ok := jsonU64(msg, "duration_ms"); ok {
 			p.lastMs = saturatingAdd(p.lastMs, d)
 		}
@@ -518,11 +556,8 @@ func (p *claudeRunParser) line(line string) {
 		}
 		// A finished Monitor is disarmed, so a final summary turn after
 		// it lands in the chat.
-		if subtype == "task_notification" && hasToolID {
-			switch jsonStrOr(msg, "status", "") {
-			case "completed", "error", "timeout":
-				p.arms.disarm(toolID)
-			}
+		if subtype == "task_notification" && hasToolID && IsFinalTaskStatus(jsonStrOr(msg, "status", "")) {
+			p.arms.disarm(toolID)
 		}
 	}
 }

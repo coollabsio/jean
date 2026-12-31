@@ -94,7 +94,8 @@ interface ProjectsUIState {
   sidebarDensity: SidebarDensity
   // Left sidebar section headers (Folders, Projects, Servers, Snoozed): true=collapsed
   sidebarSectionCollapsed: Record<string, boolean>
-  // Projects the user added to the Issues & PRs view, in the order they were added
+  // Issues & PRs view projects kept on this device only, for servers that cannot
+  // save them. The shared ones have `github_view_added_at` on the project.
   githubViewProjectIds: string[]
   // Inbox rows reachable by Cmd/Ctrl+1-9 and Cmd/Ctrl+Shift+Arrow
   inboxHasRows: boolean
@@ -162,10 +163,7 @@ interface ProjectsUIState {
   setProjectsExpanded: (ids: readonly string[], expanded: boolean) => void
   setWorktreesExpanded: (ids: readonly string[], expanded: boolean) => void
   setSidebarSectionCollapsed: (id: string, collapsed: boolean) => void
-  /** Removes every copy of a repository, or adds the first one. */
-  toggleGitHubViewProject: (copyIds: string[]) => void
-  /** Moves a repository of the view to its copy on another Jean server. */
-  replaceGitHubViewProject: (projectId: string, nextId: string) => void
+  setGitHubViewProjectIds: (ids: string[]) => void
 
   setAddProjectDialogOpen: (
     open: boolean,
@@ -753,36 +751,8 @@ export const useProjectsStore = create<ProjectsUIState>()(
           'setSidebarSectionCollapsed'
         ),
 
-      toggleGitHubViewProject: copyIds =>
-        set(
-          state => {
-            const others = state.githubViewProjectIds.filter(
-              id => !copyIds.includes(id)
-            )
-            const wasAdded = others.length < state.githubViewProjectIds.length
-            return {
-              githubViewProjectIds: wasAdded
-                ? others
-                : [...others, ...copyIds.slice(0, 1)],
-            }
-          },
-          undefined,
-          'toggleGitHubViewProject'
-        ),
-
-      replaceGitHubViewProject: (projectId, nextId) =>
-        set(
-          state =>
-            projectId === nextId
-              ? state
-              : {
-                  githubViewProjectIds: state.githubViewProjectIds
-                    .filter(id => id !== nextId)
-                    .map(id => (id === projectId ? nextId : id)),
-                },
-          undefined,
-          'replaceGitHubViewProject'
-        ),
+      setGitHubViewProjectIds: githubViewProjectIds =>
+        set({ githubViewProjectIds }, undefined, 'setGitHubViewProjectIds'),
 
       // Dialog actions
       setAddProjectDialogOpen: (open, parentFolderId) => {

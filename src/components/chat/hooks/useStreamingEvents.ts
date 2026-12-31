@@ -8,6 +8,7 @@ import { LOCAL_SERVER_ID } from '@/types/server-resource'
 import { toast } from 'sonner'
 import type { QueryClient } from '@tanstack/react-query'
 import { useChatStore } from '@/store/chat-store'
+import { registerPendingStreamFlusher } from '@/lib/hydrate-running-snapshot'
 import { useUIStore } from '@/store/ui-store'
 import {
   chatQueryKeys,
@@ -68,6 +69,7 @@ import type {
   CodexMcpElicitationRequestEvent,
   CodexDynamicToolCallRequestEvent,
   ApiRetryEvent,
+  MonitorWaitEvent,
   CompactingEvent,
   CompactedEvent,
   BackendRetryEvent,
@@ -716,6 +718,10 @@ export default function useStreamingEvents({
         appendStreamingChunk(sessionId, text)
       }
     }
+
+    const unregisterStreamFlusher = registerPendingStreamFlusher(
+      flushPendingStreamFor
+    )
 
     function scheduleThinkingFlush() {
       if (thinkingRafId !== null || thinkingTimeoutId !== null) return
@@ -2366,6 +2372,15 @@ export default function useStreamingEvents({
       }
     )
 
+    // The reply is complete, but Claude still waits for a Monitor.
+    const unlistenMonitorWait = listen<MonitorWaitEvent>(
+      'chat:monitor_wait',
+      event => {
+        const { session_id, description } = event.payload
+        useChatStore.getState().setMonitorWait(session_id, description)
+      }
+    )
+
     // Claude CLI retries failed API requests silently (can take minutes).
     // Surface each attempt; the toast expires after the retry delay.
     const unlistenApiRetry = listen<ApiRetryEvent>('chat:api-retry', event => {
@@ -2582,6 +2597,7 @@ export default function useStreamingEvents({
     )
 
     return () => {
+      unregisterStreamFlusher()
       // Flush any buffered chunks/thinking before tearing down
       if (
         chunkRafId !== null ||
@@ -2623,6 +2639,7 @@ export default function useStreamingEvents({
       unlistenUserTurn.then(f => f())
       unlistenCompacting.then(f => f())
       unlistenApiRetry.then(f => f())
+      unlistenMonitorWait.then(f => f())
       unlistenCompacted.then(f => f())
       unlistenBackendRetry.then(f => f())
       unlistenWakeupScheduled.then(f => f())

@@ -1496,6 +1496,7 @@ describe('ChatStore', () => {
         'deniedMessageContext',
         'lastCompaction',
         'compactingSessions',
+        'monitorWaits',
         'reviewingSessions',
         'sessionStatusOverrides',
         'planFilePaths',

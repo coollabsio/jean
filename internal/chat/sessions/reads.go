@@ -123,6 +123,7 @@ func GetSessionStatus(rt *core.Runtime, sessionID string) (map[string]any, error
 		"selectedPermissionMode": metadata.SelectedPermissionMode,
 		"waitingForInput":        metadata.WaitingForInput,
 		"waitingForInputType":    metadata.WaitingForInputType,
+		"waitingForMonitor":      registry.MonitorWait(sessionID),
 		"latestRun":              latestRun,
 	}, nil
 }
@@ -159,6 +160,7 @@ func GetRunStates(rt *core.Runtime, sessionIDs []string) ([]model.RunState, erro
 	states := []model.RunState{}
 	for _, persisted := range snapshot() {
 		state := persisted.Resolve(managed[persisted.SessionID])
+		state.WaitingForMonitor = registry.MonitorWait(persisted.SessionID)
 		if explicit || state.Status.IsLive() {
 			states = append(states, state)
 		}

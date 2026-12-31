@@ -26,19 +26,23 @@ import (
 // accepts steer requests on a short Unix socket. It survives Jean quitting,
 // like the plain `cat | claude` pipeline it replaces.
 //
-// Finish rule (hostState): on a result line the host closes the child's
-// stdin (the CLI then exits) unless a steer was written that the CLI has not
-// echoed yet. Each steer is written as steered_user_message when the host
-// accepts it, so a reload sees it at once (the CLI echoes it only at its next
-// turn boundary, which can be minutes later). Replayed user text lines (the
-// initial prompt and steer echoes) are dropped.
+// Finish rule (hostState): on a result line the host closes the child's stdin
+// (the CLI then exits) unless a steer was written that the CLI has not echoed
+// yet, or a Monitor still runs. With stdin closed the CLI kills its Monitors
+// after 10 minutes, and no steer can reach it. When a Monitor ends, the CLI
+// starts one more turn, and its result closes stdin. Each steer is written as
+// steered_user_message when the host accepts it, so a reload sees it at once
+// (the CLI echoes it only at its next turn boundary, which can be minutes
+// later). Replayed user text lines (the initial prompt and steer echoes) are
+// dropped.
 
 // HostArg is the argv marker of the Claude host mode.
 const HostArg = "--jean-claude-host"
 
-// pendingSteerGrace: stdin closes when a steer stays unconsumed this long
-// after a result (safety net; the CLI normally starts the next turn at once).
-const pendingSteerGrace = 30 * time.Second
+// idleGrace: stdin closes when the CLI stays idle this long after a result
+// with no Monitor running (safety net; the CLI normally starts the turn of a
+// pending steer or an ended Monitor at once).
+const idleGrace = 30 * time.Second
 
 // steeredUserMessageLine is the run JSONL line of a steer the host accepted.
 func steeredUserMessageLine(text string) string {
@@ -86,10 +90,58 @@ type stdoutDecision struct {
 
 // hostState is the finish rule and echo filter, free of IO.
 type hostState struct {
-	stdinClosed      bool
-	initialEchoSeen  bool
-	pendingSteers    []string
-	resultWithPendAt *time.Time
+	stdinClosed     bool
+	initialEchoSeen bool
+	pendingSteers   []string
+	monitors        runningMonitors
+	// idleSince is set while the CLI is between turns with stdin open.
+	idleSince *time.Time
+}
+
+// runningMonitors tracks the Monitor tools of a run from its stdout lines.
+type runningMonitors struct {
+	toolUses map[string]bool // Monitor tool_use ids
+	tasks    map[string]bool // running Monitor task ids
+}
+
+// onLine applies one line. It reports whether a Monitor ended.
+func (m *runningMonitors) onLine(v any) bool {
+	switch strOr(v, "type", "") {
+	case "assistant":
+		for _, block := range array(field(v, "message"), "content") {
+			if strOr(block, "type", "") == "tool_use" && strOr(block, "name", "") == "Monitor" {
+				if m.toolUses == nil {
+					m.toolUses, m.tasks = map[string]bool{}, map[string]bool{}
+				}
+				m.toolUses[strOr(block, "id", "")] = true
+			}
+		}
+	case "system":
+		task := strOr(v, "task_id", "")
+		switch strOr(v, "subtype", "") {
+		case "task_started":
+			if m.toolUses[strOr(v, "tool_use_id", "")] {
+				m.tasks[task] = true
+			}
+		case "task_notification":
+			if m.tasks[task] && store.IsFinalTaskStatus(strOr(v, "status", "")) {
+				delete(m.tasks, task)
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// startsTurn reports a line the CLI writes only while a turn runs.
+func startsTurn(v any) bool {
+	switch strOr(v, "type", "") {
+	case "assistant", "stream_event":
+		return true
+	case "system":
+		return strOr(v, "subtype", "") == "init"
+	}
+	return false
 }
 
 // acceptSteer returns the stdin line of a steer, or an error once the turn
@@ -110,11 +162,18 @@ func (s *hostState) rejectLastSteer() {
 }
 
 func (s *hostState) onStdoutLine(line string) stdoutDecision {
-	s.resultWithPendAt = nil
 	keep := stdoutDecision{write: line}
 	v, ok := parseLine(line)
 	if !ok {
 		return keep
+	}
+	if s.monitors.onLine(v) && s.idleSince != nil {
+		// The wait for the wake-up turn starts now.
+		now := time.Now()
+		s.idleSince = &now
+	}
+	if startsTurn(v) {
+		s.idleSince = nil
 	}
 	if _, ok := replayedUserText(v); ok {
 		// The steer line was written on accept; the echo only marks it
@@ -123,29 +182,30 @@ func (s *hostState) onStdoutLine(line string) stdoutDecision {
 			s.pendingSteers = s.pendingSteers[1:]
 		}
 		s.initialEchoSeen = true
+		s.idleSince = nil
 		return stdoutDecision{drop: true}
 	}
 	if strOr(v, "type", "") == "result" && !s.stdinClosed {
-		if len(s.pendingSteers) == 0 {
+		if len(s.pendingSteers) == 0 && len(s.monitors.tasks) == 0 {
 			s.stdinClosed = true
 			keep.closeStdin = true
 			return keep
 		}
 		now := time.Now()
-		s.resultWithPendAt = &now
+		s.idleSince = &now
 	}
 	return keep
 }
 
-// shouldForceClose closes stdin when a steer stays unconsumed after a result
-// with no further output (the CLI would wait forever).
+// shouldForceClose closes stdin when the CLI starts no further turn after a
+// result and no Monitor runs (the CLI would wait forever).
 func (s *hostState) shouldForceClose(now time.Time) bool {
-	if s.resultWithPendAt == nil || s.stdinClosed || now.Sub(*s.resultWithPendAt) < pendingSteerGrace {
+	if s.idleSince == nil || s.stdinClosed || len(s.monitors.tasks) > 0 || now.Sub(*s.idleSince) < idleGrace {
 		return false
 	}
 	s.stdinClosed = true
 	s.pendingSteers = nil
-	s.resultWithPendAt = nil
+	s.idleSince = nil
 	return true
 }
 

@@ -261,10 +261,10 @@ function restoreRunningTurn(sessionId: string, running: ChatMessage): void {
     allowWhileSending: true,
     dedupeReplayedOutput: true,
   })
+  // The merged blocks also hold text that is newer than the snapshot.
   const text =
-    running.content ||
-    (running.content_blocks ?? [])
+    (useChatStore.getState().streamingContentBlocks[sessionId] ?? [])
       .map(block => (block.type === 'text' ? block.text : ''))
-      .join('')
+      .join('') || running.content
   if (text) store.setStreamingContent(sessionId, text)
 }
