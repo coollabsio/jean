@@ -151,6 +151,82 @@ describe('parseInlineQuestions with several questions', () => {
     ])
   })
 
+  it('gives one cue to the questions below it, not to the test steps above', () => {
+    const steps = '### How to test\n\n1. Sign in.\n2. Click `Deploy`.'
+    const parsed = parseInlineQuestions(
+      [
+        steps,
+        '',
+        'Reply with a number:',
+        '',
+        '**1. Do I push it?** It publishes only a test image.',
+        '1. Yes',
+        '2. No',
+        '',
+        '**2. What is next?**',
+        '1. Previews',
+        '2. Tags',
+        '',
+        '3. Which branch?',
+        '1. main',
+        '2. next',
+      ].join('\n')
+    )
+    expect(parsed).toEqual({
+      questions: [
+        {
+          question: '1. Do I push it? It publishes only a test image.',
+          options: ['Yes', 'No'],
+          multiple: false,
+        },
+        {
+          question: '2. What is next?',
+          options: ['Previews', 'Tags'],
+          multiple: false,
+        },
+        {
+          question: '3. Which branch?',
+          options: ['main', 'next'],
+          multiple: false,
+        },
+      ],
+      rest: steps,
+    })
+  })
+
+  it('does not read test steps as options when a cue follows them', () => {
+    const steps = '### How to test\n1. Sign in.\n2. Click it.\n\n'
+    expect(parseInlineQuestions(`${steps}Reply with the number.`)).toBeNull()
+    expect(
+      parseInlineQuestions(
+        `${steps}What next? Reply with a number:\n1. A\n2. B`
+      )?.questions
+    ).toEqual([
+      { question: 'What next?', options: ['A', 'B'], multiple: false },
+    ])
+  })
+
+  it('keeps a table row above the cue in the text', () => {
+    const table = '| Risk | Note |\n| --- | --- |\n| Cost | High |'
+    expect(
+      parseInlineQuestions(`${table}\n\nReply with a number:\n1. A\n2. B`)
+    ).toEqual({
+      questions: [
+        { question: 'Choose an option', options: ['A', 'B'], multiple: false },
+      ],
+      rest: table,
+    })
+  })
+
+  it('reads a list with more options than the prompt asks for', () => {
+    const list = Array.from({ length: 9 }, (_, i) => `${i + 1}. Area ${i + 1}`)
+    expect(
+      parseInlineQuestions(
+        `Which area?\nReply with one or more numbers:\n${list.join('\n')}`
+      )?.questions[0]?.options
+    ).toHaveLength(9)
+  })
+
   it('answers each question with its picks in order', () => {
     const asked = parseInlineQuestions(text)
     if (!asked) throw new Error('missing fixture')

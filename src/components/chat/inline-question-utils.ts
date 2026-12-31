@@ -7,7 +7,11 @@ const REPLY_CUE_RE =
 const MULTIPLE_CUE_RE =
   /\breply with (?:one or more|any) |\b(?:numbers|options)\b/i
 const ITEM_RE = /^\s{0,3}(\d{1,2})[.)]\s+(.+?)\s*$/
-const MAX_OPTIONS = 8
+const HOW_TO_TEST_RE = /^\s*#{1,6}\s+How to test\b/i
+/** Table rows and code fences are never the question. */
+const NOT_QUESTION_RE = /^\s*(?:\||```)/
+// The prompt asks for 8 at most, but models sometimes write more
+const MAX_OPTIONS = 12
 
 export interface InlineQuestion {
   /** Last line before the list, without the cue */
@@ -49,35 +53,57 @@ function nearestLine(lines: string[], from: number, step: 1 | -1): number {
   return -1
 }
 
+/** True when the cue on this line is about the text below it. */
+function introducesNext(lines: string[], cue: number): boolean {
+  const next = lines[nearestLine(lines, cue + 1, 1)]
+  if (next === undefined) return false
+  return /:\W*$/.test(lines[cue] ?? '') || ITEM_RE.exec(next)?.[1] === '1'
+}
+
 /**
  * True for a numbered question line ("3. Which rule?"): it has the reply cue,
- * or the next line is a cue that starts a new "1." list. Such a line is not an
- * option of the list above it.
+ * or a new "1." list starts below it (after a cue, or directly when the line
+ * has a question mark). Such a line is not an option of the list above it.
  */
 function isNumberedQuestion(lines: string[], index: number): boolean {
   const line = lines[index] ?? ''
   if (!ITEM_RE.test(line)) return false
   if (REPLY_CUE_RE.test(line)) return true
   const cue = nearestLine(lines, index + 1, 1)
+  if (line.includes('?') && ITEM_RE.exec(lines[cue] ?? '')?.[1] === '1')
+    return true
   const cueLine = lines[cue] ?? ''
   if (!REPLY_CUE_RE.test(cueLine) || ITEM_RE.test(cueLine)) return false
   const next = nearestLine(lines, cue + 1, 1)
   return ITEM_RE.exec(lines[next] ?? '')?.[1] === '1'
 }
 
-/** Numbered lists of 2+ items with a reply cue on the line before or after. */
+/**
+ * Numbered lists of 2+ items with a reply cue on the line before or after, or
+ * below a question line when one cue introduces several questions.
+ */
 function cuedLists(lines: string[]): NumberedList[] {
   const found: NumberedList[] = []
   let current: NumberedList | null = null
+  // Last cue with a text line (not a list) below it
+  let sharedCue = -1
 
   const closeList = () => {
     if (!current || current.options.length < 2) return
     const before = nearestLine(lines, current.start - 1, -1)
+    const beforeLine = lines[before] ?? ''
+    // Test steps are never options
+    if (HOW_TO_TEST_RE.test(beforeLine)) return
     const after = nearestLine(lines, current.end + 1, 1)
-    const cue = [before, after].find(
-      i => i >= 0 && REPLY_CUE_RE.test(lines[i] ?? '')
+    let cue = -1
+    if (REPLY_CUE_RE.test(beforeLine)) cue = before
+    else if (
+      REPLY_CUE_RE.test(lines[after] ?? '') &&
+      !introducesNext(lines, after)
     )
-    if (cue !== undefined) found.push({ ...current, cue })
+      cue = after
+    else if (beforeLine.includes('?')) cue = sharedCue
+    if (cue >= 0) found.push({ ...current, cue })
   }
 
   for (const [index, line] of lines.entries()) {
@@ -87,6 +113,12 @@ function cuedLists(lines: string[]): NumberedList[] {
       if (line.trim() && !/^\s{2,}\S/.test(line)) {
         closeList()
         current = null
+        if (
+          REPLY_CUE_RE.test(line) &&
+          !plain(withoutCue(line)) &&
+          introducesNext(lines, index)
+        )
+          sharedCue = index
       }
       continue
     }
@@ -110,7 +142,7 @@ function cuedLists(lines: string[]): NumberedList[] {
 /**
  * Questions that a backend asked as text: each one is a question line,
  * a reply cue ("Reply with a number:" or "Reply with one or more numbers:"),
- * and a numbered list of 2 to 8 options. Null when the text has no such
+ * and a numbered list of 2 to 12 options. Null when the text has no such
  * question.
  */
 export function parseInlineQuestions(text: string): InlineQuestions | null {
@@ -129,8 +161,9 @@ export function parseInlineQuestions(text: string): InlineQuestions | null {
     // previous list), without the cue
     let questionIndex = -1
     for (let i = list.start - 1; i > previousEnd; i--) {
-      if (plain(withoutCue(lines[i] ?? ''))) {
-        questionIndex = i
+      const line = lines[i] ?? ''
+      if (plain(withoutCue(line))) {
+        if (!NOT_QUESTION_RE.test(line)) questionIndex = i
         break
       }
     }
