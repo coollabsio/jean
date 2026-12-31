@@ -1680,23 +1680,18 @@ const ChatWindowContent = memo(function ChatWindowContent({
     isSending,
   })
 
-  // Opens new session(s) and sends review fix message(s) there.
-  // Pass a string for one combined fix, or string[] to send each finding separately.
+  // Opens one new session per review fix message and sends the message there.
   // Prefer the selected reviewer's backend/model (multi-review) so MiniMax/Grok
   // findings keep the same auth path as the review job (issue #630).
   const handleReviewFix = useCallback(
     async (
-      messageOrMessages: string | string[],
+      fixMessages: string[],
       executionMode: 'plan' | 'yolo',
       options?: { backend?: string; model?: string }
     ) => {
       if (!activeSessionId || !activeWorktreeId || !activeWorktreePath) return
 
-      const messages = (
-        Array.isArray(messageOrMessages)
-          ? messageOrMessages
-          : [messageOrMessages]
-      ).filter(message => message.trim().length > 0)
+      const messages = fixMessages.filter(message => message.trim().length > 0)
       if (messages.length === 0) return
 
       // Mark the current session as no longer reviewing

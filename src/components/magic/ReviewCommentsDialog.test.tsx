@@ -197,12 +197,12 @@ describe('ReviewCommentsDialog', () => {
     )
   })
 
-  it('clears send loading state when reopened after sending comments to chat', async () => {
+  it('clears send loading state when reopened after sending comments', async () => {
     const user = userEvent.setup()
     const { rerender } = render(<ReviewCommentsDialog />)
 
     const sendButton = await screen.findByRole('button', {
-      name: /send to chat/i,
+      name: /send separately/i,
     })
     expect(sendButton).toBeEnabled()
 
@@ -217,7 +217,7 @@ describe('ReviewCommentsDialog', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('button', { name: /send to chat/i })
+        screen.getByRole('button', { name: /send separately/i })
       ).toBeEnabled()
     })
   })
@@ -258,7 +258,7 @@ describe('ReviewCommentsDialog', () => {
 
     try {
       render(<ReviewCommentsDialog />)
-      await screen.findByRole('button', { name: /send to chat/i })
+      await screen.findByRole('button', { name: /send separately/i })
 
       await user.keyboard('{Meta>}{Enter}{/Meta}')
 
@@ -273,7 +273,9 @@ describe('ReviewCommentsDialog', () => {
       expect(detail.prompts).toHaveLength(2)
       expect(detail.prompts[0]).toContain('Please fix this')
       expect(detail.prompts[1]).toContain('Second comment body')
-      expect(detail.prompt).toBeUndefined()
+      expect(detail.prompts[0]).toContain('resolveReviewThread')
+      expect(detail.prompts[0]).toContain('coderabbitai')
+      expect(detail.prompts[0]).toContain('verified and pushed')
     } finally {
       window.removeEventListener('magic-command', magicCommand)
     }
@@ -286,10 +288,10 @@ describe('ReviewCommentsDialog', () => {
 
     try {
       const { rerender } = render(<ReviewCommentsDialog />)
-      await screen.findByRole('button', { name: /send to chat/i })
+      await screen.findByRole('button', { name: /send separately/i })
 
       await user.click(screen.getByRole('button', { name: 'pick codex' }))
-      await user.click(screen.getByRole('button', { name: /send to chat/i }))
+      await user.click(screen.getByRole('button', { name: /send separately/i }))
 
       await waitFor(() => {
         expect(magicCommand).toHaveBeenCalledTimes(1)
@@ -305,10 +307,10 @@ describe('ReviewCommentsDialog', () => {
 
       await waitFor(() => {
         expect(
-          screen.getByRole('button', { name: /send to chat/i })
+          screen.getByRole('button', { name: /send separately/i })
         ).toBeEnabled()
       })
-      await user.click(screen.getByRole('button', { name: /send to chat/i }))
+      await user.click(screen.getByRole('button', { name: /send separately/i }))
 
       await waitFor(() => {
         expect(magicCommand).toHaveBeenCalledTimes(2)
@@ -329,7 +331,7 @@ describe('ReviewCommentsDialog', () => {
 
     try {
       render(<ReviewCommentsDialog />)
-      await screen.findByRole('button', { name: /send to chat/i })
+      await screen.findByRole('button', { name: /send separately/i })
 
       await user.keyboard('{Meta>}{Enter}{/Meta}')
 
@@ -357,7 +359,7 @@ describe('ReviewCommentsDialog', () => {
 
     try {
       render(<ReviewCommentsDialog />)
-      await screen.findByRole('button', { name: /send to chat/i })
+      await screen.findByRole('button', { name: /send separately/i })
 
       await user.keyboard('{Meta>}{Enter}{/Meta}')
 
@@ -388,54 +390,16 @@ describe('ReviewCommentsDialog', () => {
     }
   })
 
-  it('uses shift+cmd+enter to send selected comments to chat', async () => {
-    const user = userEvent.setup()
-    const magicCommand = vi.fn()
-    window.addEventListener('magic-command', magicCommand)
-
-    try {
-      render(<ReviewCommentsDialog />)
-      await screen.findByRole('button', { name: /send separately/i })
-
-      await user.keyboard('{Shift>}{Meta>}{Enter}{/Meta}{/Shift}')
-
-      await waitFor(() => {
-        expect(magicCommand).toHaveBeenCalledTimes(1)
-      })
-      const detail = (magicCommand.mock.calls[0]?.[0] as CustomEvent).detail
-      expect(detail).toMatchObject({
-        command: 'review-comments',
-        executionMode: 'yolo',
-      })
-      expect(detail.prompt).toContain('Please fix this')
-      expect(detail.prompt).toContain('Second comment body')
-      expect(detail.prompt).toContain('resolveReviewThread')
-      expect(detail.prompt).toContain('coderabbitai')
-      expect(detail.prompt).toContain('verified and pushed')
-      expect(detail.prompts).toBeUndefined()
-    } finally {
-      window.removeEventListener('magic-command', magicCommand)
-    }
-  })
-
   it('shows modifier-held hints on actions, no key legend, no cancel button', async () => {
     render(<ReviewCommentsDialog />)
 
-    await screen.findByRole('button', { name: /send to chat/i })
-
-    expect(
-      screen.getAllByRole('button', { name: /send (to chat|separately)/i })
-    ).toEqual([
-      screen.getByRole('button', { name: /send to chat/i }),
-      screen.getByRole('button', { name: /send separately/i }),
-    ])
+    await screen.findByRole('button', { name: /send separately/i })
 
     expect(
       screen.queryByRole('button', { name: /cancel/i })
     ).not.toBeInTheDocument()
     expect(screen.queryByText('↑/↓')).not.toBeInTheDocument()
     expect(screen.getByText('⌘').closest('[data-mod-hint]')).not.toBeNull()
-    expect(screen.getByText('⇧').closest('[data-mod-hint]')).not.toBeNull()
   })
 
   it('defaults to open review comments and hides resolved/outdated', async () => {

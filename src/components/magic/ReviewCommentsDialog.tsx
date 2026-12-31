@@ -765,9 +765,8 @@ export function ReviewCommentsDialog() {
 
   const dispatchReviewCommentsPrompts = useCallback(
     (detail: {
-      prompt?: string
-      prompts?: string[]
-      executionMode?: 'plan' | 'build' | 'yolo'
+      prompts: string[]
+      executionMode: 'plan' | 'build' | 'yolo'
     }) => {
       const fullDetail = { ...detail, override: modelOverride ?? undefined }
       setIsSending(false)
@@ -789,8 +788,8 @@ export function ReviewCommentsDialog() {
         void startSessionsInBackground(
           selectedWorktreeId,
           worktree.path,
-          detail.prompts ?? (detail.prompt ? [detail.prompt] : []),
-          detail.executionMode ?? reviewCommentsExecutionMode
+          detail.prompts,
+          detail.executionMode
         )
       }
     },
@@ -800,28 +799,8 @@ export function ReviewCommentsDialog() {
       worktree?.path,
       modelOverride,
       startSessionsInBackground,
-      reviewCommentsExecutionMode,
     ]
   )
-
-  const handleSendToChat = useCallback(() => {
-    if (!prNumber) return
-
-    const formatted = getSelectedFormattedComments()
-    if (formatted.length === 0) return
-
-    setIsSending(true)
-    dispatchReviewCommentsPrompts({
-      prompt: buildPrompt(formatted.join('\n\n---\n\n')),
-      executionMode: reviewCommentsExecutionMode,
-    })
-  }, [
-    prNumber,
-    getSelectedFormattedComments,
-    dispatchReviewCommentsPrompts,
-    buildPrompt,
-    reviewCommentsExecutionMode,
-  ])
 
   const handleSendSeparately = useCallback(() => {
     if (!prNumber) return
@@ -850,11 +829,7 @@ export function ReviewCommentsDialog() {
         event.key === 'Enter' && (event.metaKey || event.ctrlKey)
       if (sendShortcut) {
         event.preventDefault()
-        if (event.shiftKey) {
-          handleSendToChat()
-        } else {
-          handleSendSeparately()
-        }
+        handleSendSeparately()
         return
       }
 
@@ -904,7 +879,6 @@ export function ReviewCommentsDialog() {
       error,
       filteredInlineEntries,
       handleSendSeparately,
-      handleSendToChat,
       phase,
       tab,
       toggleConversationExpand,
@@ -1316,39 +1290,21 @@ export function ReviewCommentsDialog() {
                   }
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2 sm:flex">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-9 sm:h-8"
-                  disabled={activeSelectedCount === 0 || isSending}
-                  onClick={handleSendToChat}
-                >
-                  {isSending && (
-                    <Loader2 className="size-3.5 mr-1.5 animate-spin" />
-                  )}
-                  Send to Chat ({activeSelectedCount})
-                  <KbdGroup modHint className="ml-1.5">
-                    <Kbd>⇧</Kbd>
-                    <Kbd>⌘↵</Kbd>
-                  </KbdGroup>
-                </Button>
-                <Button
-                  size="sm"
-                  className="h-9 sm:h-8"
-                  disabled={activeSelectedCount === 0 || isSending}
-                  onClick={handleSendSeparately}
-                >
-                  {isSending && (
-                    <Loader2 className="size-3.5 mr-1.5 animate-spin" />
-                  )}
-                  Send Separately ({activeSelectedCount})
-                  <KbdGroup modHint className="ml-1.5">
-                    <Kbd>⌘</Kbd>
-                    <Kbd>↵</Kbd>
-                  </KbdGroup>
-                </Button>
-              </div>
+              <Button
+                size="sm"
+                className="h-9 sm:h-8"
+                disabled={activeSelectedCount === 0 || isSending}
+                onClick={handleSendSeparately}
+              >
+                {isSending && (
+                  <Loader2 className="size-3.5 mr-1.5 animate-spin" />
+                )}
+                Send Separately ({activeSelectedCount})
+                <KbdGroup modHint className="ml-1.5">
+                  <Kbd>⌘</Kbd>
+                  <Kbd>↵</Kbd>
+                </KbdGroup>
+              </Button>
             </div>
           </>
         )}

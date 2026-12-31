@@ -12,7 +12,7 @@ export interface MagicCodeReviewConfig {
   reasoning_effort?: string | null
   /**
    * Execution mode for sessions created when sending this reviewer's findings
-   * to chat (Send to Chat / Send Separately). Defaults to plan when omitted.
+   * (Send Separately). Defaults to plan when omitted.
    */
   fix_mode?: MagicPromptExecutionMode | null
 }
