@@ -38,10 +38,10 @@ describe('runBulkInvestigation', () => {
     vi.clearAllMocks()
   })
 
-  it('starts the next item only after the previous worktree is created', async () => {
+  it('starts items in parallel up to the limit', async () => {
     const started: string[] = []
     const run = runBulkInvestigation(
-      ['a', 'b'],
+      ['a', 'b', 'c', 'd', 'e'],
       'issue',
       'issues',
       async id => {
@@ -50,20 +50,24 @@ describe('runBulkInvestigation', () => {
       }
     )
 
-    await vi.waitFor(() => expect(started).toEqual(['a']))
+    await vi.waitFor(() => expect(started).toEqual(['a', 'b', 'c', 'd']))
+    // A slot stays taken until its worktree exists, not until start() returns.
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(started).toHaveLength(4)
+
+    emit('worktree:created', { worktree: worktree('c') })
+    await vi.waitFor(() => expect(started).toEqual(['a', 'b', 'c', 'd', 'e']))
     expect(mocks.toast.loading).toHaveBeenLastCalledWith(
-      'Starting investigation 1 of 2 issues…',
+      'Starting investigations: 1 of 5 issues done…',
       { id: 'toast-id' }
     )
 
-    emit('worktree:created', { worktree: worktree('a') })
-    await vi.waitFor(() => expect(started).toEqual(['a', 'b']))
-
-    emit('worktree:created', { worktree: worktree('b') })
+    for (const id of ['e', 'a', 'd', 'b'])
+      emit('worktree:created', { worktree: worktree(id) })
     await run
 
     expect(mocks.toast.success).toHaveBeenCalledWith(
-      'Investigating 2 issues in background',
+      'Investigating 5 issues in background',
       { id: 'toast-id' }
     )
     expect(mocks.handlers.get('worktree:created')?.size).toBe(0)
@@ -98,7 +102,7 @@ describe('runBulkInvestigation', () => {
     emit('worktree:error', { id: 'a', project_id: 'p', error: 'git failed' })
     await vi.waitFor(() =>
       expect(mocks.toast.loading).toHaveBeenLastCalledWith(
-        'Starting investigation 3 of 3 issues…',
+        'Starting investigations: 2 of 3 issues done…',
         { id: 'toast-id' }
       )
     )

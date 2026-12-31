@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/coollabsio/jean/internal/platform"
 	"github.com/coollabsio/jean/internal/projects"
@@ -220,5 +221,19 @@ func TestFindOpenPRForBranchUsesFakeGh(t *testing.T) {
 	}
 	if calls := ghCalls(t, log); len(calls) != 1 || calls[0] != "pr list --state open --head feat --json number,url,title,isCrossRepository,headRepositoryOwner --limit 30" {
 		t.Fatalf("gh calls %q", calls)
+	}
+}
+
+func TestCreateWorktreeRetriesConfigLock(t *testing.T) {
+	r := newPRRepos(t)
+	lock := filepath.Join(r.clone, ".git", "config.lock")
+	writeFile(t, lock, "")
+	time.AfterFunc(200*time.Millisecond, func() { _ = os.Remove(lock) })
+	// A remote base makes git write the branch's upstream to .git/config.
+	if err := createWorktree(r.clone, filepath.Join(r.root, "wt"), "feature", "origin/main"); err != nil {
+		t.Fatal(err)
+	}
+	if got := configuredBranchRemote(r.clone, "feature"); got != "origin" {
+		t.Fatalf("upstream remote = %q", got)
 	}
 }

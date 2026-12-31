@@ -10,6 +10,7 @@ import (
 	"math/big"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/coollabsio/jean/internal/cli/gh"
 	"github.com/coollabsio/jean/internal/core"
@@ -239,6 +240,32 @@ func cwPRLocalBranchName(projectPath string, prNumber uint32, headRef, baseRef s
 	return headRef, false
 }
 
+// prBranchClaims holds the local branch names of PR checkouts in progress,
+// keyed by project path and branch. PRs from different forks can have the same
+// head name (patch-1), and git knows the branch only after the checkout.
+var prBranchClaims = struct {
+	sync.Mutex
+	names map[[2]string]bool
+}{names: map[[2]string]bool{}}
+
+// cwClaimPRLocalBranch is cwPRLocalBranchName that also avoids the names of
+// other checkouts in progress. Call release after the checkout ends.
+func cwClaimPRLocalBranch(projectPath string, prNumber uint32, headRef, baseRef string) (local string, collision bool, release func()) {
+	prBranchClaims.Lock()
+	defer prBranchClaims.Unlock()
+	local, collision = cwPRLocalBranchName(projectPath, prNumber, headRef, baseRef)
+	if !collision && prBranchClaims.names[[2]string{projectPath, local}] {
+		local, collision = fmt.Sprintf("pr-%d-%s", prNumber, headRef), true
+	}
+	key := [2]string{projectPath, local}
+	prBranchClaims.names[key] = true
+	return local, collision, func() {
+		prBranchClaims.Lock()
+		defer prBranchClaims.Unlock()
+		delete(prBranchClaims.names, key)
+	}
+}
+
 // cwUniqueSuffixName returns name-<4 random
 // alphanumerics>, free both as a worktree name and as a git branch.
 func cwUniqueSuffixName(name, projectPath, projectID string, data *projects.ProjectsData) string {
@@ -316,7 +343,7 @@ func (j *cwJob) run(rt *core.Runtime) {
 	var pushRemote, pushBranch *string
 	if j.ctx.PR != nil {
 		var err error
-		if branch, err = j.checkoutPR(rt, tempBranch); err != nil {
+		if branch, _, err = j.checkoutPR(rt, tempBranch); err != nil {
 			log.Printf("Background: Failed to checkout PR: %v", err)
 			j.fail(rt, err.Error())
 			return
@@ -429,13 +456,13 @@ func (j *cwJob) reportBranchExists(rt *core.Runtime) {
 
 // checkoutPR switches the new worktree from tempBranch to the PR branch and
 // deletes tempBranch. On failure it removes the worktree and tempBranch.
-func (j *cwJob) checkoutPR(rt *core.Runtime, tempBranch string) (string, error) {
+// collision reports that the branch could not take the PR's head name.
+func (j *cwJob) checkoutPR(rt *core.Runtime, tempBranch string) (branch string, collision bool, err error) {
 	pr := j.ctx.PR
-	local, collision := cwPRLocalBranchName(j.projectPath, pr.Number, pr.HeadRefName, pr.BaseRefName)
+	local, collision, release := cwClaimPRLocalBranch(j.projectPath, pr.Number, pr.HeadRefName, pr.BaseRefName)
+	defer release()
 	cleanupStaleBranch(j.projectPath, local)
 
-	var branch string
-	var err error
 	if collision {
 		// gh pr checkout would fetch into the conflicting ref: fetch the PR
 		// head into the alternative name with plain git instead.
@@ -451,12 +478,12 @@ func (j *cwJob) checkoutPR(rt *core.Runtime, tempBranch string) (string, error) 
 	if err != nil {
 		_ = removeWorktree(j.projectPath, j.path)
 		_ = deleteBranch(j.projectPath, tempBranch)
-		return "", err
+		return "", collision, err
 	}
 	if err := deleteBranch(j.projectPath, tempBranch); err != nil {
 		log.Printf("Background: Failed to delete temp branch %s: %v", tempBranch, err)
 	}
-	return branch, nil
+	return branch, collision, nil
 }
 
 // record is the worktree record for this job.

@@ -8,6 +8,9 @@ import type {
 
 const WORKTREE_READY_TIMEOUT_MS = 120_000
 
+/** How many worktrees a bulk investigation creates at the same time. */
+const BULK_INVESTIGATE_CONCURRENCY = 4
+
 /** Shared toast summary after a multi-select bulk investigate run. */
 export function reportBulkInvestigateResults(
   toastId: string | number,
@@ -89,10 +92,10 @@ export async function trackWorktreeCreations(): Promise<WorktreeCreationTracker>
 }
 
 /**
- * Starts a bulk investigation one item at a time and shows the progress in a
- * loading toast. When an item creates a worktree, the next item starts only
- * after the backend reports that worktree as created (or failed), so a large
- * selection does not set up many worktrees and sessions at the same time.
+ * Starts a bulk investigation in parallel and shows the progress in a loading
+ * toast. An item holds its slot until the backend reports its worktree as
+ * created (or failed), so a large selection creates at most
+ * BULK_INVESTIGATE_CONCURRENCY worktrees at the same time.
  */
 export async function runBulkInvestigation<T>(
   items: T[],
@@ -108,14 +111,11 @@ export async function runBulkInvestigation<T>(
   const tracker = await trackWorktreeCreations()
 
   let succeeded = 0
-  try {
-    for (const [index, item] of items.entries()) {
-      if (total > 1) {
-        toast.loading(
-          `Starting investigation ${index + 1} of ${total} ${noun}…`,
-          { id: toastId }
-        )
-      }
+  let done = 0
+  // The workers share one iterator, so each item starts once, in order.
+  const queue = items.values()
+  const work = async () => {
+    for (const item of queue) {
       try {
         const worktree = await start(item)
         await tracker.waitFor(worktree.id)
@@ -123,7 +123,19 @@ export async function runBulkInvestigation<T>(
       } catch {
         // Counted as failed in the summary toast.
       }
+      done++
+      if (done < total) {
+        toast.loading(
+          `Starting investigations: ${done} of ${total} ${noun} done…`,
+          { id: toastId }
+        )
+      }
     }
+  }
+  try {
+    await Promise.all(
+      Array.from({ length: BULK_INVESTIGATE_CONCURRENCY }, work)
+    )
   } finally {
     tracker.stop()
   }

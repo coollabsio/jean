@@ -258,13 +258,15 @@ func gitProvider(repoPath string) projects.GitProvider {
 // Worktree creation
 // =============================================================================
 
-const worktreeCreateAttempts = 4
+const configLockAttempts = 4
 
 // worktreeCreateMu serializes `git worktree add` across the process, like
 // WORKTREE_CREATE_LOCK: concurrent adds race on .git/config.lock.
 var worktreeCreateMu sync.Mutex
 
-func isRetryableWorktreeCreateError(stderr string) bool {
+// isConfigLockError reports whether git failed because another git process
+// held .git/config.lock. git does not wait for that lock.
+func isConfigLockError(stderr string) bool {
 	lower := strings.ToLower(stderr)
 	return strings.Contains(lower, "could not lock config file") ||
 		strings.Contains(lower, "config.lock") ||
@@ -272,10 +274,23 @@ func isRetryableWorktreeCreateError(stderr string) bool {
 		strings.Contains(lower, "unable to write upstream branch configuration")
 }
 
-func runGitWorktreeAddWithRetry(repoPath string, args ...string) error {
+// retryConfigLock logs a config-lock failure and waits before the next
+// attempt. It returns false when stderr is another error or no attempt is left.
+func retryConfigLock(what, stderr string, attempt int) bool {
+	if attempt >= configLockAttempts || !isConfigLockError(stderr) {
+		return false
+	}
+	log.Printf("Retrying %s after config-lock error (attempt %d/%d): %s", what, attempt, configLockAttempts, stderr)
+	time.Sleep(time.Duration(150*attempt) * time.Millisecond)
+	return true
+}
+
+// runGitWorktreeAddWithRetry runs a `git worktree add`. newBranch is the
+// branch the command creates, or "".
+func runGitWorktreeAddWithRetry(repoPath, newBranch string, args ...string) error {
 	worktreeCreateMu.Lock()
 	defer worktreeCreateMu.Unlock()
-	for attempt := 1; attempt <= worktreeCreateAttempts; attempt++ {
+	for attempt := 1; ; attempt++ {
 		_, _ = runGit(repoPath, "worktree", "prune")
 		r, err := runGit(repoPath, args...)
 		if err != nil {
@@ -284,14 +299,15 @@ func runGitWorktreeAddWithRetry(repoPath string, args ...string) error {
 		if r.ok {
 			return nil
 		}
-		if attempt < worktreeCreateAttempts && isRetryableWorktreeCreateError(r.stderr) {
-			log.Printf("Retrying git worktree add after retryable config-lock error (attempt %d/%d): %s", attempt, worktreeCreateAttempts, r.stderr)
-			time.Sleep(time.Duration(150*attempt) * time.Millisecond)
-			continue
+		// git creates the branch before it writes the branch's config, so a
+		// config-lock failure leaves the branch behind and blocks a retry.
+		if newBranch != "" && isConfigLockError(r.stderr) {
+			_ = deleteBranch(repoPath, newBranch)
 		}
-		return fmt.Errorf("Failed to create worktree: %s", r.stderr)
+		if !retryConfigLock("git worktree add", r.stderr, attempt) {
+			return fmt.Errorf("Failed to create worktree: %s", r.stderr)
+		}
 	}
-	return errors.New("Failed to create worktree: retry attempts exhausted")
 }
 
 // createWorktree runs `git worktree add -b <newBranch> <path> <base>`.
@@ -299,7 +315,7 @@ func createWorktree(repoPath, worktreePath, newBranch, baseBranch string) error 
 	if err := os.MkdirAll(filepath.Dir(worktreePath), 0o755); err != nil {
 		return fmt.Errorf("Failed to create parent directory: %v", err)
 	}
-	return runGitWorktreeAddWithRetry(repoPath, "worktree", "add", "-b", newBranch, worktreePath, baseBranch)
+	return runGitWorktreeAddWithRetry(repoPath, newBranch, "worktree", "add", "-b", newBranch, worktreePath, baseBranch)
 }
 
 // existingBranchCheckout is how to check out an existing branch into a new
@@ -344,9 +360,9 @@ func createWorktreeFromExistingBranch(repoPath, worktreePath string, c existingB
 		return fmt.Errorf("Failed to create parent directory: %v", err)
 	}
 	if c.Remote != "" {
-		return runGitWorktreeAddWithRetry(repoPath, "worktree", "add", "--track", "-b", c.LocalBranch, worktreePath, c.Remote+"/"+c.RemoteBranch)
+		return runGitWorktreeAddWithRetry(repoPath, c.LocalBranch, "worktree", "add", "--track", "-b", c.LocalBranch, worktreePath, c.Remote+"/"+c.RemoteBranch)
 	}
-	return runGitWorktreeAddWithRetry(repoPath, "worktree", "add", worktreePath, c.LocalBranch)
+	return runGitWorktreeAddWithRetry(repoPath, "", "worktree", "add", worktreePath, c.LocalBranch)
 }
 
 // fetchPRToBranch fetches a PR (GitLab: MR) head into localBranch, bypassing
@@ -368,7 +384,8 @@ func fetchPRToBranch(repoPath string, prNumber uint32, localBranch, remote strin
 
 // ghPRCheckout runs `gh pr checkout` in worktreePath and returns the branch
 // checked out. branchName and repo are optional (""). Other forges fetch the
-// PR head with plain git instead.
+// PR head with plain git instead. A branch named branchName must not exist yet:
+// a retry deletes what the failed attempt left of it.
 func ghPRCheckout(worktreePath string, prNumber uint32, branchName, gh, repo string) (string, error) {
 	if provider := gitProvider(worktreePath); provider != projects.ProviderGitHub {
 		branch := branchName
@@ -393,12 +410,22 @@ func ghPRCheckout(worktreePath string, prNumber uint32, branchName, gh, repo str
 	if repo = strings.TrimSpace(repo); repo != "" {
 		args = append(args, "--repo", repo)
 	}
-	r, err := runCmd(ghCommand(gh, worktreePath, args...))
-	if err != nil {
-		return "", fmt.Errorf("Failed to run gh pr checkout: %v", err)
-	}
-	if !r.ok {
-		return "", fmt.Errorf("Failed to checkout PR #%d: %s", prNumber, r.stderr)
+	for attempt := 1; ; attempt++ {
+		r, err := runCmd(ghCommand(gh, worktreePath, args...))
+		if err != nil {
+			return "", fmt.Errorf("Failed to run gh pr checkout: %v", err)
+		}
+		if r.ok {
+			break
+		}
+		if !retryConfigLock("gh pr checkout", r.stderr, attempt) {
+			return "", fmt.Errorf("Failed to checkout PR #%d: %s", prNumber, r.stderr)
+		}
+		// Without this, gh reuses the half-made branch and skips its upstream config.
+		if branchName != "" {
+			_, _ = runGit(worktreePath, "checkout", "--detach")
+			_ = deleteBranch(worktreePath, branchName)
+		}
 	}
 	b, err := runGit(worktreePath, "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil {

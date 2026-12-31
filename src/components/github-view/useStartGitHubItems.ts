@@ -248,7 +248,7 @@ export function useStartGitHubItems(
     [create, refreshUsage, setStarting]
   )
 
-  /** Investigates the entries in the background, one after the other. */
+  /** Investigates the entries in the background, a few at the same time. */
   const investigateAll = useCallback(
     async (entries: GitHubViewEntry[]) => {
       const pending = entries.filter(

@@ -3,6 +3,7 @@ package chatops
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -538,5 +539,62 @@ func TestCWCreateWorktreeFromLocalBase(t *testing.T) {
 	second := decode[projects.WorktreeCreatedEvent](t, events[1]).Worktree
 	if gitT(t, second.Path, "rev-parse", "HEAD") != gitT(t, p.repo, "rev-parse", "origin/feat") {
 		t.Fatal("default worktree must start at origin/feat")
+	}
+}
+
+// PRs from different forks often have the same head name (patch-1). Created
+// at the same time, each must still get its own branch and worktree.
+func TestCWCreateWorktreeFromPRsWithSameHeadInParallel(t *testing.T) {
+	r := newPRRepos(t)
+	p := newCWProject(t, false)
+	data := p.h.load()
+	data.Projects[0].Path = r.clone
+	p.h.save(data)
+	const n = 4
+	for i := 1; i <= n; i++ {
+		gitT(t, r.clone, "push", "-q", "origin", fmt.Sprintf("main:refs/pull/%d/head", i))
+	}
+	// The sleep keeps the checkout open while the other jobs pick a name.
+	fakeGh(t, p.h, `case "$1 $2" in
+"pr checkout") sleep 0.5; git checkout -q -b "$5" ;;
+esac`)
+
+	for i := 1; i <= n; i++ {
+		p.create(map[string]any{"prContext": map[string]any{"number": i, "title": "t", "headRefName": "patch-1",
+			"baseRefName": "main", "comments": []any{}, "reviews": []any{}}})
+	}
+	branches := map[string]bool{}
+	for _, raw := range cwWaitEvents(p.h, "worktree:created", n) {
+		wt := decode[projects.WorktreeCreatedEvent](t, raw).Worktree
+		branches[wt.Branch] = true
+		if got := gitT(t, wt.Path, "rev-parse", "--abbrev-ref", "HEAD"); got != wt.Branch {
+			t.Errorf("%s HEAD = %s, want %s", wt.Name, got, wt.Branch)
+		}
+	}
+	if len(branches) != n || !branches["patch-1"] {
+		t.Fatalf("branches = %v", branches)
+	}
+}
+
+// gh writes the branch config after it creates the branch. A config lock held
+// by another git process must not fail the checkout or leave that branch.
+func TestCWCreateWorktreeFromPRRetriesConfigLock(t *testing.T) {
+	r := newPRRepos(t)
+	p := newCWProject(t, false)
+	data := p.h.load()
+	data.Projects[0].Path = r.clone
+	p.h.save(data)
+	marker := filepath.Join(t.TempDir(), "failed-once")
+	fakeGh(t, p.h, `case "$1 $2" in
+"pr checkout") git checkout -q -b "$5" || exit 1
+if [ ! -e '`+marker+`' ]; then
+  touch '`+marker+`'; echo "error: could not lock config file .git/config: File exists" >&2; exit 1
+fi ;;
+esac`)
+
+	p.create(map[string]any{"prContext": map[string]any{"number": 5, "title": "t", "headRefName": "feature-x",
+		"baseRefName": "main", "comments": []any{}, "reviews": []any{}}})
+	if wt := p.created(); wt.Branch != "feature-x" {
+		t.Fatalf("created = %+v", wt)
 	}
 }

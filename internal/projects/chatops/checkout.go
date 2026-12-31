@@ -207,8 +207,7 @@ func coRemoveLeftoverDir(projectPath, path string) {
 // origin/<head>, unless head is the base, where origin/<head> is not the PR.
 func coCheckoutPRBranch(rt *core.Runtime, j *cwJob, tempBranch string) (string, error) {
 	pr := j.ctx.PR
-	_, collision := cwPRLocalBranchName(j.projectPath, pr.Number, pr.HeadRefName, pr.BaseRefName)
-	branch, err := j.checkoutPR(rt, tempBranch)
+	branch, collision, err := j.checkoutPR(rt, tempBranch)
 	if err != nil {
 		return "", err
 	}
