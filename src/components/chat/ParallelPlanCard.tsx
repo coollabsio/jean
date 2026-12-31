@@ -5,8 +5,9 @@ import {
   type ComponentProps,
 } from 'react'
 import { notifyManager, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown } from '@/components/icons/reicon'
+import { ChevronDown, MoreHorizontal } from '@/components/icons/reicon'
 import { Button } from '@/components/ui/button'
+import { ButtonGroup, ButtonGroupSeparator } from '@/components/ui/button-group'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +15,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { PickerPopover } from '@/components/ui/picker-popover'
 import { useInstalledBackends } from '@/hooks/useInstalledBackends'
 import { useReasoningCatalog } from '@/services/opencode-variants'
 import { useMagicPreferences } from '@/services/magic'
@@ -48,9 +50,10 @@ import {
 } from './QuestionRows'
 import {
   PARALLEL_REVIEW_MODES,
-  parallelPlanMessage,
+  planMessage,
   splitPart,
   type DelegateAgent,
+  type PlanTask,
 } from './parallel-plan-utils'
 
 /** A part without its own model runs on the "Sub-agents" one. */
@@ -69,25 +72,30 @@ function InlineCode({ text }: { text: string }) {
   )
 }
 
+/** Values of the "…" menu. On mobile, they fill the row for the thumb. */
+const OPTION_TRIGGER_CLASS =
+  'justify-self-end max-md:h-12 max-md:w-full max-md:justify-end max-md:text-base'
+
 const NO_QUESTIONS: InlineQuestion[] = []
 
 /**
- * Open work from the recap that can run in parallel, and the questions of the
- * same message. One click sends the answers and starts one sub-session per
- * picked part. The parts are folded into one row below a question. The model and reasoning come from
+ * The open work from the recap as one task list, and the questions of the same
+ * message. One click sends the answers and starts the picked tasks: in
+ * parallel (one sub-session per task, except the tasks of this session), or
+ * with "Run in this session" one by one here. The model and reasoning come from
  * Settings → Magic Prompts → Parallel Execution; a change here is for this
  * start only. The review of the results is off, done by this session, or done by
  * one more sub-session per part, by default on the model of this session.
  */
 export function ParallelPlanCard({
-  parts,
+  tasks,
   questions = NO_QUESTIONS,
   worktreeId,
   sessionId,
   disabled,
   onSend,
 }: {
-  parts: string[]
+  tasks: PlanTask[]
   questions?: InlineQuestion[]
   worktreeId?: string | null
   sessionId: string
@@ -112,12 +120,14 @@ export function ParallelPlanCard({
     ),
     () => queryClient.getQueryData<Session>(chatQueryKeys.session(sessionId))
   )
-  const [open, setOpen] = useState(questions.length === 0)
   const [picks, setPicks] = useState<number[][]>([])
-  /** Indexes of the parts that do not start */
-  const [dropped, setDropped] = useState<number[]>([])
+  /** Indexes of the tasks that do not start */
+  const [cleared, setCleared] = useState<number[]>(() =>
+    tasks.flatMap(({ picked }, index) => (picked ? [] : [index]))
+  )
   const [picked, setPicked] = useState<AgentChoice | null>(null)
   const [partAgents, setPartAgents] = useState<Record<number, AgentChoice>>({})
+  const [optionsOpen, setOptionsOpen] = useState(false)
   const [pickedMode, setPickedMode] = useState<ParallelReviewMode | null>(null)
   const [pickedReviewer, setPickedReviewer] = useState<AgentChoice | null>(null)
 
@@ -216,37 +226,50 @@ export function ParallelPlanCard({
   )
 
   const allMark =
-    dropped.length === 0 ? true : dropped.length < parts.length && 'mixed'
-  const chosen = parts.flatMap((part, index) =>
-    dropped.includes(index)
+    cleared.length === 0 ? true : cleared.length < tasks.length && 'mixed'
+  const chosen = tasks.flatMap((task, index) =>
+    cleared.includes(index)
       ? []
-      : [{ part, agent: toAgent(partAgents[index] ?? worker) }]
+      : [
+          {
+            task: task.text,
+            agent: toAgent(partAgents[index] ?? worker),
+            delegated: !task.own,
+          },
+        ]
   )
+  const delegated = chosen.filter(task => task.delegated)
   const answered = picks.some(selected => selected.length > 0)
-  const count = `${chosen.length} sub-agent${chosen.length === 1 ? '' : 's'}`
+  // Tasks of this session do not count: their rows say "this session"
+  const started = delegated.length || chosen.length
+  const count = `${started} ${delegated.length > 0 ? 'sub-agent' : 'task'}${started === 1 ? '' : 's'}`
   const canStart =
-    backends.includes(worker.backend) &&
-    (!reviewsInSubSessions || backends.includes(reviewer.backend))
+    delegated.length === 0 ||
+    (backends.includes(worker.backend) &&
+      (!reviewsInSubSessions || backends.includes(reviewer.backend)))
 
-  const send = () => {
-    const answer = answered ? inlineQuestionsAnswer(questions, picks) : ''
+  /** `here`: this session does all picked tasks, without sub-agents */
+  const send = (here = false) =>
     onSend(
-      chosen.length === 0
-        ? answer
-        : parallelPlanMessage(
-            chosen.map(({ part }) => part),
-            chosen.map(({ agent }) => agent),
-            reviewsInSubSessions
-              ? { mode: 'sub_sessions', reviewer: toAgent(reviewer) }
-              : { mode: reviewMode?.value === 'off' ? 'off' : 'parent' },
-            answer
-          )
+      planMessage({
+        answer: answered ? inlineQuestionsAnswer(questions, picks) : '',
+        unanswered: questions.length > 0 && !answered,
+        parallel: here ? [] : delegated,
+        own: chosen
+          .filter(task => here || !task.delegated)
+          .map(({ task }) => task),
+        cleared: tasks
+          .filter((_, index) => cleared.includes(index))
+          .map(({ text }) => text),
+        review: reviewsInSubSessions
+          ? { mode: 'sub_sessions', reviewer: toAgent(reviewer) }
+          : { mode: reviewMode?.value === 'off' ? 'off' : 'parent' },
+      })
     )
-  }
 
   return (
     <section
-      aria-label="Run in parallel"
+      aria-label="Next steps"
       className="mt-3 flex w-full flex-col items-start gap-2.5"
     >
       <div className={ANSWER_CARD_CLASS}>
@@ -260,159 +283,199 @@ export function ParallelPlanCard({
             )
           }
         />
-        <div className={cn('flex items-start', questions.length > 0 && 'mt-3')}>
-          <button
-            type="button"
-            disabled={disabled}
-            aria-label="Run in parallel"
-            aria-pressed={allMark}
-            onClick={() =>
-              setDropped(chosen.length > 0 ? parts.map((_, i) => i) : [])
-            }
-            className={cn(ANSWER_ROW_CLASS, 'w-auto pr-2.5')}
-          >
-            <PickMark picked={allMark} />
-          </button>
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-            className={cn(ANSWER_ROW_CLASS, 'flex-1 pl-0')}
-          >
-            <span className="min-w-0 flex-1 truncate">
-              Run {chosen.length === parts.length ? '' : `${chosen.length} of `}
-              {parts.length} parts in parallel
-              {!open && (
-                <span className="ml-2 text-muted-foreground">
-                  {parts
-                    .filter((_, index) => !dropped.includes(index))
-                    .map(part => splitPart(part).title.replaceAll('`', ''))
-                    .join(', ')}
-                </span>
-              )}
-            </span>
-            <ChevronDown
-              className={cn(
-                'mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform',
-                open && 'rotate-180'
-              )}
-            />
-          </button>
-        </div>
-        {open && (
-          <ol className="pl-6.5">
-            {parts.map((part, index) => {
-              const { title, detail } = splitPart(part)
-              const picked = !dropped.includes(index)
-              return (
-                <li
-                  key={`${index}-${part}`}
-                  className="group/part flex flex-col items-start md:flex-row"
-                >
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    aria-pressed={picked}
-                    onClick={() =>
-                      setDropped(
-                        picked
-                          ? [...dropped, index]
-                          : dropped.filter(i => i !== index)
-                      )
-                    }
-                    className={cn(ANSWER_ROW_CLASS, 'md:flex-1')}
-                  >
-                    <PickMark picked={picked} />
-                    <span
-                      className={cn(
-                        'min-w-0 flex-1 break-words',
-                        !picked && 'opacity-50'
-                      )}
-                    >
-                      <InlineCode text={title} />
-                      {detail && (
-                        <span className="text-muted-foreground max-md:block md:ml-2">
-                          <InlineCode text={detail} />
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                  {picked && (
-                    <div
-                      className={cn(
-                        'max-w-full pb-1.5 max-md:pl-10 md:shrink-0 md:py-1.5 md:pr-3.5 md:pl-2',
-                        // With a mouse, "Default" shows only on the row in use
-                        !partAgents[index] &&
-                          'md:opacity-0 md:group-focus-within/part:opacity-100 md:group-hover/part:opacity-100 md:has-data-[state=open]:opacity-100 md:pointer-coarse:opacity-100'
-                      )}
-                    >
-                      {agentPicker(
-                        partAgents[index] ?? {
-                          backend: worker.backend,
-                          model: DEFAULT_MODEL.value,
-                        },
-                        next => setPartAgent(index, next),
-                        {
-                          defaultModelOption: DEFAULT_MODEL,
-                          triggerClassName: 'h-5',
-                        }
-                      )}
-                    </div>
-                  )}
-                </li>
-              )
-            })}
-          </ol>
-        )}
-      </div>
-      <div className="flex max-w-full flex-wrap items-center gap-x-4 gap-y-1">
-        <Button
-          size="sm"
-          disabled={disabled || (chosen.length > 0 ? !canStart : !answered)}
-          onClick={send}
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label="All next steps"
+          aria-pressed={allMark}
+          onClick={() =>
+            setCleared(chosen.length > 0 ? tasks.map((_, i) => i) : [])
+          }
+          className={cn(
+            ANSWER_ROW_CLASS,
+            'text-base font-semibold',
+            questions.length > 0 && 'mt-3'
+          )}
         >
-          {chosen.length === 0
-            ? 'Send answer'
-            : answered
-              ? `Send and start ${count}`
-              : `Start ${count}`}
-        </Button>
-        {chosen.length > 0 && (
-          <>
-            {agentPicker(worker, setPicked)}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
+          <PickMark picked={allMark} />
+          Next steps
+        </button>
+        <ol>
+          {tasks.map(({ text, own }, index) => {
+            const { title, detail } = splitPart(text)
+            const picked = !cleared.includes(index)
+            // On mobile, a row on the default model has only the arrow
+            const ownModel = !!partAgents[index]
+            return (
+              <li
+                key={`${index}-${text}`}
+                className={cn(
+                  'group/part flex items-start',
+                  (own || ownModel) && 'max-md:flex-col'
+                )}
+              >
                 <button
                   type="button"
                   disabled={disabled}
-                  className="flex h-8 shrink-0 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
-                >
-                  {reviewMode?.summary}
-                  <ChevronDown className="size-3.5 opacity-50" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                <DropdownMenuRadioGroup
-                  value={reviewMode?.value}
-                  onValueChange={value =>
-                    setPickedMode(value as ParallelReviewMode)
-                  }
-                >
-                  {PARALLEL_REVIEW_MODES.map(
-                    ({ value, label, description }) => (
-                      <DropdownMenuRadioItem key={value} value={value}>
-                        {label}
-                        <span className="ml-auto pl-4 text-xs text-muted-foreground">
-                          {description}
-                        </span>
-                      </DropdownMenuRadioItem>
+                  aria-pressed={picked}
+                  onClick={() =>
+                    setCleared(
+                      picked
+                        ? [...cleared, index]
+                        : cleared.filter(i => i !== index)
                     )
-                  )}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            {reviewsInSubSessions && agentPicker(reviewer, setPickedReviewer)}
-          </>
+                  }
+                  className={cn(ANSWER_ROW_CLASS, 'md:flex-1')}
+                >
+                  <PickMark picked={picked} />
+                  <span
+                    className={cn(
+                      'min-w-0 flex-1 break-words',
+                      !picked && 'opacity-50'
+                    )}
+                  >
+                    <InlineCode text={title} />
+                    {detail && (
+                      <span className="text-muted-foreground max-md:block md:ml-2">
+                        <InlineCode text={detail} />
+                      </span>
+                    )}
+                  </span>
+                </button>
+                {picked && own && (
+                  <span className="pb-1.5 text-xs text-muted-foreground max-md:pl-10 md:py-2 md:pr-3.5 md:pl-2">
+                    this session
+                  </span>
+                )}
+                {picked && !own && (
+                  <div
+                    className={cn(
+                      'max-w-full md:shrink-0 md:py-1.5 md:pr-3.5 md:pl-2',
+                      ownModel ? 'max-md:pb-1.5 max-md:pl-10' : 'shrink-0',
+                      // With a mouse, "Default" shows only on the row in use
+                      !ownModel &&
+                        'md:opacity-0 md:group-focus-within/part:opacity-100 md:group-hover/part:opacity-100 md:has-data-[state=open]:opacity-100 md:pointer-coarse:opacity-100'
+                    )}
+                  >
+                    {agentPicker(
+                      partAgents[index] ?? {
+                        backend: worker.backend,
+                        model: DEFAULT_MODEL.value,
+                      },
+                      next => setPartAgent(index, next),
+                      {
+                        defaultModelOption: DEFAULT_MODEL,
+                        triggerClassName: cn(
+                          'h-5',
+                          !ownModel &&
+                            'max-md:h-8 max-md:w-10 max-md:justify-center max-md:[&>span]:hidden'
+                        ),
+                      }
+                    )}
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+      </div>
+      <div className="flex max-w-full flex-wrap items-center gap-1 max-[379px]:gap-x-0">
+        <ButtonGroup>
+          <Button
+            size="sm"
+            className="max-[379px]:px-2"
+            disabled={
+              disabled || !canStart || (chosen.length === 0 && !answered)
+            }
+            onClick={() => send()}
+          >
+            {chosen.length === 0 ? 'Send answer' : `Start ${count}`}
+          </Button>
+          {delegated.length > 0 && (
+            <>
+              <ButtonGroupSeparator className="bg-background" />
+              <Button
+                size="sm"
+                className="max-[379px]:px-2"
+                disabled={disabled}
+                onClick={() => send(true)}
+              >
+                Run in this session
+              </Button>
+            </>
+          )}
+        </ButtonGroup>
+        {delegated.length > 0 && (
+          <PickerPopover
+            open={optionsOpen}
+            onOpenChange={setOptionsOpen}
+            title="Sub-agent options"
+            description="Model of the sub-agents and review of the results."
+            fullHeight={false}
+            align="end"
+            className="w-auto max-w-[calc(100vw-1rem)] px-3.5 py-2"
+            trigger={
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Sub-agent options"
+                className="h-8 w-7 text-muted-foreground"
+                disabled={disabled}
+              >
+                <MoreHorizontal />
+              </Button>
+            }
+          >
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-6 gap-y-1 text-sm max-md:gap-y-0 max-md:px-4 max-md:pt-1 max-md:text-base">
+              <span className="text-muted-foreground">Sub-agents</span>
+              {agentPicker(worker, setPicked, {
+                triggerClassName: OPTION_TRIGGER_CLASS,
+              })}
+              <span className="text-muted-foreground">Review</span>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    className={cn(
+                      'flex h-8 items-center gap-1.5 text-sm font-medium disabled:pointer-events-none disabled:opacity-50',
+                      OPTION_TRIGGER_CLASS
+                    )}
+                  >
+                    {reviewMode?.label}
+                    <ChevronDown className="size-3.5 opacity-50" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuRadioGroup
+                    value={reviewMode?.value}
+                    onValueChange={value =>
+                      setPickedMode(value as ParallelReviewMode)
+                    }
+                  >
+                    {PARALLEL_REVIEW_MODES.map(
+                      ({ value, label, description }) => (
+                        <DropdownMenuRadioItem key={value} value={value}>
+                          {label}
+                          <span className="ml-auto pl-4 text-xs text-muted-foreground">
+                            {description}
+                          </span>
+                        </DropdownMenuRadioItem>
+                      )
+                    )}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {reviewsInSubSessions && (
+                <>
+                  <span className="text-muted-foreground">Reviewers</span>
+                  {agentPicker(reviewer, setPickedReviewer, {
+                    triggerClassName: OPTION_TRIGGER_CLASS,
+                  })}
+                </>
+              )}
+            </div>
+          </PickerPopover>
         )}
       </div>
     </section>

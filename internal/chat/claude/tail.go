@@ -28,6 +28,7 @@ const (
 	eventCompacting    = "chat:compacting"
 	eventCompacted     = "chat:compacted"
 	eventAPIRetry      = "chat:api-retry"
+	eventMonitorWait   = "chat:monitor_wait"
 )
 
 type subagentUsageEvent struct {
@@ -47,6 +48,14 @@ type toolEventEvent struct {
 	Kind       string      `json:"kind"`
 	Payload    model.Value `json:"payload"`
 	TsMs       uint64      `json:"ts_ms"`
+}
+
+// monitorWaitEvent is chat:monitor_wait: the reply is complete and the run
+// stays open only for the Monitors in description. "" ends the wait.
+type monitorWaitEvent struct {
+	SessionID   string `json:"session_id"`
+	WorktreeID  string `json:"worktree_id"`
+	Description string `json:"description"`
 }
 
 type compactingEvent struct {
@@ -119,7 +128,9 @@ type monitorArm struct {
 	// initialTurnFinished: the first result after arming was seen, so later
 	// assistant turns are per-notification wake-ups.
 	initialTurnFinished bool
-	taskID              string
+	// taskID is empty until the CLI started the Monitor.
+	taskID      string
+	description string
 }
 
 type streamToolUse struct {
@@ -160,6 +171,12 @@ type tail struct {
 	armedMonitors  map[string]*monitorArm
 	monitorOrder   []string
 	sawFinalResult bool
+	// betweenTurns: the last turn ended and no new one started.
+	betweenTurns bool
+	// turnEnded: a result came and no chat text since.
+	turnEnded bool
+	// monitorWait is the last chat:monitor_wait description.
+	monitorWait string
 	// hostBacked runs (steerable) can have several results; only the host's
 	// exit marker ends them.
 	hostBacked           bool
@@ -201,6 +218,7 @@ func tailOutput(rt *core.Runtime, sessionID, worktreeID, outputFile string, pid 
 		return response{}, err
 	}
 	defer tailer.Close()
+	defer t.setMonitorWait("")
 
 	cancelled := false
 	startedAt := time.Now()
@@ -223,6 +241,7 @@ func tailOutput(rt *core.Runtime, sessionID, worktreeID, outputFile string, pid 
 		// text is not held while idle.
 		t.flushChunks()
 		t.expireMonitors()
+		t.setMonitorWait(t.waitingMonitors())
 
 		if t.hostExited {
 			if !t.sawFinalResult {
@@ -361,6 +380,10 @@ func (t *tail) flushChunks() {
 }
 
 func (t *tail) pushText(text string) {
+	if t.turnEnded {
+		t.turnEnded = false
+		text = store.TurnSeparator(t.resp.contentBlocks) + text
+	}
 	t.resp.content += text
 	t.resp.contentBlocks = append(t.resp.contentBlocks, model.TextBlock(text))
 	if batch := t.coalescer.Push(text); batch != "" {
@@ -379,6 +402,33 @@ func (t *tail) toolEvent(toolUseID, kind string, payload model.Value) {
 		SessionID: t.sessionID, WorktreeID: t.worktreeID,
 		ToolUseID: toolUseID, Kind: kind, Payload: payload, TsMs: uint64(time.Now().UnixMilli()),
 	})
+}
+
+// waitingMonitors names the running Monitors while no turn runs, else "".
+func (t *tail) waitingMonitors() string {
+	if !t.betweenTurns {
+		return ""
+	}
+	var names []string
+	for _, id := range t.monitorOrder {
+		if arm := t.armedMonitors[id]; arm.taskID != "" {
+			names = append(names, arm.description)
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+func (t *tail) setMonitorWait(description string) {
+	if description == t.monitorWait {
+		return
+	}
+	t.monitorWait = description
+	registry.SetMonitorWait(t.sessionID, description)
+	t.emit(eventMonitorWait, monitorWaitEvent{SessionID: t.sessionID, WorktreeID: t.worktreeID, Description: description})
+	if description != "" && t.hostBacked {
+		// The reply is complete, so queued prompts need not wait for the Monitor.
+		backend.QueueService().TriggerQueueSteer(t.rt, model.BackendClaude, t.worktreeID, "", t.sessionID)
+	}
 }
 
 func (t *tail) armMonitor(id string, arm *monitorArm) {
@@ -479,10 +529,18 @@ func (t *tail) handleLine(line string) bool {
 		}
 	}
 
+	if startsTurn(msg) {
+		t.betweenTurns = false
+	}
 	switch msgType {
 	case "steered_user_message":
 		// Written by the Claude host when it accepts a steer.
 		if text, ok := str(msg, "text"); ok {
+			// The next turn answers the user; it is not a Monitor wake-up.
+			t.betweenTurns = false
+			for _, arm := range t.armedMonitors {
+				arm.initialTurnFinished = false
+			}
 			t.resp.contentBlocks = append(t.resp.contentBlocks, model.UserInputBlock(text))
 			// Skip when Jean already showed it when it sent the steer.
 			if !takeAnnouncedSteer(t.sessionID, text) {
@@ -650,7 +708,7 @@ func (t *tail) handleToolUse(block any, parent *string) bool {
 	// Track armed Monitors so the first "result" does not close the stream.
 	if name == "Monitor" {
 		timeoutMs := u64Or(inputAny, "timeout_ms", 60_000)
-		t.armMonitor(id, &monitorArm{armedAt: time.Now(), timeoutMs: timeoutMs})
+		t.armMonitor(id, &monitorArm{armedAt: time.Now(), timeoutMs: timeoutMs, description: strOr(inputAny, "description", "Monitor")})
 		t.toolEvent(id, "monitor_status", value(map[string]any{"status": "armed", "input": inputAny}))
 	}
 	// ScheduleWakeup fires the stored prompt back into this session later.
@@ -688,6 +746,11 @@ func (t *tail) handleUser(msg any) {
 			continue
 		}
 		toolID := strOr(block, "tool_use_id", "")
+		// A Monitor that failed to start never sends events.
+		if t.armedMonitors[toolID] != nil && isTrue(block, "is_error") {
+			t.disarmMonitor(toolID)
+			t.toolEvent(toolID, "monitor_done", value(map[string]any{"status": "error"}))
+		}
 		// An armed Monitor may deliver many tool_results; each goes to its
 		// event log only (mirroring it to the output would show it twice).
 		if t.armedMonitors[toolID] != nil {
@@ -777,6 +840,8 @@ func (t *tail) handleResult(msg any) {
 	}
 
 	t.sawFinalResult = true
+	t.betweenTurns = true
+	t.turnEnded = true
 	// Later assistant text of an armed Monitor is a wake-up turn.
 	for _, arm := range t.armedMonitors {
 		arm.initialTurnFinished = true
@@ -817,7 +882,7 @@ func (t *tail) handleSystem(msg any) {
 		if !ok {
 			status, _ = str(field(msg, "patch"), "status")
 		}
-		final := subtype == "task_notification" && (status == "completed" || status == "error" || status == "timeout")
+		final := subtype == "task_notification" && store.IsFinalTaskStatus(status)
 		kind := "monitor_event"
 		switch {
 		case final:
@@ -853,8 +918,10 @@ func (t *tail) handleSystem(msg any) {
 }
 
 // expireMonitors disarms Monitors whose declared timeout (+5s grace) passed.
+// The end of a host-backed run is the host's decision, and the CLI reports
+// the end of each Monitor there.
 func (t *tail) expireMonitors() {
-	if len(t.armedMonitors) == 0 {
+	if len(t.armedMonitors) == 0 || t.hostBacked {
 		return
 	}
 	now := time.Now()

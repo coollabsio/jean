@@ -354,7 +354,7 @@ column docked right of the messages when the chat is at least `@4xl` wide,
 otherwise a strip above the composer. Sub-sessions have no tab in the session
 tab row (`topLevelTabs` in `session-lifecycle.ts`): the lead's tab stays active
 while one is open. Only a sub-session whose lead is not in the same worktree
-list keeps its own tab. The mobile session switcher still lists them all.
+list keeps its own tab. The mobile session switcher uses the same list.
 
 The sidebar Inbox lists leads (`groupInboxRows` in `RecentWorktreesList.tsx`).
 A sub-session has a row only while it works, indented under its lead. One that
@@ -388,20 +388,33 @@ and the `delegate_task` description tell the lead to use that id as a target.
 The models are hidden when the Jean MCP server is off. Only backends that
 `normalizeBackendName` accepts are listed.
 
-**Parallel proposal in the recap.** The recap instruction asks the model to end
-with a fenced `parallel` block of 2 to 10 parts, one per line, when 2 or more
-items are open, also when it asks the user a question
-(`parallelPlanInstruction` in `internal/chat/prompt_text.go`). Only turns that carry the parallel execution
-prompt get it, so delegated children and result updates do not. The chat removes
-the block from the text of the last message and shows `ParallelPlanCard`, which
-also shows the numbered questions of that message (`QuestionRows`). Without a
-`parallel` block, `InlineQuestionOptions` shows them. The parts are folded into
-one row below a question, and the user can clear parts. The button sends one
-normal user message with the answers and a request for one `delegate_task` call, so the mode limits and the file checks above still apply.
+**Next steps in the recap.** The recap instruction asks the model to end
+with a fenced `parallel` block of 2 to 10 tasks, one per line, when 2 or more
+items are open (`parallelPlanInstruction` in `internal/chat/prompt_text.go`).
+Only turns that carry the parallel execution prompt get it, so delegated
+children and result updates do not. A line is
+`[x] (this session) <title>: <what to do>. Files: <files>`:
+
+- `[ ]` instead of `[x]`: the task starts cleared, because the user must decide
+  (risky, slow, optional). A line without a check box is selected.
+- `(this session)`, optional: the task cannot run at the same time as the
+  others, so the main session does it.
+
+Each piece of work is in one place only: tasks are in the block, and questions
+are only for decisions. The chat removes the block from the text of the last
+message and shows `ParallelPlanCard`, which also shows the numbered questions of
+that message (`QuestionRows`). Without a `parallel` block,
+`InlineQuestionOptions` shows them. The user picks the tasks and how they run:
+in parallel (one `delegate_task` call, so the mode limits and the file checks
+above still apply), or with "Run in this session" one by one in the main session. Both
+buttons send one normal user message (`planMessage` in `parallel-plan-utils.ts`). It also names
+the cleared tasks and says when the questions have no answer, so that the
+session does not start that work. A model can still repeat a task in a question:
+the message then says to do each item only once.
 The model, backend and effort come from the "Parallel Execution" magic prompt
 (`parallel_execution_model`, `_backend`, `_effort`); a change in the card is for
 that start only. A part can have its own model in the card; "Default" follows
-the model next to the button. The review choice says who checks the results
+the model in the "…" menu next to the buttons. The review choice there says who checks the results
 (`parallel_review_mode`): nobody (`off`), the lead (`parent`, the default), or
 one read-only (`plan`) sub-session per part (`sub_sessions`), on
 `parallel_review_model` or else the model of the session. With `sub_sessions`
@@ -1009,7 +1022,7 @@ Shared infrastructure in `src/components/chat/`:
 
 `src/components/github-view/` is a full-screen dialog with the issues, PRs, discussions, security items, and tracker items (Linear, Sentry, Plane, Orbit) of several projects. The code and the saved keys still use its first name, "GitHub view". Open it from the title bar, the sidebar footer (also on mobile), the command palette (`open-github-view`), or `Cmd/Ctrl+Shift+G` (`open_github_view`). `ui-store.githubViewOpen` controls it.
 
-- **Projects**: the view starts empty. The user adds projects in `ProjectsPicker`. The IDs are in `projects-store.githubViewProjectIds` and persist in the client view state, so each device has its own list. Projects of every git provider can be added. Copies of one repository on several Jean servers are one entry (`groupProjectCopies`): the copy on the server last chosen in "Run on" is added, else the copy used last. The "Run on" menu in the project header moves the entry to another server.
+- **Projects**: the view starts empty. The user adds projects in `ProjectsPicker`. The selection is shared by all clients (desktop, phone, web access): each server saves `github_view_added_at` on its own project record (`set_project_github_view`), and `list_projects` returns it. See `github-view-projects.ts`. Projects of every git provider can be added. Copies of one repository on several Jean servers are one entry (`groupProjectCopies`), and adding it marks every online copy, because a phone may not see the copy on the desktop. Each device shows the copy on the server last chosen in "Run on", else the copy used last. `projects-store.githubViewProjectIds` (client view state) keeps only repositories whose servers are too old to save the selection; the list of older versions moves to the servers when the view opens.
 - **Data**: `useGitHubViewData` runs one query per project and item type. It uses the same `*QueryOptions` builders as the New Session window, so both share the cache. The active tab loads first; the other git host tabs load after it for their counts. A tracker loads only when its tab is open.
 - **Availability**: the view shows only what a project can list. `useAvailableKinds` decides: git items need the provider's CLI on the server of the project, discussions and security items need GitHub, and a tracker needs its settings (`has*Access`). A list that is not available is `null`: the project has no group in that tab, and a tab without groups is hidden. A CLI that is signed out, or a tracker key that is refused, stays visible as a note with a button in its project group. Projects that share a tracker workspace list the same items; "Select all" checks each of them once (`uniqueEntries`).
 - **Start**: `useStartGitHubItems` creates the worktree in the project of the row. An item that already has a worktree, in any online copy of the repository, is not started again: a match in another copy has its `projectId`, and its `serverName` when it is on another server.
@@ -1302,7 +1315,8 @@ Without the host, Claude runs pipe the input file into a detached `claude --prin
 
 - Jean launches itself with `--jean-claude-host` through `proc.SpawnDetachedProcess` (own session, `setsid`). The host owns the `claude` child, writes the initial prompt, keeps stdin open, and appends child stdout/stderr to the run JSONL. The run survives Jean quitting.
 - Socket: `<app_data>/r/c<sid8><run8>.sock` (`hostSocketPath`). Request `{"type":"steer","message":...}`; reply `{"ok":true}` or `{"ok":false,"error":...}`. `steer_claude_turn` returns the error and the frontend falls back to the queue.
-- Finish rule (pure `hostState`): on `result`, close stdin (CLI exits) unless a steer was written that the CLI has not echoed yet. A safety net closes stdin 30 s after a `result` when a pending steer is never consumed (`pendingSteerGrace`).
+- Finish rule (pure `hostState`): on `result`, close stdin (CLI exits) unless a steer was written that the CLI has not echoed yet, or a `Monitor` still runs (`runningMonitors`). With stdin closed the CLI kills its Monitors 10 minutes after the `result`. When a Monitor ends or expires (30 minutes at most), the CLI starts one more turn, and its `result` closes stdin. A safety net closes stdin when the CLI stays idle for 30 s with no Monitor running (`idleGrace`).
+- Monitor wait: while a complete reply waits only for Monitors, the tailer emits `chat:monitor_wait` with their descriptions ("" ends the wait) and `get_run_states` / `get_session_status` return `waitingForMonitor`. `StreamingStatusBar` shows it, and `CompactStreamingTicker` shows the newest reply in full below the activity row. A steer in this state starts a normal turn, and its answer goes to the chat, not to the Monitor event log. Queued prompts are steered in when the wait starts.
 - Echo filter: with `--replay-user-messages` the CLI re-emits each consumed stdin message as `{"type":"user","isReplay":true,...}`. The host drops all of them. It writes `{"type":"steered_user_message","text":...}` itself when it accepts a steer, so a page reload or another web client sees the steer before the CLI consumes it. No parser sees a replayed user line, so the prompt never shows twice. `store.ParseRunToMessage` maps `steered_user_message` to a user-input content block.
 - Markers: the host writes `{"type":"jean_claude_host_start"}` first and `{"type":"jean_claude_host_exit","code":N}` last (`store.ClaudeHostStartType`, `store.ClaudeHostExitType`). The tailer (`internal/chat/claude/tail.go`) sees the start marker and then ends only at the exit marker (or on cancel / dead process), not at the first `result`. Usage is summed over all `result` lines. `steer_claude_turn` emits `chat:steered` when the host accepts the steer, so the prompt shows at once. The tailer emits `chat:steered` on `steered_user_message` only for steers that this Jean process did not announce (for example after a restart; `markSteerAnnounced`, `takeAnnouncedSteer`). Live and history show the steer at the accept point. Runs from hosts started by older Jean builds still write it at the consumption point.
 - Recovery and cancel are unchanged: `run.pid` is the host PID, `store.RecoverIncompleteRunsFor` uses liveness + `type:"result"`, and `platform.KillProcessTree` reaps the host process group (host + `claude` + MCP children).

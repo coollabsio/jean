@@ -939,7 +939,7 @@ export const MessageItem = memo(function MessageItem({
       )}
       {shownParallelPlan && onSendAnswer && (
         <ParallelPlanCard
-          parts={shownParallelPlan.parts}
+          tasks={shownParallelPlan.tasks}
           questions={shownInlineQuestion?.questions}
           worktreeId={worktreeId}
           sessionId={sessionId}
@@ -978,7 +978,7 @@ export const MessageItem = memo(function MessageItem({
             (showSettingsBadges || showTurnRestore || onCopyToInput) && (
               <div
                 className={cn(
-                  'flex shrink-0 items-center gap-1 pr-0.5',
+                  'flex max-w-full shrink-0 items-center gap-1 pr-0.5',
                   USER_HOVER_REVEAL,
                   !showUserDetails && USER_TAP_HIDDEN
                 )}

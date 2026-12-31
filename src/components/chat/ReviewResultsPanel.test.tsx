@@ -158,15 +158,16 @@ describe('ReviewResultsPanel', () => {
     ).toBeInTheDocument()
 
     await userEvent.click(
-      screen.getByRole('button', { name: /send to chat \(2\)/i })
+      screen.getByRole('button', { name: /send separately \(2\)/i })
     )
-    const message = onSendFix.mock.calls[0]?.[0] as string
-    expect(message).toContain('### H1. Upgrade drops values')
-    expect(message).toContain(
+    const [first, second] = onSendFix.mock.calls[0]?.[0] as string[]
+    expect(first).toContain('**Finding:** H1')
+    expect(first).toContain('**Issue:** Upgrade drops values')
+    expect(first).toContain(
       '**Base branch behavior:** The base branch kept existing values on upgrade.'
     )
-    expect(message).toContain('### M1. Old timeout bug')
-    expect(message.indexOf('H1.')).toBeLessThan(message.indexOf('M1.'))
+    expect(second).toContain('**Finding:** M1')
+    expect(second).toContain('**Issue:** Old timeout bug')
   })
 
   it('numbers findings by severity when the reviewer gave no ids', () => {
@@ -407,20 +408,11 @@ describe('ReviewResultsPanel', () => {
     ).not.toBeInTheDocument()
     expect(screen.getByText('Review Findings')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /send to chat/i })
-    ).toBeInTheDocument()
-    expect(
       screen.getByRole('button', { name: /send separately/i })
     ).toBeInTheDocument()
-    expect(
-      screen.getAllByRole('button', { name: /send (to chat|separately)/i })
-    ).toEqual([
-      screen.getByRole('button', { name: /send to chat/i }),
-      screen.getByRole('button', { name: /send separately/i }),
-    ])
   })
 
-  it('sends selected findings combined or separately', async () => {
+  it('sends each selected finding separately', async () => {
     const onSendFix = vi.fn()
     const reviewResults: ReviewResponse = {
       summary: 'Two issues found.',
@@ -449,22 +441,8 @@ describe('ReviewResultsPanel', () => {
 
     // All fixable findings selected by default
     expect(
-      screen.getByRole('button', { name: /send to chat \(2\)/i })
+      screen.getByRole('button', { name: /send separately \(2\)/i })
     ).toBeInTheDocument()
-
-    await userEvent.click(
-      screen.getByRole('button', { name: /send to chat \(2\)/i })
-    )
-    expect(onSendFix).toHaveBeenCalledTimes(1)
-    const combinedCall = onSendFix.mock.calls[0]
-    expect(combinedCall?.[0]).toContain(
-      'Fix the following 2 code review findings'
-    )
-    expect(combinedCall?.[0]).toContain('First finding')
-    expect(combinedCall?.[0]).toContain('Second finding')
-    expect(combinedCall?.[1]).toBe('plan')
-
-    onSendFix.mockClear()
 
     await userEvent.click(
       screen.getByRole('button', { name: /send separately \(2\)/i })
@@ -480,7 +458,7 @@ describe('ReviewResultsPanel', () => {
     expect(separateCall?.[1]).toBe('plan')
   })
 
-  it('uses cmd+enter for separate chats and shift+cmd+enter for one chat', async () => {
+  it('uses cmd+enter to send findings separately', async () => {
     const onSendFix = vi.fn()
     useChatStore.getState().setReviewResults('session-1', {
       summary: 'Two issues found.',
@@ -506,10 +484,6 @@ describe('ReviewResultsPanel', () => {
     screen.getByRole('region', { name: /review findings/i }).focus()
     await userEvent.keyboard('{Meta>}{Enter}{/Meta}')
     expect(Array.isArray(onSendFix.mock.calls[0]?.[0])).toBe(true)
-
-    onSendFix.mockClear()
-    await userEvent.keyboard('{Shift>}{Meta>}{Enter}{/Meta}{/Shift}')
-    expect(typeof onSendFix.mock.calls[0]?.[0]).toBe('string')
   })
 
   it('uses the selected reviewer fix_mode when sending findings', async () => {
@@ -577,9 +551,9 @@ describe('ReviewResultsPanel', () => {
     render(<ReviewResultsPanel sessionId="session-1" onSendFix={onSendFix} />)
 
     await userEvent.click(
-      screen.getByRole('button', { name: /send to chat \(1\)/i })
+      screen.getByRole('button', { name: /send separately \(1\)/i })
     )
-    expect(onSendFix).toHaveBeenCalledWith(expect.any(String), 'plan', {
+    expect(onSendFix).toHaveBeenCalledWith(expect.any(Array), 'plan', {
       backend: 'claude',
       model: 'claude-fable-5',
     })
@@ -590,9 +564,9 @@ describe('ReviewResultsPanel', () => {
       screen.getByRole('option', { name: 'Codex · gpt-5.6-sol' })
     )
     await userEvent.click(
-      screen.getByRole('button', { name: /send to chat \(1\)/i })
+      screen.getByRole('button', { name: /send separately \(1\)/i })
     )
-    expect(onSendFix).toHaveBeenCalledWith(expect.any(String), 'yolo', {
+    expect(onSendFix).toHaveBeenCalledWith(expect.any(Array), 'yolo', {
       backend: 'codex',
       model: 'gpt-5.6-sol',
     })
@@ -631,13 +605,9 @@ describe('ReviewResultsPanel', () => {
     render(<ReviewResultsPanel sessionId="session-1" onSendFix={onSendFix} />)
 
     await userEvent.click(
-      screen.getByRole('button', { name: /send to chat \(1\)/i })
+      screen.getByRole('button', { name: /send separately \(1\)/i })
     )
-    expect(onSendFix).toHaveBeenCalledWith(
-      expect.any(String),
-      'yolo',
-      undefined
-    )
+    expect(onSendFix).toHaveBeenCalledWith(expect.any(Array), 'yolo', undefined)
   })
 
   it('supports select all / deselect all', async () => {
@@ -669,7 +639,7 @@ describe('ReviewResultsPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: /deselect all/i }))
     expect(screen.getByText('0 of 2 selected')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /send to chat \(0\)/i })
+      screen.getByRole('button', { name: /send separately \(0\)/i })
     ).toBeDisabled()
 
     await userEvent.click(screen.getByRole('button', { name: /select all/i }))

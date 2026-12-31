@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/coollabsio/jean/internal/core"
 )
 
 const goAPIBody = `{"usage":{
@@ -119,5 +121,62 @@ func TestGoUsageReportsARejectedKey(t *testing.T) {
 	t.Setenv("OPENCODE_API_KEY", "revoked")
 	if usage, err := f.m.goUsage(context.Background(), f.rt); usage != nil || err == nil {
 		t.Errorf("usage = %v, %v; want an error", usage, err)
+	}
+}
+
+// useCacheDir gives the test its own user cache dir on every OS.
+func useCacheDir(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("XDG_CACHE_HOME", dir)
+	t.Setenv("LocalAppData", dir)
+}
+
+func TestCachedGoUsageAsksAgainOnlyAfterTheCacheExpires(t *testing.T) {
+	for name, status := range map[string]int{
+		"subscription":    http.StatusOK,
+		"no subscription": http.StatusForbidden,
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t, "1.19.5")
+			useCacheDir(t)
+			calls := useGoAPI(t, status)
+			fetch := func() {
+				t.Helper()
+				usage, err := f.m.cachedGoUsage(context.Background(), f.rt)
+				if err != nil || (usage != nil) != (status == http.StatusOK) {
+					t.Fatalf("usage = %v, %v", usage, err)
+				}
+				if usage != nil {
+					checkWindow(t, "session", usage.Session, 12, 1798663397)
+				}
+			}
+			fetch()
+			fetch()
+			if *calls != 1 {
+				t.Errorf("API calls with a fresh cache = %d, want 1", *calls)
+			}
+			usage, _ := loadCachedUsage(core.NowSecs())
+			saveCachedUsage(usage, core.NowSecs()-usageCacheTTLSecs-1)
+			fetch()
+			if *calls != 2 {
+				t.Errorf("API calls after expiry = %d, want 2", *calls)
+			}
+		})
+	}
+}
+
+func TestCachedGoUsageDoesNotKeepErrors(t *testing.T) {
+	f := newFixture(t, "1.19.5")
+	useCacheDir(t)
+	useGoAPI(t, http.StatusOK)
+	t.Setenv("OPENCODE_API_KEY", "revoked")
+	if _, err := f.m.cachedGoUsage(context.Background(), f.rt); err == nil {
+		t.Fatal("want an error for a rejected key")
+	}
+	t.Setenv("OPENCODE_API_KEY", "")
+	if usage, err := f.m.cachedGoUsage(context.Background(), f.rt); usage == nil || err != nil {
+		t.Errorf("usage after the key is fixed = %v, %v", usage, err)
 	}
 }

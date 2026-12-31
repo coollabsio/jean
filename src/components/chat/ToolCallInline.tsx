@@ -625,9 +625,10 @@ function formatCodexWebSearchExpanded(
 // When open, the row sticks to the top of the chat viewport (0.5rem below the
 // header) so it can be closed without scrolling back. It stays inside its own
 // block, so it scrolls away with the expanded content. Opaque bg (same look as
-// the closed bg-muted/30 row) so content does not show through when stuck.
-const TOOL_CALL_ROW_STICKY_OPEN_CLASS =
-  'data-[state=open]:sticky data-[state=open]:top-[calc(var(--chat-top-inset,0px)+0.5rem)] data-[state=open]:z-10 data-[state=open]:bg-[color-mix(in_oklab,var(--muted)_30%,var(--background))] data-[state=open]:hover:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))]'
+// the closed bg-muted/30 row) so content does not show through when stuck. The
+// solid shadow keeps a small gap below the row while content scrolls under it.
+export const TOOL_CALL_ROW_STICKY_OPEN_CLASS =
+  'data-[state=open]:sticky data-[state=open]:top-[calc(var(--chat-top-inset,0px)+0.5rem)] data-[state=open]:z-10 data-[state=open]:shadow-[0_0.5rem_0_var(--background)] data-[state=open]:bg-[color-mix(in_oklab,var(--muted)_30%,var(--background))] data-[state=open]:hover:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))]'
 
 export const TOOL_CALL_ROW_CLASS = `tool-call-row focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring flex min-h-9 w-full items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-muted-foreground bg-muted/30 hover:bg-muted/50 select-none min-w-0 ${TOOL_CALL_ROW_STICKY_OPEN_CLASS}`
 

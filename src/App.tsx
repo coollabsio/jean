@@ -101,7 +101,10 @@ import { useServerQuerySync } from './hooks/useServerQuerySync'
 import { useBackgroundInvestigation } from './hooks/useBackgroundInvestigation'
 import { useMagicPromptAutoDefaults } from './hooks/useMagicPromptAutoDefaults'
 import useStreamingEvents from './components/chat/hooks/useStreamingEvents'
-import { hydrateRunningSnapshot } from './lib/hydrate-running-snapshot'
+import {
+  flushPendingStream,
+  hydrateRunningSnapshot,
+} from './lib/hydrate-running-snapshot'
 import { preloadAllSounds } from './lib/sounds'
 import {
   beginSessionStateHydration,
@@ -1614,6 +1617,8 @@ function App() {
                   snapshotContent = textParts.join('')
                 }
 
+                // Before the seed, or the hydrate below appends it again.
+                flushPendingStream(session.session_id)
                 if (snapshotContent) {
                   const existingContent =
                     store.streamingContents[session.session_id] ?? ''

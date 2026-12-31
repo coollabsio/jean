@@ -89,7 +89,6 @@ import {
   groupRunningTabs,
   isSessionBusy,
   leadIdsOf,
-  nestUnderLeads,
   openSessions,
   resolveActiveSessionId,
   selectNeighborAfterClose,
@@ -834,18 +833,11 @@ export const SessionChatModal = memo(function SessionChatModal({
 
   // Keep Code Review first, then most recently updated, with running sessions
   // last. Sub-sessions are not tabs (the lead's sub-session panel lists them),
-  // so shortcuts skip them and the lead's tab is active while one is open.
+  // so shortcuts and the mobile session switcher skip them, and the lead's tab
+  // is active while one is open.
   const { tabs: sortedCards, activeTabId } = useMemo(
     () => topLevelTabs(sortSessionCardsForTabs(cards), currentSessionId),
     [cards, currentSessionId]
-  )
-  // The mobile session switcher lists every session, sub-sessions too.
-  const switcherCards = useMemo(
-    () =>
-      nestUnderLeads(sortSessionCardsForTabs(cards), card => card.session).map(
-        row => row.item
-      ),
-    [cards]
   )
   // Running sessions other than the active one share a single last tab.
   const tabRow = useMemo(
@@ -1085,7 +1077,7 @@ export const SessionChatModal = memo(function SessionChatModal({
       : (worktree?.name ?? 'Worktree')
   const currentTabIndex = Math.max(
     0,
-    switcherCards.findIndex(card => card.session.id === currentSessionId)
+    sortedCards.findIndex(card => card.session.id === activeTabId)
   )
 
   // Desktop: the title sits in the window title bar, next to Settings.
@@ -1120,9 +1112,9 @@ export const SessionChatModal = memo(function SessionChatModal({
           data-testid="mobile-session-switcher-trigger"
         >
           <span className="min-w-0 truncate">{titleText}</span>
-          {switcherCards.length > 0 && (
+          {sortedCards.length > 0 && (
             <span className="shrink-0 rounded-full bg-muted px-1.5 text-2xs text-muted-foreground tabular-nums">
-              {currentTabIndex + 1}/{switcherCards.length}
+              {currentTabIndex + 1}/{sortedCards.length}
             </span>
           )}
           <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
@@ -1637,8 +1629,8 @@ export const SessionChatModal = memo(function SessionChatModal({
           open={sessionSwitcherOpen}
           onOpenChange={setSessionSwitcherOpen}
           title={titleText}
-          cards={switcherCards}
-          currentSessionId={currentSessionId ?? null}
+          cards={sortedCards}
+          currentSessionId={activeTabId}
           onSelect={handleTabClick}
           onCloseSession={card => removeSessionTab(card.session)}
         />

@@ -1,8 +1,10 @@
 import { memo, useMemo, useState } from 'react'
 import { Activity, Brain, ChevronRight } from '@/components/icons/reicon'
+import { Markdown } from '@/components/ui/markdown'
 import { WorkingWaveform } from '@/components/ui/status-indicator'
 import type { ContentBlock, ToolCall } from '@/types/chat'
 import { isAskUserQuestion, isPlanToolCall } from '@/types/chat'
+import { useChatStore } from '@/store/chat-store'
 import {
   Collapsible,
   CollapsibleContent,
@@ -14,14 +16,17 @@ import {
   TOOL_CALL_LABEL_CLASS,
   summarizeToolCall,
 } from './ToolCallInline'
+import { MessageThreadContextMenu } from './message-thread-context-menu'
 import { StreamingMessage } from './StreamingMessage'
 import { SteeredPromptGroup } from './SteeredPromptGroup'
+import { RECAP_HEADING_RE } from './recap-utils'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import {
   coalesceContentBlocks,
   countToolCalls,
   isDuplicatePlanTextBlock,
   resolvePlanContent,
+  restoreOmittedStreamingPrefix,
 } from './tool-call-utils'
 import type { ComponentProps } from 'react'
 
@@ -65,6 +70,19 @@ function summarizeLatest(
     return { label: truncate(streamingContent.trim(), 120) }
   }
   return { label: 'Working…' }
+}
+
+/**
+ * Splits off the prose after the last activity: the reply. Null when the
+ * newest content is a tool call or thinking.
+ */
+function splitTrailingReply(
+  contentBlocks: ContentBlock[]
+): { activity: ContentBlock[]; reply: string } | null {
+  const blocks = coalesceContentBlocks(contentBlocks)
+  const last = blocks.at(-1)
+  if (last?.type !== 'text' || !last.text.trim()) return null
+  return { activity: blocks.slice(0, -1), reply: last.text }
 }
 
 function truncate(text: string, max: number): string {
@@ -219,6 +237,10 @@ export const CompactStreamingTicker = memo(function CompactStreamingTicker(
   } = props
   const serverId = parseServerResourceKey(sessionId)?.serverId
   const [isOpen, setIsOpen] = useState(false)
+  // The reply is complete and only a Monitor keeps the run open.
+  const isWaitingForMonitor = useChatStore(
+    state => !!state.monitorWaits[sessionId]
+  )
 
   // Keyed on toolCalls only so these keep a stable identity across
   // streaming-content flushes (they feed memoized children/memos below).
@@ -409,10 +431,22 @@ export const CompactStreamingTicker = memo(function CompactStreamingTicker(
     )
   }
 
+  // Only the newest segment holds the reply; earlier ones stay compact.
+  const completed =
+    isWaitingForMonitor && showLoadingIndicator && !hasPlan
+      ? splitTrailingReply(
+          restoreOmittedStreamingPrefix(streamingContent, activityBlocks)
+        )
+      : null
+  const rowBlocks = completed?.activity ?? activityBlocks
+  const rowContent = hasPlan || completed ? '' : streamingContent
+  const showRow =
+    !completed || hasVisibleActivity(rowBlocks, activityToolCalls, '')
+
   const { label, detail } = summarizeLatest(
-    activityBlocks,
+    rowBlocks,
     activityToolCalls,
-    hasPlan ? '' : streamingContent
+    rowContent
   )
   const stepCount = countToolCalls(activityToolCalls)
 
@@ -425,47 +459,64 @@ export const CompactStreamingTicker = memo(function CompactStreamingTicker(
         worktreePath={worktreePath}
         serverId={serverId}
       />
-      <Collapsible open={isOpen} onOpenChange={setIsOpen} className="min-w-0">
-        <div className="min-w-0">
-          <CollapsibleTrigger className={TOOL_CALL_ROW_CLASS}>
-            {label === 'Thinking…' ? (
-              <Brain className="h-3.5 w-3.5 shrink-0 opacity-70" />
-            ) : (
-              <Activity className="h-3.5 w-3.5 shrink-0 opacity-70" />
-            )}
-            <span className={TOOL_CALL_LABEL_CLASS} title={label}>
-              {label}
-            </span>
-            {detail && (
-              <code className={TOOL_CALL_DETAIL_PILL_CLASS}>{detail}</code>
-            )}
-            <span className="ml-auto flex items-center gap-2 shrink-0">
-              {stepCount > 0 && (
-                <span className="text-muted-foreground/70 tabular-nums">
-                  {stepCount} step{stepCount === 1 ? '' : 's'}
-                </span>
+      {showRow && (
+        <Collapsible open={isOpen} onOpenChange={setIsOpen} className="min-w-0">
+          <div className="min-w-0">
+            <CollapsibleTrigger className={TOOL_CALL_ROW_CLASS}>
+              {label === 'Thinking…' ? (
+                <Brain className="h-3.5 w-3.5 shrink-0 opacity-70" />
+              ) : (
+                <Activity className="h-3.5 w-3.5 shrink-0 opacity-70" />
               )}
-              {showLoadingIndicator && <WorkingWaveform label="Working" />}
-              <ChevronRight
-                className={
-                  'h-3.5 w-3.5 transition-transform duration-200' +
-                  (isOpen ? ' rotate-90' : '')
-                }
-              />
-            </span>
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <div className="p-3">
-              <StreamingMessage
-                {...props}
-                contentBlocks={activityBlocks}
-                toolCalls={activityToolCalls}
-                streamingContent={hasPlan ? '' : streamingContent}
-              />
-            </div>
-          </CollapsibleContent>
-        </div>
-      </Collapsible>
+              <span className={TOOL_CALL_LABEL_CLASS} title={label}>
+                {label}
+              </span>
+              {detail && (
+                <code className={TOOL_CALL_DETAIL_PILL_CLASS}>{detail}</code>
+              )}
+              <span className="ml-auto flex items-center gap-2 shrink-0">
+                {stepCount > 0 && (
+                  <span className="text-muted-foreground/70 tabular-nums">
+                    {stepCount} step{stepCount === 1 ? '' : 's'}
+                  </span>
+                )}
+                {showLoadingIndicator && <WorkingWaveform label="Working" />}
+                <ChevronRight
+                  className={
+                    'h-3.5 w-3.5 transition-transform duration-200' +
+                    (isOpen ? ' rotate-90' : '')
+                  }
+                />
+              </span>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <div className="p-3">
+                <StreamingMessage
+                  {...props}
+                  contentBlocks={rowBlocks}
+                  toolCalls={activityToolCalls}
+                  streamingContent={rowContent}
+                />
+              </div>
+            </CollapsibleContent>
+          </div>
+        </Collapsible>
+      )}
+      {completed && (
+        <MessageThreadContextMenu
+          messageText={completed.reply}
+          copyMessageLabel="Copy response"
+        >
+          <div>
+            <Markdown
+              recapBody={RECAP_HEADING_RE.test(completed.reply)}
+              sessionId={sessionId}
+            >
+              {completed.reply.replace(RECAP_HEADING_RE, '').trim()}
+            </Markdown>
+          </div>
+        </MessageThreadContextMenu>
+      )}
       {hasPlan && (
         <StreamingMessage
           {...props}

@@ -849,7 +849,7 @@ export function MobileSettingsMenu({
               <DropdownMenuSubTrigger className="[&>svg:last-child]:!ml-2">
                 <Sparkles className="mr-2 h-4 w-4 text-muted-foreground" />
                 <span>Provider</span>
-                <span className="ml-auto min-w-0 truncate text-right text-xs text-muted-foreground">
+                <span className="ml-auto min-w-0 truncate pl-2 text-right text-xs text-muted-foreground">
                   {providerDisplayName}
                 </span>
               </DropdownMenuSubTrigger>
@@ -905,7 +905,7 @@ export function MobileSettingsMenu({
                 <Sparkles className="mr-2 h-4 w-4 text-muted-foreground" />
                 <span>Model</span>
                 <span
-                  className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1 truncate text-right text-xs text-muted-foreground"
+                  className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1 truncate pl-2 text-right text-xs text-muted-foreground"
                   title={backendModelLabelText}
                 >
                   {backendModelLabel}
@@ -953,7 +953,7 @@ export function MobileSettingsMenu({
             <DropdownMenuItem onSelect={openReasoningPicker}>
               <Brain className="h-4 w-4 text-muted-foreground" />
               <span>Effort</span>
-              <span className="ml-auto w-16 text-right text-xs text-muted-foreground">
+              <span className="ml-auto min-w-0 truncate text-right text-xs text-muted-foreground">
                 {displayedEffortLabel}
               </span>
               <ChevronRight className="ml-2 h-4 w-4 shrink-0 text-foreground" />
@@ -963,7 +963,7 @@ export function MobileSettingsMenu({
               <DropdownMenuSubTrigger className="[&>svg:last-child]:!ml-2">
                 <Brain className="mr-2 h-4 w-4 text-muted-foreground" />
                 <span>Effort</span>
-                <span className="ml-auto w-16 text-right text-xs text-muted-foreground">
+                <span className="ml-auto min-w-0 truncate text-right text-xs text-muted-foreground">
                   {displayedEffortLabel}
                 </span>
               </DropdownMenuSubTrigger>
@@ -991,7 +991,7 @@ export function MobileSettingsMenu({
             <DropdownMenuItem onSelect={openReasoningPicker}>
               <Brain className="h-4 w-4 text-muted-foreground" />
               <span>Thinking</span>
-              <span className="ml-auto w-16 text-right text-xs text-muted-foreground">
+              <span className="ml-auto min-w-0 truncate text-right text-xs text-muted-foreground">
                 {displayedThinkingLabel}
               </span>
               <ChevronRight className="ml-2 h-4 w-4 shrink-0 text-foreground" />
@@ -1001,7 +1001,7 @@ export function MobileSettingsMenu({
               <DropdownMenuSubTrigger className="[&>svg:last-child]:!ml-2">
                 <Brain className="mr-2 h-4 w-4 text-muted-foreground" />
                 <span>Thinking</span>
-                <span className="ml-auto w-16 text-right text-xs text-muted-foreground">
+                <span className="ml-auto min-w-0 truncate text-right text-xs text-muted-foreground">
                   {displayedThinkingLabel}
                 </span>
               </DropdownMenuSubTrigger>
@@ -1038,7 +1038,7 @@ export function MobileSettingsMenu({
                 )}
               />
               <span>MCP</span>
-              <span className="ml-auto w-16 text-right text-xs text-muted-foreground">
+              <span className="ml-auto min-w-0 truncate text-right text-xs text-muted-foreground">
                 {activeMcpCount > 0 ? `${activeMcpCount} on` : 'Off'}
               </span>
               <ChevronRight className="ml-2 h-4 w-4 shrink-0 text-foreground" />
@@ -1055,7 +1055,7 @@ export function MobileSettingsMenu({
                   )}
                 />
                 <span>MCP</span>
-                <span className="ml-auto w-16 text-right text-xs text-muted-foreground">
+                <span className="ml-auto min-w-0 truncate text-right text-xs text-muted-foreground">
                   {activeMcpCount > 0 ? `${activeMcpCount} on` : 'Off'}
                 </span>
               </DropdownMenuSubTrigger>

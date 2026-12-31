@@ -13,13 +13,12 @@ import {
   providerLabels,
 } from '@/services/git-provider'
 import {
-  getRememberedServerForRepo,
   projectOriginUrlsQueryKey,
   type OriginUrls,
 } from '@/services/project-server-targets'
-import { useProjectsStore } from '@/store/projects-store'
 import type { Project } from '@/types/projects'
 import { LOCAL_SERVER_ID } from '@/types/server-resource'
+import { useSetGitHubViewRepo } from './github-view-projects'
 
 const serverIdOf = (project: Project) => project.serverId ?? LOCAL_SERVER_ID
 
@@ -49,20 +48,6 @@ function useRepoSlugs(projects: Project[], enabled: boolean) {
   }
 }
 
-/**
- * Copies of a repository, the one that gets the sessions first: the server
- * last chosen in "Run on", else the copy that was used last.
- */
-function copyIdsToAdd({ copies, repoKey }: ProjectCopies): string[] {
-  const remembered = repoKey && getRememberedServerForRepo(repoKey)
-  const isPreferred = (copy: Project) =>
-    !copy.offline && serverIdOf(copy) === remembered
-  return [
-    ...copies.filter(isPreferred),
-    ...copies.filter(copy => !isPreferred(copy)),
-  ].map(copy => copy.id)
-}
-
 /** Dropdown with search and checkboxes that sets the projects of the view. */
 export function ProjectsPicker({
   repos,
@@ -84,7 +69,7 @@ export function ProjectsPicker({
   // The groups keep their content while the menu is open, so a row does not
   // jump to the other group under the pointer.
   const [initialIds, setInitialIds] = useState(addedIds)
-  const toggle = useProjectsStore(state => state.toggleGitHubViewProject)
+  const setRepo = useSetGitHubViewRepo()
   const projects = useMemo(() => repos.map(repo => repo.primary), [repos])
   const slugOf = useRepoSlugs(projects, open)
   const providers = useQueries({
@@ -163,7 +148,9 @@ export function ProjectsPicker({
                     >
                       <Checkbox
                         checked={has(addedIds, repo)}
-                        onCheckedChange={() => toggle(copyIdsToAdd(repo))}
+                        onCheckedChange={() =>
+                          void setRepo(repo, !has(addedIds, repo))
+                        }
                         className="size-4"
                       />
                       <ProjectAvatar project={project} />
