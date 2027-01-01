@@ -56,6 +56,20 @@ test.describe('Worktree drag reorder', () => {
       ).toHaveCount(0)
     })
 
+    test('shows the reorder handles only with the manual sort mode', async ({
+      mockPage,
+    }) => {
+      const handles = mockPage.getByRole('button', { name: /^reorder /i })
+      await expect(handles).toHaveCount(2)
+
+      await mockPage.getByRole('button', { name: 'Project actions' }).click()
+      await mockPage.getByRole('menuitem', { name: 'Sort worktrees' }).click()
+      await mockPage
+        .getByRole('menuitemradio', { name: 'Creation date' })
+        .click()
+      await expect(handles).toHaveCount(0)
+    })
+
     test('moves the selected canvas worktree with Meta+ArrowUp and Meta+ArrowDown', async ({
       mockPage,
     }) => {

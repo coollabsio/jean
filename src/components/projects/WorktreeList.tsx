@@ -344,7 +344,6 @@ export function WorktreeList({
             (isBaseSession(worktree) || canReorderWorktree(worktree))
           )
         }),
-        switchToManualSort: worktreeSortMode !== 'manual',
       })
 
       announceDrag('Worktree reordered')
@@ -357,7 +356,6 @@ export function WorktreeList({
       reorderWorktrees,
       sortedWorktrees,
       worktreeById,
-      worktreeSortMode,
     ]
   )
 
@@ -532,6 +530,7 @@ export function WorktreeList({
             projectPath={projectPath}
             defaultBranch={defaultBranch}
             disabled={
+              worktreeSortMode !== 'manual' ||
               isTouchDevice ||
               reorderWorktrees.isPending ||
               !canReorderWorktree(worktree)

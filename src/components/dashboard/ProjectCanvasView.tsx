@@ -1222,6 +1222,7 @@ export function ProjectCanvasView({
   // Manual order is per project: no reordering while rows of several
   // projects are mixed.
   const canvasReorderEnabled =
+    worktreeSortMode === 'manual' &&
     !isMobile &&
     !isMultiProject &&
     activeFilterTab === 'all' &&
@@ -1341,7 +1342,6 @@ export function ProjectCanvasView({
             (isBaseSession(worktree) || canManuallyReorderWorktree(worktree))
           )
         }),
-        switchToManualSort: worktreeSortMode !== 'manual',
       })
       announceDrag('Worktree section reordered')
     },
@@ -1354,7 +1354,6 @@ export function ProjectCanvasView({
       projectId,
       reorderWorktrees,
       worktrees,
-      worktreeSortMode,
     ]
   )
 
