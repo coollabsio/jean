@@ -422,9 +422,25 @@ that message (`QuestionRows`). Without a `parallel` block,
 they run ("In this session", "In parallel"). A highlighted box is a picked one;
 no option of a question is picked for the user, also not a "(Recommended)" one.
 The user picks the tasks and how they run:
-in parallel (one `delegate_task` call, so the mode limits and the file checks
-above still apply), or with "Run in this session" (menu of the start button) one by one in the main
-session. Both send one normal user message (`planMessage` in `parallel-plan-utils.ts`). It also names
+in parallel, or with "Run in this session" (menu of the start button) one by one
+in the main session.
+
+_Direct start._ `directStart` (`parallel-plan-utils.ts`) makes the arguments of
+the `start_parallel_tasks` command (`internal/mcpserver/parallel_start.go`).
+Jean then starts the sub-sessions at once, with the code of `delegate_task` and
+the mode of the composer. The main session does not run. Each child gets its
+task, its files, the last message of the main session, and a hint to read more
+with `read_session_messages`. A task with "Files: none" runs in plan mode. The
+history gets a completed run without a reply (`store.RecordUserAction`), shown as
+"Started N sub-sessions". The review steps and the cleared tasks are the `note`
+of each link. `flushLead` adds the note once, below the footer of the update with
+the last result.
+
+_Start by the main session._ The card sends one normal user message
+(`planMessage`), and the model calls `delegate_task`, when it must think first:
+the same click answers a question, a "this session" task is picked, a part has no
+readable list of files, two parts use the same file (the command returns
+`started: 0`), or the server does not know the command. The message also names
 the cleared tasks and says when the questions have no answer, so that the
 session does not start that work. A model can still repeat a task in a question:
 the message then says to do each item only once.

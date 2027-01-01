@@ -62,7 +62,9 @@ func block(id, status, body string) string {
 
 func update(blocks ...string) string { return strings.Join(blocks, "\n\n") + "\n\n" + updateFooter }
 
-func (e *env) arm(origin, target string) error { return Arm(e.rt, e.metadata(origin), target, false) }
+func (e *env) arm(origin, target string) error {
+	return Arm(e.rt, e.metadata(origin), target, false, "")
+}
 
 func (e *env) startupSweep() {
 	var links []DelegationLink
@@ -614,5 +616,30 @@ func TestAStoppedChildHoldsItsQueueUntilSendNow(t *testing.T) {
 	waitIdle(t)
 	if e.link("stopped").Stopped {
 		t.Fatal("still marked as stopped")
+	}
+}
+
+func TestTheNoteComesOnceWithTheLastResult(t *testing.T) {
+	e := newEnv(t)
+	e.lead("root")
+	for _, id := range []string{"a", "b"} {
+		e.child(id)
+		must(t, Arm(e.rt, e.metadata("root"), id, false, "Review all."))
+	}
+	// A child that needs the user reports before the last result.
+	e.completedRun("a")
+	e.waitFor("a", ptr("question"))
+	reportRunEnd(e.rt, "a", nil)
+	if got := e.messages("root"); len(got) != 1 || strings.Contains(got[0], "Review all.") {
+		t.Fatalf("early note: %q", got)
+	}
+	e.waitFor("a", nil)
+	for _, id := range []string{"a", "b"} {
+		e.completedRun(id)
+		reportRunEnd(e.rt, id, nil)
+	}
+	got := e.messages("root")
+	if last := got[len(got)-1]; strings.Count(strings.Join(got, ""), "Review all.") != 1 || !strings.HasSuffix(last, updateFooter+"\n\nReview all.") {
+		t.Fatalf("got %q", got)
 	}
 }

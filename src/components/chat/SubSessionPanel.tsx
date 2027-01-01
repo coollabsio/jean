@@ -18,6 +18,7 @@ import { useVisibilityAwareTicker } from '@/hooks/useVisibilityAwareTicker'
 import { formatRelative } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
 import {
+  cancelChatMessage,
   directSubSessions,
   useCloseSession,
   useRemoteSubSessions,
@@ -313,6 +314,30 @@ function FinishedSubSessions({
   )
 }
 
+/** Stops the running sub-sessions while their lead is idle and has no Stop. */
+function StopAllButton({
+  sessionId,
+  worktreeId,
+}: {
+  sessionId: string
+  worktreeId: string
+}) {
+  const leadWorks = useChatStore(
+    state => state.sendingSessionIds[sessionId] ?? false
+  )
+  if (leadWorks) return null
+  return (
+    <button
+      type="button"
+      title="Stop all running sub-sessions"
+      onClick={() => void cancelChatMessage(sessionId, worktreeId)}
+      className="self-end rounded px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+    >
+      Stop all
+    </button>
+  )
+}
+
 /** Sub-sessions that need a look, then the finished ones in one folded row. */
 function SubSessionList(props: {
   sessionId: string
@@ -327,6 +352,12 @@ function SubSessionList(props: {
     <>
       {visible.length > 0 && (
         <LinkedSessionList cards={visible} onOpen={onOpen} />
+      )}
+      {visible.some(({ card }) => isLive(card)) && (
+        <StopAllButton
+          sessionId={props.sessionId}
+          worktreeId={props.worktreeId}
+        />
       )}
       {finished.length > 0 && (
         <FinishedSubSessions {...props} cards={finished} />

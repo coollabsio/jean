@@ -36,9 +36,27 @@ interface Group {
 }
 const titles = ['Open', 'Fixed'] as const
 
+/** Remove and return the title directly above a table: a heading or a bold line. */
+function takeTitle(nodes: RootContent[]): Element[] {
+  const index = nodes.map(node => text(node).trim() !== '').lastIndexOf(true)
+  const node = nodes[index]
+  if (node?.type !== 'element') return []
+  const bold = elements(node)[0]
+  const isTitle =
+    /^h[3-6]$/.test(node.tagName) ||
+    (node.tagName === 'p' &&
+      bold?.tagName === 'strong' &&
+      text(node).trim().replace(/:$/, '') ===
+        text(bold).trim().replace(/:$/, ''))
+  if (!isTitle) return []
+  nodes.splice(index)
+  return [node]
+}
+
 function groupFindings(
   table: Element,
-  groups: Record<'Open' | 'Fixed', Group>
+  groups: Record<'Open' | 'Fixed', Group>,
+  summary: RootContent[]
 ) {
   const [head, body] = elements(table)
   if (head?.tagName !== 'thead' || body?.tagName !== 'tbody') return false
@@ -64,9 +82,12 @@ function groupFindings(
       )
     indices[fixed ? 'Fixed' : 'Open'].push(index)
   })
+  // The title goes with its table. Alone in the summary it has no meaning.
+  const tableTitle = takeTitle(summary)
   for (const title of titles) {
     const subset = indices[title]
     if (!subset.length) continue
+    groups[title].tables.push(...tableTitle)
     groups[title].count += subset.length
     if (subset.length === rows.length) {
       groups[title].tables.push(table)
@@ -138,7 +159,8 @@ export function rehypeRecap(options?: { bodyOnly: boolean }) {
             continue
           }
         }
-        if (node.tagName === 'table' && groupFindings(node, groups)) continue
+        if (node.tagName === 'table' && groupFindings(node, groups, summary))
+          continue
       }
       summary.push(node)
     }

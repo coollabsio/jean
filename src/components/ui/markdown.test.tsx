@@ -85,6 +85,29 @@ describe('Markdown', () => {
     ).toEqual([[header, fixed, last].join('\n'), [header, open].join('\n')])
   })
 
+  it('moves the title of a recap table into the fold with the table', () => {
+    const table = (row: string) => `| Item | Status |\n| --- | --- |\n${row}`
+    render(
+      <Markdown recapBody>
+        {[
+          'Summary',
+          '**Risks**',
+          table('| a | Open |\n| b | Fixed |'),
+          '### Later',
+          table('| c | Open |'),
+          '**Note:** read this.',
+          table('| d | Open |'),
+        ].join('\n\n')}
+      </Markdown>
+    )
+    const folds = screen.getAllByText('Risks').map(el => el.closest('details'))
+    expect(folds).toHaveLength(2)
+    expect(folds).not.toContain(null)
+    expect(screen.getByText('Later').closest('details')).not.toBeNull()
+    expect(screen.getByText('Note:').closest('details')).toBeNull()
+    expect(screen.getByText('Summary').closest('details')).toBeNull()
+  })
+
   it('folds compact recap bodies without changing ordinary messages', () => {
     const body =
       '| Item | Status |\n| --- | --- |\n| check | Done |\n\n### How to test\n\n1. Try it'

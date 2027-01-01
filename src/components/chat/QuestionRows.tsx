@@ -39,7 +39,7 @@ export function QuestionRows({
         aria-label={q.question}
         className="@container w-full text-sm"
       >
-        <p className="font-semibold text-foreground">
+        <p className="text-foreground">
           {title}
           {q.multiple && (
             <span className="ml-1.5 text-xs font-normal text-muted-foreground">

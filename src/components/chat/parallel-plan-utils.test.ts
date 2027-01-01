@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { parseInlineQuestions } from './inline-question-utils'
 import {
+  directStart,
+  partFiles,
   planMessage,
   splitParallelPlan,
   splitPart,
@@ -119,5 +121,65 @@ describe('splitTaskIds', () => {
     ['Review of #13200', '', 'Review of #13200'],
   ])('%s', (title, ids, name) => {
     expect(splitTaskIds(title)).toEqual({ ids, name })
+  })
+})
+
+describe('partFiles', () => {
+  it.each([
+    ['F1: fix. Files: src/a.go, `b.ts` (new)', ['src/a.go', 'b.ts']],
+    ['F1: fix. Files: src/a.go.', ['src/a.go']],
+    ['F1: fix. Files: none', []],
+    ['F1: fix', null],
+    ['F1: fix. Files: src/*.go', null],
+    ['F1: fix. Files: the tests of the card', null],
+  ])('reads %s', (part, files) => {
+    expect(partFiles(part)).toEqual(files)
+  })
+})
+
+describe('directStart', () => {
+  const agent: DelegateAgent = {
+    model: 'm',
+    reasoning: { type: 'effort', value: 'low' },
+  }
+  const work = {
+    parallel: [
+      { task: 'F1: fix a. Files: a.go', agent },
+      { task: 'R1: read b. Files: none', agent },
+    ],
+    own: [],
+    cleared: ['F3: fix c. Files: c.go'],
+    review: { mode: 'parent' as const },
+  }
+
+  it('gives each part its files, or makes it read-only', () => {
+    const start = directStart(work)
+    expect(start?.targets).toEqual([
+      {
+        name: 'F1',
+        task: 'F1: fix a.',
+        model: 'm',
+        effortLevel: 'low',
+        files: ['a.go'],
+      },
+      {
+        name: 'R1',
+        task: 'R1: read b.',
+        model: 'm',
+        effortLevel: 'low',
+        readOnly: true,
+      },
+    ])
+    expect(start?.note).toContain('review the changes together')
+    expect(start?.note).toContain('- F3')
+  })
+
+  it.each([
+    ['an answer', { answer: '1. Yes' }],
+    ['a task of this session', { own: ['M1: merge'] }],
+    ['no file list', { parallel: [{ task: 'F1: fix a', agent }] }],
+    ['no parts', { parallel: [] }],
+  ])('leaves the start to the session with %s', (_, patch) => {
+    expect(directStart({ ...work, ...patch })).toBeNull()
   })
 })

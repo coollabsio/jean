@@ -73,6 +73,32 @@ export function splitTaskIds(title: string): { ids: string; name: string } {
   }
 }
 
+const FILES_LIST_RE = /\s\(?Files?: (.*?)\)?\.?\s*$/
+const NO_FILES_RE = /^(?:none|nothing|no files?|no changes?|read[- ]only)\b/i
+
+/**
+ * The files of a part: "Files: src/a.go, `b.ts` (new)" → both paths, "Files:
+ * none" → no paths. Null when Jean cannot read them: no list, or words or
+ * patterns in place of paths.
+ */
+export function partFiles(part: string): string[] | null {
+  const list = FILES_LIST_RE.exec(part)?.[1]?.trim()
+  if (!list) return null
+  if (NO_FILES_RE.test(list)) return []
+  const files = list
+    .split(',')
+    .map(file =>
+      file
+        .replace(/\s\([^)]*\)?$/, '')
+        .replace(/`/g, '')
+        .trim()
+    )
+    .filter(Boolean)
+  return files.length > 0 && files.every(file => /^[^\s*?]+$/.test(file))
+    ? files
+    : null
+}
+
 export const PARALLEL_REVIEW_MODES: readonly {
   value: ParallelReviewMode
   label: string
@@ -130,19 +156,7 @@ function reviewSteps(review: ParallelReview): string[] {
   }
 }
 
-/**
- * The user message for the picked tasks. `parallel` tasks go to one
- * sub-session each, `own` tasks stay in this session. It also says what the
- * user left out, so that the session does not start it or do work twice.
- */
-export function planMessage({
-  answer = '',
-  unanswered = false,
-  parallel,
-  own,
-  cleared,
-  review,
-}: {
+interface PickedWork {
   /** The user's answer to the questions of the same message */
   answer?: string
   /** The message has questions and the user picked no option */
@@ -152,7 +166,86 @@ export function planMessage({
   /** Tasks that the user did not pick */
   cleared: string[]
   review: ParallelReview
-}): string {
+}
+
+/** What the user left out, so that the session does not start it. */
+function leftOut({ answer, unanswered, cleared }: PickedWork): string[] {
+  const blocks: string[] = []
+  if (unanswered) {
+    blocks.push(
+      'I did not answer the questions. Do not do work that is only in their options.'
+    )
+  }
+  if (cleared.length > 0) {
+    blocks.push(
+      `Do not do these tasks now${answer ? ', unless my answer asks for them' : ''}:`,
+      cleared.map(task => `- ${splitPart(task).title}`).join('\n')
+    )
+  }
+  return blocks
+}
+
+/** One target of the `start_parallel_tasks` command. */
+export interface ParallelTarget {
+  name: string
+  task: string
+  model: string
+  effortLevel?: string
+  thinkingLevel?: string
+  files?: string[]
+  /** The task changes no files */
+  readOnly?: boolean
+}
+
+export interface ParallelStart {
+  targets: ParallelTarget[]
+  /** For the main session, together with the results */
+  note: string
+}
+
+/**
+ * The arguments to start the parts at once, without a turn of the main session.
+ * Null when that session must think first: an answer can change the tasks, a
+ * task of this session can have to run before the parts, or a part has no clear
+ * list of files.
+ */
+export function directStart(work: PickedWork): ParallelStart | null {
+  if (work.answer || work.own.length > 0 || work.parallel.length === 0) {
+    return null
+  }
+  const targets: ParallelTarget[] = []
+  for (const { task, agent } of work.parallel) {
+    const files = partFiles(task)
+    if (!files) return null
+    const { title, detail } = splitPart(task)
+    targets.push({
+      name: title,
+      task: detail ? `${title}: ${detail}` : title,
+      model: agent.model,
+      ...(agent.reasoning && {
+        [agent.reasoning.type === 'thinking' ? 'thinkingLevel' : 'effortLevel']:
+          agent.reasoning.value,
+      }),
+      ...(files.length > 0 ? { files } : { readOnly: true }),
+    })
+  }
+  return {
+    targets,
+    note: [
+      'I started these sub-sessions from your next steps, and Jean did not tell you then. All their results have arrived now.',
+      ...reviewSteps(work.review),
+      ...leftOut(work),
+    ].join('\n\n'),
+  }
+}
+
+/**
+ * The user message for the picked tasks. `parallel` tasks go to one
+ * sub-session each, `own` tasks stay in this session. It also says what the
+ * user left out, so that the session does not start it or do work twice.
+ */
+export function planMessage(work: PickedWork): string {
+  const { answer, parallel, own, review } = work
   const numbered = (tasks: string[]) =>
     tasks.map((task, index) => `${index + 1}. ${task}`).join('\n')
   const blocks = answer ? [answer] : []
@@ -183,16 +276,6 @@ export function planMessage({
       'Do each item only once, also when an answer and a task describe the same work. If an answer changes a task or makes it unnecessary, change or drop that task. If a task needs work from an answer, do that work first.'
     )
   }
-  if (unanswered) {
-    blocks.push(
-      'I did not answer the questions. Do not do work that is only in their options.'
-    )
-  }
-  if (cleared.length > 0) {
-    blocks.push(
-      `Do not do these tasks now${answer ? ', unless my answer asks for them' : ''}:`,
-      cleared.map(task => `- ${splitPart(task).title}`).join('\n')
-    )
-  }
+  blocks.push(...leftOut(work))
   return blocks.join('\n\n')
 }

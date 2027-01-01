@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { describeSessionUpdates, parseSessionUpdates } from './session-update'
+import {
+  describeSessionUpdates,
+  parseParallelStart,
+  parseSessionUpdates,
+} from './session-update'
 
 const FOOTER =
   'Use read_session_messages for a full transcript. Reply briefly; the user sees sub-session status in the side panel.'
@@ -135,4 +139,17 @@ describe('describeSessionUpdates', () => {
       ])
     ).toBe('Write changelog finished, Session asking a question')
   })
+})
+
+it('ignores the note for the main session below the footer', () => {
+  expect(parseSessionUpdates(`${ONE}\n\nReview the changes.`)).toEqual(
+    parseSessionUpdates(ONE)
+  )
+})
+
+it('reads the recorded start of sub-sessions', () => {
+  expect(
+    parseParallelStart('[Jean started sub-sessions]\n- F1 · m\n- F2 · m')
+  ).toEqual(['F1 · m', 'F2 · m'])
+  expect(parseParallelStart('Start sub-sessions')).toBeNull()
 })

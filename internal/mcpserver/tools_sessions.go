@@ -301,7 +301,7 @@ func sendChatMessage(c *call) (any, error) {
 			}
 		}
 		stops := queue.StopCount(origin.ID)
-		if err := queue.Arm(c.rt, origin, sessionID, staysReadOnly(c.rt, origin.ID, sessionID, mode)); err != nil {
+		if err := queue.Arm(c.rt, origin, sessionID, staysReadOnly(c.rt, origin.ID, sessionID, mode), ""); err != nil {
 			return nil, invalidParams("%s", err.Error())
 		}
 		if err := checkNotStopped(c.rt, origin.ID, stops); err != nil {

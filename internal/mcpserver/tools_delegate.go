@@ -43,6 +43,8 @@ type delegateTarget struct {
 	// files are the only paths this child may change, slash-separated:
 	// relative inside the worktree, absolute outside it.
 	files []string
+	// readOnly runs the child in plan mode.
+	readOnly bool
 }
 
 // label names the target in the child's session name.
@@ -96,22 +98,68 @@ func delegateTask(c *call) (any, error) {
 		}
 		wanted = requested
 	}
-	ownWorktrees := isolation == "worktree"
+	children, err := startDelegation(c, delegation{
+		lead: lead, stops: stops, leadMode: leadMode, wanted: wanted, requested: requested,
+		ownWorktrees: isolation == "worktree", task: task, name: c.args.optionalStr("name"), targets: targets,
+	})
+	if err != nil {
+		return nil, err
+	}
+	started := make([]any, len(children))
+	for i, child := range children {
+		started[i] = map[string]any{
+			"sessionId": child.sessionID, "name": child.name, "backend": child.backend, "model": child.model,
+			"executionMode": child.mode, "worktreeId": child.worktreeID, "worktreePath": child.worktreePath,
+		}
+	}
+	return map[string]any{
+		"status":   "started",
+		"children": started,
+		"next":     "End your turn now. Do not poll. Jean sends you one message with all the results when the last child ends.",
+	}, nil
+}
+
+// delegation is one batch of children of a lead: from the delegate_task tool,
+// or from the user (start_parallel_tasks).
+type delegation struct {
+	lead *model.SessionMetadata
+	// stops is queue.StopCount from before the batch.
+	stops int
+	// leadMode is the limit for every child, wanted the mode to use, and
+	// requested the mode that the caller named, "" for none.
+	leadMode, wanted, requested string
+	ownWorktrees                bool
+	// task and name are shared by all targets.
+	task, name string
+	targets    []delegateTarget
+	// note is for the lead, see model.SessionDelegation.
+	note string
+	// beforeRun is called when all children are ready. Its error undoes them.
+	beforeRun func([]delegateChild) error
+}
+
+// startDelegation creates and links all children, then starts them. After an
+// error, no child has run and nothing is left.
+func startDelegation(c *call, d delegation) ([]delegateChild, error) {
+	lead, targets := d.lead, d.targets
 	// Agents that edit the same files at the same time break each other.
-	siblings := !ownWorktrees && len(targets) > 1
+	siblings := !d.ownWorktrees && len(targets) > 1
 	leadPath, err := resolveWorktreePath(c.rt, lead.WorktreeID)
 	if err != nil {
 		return nil, err
 	}
 	resolveDelegateFiles(targets, leadPath)
-	if err := checkSeparateFiles(targets, leadPath, ownWorktrees); err != nil {
+	if err := checkSeparateFiles(targets, leadPath, d.ownWorktrees); err != nil {
 		return nil, err
 	}
 	modes := make([]string, len(targets))
 	for i, t := range targets {
-		modes[i] = wanted
+		modes[i] = d.wanted
+		if t.readOnly {
+			modes[i] = "plan"
+		}
 		if siblings && len(t.files) == 0 {
-			if requested != "" && requested != "plan" {
+			if d.requested != "" && d.requested != "plan" {
 				return nil, invalidParams("targets[%d] has no files. Two or more targets in the shared worktree can edit only when each one lists its own files. List them, omit executionMode, or set isolation to \"worktree\".", i)
 			}
 			modes[i] = "plan"
@@ -122,13 +170,13 @@ func delegateTask(c *call) (any, error) {
 	}
 
 	var children []delegateChild
-	fail := func(err error) (any, error) {
+	fail := func(err error) ([]delegateChild, error) {
 		undoDelegation(c, children)
 		return nil, err
 	}
 	for range targets {
 		child := delegateChild{worktreeID: lead.WorktreeID}
-		if ownWorktrees {
+		if d.ownWorktrees {
 			if child, err = createDelegateWorktree(c, lead.WorktreeID); err != nil {
 				return fail(err)
 			}
@@ -138,7 +186,6 @@ func delegateTask(c *call) (any, error) {
 		children = append(children, child)
 	}
 	deadline := time.Now().Add(delegateWorktreeTimeout)
-	sharedName := c.args.optionalStr("name")
 	for i, target := range targets {
 		child := &children[i]
 		if child.ownWorktree {
@@ -150,34 +197,30 @@ func delegateTask(c *call) (any, error) {
 				return fail(err)
 			}
 		}
-		child.name = target.sessionName(sharedName, task) + " · " + target.label()
-		child.mode = capExecutionMode(leadMode, target.backend, modes[i])
+		child.name = target.sessionName(d.name, d.task) + " · " + target.label()
+		child.mode = capExecutionMode(d.leadMode, target.backend, modes[i])
 		if err := createDelegateSession(c, child, target); err != nil {
 			return fail(err)
 		}
 	}
 	for _, child := range children {
-		if err := queue.Arm(c.rt, lead, child.sessionID, child.mode == "plan"); err != nil {
+		if err := queue.Arm(c.rt, lead, child.sessionID, child.mode == "plan", d.note); err != nil {
 			return fail(invalidParams("%s", err.Error()))
 		}
 	}
-	if err := checkNotStopped(c.rt, lead.ID, stops); err != nil {
+	if err := checkNotStopped(c.rt, lead.ID, d.stops); err != nil {
 		return fail(err)
 	}
 
-	started := make([]any, len(children))
-	for i, child := range children {
-		go runDelegate(c.rt, child, targets[i].message(task, child.mode == "plan", siblings))
-		started[i] = map[string]any{
-			"sessionId": child.sessionID, "name": child.name, "backend": child.backend, "model": child.model,
-			"executionMode": child.mode, "worktreeId": child.worktreeID, "worktreePath": child.worktreePath,
+	if d.beforeRun != nil {
+		if err := d.beforeRun(children); err != nil {
+			return fail(err)
 		}
 	}
-	return map[string]any{
-		"status":   "started",
-		"children": started,
-		"next":     "End your turn now. Do not poll. Jean sends you one message with all the results when the last child ends.",
-	}, nil
+	for i, child := range children {
+		go runDelegate(c.rt, child, targets[i].message(d.task, child.mode == "plan", siblings))
+	}
+	return children, nil
 }
 
 func parseDelegateTargets(c *call) ([]delegateTarget, error) {

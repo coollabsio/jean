@@ -1,13 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { chatQueryKeys } from '@/services/chat'
-import { fireEvent, render, screen } from '@/test/test-utils'
+import { toast } from 'sonner'
+import { fireEvent, render, screen, waitFor } from '@/test/test-utils'
 import { defaultPreferences, type AppPreferences } from '@/types/preferences'
 import type { InlineQuestion } from './inline-question-utils'
 import { ParallelPlanCard } from './ParallelPlanCard'
 import type { PlanTask } from './parallel-plan-utils'
 
-const state = vi.hoisted(() => ({ preferences: null as unknown }))
+const state = vi.hoisted(() => ({
+  preferences: null as unknown,
+  invoke: vi.fn(),
+}))
+
+vi.mock('@/lib/transport', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  invoke: state.invoke,
+}))
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
 vi.mock('@/services/magic', () => ({
   useMagicPreferences: () => state.preferences,
@@ -216,6 +226,59 @@ describe('ParallelPlanCard', () => {
     expect(onSend.mock.calls[0]?.[0]).toContain('1. F2: fix b')
     fireEvent.click(toggle)
     expect(screen.getByRole('button', { name: /^F2/ })).toBeVisible()
+  })
+
+  describe('when each part names its files', () => {
+    const parts = [
+      task('F1: fix a. Files: a.go'),
+      task('F2: fix b. Files: b.go'),
+    ]
+
+    it('starts the sub-sessions without a message to the session', async () => {
+      state.invoke.mockResolvedValue({ started: 2 })
+      const onSend = renderCard(undefined, parts)
+      fireEvent.click(start())
+      expect(start()).toBeDisabled()
+      await waitFor(() => expect(start()).toBeEnabled())
+      expect(state.invoke).toHaveBeenCalledWith(
+        'start_parallel_tasks',
+        expect.objectContaining({
+          sessionId: 's',
+          executionMode: expect.any(String),
+          targets: [
+            expect.objectContaining({ name: 'F1', files: ['a.go'] }),
+            expect.objectContaining({ name: 'F2', files: ['b.go'] }),
+          ],
+        })
+      )
+      expect(onSend).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['parts share a file', () => Promise.resolve({ started: 0 })],
+      [
+        'the server is older',
+        () => Promise.reject('Unknown command: start_parallel_tasks'),
+      ],
+    ])('asks the session to start them when %s', async (_, reply) => {
+      state.invoke.mockImplementation(reply)
+      const onSend = renderCard(undefined, parts)
+      fireEvent.click(start())
+      await waitFor(() =>
+        expect(onSend).toHaveBeenCalledWith(
+          expect.stringContaining('delegate_task')
+        )
+      )
+    })
+
+    it('shows an error and starts nothing else', async () => {
+      state.invoke.mockRejectedValue('no space')
+      const onSend = renderCard(undefined, parts)
+      fireEvent.click(start())
+      await waitFor(() => expect(toast.error).toHaveBeenCalled())
+      expect(onSend).not.toHaveBeenCalled()
+      expect(start()).toBeEnabled()
+    })
   })
 
   describe('with a question', () => {

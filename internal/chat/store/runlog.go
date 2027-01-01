@@ -500,3 +500,25 @@ func DeleteRunLogs(rt *core.Runtime, sessionID string) (int, error) {
 	}
 	return deleted, nil
 }
+
+// RecordUserAction adds a user message that Jean handled itself: a completed
+// run without a reply and without a log. It copies the settings of the last
+// run, so that the next turn sees no change of backend or profile.
+func RecordUserAction(rt *core.Runtime, sessionID, text string) error {
+	now := core.NowSecs()
+	return WithExistingMetadataMut(rt, sessionID, func(m *model.SessionMetadata) {
+		entry := model.RunEntry{
+			RunID: core.NewUUID(), UserMessageID: core.NewUUID(), UserMessage: text,
+			Backend: core.Ptr(m.Backend), StartedAt: now, EndedAt: core.Ptr(now), Status: model.RunCompleted,
+		}
+		if n := len(m.Runs); n > 0 {
+			last := &m.Runs[n-1]
+			entry.Model, entry.CustomProfileName = clonePtr(last.Model), clonePtr(last.CustomProfileName)
+			entry.ExecutionMode = clonePtr(last.ExecutionMode)
+			if last.Backend != nil {
+				entry.Backend = clonePtr(last.Backend)
+			}
+		}
+		m.Runs = append(m.Runs, entry)
+	})
+}

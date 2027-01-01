@@ -66,7 +66,9 @@ export function parseSessionUpdates(text: string): SessionUpdate[] | null {
   if (!text.trimStart().startsWith(HEADER)) return null
   let lines = text.replace(/\r\n?/g, '\n').trim().split('\n')
   if (lines[0]?.trim() !== HEADER) return null
-  if (lines.at(-1)?.trim() === FOOTER) lines = lines.slice(0, -1)
+  // Text below the footer is a note for the model only
+  const footer = lines.map(line => line.trim()).lastIndexOf(FOOTER)
+  if (footer >= 0) lines = lines.slice(0, footer)
 
   const blocks: string[][] = []
   for (const line of lines) {
@@ -80,6 +82,19 @@ export function parseSessionUpdates(text: string): SessionUpdate[] | null {
     updates.push(update)
   }
   return updates
+}
+
+const START_HEADER = '[Jean started sub-sessions]'
+
+/**
+ * Names of the sub-sessions in the message that Jean records when the user
+ * starts next steps without a turn of the session. Null for any other message.
+ */
+export function parseParallelStart(text: string): string[] | null {
+  const [header, ...lines] = text.trim().split('\n')
+  return header === START_HEADER
+    ? lines.map(line => line.replace(/^- /, '').trim()).filter(Boolean)
+    : null
 }
 
 const STATUS_WORD: Record<SessionUpdateStatus, string> = {

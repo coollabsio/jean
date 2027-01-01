@@ -48,8 +48,9 @@ var flushMu sync.Mutex
 // origin may re-arm its target and keeps the outcome it has not received; a
 // different origin first hands the previous lead its pending outcome. With
 // readOnly, a plan-mode answer of the target is its result and does not wait
-// for approval. The Jean MCP server calls it for chat callers.
-func Arm(rt *core.Runtime, origin *model.SessionMetadata, targetSessionID string, readOnly bool) error {
+// for approval. note is for the lead, see SessionDelegation.Note. The Jean MCP
+// server calls it for chat callers.
+func Arm(rt *core.Runtime, origin *model.SessionMetadata, targetSessionID string, readOnly bool, note string) error {
 	if origin.ID == targetSessionID {
 		return nil
 	}
@@ -75,6 +76,7 @@ func Arm(rt *core.Runtime, origin *model.SessionMetadata, targetSessionID string
 		Armed:            true,
 		CreatedAt:        core.NowSecs(),
 		ReadOnly:         readOnly,
+		Note:             note,
 	}
 	var refused error
 	err = store.WithExistingMetadataMut(rt, targetSessionID, func(m *model.SessionMetadata) {
@@ -221,7 +223,7 @@ func reportArmedRunEnd(rt *core.Runtime, sessionID string, errMsg *string) error
 	if registry.IsSessionActivelyManaged(sessionID) {
 		return nil
 	}
-	reply := lastReply(rt, sessionID)
+	reply := LastReply(rt, sessionID)
 	expects, err := expectsUpdate(rt, sessionID)
 	if err != nil {
 		return err
@@ -380,7 +382,7 @@ func flushLead(rt *core.Runtime, leadID string, immediate bool) error {
 		log.Printf("[Delegation] lead worktree %s is gone; dropping update for %s", lead.WorktreeID, leadID)
 		return nil
 	}
-	message, err := updateMessage(updateText(pending), continuationMode(lead))
+	message, err := updateMessage(updateText(pending)+notes(pending, children), continuationMode(lead))
 	if err != nil {
 		return err
 	}
@@ -487,9 +489,29 @@ func updateText(children []*model.SessionMetadata) string {
 	return strings.Join(blocks, "\n\n") + "\n\n" + updateFooter
 }
 
-// lastReply is the last non-empty assistant reply of the session's last
+// notes is the text after the footer: each different note of the pending
+// children once. A note waits for the last child that has it, also for one that
+// needs the user first.
+func notes(pending, children []*model.SessionMetadata) string {
+	text := ""
+	var done []string
+	for _, child := range children {
+		if child.DelegatedBy.Armed {
+			done = append(done, child.DelegatedBy.Note)
+		}
+	}
+	for _, child := range pending {
+		if note := child.DelegatedBy.Note; note != "" && !slices.Contains(done, note) {
+			done = append(done, note)
+			text += "\n\n" + note
+		}
+	}
+	return text
+}
+
+// LastReply is the last non-empty assistant reply of the session's last
 // run, shortened to replyChars.
-func lastReply(rt *core.Runtime, sessionID string) string {
+func LastReply(rt *core.Runtime, sessionID string) string {
 	limit := 1
 	loaded, err := store.LoadSessionMessagesWindow(rt, sessionID, &limit, nil)
 	if err != nil {

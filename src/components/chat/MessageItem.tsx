@@ -1,7 +1,7 @@
 import { memo, useCallback, useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { SessionUpdateLine } from './SessionDelegation'
-import { parseSessionUpdates } from './session-update'
+import { ParallelStartLine, SessionUpdateLine } from './SessionDelegation'
+import { parseParallelStart, parseSessionUpdates } from './session-update'
 import {
   parseInlineQuestions,
   withoutInlineQuestions,
@@ -1037,6 +1037,8 @@ export const MessageItem = memo(function MessageItem({
     // Sub-session results are one line in the stream; a click expands them
     const sessionUpdates = parseSessionUpdates(message.content)
     if (sessionUpdates) return <SessionUpdateLine updates={sessionUpdates} />
+    const started = parseParallelStart(message.content)
+    if (started) return <ParallelStartLine names={started} />
     return (
       <MessageThreadContextMenu
         messageText={displayContent}

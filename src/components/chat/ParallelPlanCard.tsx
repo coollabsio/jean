@@ -6,6 +6,7 @@ import {
   type ComponentProps,
 } from 'react'
 import { notifyManager, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import {
   ChevronDown,
   GitFork,
@@ -26,11 +27,13 @@ import { PickerPopover } from '@/components/ui/picker-popover'
 import { useInstalledBackends } from '@/hooks/useInstalledBackends'
 import { useReasoningCatalog } from '@/services/opencode-variants'
 import { useMagicPreferences } from '@/services/magic'
+import { invoke } from '@/lib/transport'
 import { cn } from '@/lib/utils'
 import { parseServerResourceKey } from '@/lib/server-resource'
 import { getModelImpliedBackend, resolveBackend } from '@/lib/model-utils'
 import { resolveSelectedModelForBackend } from '@/lib/session-defaults'
 import { chatQueryKeys } from '@/services/chat'
+import { useChatStore } from '@/store/chat-store'
 import type { Session } from '@/types/chat'
 import {
   DEFAULT_MAGIC_PROMPT_MODELS,
@@ -52,10 +55,13 @@ import { InlineQuestionOptions } from './InlineQuestionOptions'
 import { PICK_BUTTON_CLASS, pickCardClass, QuestionRows } from './QuestionRows'
 import {
   PARALLEL_REVIEW_MODES,
+  directStart,
+  partFiles,
   planMessage,
   splitPart,
   splitTaskIds,
   type DelegateAgent,
+  type ParallelStart,
   type PlanTask,
 } from './parallel-plan-utils'
 
@@ -100,11 +106,34 @@ const plural = (count: number, noun: string) =>
 
 const NO_QUESTIONS: InlineQuestion[] = []
 
+/** False when nothing started and the main session must divide the work. */
+async function startParallelTasks(
+  sessionId: string,
+  start: ParallelStart
+): Promise<boolean> {
+  try {
+    const { started } = await invoke<{ started: number }>(
+      'start_parallel_tasks',
+      {
+        sessionId,
+        executionMode: useChatStore.getState().getExecutionMode(sessionId),
+        ...start,
+      }
+    )
+    return started > 0
+  } catch (error) {
+    // A connected server with an older Jean
+    if (String(error).includes('Unknown command')) return false
+    throw error
+  }
+}
+
 /**
  * The open work from the recap, grouped by where it runs, and the questions of
  * the same message. One click sends the answers and starts the picked tasks: in
  * parallel (one sub-session per task, except the tasks of this session), or
- * with "Run in this session" one by one here. The model and reasoning come from
+ * with "Run in this session" one by one here. Jean starts the sub-sessions itself when
+ * it can (`directStart`); otherwise this session does it. The model and reasoning come from
  * Settings → Magic Prompts → Parallel Execution; a change here is for this
  * start only. The review of the results is off, done by this session, or done by
  * one more sub-session per part, by default on the model of this session.
@@ -114,7 +143,7 @@ export function ParallelPlanCard({
   questions = NO_QUESTIONS,
   worktreeId,
   sessionId,
-  disabled,
+  disabled: chatDisabled,
   onSend,
 }: {
   tasks: PlanTask[]
@@ -152,6 +181,8 @@ export function ParallelPlanCard({
   const [partAgents, setPartAgents] = useState<Record<number, AgentChoice>>({})
   /** Labels of the folded groups */
   const [folded, setFolded] = useState<string[]>([])
+  const [starting, setStarting] = useState(false)
+  const disabled = chatDisabled || starting
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [pickedMode, setPickedMode] = useState<ParallelReviewMode | null>(null)
   const [pickedReviewer, setPickedReviewer] = useState<AgentChoice | null>(null)
@@ -276,23 +307,46 @@ export function ParallelPlanCard({
       (!reviewsInSubSessions || backends.includes(reviewer.backend)))
 
   /** `here`: this session does all picked tasks, without sub-agents */
-  const send = (here = false) =>
-    onSend(
-      planMessage({
-        answer: answered ? inlineQuestionsAnswer(questions, picks) : '',
-        unanswered: questions.length > 0 && !answered,
-        parallel: here ? [] : delegated,
-        own: chosen
-          .filter(task => here || !task.delegated)
-          .map(({ task }) => task),
-        cleared: tasks
-          .filter((_, index) => cleared.includes(index))
-          .map(({ text }) => text),
-        review: reviewsInSubSessions
-          ? { mode: 'sub_sessions', reviewer: toAgent(reviewer) }
-          : { mode: reviewMode?.value === 'off' ? 'off' : 'parent' },
-      })
-    )
+  const send = async (here = false) => {
+    const work = {
+      answer: answered ? inlineQuestionsAnswer(questions, picks) : '',
+      unanswered: questions.length > 0 && !answered,
+      parallel: here ? [] : delegated,
+      own: chosen
+        .filter(task => here || !task.delegated)
+        .map(({ task }) => task),
+      cleared: tasks
+        .filter((_, index) => cleared.includes(index))
+        .map(({ text }) => text),
+      review: reviewsInSubSessions
+        ? { mode: 'sub_sessions' as const, reviewer: toAgent(reviewer) }
+        : {
+            mode:
+              reviewMode?.value === 'off'
+                ? ('off' as const)
+                : ('parent' as const),
+          },
+    }
+    const direct = directStart(work)
+    if (direct) {
+      setStarting(true)
+      try {
+        if (await startParallelTasks(sessionId, direct)) {
+          // Shows the recorded start, which takes this card away
+          await queryClient.invalidateQueries({
+            queryKey: chatQueryKeys.session(sessionId),
+          })
+          return
+        }
+      } catch (error) {
+        toast.error(`Failed to start the sub-sessions: ${error}`)
+        return
+      } finally {
+        setStarting(false)
+      }
+    }
+    onSend(planMessage(work))
+  }
 
   const renderTask = (index: number) => {
     const task = tasks[index]
@@ -342,7 +396,14 @@ export function ParallelPlanCard({
                     'max-md:mr-6 md:pointer-coarse:mr-18 md:pointer-fine:min-w-16 md:pointer-fine:group-focus-within/part:invisible md:pointer-fine:group-hover/part:invisible md:pointer-fine:group-has-data-[state=open]/part:invisible'
                 )}
               >
-                {ids}
+                {[
+                  ids,
+                  !task.own &&
+                    partFiles(task.text)?.length === 0 &&
+                    'read only',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </span>
             </span>
             {detail && (
@@ -422,9 +483,7 @@ export function ParallelPlanCard({
                 className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 <Icon className="size-4 shrink-0 text-muted-foreground" />
-                <span className="shrink-0 font-semibold text-foreground">
-                  {label}
-                </span>
+                <span className="shrink-0 text-foreground">{label}</span>
                 <span className="truncate text-xs text-muted-foreground">
                   {isFolded ? `${pickedCount} of ${indexes.length}` : hint}
                 </span>

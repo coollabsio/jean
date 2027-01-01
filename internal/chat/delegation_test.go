@@ -19,7 +19,7 @@ func (h *sendHarness) delegate(lead, child string, readOnly bool) {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	if err := queue.Arm(h.rt, origin, child, readOnly); err != nil {
+	if err := queue.Arm(h.rt, origin, child, readOnly, ""); err != nil {
 		h.t.Fatal(err)
 	}
 }

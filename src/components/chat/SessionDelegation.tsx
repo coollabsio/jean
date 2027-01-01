@@ -68,6 +68,19 @@ export function SessionUpdateLine({ updates }: { updates: SessionUpdate[] }) {
   )
 }
 
+/** One muted line for next steps that the user started in sub-sessions. */
+export function ParallelStartLine({ names }: { names: string[] }) {
+  return (
+    <p
+      title={names.join('\n')}
+      className="px-2.5 py-1 text-center text-xs text-muted-foreground"
+    >
+      Started {names.length}{' '}
+      {names.length === 1 ? 'sub-session' : 'sub-sessions'}
+    </p>
+  )
+}
+
 /** "Started by <session>" at the top of a session another session started. */
 export function DelegatedByRow({ delegator }: { delegator: SessionDelegator }) {
   const open = useOpenSession(
