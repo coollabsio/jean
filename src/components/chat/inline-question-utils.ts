@@ -190,6 +190,28 @@ export function parseInlineQuestions(text: string): InlineQuestions | null {
   return { questions, rest }
 }
 
+/** "Which one? A is faster." → the question and the explanation after it. */
+export function splitQuestion(question: string): {
+  title: string
+  detail: string
+} {
+  const end = question.indexOf('? ')
+  return end > 0
+    ? { title: question.slice(0, end + 1), detail: question.slice(end + 2) }
+    : { title: question, detail: '' }
+}
+
+/** What an option shows. The answer keeps the full text of the option. */
+export function splitOption(option: string): {
+  label: string
+  recommended: boolean
+} {
+  const label = option.replace(/\s*\(recommended\)\s*$/i, '')
+  return label && label !== option
+    ? { label, recommended: true }
+    : { label: option, recommended: false }
+}
+
 function sameQuestions(a: InlineQuestion[], b: InlineQuestion[]): boolean {
   return (
     a.length === b.length &&

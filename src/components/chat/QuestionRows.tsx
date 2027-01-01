@@ -1,39 +1,21 @@
-import { Check, Minus } from '@/components/icons/reicon'
 import { cn } from '@/lib/utils'
+import { splitOption, splitQuestion } from './inline-question-utils'
 import type { InlineQuestion } from './inline-question-utils'
 
-/** The box around the questions and the parallel work below a message */
-export const ANSWER_CARD_CLASS = 'w-full rounded-md bg-muted/60 py-1.5 text-sm'
-
-export const ANSWER_ROW_CLASS =
-  'flex w-full min-w-0 items-start gap-2.5 rounded-sm px-3.5 py-1.5 text-left transition-colors enabled:cursor-pointer enabled:hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:opacity-60'
-
-/** The check box of a row. Round when only one row can be picked. */
-export function PickMark({
-  picked,
-  round = false,
-}: {
-  picked: boolean | 'mixed'
-  round?: boolean
-}) {
-  const Icon = picked === 'mixed' ? Minus : Check
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'mt-0.5 flex size-4 shrink-0 items-center justify-center border',
-        round ? 'rounded-full' : 'rounded-[4px]',
-        picked
-          ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-muted-foreground'
-      )}
-    >
-      {picked && <Icon className="size-3" />}
-    </span>
+/** A box that the user picks. The highlight is the only mark of a pick. */
+export const pickCardClass = (picked: boolean) =>
+  cn(
+    'rounded-md border transition-colors',
+    picked
+      ? 'border-primary/60 bg-primary/10 has-enabled:hover:bg-primary/15'
+      : 'border-border/60 has-enabled:hover:bg-muted/60'
   )
-}
 
-/** Questions with one row per option. */
+/** The button that fills a `pickCardClass` box */
+export const PICK_BUTTON_CLASS =
+  'flex w-full min-w-0 items-start gap-2.5 rounded-md px-3 py-2 text-left enabled:cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:opacity-60'
+
+/** Questions with one box per option. */
 export function QuestionRows({
   questions,
   picks,
@@ -43,50 +25,66 @@ export function QuestionRows({
 }: {
   questions: InlineQuestion[]
   picks: number[][]
-  /** A click sends the option, so the rows show numbers and no check box */
+  /** A click sends the option, so the boxes show numbers and are not picked */
   numbered?: boolean
   disabled: boolean
   onPick: (questionIndex: number, optionIndex: number) => void
 }) {
-  return questions.map((q, questionIndex) => (
-    <div
-      key={`${questionIndex}-${q.question}`}
-      role="group"
-      aria-label={q.question}
-      className="not-first:mt-2"
-    >
-      <p className="px-3.5 pt-1.5 pb-1.5 text-base font-semibold text-foreground">
-        {q.question}
-        {q.multiple && (
-          <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-            pick one or more
-          </span>
-        )}
-      </p>
-      {q.options.map((option, index) => {
-        const picked = picks[questionIndex]?.includes(index) ?? false
-        return (
-          <button
-            key={option}
-            type="button"
-            disabled={disabled}
-            aria-pressed={numbered ? undefined : picked}
-            onClick={() => onPick(questionIndex, index)}
-            className={ANSWER_ROW_CLASS}
-          >
-            {numbered ? (
-              <span className="w-4 shrink-0 tabular-nums text-muted-foreground">
-                {index + 1}.
-              </span>
-            ) : (
-              <PickMark picked={picked} round={!q.multiple} />
-            )}
-            <span className="min-w-0 flex-1 break-words text-foreground/80">
-              {option}
+  return questions.map((q, questionIndex) => {
+    const { title, detail } = splitQuestion(q.question)
+    return (
+      <div
+        key={`${questionIndex}-${q.question}`}
+        role="group"
+        aria-label={q.question}
+        className="@container w-full text-sm"
+      >
+        <p className="font-semibold text-foreground">
+          {title}
+          {q.multiple && (
+            <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+              pick one or more
             </span>
-          </button>
-        )
-      })}
-    </div>
-  ))
+          )}
+        </p>
+        {detail && <p className="text-muted-foreground">{detail}</p>}
+        <div className="mt-2 grid gap-1.5 @2xl:grid-cols-2">
+          {q.options.map((option, index) => {
+            const picked = picks[questionIndex]?.includes(index) ?? false
+            const { label, recommended } = splitOption(option)
+            return (
+              <div key={option} className={cn('flex', pickCardClass(picked))}>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  aria-pressed={numbered ? undefined : picked}
+                  onClick={() => onPick(questionIndex, index)}
+                  className={PICK_BUTTON_CLASS}
+                >
+                  {numbered && (
+                    <span className="shrink-0 tabular-nums text-muted-foreground">
+                      {index + 1}.
+                    </span>
+                  )}
+                  <span
+                    className={cn(
+                      'min-w-0 flex-1 break-words',
+                      picked ? 'text-foreground' : 'text-foreground/80'
+                    )}
+                  >
+                    {label}
+                    {recommended && (
+                      <span className="block text-xs text-primary">
+                        Recommended
+                      </span>
+                    )}
+                  </span>
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  })
 }

@@ -744,20 +744,21 @@ export function ReviewResultsPanel({
                     }}
                   >
                     <div className="flex items-start gap-2">
-                      <Checkbox
-                        checked={isSelected}
-                        disabled={!canSelect}
-                        onCheckedChange={() => toggleSelect(originalIndex)}
-                        className="mt-0.5"
-                        onClick={e => e.stopPropagation()}
-                      />
+                      <span className="flex h-[1lh] shrink-0 items-center text-sm">
+                        <Checkbox
+                          checked={isSelected}
+                          disabled={!canSelect}
+                          onCheckedChange={() => toggleSelect(originalIndex)}
+                          onClick={e => e.stopPropagation()}
+                        />
+                      </span>
                       <div className="min-w-0 flex-1">
                         <button
                           type="button"
                           onClick={() => toggleExpand(originalIndex)}
                           className="group w-full cursor-pointer text-left"
                         >
-                          <div className="flex min-w-0 items-center gap-2">
+                          <div className="flex h-[1lh] min-w-0 items-center gap-2 text-sm">
                             {isExpanded ? (
                               <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
                             ) : (

@@ -1036,12 +1036,13 @@ export function ReviewCommentsDialog() {
                         }}
                       >
                         <div className="flex items-start gap-2">
-                          <Checkbox
-                            checked={selected.has(index)}
-                            onCheckedChange={() => toggleSelect(index)}
-                            className="mt-0.5"
-                            onClick={e => e.stopPropagation()}
-                          />
+                          <span className="flex h-[1lh] shrink-0 items-center text-sm">
+                            <Checkbox
+                              checked={selected.has(index)}
+                              onCheckedChange={() => toggleSelect(index)}
+                              onClick={e => e.stopPropagation()}
+                            />
+                          </span>
                           <div className="flex-1 min-w-0">
                             <button
                               type="button"
@@ -1192,14 +1193,15 @@ export function ReviewCommentsDialog() {
                         }}
                       >
                         <div className="flex items-start gap-2">
-                          <Checkbox
-                            checked={conversationSelected.has(index)}
-                            onCheckedChange={() =>
-                              toggleConversationSelect(index)
-                            }
-                            className="mt-0.5"
-                            onClick={e => e.stopPropagation()}
-                          />
+                          <span className="flex h-[1lh] shrink-0 items-center text-sm">
+                            <Checkbox
+                              checked={conversationSelected.has(index)}
+                              onCheckedChange={() =>
+                                toggleConversationSelect(index)
+                              }
+                              onClick={e => e.stopPropagation()}
+                            />
+                          </span>
                           <div className="flex-1 min-w-0">
                             <button
                               type="button"

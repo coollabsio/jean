@@ -4,6 +4,7 @@ import {
   planMessage,
   splitParallelPlan,
   splitPart,
+  splitTaskIds,
   type DelegateAgent,
 } from './parallel-plan-utils'
 
@@ -106,5 +107,17 @@ describe('planMessage', () => {
     })
     expect(message).toContain('`executionMode` `plan`')
     expect(message).toContain('model `claude-opus-5-6` and effortLevel `high`')
+  })
+})
+
+describe('splitTaskIds', () => {
+  it.each([
+    ['MG3 and MG2 New changes', 'MG3, MG2', 'New changes'],
+    ['P3 Proxy container', 'P3', 'Proxy container'],
+    ['T1', '', 'T1'],
+    ['3', '', '3'],
+    ['Review of #13200', '', 'Review of #13200'],
+  ])('%s', (title, ids, name) => {
+    expect(splitTaskIds(title)).toEqual({ ids, name })
   })
 })

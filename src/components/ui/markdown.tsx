@@ -1163,12 +1163,14 @@ const components: Components = {
   input: ({ type, checked, ...props }) => {
     if (type === 'checkbox') {
       return (
-        <Checkbox
-          checked={!!checked}
-          tabIndex={-1}
-          aria-readonly
-          className="mt-0.5 pointer-events-none"
-        />
+        <span className="inline-flex h-[1lh] shrink-0 items-center align-top">
+          <Checkbox
+            checked={!!checked}
+            tabIndex={-1}
+            aria-readonly
+            className="pointer-events-none"
+          />
+        </span>
       )
     }
     return <input type={type} checked={checked} {...props} />

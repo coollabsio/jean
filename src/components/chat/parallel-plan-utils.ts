@@ -58,6 +58,21 @@ export function splitPart(part: string): { title: string; detail: string } {
     : { title: shown, detail: '' }
 }
 
+const TASK_ID = String.raw`(?:[A-Z]{1,4}\d{1,4}|\d{1,3})`
+const TASK_IDS_RE = new RegExp(
+  String.raw`^(${TASK_ID}(?:(?:, | and | & )${TASK_ID})*)\s+(?=\S)`
+)
+
+/** "MG3 and MG2 New changes" → ids "MG3, MG2", name "New changes" */
+export function splitTaskIds(title: string): { ids: string; name: string } {
+  const match = TASK_IDS_RE.exec(title)
+  if (!match?.[1]) return { ids: '', name: title }
+  return {
+    ids: match[1].replace(/ and | & /g, ', '),
+    name: title.slice(match[0].length),
+  }
+}
+
 export const PARALLEL_REVIEW_MODES: readonly {
   value: ParallelReviewMode
   label: string

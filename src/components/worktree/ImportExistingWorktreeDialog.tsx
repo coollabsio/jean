@@ -318,16 +318,17 @@ export function ImportExistingWorktreeDialog() {
                                 : 'cursor-pointer hover:bg-muted/50'
                             }`}
                           >
-                            <Checkbox
-                              className="mt-0.5"
-                              checked={checked}
-                              disabled={disabled}
-                              onCheckedChange={value => {
-                                if (disabled) return
-                                toggle(worktree.path, value === true)
-                              }}
-                              aria-label={`Import ${worktree.path}`}
-                            />
+                            <span className="flex h-[1lh] shrink-0 items-center font-mono text-xs">
+                              <Checkbox
+                                checked={checked}
+                                disabled={disabled}
+                                onCheckedChange={value => {
+                                  if (disabled) return
+                                  toggle(worktree.path, value === true)
+                                }}
+                                aria-label={`Import ${worktree.path}`}
+                              />
+                            </span>
                             <span className="min-w-0 flex-1">
                               <span className="block truncate font-mono text-xs">
                                 {worktree.path}

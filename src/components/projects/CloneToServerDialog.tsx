@@ -250,12 +250,13 @@ export function CloneToServerDialog({
 
           {envSource && envFileNames.length > 0 && (
             <div className="flex items-start gap-2 rounded-md border border-border/70 p-3">
-              <Checkbox
-                id="clone-to-server-copy-env"
-                checked={copyEnv}
-                onCheckedChange={value => setCopyEnv(value === true)}
-                className="mt-0.5"
-              />
+              <span className="flex h-[1lh] shrink-0 items-center text-xs leading-snug">
+                <Checkbox
+                  id="clone-to-server-copy-env"
+                  checked={copyEnv}
+                  onCheckedChange={value => setCopyEnv(value === true)}
+                />
+              </span>
               <div className="min-w-0 space-y-1">
                 <Label
                   htmlFor="clone-to-server-copy-env"

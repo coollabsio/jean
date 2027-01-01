@@ -3,6 +3,8 @@ import {
   inlineQuestionsAnswer,
   parseInlineQuestions,
   withoutInlineQuestions,
+  splitOption,
+  splitQuestion,
 } from './inline-question-utils'
 
 describe('parseInlineQuestions', () => {
@@ -262,5 +264,26 @@ describe('withoutInlineQuestions', () => {
     expect(withoutInlineQuestions('No question here', asked)).toBe(
       'No question here'
     )
+  })
+})
+
+describe('display text', () => {
+  it('splits the explanation from the question', () => {
+    expect(splitQuestion('Which one? A is faster.')).toEqual({
+      title: 'Which one?',
+      detail: 'A is faster.',
+    })
+    expect(splitQuestion('Which one?')).toEqual({
+      title: 'Which one?',
+      detail: '',
+    })
+  })
+
+  it('takes the recommendation out of an option', () => {
+    expect(splitOption('Use A (Recommended)')).toEqual({
+      label: 'Use A',
+      recommended: true,
+    })
+    expect(splitOption('Use B')).toEqual({ label: 'Use B', recommended: false })
   })
 })

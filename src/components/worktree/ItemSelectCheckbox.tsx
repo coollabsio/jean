@@ -11,8 +11,8 @@ export interface ItemSelectCheckboxProps {
 
 /**
  * Touch-friendly row checkbox for New Session multi-select lists.
- * Aligns with status icons (`h-4 w-4 mt-0.5`) and first-line text; hit area
- * expands via padding without shifting the visual box.
+ * The rows center their items; the hit area expands via padding without
+ * shifting the visual box.
  */
 export function ItemSelectCheckbox({
   checked,
@@ -38,7 +38,7 @@ export function ItemSelectCheckbox({
         disabled={disabled}
         onCheckedChange={value => onCheckedChange(value === true)}
         aria-label={ariaLabel}
-        className="size-4 mt-0.5"
+        className="size-4"
       />
     </div>
   )

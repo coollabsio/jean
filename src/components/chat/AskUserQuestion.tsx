@@ -341,11 +341,13 @@ export function AskUserQuestion({
                                 : 'border-transparent bg-muted/25 text-muted-foreground'
                             )}
                           >
-                            {isSelected ? (
-                              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-                            ) : (
-                              <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                            )}
+                            <span className="flex h-[1lh] shrink-0 items-center leading-relaxed">
+                              {isSelected ? (
+                                <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+                              ) : (
+                                <Circle className="h-4 w-4 shrink-0 text-muted-foreground" />
+                              )}
+                            </span>
                             <div className="flex flex-1 flex-col items-start">
                               <span
                                 className={cn(
@@ -377,12 +379,16 @@ export function AskUserQuestion({
                               : 'border-transparent bg-muted/25 hover:bg-muted/40'
                           )}
                         >
-                          <Checkbox
-                            id={`${toolCallId}-q${qIndex}-o${oIndex}`}
-                            checked={selectedOptionsSet.has(oIndex)}
-                            onCheckedChange={() => toggleOption(qIndex, oIndex)}
-                            className="mt-0.5 cursor-pointer"
-                          />
+                          <span className="flex h-[1lh] shrink-0 items-center text-sm leading-relaxed">
+                            <Checkbox
+                              id={`${toolCallId}-q${qIndex}-o${oIndex}`}
+                              checked={selectedOptionsSet.has(oIndex)}
+                              onCheckedChange={() =>
+                                toggleOption(qIndex, oIndex)
+                              }
+                              className="cursor-pointer"
+                            />
+                          </span>
                           <Label
                             htmlFor={`${toolCallId}-q${qIndex}-o${oIndex}`}
                             className="flex flex-1 cursor-pointer flex-col items-start"
@@ -426,11 +432,13 @@ export function AskUserQuestion({
                               : 'border-transparent bg-muted/25 hover:bg-muted/40'
                           )}
                         >
-                          <RadioGroupItem
-                            value={oIndex.toString()}
-                            id={`${toolCallId}-q${qIndex}-o${oIndex}`}
-                            className="mt-0.5 cursor-pointer"
-                          />
+                          <span className="flex h-[1lh] shrink-0 items-center text-sm leading-relaxed">
+                            <RadioGroupItem
+                              value={oIndex.toString()}
+                              id={`${toolCallId}-q${qIndex}-o${oIndex}`}
+                              className="cursor-pointer"
+                            />
+                          </span>
                           <Label
                             htmlFor={`${toolCallId}-q${qIndex}-o${oIndex}`}
                             className="flex flex-1 cursor-pointer flex-col items-start"

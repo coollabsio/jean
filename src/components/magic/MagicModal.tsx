@@ -2679,11 +2679,12 @@ ${resolveInstructions}`
                     : 'border-border'
                 )}
               >
-                <RadioGroupItem
-                  value="settings-default"
-                  id="investigate-settings-default"
-                  className="mt-0.5"
-                />
+                <span className="flex h-[1lh] shrink-0 items-center text-sm">
+                  <RadioGroupItem
+                    value="settings-default"
+                    id="investigate-settings-default"
+                  />
+                </span>
                 <Label
                   htmlFor="investigate-settings-default"
                   className="flex-1 cursor-pointer"
@@ -2706,11 +2707,9 @@ ${resolveInstructions}`
                 )}
               >
                 <div className="flex items-start gap-3">
-                  <RadioGroupItem
-                    value="custom"
-                    id="investigate-custom"
-                    className="mt-0.5"
-                  />
+                  <span className="flex h-[1lh] shrink-0 items-center text-sm">
+                    <RadioGroupItem value="custom" id="investigate-custom" />
+                  </span>
                   <Label
                     htmlFor="investigate-custom"
                     className="flex-1 cursor-pointer"

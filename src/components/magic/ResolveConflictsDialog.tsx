@@ -411,11 +411,12 @@ export function ResolveConflictsDialog({
                   : 'border-border'
               )}
             >
-              <RadioGroupItem
-                value="settings-default"
-                id="resolve-settings-default"
-                className="mt-0.5"
-              />
+              <span className="flex h-[1lh] shrink-0 items-center text-sm">
+                <RadioGroupItem
+                  value="settings-default"
+                  id="resolve-settings-default"
+                />
+              </span>
               <Label
                 htmlFor="resolve-settings-default"
                 className="flex-1 cursor-pointer"
@@ -438,11 +439,9 @@ export function ResolveConflictsDialog({
               )}
             >
               <div className="flex items-start gap-3">
-                <RadioGroupItem
-                  value="custom"
-                  id="resolve-custom"
-                  className="mt-0.5"
-                />
+                <span className="flex h-[1lh] shrink-0 items-center text-sm">
+                  <RadioGroupItem value="custom" id="resolve-custom" />
+                </span>
                 <Label
                   htmlFor="resolve-custom"
                   className="flex-1 cursor-pointer"

@@ -75,7 +75,7 @@ function renderCard(
   return onSend
 }
 
-const start = () => screen.getByRole('button', { name: 'Start 2 sub-agents' })
+const start = () => screen.getByRole('button', { name: 'Start 2 tasks' })
 
 describe('ParallelPlanCard', () => {
   beforeEach(() => {
@@ -168,7 +168,7 @@ describe('ParallelPlanCard', () => {
       task('M1: merge', { own: true }),
       task('T1: slow test', { own: true, picked: false }),
     ])
-    fireEvent.click(screen.getByRole('button', { name: 'Start 1 sub-agent' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start 2 tasks' }))
     const message = onSend.mock.calls[0]?.[0]
     expect(message).toMatch(/Run these parts in parallel:\n\n1\. F1: fix a\n\n/)
     expect(message).toMatch(
@@ -185,7 +185,13 @@ describe('ParallelPlanCard', () => {
       },
     })
     const onSend = renderCard()
-    fireEvent.click(screen.getByRole('button', { name: 'Run in this session' }))
+    fireEvent.keyDown(
+      screen.getByRole('button', { name: 'More ways to start' }),
+      { key: 'Enter' }
+    )
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Run in this session' })
+    )
     const message = onSend.mock.calls[0]?.[0]
     expect(message).toContain('1. F1: fix a\n2. F2: fix b')
     expect(message).not.toContain('delegate_task')
@@ -194,7 +200,7 @@ describe('ParallelPlanCard', () => {
   it('starts only the picked parts', () => {
     const onSend = renderCard()
     fireEvent.click(screen.getByRole('button', { name: /^F1/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Start 1 sub-agent' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start 1 task' }))
     const message = onSend.mock.calls[0]?.[0]
     expect(message).toContain('1. F2: fix b')
     expect(message).toContain('Do not do these tasks now:\n\n- F1')
@@ -203,10 +209,10 @@ describe('ParallelPlanCard', () => {
   it('collapses the tasks and still starts the picked ones', () => {
     const onSend = renderCard()
     fireEvent.click(screen.getByRole('button', { name: /^F1/ }))
-    const toggle = screen.getByRole('button', { name: /^Next steps/ })
+    const toggle = screen.getByRole('button', { name: /^In parallel/ })
     fireEvent.click(toggle)
     expect(screen.queryByRole('button', { name: /^F2/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Start 1 sub-agent' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start 1 task' }))
     expect(onSend.mock.calls[0]?.[0]).toContain('1. F2: fix b')
     fireEvent.click(toggle)
     expect(screen.getByRole('button', { name: /^F2/ })).toBeVisible()
@@ -221,16 +227,31 @@ describe('ParallelPlanCard', () => {
       const onSend = renderCard([{ ...question, multiple: false }])
       pick(/Full/)
       expect(onSend).not.toHaveBeenCalled()
-      pick(/^Start 2 sub-agents$/)
+      pick(/^Start 2 tasks$/)
       expect(onSend).toHaveBeenCalledTimes(1)
       expect(onSend.mock.calls[0]?.[0]).toMatch(
         /^2\. Full\n[\s\S]*Run these parts in parallel:\n\n1\. F1: fix a/
       )
     })
 
+    it('selects no answer for the user and sends the full option text', () => {
+      const onSend = renderCard([
+        {
+          question: 'Mode? Full is slow.',
+          options: ['Hash (Recommended)', 'Full'],
+          multiple: false,
+        },
+      ])
+      const hash = screen.getByRole('button', { name: /Hash/ })
+      expect(hash).toHaveAttribute('aria-pressed', 'false')
+      fireEvent.click(hash)
+      pick(/^Start 2 tasks$/)
+      expect(onSend.mock.calls[0]?.[0]).toMatch(/^1\. Hash \(Recommended\)\n/)
+    })
+
     it('says when the questions have no answer', () => {
       const onSend = renderCard([{ ...question, multiple: true }])
-      pick(/^Start 2 sub-agents$/)
+      pick(/^Start 2 tasks$/)
       expect(onSend.mock.calls[0]?.[0]).toContain(
         'I did not answer the questions.'
       )
@@ -238,7 +259,7 @@ describe('ParallelPlanCard', () => {
 
     it('starts no task when all are cleared', () => {
       const onSend = renderCard([{ ...question, multiple: true }])
-      pick(/^All next steps$/)
+      pick(/^Clear all/)
       const send = screen.getByRole('button', { name: 'Send answer' })
       expect(send).toBeDisabled()
       pick(/Hash/)

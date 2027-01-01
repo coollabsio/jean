@@ -418,10 +418,13 @@ Each piece of work is in one place only: tasks are in the block, and questions
 are only for decisions. The chat removes the block from the text of the last
 message and shows `ParallelPlanCard`, which also shows the numbered questions of
 that message (`QuestionRows`). Without a `parallel` block,
-`InlineQuestionOptions` shows them. The user picks the tasks and how they run:
+`InlineQuestionOptions` shows them. The card groups the tasks by where
+they run ("In this session", "In parallel"). A highlighted box is a picked one;
+no option of a question is picked for the user, also not a "(Recommended)" one.
+The user picks the tasks and how they run:
 in parallel (one `delegate_task` call, so the mode limits and the file checks
-above still apply), or with "Run in this session" one by one in the main session. Both
-buttons send one normal user message (`planMessage` in `parallel-plan-utils.ts`). It also names
+above still apply), or with "Run in this session" (menu of the start button) one by one in the main
+session. Both send one normal user message (`planMessage` in `parallel-plan-utils.ts`). It also names
 the cleared tasks and says when the questions have no answer, so that the
 session does not start that work. A model can still repeat a task in a question:
 the message then says to do each item only once.

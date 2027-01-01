@@ -6,12 +6,18 @@ import {
   type ComponentProps,
 } from 'react'
 import { notifyManager, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, MoreHorizontal } from '@/components/icons/reicon'
+import {
+  ChevronDown,
+  GitFork,
+  MessageSquare,
+  MoreHorizontal,
+} from '@/components/icons/reicon'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup, ButtonGroupSeparator } from '@/components/ui/button-group'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
@@ -43,16 +49,12 @@ import {
   type InlineQuestion,
 } from './inline-question-utils'
 import { InlineQuestionOptions } from './InlineQuestionOptions'
-import {
-  ANSWER_CARD_CLASS,
-  ANSWER_ROW_CLASS,
-  PickMark,
-  QuestionRows,
-} from './QuestionRows'
+import { PICK_BUTTON_CLASS, pickCardClass, QuestionRows } from './QuestionRows'
 import {
   PARALLEL_REVIEW_MODES,
   planMessage,
   splitPart,
+  splitTaskIds,
   type DelegateAgent,
   type PlanTask,
 } from './parallel-plan-utils'
@@ -77,11 +79,30 @@ function InlineCode({ text }: { text: string }) {
 const OPTION_TRIGGER_CLASS =
   'justify-self-end max-md:h-12 max-md:w-full max-md:justify-end max-md:text-base'
 
+/** Where the tasks run */
+const TASK_GROUPS = [
+  {
+    own: true,
+    label: 'In this session',
+    hint: 'Runs here',
+    Icon: MessageSquare,
+  },
+  {
+    own: false,
+    label: 'In parallel',
+    hint: 'One sub-agent per task',
+    Icon: GitFork,
+  },
+]
+
+const plural = (count: number, noun: string) =>
+  `${count} ${noun}${count === 1 ? '' : 's'}`
+
 const NO_QUESTIONS: InlineQuestion[] = []
 
 /**
- * The open work from the recap as one task list, and the questions of the same
- * message. One click sends the answers and starts the picked tasks: in
+ * The open work from the recap, grouped by where it runs, and the questions of
+ * the same message. One click sends the answers and starts the picked tasks: in
  * parallel (one sub-session per task, except the tasks of this session), or
  * with "Run in this session" one by one here. The model and reasoning come from
  * Settings → Magic Prompts → Parallel Execution; a change here is for this
@@ -129,7 +150,8 @@ export function ParallelPlanCard({
   )
   const [picked, setPicked] = useState<AgentChoice | null>(null)
   const [partAgents, setPartAgents] = useState<Record<number, AgentChoice>>({})
-  const [expanded, setExpanded] = useState(true)
+  /** Labels of the folded groups */
+  const [folded, setFolded] = useState<string[]>([])
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [pickedMode, setPickedMode] = useState<ParallelReviewMode | null>(null)
   const [pickedReviewer, setPickedReviewer] = useState<AgentChoice | null>(null)
@@ -228,8 +250,6 @@ export function ParallelPlanCard({
     />
   )
 
-  const allMark =
-    cleared.length === 0 ? true : cleared.length < tasks.length && 'mixed'
   const chosen = tasks.flatMap((task, index) =>
     cleared.includes(index)
       ? []
@@ -243,9 +263,13 @@ export function ParallelPlanCard({
   )
   const delegated = chosen.filter(task => task.delegated)
   const answered = picks.some(selected => selected.length > 0)
-  // Tasks of this session do not count: their rows say "this session"
-  const started = delegated.length || chosen.length
-  const count = `${started} ${delegated.length > 0 ? 'sub-agent' : 'task'}${started === 1 ? '' : 's'}`
+  const ownCount = chosen.length - delegated.length
+  const summary = [
+    delegated.length > 0 && plural(delegated.length, 'sub-agent'),
+    ownCount > 0 && `${ownCount} here`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const canStart =
     delegated.length === 0 ||
     (backends.includes(worker.backend) &&
@@ -270,164 +294,178 @@ export function ParallelPlanCard({
       })
     )
 
+  const renderTask = (index: number) => {
+    const task = tasks[index]
+    if (!task) return null
+    const { title, detail } = splitPart(task.text)
+    const { ids, name } = splitTaskIds(title)
+    const isPicked = !cleared.includes(index)
+    const hasPicker = isPicked && !task.own
+    const ownModel = hasPicker && !!partAgents[index]
+    // "Default" is beside the ids. With a mouse, it replaces them on the row in
+    // use only.
+    const overlaysIds = hasPicker && !ownModel
+    return (
+      <li
+        key={`${index}-${task.text}`}
+        className={cn(
+          'group/part relative flex items-start',
+          pickCardClass(isPicked),
+          ownModel && 'max-md:flex-col'
+        )}
+      >
+        <button
+          type="button"
+          disabled={disabled}
+          aria-pressed={isPicked}
+          onClick={() =>
+            setCleared(
+              isPicked ? [...cleared, index] : cleared.filter(i => i !== index)
+            )
+          }
+          className={cn(PICK_BUTTON_CLASS, 'md:flex-1')}
+        >
+          <span className="min-w-0 flex-1 break-words">
+            <span className="flex items-baseline gap-3">
+              <span
+                className={cn(
+                  'min-w-0 flex-1',
+                  isPicked ? 'text-foreground' : 'text-foreground/80'
+                )}
+              >
+                <InlineCode text={name} />
+              </span>
+              <span
+                className={cn(
+                  'shrink-0 text-right text-xs tabular-nums text-muted-foreground',
+                  overlaysIds &&
+                    'max-md:mr-6 md:pointer-coarse:mr-18 md:pointer-fine:min-w-16 md:pointer-fine:group-focus-within/part:invisible md:pointer-fine:group-hover/part:invisible md:pointer-fine:group-has-data-[state=open]/part:invisible'
+                )}
+              >
+                {ids}
+              </span>
+            </span>
+            {detail && (
+              <span className="block text-muted-foreground">
+                <InlineCode text={detail} />
+              </span>
+            )}
+          </span>
+        </button>
+        {hasPicker && (
+          <div
+            className={cn(
+              'max-w-full md:shrink-0 md:py-2 md:pr-3',
+              ownModel && 'max-md:px-3 max-md:pb-2',
+              overlaysIds &&
+                'absolute top-0 right-0 md:pointer-fine:opacity-0 md:pointer-fine:group-focus-within/part:opacity-100 md:pointer-fine:group-hover/part:opacity-100 md:pointer-fine:has-data-[state=open]:opacity-100'
+            )}
+          >
+            {agentPicker(
+              partAgents[index] ?? {
+                backend: worker.backend,
+                model: DEFAULT_MODEL.value,
+              },
+              next => setPartAgent(index, next),
+              {
+                defaultModelOption: DEFAULT_MODEL,
+                triggerClassName: cn(
+                  'h-5',
+                  !ownModel &&
+                    'max-md:h-9 max-md:w-10 max-md:justify-center max-md:[&>span]:hidden'
+                ),
+              }
+            )}
+          </div>
+        )}
+      </li>
+    )
+  }
+
   return (
     <section
       aria-label="Next steps"
-      className="mt-3 flex w-full flex-col items-start gap-2.5"
+      className="mt-3 flex w-full flex-col items-start gap-5 text-sm"
     >
-      <div className={ANSWER_CARD_CLASS}>
-        <QuestionRows
-          questions={questions}
-          picks={picks}
-          disabled={disabled}
-          onPick={(questionIndex, optionIndex) =>
-            setPicks(current =>
-              togglePick(questions, current, questionIndex, optionIndex)
-            )
-          }
-        />
-        <div className={cn('flex', questions.length > 0 && 'mt-3')}>
-          <button
-            type="button"
-            disabled={disabled}
-            aria-label="All next steps"
-            aria-pressed={allMark}
-            onClick={() =>
-              setCleared(chosen.length > 0 ? tasks.map((_, i) => i) : [])
-            }
-            className={cn(ANSWER_ROW_CLASS, 'w-auto shrink-0 pr-2.5')}
-          >
-            <PickMark picked={allMark} />
-          </button>
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-controls={listId}
-            onClick={() => setExpanded(!expanded)}
-            className={cn(
-              ANSWER_ROW_CLASS,
-              'flex-1 items-center gap-1.5 pl-0 text-base font-semibold'
-            )}
-          >
-            Next steps
-            {!expanded && (
-              <span className="font-normal text-muted-foreground">
-                ({tasks.length})
-              </span>
-            )}
-            <ChevronDown
-              className={cn(
-                'size-4 text-muted-foreground transition-transform',
-                !expanded && '-rotate-90'
-              )}
-            />
-          </button>
-        </div>
-        <ol id={listId} hidden={!expanded}>
-          {tasks.map(({ text, own }, index) => {
-            const { title, detail } = splitPart(text)
-            const picked = !cleared.includes(index)
-            // On mobile, a row on the default model has only the arrow
-            const ownModel = !!partAgents[index]
-            return (
-              <li
-                key={`${index}-${text}`}
-                className={cn(
-                  'group/part flex items-start',
-                  (own || ownModel) && 'max-md:flex-col'
-                )}
+      <QuestionRows
+        questions={questions}
+        picks={picks}
+        disabled={disabled}
+        onPick={(questionIndex, optionIndex) =>
+          setPicks(current =>
+            togglePick(questions, current, questionIndex, optionIndex)
+          )
+        }
+      />
+      {TASK_GROUPS.map(({ own, label, hint, Icon }) => {
+        const indexes = tasks.flatMap((task, i) =>
+          task.own === own ? [i] : []
+        )
+        if (indexes.length === 0) return null
+        const pickedCount = indexes.filter(i => !cleared.includes(i)).length
+        const isFolded = folded.includes(label)
+        const toggleAll = pickedCount > 0 ? 'Clear all' : 'Select all'
+        return (
+          <div key={label} className="w-full">
+            <div className="flex items-center gap-3 pb-1.5">
+              <button
+                type="button"
+                aria-expanded={!isFolded}
+                aria-controls={`${listId}-${own}`}
+                onClick={() =>
+                  setFolded(
+                    isFolded
+                      ? folded.filter(other => other !== label)
+                      : [...folded, label]
+                  )
+                }
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
+                <Icon className="size-4 shrink-0 text-muted-foreground" />
+                <span className="shrink-0 font-semibold text-foreground">
+                  {label}
+                </span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {isFolded ? `${pickedCount} of ${indexes.length}` : hint}
+                </span>
+                <ChevronDown
+                  className={cn(
+                    'size-3.5 shrink-0 text-muted-foreground transition-transform',
+                    isFolded && '-rotate-90'
+                  )}
+                />
+              </button>
+              {indexes.length > 1 && (
                 <button
                   type="button"
                   disabled={disabled}
-                  aria-pressed={picked}
+                  aria-label={`${toggleAll}: ${label}`}
                   onClick={() =>
-                    setCleared(
-                      picked
-                        ? [...cleared, index]
-                        : cleared.filter(i => i !== index)
-                    )
+                    setCleared([
+                      ...cleared.filter(i => !indexes.includes(i)),
+                      ...(pickedCount > 0 ? indexes : []),
+                    ])
                   }
-                  className={cn(ANSWER_ROW_CLASS, 'md:flex-1')}
+                  className="shrink-0 rounded-sm text-xs text-muted-foreground transition-colors enabled:cursor-pointer enabled:hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60"
                 >
-                  <PickMark picked={picked} />
-                  <span
-                    className={cn(
-                      'min-w-0 flex-1 break-words',
-                      !picked && 'opacity-50'
-                    )}
-                  >
-                    <InlineCode text={title} />
-                    {detail && (
-                      <span className="text-muted-foreground max-md:block md:ml-2">
-                        <InlineCode text={detail} />
-                      </span>
-                    )}
-                  </span>
+                  {toggleAll}
                 </button>
-                {picked && own && (
-                  <span className="pb-1.5 text-xs text-muted-foreground max-md:pl-10 md:py-2 md:pr-3.5 md:pl-2">
-                    this session
-                  </span>
-                )}
-                {picked && !own && (
-                  <div
-                    className={cn(
-                      'max-w-full md:shrink-0 md:py-1.5 md:pr-3.5 md:pl-2',
-                      ownModel ? 'max-md:pb-1.5 max-md:pl-10' : 'shrink-0',
-                      // With a mouse, "Default" shows only on the row in use
-                      !ownModel &&
-                        'md:opacity-0 md:group-focus-within/part:opacity-100 md:group-hover/part:opacity-100 md:has-data-[state=open]:opacity-100 md:pointer-coarse:opacity-100'
-                    )}
-                  >
-                    {agentPicker(
-                      partAgents[index] ?? {
-                        backend: worker.backend,
-                        model: DEFAULT_MODEL.value,
-                      },
-                      next => setPartAgent(index, next),
-                      {
-                        defaultModelOption: DEFAULT_MODEL,
-                        triggerClassName: cn(
-                          'h-5',
-                          !ownModel &&
-                            'max-md:h-8 max-md:w-10 max-md:justify-center max-md:[&>span]:hidden'
-                        ),
-                      }
-                    )}
-                  </div>
-                )}
-              </li>
-            )
-          })}
-        </ol>
-      </div>
-      <div className="flex max-w-full flex-wrap items-center gap-1 max-[379px]:gap-x-0">
-        <ButtonGroup>
-          <Button
-            size="sm"
-            className="max-[379px]:px-2"
-            disabled={
-              disabled || !canStart || (chosen.length === 0 && !answered)
-            }
-            onClick={() => send()}
-          >
-            {chosen.length === 0 ? 'Send answer' : `Start ${count}`}
-          </Button>
-          {delegated.length > 0 && (
-            <>
-              <ButtonGroupSeparator className="bg-background" />
-              <Button
-                size="sm"
-                className="max-[379px]:px-2"
-                disabled={disabled}
-                onClick={() => send(true)}
-              >
-                Run in this session
-              </Button>
-            </>
-          )}
-        </ButtonGroup>
+              )}
+            </div>
+            <ol
+              id={`${listId}-${own}`}
+              hidden={isFolded}
+              className={cn(!isFolded && 'flex flex-col gap-1.5')}
+            >
+              {indexes.map(renderTask)}
+            </ol>
+          </div>
+        )
+      })}
+      <div className="flex w-full items-center gap-1">
+        <span className="mr-auto min-w-0 truncate text-xs text-muted-foreground">
+          {summary}
+        </span>
         {delegated.length > 0 && (
           <PickerPopover
             open={optionsOpen}
@@ -500,6 +538,41 @@ export function ParallelPlanCard({
             </div>
           </PickerPopover>
         )}
+        <ButtonGroup>
+          <Button
+            size="sm"
+            disabled={
+              disabled || !canStart || (chosen.length === 0 && !answered)
+            }
+            onClick={() => send()}
+          >
+            {chosen.length === 0
+              ? 'Send answer'
+              : `Start ${plural(chosen.length, 'task')}`}
+          </Button>
+          {delegated.length > 0 && (
+            <>
+              <ButtonGroupSeparator className="bg-background" />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size="sm"
+                    aria-label="More ways to start"
+                    className="px-1.5"
+                    disabled={disabled}
+                  >
+                    <ChevronDown className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => send(true)}>
+                    Run in this session
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          )}
+        </ButtonGroup>
       </div>
     </section>
   )
