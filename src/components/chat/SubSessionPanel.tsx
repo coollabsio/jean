@@ -254,11 +254,12 @@ function CloseFinishedButton({
     <button
       type="button"
       aria-label="Close finished sub-sessions"
+      title="Close finished sub-sessions"
       disabled={closing || !worktree?.path}
       onClick={closeFinished}
-      className="shrink-0 rounded px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+      className="shrink-0 rounded px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
     >
-      Close finished
+      Close
     </button>
   )
 }
@@ -286,14 +287,16 @@ function FinishedSubSessions({
   return (
     <Collapsible open={open} onOpenChange={toggleOpen}>
       <div className="flex items-center gap-1">
-        <CollapsibleTrigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded px-1 py-1 text-xs text-muted-foreground hover:bg-muted/50">
-          <span className="font-medium">Finished ({cards.length})</span>
+        <CollapsibleTrigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded px-1 py-1 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground">
           <ChevronRight
             className={cn(
               'size-3.5 shrink-0 transition-transform',
               open && 'rotate-90'
             )}
           />
+          <span className="truncate font-medium">
+            Finished ({cards.length})
+          </span>
         </CollapsibleTrigger>
         <CloseFinishedButton
           cards={cards}
