@@ -225,6 +225,28 @@ describe('client view state', () => {
     })
   })
 
+  it('moves saved Status grouping to the default once, then keeps new choices', () => {
+    const project_canvas_settings = {
+      project: {
+        worktree_sort_mode: 'manual' as const,
+        worktree_group_mode: 'state' as const,
+      },
+    }
+    storage.set(
+      CLIENT_VIEW_STATE_STORAGE_KEY,
+      JSON.stringify({ version: 1, project_canvas_settings })
+    )
+    const migrated = loadClientViewState()
+    expect(migrated.project_canvas_settings).toEqual({
+      project: { worktree_sort_mode: 'manual' },
+    })
+
+    saveClientViewState({ ...migrated, project_canvas_settings })
+    expect(loadClientViewState().project_canvas_settings).toEqual(
+      project_canvas_settings
+    )
+  })
+
   it('does not throw when client storage is unavailable', () => {
     vi.mocked(localStorage.getItem).mockImplementation(() => {
       throw new Error('blocked')

@@ -132,6 +132,7 @@ import { useProjectsStore } from '@/store/projects-store'
 import { useUIStore } from '@/store/ui-store'
 import { useTerminalStore } from '@/store/terminal-store'
 import {
+  DEFAULT_WORKTREE_GROUP_MODE,
   isBaseSession,
   type Project,
   type Worktree,
@@ -544,7 +545,8 @@ export function ProjectCanvasView({
   )
   const worktreeGroupMode = useProjectsStore(
     state =>
-      state.projectCanvasSettings[projectId]?.worktreeGroupMode ?? 'state'
+      state.projectCanvasSettings[projectId]?.worktreeGroupMode ??
+      DEFAULT_WORKTREE_GROUP_MODE
   )
   const savedServerGroupOrder = useProjectsStore(
     state =>

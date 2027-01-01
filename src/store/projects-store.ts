@@ -2,10 +2,11 @@ import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
 import { closeLeftSidebarOnMobile } from '@/store/ui-store'
 import type { LabelData } from '@/types/chat'
-import type {
-  Project,
-  WorktreeGroupMode,
-  WorktreeSortMode,
+import {
+  DEFAULT_WORKTREE_GROUP_MODE,
+  type Project,
+  type WorktreeGroupMode,
+  type WorktreeSortMode,
 } from '@/types/projects'
 import type { CanvasServerFilter } from '@/lib/canvas-server-members'
 
@@ -428,7 +429,7 @@ export const useProjectsStore = create<ProjectsUIState>()(
           state => {
             const current =
               state.projectCanvasSettings[projectId]?.worktreeGroupMode ??
-              'state'
+              DEFAULT_WORKTREE_GROUP_MODE
             if (current === groupMode) return state
             return {
               projectCanvasSettings: {

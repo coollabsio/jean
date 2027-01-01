@@ -47,6 +47,9 @@ export type WorktreeSortMode = 'created' | 'last_activity' | 'manual'
  */
 export type WorktreeGroupMode = 'state' | 'server'
 
+/** Group mode of a project canvas without a saved choice. */
+export const DEFAULT_WORKTREE_GROUP_MODE: WorktreeGroupMode = 'server'
+
 export type WorktreeOrigin = 'manual' | 'auto_fix'
 
 export interface ProjectAutoFixSettings {

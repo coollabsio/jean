@@ -7,6 +7,8 @@ export const CLIENT_VIEW_STATE_VERSION = 1
 
 export interface ClientViewState {
   version: 1
+  /** Absent in data saved before worktrees were grouped by Jean instance. */
+  server_group_default_applied: true
   project_canvas_settings: Record<string, ProjectCanvasSettingsState>
   project_canvas_active_filters: Record<string, string>
   expanded_project_ids: string[]
@@ -46,6 +48,7 @@ export interface ClientViewState {
 
 export const defaultClientViewState: ClientViewState = {
   version: CLIENT_VIEW_STATE_VERSION,
+  server_group_default_applied: true,
   project_canvas_settings: {},
   project_canvas_active_filters: {},
   expanded_project_ids: [],
@@ -176,6 +179,21 @@ export function parseSidebarDensity(value: unknown): SidebarDensity {
   return defaultClientViewState.sidebar_density
 }
 
+/** Move saved Status grouping to the Jean instance default, one time only. */
+function resetStatusGrouping(
+  settings: Record<string, ProjectCanvasSettingsState> | undefined
+): Record<string, ProjectCanvasSettingsState> | undefined {
+  if (!settings) return undefined
+  return Object.fromEntries(
+    Object.entries(settings).map(([projectId, project]) => [
+      projectId,
+      project.worktree_group_mode === 'state'
+        ? { ...project, worktree_group_mode: undefined }
+        : project,
+    ])
+  )
+}
+
 function parseClientViewState(value: unknown): ClientViewState {
   if (!isRecord(value) || value.version !== CLIENT_VIEW_STATE_VERSION) {
     return { ...defaultClientViewState }
@@ -189,9 +207,15 @@ function parseClientViewState(value: unknown): ClientViewState {
     if (parsed !== undefined) state[key] = parsed
   }
 
+  const canvasSettings = recordOf(
+    value.project_canvas_settings,
+    isCanvasSettings
+  )
   assign(
     'project_canvas_settings',
-    recordOf(value.project_canvas_settings, isCanvasSettings)
+    value.server_group_default_applied === true
+      ? canvasSettings
+      : resetStatusGrouping(canvasSettings)
   )
   assign(
     'project_canvas_active_filters',

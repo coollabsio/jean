@@ -16,6 +16,7 @@ export function captureClientViewState(): ClientViewState {
 
   return {
     version: CLIENT_VIEW_STATE_VERSION,
+    server_group_default_applied: true,
     project_canvas_settings: Object.fromEntries(
       Object.entries(projects.projectCanvasSettings).map(
         ([projectId, settings]) => [
