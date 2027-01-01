@@ -53,6 +53,7 @@ import { useNow } from '@/hooks/useNow'
 import { invoke } from '@/lib/transport'
 import { SwipeActionRow } from '@/components/ui/swipe-action-row'
 import { CloseWorktreeDialog } from '@/components/chat/CloseWorktreeDialog'
+import { useInboxMotion } from './useInboxMotion'
 import { useRecentSessionPins } from '@/services/recent-session-pins'
 import { LabelModal } from '@/components/chat/LabelModal'
 import { RecentSessionOptionsMenu } from './RecentSessionOptionsMenu'
@@ -780,7 +781,7 @@ export function RecentWorktreesList({
     )
     if (renaming?.sessionId === row.session.id) {
       return (
-        <li key={row.session.id} className="px-0.5">
+        <li data-inbox-item key={row.session.id} className="px-0.5">
           <input
             // react-doctor-disable-next-line jsx-a11y/no-autofocus -- the user just chose Rename
             autoFocus
@@ -806,6 +807,7 @@ export function RecentWorktreesList({
     return (
       <li
         key={row.session.id}
+        data-inbox-item
         className={cn(
           'group',
           // The negative margin carries the indent line through the list gap.
@@ -888,6 +890,11 @@ export function RecentWorktreesList({
     },
     { rows: inbox.working, label: 'Working sessions', title: 'Working' },
   ]
+  const scroller = useInboxMotion(
+    JSON.stringify(
+      sections.map(section => section.rows.map(row => row.session.id))
+    )
+  )
   // Shortcut index of the first row in each section.
   let sectionOffset = 0
 
@@ -896,7 +903,10 @@ export function RecentWorktreesList({
       className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
       data-testid="recent-worktrees-list"
     >
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]">
+      <div
+        ref={scroller}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]"
+      >
         {recent.failedServerCount > 0 && rows.length === 0 && (
           <div
             role="alert"
@@ -919,7 +929,9 @@ export function RecentWorktreesList({
           if (section.rows.length === 0) return null
           return (
             <section key={section.label} className="pt-1 pb-2">
-              <div className={staticHeaderClassName}>{section.title}</div>
+              <div data-inbox-item className={staticHeaderClassName}>
+                {section.title}
+              </div>
               <ul aria-label={section.label} className={listClassName}>
                 {section.rows.map((row, index) =>
                   renderRow(row, offset + index)
