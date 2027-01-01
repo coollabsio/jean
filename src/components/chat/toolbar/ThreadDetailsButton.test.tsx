@@ -1,11 +1,12 @@
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type React from 'react'
-import { act } from '@testing-library/react'
+import { act, waitFor } from '@testing-library/react'
 import { render, screen } from '@/test/test-utils'
 import { useUIStore } from '@/store/ui-store'
 import { useGitHubItemPanelStore } from '@/store/github-item-panel-store'
 import type * as PlatformModule from '@/lib/platform'
+import type * as TransportModule from '@/lib/transport'
 import { ThreadDetailsButton } from './ThreadDetailsButton'
 
 const environment = vi.hoisted(() => ({
@@ -52,6 +53,12 @@ vi.mock('@/services/opencode-cli', () => ({
   useOpencodeUsage: () => ({ data: environment.opencodeUsage }),
 }))
 
+const resources = vi.hoisted(() => ({ invoke: vi.fn() }))
+vi.mock('@/lib/transport', async importOriginal => ({
+  ...(await importOriginal<typeof TransportModule>()),
+  invokeForOptionalServer: resources.invoke,
+}))
+
 const platform = vi.hoisted(() => ({ openExternal: vi.fn() }))
 vi.mock('@/lib/platform', async importOriginal => ({
   ...(await importOriginal<typeof PlatformModule>()),
@@ -61,6 +68,11 @@ vi.mock('@/lib/platform', async importOriginal => ({
 beforeEach(() => {
   git.scripts = []
   platform.openExternal.mockClear()
+  resources.invoke.mockReset().mockResolvedValue({
+    cpuPercent: 23.4,
+    memoryUsed: 16 * 1024 ** 3,
+    memoryTotal: 64 * 1024 ** 3,
+  })
   environment.mobile = false
   environment.claudeReady = false
   environment.claudeUsage = undefined
@@ -80,6 +92,7 @@ vi.mock('@/services/projects', () => ({
           path: '/repo',
           session_type: 'worktree',
           branch: 'feature-x',
+          serverId: 'server-a',
           pr_number: 42,
           pr_url: 'https://github.com/o/r/pull/42',
         }
@@ -152,6 +165,45 @@ describe('ThreadDetailsButton', () => {
       type: 'uncommitted',
     })
     window.removeEventListener('open-git-diff', onDiff)
+  })
+
+  it('samples CPU and memory of the owning server only while open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      renderDetails()
+      await act(() => vi.advanceTimersByTimeAsync(10_000))
+      expect(resources.invoke).not.toHaveBeenCalled()
+
+      await user.click(screen.getByRole('button', { name: /^details/i }))
+      expect(await screen.findByText('23%')).toBeInTheDocument()
+      expect(screen.getByText('16.0 GB / 64.0 GB (25%)')).toBeInTheDocument()
+      expect(resources.invoke).toHaveBeenCalledWith(
+        'server-a',
+        'get_system_resources'
+      )
+      await act(() => vi.advanceTimersByTimeAsync(7_000))
+      expect(resources.invoke.mock.calls.length).toBeGreaterThanOrEqual(3)
+
+      await user.keyboard('{Escape}')
+      const calls = resources.invoke.mock.calls.length
+      await act(() => vi.advanceTimersByTimeAsync(10_000))
+      expect(resources.invoke).toHaveBeenCalledTimes(calls)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('hides CPU and memory when the server does not support it', async () => {
+    resources.invoke.mockRejectedValue(new Error('Unknown command'))
+    const user = userEvent.setup()
+    renderDetails()
+    await user.click(screen.getByRole('button', { name: /^details/i }))
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('thread-details-resources')
+      ).not.toBeInTheDocument()
+    )
   })
 
   it('shows only MCP servers and usage on the worktree list', async () => {

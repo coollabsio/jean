@@ -44,6 +44,9 @@ func init() {
 	core.CommandRequired("check_system_prerequisites", nil, func(context.Context, *core.Runtime, struct{}) (SystemPrerequisites, error) {
 		return CheckSystemPrerequisites(), nil
 	})
+	core.CommandRequired("get_system_resources", nil, func(ctx context.Context, _ *core.Runtime, _ struct{}) (SystemResources, error) {
+		return GetSystemResources(ctx)
+	})
 	core.CommandRequired("fetch_qwencloud_models", []string{"base_url"}, func(ctx context.Context, _ *core.Runtime, a struct {
 		BaseURL   string  `json:"baseUrl"`
 		APIKeyEnv *string `json:"apiKeyEnv"`

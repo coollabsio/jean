@@ -240,6 +240,7 @@ export const COMMAND_OWNERS: Record<
   delete_context_file: { owner: ['sessionId', 'worktreeId', 'projectId'] },
   browse_directory: { owner: [] },
   get_recent_worktrees: { owner: [] },
+  get_system_resources: { owner: [] },
   get_commit_job: { owner: ['worktreeId', 'worktreePath'] },
   get_review_job: { owner: ['worktreeId', 'worktreePath'] },
   cancel_review_job: { owner: ['worktreeId', 'worktreePath'] },

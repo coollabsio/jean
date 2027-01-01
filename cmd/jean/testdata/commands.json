@@ -1489,6 +1489,9 @@
       "toolCallId"
     ]
   },
+  "get_system_resources": {
+    "args": []
+  },
   "get_terminal_listening_ports": {
     "args": []
   },
@@ -2866,6 +2869,7 @@
   },
   "restore_session": {
     "args": [
+      "keepActive",
       "sessionId",
       "worktreeId",
       "worktreePath"
@@ -3389,6 +3393,9 @@
   },
   "start_opencode_server": {
     "args": []
+  },
+  "start_parallel_tasks": {
+    "args": null
   },
   "start_prompt_on_models": {
     "args": [

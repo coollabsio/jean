@@ -54,6 +54,7 @@ const RAW_HANDLER_OWNER_KEYS: Record<string, readonly string[]> = {
   get_auto_fix_status: ['projectId'],
   preview_auto_fix_issues: ['projectId'],
   request_auto_fix_scan: ['projectId'],
+  start_parallel_tasks: ['sessionId'],
 }
 
 /** Raw `core.Register` handlers that read no owner-looking key. */

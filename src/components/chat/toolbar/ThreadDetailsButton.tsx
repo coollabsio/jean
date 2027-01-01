@@ -49,6 +49,7 @@ import { useUIStore } from '@/store/ui-store'
 import type { Backend, McpServerInfo, UsageData } from '@/types/chat'
 import type { PrDisplayStatus } from '@/types/pr-status'
 import { getPrStatusDisplay } from './toolbar-utils'
+import { ServerResourceUsage } from './ServerResourceUsage'
 import { SessionTokenUsage } from './SessionTokenUsage'
 import type {
   AttachedSavedContext,
@@ -209,7 +210,7 @@ function DiffCounts({ added, removed }: { added: number; removed: number }) {
 
 /**
  * Title bar button + menu with the thread details: git state, linked PR, session
- * tokens, attached context, Open in, package scripts, MCP servers, and backend usage. Replaces the chat burger menu.
+ * tokens, server CPU and memory, attached context, Open in, package scripts, MCP servers, and backend usage. Replaces the chat burger menu.
  * Without a session (worktree list) it shows only MCP servers and backend usage.
  */
 export function ThreadDetailsButton({
@@ -412,6 +413,7 @@ export function ThreadDetailsButton({
           total={totalUsage}
           backend={backend}
         />
+        {worktree && <ServerResourceUsage serverId={worktree.serverId} />}
 
         {contexts.map(({ key, label, Icon, iconClassName, onSelect }) => (
           <DropdownMenuItem key={key} onClick={onSelect}>

@@ -1,9 +1,8 @@
 import { Layers } from '@/components/icons/reicon'
 import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
-import { useIsMobile } from '@/hooks/use-mobile'
 import { formatTokens } from '@/lib/session-debug'
-import { cn } from '@/lib/utils'
 import type { Backend, UsageData } from '@/types/chat'
+import { DetailsRow, DetailsRows } from './DetailsRow'
 
 /**
  * Prompt size of a turn: fresh input plus cache reads and writes. This is what
@@ -17,30 +16,6 @@ export function contextTokenCount(usage?: UsageData | null): number {
     (usage.input_tokens ?? 0) +
     (usage.cache_read_input_tokens ?? 0) +
     (usage.cache_creation_input_tokens ?? 0)
-  )
-}
-
-function Row({
-  label,
-  value,
-  icon = false,
-  gapClass,
-}: {
-  label: string
-  value: string
-  icon?: boolean
-  gapClass: string
-}) {
-  return (
-    <div className={cn('flex items-center py-0.5', gapClass)}>
-      {icon ? (
-        <Layers className="h-4 w-4 shrink-0 text-muted-foreground" />
-      ) : (
-        <span className="w-4 shrink-0" />
-      )}
-      <span className="text-muted-foreground">{label}</span>
-      <span className="ml-auto pl-3 tabular-nums">{value}</span>
-    </div>
   )
 }
 
@@ -80,9 +55,6 @@ export function SessionTokenUsage({
   total?: UsageData | null
   backend?: Backend
 }) {
-  const isMobile = useIsMobile()
-  // Match mobile menu item spacing so the icon lines up (App.css)
-  const gapClass = isMobile ? 'gap-3' : 'gap-2'
   if (!latest) return null
 
   const context = contextRow(latest, backend)
@@ -96,34 +68,28 @@ export function SessionTokenUsage({
 
   return (
     <>
-      <div
-        data-testid="thread-details-tokens"
-        className={cn('flex flex-col px-2 py-1.5 text-xs', isMobile && 'px-3')}
-      >
+      <DetailsRows testId="thread-details-tokens">
         {context && (
-          <Row
-            icon
-            gapClass={gapClass}
+          <DetailsRow
+            Icon={Layers}
             label={context.label}
             value={context.value}
           />
         )}
         {hasTotals && (
-          <Row
-            icon={!context}
-            gapClass={gapClass}
+          <DetailsRow
+            Icon={context ? undefined : Layers}
             label="Session"
             value={`${formatTokens(totals.input_tokens)} in · ${formatTokens(totals.output_tokens)} out`}
           />
         )}
         {hasCache && (
-          <Row
-            gapClass={gapClass}
+          <DetailsRow
             label="Cache"
             value={`${formatTokens(cacheRead)} read · ${formatTokens(cacheWrite)} write`}
           />
         )}
-      </div>
+      </DetailsRows>
       <DropdownMenuSeparator />
     </>
   )
