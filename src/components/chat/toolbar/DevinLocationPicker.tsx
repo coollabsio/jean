@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { NativeSelect } from '@/components/ui/native-select'
 import { invoke } from '@/lib/transport'
 import {
   Tooltip,
@@ -114,18 +115,19 @@ export function DevinLocationPicker({
         <TooltipTrigger asChild>
           <label className="inline-flex shrink-0 items-center gap-1 px-2 text-xs">
             <span>Devin</span>
-            <select
+            <NativeSelect
               aria-label="Devin session location"
               value={location}
               disabled={locked}
               onChange={event =>
                 mutation.mutate(event.target.value as 'local' | 'cloud')
               }
-              className="rounded border bg-background px-1 py-1 disabled:opacity-70"
+              compact
+              className="rounded bg-background"
             >
               <option value="local">Local</option>
               <option value="cloud">Cloud · remote files</option>
-            </select>
+            </NativeSelect>
           </label>
         </TooltipTrigger>
         <TooltipContent className="max-w-72">
@@ -146,7 +148,7 @@ export function DevinLocationPicker({
           className="inline-flex shrink-0 items-center gap-1 px-2 text-xs"
         >
           <span>{control.name}</span>
-          <select
+          <NativeSelect
             aria-label={`Devin ${control.name}`}
             value={
               session?.devin_config_overrides?.[control.id] ??
@@ -159,7 +161,8 @@ export function DevinLocationPicker({
                 value: event.target.value,
               })
             }
-            className="rounded border bg-background px-1 py-1 disabled:opacity-70"
+            compact
+            className="rounded bg-background"
           >
             {control.options
               .flatMap(option =>
@@ -170,7 +173,7 @@ export function DevinLocationPicker({
                   {option.name}
                 </option>
               ))}
-          </select>
+          </NativeSelect>
         </label>
       ))}
     </>

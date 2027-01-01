@@ -1,4 +1,6 @@
 import { memo, useState, useCallback } from 'react'
+import { ChevronRight } from '@/components/icons/reicon'
+import { cn } from '@/lib/utils'
 import { ToolOutputText } from './ToolOutputText'
 import type { ToolCall, Question, QuestionAnswer } from '@/types/chat'
 import {
@@ -132,9 +134,17 @@ export const ToolCallsDisplay = memo(function ToolCallsDisplay({
           <button
             type="button"
             onClick={handleToggle}
-            className="text-xs text-muted-foreground/70 hover:text-muted-foreground"
+            aria-expanded={expanded}
+            className="flex items-center gap-1 text-xs text-muted-foreground/70 hover:text-muted-foreground"
           >
-            {expanded ? '▼' : '▶'} {otherTools.length} tool
+            <ChevronRight
+              aria-hidden="true"
+              className={cn(
+                'h-3.5 w-3.5 shrink-0 transition-transform duration-200',
+                expanded && 'rotate-90'
+              )}
+            />
+            {otherTools.length} tool
             {otherTools.length === 1 ? '' : 's'} used
           </button>
           {expanded && (

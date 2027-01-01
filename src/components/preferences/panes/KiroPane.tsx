@@ -1,3 +1,4 @@
+import { NativeSelect } from '@/components/ui/native-select'
 import { Button } from '@/components/ui/button'
 import { SettingsSection } from '../SettingsSection'
 import { BackendCliSourceSelect } from '../BackendCliSourceSelect'
@@ -209,9 +210,10 @@ export function KiroPane() {
       </SettingsSection>
 
       <SettingsSection title="Default model">
-        <select
+        <NativeSelect
           aria-label="Default model"
-          className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+          fullWidth
+          className="bg-background py-0"
           value={selectedModel}
           onChange={event =>
             patch.mutate({ selected_kiro_model: event.target.value })
@@ -222,13 +224,14 @@ export function KiroPane() {
               {model.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </SettingsSection>
 
       <SettingsSection title="Default agent">
-        <select
+        <NativeSelect
           aria-label="Default agent"
-          className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+          fullWidth
+          className="bg-background py-0"
           value={selectedAgent}
           onChange={event =>
             patch.mutate({
@@ -242,7 +245,7 @@ export function KiroPane() {
               {agent.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <p className="text-xs text-muted-foreground">
           Agents come from{' '}
           <code className="rounded bg-muted px-1 py-0.5">

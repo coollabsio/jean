@@ -583,6 +583,30 @@ html[data-keyboard-open] {
   .cursor-pointer * {
     cursor: pointer !important;
   }
+
+  /* Thin chevron instead of the browser's filled <details> triangle */
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::before {
+    content: '';
+    display: inline-block;
+    width: 0.75em;
+    height: 0.75em;
+    margin-right: 0.5em;
+    vertical-align: -0.04em;
+    background-color: currentColor;
+    opacity: 0.7;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 2 4 4-4 4'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition: rotate 150ms ease;
+  }
+  details[open] > summary::before {
+    rotate: 90deg;
+  }
 }
 
 /* Ensure toast notifications remain clickable above Radix modal overlays.

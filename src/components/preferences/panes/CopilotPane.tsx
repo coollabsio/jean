@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { NativeSelect } from '@/components/ui/native-select'
 import { Button } from '@/components/ui/button'
 import { SettingsSection } from '../SettingsSection'
 import { InlineField } from '../InlineField'
@@ -99,9 +100,10 @@ export function CopilotPane() {
         {source === 'jean' ? (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <select
+              <NativeSelect
                 aria-label="Version"
-                className="h-8 rounded-md border bg-background px-2 text-sm"
+                compact
+                className="h-8 bg-background py-0 pl-2 pr-7 text-sm"
                 value={selectedVersion}
                 disabled={managedBusy}
                 onChange={event => setSelectedVersion(event.target.value)}
@@ -112,7 +114,7 @@ export function CopilotPane() {
                     {release.version}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
               {installed ? (
                 <>
                   <Button
@@ -208,9 +210,10 @@ export function CopilotPane() {
       </SettingsSection>
 
       <SettingsSection title="Default model">
-        <select
+        <NativeSelect
           aria-label="Default model"
-          className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+          fullWidth
+          className="bg-background py-0"
           value={selectedModel}
           onChange={event =>
             patch.mutate({ selected_copilot_model: event.target.value })
@@ -221,7 +224,7 @@ export function CopilotPane() {
               {model.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </SettingsSection>
 
       <SettingsSection title="Subagents">
