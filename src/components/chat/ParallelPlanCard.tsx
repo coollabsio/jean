@@ -63,6 +63,7 @@ import {
 import {
   PARALLEL_REVIEW_MODES,
   directStart,
+  ownTasksMessage,
   partFiles,
   planMessage,
   splitPart,
@@ -140,7 +141,8 @@ async function startParallelTasks(
  * the same message. One click sends the answers and starts the picked tasks: in
  * parallel (one sub-session per task, except the tasks of this session), or
  * with "Run in this session" one by one here. Jean starts the sub-sessions itself when
- * it can (`directStart`); otherwise this session does it. The model and reasoning come from
+ * it can (`directStart`), and this session gets a message with only its own
+ * tasks; otherwise this session starts them. The model and reasoning come from
  * Settings → Magic Prompts → Parallel Execution; a change here is for this
  * start only. The review of the results is off, done by this session, or done by
  * one more sub-session per part, by default on the model of this session.
@@ -343,6 +345,8 @@ export function ParallelPlanCard({
           await queryClient.invalidateQueries({
             queryKey: chatQueryKeys.session(sessionId),
           })
+          const ownTasks = ownTasksMessage(work)
+          if (ownTasks) onSend(ownTasks)
           return
         }
       } catch (error) {

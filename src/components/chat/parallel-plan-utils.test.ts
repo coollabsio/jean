@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseInlineQuestions } from './inline-question-utils'
 import {
   directStart,
+  ownTasksMessage,
   partFiles,
   planMessage,
   splitParallelPlan,
@@ -176,10 +177,21 @@ describe('directStart', () => {
 
   it.each([
     ['an answer', { answer: '1. Yes' }],
-    ['a task of this session', { own: ['M1: merge'] }],
     ['no file list', { parallel: [{ task: 'F1: fix a', agent }] }],
     ['no parts', { parallel: [] }],
   ])('leaves the start to the session with %s', (_, patch) => {
     expect(directStart({ ...work, ...patch })).toBeNull()
+  })
+
+  it('leaves the tasks of this session to a message of their own', () => {
+    const mixed = { ...work, own: ['M1: merge'] }
+    expect(directStart(mixed)?.targets).toEqual(directStart(work)?.targets)
+    expect(directStart(mixed)?.note).toContain('that waited for these results')
+    const message = ownTasksMessage(mixed)
+    expect(message).toContain('\n\n1. M1: merge\n\n')
+    expect(message).toContain('- F1: fix a. Files: a.go\n- R1: read b.')
+    expect(message).toContain('Do not do these tasks now:\n\n- F3')
+    expect(message).not.toContain('delegate_task')
+    expect(ownTasksMessage(work)).toBeNull()
   })
 })

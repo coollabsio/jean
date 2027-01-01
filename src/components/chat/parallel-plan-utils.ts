@@ -168,6 +168,9 @@ interface PickedWork {
   review: ParallelReview
 }
 
+const numbered = (tasks: string[]) =>
+  tasks.map((task, index) => `${index + 1}. ${task}`).join('\n')
+
 /** What the user left out, so that the session does not start it. */
 function leftOut({ answer, unanswered, cleared }: PickedWork): string[] {
   const blocks: string[] = []
@@ -205,14 +208,12 @@ export interface ParallelStart {
 
 /**
  * The arguments to start the parts at once, without a turn of the main session.
- * Null when that session must think first: an answer can change the tasks, a
- * task of this session can have to run before the parts, or a part has no clear
- * list of files.
+ * Null when that session must think first: an answer can change the tasks, or a
+ * part has no clear list of files. The tasks of this session are not in it: see
+ * `ownTasksMessage`.
  */
 export function directStart(work: PickedWork): ParallelStart | null {
-  if (work.answer || work.own.length > 0 || work.parallel.length === 0) {
-    return null
-  }
+  if (work.answer || work.parallel.length === 0) return null
   const targets: ParallelTarget[] = []
   for (const { task, agent } of work.parallel) {
     const files = partFiles(task)
@@ -232,11 +233,29 @@ export function directStart(work: PickedWork): ParallelStart | null {
   return {
     targets,
     note: [
-      'I started these sub-sessions from your next steps, and Jean did not tell you then. All their results have arrived now.',
+      `I started these sub-sessions from your next steps${work.own.length > 0 ? '' : ', and Jean did not tell you then'}. All their results have arrived now.`,
       ...reviewSteps(work.review),
-      ...leftOut(work),
+      ...(work.own.length > 0
+        ? ['Then do the tasks of this session that waited for these results.']
+        : leftOut(work)),
     ].join('\n\n'),
   }
+}
+
+/**
+ * The user message for the tasks of this session, after `directStart` started
+ * the parts. Null without such tasks.
+ */
+export function ownTasksMessage(work: PickedWork): string | null {
+  if (work.own.length === 0) return null
+  return [
+    'Do these tasks yourself in this session, one after the other. Do not start sub-sessions for them:',
+    numbered(work.own),
+    'Jean already started these other tasks in sub-sessions. Do not do them or start them again, and do not change their files while they run:',
+    work.parallel.map(({ task }) => `- ${task}`).join('\n'),
+    'Jean sends you all their results in one message when the last one ends. Do not wait or poll for them. If a task of this session needs these results, changes the same files, or changes the branch (merge, commit, PR), do it after that message: say that it waits, and end your turn.',
+    ...leftOut(work),
+  ].join('\n\n')
 }
 
 /**
@@ -246,8 +265,6 @@ export function directStart(work: PickedWork): ParallelStart | null {
  */
 export function planMessage(work: PickedWork): string {
   const { answer, parallel, own, review } = work
-  const numbered = (tasks: string[]) =>
-    tasks.map((task, index) => `${index + 1}. ${task}`).join('\n')
   const blocks = answer ? [answer] : []
 
   if (parallel.length > 0) {

@@ -254,6 +254,23 @@ describe('ParallelPlanCard', () => {
       expect(onSend).not.toHaveBeenCalled()
     })
 
+    it('starts them the same way with a task of this session', async () => {
+      state.invoke.mockReset().mockResolvedValue({ started: 2 })
+      const onSend = renderCard(undefined, [
+        ...parts,
+        task('M1: merge', { own: true }),
+      ])
+      fireEvent.click(screen.getByRole('button', { name: 'Start 3 tasks' }))
+      await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+      expect(state.invoke.mock.calls[0]?.[1].targets).toEqual([
+        expect.objectContaining({ name: 'F1' }),
+        expect.objectContaining({ name: 'F2' }),
+      ])
+      const message = onSend.mock.calls[0]?.[0]
+      expect(message).toContain('1. M1: merge')
+      expect(message).not.toContain('delegate_task')
+    })
+
     it.each([
       ['parts share a file', () => Promise.resolve({ started: 0 })],
       [
@@ -273,7 +290,10 @@ describe('ParallelPlanCard', () => {
 
     it('shows an error and starts nothing else', async () => {
       state.invoke.mockRejectedValue('no space')
-      const onSend = renderCard(undefined, parts)
+      const onSend = renderCard(undefined, [
+        ...parts.slice(1),
+        task('M1: merge', { own: true }),
+      ])
       fireEvent.click(start())
       await waitFor(() => expect(toast.error).toHaveBeenCalled())
       expect(onSend).not.toHaveBeenCalled()

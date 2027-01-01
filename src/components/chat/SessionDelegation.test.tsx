@@ -4,7 +4,11 @@ import { render, screen } from '@/test/test-utils'
 import { useChatStore } from '@/store/chat-store'
 import { useProjectsStore } from '@/store/projects-store'
 import { useUIStore } from '@/store/ui-store'
-import { DelegatedByRow, SessionUpdateLine } from './SessionDelegation'
+import {
+  DelegatedByRow,
+  ParallelStartLine,
+  SessionUpdateLine,
+} from './SessionDelegation'
 
 const worktrees: Record<
   string,
@@ -22,6 +26,15 @@ vi.mock('@/services/projects', () => ({
     data: id ? (worktrees[id] ?? null) : null,
   }),
 }))
+
+it('names the started sub-sessions without their models', () => {
+  const { container } = render(
+    <ParallelStartLine names={['F1 Lease · claude-opus-5-6', 'F2 · m']} />
+  )
+  expect(container).toHaveTextContent(
+    'Started 2 sub-sessions: F1 Lease, F2. The results come here when all of them finish.'
+  )
+})
 
 describe('SessionUpdateLine', () => {
   it('names each sub-session and shows the messages after a click', async () => {

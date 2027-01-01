@@ -415,7 +415,8 @@ children and result updates do not. A line is
 - `[ ]` instead of `[x]`: the task starts cleared, because the user must decide
   (risky, slow, optional). A line without a check box is selected.
 - `(this session)`, optional: the task cannot run at the same time as the
-  others, so the main session does it.
+  others, so the main session does it. The parallel tasks do not wait for it, so
+  a task that needs its result is also `(this session)`.
 
 Each piece of work is in one place only: tasks are in the block, and questions
 are only for decisions. The chat removes the block from the text of the last
@@ -433,17 +434,19 @@ in the main session.
 _Direct start._ `directStart` (`parallel-plan-utils.ts`) makes the arguments of
 the `start_parallel_tasks` command (`internal/mcpserver/parallel_start.go`).
 Jean then starts the sub-sessions at once, with the code of `delegate_task` and
-the mode of the composer. The main session does not run. Each child gets its
+the mode of the composer. The main session does not run, except for picked
+"this session" tasks: after the start, the card sends it one message with only
+these tasks (`ownTasksMessage`), which also names the running parts. Each child gets its
 task, its files, the last message of the main session, and a hint to read more
 with `read_session_messages`. A task with "Files: none" runs in plan mode. The
 history gets a completed run without a reply (`store.RecordUserAction`), shown as
-"Started N sub-sessions". The review steps and the cleared tasks are the `note`
+one text with their names (`ParallelStartLine`). The review steps and the cleared tasks are the `note`
 of each link. `flushLead` adds the note once, below the footer of the update with
 the last result.
 
 _Start by the main session._ The card sends one normal user message
 (`planMessage`), and the model calls `delegate_task`, when it must think first:
-the same click answers a question, a "this session" task is picked, a part has no
+the same click answers a question, a part has no
 readable list of files, two parts use the same file (the command returns
 `started: 0`), or the server does not know the command. The message also names
 the cleared tasks and says when the questions have no answer, so that the

@@ -68,15 +68,18 @@ export function SessionUpdateLine({ updates }: { updates: SessionUpdate[] }) {
   )
 }
 
-/** One muted line for next steps that the user started in sub-sessions. */
+/** Muted text for next steps that the user started in sub-sessions. */
 export function ParallelStartLine({ names }: { names: string[] }) {
+  const one = names.length === 1
+  // "F1 · claude-opus-5-6" → "F1"
+  const titles = names.map(name => name.replace(/ · [^·]*$/, ''))
   return (
-    <p
-      title={names.join('\n')}
-      className="px-2.5 py-1 text-center text-xs text-muted-foreground"
-    >
-      Started {names.length}{' '}
-      {names.length === 1 ? 'sub-session' : 'sub-sessions'}
+    <p className="px-2.5 py-1 text-center text-xs text-muted-foreground [overflow-wrap:anywhere]">
+      Started {names.length} {one ? 'sub-session' : 'sub-sessions'}:{' '}
+      {titles.join(', ')}.{' '}
+      {one
+        ? 'The result comes here when it finishes.'
+        : 'The results come here when all of them finish.'}
     </p>
   )
 }
