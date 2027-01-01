@@ -108,7 +108,7 @@ export function ProjectServerSwitcher({
               onSelect={() => showServer(target)}
               className="gap-2"
             >
-              <Icon className="size-4 text-muted-foreground" />
+              <Icon className="size-4 h-lh self-start text-muted-foreground" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex items-center gap-1.5 truncate">
                   {target.serverName}
