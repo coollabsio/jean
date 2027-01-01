@@ -1,10 +1,6 @@
 import { memo, useCallback, useMemo, useState } from 'react'
-import {
-  ChevronLeft,
-  ChevronRight,
-  FolderGit2,
-  GitFork,
-} from '@/components/icons/reicon'
+import { ChevronRight, FolderGit2, GitFork } from '@/components/icons/reicon'
+import { Badge } from '@/components/ui/badge'
 import {
   Collapsible,
   CollapsibleContent,
@@ -14,11 +10,11 @@ import {
   StatusIndicator,
   WorkingWaveform,
 } from '@/components/ui/status-indicator'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { useVisibilityAwareTicker } from '@/hooks/useVisibilityAwareTicker'
 import { formatRelative } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
 import {
-  cancelChatMessage,
   directSubSessions,
   useCloseSession,
   useRemoteSubSessions,
@@ -68,11 +64,6 @@ interface LinkedSessions {
 interface LinkedSessionCards {
   parent: LinkedSessionCard | null
   subSessions: LinkedSessionCard[]
-}
-
-interface LinkedSessionGroup {
-  label: string
-  cards: LinkedSessionCard[]
 }
 
 /** The session that started this one, unless it is closed. */
@@ -129,22 +120,6 @@ function useLinkedSessionCards({
       subSessions: subSessions.map(toCard),
     }
   }, [cache, storeState, parent, subSessions])
-}
-
-function toGroups({
-  parent,
-  subSessions,
-}: LinkedSessionCards): LinkedSessionGroup[] {
-  return [
-    { label: 'Parent session', cards: parent ? [parent] : [] },
-    { label: 'Sub-sessions', cards: subSessions },
-  ].filter(({ cards }) => cards.length > 0)
-}
-
-function groupsLabel(groups: LinkedSessionGroup[]): string {
-  return groups.length > 1
-    ? 'Parent and sub-sessions'
-    : (groups[0]?.label ?? '')
 }
 
 /** A tab switch in the open worktree; elsewhere it opens that worktree. */
@@ -258,7 +233,7 @@ function CloseFinishedButton({
       title="Close finished sub-sessions"
       disabled={closing || !worktree?.path}
       onClick={closeFinished}
-      className="shrink-0 rounded px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+      className="shrink-0 rounded px-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
     >
       Close
     </button>
@@ -288,10 +263,10 @@ function FinishedSubSessions({
   return (
     <Collapsible open={open} onOpenChange={toggleOpen}>
       <div className="flex items-center gap-1">
-        <CollapsibleTrigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded px-1 py-1 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground">
+        <CollapsibleTrigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded text-left text-xs text-muted-foreground hover:bg-muted/50">
           <ChevronRight
             className={cn(
-              'size-3.5 shrink-0 transition-transform',
+              'size-2.5 shrink-0 transition-transform',
               open && 'rotate-90'
             )}
           />
@@ -314,30 +289,6 @@ function FinishedSubSessions({
   )
 }
 
-/** Stops the running sub-sessions while their lead is idle and has no Stop. */
-function StopAllButton({
-  sessionId,
-  worktreeId,
-}: {
-  sessionId: string
-  worktreeId: string
-}) {
-  const leadWorks = useChatStore(
-    state => state.sendingSessionIds[sessionId] ?? false
-  )
-  if (leadWorks) return null
-  return (
-    <button
-      type="button"
-      title="Stop all running sub-sessions"
-      onClick={() => void cancelChatMessage(sessionId, worktreeId)}
-      className="self-end rounded px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-    >
-      Stop all
-    </button>
-  )
-}
-
 /** Sub-sessions that need a look, then the finished ones in one folded row. */
 function SubSessionList(props: {
   sessionId: string
@@ -352,12 +303,6 @@ function SubSessionList(props: {
     <>
       {visible.length > 0 && (
         <LinkedSessionList cards={visible} onOpen={onOpen} />
-      )}
-      {visible.some(({ card }) => isLive(card)) && (
-        <StopAllButton
-          sessionId={props.sessionId}
-          worktreeId={props.worktreeId}
-        />
       )}
       {finished.length > 0 && (
         <FinishedSubSessions {...props} cards={finished} />
@@ -405,26 +350,32 @@ const LinkedSessionRow = memo(function LinkedSessionRow({
       type="button"
       onClick={() => onOpen(session.id, worktree)}
       data-testid="linked-session-card"
-      className="block w-full min-w-0 rounded-md border border-border/40 bg-muted/20 px-2.5 py-2 text-left text-xs transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded text-left text-xs hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
     >
-      <span className="flex min-w-0 items-center gap-2">
+      <span className="flex w-2.5 shrink-0 justify-center">
         <StatusIndicator
           status={config.indicatorStatus}
           shape={config.indicatorShape}
           label={config.label}
-          className="h-2 w-2"
+          className="h-1.5 w-1.5"
         />
-        <span className="truncate font-medium text-foreground">
-          {session.name}
-        </span>
-        <LinkedSessionTime card={card} />
+      </span>
+      <span
+        className={cn(
+          'truncate font-semibold text-muted-foreground',
+          isFinishedCard(card) && 'text-muted-foreground/70'
+        )}
+      >
+        {session.name}
       </span>
       {worktree && (
-        <span className="mt-1 flex min-w-0 items-center gap-1 text-muted-foreground">
+        <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
           <FolderGit2 className="size-3 shrink-0" aria-hidden />
           <span className="truncate">{worktree.name}</span>
         </span>
       )}
+      <LinkedSessionTime card={card} />
+      <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" />
     </button>
   )
 })
@@ -448,168 +399,10 @@ function LinkedSessionList({
 }
 
 /**
- * The open session's parent and sub-sessions as a column of small cards docked
- * beside the messages, foldable to a rail of status dots. Nothing when the
- * session has neither.
- */
-export function SubSessionPanel(props: LinkedSessionsProps) {
-  const linked = useLinkedSessions(props)
-  if (!linked) return null
-  return <SubSessionPanelBody {...props} linked={linked} />
-}
-
-function SubSessionPanelBody({
-  sessionId,
-  sessions,
-  linked,
-  worktreeId,
-  className,
-}: LinkedSessionsProps & { linked: LinkedSessions }) {
-  const cards = useLinkedSessionCards(linked)
-  const groups = toGroups(cards)
-  const { visible, finished } = useMemo(
-    () => splitFinished(cards.subSessions),
-    [cards.subSessions]
-  )
-  const rail = useSubSessionStore(state =>
-    state.railPanelSessionIds.has(sessionId)
-  )
-  const finishedOpen = useSubSessionStore(state =>
-    state.openFinishedSessionIds.has(sessionId)
-  )
-  const toggleRail = useCallback(
-    () => useSubSessionStore.getState().togglePanelRail(sessionId),
-    [sessionId]
-  )
-  const open = useOpenLinkedSession(worktreeId)
-
-  if (rail) {
-    const renderDot = ({ card, worktree }: LinkedSessionCard) => {
-      const config = statusConfig[card.status]
-      return (
-        <button
-          key={card.session.id}
-          type="button"
-          aria-label={`${card.session.name}: ${config.label}`}
-          title={
-            worktree
-              ? `${card.session.name} (${worktree.name})`
-              : card.session.name
-          }
-          onClick={() => open(card.session.id, worktree)}
-          className="flex size-5 items-center justify-center rounded transition-colors hover:bg-muted"
-        >
-          <StatusIndicator
-            status={config.indicatorStatus}
-            shape={config.indicatorShape}
-            className="h-2 w-2"
-          />
-        </button>
-      )
-    }
-    const railDots = finishedOpen ? [...visible, ...finished] : visible
-    return (
-      <aside
-        aria-label={groupsLabel(groups)}
-        className={cn(
-          'w-8 shrink-0 flex-col items-center gap-2 border-l border-border/30 py-2',
-          className
-        )}
-      >
-        <button
-          type="button"
-          aria-label="Expand session panel"
-          onClick={toggleRail}
-          className="rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        >
-          <ChevronLeft className="size-3.5" />
-        </button>
-        {cards.parent && (
-          <div
-            role="group"
-            aria-label="Parent session"
-            className="flex flex-col items-center gap-2"
-          >
-            {renderDot(cards.parent)}
-          </div>
-        )}
-        {cards.subSessions.length > 0 && (
-          <div
-            role="group"
-            aria-label="Sub-sessions"
-            className={cn(
-              'flex flex-col items-center gap-2',
-              cards.parent && 'border-t border-border/40 pt-2'
-            )}
-          >
-            {railDots.map(renderDot)}
-            {!finishedOpen && finished.length > 0 && (
-              <button
-                type="button"
-                aria-label={`Show ${finished.length} finished ${
-                  finished.length === 1 ? 'sub-session' : 'sub-sessions'
-                }`}
-                title="Finished sub-sessions"
-                onClick={toggleRail}
-                className="flex min-h-6 min-w-5 items-center justify-center rounded px-1 text-[10px] tabular-nums text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                {finished.length}
-              </button>
-            )}
-          </div>
-        )}
-      </aside>
-    )
-  }
-
-  return (
-    <aside
-      aria-label={groupsLabel(groups)}
-      className={cn(
-        'w-60 shrink-0 flex-col gap-1.5 overflow-y-auto border-l border-border/30 px-2 py-2',
-        className
-      )}
-    >
-      {groups.map(({ label, cards: groupCards }, index) => (
-        <section
-          key={label}
-          aria-label={label}
-          className={cn('flex flex-col gap-1.5', index > 0 && 'mt-2')}
-        >
-          <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
-            <span className="font-medium">{label}</span>
-            {index === 0 && (
-              <button
-                type="button"
-                aria-label="Collapse session panel"
-                onClick={toggleRail}
-                className="rounded p-0.5 transition-colors hover:bg-muted hover:text-foreground"
-              >
-                <ChevronRight className="size-3.5" />
-              </button>
-            )}
-          </div>
-          {groupCards === cards.subSessions ? (
-            <SubSessionList
-              sessionId={sessionId}
-              cards={groupCards}
-              sessions={sessions}
-              worktreeId={worktreeId}
-              onOpen={open}
-            />
-          ) : (
-            <LinkedSessionList cards={groupCards} onOpen={open} />
-          )}
-        </section>
-      ))}
-    </aside>
-  )
-}
-
-/**
- * The same sessions as one-line strips above the composer, for chat areas too
- * narrow for the docked panel. The parent opens directly; the sub-sessions
- * expand to the same cards.
+ * The open session's parent and sub-sessions as strips above the composer. The
+ * parent opens directly; the sub-sessions unfold to rows like
+ * the subagents (`AgentWidget`), and start unfolded
+ * on desktop. Nothing when the session has neither.
  */
 export function SubSessionStrip(props: LinkedSessionsProps) {
   const linked = useLinkedSessions(props)
@@ -696,17 +489,20 @@ function SubSessionDropdown({
   worktreeId: string
   onOpen: (sessionId: string, worktree?: Worktree) => void
 }) {
-  const isOpen = useSubSessionStore(state =>
-    state.openStripSessionIds.has(sessionId)
+  const isMobile = useIsMobile()
+  const isOpen = useSubSessionStore(
+    state => state.stripOpenBySessionId[sessionId] ?? !isMobile
   )
-  const toggleOpen = useCallback(
-    () => useSubSessionStore.getState().toggleStripOpen(sessionId),
+  const setOpen = useCallback(
+    (open: boolean) =>
+      useSubSessionStore.getState().setStripOpen(sessionId, open),
     [sessionId]
   )
   const runningCount = cards.filter(({ card }) => isLive(card)).length
+  const finishedCount = cards.filter(({ card }) => isFinishedCard(card)).length
 
   return (
-    <Collapsible open={isOpen} onOpenChange={toggleOpen}>
+    <Collapsible open={isOpen} onOpenChange={setOpen}>
       <div
         className={cn('overflow-hidden sm:rounded-lg', COMPOSER_SURFACE_CLASS)}
       >
@@ -714,20 +510,16 @@ function SubSessionDropdown({
           <GitFork className="size-4 shrink-0" />
           <span className="shrink-0 font-medium">Sub-sessions</span>
           {!isOpen && runningCount > 0 && <WorkingWaveform />}
-          <span className="truncate tabular-nums">
-            {runningCount > 0 ? `${runningCount} running` : cards.length}
-          </span>
-          <ChevronRight
-            className={cn(
-              'ml-auto size-3.5 shrink-0 transition-transform',
-              isOpen && 'rotate-90'
-            )}
-          />
+          <Badge variant="subtle">
+            {runningCount > 0
+              ? `${runningCount} running`
+              : `${finishedCount}/${cards.length} done`}
+          </Badge>
         </CollapsibleTrigger>
         <CollapsibleContent>
           {/* will-change-scroll: WebKit leaves rows of a scroll list inside an
               animated Collapsible unpainted until the user scrolls it */}
-          <div className="will-change-scroll flex max-h-[40vh] flex-col gap-1.5 overflow-y-auto px-2 pb-2">
+          <div className="will-change-scroll flex max-h-[40vh] flex-col gap-1.5 overflow-y-auto px-3 pb-2">
             <SubSessionList
               sessionId={sessionId}
               cards={cards}

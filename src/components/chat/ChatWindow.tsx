@@ -168,7 +168,7 @@ import { ReviewMethodModal } from './ReviewMethodModal'
 import { useProjectGitProvider } from '@/services/git-provider'
 import { QueuedPromptsPanel } from './QueuedPromptsPanel'
 import { DelegatedByRow } from './SessionDelegation'
-import { SubSessionPanel, SubSessionStrip } from './SubSessionPanel'
+import { SubSessionStrip } from './SubSessionPanel'
 import { useQueuedPromptActions } from './hooks/useQueuedPromptActions'
 import { FloatingButtons } from './FloatingButtons'
 import { GoalBadge } from './GoalBadge'
@@ -2829,7 +2829,7 @@ const ChatWindowContent = memo(function ChatWindowContent({
                   className="min-h-0"
                 >
                   <div className="@container relative flex h-full min-h-0 flex-col">
-                    {/* Messages area, with the sub-session panel docked at its right on wide chats */}
+                    {/* Messages area */}
                     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
                       <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
                         {/* Top-right session label - absolute positioned to avoid covering content */}
@@ -3397,7 +3397,7 @@ const ChatWindowContent = memo(function ChatWindowContent({
                                   </Tooltip>
                                 )}
                               </div>
-                              {/* Narrow chats list the parent and sub-sessions above the composer instead */}
+                              {/* Parent and sub-sessions of the open session */}
                               {activeSessionId &&
                                 activeWorktreeId &&
                                 sessionsData &&
@@ -3406,7 +3406,7 @@ const ChatWindowContent = memo(function ChatWindowContent({
                                     sessionId={activeSessionId}
                                     sessions={sessionsData.sessions}
                                     worktreeId={activeWorktreeId}
-                                    className="@4xl:hidden sm:mb-2"
+                                    className="sm:mb-2"
                                   />
                                 )}
                               {/* Subagents panel - separate section above the chat input */}
@@ -3845,14 +3845,6 @@ const ChatWindowContent = memo(function ChatWindowContent({
                           </div>
                         </div>
                       </div>
-                      {activeSessionId && activeWorktreeId && sessionsData && (
-                        <SubSessionPanel
-                          sessionId={activeSessionId}
-                          sessions={sessionsData.sessions}
-                          worktreeId={activeWorktreeId}
-                          className="hidden @4xl:flex"
-                        />
-                      )}
                     </div>
                   </div>
                 </ResizablePanel>

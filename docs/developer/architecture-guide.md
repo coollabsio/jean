@@ -350,8 +350,8 @@ lines, `---`, then the error and last reply) joined by blank lines, then a
 footer telling the model to reply briefly. The frontend
 (`src/components/chat/session-update.ts`) parses every block; the chat shows
 the update as one muted line (a click expands each reply), and the lead's sub-sessions live in `SubSessionPanel.tsx`: a
-column docked right of the messages when the chat is at least `@4xl` wide,
-otherwise a strip above the composer. Sub-sessions have no tab in the session
+strip above the composer, unfolded by default on desktop and folded on mobile.
+Sub-sessions have no tab in the session
 tab row (`topLevelTabs` in `session-lifecycle.ts`): the lead's tab stays active
 while one is open. Only a sub-session whose lead is not in the same worktree
 list keeps its own tab. The mobile session switcher uses the same list.
@@ -363,7 +363,7 @@ dot on the lead's row (orange: waiting, red: failed) unless the lead has its own
 mark. A pinned sub-session, or one whose lead is not in the list, keeps its own
 row. While an open sub-session has no row, its lead's row is highlighted.
 
-The panel and the strip fold finished sub-sessions (outcome `done`, not busy)
+The strip folds finished sub-sessions (outcome `done`, not busy)
 into one "Finished (N)" row. "Close finished" closes them (`close_session`, so
 they can be restored for 30 days) together with their own finished
 sub-sessions. It keeps those in another worktree, with queued messages, or with
@@ -377,10 +377,10 @@ worktree, before the session itself. The background commit does it in
 them too). An action that runs in the session tells the agent to do it through
 Jean MCP (`src/lib/close-session-prompt.ts`).
 
-An open sub-session shows its parent session in the same panel and strip, above
+An open sub-session shows its parent session in the same strip, above
 its own sub-sessions if it has any. A closed parent is not shown.
 
-The panel reads both from session lists, with live store status. A parent in
+The strip reads both from session lists, with live store status. A parent in
 another worktree is read from the list of `origin_worktree_id`. For
 children in other worktrees, `list_sub_session_worktrees` returns the open
 worktrees that hold them and `useRemoteSubSessions` reads those lists. That

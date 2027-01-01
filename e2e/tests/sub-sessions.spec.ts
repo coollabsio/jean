@@ -39,28 +39,24 @@ test.describe('Sub-sessions', () => {
     })
   }
 
-  test('the lead lists its sub-sessions beside the chat, or above the composer when narrow', async ({
+  test('the lead lists its sub-sessions above the composer, unfolded on desktop', async ({
     mockPage,
   }) => {
     await mockPage.setViewportSize({ width: 1700, height: 900 })
     await openFixture(mockPage, 'delegation')
     await tabNames(mockPage).filter({ hasText: 'Plan the release' }).click()
 
-    const panel = mockPage.getByRole('complementary', { name: 'Sub-sessions' })
-    await expect(panel).toBeVisible()
-    await panel.getByRole('button', { name: 'Finished (1)' }).click()
-    await expect(panel.getByTestId('linked-session-card')).toHaveText([
+    const strip = mockPage.getByTestId('sub-session-strip')
+    await expect(strip).toBeVisible()
+    await strip.getByRole('button', { name: 'Finished (1)' }).click()
+    await expect(strip.getByTestId('linked-session-card')).toHaveText([
       /Write changelog/,
       /Check CI/,
     ])
-    await expect(panel).not.toContainText('CI is green on main.')
-    await expect(panel).not.toContainText('Fix flaky test')
+    await expect(strip).not.toContainText('CI is green on main.')
+    await expect(strip).not.toContainText('Fix flaky test')
 
     await mockPage.setViewportSize({ width: 900, height: 700 })
-    await expect(panel).toBeHidden()
-    const strip = mockPage.getByTestId('sub-session-strip')
-    await expect(strip).toContainText('Sub-sessions')
-    await strip.getByRole('button', { name: /Sub-sessions/ }).click()
     await expect(strip.getByTestId('linked-session-card')).toHaveText([
       /Write changelog/,
       /Check CI/,
@@ -189,17 +185,10 @@ test.describe('Sub-sessions', () => {
       ).toBeVisible()
 
       // The sub-session links back to its parent in the same place.
-      if (layout === 'mobile') {
-        await mockPage
-          .getByTestId('sub-session-strip')
-          .getByRole('button', { name: /Parent session/ })
-          .click()
-      } else {
-        await mockPage
-          .getByTestId('linked-session-card')
-          .filter({ hasText: 'Plan the release', visible: true })
-          .click()
-      }
+      await mockPage
+        .getByTestId('sub-session-strip')
+        .getByRole('button', { name: /Parent session/ })
+        .click()
       await expect(card).toBeVisible()
       await expect(
         mockPage.getByRole('button', { name: 'Started by Plan the release' })

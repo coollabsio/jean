@@ -8,19 +8,16 @@ function toggled(set: ReadonlySet<string>, id: string): Set<string> {
 
 /**
  * Lead sessions whose sub-sessions are hidden in session lists, and how each
- * session's parent and sub-session panel is shown. UI only and not persisted:
- * every lead starts expanded, with the panel open and the narrow strip closed.
+ * session's strip above the composer is shown. UI only and not persisted: every
+ * lead starts expanded, with its strip open on desktop and closed on mobile.
  */
 interface SubSessionState {
   collapsedLeadSessionIds: ReadonlySet<string>
   toggleLeadCollapsed: (leadId: string) => void
   expandLeads: (leadIds: readonly string[]) => void
-  /** Sessions whose side panel is folded to a rail */
-  railPanelSessionIds: ReadonlySet<string>
-  togglePanelRail: (sessionId: string) => void
-  /** Sessions whose narrow strip above the composer is open */
-  openStripSessionIds: ReadonlySet<string>
-  toggleStripOpen: (sessionId: string) => void
+  /** The user's choice per session; without one the strip uses its default */
+  stripOpenBySessionId: Readonly<Record<string, boolean>>
+  setStripOpen: (sessionId: string, open: boolean) => void
   /** Sessions whose finished sub-sessions are unfolded */
   openFinishedSessionIds: ReadonlySet<string>
   toggleFinishedOpen: (sessionId: string) => void
@@ -41,16 +38,18 @@ export const useSubSessionStore = create<SubSessionState>()(set => ({
       for (const id of leadIds) next.delete(id)
       return { collapsedLeadSessionIds: next }
     }),
-  railPanelSessionIds: new Set(),
-  togglePanelRail: sessionId =>
-    set(state => ({
-      railPanelSessionIds: toggled(state.railPanelSessionIds, sessionId),
-    })),
-  openStripSessionIds: new Set(),
-  toggleStripOpen: sessionId =>
-    set(state => ({
-      openStripSessionIds: toggled(state.openStripSessionIds, sessionId),
-    })),
+  stripOpenBySessionId: {},
+  setStripOpen: (sessionId, open) =>
+    set(state =>
+      state.stripOpenBySessionId[sessionId] === open
+        ? state
+        : {
+            stripOpenBySessionId: {
+              ...state.stripOpenBySessionId,
+              [sessionId]: open,
+            },
+          }
+    ),
   openFinishedSessionIds: new Set(),
   toggleFinishedOpen: sessionId =>
     set(state => ({
