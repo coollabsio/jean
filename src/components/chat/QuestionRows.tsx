@@ -1,21 +1,58 @@
+import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { splitOption, splitQuestion } from './inline-question-utils'
 import type { InlineQuestion } from './inline-question-utils'
 
-/** A box that the user picks. The highlight is the only mark of a pick. */
-export const pickCardClass = (picked: boolean) =>
+/**
+ * The panel for everything the user can pick below a message. Its own surface
+ * and title bar keep it apart from the text of the chat.
+ */
+export function PickPanel({
+  title,
+  hint,
+  children,
+}: {
+  title: string
+  hint?: string
+  children: ReactNode
+}) {
+  return (
+    <section
+      aria-label={title}
+      className="mt-3 w-full overflow-hidden rounded-lg border border-border bg-card text-sm dark:bg-[color-mix(in_oklab,var(--background),white_4%)]"
+    >
+      <div className="flex items-baseline gap-2 border-b border-border/40 bg-muted/40 px-4 py-2">
+        <span className="shrink-0 text-foreground">{title}</span>
+        {hint && (
+          <span className="truncate text-xs text-muted-foreground">{hint}</span>
+        )}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** A heading with its rows in a `PickPanel` */
+export const PICK_GROUP_CLASS = 'border-b border-border/40 last:border-b-0'
+
+/** The rows of a `PICK_GROUP_CLASS` group */
+export const PICK_LIST_CLASS =
+  'divide-y divide-border/40 border-t border-border/40'
+
+/** A row that the user picks. The highlight is the only mark of a pick. */
+export const pickRowClass = (picked: boolean) =>
   cn(
-    'rounded-md border transition-colors',
+    'relative transition-colors',
     picked
-      ? 'border-primary/60 bg-primary/10 has-enabled:hover:bg-primary/15'
-      : 'border-border/60 has-enabled:hover:bg-muted/60'
+      ? 'bg-primary/10 before:absolute before:-top-px before:bottom-0 before:left-0 before:w-0.5 before:bg-primary has-enabled:hover:bg-primary/15'
+      : 'has-enabled:hover:bg-muted/60'
   )
 
-/** The button that fills a `pickCardClass` box */
+/** The button that fills a `pickRowClass` row */
 export const PICK_BUTTON_CLASS =
-  'flex w-full min-w-0 items-start gap-2.5 rounded-md px-3 py-2 text-left enabled:cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:opacity-60'
+  'flex w-full min-w-0 items-start gap-2.5 px-4 py-2 text-left enabled:cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:opacity-60'
 
-/** Questions with one box per option. */
+/** Questions with one row per option, for a `PickPanel`. */
 export function QuestionRows({
   questions,
   picks,
@@ -25,7 +62,7 @@ export function QuestionRows({
 }: {
   questions: InlineQuestion[]
   picks: number[][]
-  /** A click sends the option, so the boxes show numbers and are not picked */
+  /** A click sends the option, so the rows show numbers and are not picked */
   numbered?: boolean
   disabled: boolean
   onPick: (questionIndex: number, optionIndex: number) => void
@@ -37,23 +74,25 @@ export function QuestionRows({
         key={`${questionIndex}-${q.question}`}
         role="group"
         aria-label={q.question}
-        className="@container w-full text-sm"
+        className={PICK_GROUP_CLASS}
       >
-        <p className="text-foreground">
-          {title}
-          {q.multiple && (
-            <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-              pick one or more
-            </span>
-          )}
-        </p>
-        {detail && <p className="text-muted-foreground">{detail}</p>}
-        <div className="mt-2 grid gap-1.5 @2xl:grid-cols-2">
+        <div className="px-4 pt-3 pb-2">
+          <p className="text-foreground">
+            {title}
+            {q.multiple && (
+              <span className="ml-1.5 text-xs text-muted-foreground">
+                pick one or more
+              </span>
+            )}
+          </p>
+          {detail && <p className="text-muted-foreground">{detail}</p>}
+        </div>
+        <div className={PICK_LIST_CLASS}>
           {q.options.map((option, index) => {
             const picked = picks[questionIndex]?.includes(index) ?? false
             const { label, recommended } = splitOption(option)
             return (
-              <div key={option} className={cn('flex', pickCardClass(picked))}>
+              <div key={option} className={pickRowClass(picked)}>
                 <button
                   type="button"
                   disabled={disabled}
@@ -66,15 +105,17 @@ export function QuestionRows({
                       {index + 1}.
                     </span>
                   )}
-                  <span
-                    className={cn(
-                      'min-w-0 flex-1 break-words',
-                      picked ? 'text-foreground' : 'text-foreground/80'
-                    )}
-                  >
-                    {label}
+                  <span className="flex min-w-0 flex-1 items-baseline gap-3">
+                    <span
+                      className={cn(
+                        'min-w-0 flex-1 break-words',
+                        picked ? 'text-foreground' : 'text-foreground/80'
+                      )}
+                    >
+                      {label}
+                    </span>
                     {recommended && (
-                      <span className="block text-xs text-primary">
+                      <span className="shrink-0 text-xs text-primary">
                         Recommended
                       </span>
                     )}

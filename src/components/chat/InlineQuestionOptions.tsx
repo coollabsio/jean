@@ -5,11 +5,11 @@ import {
   togglePick,
   type InlineQuestion,
 } from './inline-question-utils'
-import { QuestionRows } from './QuestionRows'
+import { PickPanel, QuestionRows } from './QuestionRows'
 
 /**
  * Numbered questions that the assistant asked as text, with their options as
- * boxes. One single-choice question: a click sends "N. option" as the next
+ * rows of a panel. One single-choice question: a click sends "N. option" as the next
  * user message. Otherwise the user picks options and sends them with Accept.
  * Accept needs one pick; questions without a pick are skipped.
  * With parallel work in the same message, ParallelPlanCard shows them instead.
@@ -29,9 +29,9 @@ export function InlineQuestionOptions({
   const anyPick = picks.some(selected => selected.length > 0)
 
   return (
-    <section
-      aria-label="Question"
-      className="mt-3 flex w-full flex-col items-start gap-5"
+    <PickPanel
+      title={questions.length === 1 ? 'Question' : 'Questions'}
+      hint={sendOnClick ? 'A click sends the answer' : undefined}
     >
       <QuestionRows
         questions={questions}
@@ -47,14 +47,16 @@ export function InlineQuestionOptions({
         }
       />
       {!sendOnClick && (
-        <Button
-          size="sm"
-          disabled={disabled || !anyPick}
-          onClick={() => onSend(inlineQuestionsAnswer(questions, picks))}
-        >
-          Accept
-        </Button>
+        <div className="flex justify-end px-4 py-2.5">
+          <Button
+            size="sm"
+            disabled={disabled || !anyPick}
+            onClick={() => onSend(inlineQuestionsAnswer(questions, picks))}
+          >
+            Accept
+          </Button>
+        </div>
       )}
-    </section>
+    </PickPanel>
   )
 }

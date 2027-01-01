@@ -52,7 +52,14 @@ import {
   type InlineQuestion,
 } from './inline-question-utils'
 import { InlineQuestionOptions } from './InlineQuestionOptions'
-import { PICK_BUTTON_CLASS, pickCardClass, QuestionRows } from './QuestionRows'
+import {
+  PICK_BUTTON_CLASS,
+  PICK_GROUP_CLASS,
+  PICK_LIST_CLASS,
+  PickPanel,
+  pickRowClass,
+  QuestionRows,
+} from './QuestionRows'
 import {
   PARALLEL_REVIEW_MODES,
   directStart,
@@ -363,8 +370,8 @@ export function ParallelPlanCard({
       <li
         key={`${index}-${task.text}`}
         className={cn(
-          'group/part relative flex items-start',
-          pickCardClass(isPicked),
+          'group/part flex items-start',
+          pickRowClass(isPicked),
           ownModel && 'max-md:flex-col'
         )}
       >
@@ -416,8 +423,8 @@ export function ParallelPlanCard({
         {hasPicker && (
           <div
             className={cn(
-              'max-w-full md:shrink-0 md:py-2 md:pr-3',
-              ownModel && 'max-md:px-3 max-md:pb-2',
+              'max-w-full md:shrink-0 md:py-2 md:pr-4',
+              ownModel && 'max-md:px-4 max-md:pb-2',
               overlaysIds &&
                 'absolute top-0 right-0 md:pointer-fine:opacity-0 md:pointer-fine:group-focus-within/part:opacity-100 md:pointer-fine:group-hover/part:opacity-100 md:pointer-fine:has-data-[state=open]:opacity-100'
             )}
@@ -444,9 +451,14 @@ export function ParallelPlanCard({
   }
 
   return (
-    <section
-      aria-label="Next steps"
-      className="mt-3 flex w-full flex-col items-start gap-5 text-sm"
+    <PickPanel
+      title="Next steps"
+      hint={[
+        questions.length > 0 && plural(questions.length, 'question'),
+        plural(tasks.length, 'task'),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
     >
       <QuestionRows
         questions={questions}
@@ -467,8 +479,13 @@ export function ParallelPlanCard({
         const isFolded = folded.includes(label)
         const toggleAll = pickedCount > 0 ? 'Clear all' : 'Select all'
         return (
-          <div key={label} className="w-full">
-            <div className="flex items-center gap-3 pb-1.5">
+          <div key={label} className={PICK_GROUP_CLASS}>
+            <div
+              className={cn(
+                'flex items-center gap-3 px-4 pt-3',
+                isFolded ? 'pb-3' : 'pb-2'
+              )}
+            >
               <button
                 type="button"
                 aria-expanded={!isFolded}
@@ -514,14 +531,14 @@ export function ParallelPlanCard({
             <ol
               id={`${listId}-${own}`}
               hidden={isFolded}
-              className={cn(!isFolded && 'flex flex-col gap-1.5')}
+              className={PICK_LIST_CLASS}
             >
               {indexes.map(renderTask)}
             </ol>
           </div>
         )
       })}
-      <div className="flex w-full items-center gap-1">
+      <div className="flex items-center gap-1 px-4 py-2.5">
         <span className="mr-auto min-w-0 truncate text-xs text-muted-foreground">
           {summary}
         </span>
@@ -633,6 +650,6 @@ export function ParallelPlanCard({
           )}
         </ButtonGroup>
       </div>
-    </section>
+    </PickPanel>
   )
 }
