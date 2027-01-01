@@ -177,7 +177,7 @@ import { PromptTopSpacer } from './PromptTopSpacer'
 import { useShowTableInChat } from './hooks/useShowTableInChat'
 import type { ApprovalModelOverride } from './ApprovalModelSubmenu'
 import { resolveApprovalLabel } from './approval-label-utils'
-import { CompactStreamingTicker } from './CompactStreamingTicker'
+import { PacedStreamingTicker } from './PacedStreamingTicker'
 import { CompactMessageList } from './CompactMessageList'
 import { useLoadOlderRuns } from './hooks/useLoadOlderRuns'
 import {
@@ -3045,7 +3045,7 @@ const ChatWindowContent = memo(function ChatWindowContent({
                                   {(currentStreamingContentBlocks.length > 0 ||
                                     currentToolCalls.length > 0 ||
                                     streamingContent.trim().length > 0) && (
-                                    <CompactStreamingTicker
+                                    <PacedStreamingTicker
                                       sessionId={activeSessionId}
                                       contentBlocks={
                                         currentStreamingContentBlocks

@@ -348,6 +348,57 @@ type claudeRunParser struct {
 	turnEnded bool
 	eventLog  map[string][]string
 	lastMs    uint64
+	// partial is the text block the CLI streams now.
+	partial partialText
+}
+
+// partialText holds the delta lines of a text block whose complete message is
+// not in the log yet, or never came (cancel, crash). They are decoded only
+// when a message is built: history has thousands of them.
+type partialText struct {
+	open   bool
+	deltas []string
+}
+
+// line takes one stream_event line. Quotes inside streamed text are escaped,
+// so the substrings match JSON keys only.
+func (t *partialText) line(line string, streamable bool) {
+	if strings.Contains(line, `"parent_tool_use_id":"`) {
+		return
+	}
+	switch {
+	case strings.Contains(line, `"type":"text_delta"`):
+		if t.open {
+			t.deltas = append(t.deltas, line)
+		}
+	case strings.Contains(line, `"type":"message_start"`):
+		*t = partialText{}
+	case strings.Contains(line, `"type":"content_block_start"`) && strings.Contains(line, `"content_block":{"type":"text"`):
+		*t = partialText{open: streamable}
+	}
+}
+
+func (t *partialText) text() string {
+	var b strings.Builder
+	for _, line := range t.deltas {
+		if msg, ok := parseLine(line); ok {
+			b.WriteString(jsonStrOr(jsonField(jsonField(msg, "event"), "delta"), "text", ""))
+		}
+	}
+	if text := b.String(); !MayBeHiddenClaudeText(text) {
+		return text
+	}
+	return ""
+}
+
+// MayBeHiddenClaudeText reports whether a text that still streams can become
+// one Jean does not show: the CLI's "(no content)" placeholder or a compaction
+// summary.
+func MayBeHiddenClaudeText(text string) bool {
+	trimmed := strings.TrimSpace(text)
+	return strings.HasPrefix("(no content)", trimmed) ||
+		strings.HasPrefix(model.ClaudeCompactionSummaryPrefix, trimmed) ||
+		model.IsClaudeCompactionSummaryText(text)
 }
 
 func newClaudeRunParser(run *model.RunEntry) *claudeRunParser {
@@ -374,7 +425,11 @@ func (p *claudeRunParser) addEvent(id, line string) {
 
 // line applies one line of the run log.
 func (p *claudeRunParser) line(line string) {
-	if strings.TrimSpace(line) == "" || isClaudeStreamEventLine(line) {
+	if strings.TrimSpace(line) == "" {
+		return
+	}
+	if isClaudeStreamEventLine(line) {
+		p.partial.line(line, len(p.arms.order) == 0)
 		return
 	}
 	msg, ok := parseLine(line)
@@ -418,6 +473,7 @@ func (p *claudeRunParser) line(line string) {
 				if isSubagent {
 					continue
 				}
+				p.partial = partialText{}
 				text, ok := jsonStr(block, "text")
 				if !ok || text == "(no content)" || model.IsClaudeCompactionSummaryText(text) {
 					continue
@@ -565,7 +621,14 @@ func (p *claudeRunParser) line(line string) {
 // message is the message of the lines so far. It does not change the parser,
 // and the caller owns the returned slices.
 func (p *claudeRunParser) message(run *model.RunEntry) model.ChatMessage {
-	toolCalls, blocks := slices.Clone(p.toolCalls), slices.Clone(p.blocks)
+	toolCalls, blocks, content := slices.Clone(p.toolCalls), slices.Clone(p.blocks), p.content
+	if text := p.partial.text(); text != "" {
+		if p.turnEnded {
+			text = TurnSeparator(blocks) + text
+		}
+		content += text
+		blocks = append(blocks, model.TextBlock(text))
+	}
 	for i := range toolCalls {
 		tc := &toolCalls[i]
 		if tc.Name == "Monitor" && p.toolIndex[tc.ID] == i && len(p.eventLog[tc.ID]) > 0 {
@@ -586,7 +649,7 @@ func (p *claudeRunParser) message(run *model.RunEntry) model.ChatMessage {
 	return model.ChatMessage{
 		ID:            id,
 		Role:          model.RoleAssistant,
-		Content:       p.content,
+		Content:       content,
 		Timestamp:     timestamp,
 		ToolCalls:     toolCalls,
 		ContentBlocks: blocks,

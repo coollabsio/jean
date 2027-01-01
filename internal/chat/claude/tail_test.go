@@ -258,3 +258,80 @@ func TestContextUsage(t *testing.T) {
 		}
 	}
 }
+
+func textStart() string {
+	return `{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}},"parent_tool_use_id":null}` + "\n"
+}
+
+func textDelta(text string) string {
+	raw, _ := json.Marshal(text)
+	return `{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":` + string(raw) + `}},"parent_tool_use_id":null}` + "\n"
+}
+
+func fullText(text string) string {
+	raw, _ := json.Marshal(text)
+	return `{"type":"assistant","message":{"content":[{"type":"text","text":` + string(raw) + `}]}}` + "\n"
+}
+
+func chunkText(f *fixture) string {
+	var b strings.Builder
+	for _, e := range f.named(backend.EventChunk) {
+		b.WriteString(e["content"].(string))
+	}
+	return b.String()
+}
+
+const (
+	hostStart = `{"type":"jean_claude_host_start"}` + "\n"
+	hostExit  = `{"type":"jean_claude_host_exit","code":0}` + "\n"
+	okResult  = `{"type":"result","subtype":"success","usage":{"input_tokens":1}}` + "\n"
+)
+
+func TestTailStreamsTextOnceBeforeTheFullMessage(t *testing.T) {
+	subagentTool := `{"type":"assistant","parent_tool_use_id":"toolu_task","message":{"content":[{"type":"tool_use","id":"toolu_sub","name":"Grep","input":{}}]}}` + "\n"
+	resp, f := tailFixture(t, "deltas", hostStart+
+		textStart()+textDelta("Hel")+subagentTool+textDelta("lo")+fullText("Hello")+okResult+
+		// A later turn gets a separator, and a lost delta is filled in.
+		textStart()+textDelta("Wor")+fullText("World")+okResult+
+		// The placeholder never shows.
+		textStart()+textDelta("(no con")+textDelta("tent)")+fullText("(no content)")+
+		hostExit, "")
+	if got := chunkText(f); got != "Hello\n\nWorld" || resp.content != got {
+		t.Fatalf("chunks %q, content %q", got, resp.content)
+	}
+	if blocks := f.named(backend.EventToolBlock); len(blocks) != 1 || blocks[0]["tool_call_id"] != "toolu_sub" {
+		t.Fatalf("tool blocks %v", blocks)
+	}
+}
+
+func TestTailEmitsTextWhileItStreams(t *testing.T) {
+	f := newFixture(t, "reply", nil)
+	tl := newTail(f.rt, "s-live", "wt-1", filepath.Join(t.TempDir(), "run-1.jsonl"), os.Getpid())
+	tl.handleLine(strings.TrimSpace(textStart()))
+	tl.handleLine(strings.TrimSpace(textDelta("Hello")))
+	tl.flushChunks()
+	if got := chunkText(f); got != "Hello" {
+		t.Fatalf("chunks %q", got)
+	}
+}
+
+func TestCutOffTextStaysInReplyAndHistory(t *testing.T) {
+	log := hostStart + fullText("One.") + textStart() + textDelta("Half a") + textDelta(" sentence") + hostExit
+	resp, _ := tailFixture(t, "cutoff", log, "")
+	msg, err := store.ParseRunToMessage(strings.Split(log, "\n"), &model.RunEntry{RunID: "r1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "One.Half a sentence"; !resp.cancelled || resp.content != want || msg.Content != want || len(msg.ContentBlocks) != 2 {
+		t.Fatalf("live %q, history %+v", resp.content, msg)
+	}
+}
+
+func TestTailKeepsMonitorTextOutOfTheStream(t *testing.T) {
+	_, f := tailFixture(t, "monitor-deltas", hostStart+
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_m","name":"Monitor","input":{"timeout_ms":60000}}]}}`+"\n"+okResult+
+		textStart()+textDelta("wake-up note")+fullText("wake-up note")+okResult+hostExit, "")
+	if got := chunkText(f); got != "" {
+		t.Fatalf("chunks %q", got)
+	}
+}

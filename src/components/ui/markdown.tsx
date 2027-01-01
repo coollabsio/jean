@@ -1358,7 +1358,10 @@ const Markdown = memo(function Markdown({
         : components
 
   return (
-    <div className={cn('markdown leading-relaxed break-words', className)}>
+    <div
+      className={cn('markdown leading-relaxed break-words', className)}
+      data-streaming={streaming || undefined}
+    >
       <MarkdownStreamingContext.Provider value={streaming}>
         <MarkdownTableContext.Provider value={contextValue}>
           <ReactMarkdown

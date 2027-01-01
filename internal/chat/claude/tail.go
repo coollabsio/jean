@@ -151,7 +151,12 @@ type tail struct {
 	coalescer  *proc.ChunkCoalescer
 	dumpPath   string
 
-	resp                response
+	resp   response
+	stream textStream
+	// heldToolBlocks are subagent tool blocks that came while a text streams.
+	// They would cut the text in two.
+	heldToolBlocks []string
+
 	seenToolUseIDs      map[string]bool
 	pendingStreamTools  map[int]streamToolUse
 	pendingStreamInputs map[int]string
@@ -304,7 +309,11 @@ func tailOutput(rt *core.Runtime, sessionID, worktreeID, outputFile string, pid 
 			t.errorLines = append(t.errorLines, drained)
 		}
 	}
-	return t.finish()
+	if _, err := t.finish(); err != nil {
+		return response{}, err
+	}
+	t.keepPartialText()
+	return t.resp, nil
 }
 
 // finish turns the end state into the response and emits the terminal
@@ -379,15 +388,109 @@ func (t *tail) flushChunks() {
 	}
 }
 
+// pushText records one complete text and emits what was not streamed yet.
 func (t *tail) pushText(text string) {
+	text = t.recordText(text)
+	if rest, ok := strings.CutPrefix(text, t.stream.shown); ok {
+		t.emitText(rest)
+	} else {
+		// The streamed text was another one. Show both until the turn ends
+		// and history replaces them.
+		t.emitText("\n\n" + text)
+	}
+	t.closeStream()
+}
+
+// closeStream ends the streamed text and emits what waited for it.
+func (t *tail) closeStream() {
+	t.stream = textStream{}
+	if len(t.heldToolBlocks) == 0 {
+		return
+	}
+	t.flushChunks()
+	for _, id := range t.heldToolBlocks {
+		t.ev.ToolBlock(id)
+	}
+	t.heldToolBlocks = nil
+}
+
+// recordText adds one text to the reply and returns it with its separator.
+func (t *tail) recordText(text string) string {
 	if t.turnEnded {
 		t.turnEnded = false
 		text = store.TurnSeparator(t.resp.contentBlocks) + text
 	}
 	t.resp.content += text
 	t.resp.contentBlocks = append(t.resp.contentBlocks, model.TextBlock(text))
+	return text
+}
+
+func (t *tail) emitText(text string) {
 	if batch := t.coalescer.Push(text); batch != "" {
 		t.ev.Chunk(batch, t.runID)
+	}
+}
+
+// textStream is the text block the CLI streams now. The complete assistant
+// message repeats its text and closes it (pushText).
+type textStream struct {
+	open bool
+	text string
+	// shown is the emitted part, with the turn separator.
+	shown string
+}
+
+// streamText handles the partial-message events of the main agent's text. It
+// returns true for a text delta.
+func (t *tail) streamText(event any) bool {
+	switch strOr(event, "type", "") {
+	case "message_start":
+		t.abandonStream()
+	case "content_block_start":
+		if strOr(field(event, "content_block"), "type", "") == "text" {
+			t.abandonStream()
+			// Text of an armed Monitor can belong to its event log, which
+			// only the complete message tells.
+			t.stream.open = len(t.armedMonitors) == 0
+		}
+	case "content_block_delta":
+		delta := field(event, "delta")
+		if strOr(delta, "type", "") != "text_delta" {
+			return false
+		}
+		if !t.stream.open {
+			return true
+		}
+		t.stream.text += strOr(delta, "text", "")
+		if store.MayBeHiddenClaudeText(t.stream.text) {
+			return true
+		}
+		text := t.stream.text
+		if t.turnEnded {
+			text = store.TurnSeparator(t.resp.contentBlocks) + text
+		}
+		t.emitText(text[len(t.stream.shown):])
+		t.stream.shown = text
+		return true
+	}
+	return false
+}
+
+// abandonStream drops a streamed text that got no complete message: the CLI
+// retries the API call.
+func (t *tail) abandonStream() {
+	if t.stream.shown != "" {
+		t.emitText("\n\n")
+	}
+	t.closeStream()
+}
+
+// keepPartialText keeps a text that was cut off (cancel, crash) in the reply,
+// as the history parser does.
+func (t *tail) keepPartialText() {
+	if t.stream.shown != "" {
+		t.recordText(t.stream.text)
+		t.closeStream()
 	}
 }
 
@@ -491,6 +594,12 @@ func (t *tail) handleLine(line string) bool {
 		parent = &p
 	}
 	msgType := strOr(msg, "type", "")
+
+	// Streamed text must not wait for, or flush at, each delta line.
+	if msgType == "stream_event" && parent == nil && t.streamText(field(msg, "event")) {
+		t.betweenTurns = false
+		return false
+	}
 
 	// Non-assistant lines can emit other events or end the stream: flush
 	// buffered text first to keep event order.
@@ -622,6 +731,7 @@ func (t *tail) handleAssistant(msg any, parent *string) bool {
 			}
 			// CLI placeholder when thinking starts before any text.
 			if text == "(no content)" || model.IsClaudeCompactionSummaryText(text) {
+				t.closeStream()
 				continue
 			}
 			t.handleAssistantText(text, monitorTextTarget)
@@ -717,7 +827,11 @@ func (t *tail) handleToolUse(block any, parent *string) bool {
 			log.Printf("ScheduleWakeup schedule failed (session=%s): %v", t.sessionID, err)
 		}
 	}
-	t.ev.ToolBlock(id)
+	if parent != nil && t.stream.shown != "" {
+		t.heldToolBlocks = append(t.heldToolBlocks, id)
+	} else {
+		t.ev.ToolBlock(id)
+	}
 
 	if name == "AskUserQuestion" || name == "ExitPlanMode" {
 		killProcessTree(t.pid)

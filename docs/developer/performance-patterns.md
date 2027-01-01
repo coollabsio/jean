@@ -142,6 +142,20 @@ of its chunks). `findBootIcons` keeps the icons that boot code imports by name
 in the entry. If boot starts to load the `icons` chunk, the build warns
 (`jean-icons-chunk-check`). Then find the import that `findBootIcons` misses.
 
+### Streamed reply text
+
+Backends send reply text as `chat:chunk` deltas, and the chat store always
+holds all of it. The view shows it by finished paragraph, for every backend:
+`PacedStreamingTicker` hides the unfinished end of the last text block
+(`holdUnfinishedText` in `src/lib/streaming-paragraphs.ts`). A list item, a
+table row, and a closed code block also count as finished. Unfinished text
+shows after 1.5 s without new text, when a tool call follows, or when only a
+Monitor keeps the run open. Do not add pacing to a backend.
+
+Claude sends each text twice: as `stream_event` deltas, then in the complete
+`assistant` message. The tailer (`textStream` in `internal/chat/claude/tail.go`)
+emits the deltas, and the complete message adds only what was not shown.
+
 ### Session history loads
 
 `get_session` and `load_older_session_messages` rebuild chat history from run
@@ -151,6 +165,8 @@ history again. Four rules keep this cheap:
 
 - Do not decode lines that history does not use. The Claude parser skips
   `stream_event` lines before the JSON decode (they are most lines of a run).
+  It keeps the raw delta lines of the one text block that has no complete
+  message yet, and decodes them only to build a message (`partialText`).
 - Parse a finished run once. `parsedRuns` (`internal/chat/store/runcache.go`)
   is an in-memory LRU of parsed assistant messages, keyed by log path and
   checked against the log's size and modification time and the run entry.

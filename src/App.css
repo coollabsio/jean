@@ -1028,3 +1028,15 @@ html[data-primary-mod-held] .send-background-armable::after {
 .window-blurred .square-spinner::before {
   animation-play-state: paused !important;
 }
+
+/* Streamed replies arrive by paragraph (streaming-paragraphs.ts): fade each
+   new block in. @starting-style applies only when an element is inserted. */
+@media (prefers-reduced-motion: no-preference) {
+  .markdown[data-streaming] > * {
+    transition: opacity 400ms ease-out;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
