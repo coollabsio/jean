@@ -276,6 +276,30 @@ function delegationSessions(childRunning: boolean) {
   ]
 }
 
+function stoppedSubSession(
+  id: string,
+  name: string,
+  status: 'failed' | 'cancelled'
+) {
+  const now = Math.floor(Date.now() / 1000)
+  return {
+    id,
+    name,
+    order: 4,
+    created_at: now - 280,
+    updated_at: now - 120,
+    message_count: 2,
+    messages: [],
+    last_run_status: status === 'failed' ? 'crashed' : 'cancelled',
+    delegated_by: {
+      origin_session_id: 'session-lead',
+      origin_worktree_id: worktree1.id,
+      origin_name: 'Plan the release',
+      outcome: { status, body: '', ended_at: now - 120 },
+    },
+  }
+}
+
 export const sessionFixtures: Record<
   string,
   {
@@ -289,6 +313,14 @@ export const sessionFixtures: Record<
   'delegation-finished': {
     worktreeId: worktree1.id,
     sessions: delegationSessions(false),
+  },
+  'delegation-stopped': {
+    worktreeId: worktree1.id,
+    sessions: [
+      ...delegationSessions(true),
+      stoppedSubSession('session-child-build', 'Fix build', 'failed'),
+      stoppedSubSession('session-child-docs', 'Update docs', 'cancelled'),
+    ],
   },
   'delegation-worktree': {
     worktreeId: worktree1.id,

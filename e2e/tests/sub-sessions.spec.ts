@@ -98,6 +98,37 @@ test.describe('Sub-sessions', () => {
     })
   }
 
+  for (const width of [1700, 390]) {
+    test(`failed and cancelled sub-sessions close one by one at ${width}px`, async ({
+      mockPage,
+    }) => {
+      await openFixture(mockPage, 'delegation-stopped')
+      await mockPage.setViewportSize({ width, height: 900 })
+      const strip = mockPage
+        .getByTestId('sub-session-strip')
+        .filter({ visible: true })
+      if (width === 390) {
+        await mockPage
+          .getByTestId('mobile-left-sidebar')
+          .getByText('Plan the release')
+          .click()
+        await strip.getByRole('button', { name: /Sub-sessions/ }).click()
+      } else {
+        await tabNames(mockPage).filter({ hasText: 'Plan the release' }).click()
+      }
+      const cards = strip.getByTestId('linked-session-card')
+      await expect(cards).toHaveText([
+        /Write changelog/,
+        /Fix build/,
+        /Update docs/,
+      ])
+      await strip.getByRole('button', { name: 'Close Fix build' }).click()
+      await expect(cards).toHaveText([/Write changelog/, /Update docs/])
+      await strip.getByRole('button', { name: 'Close Update docs' }).click()
+      await expect(cards).toHaveText([/Write changelog/])
+    })
+  }
+
   test('an open sub-session keeps its lead tab active, and closing it returns to the lead', async ({
     mockPage,
   }) => {

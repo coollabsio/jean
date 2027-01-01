@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useState } from 'react'
-import { ChevronRight, FolderGit2, GitFork } from '@/components/icons/reicon'
+import { ChevronRight, FolderGit2, GitFork, X } from '@/components/icons/reicon'
 import { Badge } from '@/components/ui/badge'
 import {
   Collapsible,
@@ -146,6 +146,19 @@ function isFinishedCard(card: SessionCardData): boolean {
   )
 }
 
+/** Failed, crashed, or cancelled, and not back at work. */
+function isStoppedCard(card: SessionCardData): boolean {
+  const outcome = card.session.delegated_by?.outcome?.status
+  return (
+    !isFinishedCard(card) &&
+    !isSessionBusy(card.status) &&
+    (outcome === 'failed' ||
+      outcome === 'cancelled' ||
+      card.status === 'cancelled' ||
+      card.status === 'crashed')
+  )
+}
+
 function splitFinished(cards: LinkedSessionCard[]): {
   visible: LinkedSessionCard[]
   finished: LinkedSessionCard[]
@@ -160,10 +173,69 @@ function splitFinished(cards: LinkedSessionCard[]): {
 }
 
 /**
- * Closes the finished sub-sessions of this worktree, each after its own
- * finished sub-sessions: one that lost its lead would get a tab of its own.
- * Keeps those in other worktrees (they can hold unmerged work) and those with
- * queued messages or unfinished sub-sessions.
+ * The session and all sub-sessions below it, deepest first: one that lost its
+ * lead would get a tab of its own. Null when one of them has queued messages
+ * or `canClose` refuses it.
+ */
+function closeOrder(
+  rootId: string,
+  sessions: readonly Session[],
+  canClose: (session: Session) => boolean
+): string[] | null {
+  const ids = [
+    rootId,
+    ...finishedSubSessionIds(
+      rootId,
+      sessions,
+      s => s,
+      () => true
+    ),
+  ]
+  const closable = ids.every(id => {
+    const session = sessions.find(s => s.id === id)
+    return session && !session.queued_messages?.length && canClose(session)
+  })
+  return closable ? ids.reverse() : null
+}
+
+/** Closes groups from `closeOrder`, except those that started to work again. */
+function useCloseSubSessions(
+  worktreeId: string,
+  worktreePath: string | undefined
+) {
+  const { mutateAsync } = useCloseSession()
+  const [closing, setClosing] = useState(false)
+  const close = useCallback(
+    async (groups: string[][]) => {
+      if (!worktreePath) return
+      setClosing(true)
+      try {
+        for (const ids of groups) {
+          const chat = useChatStore.getState()
+          const worksAgain = ids.some(
+            id =>
+              chat.sendingSessionIds[id] || chat.waitingForInputSessionIds[id]
+          )
+          if (worksAgain) continue
+          for (const sessionId of ids) {
+            await mutateAsync({ worktreeId, worktreePath, sessionId })
+          }
+        }
+      } catch {
+        // useCloseSession shows the error.
+      } finally {
+        setClosing(false)
+      }
+    },
+    [worktreeId, worktreePath, mutateAsync]
+  )
+  return { close, closing }
+}
+
+/**
+ * Closes the finished sub-sessions of this worktree. Keeps those in other
+ * worktrees (they can hold unmerged work) and those with queued messages or
+ * unfinished sub-sessions.
  */
 function CloseFinishedButton({
   cards,
@@ -174,56 +246,22 @@ function CloseFinishedButton({
   sessions: readonly Session[]
   worktreeId: string
 }) {
-  const { mutateAsync } = useCloseSession()
   const { data: worktree } = useWorktree(worktreeId)
+  const { close, closing } = useCloseSubSessions(worktreeId, worktree?.path)
   const storeState = useCanvasStoreState()
   const cache = useMemo(() => createSessionCardDataCache(), [])
-  const closable = useMemo(() => {
-    const isDone = (session: Session) =>
-      !session.queued_messages?.length &&
-      isFinishedCard(cache(session, storeState))
-    return cards
-      .filter(({ worktree: otherWorktree }) => !otherWorktree)
-      .map(({ card }) => [
-        card.session.id,
-        ...finishedSubSessionIds(
-          card.session.id,
-          sessions,
-          s => s,
-          () => true
-        ),
-      ])
-      .filter(ids =>
-        ids.every(id => {
-          const session = sessions.find(s => s.id === id)
-          return session && isDone(session)
-        })
-      )
-      .map(ids => ids.reverse())
-  }, [cards, sessions, cache, storeState])
-  const [closing, setClosing] = useState(false)
-
-  const closeFinished = useCallback(async () => {
-    const worktreePath = worktree?.path
-    if (!worktreePath) return
-    setClosing(true)
-    try {
-      for (const ids of closable) {
-        const chat = useChatStore.getState()
-        const worksAgain = ids.some(
-          id => chat.sendingSessionIds[id] || chat.waitingForInputSessionIds[id]
+  const closable = useMemo(
+    () =>
+      cards
+        .filter(({ worktree: otherWorktree }) => !otherWorktree)
+        .map(({ card }) =>
+          closeOrder(card.session.id, sessions, session =>
+            isFinishedCard(cache(session, storeState))
+          )
         )
-        if (worksAgain) continue
-        for (const sessionId of ids) {
-          await mutateAsync({ worktreeId, worktreePath, sessionId })
-        }
-      }
-    } catch {
-      // useCloseSession shows the error.
-    } finally {
-      setClosing(false)
-    }
-  }, [closable, worktree?.path, worktreeId, mutateAsync])
+        .filter(ids => ids !== null),
+    [cards, sessions, cache, storeState]
+  )
 
   if (closable.length === 0) return null
   return (
@@ -232,10 +270,57 @@ function CloseFinishedButton({
       aria-label="Close finished sub-sessions"
       title="Close finished sub-sessions"
       disabled={closing || !worktree?.path}
-      onClick={closeFinished}
+      onClick={() => close(closable)}
       className="shrink-0 rounded px-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
     >
       Close
+    </button>
+  )
+}
+
+/** Closes one failed or cancelled sub-session, also in another worktree. */
+function CloseStoppedButton({
+  card,
+  worktree: otherWorktree,
+  sessions: localSessions,
+  worktreeId: localWorktreeId,
+}: LinkedSessionCard & {
+  sessions: readonly Session[]
+  worktreeId: string
+}) {
+  const worktreeId = otherWorktree?.id ?? localWorktreeId
+  const { data: worktree } = useWorktree(worktreeId)
+  const worktreePath = otherWorktree?.path ?? worktree?.path
+  const { data: other } = useSessions(
+    otherWorktree?.id ?? null,
+    otherWorktree?.path ?? null
+  )
+  const sessions = otherWorktree ? other?.sessions : localSessions
+  const { close, closing } = useCloseSubSessions(worktreeId, worktreePath)
+  const storeState = useCanvasStoreState()
+  const cache = useMemo(() => createSessionCardDataCache(), [])
+  const ids = useMemo(
+    () =>
+      closeOrder(card.session.id, sessions ?? [], session => {
+        const current = cache(session, storeState)
+        return isFinishedCard(current) || isStoppedCard(current)
+      }),
+    [card.session.id, sessions, cache, storeState]
+  )
+  return (
+    <button
+      type="button"
+      aria-label={`Close ${card.session.name}`}
+      title={
+        ids
+          ? 'Close sub-session'
+          : 'It has queued messages or unfinished sub-sessions'
+      }
+      disabled={!ids || closing || !worktreePath}
+      onClick={() => ids && close([ids])}
+      className="-m-1 shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+    >
+      <X className="size-3" />
     </button>
   )
 }
@@ -282,7 +367,12 @@ function FinishedSubSessions({
       </div>
       <CollapsibleContent>
         <div className="mt-1.5">
-          <LinkedSessionList cards={cards} onOpen={onOpen} />
+          <LinkedSessionList
+            cards={cards}
+            sessions={sessions}
+            worktreeId={worktreeId}
+            onOpen={onOpen}
+          />
         </div>
       </CollapsibleContent>
     </Collapsible>
@@ -297,13 +387,11 @@ function SubSessionList(props: {
   worktreeId: string
   onOpen: (sessionId: string, worktree?: Worktree) => void
 }) {
-  const { cards, onOpen } = props
+  const { cards } = props
   const { visible, finished } = useMemo(() => splitFinished(cards), [cards])
   return (
     <>
-      {visible.length > 0 && (
-        <LinkedSessionList cards={visible} onOpen={onOpen} />
-      )}
+      {visible.length > 0 && <LinkedSessionList {...props} cards={visible} />}
       {finished.length > 0 && (
         <FinishedSubSessions {...props} cards={finished} />
       )}
@@ -350,7 +438,7 @@ const LinkedSessionRow = memo(function LinkedSessionRow({
       type="button"
       onClick={() => onOpen(session.id, worktree)}
       data-testid="linked-session-card"
-      className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded text-left text-xs hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded text-left text-xs hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
     >
       <span className="flex w-2.5 shrink-0 justify-center">
         <StatusIndicator
@@ -375,23 +463,38 @@ const LinkedSessionRow = memo(function LinkedSessionRow({
         </span>
       )}
       <LinkedSessionTime card={card} />
-      <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" />
+      {/* The close button takes this place, so the times stay in line. */}
+      {!isStoppedCard(card) && (
+        <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" />
+      )}
     </button>
   )
 })
 
 function LinkedSessionList({
   cards,
+  sessions,
+  worktreeId,
   onOpen,
 }: {
   cards: LinkedSessionCard[]
+  sessions: readonly Session[]
+  worktreeId: string
   onOpen: (sessionId: string, worktree?: Worktree) => void
 }) {
   return (
     <ul className="flex flex-col gap-1.5">
       {cards.map(({ card, worktree }) => (
-        <li key={card.session.id}>
+        <li key={card.session.id} className="flex items-center gap-2">
           <LinkedSessionRow card={card} worktree={worktree} onOpen={onOpen} />
+          {isStoppedCard(card) && (
+            <CloseStoppedButton
+              card={card}
+              worktree={worktree}
+              sessions={sessions}
+              worktreeId={worktreeId}
+            />
+          )}
         </li>
       ))}
     </ul>

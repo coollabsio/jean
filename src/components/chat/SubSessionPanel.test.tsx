@@ -338,6 +338,82 @@ describe('SubSessionStrip', () => {
     ])
   })
 
+  it('closes failed and cancelled sub-sessions one by one, also in another worktree', async () => {
+    const worktree = (id: string) => ({
+      id,
+      name: id,
+      path: `/tmp/${id}`,
+      project_id: 'project',
+    })
+    const child = (
+      id: string,
+      status: 'done' | 'failed' | 'cancelled' | null,
+      partial: Partial<Session> = {},
+      leadId = 'lead'
+    ) =>
+      session({
+        id,
+        last_run_status: 'completed',
+        delegated_by: {
+          origin_session_id: leadId,
+          origin_worktree_id: 'wt',
+          outcome: status && { status, body: '', ended_at: now - 40 },
+        },
+        ...partial,
+      })
+    const localSessions = [
+      lead,
+      running,
+      child('failed', 'failed'),
+      child('failed-nested', 'done', {}, 'failed'),
+      child('crashed', null, { last_run_status: 'crashed' }),
+      child('blocked', 'failed'),
+      child('blocked-busy', null, { last_run_status: 'running' }, 'blocked'),
+    ]
+    const closed: string[] = []
+    invoke.mockImplementation(
+      async (command: string, args: Record<string, string>) => {
+        if (command === 'list_sub_session_worktrees') return [worktree('wt-2')]
+        if (command === 'get_worktree') return worktree(args.worktreeId ?? '')
+        if (command === 'get_sessions') {
+          return {
+            worktree_id: 'wt-2',
+            sessions: [child('away', 'cancelled')],
+          }
+        }
+        if (command === 'close_session') {
+          closed.push(`${args.worktreePath}:${args.sessionId}`)
+          return null
+        }
+        throw new Error(`unexpected ${command}`)
+      }
+    )
+    render(
+      <SubSessionStrip
+        sessionId="lead"
+        sessions={localSessions}
+        worktreeId="wt"
+      />
+    )
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Close away' })
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Close failed' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Close crashed' }))
+
+    expect(closed).toEqual([
+      '/tmp/wt-2:away',
+      '/tmp/wt:failed-nested',
+      '/tmp/wt:failed',
+      '/tmp/wt:crashed',
+    ])
+    expect(screen.getByRole('button', { name: 'Close blocked' })).toBeDisabled()
+    expect(
+      screen.queryByRole('button', { name: 'Close Write changelog' })
+    ).toBeNull()
+  })
+
   it('skips a finished sub-session that started to work again', async () => {
     const done = (id: string) =>
       session({

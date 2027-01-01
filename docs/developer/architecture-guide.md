@@ -367,7 +367,10 @@ The strip folds finished sub-sessions (outcome `done`, not busy)
 into one "Finished (N)" row. "Close finished" closes them (`close_session`, so
 they can be restored for 30 days) together with their own finished
 sub-sessions. It keeps those in another worktree, with queued messages, or with
-unfinished sub-sessions. When a lead sends `send_chat_message` to its own closed
+unfinished sub-sessions. A failed, crashed, or cancelled sub-session stays
+visible and has its own close button, also when it is in another worktree. The
+button is disabled while the sub-session has queued messages or unfinished
+sub-sessions. When a lead sends `send_chat_message` to its own closed
 sub-session, Jean reopens it (`restore_session` with `keepActive`); other callers
 get an error.
 
