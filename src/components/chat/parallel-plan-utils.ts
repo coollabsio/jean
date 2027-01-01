@@ -32,7 +32,7 @@ function parseTask(line: string): PlanTask {
   }
 }
 
-/** The proposed tasks in `text`. Null without a block of 2 or more tasks. */
+/** The proposed tasks in `text`. Null without a block of tasks. */
 export function splitParallelPlan(text: string): ParallelPlan | null {
   const match = BLOCK_RE.exec(text)
   if (!match) return null
@@ -40,7 +40,7 @@ export function splitParallelPlan(text: string): ParallelPlan | null {
     .split('\n')
     .map(parseTask)
     .filter(({ text }) => text)
-  if (tasks.length < 2) return null
+  if (tasks.length === 0) return null
   const before = text.slice(0, match.index).trimEnd()
   const after = text.slice(match.index + match[0].length).trimStart()
   return { tasks, rest: [before, after].filter(Boolean).join('\n\n') }

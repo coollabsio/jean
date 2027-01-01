@@ -406,8 +406,10 @@ The models are hidden when the Jean MCP server is off. Only backends that
 `normalizeBackendName` accepts are listed.
 
 **Next steps in the recap.** The recap instruction asks the model to end
-with a fenced `parallel` block of 2 to 10 tasks, one per line, when 2 or more
-items are open (`parallelPlanInstruction` in `internal/chat/prompt_text.go`).
+with a fenced `parallel` block of 1 to 10 tasks, one per line, when an item is
+open or the message recommends work (`parallelPlanInstruction` in
+`internal/chat/prompt_text.go`). Everything that the model recommends must be
+selectable: as a task in the block, or as an option of a question.
 Only turns that carry the parallel execution prompt get it, so delegated
 children and result updates do not. A line is
 `[x] (this session) <title>: <what to do>. Files: <files>`:

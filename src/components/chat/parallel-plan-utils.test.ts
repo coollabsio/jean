@@ -37,9 +37,19 @@ describe('splitParallelPlan', () => {
     expect(plan?.tasks[0]).toEqual({ text, picked, own })
   })
 
+  it('shows a single next step', () => {
+    const plan = splitParallelPlan(
+      'Done.\n\n```parallel\n[x] F1: only one\n```'
+    )
+    expect(plan).toEqual({
+      tasks: [{ text: 'F1: only one', picked: true, own: false }],
+      rest: 'Done.',
+    })
+  })
+
   it.each([
     ['no block', 'Text\n\n```ts\nconst a = 1\n```'],
-    ['one part', '```parallel\nF1: only one\n```'],
+    ['an empty block', '```parallel\n\n```'],
     ['a block that still streams', '```parallel\nF1: a\nF2: b'],
   ])('ignores %s', (_, text) => {
     expect(splitParallelPlan(text)).toBeNull()
