@@ -138,6 +138,10 @@ func TestTailRoutesToolsThinkingAndPermissionDenials(t *testing.T) {
 	resp, f := tailFixture(t, "tools", `{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"hmm"},{"type":"text","text":"(no content)"},{"type":"tool_use","id":"toolu_1","name":"Read","input":{"file_path":"/a"}}]}}
 {"type":"assistant","parent_tool_use_id":"toolu_task","message":{"content":[{"type":"text","text":"subagent text"},{"type":"tool_use","id":"toolu_2","name":"Grep","input":{}}]}}
 {"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":[{"type":"text","text":"line"}],"is_error":true}]}}
+{"type":"system","subtype":"status","status":"requesting"}
+{"type":"system","subtype":"status","status":"compacting","compact_output_chars":0}
+{"type":"system","subtype":"status","status":"compacting","compact_output_chars":10305}
+{"type":"system","subtype":"status","status":null,"compact_result":"success"}
 {"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"manual","pre_tokens":5}}
 {"type":"system","subtype":"api_retry","attempt":1,"max_retries":3,"retry_delay_ms":500}
 {"type":"result","subtype":"success","is_error":false,"result":"done","permission_denials":[{"tool_name":"Bash","tool_use_id":"toolu_3","tool_input":{"command":"rm -rf x"}},{"tool_name":"Bash","tool_use_id":"toolu_4","tool_input":{"command":"rm ~/.claude/plans/p.md"}},{"tool_name":"Write","tool_use_id":"toolu_live","tool_input":{}}]}
@@ -163,7 +167,8 @@ func TestTailRoutesToolsThinkingAndPermissionDenials(t *testing.T) {
 		t.Fatal(got)
 	}
 	compacted := f.named(eventCompacted)
-	if len(f.named(eventCompacting)) != 1 || len(compacted) != 1 || compacted[0]["metadata"].(map[string]any)["trigger"] != "manual" {
+	compacting := f.named(backend.EventCompacting)
+	if len(compacting) != 2 || compacting[0]["active"] != true || compacting[1]["active"] != false || len(compacted) != 1 || compacted[0]["metadata"].(map[string]any)["trigger"] != "manual" {
 		t.Fatal("compaction events")
 	}
 	retry := f.named(eventAPIRetry)

@@ -21,6 +21,7 @@ const (
 	v2EmitToolUse
 	v2EmitToolResult
 	v2EmitRetry
+	v2EmitCompacting
 	v2EmitPermissionAsked
 	v2EmitPermissionReplied
 	v2EmitFormCreated
@@ -43,6 +44,8 @@ type v2Emit struct {
 	attempt uint64
 	atMs    uint64
 	reason  string
+	// Compacting
+	active bool
 	// PermissionAsked
 	request model.OpenCodePermissionRequest
 	// PermissionReplied
@@ -521,6 +524,10 @@ func (s *v2TurnState) apply(event any) []v2Emit {
 		if tokens, ok := jsonGet(data, "tokens"); ok {
 			s.usage = v2UsageFromTokens(tokens, data)
 		}
+	case kind == "session.compaction.started" && isRoot:
+		return []v2Emit{{kind: v2EmitCompacting, active: true}}
+	case (kind == "session.compaction.ended" || kind == "session.compaction.failed") && isRoot:
+		return []v2Emit{{kind: v2EmitCompacting}}
 	case kind == "session.retry.scheduled" && inLineage:
 		attempt, _ := jsonU64(data, "attempt")
 		at, _ := jsonU64(data, "at")

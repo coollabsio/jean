@@ -645,11 +645,12 @@ export interface DoneEvent {
 }
 
 /**
- * Event payload for compaction-in-progress from Rust
+ * Event payload when a backend starts or ends a context compaction
  */
 export interface CompactingEvent {
   session_id: string
   worktree_id: string
+  active: boolean
 }
 
 /**

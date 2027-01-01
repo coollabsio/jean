@@ -412,3 +412,21 @@ func TestV2ATurnIsRebuiltOnlyAfterTheSessionIsIdle(t *testing.T) {
 		t.Fatalf("outcome %+v", outcome)
 	}
 }
+
+func TestV2ReportsCompactionOfTheRootOnly(t *testing.T) {
+	turn := newV2TurnState("ses_root")
+	for _, c := range []struct {
+		kind, session string
+		want          []v2Emit
+	}{
+		{"started", "ses_root", []v2Emit{{kind: v2EmitCompacting, active: true}}},
+		{"ended", "ses_root", []v2Emit{{kind: v2EmitCompacting}}},
+		{"failed", "ses_root", []v2Emit{{kind: v2EmitCompacting}}},
+		{"started", "ses_sub", nil},
+	} {
+		got := turn.apply(mustJSON(t, `{"type":"session.compaction.`+c.kind+`","data":{"sessionID":"`+c.session+`","reason":"auto"}}`))
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s %s: %+v", c.kind, c.session, got)
+		}
+	}
+}

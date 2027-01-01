@@ -663,6 +663,8 @@ func v2HandleEmit(rt *core.Runtime, em emitter, client *v2Client, req turnReques
 			delay = e.atMs - now
 		}
 		em.backendRetry(e.attempt, delay, e.reason)
+	case v2EmitCompacting:
+		em.events.Compacting(e.active)
 	case v2EmitPermissionAsked:
 		request := e.request
 		if request.WorkingDir == nil {

@@ -2361,14 +2361,8 @@ export default function useStreamingEvents({
     const unlistenCompacting = listen<CompactingEvent>(
       'chat:compacting',
       event => {
-        const { session_id, worktree_id } = event.payload
-        const { setCompacting } = useChatStore.getState()
-        setCompacting(session_id, true)
-        const label = lookupSessionLabel(queryClient, session_id, worktree_id)
-        toast.info(
-          label ? `Compacting context: ${label}...` : 'Compacting context...',
-          { id: `compact-${session_id}` }
-        )
+        const { session_id, active } = event.payload
+        useChatStore.getState().setCompacting(session_id, active)
       }
     )
 
@@ -2397,17 +2391,10 @@ export default function useStreamingEvents({
     const unlistenCompacted = listen<CompactedEvent>(
       'chat:compacted',
       event => {
-        const { session_id, worktree_id, metadata } = event.payload
+        const { session_id, metadata } = event.payload
         const { setLastCompaction, setCompacting } = useChatStore.getState()
         setCompacting(session_id, false)
         setLastCompaction(session_id, metadata.trigger)
-
-        const label = lookupSessionLabel(queryClient, session_id, worktree_id)
-        const prefix = `Context ${metadata.trigger === 'auto' ? 'auto-' : ''}compacted`
-        // Same id replaces the "Compacting context..." toast.
-        toast.info(label ? `${prefix}: ${label}` : prefix, {
-          id: `compact-${session_id}`,
-        })
       }
     )
 

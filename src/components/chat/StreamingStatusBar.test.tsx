@@ -41,3 +41,27 @@ describe('StreamingStatusBar monitor wait', () => {
     expect(screen.queryByText(/Waiting for monitor/)).toBeNull()
   })
 })
+
+describe('StreamingStatusBar compaction', () => {
+  beforeEach(() =>
+    useChatStore.setState({ compactingSessions: {}, sendStartedAt: {} })
+  )
+
+  it('shows a compaction until it ends or the run fails', () => {
+    const { setCompacting, failSession } = useChatStore.getState()
+    render(
+      <StreamingStatusBar sessionId="s1" isSending sendStartedAt={Date.now()} />
+    )
+    act(() => setCompacting('other', true))
+    expect(screen.queryByText(/Compacting context/)).toBeNull()
+
+    act(() => setCompacting('s1', true))
+    expect(screen.getByText(/Compacting context/)).toBeTruthy()
+    act(() => setCompacting('s1', false))
+    expect(screen.queryByText(/Compacting context/)).toBeNull()
+
+    act(() => setCompacting('s1', true))
+    act(() => failSession('s1'))
+    expect(screen.queryByText(/Compacting context/)).toBeNull()
+  })
+})

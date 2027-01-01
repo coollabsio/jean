@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -648,5 +649,24 @@ func TestSteeredIdleWaitEndsOnServerStatusOrLostServer(t *testing.T) {
 	v1WaitForSessionIdle(sub, fake.srv.URL, "/tmp/w", "ses_1")
 	if d := time.Since(start); d < 300*time.Millisecond || d > 3*time.Second {
 		t.Fatalf("unreachable server: returned after %v", d)
+	}
+}
+
+func TestProcessEventReportsCompaction(t *testing.T) {
+	v1ResetForTest(t)
+	rt, log := newTestRuntime(t)
+	v1TestSubscriberOn(t, rt, "ses_root", "/tmp/proj", "jean-4")
+
+	v1ProcessEvent(`{"payload":{"type":"message.updated","properties":{"info":{"id":"msg_u","role":"user","sessionID":"ses_root"}}}}`)
+	part := `{"payload":{"type":"message.part.updated","properties":{"part":{"id":"prt_c","messageID":"msg_u","sessionID":"ses_root","type":"compaction","auto":true}}}}`
+	v1ProcessEvent(part)
+	v1ProcessEvent(part)
+	v1ProcessEvent(`{"payload":{"type":"session.compacted","properties":{"sessionID":"ses_other"}}}`)
+	if got := log.named("chat:compacting"); len(got) != 1 || !strings.Contains(string(got[0]), `"active":true`) {
+		t.Fatalf("start %s", got)
+	}
+	v1ProcessEvent(`{"payload":{"type":"session.compacted","properties":{"sessionID":"ses_root"}}}`)
+	if got := log.named("chat:compacting"); len(got) != 2 || !strings.Contains(string(got[1]), `"active":false`) {
+		t.Fatalf("end %s", got)
 	}
 }

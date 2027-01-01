@@ -72,7 +72,12 @@ func (s *streamer) merge(r *response, v any) {
 			s.events.ToolBlock(tool.ID)
 		}
 	}
-	if t, _ := str(v, "type"); t == "tool_execution_end" || t == "tool_result" {
+	t, _ := str(v, "type")
+	if t == "compaction_start" || t == "compaction_end" {
+		s.flush()
+		s.events.Compacting(t == "compaction_start")
+	}
+	if t == "tool_execution_end" || t == "tool_result" {
 		if id, ok := toolCallID(v); ok {
 			if output, ok := r.toolOutput(id); ok {
 				s.flush()

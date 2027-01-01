@@ -374,6 +374,9 @@ func (s *turnState) itemStarted(item any) {
 		toolID := transcript.ResolvePlanToolID(s.toolCalls, "", itemID)
 		s.upsertPlan(toolID, strPtrOf(item, "text"), nil, nil, nil, false)
 	case "web_search", "image_generation", "image_view", "context_compaction":
+		if itemType == "context_compaction" {
+			s.events.Compacting(true)
+		}
 		// Show the UI-facing fields, not the bare envelope.
 		s.startTool(itemID, toolIDOrNew(itemID), informationalName(itemType), transcript.InformationalToolInput(itemType, item))
 	}
@@ -437,6 +440,9 @@ func (s *turnState) itemCompleted(item any) {
 		s.events.ToolBlock(toolID)
 		s.events.ToolResult(toolID, "completed", nil)
 	case "web_search", "image_generation", "image_view", "context_compaction":
+		if itemType == "context_compaction" {
+			s.events.Compacting(false)
+		}
 		input := jv.ToValue(transcript.InformationalToolInput(itemType, item))
 		output := transcript.InformationalToolOutput(itemType, item)
 		name := informationalName(itemType)

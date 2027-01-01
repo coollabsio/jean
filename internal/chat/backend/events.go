@@ -12,8 +12,8 @@ import (
 // Chat events shared by the backends and the orchestrator. Names and payloads
 // match what earlier Jean versions sent byte for byte, so clients decode them
 // unchanged (see testdata/events.golden).
-// Events used by one backend only (Claude's chat:tool_event, chat:compacting,
-// chat:compacted, chat:api-retry, chat:subagent_usage; OpenCode's
+// Events used by one backend only (Claude's chat:tool_event, chat:compacted,
+// chat:api-retry, chat:subagent_usage; OpenCode's
 // chat:backend_retry and permission events; ACP and Devin permission events)
 // stay in that backend's package.
 const (
@@ -27,6 +27,7 @@ const (
 	EventCancelled  = "chat:cancelled"
 	EventUserTurn   = "chat:user-turn"
 	EventSteered    = "chat:steered"
+	EventCompacting = "chat:compacting"
 	EventCodexGoal  = "chat:codex_goal"
 	// EventPermissionDenied carries model.PermissionDeniedEvent (Claude
 	// denials and live permission requests).
@@ -140,6 +141,14 @@ type SteeredEvent struct {
 	WorktreeID string `json:"worktree_id"`
 }
 
+// CompactingEvent is chat:compacting: the backend started (Active) or ended
+// the compaction of its context.
+type CompactingEvent struct {
+	SessionID  string `json:"session_id"`
+	WorktreeID string `json:"worktree_id"`
+	Active     bool   `json:"active"`
+}
+
 // CodexGoalEvent is chat:codex_goal: the session's goal banner changed
 // (nil goal: cleared).
 type CodexGoalEvent struct {
@@ -231,6 +240,11 @@ func (e Events) Cancelled(runID *string, statusVersion *uint64) {
 // Steered emits chat:steered.
 func (e Events) Steered(text string) {
 	e.emit(EventSteered, SteeredEvent{SessionID: e.sessionID, Text: text, WorktreeID: e.worktreeID})
+}
+
+// Compacting emits chat:compacting.
+func (e Events) Compacting(active bool) {
+	e.emit(EventCompacting, CompactingEvent{SessionID: e.sessionID, WorktreeID: e.worktreeID, Active: active})
 }
 
 func (e Events) emit(event string, payload any) {

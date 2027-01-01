@@ -1350,6 +1350,10 @@ When opening a URL in the system browser, use `platform.OpenURLInBrowser`. On Wi
 `cmd /c start` through `platform.SilentCommand` so the intermediary console never flashes. Do not
 build a raw `cmd /c start` command.
 
+## Context compaction status
+
+A backend that reports the start of a context compaction calls `events.Compacting(true)`, and `events.Compacting(false)` when it ends or fails (`chat:compacting`, `internal/chat/backend/events.go`). `StreamingStatusBar` shows "Compacting context…" next to the run timer; there is no toast. The end of a run also clears it. Sources: Claude `system/status` lines with `status: "compacting"`, Codex `contextCompaction` items, PI `compaction_start` / `compaction_end`, OpenCode 1.x `compaction` parts and `session.compacted`, OpenCode 2.x `session.compaction.*`. The other backends report no compaction that Jean reads.
+
 ## Claude CLI mid-turn steering
 
 Without the host, Claude runs pipe the input file into a detached `claude --print --input-format stream-json ...` process that appends to `run.jsonl` (`proc.SpawnDetachedClaude`). stdin closes after the first message, so nothing can reach a running turn. When `claude_auto_steer_enabled` is on (the default), on Unix, and the resolved CLI lists `--replay-user-messages` in `--help` (`useHost` in `internal/chat/claude/args.go`), Jean starts a detached **Claude host** instead (`internal/chat/claude/host.go`, `hostproc_unix.go`, modeled on the PI RPC host).

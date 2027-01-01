@@ -25,7 +25,6 @@ import (
 const (
 	eventSubagentUsage = "chat:subagent_usage"
 	eventToolEvent     = "chat:tool_event"
-	eventCompacting    = "chat:compacting"
 	eventCompacted     = "chat:compacted"
 	eventAPIRetry      = "chat:api-retry"
 	eventMonitorWait   = "chat:monitor_wait"
@@ -56,11 +55,6 @@ type monitorWaitEvent struct {
 	SessionID   string `json:"session_id"`
 	WorktreeID  string `json:"worktree_id"`
 	Description string `json:"description"`
-}
-
-type compactingEvent struct {
-	SessionID  string `json:"session_id"`
-	WorktreeID string `json:"worktree_id"`
 }
 
 type compactedEvent struct {
@@ -180,6 +174,8 @@ type tail struct {
 	betweenTurns bool
 	// turnEnded: a result came and no chat text since.
 	turnEnded bool
+	// compacting is the last chat:compacting state.
+	compacting bool
 	// monitorWait is the last chat:monitor_wait description.
 	monitorWait string
 	// hostBacked runs (steerable) can have several results; only the host's
@@ -1023,12 +1019,24 @@ func (t *tail) handleSystem(msg any) {
 			RetryDelayMs: u64Or(msg, "retry_delay_ms", 0),
 			Error:        errText,
 		})
+	case "status":
+		// The CLI repeats "compacting" during a long compaction. Any other
+		// status ends it, also when it failed.
+		t.setCompacting(strOr(msg, "status", "") == "compacting")
 	case "compact_boundary":
-		t.emit(eventCompacting, compactingEvent{SessionID: t.sessionID, WorktreeID: t.worktreeID})
+		t.setCompacting(false)
 		if metadata, ok := compactMetadataFromSystemMessage(msg); ok {
 			t.emit(eventCompacted, compactedEvent{SessionID: t.sessionID, WorktreeID: t.worktreeID, Metadata: metadata})
 		}
 	}
+}
+
+func (t *tail) setCompacting(active bool) {
+	if t.compacting == active {
+		return
+	}
+	t.compacting = active
+	backend.NewEvents(t.rt, t.sessionID, t.worktreeID).Compacting(active)
 }
 
 // expireMonitors disarms Monitors whose declared timeout (+5s grace) passed.

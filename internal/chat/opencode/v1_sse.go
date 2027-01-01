@@ -554,6 +554,17 @@ func v1UnseenSuffix(fullText string, emittedLen int) string {
 // v1ProcessMessagePart handles a message.part.updated part for its own
 // session's subscriber.
 func v1ProcessMessagePart(part any, sub *v1Subscriber, workingDir string) bool {
+	// The marker of a started compaction is a part of a user message. A later
+	// update of the same part is not a new start.
+	if partID := jsonStrOr(part, "id", ""); jsonStrOr(part, "type", "") == "compaction" && !sub.cancelled() {
+		if _, seen := sub.tracked[partID]; seen {
+			return false
+		}
+		sub.tracked[partID] = &v1TrackedPart{sessionID: jsonStrOr(part, "sessionID", ""), kind: v1PartOther}
+		sub.noteStreamingActivity()
+		sub.em.events.Compacting(true)
+		return true
+	}
 	if sub.cancelled() || sub.userMessages[jsonStrOr(part, "messageID", "")] {
 		return false
 	}
@@ -906,6 +917,14 @@ func v1ProcessEvent(data string) bool {
 			v1RememberDirectory(sessionID, eventDirectory)
 		}
 		return v1SurfaceError(sessionID, errValue)
+
+	case "session.compacted":
+		sub := v1LookupSubscriber(jsonStrOr(properties, "sessionID", ""))
+		if sub == nil {
+			return false
+		}
+		sub.em.events.Compacting(false)
+		return true
 
 	case "session.idle":
 		// The session's queue (turn and steered prompts) drained. Only the

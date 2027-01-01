@@ -105,6 +105,7 @@ type RunStateSlice = Pick<
   | 'waitingForInputSessionIds'
   | 'runStateVersions'
   | 'monitorWaits'
+  | 'compactingSessions'
 >
 
 function withMonitorWait<T extends Pick<ChatUIState, 'monitorWaits'>>(
@@ -128,7 +129,8 @@ function withRunEnded(state: RunStateSlice, sessionId: string): RunStateSlice {
     !(sessionId in state.sendingSessionIds) &&
     !hasActiveStreamingState(state, sessionId) &&
     !(sessionId in state.executingModes) &&
-    !(sessionId in state.sendStartedAt)
+    !(sessionId in state.sendStartedAt) &&
+    !(sessionId in state.compactingSessions)
   ) {
     return state
   }
@@ -145,6 +147,7 @@ function withRunEnded(state: RunStateSlice, sessionId: string): RunStateSlice {
   const { [sessionId]: _em, ...executingModes } = state.executingModes
   const { [sessionId]: _sa, ...sendStartedAt } = state.sendStartedAt
   const { [sessionId]: _ls, ...localSendIds } = state.localSendIds
+  const { [sessionId]: _co, ...compactingSessions } = state.compactingSessions
   return {
     ...state,
     streamingContents,
@@ -156,6 +159,7 @@ function withRunEnded(state: RunStateSlice, sessionId: string): RunStateSlice {
     executingModes,
     sendStartedAt,
     localSendIds,
+    compactingSessions,
     completedDurations:
       sendStarted > 0
         ? { ...state.completedDurations, [sessionId]: Date.now() - sendStarted }
@@ -4543,8 +4547,11 @@ export const useChatStore = create<ChatUIState>()(
             const { [sessionId]: _sa, ...sendStartedAtRest } =
               state.sendStartedAt
             const { [sessionId]: _ls, ...localSendIds } = state.localSendIds
+            const { [sessionId]: _co, ...compactingSessions } =
+              state.compactingSessions
             return {
               localSendIds,
+              compactingSessions,
               streamingContents,
               streamingContentBlocks,
               streamingReplayContentBlocks,
@@ -4691,17 +4698,17 @@ export const useChatStore = create<ChatUIState>()(
       // Compaction tracking
       setCompacting: (sessionId, compacting) =>
         set(
-          state => ({
-            compactingSessions: {
-              ...state.compactingSessions,
-              ...(compacting
-                ? { [sessionId]: true }
-                : (() => {
-                    const { [sessionId]: _, ...rest } = state.compactingSessions
-                    return rest
-                  })()),
-            },
-          }),
+          state => {
+            if (!!state.compactingSessions[sessionId] === compacting) {
+              return state
+            }
+            const { [sessionId]: _, ...rest } = state.compactingSessions
+            return {
+              compactingSessions: compacting
+                ? { ...rest, [sessionId]: true }
+                : rest,
+            }
+          },
           undefined,
           'setCompacting'
         ),

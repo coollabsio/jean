@@ -444,3 +444,17 @@ func TestParseStreamRejectsInvalidUTF8(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestStreamReportsCompaction(t *testing.T) {
+	rt, rec := newRuntime(t)
+	_, err := parseStream(newStreamer(backend.NewEvents(rt, "s1", "w1"), "r1"), strings.NewReader(
+		`{"type":"compaction_start","reason":"threshold"}`+"\n"+
+			`{"type":"compaction_end","reason":"threshold","aborted":false,"willRetry":false}`+"\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := rec.payloads(backend.EventCompacting)
+	if len(got) != 2 || !strings.Contains(got[0], `"active":true`) || !strings.Contains(got[1], `"active":false`) {
+		t.Fatalf("%q", got)
+	}
+}
