@@ -31,7 +31,7 @@ interface NumberedList {
   start: number
   end: number
   options: string[]
-  /** Line with the cue */
+  /** Line with the cue. -1 for a list at the end without a cue */
   cue: number
 }
 
@@ -140,14 +140,52 @@ function cuedLists(lines: string[]): NumberedList[] {
 }
 
 /**
+ * The numbered list that ends the text, directly below a question line. Models
+ * sometimes omit the cue there. Only code fences (`parallel`, `screenshots`)
+ * can follow the list.
+ */
+function finalList(lines: string[]): NumberedList | null {
+  let end = nearestLine(lines, lines.length - 1, -1)
+  while (lines[end]?.trim() === '```') {
+    do end--
+    while (end >= 0 && !lines[end]?.startsWith('```'))
+    end = nearestLine(lines, end - 1, -1)
+  }
+  const options: string[] = []
+  for (let i = end; i >= 0; i--) {
+    const line = lines[i] ?? ''
+    const item = ITEM_RE.exec(line)
+    if (item) {
+      options.unshift(plain(item[2] ?? ''))
+      if (item[1] !== '1') continue
+      const question = lines[nearestLine(lines, i - 1, -1)] ?? ''
+      const asks =
+        /\?(?:\W*$|\s)/.test(question) &&
+        !NOT_QUESTION_RE.test(question) &&
+        !HOW_TO_TEST_RE.test(question)
+      return asks && options.length >= 2
+        ? { start: i, end, options, cue: -1 }
+        : null
+    }
+    // Blank lines and indented continuation lines stay inside a list
+    if (line.trim() && !/^\s{2,}\S/.test(line)) return null
+  }
+  return null
+}
+
+/**
  * Questions that a backend asked as text: each one is a question line,
  * a reply cue ("Reply with a number:" or "Reply with one or more numbers:"),
- * and a numbered list of 2 to 12 options. Null when the text has no such
- * question.
+ * and a numbered list of 2 to 12 options. Without any cue, only the question
+ * that ends the text counts. Null when the text has no such question.
  */
 export function parseInlineQuestions(text: string): InlineQuestions | null {
   const lines = text.split('\n')
   const lists = cuedLists(lines)
+  if (lists.length === 0) {
+    const last = finalList(lines)
+    if (last) lists.push(last)
+  }
   if (lists.length === 0) return null
 
   const removed = new Set<number>()
@@ -206,7 +244,7 @@ export function splitOption(option: string): {
   label: string
   recommended: boolean
 } {
-  const label = option.replace(/\s*\(recommended\)\s*$/i, '')
+  const label = option.replace(/\s*\(recommended\)/i, '').trim()
   return label && label !== option
     ? { label, recommended: true }
     : { label: option, recommended: false }

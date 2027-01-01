@@ -82,6 +82,45 @@ describe('parseInlineQuestions', () => {
   })
 })
 
+describe('parseInlineQuestions without a cue', () => {
+  const question =
+    '**Question:** Do I commit the fixes?\n\n1. Yes (recommended). CI then runs again.\n2. No, leave them.'
+
+  it('reads the question that ends the text', () => {
+    expect(parseInlineQuestions(`All done.\n\n${question}`)).toEqual({
+      questions: [
+        {
+          question: 'Question: Do I commit the fixes?',
+          options: [
+            'Yes (recommended). CI then runs again.',
+            'No, leave them.',
+          ],
+          multiple: false,
+        },
+      ],
+      rest: 'All done.',
+    })
+  })
+
+  it('reads it above the block of next steps', () => {
+    const block = '```parallel\n[x] A: do it\n[x] B: do it\n```'
+    expect(parseInlineQuestions(`${question}\n\n${block}`)).toMatchObject({
+      questions: [{ multiple: false }],
+      rest: block,
+    })
+  })
+
+  it('ignores lists that are not a final question', () => {
+    expect(parseInlineQuestions(`${question}\n\nI did step 1.`)).toBeNull()
+    expect(
+      parseInlineQuestions('Does it work?\n\n### How to test\n1. A\n2. B')
+    ).toBeNull()
+    expect(
+      parseInlineQuestions('Open `/login?from=/home`:\n1. Sign in\n2. Look')
+    ).toBeNull()
+  })
+})
+
 describe('parseInlineQuestions with several questions', () => {
   const text = [
     'Two choices left.',
@@ -282,6 +321,10 @@ describe('display text', () => {
   it('takes the recommendation out of an option', () => {
     expect(splitOption('Use A (Recommended)')).toEqual({
       label: 'Use A',
+      recommended: true,
+    })
+    expect(splitOption('Use A (recommended). It is faster.')).toEqual({
+      label: 'Use A. It is faster.',
       recommended: true,
     })
     expect(splitOption('Use B')).toEqual({ label: 'Use B', recommended: false })

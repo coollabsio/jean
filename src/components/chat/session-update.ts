@@ -1,6 +1,6 @@
 const HEADER = '[Jean session update]'
-const FOOTER =
-  'Use read_session_messages for a full transcript. Reply briefly; the user sees sub-session status in the side panel.'
+/** Start of the footer. The text after it is different in older sessions. */
+const FOOTER = 'Use read_session_messages for a full transcript.'
 
 export const SESSION_UPDATE_STATUSES = [
   'done',
@@ -67,7 +67,9 @@ export function parseSessionUpdates(text: string): SessionUpdate[] | null {
   let lines = text.replace(/\r\n?/g, '\n').trim().split('\n')
   if (lines[0]?.trim() !== HEADER) return null
   // Text below the footer is a note for the model only
-  const footer = lines.map(line => line.trim()).lastIndexOf(FOOTER)
+  const footer = lines
+    .map(line => line.trim().startsWith(FOOTER))
+    .lastIndexOf(true)
   if (footer >= 0) lines = lines.slice(0, footer)
 
   const blocks: string[][] = []

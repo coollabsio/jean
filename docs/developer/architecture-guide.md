@@ -342,12 +342,12 @@ still working (armed and not waiting for the user) or when this child needs
 the user. Outcomes are marked reported before the push, so a crash in between
 drops that update instead of resending it on every restart; the startup sweep
 also flushes leads whose children hold unreported outcomes. A different lead
-arming a child first flushes the previous lead's pending outcome. The queued
-message carries `includeRecap: false`, which the drain passes to the send, so
-the update turn writes no recap table. The text is one block per child
+arming a child first flushes the previous lead's pending outcome. The update
+turn has the same recap rules as a normal turn, so its questions and next steps
+show as buttons. The text is one block per child
 (`[Jean session update]`, `session`, `worktree`, `name` and `status` header
 lines, `---`, then the error and last reply) joined by blank lines, then a
-footer telling the model to reply briefly. The frontend
+footer telling the model to give the results in its recap. The frontend
 (`src/components/chat/session-update.ts`) parses every block; the chat shows
 the update as one muted line (a click expands each reply), and the lead's sub-sessions live in `SubSessionPanel.tsx`: a
 strip above the composer, unfolded by default on desktop and folded on mobile.

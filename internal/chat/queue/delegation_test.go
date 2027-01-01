@@ -165,7 +165,7 @@ func TestSecondOriginIsRefusedWhileArmedAndAllowedAfterReport(t *testing.T) {
 	}
 }
 
-func TestArmedRunEndEnqueuesOneUpdateWithoutRecapAndDisarms(t *testing.T) {
+func TestArmedRunEndEnqueuesOneUpdateWithRecapRulesAndDisarms(t *testing.T) {
 	e := newEnv(t)
 	e.lead("root")
 	e.child("child")
@@ -193,8 +193,11 @@ func TestArmedRunEndEnqueuesOneUpdateWithoutRecapAndDisarms(t *testing.T) {
 	}
 	req, err := sendRequest(e.rt, q[0], "")
 	must(t, err)
-	if req.IncludeRecap == nil || *req.IncludeRecap {
-		t.Fatal("update turn includes the recap")
+	if req.IncludeRecap != nil && !*req.IncludeRecap {
+		t.Fatal("update turn has no recap rules")
+	}
+	if req.ParallelExecutionPrompt == nil {
+		t.Fatal("update turn cannot propose next steps")
 	}
 	l := e.link("child")
 	if l.Armed || l.Outcome.Status != model.DelegationDone || l.Outcome.ReportedAt == nil {

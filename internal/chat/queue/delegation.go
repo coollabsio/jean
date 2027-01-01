@@ -35,7 +35,9 @@ const (
 	updateHeader = "[Jean session update]"
 	// For the lead, on a reply that is not complete.
 	fullReplyHint = "read_session_messages with limit 1 has the full reply."
-	updateFooter  = "Use read_session_messages for a full transcript. Reply briefly; the user sees sub-session status in the side panel."
+	// The frontend (session-update.ts) finds the footer by its first sentence
+	// and hides all lines from there.
+	updateFooter = "Use read_session_messages for a full transcript. The user does not see these replies in full: give the results in your recap."
 )
 
 // flushMu: one flush at a time, so two children ending together cannot both
@@ -606,9 +608,10 @@ func isUpdateMessage(message model.Value) bool {
 }
 
 // updateMessage is a queued message without attachments. Model, mode and
-// backend stay unset so the lead's own selections apply; includeRecap false
-// keeps the recap table out of the update turn. defaultMcpConfig gives the
-// turn the session's enabled MCP servers, as a UI send would.
+// backend stay unset so the lead's own selections apply. The turn has the recap
+// rules of a normal turn: the chat reads questions and next steps in their
+// format. defaultMcpConfig gives the turn the session's enabled MCP servers, as
+// a UI send would.
 func updateMessage(text, executionMode string) (model.Value, error) {
 	message := map[string]any{
 		"id":               core.NewUUID(),
@@ -617,7 +620,6 @@ func updateMessage(text, executionMode string) (model.Value, error) {
 		"pendingFiles":     []any{},
 		"pendingSkills":    []any{},
 		"pendingTextFiles": []any{},
-		"includeRecap":     false,
 		"defaultMcpConfig": true,
 	}
 	if executionMode != "" {

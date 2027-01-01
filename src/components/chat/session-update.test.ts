@@ -6,7 +6,7 @@ import {
 } from './session-update'
 
 const FOOTER =
-  'Use read_session_messages for a full transcript. Reply briefly; the user sees sub-session status in the side panel.'
+  'Use read_session_messages for a full transcript. The user does not see these replies in full: give the results in your recap.'
 
 const ONE = [
   '[Jean session update]',
@@ -139,6 +139,14 @@ describe('describeSessionUpdates', () => {
       ])
     ).toBe('Write changelog finished, Session asking a question')
   })
+})
+
+it('removes the footer of updates from older Jean versions', () => {
+  const old =
+    'Use read_session_messages for a full transcript. Reply briefly; the user sees sub-session status in the side panel.'
+  expect(parseSessionUpdates(ONE.replace(FOOTER, old))).toEqual(
+    parseSessionUpdates(ONE)
+  )
 })
 
 it('ignores the note for the main session below the footer', () => {
