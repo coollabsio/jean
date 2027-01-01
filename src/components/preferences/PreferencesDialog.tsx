@@ -90,10 +90,12 @@ function SettingsServerSelect({
   value,
   onValueChange,
   hasLocal,
+  className,
 }: {
   value: string
   onValueChange: (serverId: string) => void
   hasLocal: boolean
+  className?: string
 }) {
   const remoteConnections = useRemoteConnections()
   const serverSnapshots = useServerConnectionSnapshots()
@@ -102,7 +104,10 @@ function SettingsServerSelect({
       <SelectTrigger
         size="sm"
         aria-label="Settings server"
-        className="w-full rounded-lg border-border/50 bg-muted/50 px-2 text-xs text-muted-foreground shadow-none hover:bg-muted/80 hover:text-foreground"
+        className={cn(
+          'w-full rounded-lg border-border/50 bg-muted/50 px-2 text-xs text-muted-foreground shadow-none hover:bg-muted/80 hover:text-foreground',
+          className
+        )}
       >
         <SelectValue />
       </SelectTrigger>
@@ -626,6 +631,14 @@ export function PreferencesDialog() {
           aria-describedby={undefined}
           aria-modal={true}
           onEscapeKeyDown={handleDialogEscape}
+          onOpenAutoFocus={e => {
+            // Keep focus off the server select: typing there switches servers.
+            // The search input is hidden on mobile, so focus() does nothing.
+            searchInputRef.current?.focus()
+            if (document.activeElement === searchInputRef.current) {
+              e.preventDefault()
+            }
+          }}
           className="flex h-dvh max-h-dvh w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:h-[94dvh] sm:max-h-[94dvh] sm:w-[96vw] sm:max-w-[96vw] sm:rounded-lg sm:border"
         >
           <DialogTitle className="sr-only">Settings</DialogTitle>
@@ -634,11 +647,16 @@ export function PreferencesDialog() {
               collapsible="none"
               className="hidden md:flex border-r border-border"
             >
-              <div className="flex h-14 shrink-0 items-center px-4 text-sm font-semibold">
-                Jean{' '}
-                <span className="ml-2 font-normal text-muted-foreground">
-                  Settings
-                </span>
+              <div className="flex h-14 shrink-0 items-center gap-2.5 pl-4 pr-3 text-sm font-semibold">
+                Jean
+                {showServerTarget && (
+                  <SettingsServerSelect
+                    value={resolvedServerId}
+                    onValueChange={handleSettingsServerChange}
+                    hasLocal={hasLocal}
+                    className="w-auto min-w-0 gap-1.5 rounded-md border-border bg-muted font-medium text-foreground hover:bg-accent data-[size=sm]:h-7 dark:bg-input/60 dark:hover:bg-input"
+                  />
+                )}
               </div>
               <div className="px-3 pb-3">
                 <PreferencesSearchBar
@@ -658,15 +676,6 @@ export function PreferencesDialog() {
                   containerRef={searchContainerRef}
                 />
               </div>
-              {showServerTarget && (
-                <div className="px-3 pb-1 pt-3">
-                  <SettingsServerSelect
-                    value={resolvedServerId}
-                    onValueChange={handleSettingsServerChange}
-                    hasLocal={hasLocal}
-                  />
-                </div>
-              )}
               <SidebarContent>
                 <SidebarGroup>
                   <SidebarGroupContent>

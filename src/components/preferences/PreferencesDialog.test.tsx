@@ -241,6 +241,8 @@ describe('PreferencesDialog', () => {
     })
     if (!selector) throw new Error('no settings server selector')
     expect(selector).toHaveTextContent('Local')
+    // Typing on a focused select switches servers, so it must not get focus.
+    expect(selector).not.toHaveFocus()
     await user.click(selector)
     await user.click(screen.getByRole('option', { name: 'Dev Server' }))
 
