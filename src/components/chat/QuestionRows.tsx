@@ -5,15 +5,14 @@ import type { InlineQuestion } from './inline-question-utils'
 
 /**
  * The panel for everything the user can pick below a message. Its own surface
- * and title bar keep it apart from the text of the chat.
+ * keeps it apart from the text of the chat.
  */
 export function PickPanel({
   title,
-  hint,
   children,
 }: {
+  /** For screen readers only */
   title: string
-  hint?: string
   children: ReactNode
 }) {
   return (
@@ -21,12 +20,6 @@ export function PickPanel({
       aria-label={title}
       className="mt-3 w-full overflow-hidden rounded-lg border border-border bg-card text-sm dark:bg-[color-mix(in_oklab,var(--background),white_4%)]"
     >
-      <div className="flex items-baseline gap-2 border-b border-border/40 bg-muted/40 px-4 py-2">
-        <span className="shrink-0 text-foreground">{title}</span>
-        {hint && (
-          <span className="truncate text-xs text-muted-foreground">{hint}</span>
-        )}
-      </div>
       {children}
     </section>
   )
@@ -48,9 +41,9 @@ export const pickRowClass = (picked: boolean) =>
       : 'has-enabled:hover:bg-muted/60'
   )
 
-/** The button that fills a `pickRowClass` row */
+/** The button that fills a `pickRowClass` row, indented below its heading */
 export const PICK_BUTTON_CLASS =
-  'flex w-full min-w-0 items-start gap-2.5 px-4 py-2 text-left enabled:cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:opacity-60'
+  'flex w-full min-w-0 items-start gap-2.5 py-2 pr-4 pl-8 text-left enabled:cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:opacity-60'
 
 /** Questions with one row per option, for a `PickPanel`. */
 export function QuestionRows({
@@ -77,10 +70,10 @@ export function QuestionRows({
         className={PICK_GROUP_CLASS}
       >
         <div className="px-4 pt-3 pb-2">
-          <p className="text-foreground">
+          <p className="font-semibold text-foreground">
             {title}
             {q.multiple && (
-              <span className="ml-1.5 text-xs text-muted-foreground">
+              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
                 pick one or more
               </span>
             )}

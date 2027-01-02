@@ -29,10 +29,7 @@ export function InlineQuestionOptions({
   const anyPick = picks.some(selected => selected.length > 0)
 
   return (
-    <PickPanel
-      title={questions.length === 1 ? 'Question' : 'Questions'}
-      hint={sendOnClick ? 'A click sends the answer' : undefined}
-    >
+    <PickPanel title={questions.length === 1 ? 'Question' : 'Questions'}>
       <QuestionRows
         questions={questions}
         picks={picks}

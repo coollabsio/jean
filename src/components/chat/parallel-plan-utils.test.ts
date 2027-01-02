@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { parseInlineQuestions } from './inline-question-utils'
 import {
   directStart,
+  nextStepsAsText,
+  nextStepsUsed,
   ownTasksMessage,
   partFiles,
   planMessage,
@@ -204,4 +206,46 @@ describe('directStart', () => {
     expect(message).not.toContain('delegate_task')
     expect(ownTasksMessage(work)).toBeNull()
   })
+})
+
+it('shows the tasks as a list without boxes and files', () => {
+  expect(
+    nextStepsAsText(
+      'Two.\n\n```parallel\n[x] F1: fix $& a. Files: a.go\n[ ] (this session) Merge\n```\n\nEnd.'
+    )
+  ).toBe(
+    'Two.\n\n**Next steps**\n\n- F1: fix $& a.\n- Merge (this session)\n\nEnd.'
+  )
+  expect(nextStepsAsText('No tasks.')).toBe('No tasks.')
+})
+
+describe('nextStepsUsed', () => {
+  const questions = [
+    { question: 'Which mode?', options: ['Grid', 'List'], multiple: false },
+  ]
+  const tasks = [{ text: 'F1: fix a. Files: a.go', picked: true, own: false }]
+
+  it.each([
+    '2',
+    '1, 2',
+    '1 and 2',
+    '2. List',
+    'option 1: but later',
+    'Scope?\nNo answer\n\nWhich mode?\n2. List',
+  ])('takes "%s" as an answer', reply => {
+    expect(nextStepsUsed(questions, [], reply)).toBe(true)
+    expect(nextStepsUsed([], tasks, reply)).toBe(false)
+  })
+
+  it.each([
+    'Do these tasks:\n\n1. F1: fix a. Files: a.go',
+    '[Jean started sub-sessions]\n- F1 \u00b7 m',
+  ])('takes "%s" as a start', reply =>
+    expect(nextStepsUsed([], tasks, reply)).toBe(true)
+  )
+
+  it.each(['also check the docs', '2 more things to check', '2nd idea: wait'])(
+    'takes "%s" as another prompt',
+    reply => expect(nextStepsUsed(questions, tasks, reply)).toBe(false)
+  )
 })

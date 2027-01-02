@@ -7,12 +7,7 @@ import {
 } from 'react'
 import { notifyManager, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import {
-  ChevronDown,
-  GitFork,
-  MessageSquare,
-  MoreHorizontal,
-} from '@/components/icons/reicon'
+import { ChevronDown, MoreHorizontal } from '@/components/icons/reicon'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup, ButtonGroupSeparator } from '@/components/ui/button-group'
 import {
@@ -95,18 +90,8 @@ const OPTION_TRIGGER_CLASS =
 
 /** Where the tasks run */
 const TASK_GROUPS = [
-  {
-    own: true,
-    label: 'In this session',
-    hint: 'Runs here',
-    Icon: MessageSquare,
-  },
-  {
-    own: false,
-    label: 'In parallel',
-    hint: 'One sub-agent per task',
-    Icon: GitFork,
-  },
+  { own: true, label: 'In this session' },
+  { own: false, label: 'In parallel' },
 ]
 
 const plural = (count: number, noun: string) =>
@@ -303,13 +288,6 @@ export function ParallelPlanCard({
   )
   const delegated = chosen.filter(task => task.delegated)
   const answered = picks.some(selected => selected.length > 0)
-  const ownCount = chosen.length - delegated.length
-  const summary = [
-    delegated.length > 0 && plural(delegated.length, 'sub-agent'),
-    ownCount > 0 && `${ownCount} here`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
   const canStart =
     delegated.length === 0 ||
     (backends.includes(worker.backend) &&
@@ -428,7 +406,7 @@ export function ParallelPlanCard({
           <div
             className={cn(
               'max-w-full md:shrink-0 md:py-2 md:pr-4',
-              ownModel && 'max-md:px-4 max-md:pb-2',
+              ownModel && 'max-md:pr-4 max-md:pb-2 max-md:pl-8',
               overlaysIds &&
                 'absolute top-0 right-0 md:pointer-fine:opacity-0 md:pointer-fine:group-focus-within/part:opacity-100 md:pointer-fine:group-hover/part:opacity-100 md:pointer-fine:has-data-[state=open]:opacity-100'
             )}
@@ -455,15 +433,7 @@ export function ParallelPlanCard({
   }
 
   return (
-    <PickPanel
-      title="Next steps"
-      hint={[
-        questions.length > 0 && plural(questions.length, 'question'),
-        plural(tasks.length, 'task'),
-      ]
-        .filter(Boolean)
-        .join(' · ')}
-    >
+    <PickPanel title="Next steps">
       <QuestionRows
         questions={questions}
         picks={picks}
@@ -474,7 +444,7 @@ export function ParallelPlanCard({
           )
         }
       />
-      {TASK_GROUPS.map(({ own, label, hint, Icon }) => {
+      {TASK_GROUPS.map(({ own, label }) => {
         const indexes = tasks.flatMap((task, i) =>
           task.own === own ? [i] : []
         )
@@ -503,11 +473,14 @@ export function ParallelPlanCard({
                 }
                 className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
-                <Icon className="size-4 shrink-0 text-muted-foreground" />
-                <span className="shrink-0 text-foreground">{label}</span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {isFolded ? `${pickedCount} of ${indexes.length}` : hint}
+                <span className="shrink-0 font-semibold text-foreground">
+                  {label}
                 </span>
+                {isFolded && (
+                  <span className="truncate text-xs text-muted-foreground">
+                    {`${pickedCount} of ${indexes.length}`}
+                  </span>
+                )}
                 <ChevronDown
                   className={cn(
                     'size-3.5 shrink-0 text-muted-foreground transition-transform',
@@ -542,10 +515,7 @@ export function ParallelPlanCard({
           </div>
         )
       })}
-      <div className="flex items-center gap-1 px-4 py-2.5">
-        <span className="mr-auto min-w-0 truncate text-xs text-muted-foreground">
-          {summary}
-        </span>
+      <div className="flex items-center justify-end gap-1 px-4 py-2.5">
         {delegated.length > 0 && (
           <PickerPopover
             open={optionsOpen}

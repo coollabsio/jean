@@ -8,7 +8,7 @@ import {
 } from './inline-question-utils'
 import { InlineQuestionOptions } from './InlineQuestionOptions'
 import { ParallelPlanCard } from './ParallelPlanCard'
-import { splitParallelPlan } from './parallel-plan-utils'
+import { nextStepsAsText, splitParallelPlan } from './parallel-plan-utils'
 import { cn } from '@/lib/utils'
 import { copyToClipboard } from '@/lib/clipboard'
 import { Markdown } from '@/components/ui/markdown'
@@ -265,9 +265,10 @@ export const MessageItem = memo(function MessageItem({
   const shownParallelPlan = skipToolCalls ? null : parallelPlan
   // The question buttons and the parallel card replace the same text
   const withoutShownQuestion = (text: string) => {
+    if (message.role === 'user') return text
     const rest = shownParallelPlan
       ? (splitParallelPlan(text)?.rest ?? text)
-      : text
+      : nextStepsAsText(text)
     return shownInlineQuestion
       ? withoutInlineQuestions(rest, shownInlineQuestion)
       : rest
@@ -629,7 +630,7 @@ export const MessageItem = memo(function MessageItem({
                                 >
                                   {item.key === lastVisibleTextKey
                                     ? withoutShownQuestion(info.text)
-                                    : info.text}
+                                    : nextStepsAsText(info.text)}
                                 </Markdown>
                                 {item.key === lastVisibleTextKey &&
                                   !hasScreenshots &&

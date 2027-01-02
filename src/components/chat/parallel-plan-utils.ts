@@ -1,4 +1,6 @@
 import type { ParallelReviewMode } from '@/types/preferences'
+import type { InlineQuestion } from './inline-question-utils'
+import { parseParallelStart } from './session-update'
 
 /** The recap's `parallel` block: one task of the open work per line. */
 const BLOCK_RE = /^```parallel[ \t]*\n([\s\S]*?)\n```[ \t]*$/m
@@ -295,4 +297,45 @@ export function planMessage(work: PickedWork): string {
   }
   blocks.push(...leftOut(work))
   return blocks.join('\n\n')
+}
+
+/**
+ * `text` with the tasks as a readable list. For messages without the card, where
+ * the block would show as code.
+ */
+export function nextStepsAsText(text: string): string {
+  const tasks = splitParallelPlan(text)?.tasks
+  if (!tasks) return text
+  const items = tasks.map(task => {
+    const { title, detail } = splitPart(task.text)
+    return `- ${title}${detail && `: ${detail}`}${task.own ? ' (this session)' : ''}`
+  })
+  return text.replace(BLOCK_RE, () =>
+    ['**Next steps**', '', ...items].join('\n')
+  )
+}
+
+/** A typed answer: "2", "1, 3", "1 and 2", "2. List", "option 1: but later" */
+const TYPED_ANSWER_RE =
+  /^\s*(?:option\s+)?\d{1,2}\s*(?:$|[.,):;&+]|(?:and\s+)?\d)/i
+
+/**
+ * True when `reply`, the next user message, answers the questions of a message
+ * or starts its tasks.
+ */
+export function nextStepsUsed(
+  questions: InlineQuestion[],
+  tasks: PlanTask[],
+  reply: string
+): boolean {
+  return (
+    (questions.length > 0 && TYPED_ANSWER_RE.test(reply)) ||
+    questions.some(q =>
+      q.options.some((option, index) =>
+        reply.includes(`${q.question}\n${index + 1}. ${option}`)
+      )
+    ) ||
+    (tasks.length > 0 && parseParallelStart(reply) !== null) ||
+    tasks.some(({ text }) => reply.includes(text))
+  )
 }

@@ -561,6 +561,54 @@ describe('CompactMessageList', () => {
     ).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['a text-only reply', []],
+    ['a reply with tools', ['tool-1']],
+  ])('keeps open questions and tasks of %s as text', (_, tools) => {
+    const text =
+      '## Recap\n\nI read it.\n\nWhich mode?\nReply with a number:\n1. Grid\n2. List\n\n```parallel\n[x] F1: Fix a. Files: a.go\n```'
+    const asked = [
+      message('user-1', 'user', 100, 'add modes'),
+      message('assistant-1', 'assistant', 104, text, {
+        tool_calls: tools.map(id => ({ id, name: 'Read', input: {} })),
+        content_blocks: [
+          ...tools.map(id => ({ type: 'tool_use' as const, tool_call_id: id })),
+          { type: 'text', text },
+        ],
+      }),
+    ]
+    const other = [
+      message('user-2', 'user', 110, 'also look at the docs'),
+      message('assistant-2', 'assistant', 114, 'The docs are fine.'),
+    ]
+    renderCompact([...asked, ...other], { onSendAnswer: vi.fn() })
+    // The activity row also starts with the text
+    expect(screen.getByText(/^Which mode\?/)).toBeVisible()
+    expect(screen.getByText('List')).toBeVisible()
+    expect(screen.getByText('F1: Fix a.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /List$/ })).toBeNull()
+  })
+
+  it('folds a reply with tools after an answer', () => {
+    const text =
+      '## Recap\n\nI read it.\n\nWhich mode?\nReply with a number:\n1. Grid\n2. List'
+    renderCompact(
+      [
+        message('user-1', 'user', 100, 'add modes'),
+        message('assistant-1', 'assistant', 104, text, {
+          tool_calls: [{ id: 'tool-1', name: 'Read', input: {} }],
+          content_blocks: [
+            { type: 'tool_use', tool_call_id: 'tool-1' },
+            { type: 'text', text },
+          ],
+        }),
+        message('user-2', 'user', 110, '2. List'),
+      ],
+      { onSendAnswer: vi.fn() }
+    )
+    expect(screen.queryByText('I read it.')).toBeNull()
+  })
+
   it('summarizes fragmented PI text deltas as one meaningful line', () => {
     renderCompact([
       message('user-1', 'user', 100, 'create and edit a file'),

@@ -62,7 +62,12 @@ import {
 } from './inline-question-utils'
 import { InlineQuestionOptions } from './InlineQuestionOptions'
 import { ParallelPlanCard } from './ParallelPlanCard'
-import { splitParallelPlan, type PlanTask } from './parallel-plan-utils'
+import {
+  nextStepsAsText,
+  nextStepsUsed,
+  splitParallelPlan,
+  type PlanTask,
+} from './parallel-plan-utils'
 import {
   TOOL_CALL_ROW_CLASS,
   TOOL_CALL_DETAIL_PILL_CLASS,
@@ -134,6 +139,11 @@ type RenderItem =
       /** Numbered question that the latest text asks ("reply with a number") */
       inlineQuestion: InlineQuestions | null
       planTasks: PlanTask[] | null
+      /**
+       * The text with the questions and tasks in it, when the next prompt did
+       * not answer or start them. It stays visible below the folded activity.
+       */
+      openText: string | null
     }
   | { kind: 'question'; message: ChatMessage; globalIndex: number }
   | {
@@ -838,13 +848,29 @@ export const CompactMessageList = memo(
           const asked = shown ? parseInlineQuestions(shown) : null
           const askedBefore =
             !asked && text && text !== recap ? parseInlineQuestions(text) : null
+          const inlineQuestion = asked ?? askedBefore
+          const planTasks = plan?.tasks ?? null
+          // Only the end of a turn has open questions, not text inside it
+          const next = messages[last.globalIndex + 1]
+          const isOpen =
+            (inlineQuestion !== null || planTasks !== null) &&
+            next?.role === 'user' &&
+            !nextStepsUsed(
+              inlineQuestion?.questions ?? [],
+              planTasks ?? [],
+              next.content
+            )
           items.push({
             kind: 'compact',
             messages: buffer,
             key: compactKey,
             latestText: asked?.rest ?? shown,
-            inlineQuestion: asked ?? askedBefore,
-            planTasks: plan?.tasks ?? null,
+            inlineQuestion,
+            planTasks,
+            openText:
+              isOpen && text && recap
+                ? nextStepsAsText(askedBefore ? text : recap)
+                : null,
           })
           buffer = []
         }
@@ -1177,22 +1203,23 @@ export const CompactMessageList = memo(
             const isLatestCompact =
               renderItems.length > 0 &&
               renderItems[renderItems.length - 1] === item
+            const shownText = isLatestCompact ? item.latestText : item.openText
             const latestTextIsRecap =
-              Boolean(item.latestText) &&
-              RECAP_HEADING_RE.test(item.latestText ?? '')
+              Boolean(shownText) && RECAP_HEADING_RE.test(shownText ?? '')
             const hasCancelledMessage = item.messages.some(
               ({ message }) => message.cancelled
             )
             const showLatestText =
-              isLatestCompact &&
               !hasCancelledMessage &&
-              Boolean(item.latestText) &&
-              !(latestTextIsRecap && latestRunHasPlan)
+              Boolean(shownText) &&
+              !(isLatestCompact && latestTextIsRecap && latestRunHasPlan)
             const surfaceRecap = latestTextIsRecap && showLatestText
-            const inlineQuestion = item.inlineQuestion
+            // Only the last message has the panel
+            const inlineQuestion = isLatestCompact ? item.inlineQuestion : null
+            const planTasks = isLatestCompact ? item.planTasks : null
             const latestText = latestTextIsRecap
-              ? (item.latestText ?? '').replace(RECAP_HEADING_RE, '').trim()
-              : (item.latestText ?? '')
+              ? (shownText ?? '').replace(RECAP_HEADING_RE, '').trim()
+              : (shownText ?? '')
             const latestTextMarkdown = (
               <MessageThreadContextMenu
                 messageText={latestText}
@@ -1223,16 +1250,16 @@ export const CompactMessageList = memo(
                 {showLatestText && (
                   <div className="pb-4">
                     {latestTextMarkdown}
-                    {inlineQuestion && !item.planTasks && onSendAnswer && (
+                    {inlineQuestion && !planTasks && onSendAnswer && (
                       <InlineQuestionOptions
                         questions={inlineQuestion.questions}
                         disabled={isSending}
                         onSend={onSendAnswer}
                       />
                     )}
-                    {item.planTasks && onSendAnswer && (
+                    {planTasks && onSendAnswer && (
                       <ParallelPlanCard
-                        tasks={item.planTasks}
+                        tasks={planTasks}
                         questions={inlineQuestion?.questions}
                         worktreeId={worktreeId}
                         sessionId={sessionId}

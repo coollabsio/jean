@@ -424,9 +424,13 @@ Each piece of work is in one place only: tasks are in the block, and questions
 are only for decisions. The chat removes the block from the text of the last
 message and shows `ParallelPlanCard`, which also shows the numbered questions of
 that message (`QuestionRows`). Without a `parallel` block,
-`InlineQuestionOptions` shows them. The card groups the tasks by where
+`InlineQuestionOptions` shows them. Earlier messages have no
+panel: their questions are normal text and the tasks are a "Next steps" list
+(`nextStepsAsText`). In the compact view, the text of an earlier reply with tools
+stays visible when the next prompt did not use its questions or tasks
+(`nextStepsUsed`). The card groups the tasks by where
 they run ("In this session", "In parallel"). Both use `PickPanel`, which has its
-own surface and title bar, so that the options do not look like chat text. A
+own surface, so that the options do not look like chat text. A
 highlighted row is a picked one;
 no option of a question is picked for the user, also not a "(Recommended)" one.
 The user picks the tasks and how they run:
