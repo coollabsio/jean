@@ -243,6 +243,9 @@ export function usePlanApproval({
       // refetch triggered by the self-received session:setting-changed event
       // returns the already-updated backend data (prevents stale overwrites
       // of optimistic TanStack cache on web access).
+      // Mark it now: the calls below clear the waiting state, and the Inbox
+      // would show the session in Recent until the send starts.
+      addSendingSession(sessionId)
       const markPromise = messageId
         ? markPlanApproved(
             worktreeId,
@@ -293,7 +296,6 @@ export function usePlanApproval({
         .finally(() => {
           setLastSentMessage(sessionId, message)
           setError(sessionId, null)
-          addSendingSession(sessionId)
           setSelectedModel(sessionId, model)
           setExecutingMode(sessionId, permissionMode)
 
@@ -456,6 +458,9 @@ export function usePlanApproval({
 
       // Chain: mark_plan_approved → update_session_state → broadcast → sendMessage
       // See handlePlanApproval comment for why sequencing matters.
+      // Mark it now: the calls below clear the waiting state, and the Inbox
+      // would show the session in Recent until the send starts.
+      addSendingSession(sessionId)
       const markPromise = messageId
         ? markPlanApproved(
             worktreeId,
@@ -506,7 +511,6 @@ export function usePlanApproval({
         .finally(() => {
           setLastSentMessage(sessionId, message)
           setError(sessionId, null)
-          addSendingSession(sessionId)
           setSelectedModel(sessionId, model)
           setExecutingMode(sessionId, 'yolo')
 

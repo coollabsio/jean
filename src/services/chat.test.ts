@@ -33,6 +33,7 @@ import { useUIStore } from '@/store/ui-store'
 import { useTerminalStore } from '@/store/terminal-store'
 import { toast } from 'sonner'
 import { disposeTerminal } from '@/lib/terminal-instances'
+import { isUnreadSession } from '@/components/unread/unread-utils'
 import type { Session } from '@/types/chat'
 
 const toastMock = toast as unknown as {
@@ -50,6 +51,8 @@ describe('touchRecentSessionCaches', () => {
         order: 0,
         created_at: timestamp,
         updated_at: timestamp,
+        last_opened_at: timestamp,
+        last_run_status: 'completed' as const,
         messages: [],
       },
       lastActivityAt: timestamp,
@@ -70,6 +73,10 @@ describe('touchRecentSessionCaches', () => {
     expect(result?.items.map(item => item.session.id)).toEqual(['old', 'new'])
     expect(result?.items[0]?.lastActivityAt).toBe(300)
     expect(result?.items[0]?.session.last_message_at).toBe(300)
+    // Unread would move the row to "Needs you" before "Working".
+    const sent = result?.items[0]?.session
+    expect(sent && isUnreadSession(sent)).toBe(false)
+    expect(sent?.last_run_status).toBe('running')
   })
 })
 

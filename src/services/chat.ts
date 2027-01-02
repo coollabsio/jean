@@ -90,6 +90,11 @@ export function touchRecentSessionCaches(
                   ...item.session,
                   last_message_at: timestamp,
                   updated_at: timestamp,
+                  // The new time with the old run status reads as unread and
+                  // flashes the row in "Needs you" before "Working".
+                  last_run_status: 'running' as const,
+                  waiting_for_input: false,
+                  is_reviewing: false,
                 },
               }
             : item
