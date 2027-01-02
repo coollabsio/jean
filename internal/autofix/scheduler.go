@@ -744,11 +744,7 @@ func yoloRequest(entry pendingYolo) backend.SendRequest {
 // select yolo. It writes the session directly because update_session_state
 // over dispatch reads a null field as "unchanged", not "clear".
 func enterYoloState(rt *core.Runtime, entry pendingYolo) error {
-	err := store.WithSessionsMut(rt, entry.worktreeID, func(sessions *model.WorktreeSessions) error {
-		session := sessions.FindSession(entry.sessionID)
-		if session == nil {
-			return nil // already removed
-		}
+	err := store.WithSessionMut(rt, entry.worktreeID, entry.sessionID, func(session *model.Session) error {
 		session.IsReviewing = false
 		if session.StatusOverride != nil && *session.StatusOverride == "review" {
 			session.StatusOverride = nil
@@ -761,7 +757,7 @@ func enterYoloState(rt *core.Runtime, entry pendingYolo) error {
 		session.SetExecutionPolicy(&mode)
 		return nil
 	})
-	if err != nil {
+	if err != nil && !errors.Is(err, store.ErrSessionNotFound) { // already removed
 		return err
 	}
 	store.EmitSessionsCacheInvalidation(rt)

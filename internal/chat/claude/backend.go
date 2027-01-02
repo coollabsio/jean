@@ -2,6 +2,7 @@ package claude
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"runtime"
@@ -128,12 +129,14 @@ func shouldClearStaleResumedSession(resuming bool, resp response) bool {
 }
 
 func clearStaleSessionID(rt *core.Runtime, worktreeID, sessionID string) error {
-	return store.WithSessionsMut(rt, worktreeID, func(sessions *model.WorktreeSessions) error {
-		if session := sessions.FindSession(sessionID); session != nil {
-			session.ClaudeSessionID = nil
-		}
+	err := store.WithSessionMut(rt, worktreeID, sessionID, func(session *model.Session) error {
+		session.ClaudeSessionID = nil
 		return nil
 	})
+	if errors.Is(err, store.ErrSessionNotFound) {
+		return nil
+	}
+	return err
 }
 
 // executeDetached spawns one detached Claude run and tails it.

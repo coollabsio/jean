@@ -68,13 +68,12 @@ func CreateSession(ctx context.Context, rt *core.Runtime, a CreateSessionArgs) (
 		prefsMode = &prefs.DefaultExecutionMode
 	}
 
-	var created model.Session
-	err := store.WithSessionsMut(rt, a.WorktreeID, func(sessions *model.WorktreeSessions) error {
-		name := fmt.Sprintf("Session %d", sessions.NextSessionNumber())
+	created, err := store.AddSession(rt, a.WorktreeID, func(index *model.WorktreeIndex) model.Session {
+		name := fmt.Sprintf("Session %d", index.NextSessionNumber())
 		if a.Name != nil {
 			name = *a.Name
 		}
-		session := model.NewSession(name, uint32(len(sessions.Sessions)), backendEnum)
+		session := model.NewSession(name, uint32(len(index.Sessions)), backendEnum)
 		policy := store.DefaultExecutionPolicy(rt, a.WorktreeID, backendEnum, prefsMode)
 		session.SetExecutionPolicy(&policy)
 		if session.SelectedPermissionMode == nil {
@@ -91,12 +90,10 @@ func CreateSession(ctx context.Context, rt *core.Runtime, a CreateSessionArgs) (
 		if !a.terminal() {
 			session.SelectedModel = clonePtr(inheritedModel)
 		}
-		sessions.Sessions = append(sessions.Sessions, session)
-		if !a.Background || sessions.ActiveSessionID == nil {
-			sessions.ActiveSessionID = &session.ID
+		if !a.Background || index.ActiveSessionID == nil {
+			index.ActiveSessionID = &session.ID
 		}
-		created = session
-		return nil
+		return session
 	})
 	if err != nil {
 		return model.Session{}, err
@@ -197,11 +194,7 @@ type sessionNameResult struct {
 // the sessions invalidation.
 func RenameSession(rt *core.Runtime, worktreeID, sessionID, newName string) error {
 	var oldName string
-	err := store.WithSessionsMut(rt, worktreeID, func(sessions *model.WorktreeSessions) error {
-		session := sessions.FindSession(sessionID)
-		if session == nil {
-			return errSessionNotFound(sessionID)
-		}
+	err := store.WithSessionMut(rt, worktreeID, sessionID, func(session *model.Session) error {
 		session.SessionNamingCompleted = true
 		oldName, session.Name = session.Name, newName
 		return nil
@@ -375,9 +368,9 @@ func ReorderSessions(rt *core.Runtime, worktreeID string, sessionIDs []string) e
 
 // SetActiveSession selects a session tab and stamps its last_opened_at.
 func SetActiveSession(rt *core.Runtime, worktreeID, sessionID string) error {
-	err := store.WithSessionsMut(rt, worktreeID, func(sessions *model.WorktreeSessions) error {
+	err := store.WithIndexMut(rt, worktreeID, func(index *model.WorktreeIndex) error {
 		id := sessionID
-		sessions.ActiveSessionID = &id
+		index.ActiveSessionID = &id
 		return nil
 	})
 	if err != nil {

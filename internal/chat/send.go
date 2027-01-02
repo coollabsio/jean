@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strconv"
@@ -95,37 +96,31 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 		}
 	}
 
-	index, err := store.LoadSessions(rt, wid)
+	session, err := store.LoadSession(rt, wid, sid)
+	if errors.Is(err, store.ErrSessionNotFound) {
+		log.Printf("[SendChat] EXIT session=%s reason=session_not_found", sid)
+		events.Error(sessionNotFoundUserError)
+		index, _ := store.LoadIndex(rt, wid)
+		ids := make([]string, len(index.Sessions))
+		for i := range index.Sessions {
+			ids[i] = strconv.Quote(index.Sessions[i].ID)
+		}
+		err = fmt.Errorf("%w. Available sessions: [%s]", err, strings.Join(ids, ", "))
+	}
 	if err != nil {
 		return model.ChatMessage{}, notAccepted(err.Error())
 	}
 
 	// Never run deleted sessions or inactive worktrees (MCP, UI, queue);
 	// checked before any side effect.
-	if session := index.FindSession(sid); session != nil {
-		if err := ensureSessionCanRun(sid, session.ArchivedAt, wid, sessions.WorktreeArchivedAt(rt, wid)); err != nil {
-			log.Printf("[SendChat] REJECTED session=%s — %v", sid, err)
-			events.Error(err.Error())
-			return model.ChatMessage{}, notAccepted(err.Error())
-		}
+	if err := ensureSessionCanRun(sid, session.ArchivedAt, wid, sessions.WorktreeArchivedAt(rt, wid)); err != nil {
+		log.Printf("[SendChat] REJECTED session=%s — %v", sid, err)
+		events.Error(err.Error())
+		return model.ChatMessage{}, notAccepted(err.Error())
 	}
 
-	if reloaded, sendErr := startAutoNaming(rt, req, &index); sendErr != nil {
-		return model.ChatMessage{}, sendErr
-	} else if reloaded != nil {
-		index = *reloaded
-	}
-
-	session := index.FindSession(sid)
-	if session == nil {
-		ids := make([]string, len(index.Sessions))
-		for i := range index.Sessions {
-			ids[i] = strconv.Quote(index.Sessions[i].ID)
-		}
-		message := fmt.Sprintf("Session not found: %s. Available sessions: [%s]", sid, strings.Join(ids, ", "))
-		log.Printf("[SendChat] EXIT session=%s reason=session_not_found", sid)
-		events.Error(sessionNotFoundUserError)
-		return model.ChatMessage{}, notAccepted(message)
+	if err := startAutoNaming(rt, req, &session); err != nil {
+		return model.ChatMessage{}, notAccepted(err.Error())
 	}
 
 	userMessageID := core.NewUUID()
@@ -204,7 +199,7 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 		session.PiSessionID = nil
 	}
 
-	plan := planResume(rt, session, effectiveBackend, customProfileName)
+	plan := planResume(rt, &session, effectiveBackend, customProfileName)
 	messageForBackend := req.Message
 	if plan.handoff {
 		messageForBackend = buildHandoffMessage(rt, sid, wid, req.Message, plan, effectiveBackend, customProfileName)
@@ -301,7 +296,7 @@ func sendInner(ctx context.Context, rt *core.Runtime, req *backend.SendRequest) 
 	})
 	mcpConfig := req.MCPConfig
 	if mcpConfig == nil && req.DefaultMCPConfig {
-		mcpConfig = defaultMCPConfig(ctx, rt, session, wid, wpath, effectiveBackend, prefs)
+		mcpConfig = defaultMCPConfig(ctx, rt, &session, wid, wpath, effectiveBackend, prefs)
 	}
 	turn.MCPConfig = deref(turnMCPConfig(ctx, rt, sid, effectiveBackend, session.DevinLocation, mcpConfig))
 	if effectiveBackend == model.BackendMuse {
@@ -888,24 +883,25 @@ func clearClaudeGoalBanner(rt *core.Runtime, wid, sid string) {
 
 // startAutoNaming spawns session and/or branch naming on the first message.
 // Branch: the worktree's first user message ever, not attempted yet.
-// Session: this session's first user message, not attempted yet. It
-// returns the reloaded index when it changed the naming flags.
-func startAutoNaming(rt *core.Runtime, req *backend.SendRequest, index *model.WorktreeSessions) (*model.WorktreeSessions, *backend.SendError) {
+// Session: this session's first user message, not attempted yet.
+func startAutoNaming(rt *core.Runtime, req *backend.SendRequest, session *model.Session) error {
 	sid, wid := req.SessionID, req.WorktreeID
-	firstWorktreeMessage := !index.BranchNamingCompleted
-	for i := range index.Sessions {
-		firstWorktreeMessage = firstWorktreeMessage && sessionHasNoPriorUserMessages(&index.Sessions[i])
+	if !sessionHasNoPriorUserMessages(session) {
+		return nil
 	}
-	session := index.FindSession(sid)
-	firstSessionMessage := session != nil && !session.SessionNamingCompleted && sessionHasNoPriorUserMessages(session)
+	firstWorktreeMessage, err := isFirstWorktreeMessage(rt, wid)
+	if err != nil {
+		return err
+	}
+	firstSessionMessage := !session.SessionNamingCompleted
 	if !firstWorktreeMessage && !firstSessionMessage {
-		return nil, nil
+		return nil
 	}
 	prefs, err := preferences.Load(rt)
 	if err != nil {
 		// Flags stay unset, so a transient failure does not skip naming forever.
 		log.Printf("[Naming] Skipping auto-naming for session=%s: failed to load preferences: %v", sid, err)
-		return nil, nil
+		return nil
 	}
 	projects.ApplyEffectiveMagic(rt, &prefs, wid, "")
 	data, _ := projects.LoadProjectsData(rt)
@@ -942,35 +938,47 @@ func startAutoNaming(rt *core.Runtime, req *backend.SendRequest, index *model.Wo
 			ReasoningEffort:   prefs.MagicPromptEfforts.SessionNamingEffort,
 		})
 	}
-	if err := store.WithSessionsMut(rt, wid, func(w *model.WorktreeSessions) error {
-		if firstWorktreeMessage {
-			w.BranchNamingCompleted = true
+	if firstWorktreeMessage {
+		if err := store.WithIndexMut(rt, wid, func(index *model.WorktreeIndex) error {
+			index.BranchNamingCompleted = true
+			return nil
+		}); err != nil {
+			return err
 		}
-		if firstSessionMessage {
-			if s := w.FindSession(sid); s != nil {
-				s.SessionNamingCompleted = true
-			}
+	}
+	if firstSessionMessage {
+		return mutateSession(rt, wid, sid, func(s *model.Session) { s.SessionNamingCompleted = true })
+	}
+	return nil
+}
+
+// isFirstWorktreeMessage: branch naming was not attempted and no session of
+// the worktree has a user message. It stops at the first one that has.
+func isFirstWorktreeMessage(rt *core.Runtime, worktreeID string) (bool, error) {
+	index, err := store.LoadIndex(rt, worktreeID)
+	if err != nil || index.BranchNamingCompleted {
+		return false, err
+	}
+	for i := range index.Sessions {
+		s, err := store.LoadSession(rt, worktreeID, index.Sessions[i].ID)
+		if err == nil && !sessionHasNoPriorUserMessages(&s) {
+			return false, nil
 		}
-		return nil
-	}); err != nil {
-		return nil, notAccepted(err.Error())
 	}
-	reloaded, err := store.LoadSessions(rt, wid)
-	if err != nil {
-		return nil, notAccepted(err.Error())
-	}
-	return &reloaded, nil
+	return true, nil
 }
 
 // mutateSession changes one session of the worktree index; a missing
 // session is left alone.
 func mutateSession(rt *core.Runtime, wid, sid string, f func(*model.Session)) error {
-	return store.WithSessionsMut(rt, wid, func(w *model.WorktreeSessions) error {
-		if s := w.FindSession(sid); s != nil {
-			f(s)
-		}
+	err := store.WithSessionMut(rt, wid, sid, func(s *model.Session) error {
+		f(s)
 		return nil
 	})
+	if errors.Is(err, store.ErrSessionNotFound) {
+		return nil
+	}
+	return err
 }
 
 // loadPreferences loads the preferences, nil on error.

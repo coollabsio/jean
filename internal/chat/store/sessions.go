@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"reflect"
 	"time"
 
 	"github.com/coollabsio/jean/internal/chat/model"
@@ -19,12 +20,22 @@ import (
 // the session that delegated to it (one extra metadata read, only for
 // delegated sessions).
 func ClientSession(rt *core.Runtime, metadata *model.SessionMetadata) model.Session {
+	return clientSession(rt, metadata, map[string]*string{})
+}
+
+// clientSession keeps the names of the delegating sessions in originNames, so
+// that the children of one lead read it once.
+func clientSession(rt *core.Runtime, metadata *model.SessionMetadata, originNames map[string]*string) model.Session {
 	session := metadata.ToSession()
 	if link := session.DelegatedBy; link != nil {
-		link.OriginName = nil
-		if origin, err := LoadMetadata(rt, link.OriginSessionID); err == nil && origin != nil {
-			link.OriginName = core.Ptr(origin.Name)
+		name, known := originNames[link.OriginSessionID]
+		if !known {
+			if origin, err := LoadMetadata(rt, link.OriginSessionID); err == nil && origin != nil {
+				name = core.Ptr(origin.Name)
+			}
+			originNames[link.OriginSessionID] = name
 		}
+		link.OriginName = clonePtr(name)
 	}
 	return session
 }
@@ -76,13 +87,14 @@ func loadSessions(rt *core.Runtime, worktreeID string, withDeleted bool) (model.
 		return model.WorktreeSessions{}, err
 	}
 	sessions := make([]model.Session, 0, len(index.Sessions))
+	originNames := map[string]*string{}
 	for i := range index.Sessions {
 		entry := &index.Sessions[i]
 		if entry.ArchivedAt != nil && !withDeleted {
 			continue
 		}
 		if metadata, err := LoadMetadata(rt, entry.ID); err == nil && metadata != nil {
-			sessions = append(sessions, ClientSession(rt, metadata))
+			sessions = append(sessions, clientSession(rt, metadata, originNames))
 		} else {
 			sessions = append(sessions, sessionFromIndexEntry(rt, worktreeID, entry))
 		}
@@ -101,11 +113,101 @@ func worktreeSessions(index *model.WorktreeIndex, sessions []model.Session) mode
 	}
 }
 
+// ErrSessionNotFound: the worktree's index does not list the session.
+var ErrSessionNotFound = errors.New("Session not found")
+
+// sessionForEntry is the session of one index entry, without the name of its
+// delegating session. saved is false when it has no metadata yet.
+func sessionForEntry(rt *core.Runtime, worktreeID string, entry *model.SessionIndexEntry) (session model.Session, saved bool, err error) {
+	// Read without the metadata lock: files are replaced atomically, and
+	// syncSessionMetadata takes the lock for the write-back.
+	metadata, err := loadMetadataLocked(rt, entry.ID)
+	if err != nil {
+		return model.Session{}, false, err
+	}
+	if metadata == nil {
+		return sessionFromIndexEntry(rt, worktreeID, entry), false, nil
+	}
+	return metadata.ToSession(), true, nil
+}
+
+// LoadSession loads one session of a worktree, without the name of its
+// delegating session. It fails with ErrSessionNotFound.
+func LoadSession(rt *core.Runtime, worktreeID, sessionID string) (model.Session, error) {
+	index, err := LoadIndex(rt, worktreeID)
+	if err != nil {
+		return model.Session{}, err
+	}
+	entry := index.FindSession(sessionID)
+	if entry == nil {
+		return model.Session{}, fmt.Errorf("%w: %s", ErrSessionNotFound, sessionID)
+	}
+	session, _, err := sessionForEntry(rt, worktreeID, entry)
+	return session, err
+}
+
+// WithSessionMut changes one session of a worktree, in its metadata and its
+// index entry. It fails with ErrSessionNotFound. Use it instead of
+// WithSessionsMut for one session: its cost does not grow with the number of
+// sessions in the worktree.
+func WithSessionMut(rt *core.Runtime, worktreeID, sessionID string, f func(*model.Session) error) error {
+	lock := indexLock(worktreeID)
+	lock.Lock()
+	defer lock.Unlock()
+	index, err := loadIndexLocked(rt, worktreeID)
+	if err != nil {
+		return err
+	}
+	entry := index.FindSession(sessionID)
+	if entry == nil {
+		return fmt.Errorf("%w: %s", ErrSessionNotFound, sessionID)
+	}
+	session, saved, err := sessionForEntry(rt, worktreeID, entry)
+	if err != nil {
+		return err
+	}
+	before, beforeErr := model.MarshalCompact(session)
+	if err := f(&session); err != nil {
+		return err
+	}
+	if updated := model.IndexEntryFromSession(&session); !reflect.DeepEqual(*entry, updated) {
+		*entry = updated
+		if err := saveIndexLocked(rt, &index); err != nil {
+			return err
+		}
+	}
+	if saved && beforeErr == nil {
+		if now, err := model.MarshalCompact(session); err == nil && bytes.Equal(now, before) {
+			return nil
+		}
+	}
+	return syncSessionMetadata(rt, worktreeID, &session)
+}
+
+// AddSession adds the session that build makes to a worktree. build gets the
+// index and can change its active session. It does not read the other
+// sessions.
+func AddSession(rt *core.Runtime, worktreeID string, build func(*model.WorktreeIndex) model.Session) (model.Session, error) {
+	lock := indexLock(worktreeID)
+	lock.Lock()
+	defer lock.Unlock()
+	index, err := loadIndexLocked(rt, worktreeID)
+	if err != nil {
+		return model.Session{}, err
+	}
+	session := build(&index)
+	index.Sessions = append(index.Sessions, model.IndexEntryFromSession(&session))
+	if err := saveIndexLocked(rt, &index); err != nil {
+		return model.Session{}, err
+	}
+	return session, syncSessionMetadata(rt, worktreeID, &session)
+}
+
 // WithSessionsMut loads a worktree's sessions, applies f, and writes the
 // index and the metadata of every session f changed, all under the index
 // lock. Unchanged sessions are not written back: every write fsyncs, and
 // rewriting every session of a large worktree made each mutation take about
-// a second.
+// a second. It still reads every session: to change one, use WithSessionMut.
 func WithSessionsMut(rt *core.Runtime, worktreeID string, f func(*model.WorktreeSessions) error) error {
 	ilock := indexLock(worktreeID)
 	ilock.Lock()
@@ -119,21 +221,16 @@ func WithSessionsMut(rt *core.Runtime, worktreeID string, f func(*model.Worktree
 	original := map[string][]byte{}
 	for i := range index.Sessions {
 		entry := &index.Sessions[i]
-		// Read without the metadata lock: files are replaced atomically,
-		// and the write-back below takes the lock.
-		metadata, err := loadMetadataLocked(rt, entry.ID)
+		session, saved, err := sessionForEntry(rt, worktreeID, entry)
 		if err != nil {
 			return err
 		}
-		if metadata != nil {
-			session := ClientSession(rt, metadata)
+		if saved {
 			if data, err := model.MarshalCompact(session); err == nil {
 				original[entry.ID] = data
 			}
-			hydrated = append(hydrated, session)
-		} else {
-			hydrated = append(hydrated, sessionFromIndexEntry(rt, worktreeID, entry))
 		}
+		hydrated = append(hydrated, session)
 	}
 
 	sessions := worktreeSessions(&index, hydrated)

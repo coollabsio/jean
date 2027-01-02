@@ -139,11 +139,7 @@ func UpdateSessionState(rt *core.Runtime, a UpdateSessionStateArgs) error {
 	if a.SelectedPermissionMode != nil && !permissionPolicies[*a.SelectedPermissionMode] {
 		return fmt.Errorf("Unsupported permission policy: %s", *a.SelectedPermissionMode)
 	}
-	err := store.WithSessionsMut(rt, a.WorktreeID, func(sessions *model.WorktreeSessions) error {
-		s := sessions.FindSession(a.SessionID)
-		if s == nil {
-			return nil
-		}
+	err := store.WithSessionMut(rt, a.WorktreeID, a.SessionID, func(s *model.Session) error {
 		if a.SelectedExecutionMode != nil {
 			if err := store.ValidateExecutionPolicy(*a.SelectedExecutionMode, s.Backend); err != nil {
 				return err
@@ -221,7 +217,7 @@ func UpdateSessionState(rt *core.Runtime, a UpdateSessionStateArgs) error {
 		setIf(&s.PinnedTables, a.PinnedTables)
 		return nil
 	})
-	if err != nil {
+	if err != nil && !errors.Is(err, store.ErrSessionNotFound) {
 		return err
 	}
 	if a.SelectedPermissionMode != nil {
@@ -246,22 +242,10 @@ func BroadcastSessionSetting(rt *core.Runtime, sessionID, key, value string) err
 	return rt.Emit("session:setting-changed", map[string]string{"session_id": sessionID, "key": key, "value": value})
 }
 
-// withSession runs f on one session of a worktree, failing with "Session not
-// found" when it is missing.
-func withSession(rt *core.Runtime, worktreeID, sessionID string, f func(*model.Session) error) error {
-	return store.WithSessionsMut(rt, worktreeID, func(sessions *model.WorktreeSessions) error {
-		s := sessions.FindSession(sessionID)
-		if s == nil {
-			return errSessionNotFound(sessionID)
-		}
-		return f(s)
-	})
-}
-
 // SetSessionModel selects a session's model. The backend resume id stays:
 // the CLIs resume with the new model.
 func SetSessionModel(rt *core.Runtime, worktreeID, sessionID, model_ string) error {
-	return withSession(rt, worktreeID, sessionID, func(s *model.Session) error {
+	return store.WithSessionMut(rt, worktreeID, sessionID, func(s *model.Session) error {
 		s.SelectedModel = &model_
 		return nil
 	})
@@ -269,7 +253,7 @@ func SetSessionModel(rt *core.Runtime, worktreeID, sessionID, model_ string) err
 
 // SetSessionThinkingLevel sets a session's thinking level.
 func SetSessionThinkingLevel(rt *core.Runtime, worktreeID, sessionID string, level model.ThinkingLevel) error {
-	return withSession(rt, worktreeID, sessionID, func(s *model.Session) error {
+	return store.WithSessionMut(rt, worktreeID, sessionID, func(s *model.Session) error {
 		s.SelectedThinkingLevel = &level
 		return nil
 	})
@@ -277,7 +261,7 @@ func SetSessionThinkingLevel(rt *core.Runtime, worktreeID, sessionID string, lev
 
 // SetSessionEffortLevel sets a session's effort level.
 func SetSessionEffortLevel(rt *core.Runtime, worktreeID, sessionID string, level model.EffortLevel) error {
-	return withSession(rt, worktreeID, sessionID, func(s *model.Session) error {
+	return store.WithSessionMut(rt, worktreeID, sessionID, func(s *model.Session) error {
 		s.SelectedEffortLevel = &level
 		return nil
 	})
@@ -285,7 +269,7 @@ func SetSessionEffortLevel(rt *core.Runtime, worktreeID, sessionID string, level
 
 // SetSessionProvider selects a custom CLI profile; nil clears it.
 func SetSessionProvider(rt *core.Runtime, worktreeID, sessionID string, provider *string) error {
-	return withSession(rt, worktreeID, sessionID, func(s *model.Session) error {
+	return store.WithSessionMut(rt, worktreeID, sessionID, func(s *model.Session) error {
 		s.SelectedProvider = clonePtr(provider)
 		return nil
 	})
@@ -295,7 +279,7 @@ func SetSessionProvider(rt *core.Runtime, worktreeID, sessionID string, provider
 // Claude.
 func SetSessionBackend(rt *core.Runtime, worktreeID, sessionID, name string) error {
 	b, _ := backendByExactName(name)
-	return withSession(rt, worktreeID, sessionID, func(s *model.Session) error {
+	return store.WithSessionMut(rt, worktreeID, sessionID, func(s *model.Session) error {
 		s.Backend = b
 		return nil
 	})
@@ -307,7 +291,7 @@ func SetSessionDevinConfig(rt *core.Runtime, worktreeID, sessionID, configID, va
 	if registry.ActivelyManagedSessions()[sessionID] {
 		return errors.New("Wait for the Devin turn to finish before changing configuration")
 	}
-	return withSession(rt, worktreeID, sessionID, func(s *model.Session) error {
+	return store.WithSessionMut(rt, worktreeID, sessionID, func(s *model.Session) error {
 		return s.SetDevinConfig(configID, value)
 	})
 }
@@ -318,7 +302,7 @@ func SetSessionDevinLocation(rt *core.Runtime, worktreeID, sessionID string, loc
 	if registry.ActivelyManagedSessions()[sessionID] {
 		return errors.New("Wait for the Devin turn to finish before changing location")
 	}
-	return withSession(rt, worktreeID, sessionID, func(s *model.Session) error {
+	return store.WithSessionMut(rt, worktreeID, sessionID, func(s *model.Session) error {
 		return s.SetDevinLocation(location)
 	})
 }

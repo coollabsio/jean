@@ -175,11 +175,7 @@ func setSessionExecutionMode(rt *core.Runtime, worktreeID, sessionID, mode strin
 	default:
 		return fmt.Errorf("Unsupported execution mode: %s", mode)
 	}
-	return store.WithSessionsMut(rt, worktreeID, func(sessions *model.WorktreeSessions) error {
-		session := sessions.FindSession(sessionID)
-		if session == nil {
-			return fmt.Errorf("Session not found: %s", sessionID)
-		}
+	return store.WithSessionMut(rt, worktreeID, sessionID, func(session *model.Session) error {
 		if err := store.ValidateExecutionPolicy(mode, session.Backend); err != nil {
 			return err
 		}

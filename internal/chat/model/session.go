@@ -305,11 +305,6 @@ func (w *WorktreeSessions) FindSession(sessionID string) *Session {
 	return nil
 }
 
-// NextSessionNumber is the number for the next "Session N" name.
-func (w *WorktreeSessions) NextSessionNumber() uint32 {
-	return uint32(len(w.Sessions)) + 1
-}
-
 // Clones are deep. These keep copies from sharing collections.
 
 func clonePtr[T any](p *T) *T {

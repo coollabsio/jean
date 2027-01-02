@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -529,5 +530,48 @@ func TestOrphanCleanupStopsOnBrokenIndex(t *testing.T) {
 	}
 	if mustLoad(t, rt, "live").ID != "live" {
 		t.Fatal("lost live session")
+	}
+}
+
+// Starting sub-sessions changes one session many times. Reading the others
+// each time made the start take seconds in a worktree with many sessions.
+func TestOneSessionChangesDoNotReadTheOtherSessions(t *testing.T) {
+	rt := newRuntime(t)
+	add := func(name string) model.Session {
+		t.Helper()
+		s, err := AddSession(rt, "wt-1", func(index *model.WorktreeIndex) model.Session {
+			return model.NewSession(name, uint32(len(index.Sessions)), model.BackendClaude)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	other := add("Other")
+	path, err := MetadataPath(rt, other.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	child := add("Child")
+	if err := WithSessionMut(rt, "wt-1", child.ID, func(s *model.Session) error {
+		s.Name, s.SelectedModel = "Renamed", core.Ptr("m")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := LoadSession(rt, "wt-1", child.ID)
+	if err != nil || got.Name != "Renamed" || got.SelectedModel == nil || *got.SelectedModel != "m" {
+		t.Fatalf("session %+v, %v", got, err)
+	}
+	index, err := LoadIndex(rt, "wt-1")
+	if err != nil || index.FindSession(other.ID) == nil || index.FindSession(child.ID).Name != "Renamed" {
+		t.Fatalf("index %+v, %v", index, err)
+	}
+	if err := WithSessionMut(rt, "wt-1", "missing", func(*model.Session) error { return nil }); !errors.Is(err, ErrSessionNotFound) {
+		t.Fatalf("err = %v", err)
 	}
 }

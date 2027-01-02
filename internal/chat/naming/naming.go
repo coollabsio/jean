@@ -88,16 +88,11 @@ func SpawnNaming(rt *core.Runtime, req backend.NamingRequest) {
 
 // currentSessionName is the stored session name, or nil if it is not found.
 func currentSessionName(rt *core.Runtime, req backend.NamingRequest) *string {
-	sessions, err := store.LoadSessions(rt, req.WorktreeID)
+	s, err := store.LoadSession(rt, req.WorktreeID, req.SessionID)
 	if err != nil {
 		return nil
 	}
-	s := sessions.FindSession(req.SessionID)
-	if s == nil {
-		return nil
-	}
-	name := s.Name
-	return &name
+	return &s.Name
 }
 
 // executeNaming generates the names and applies each one. A manual rename
@@ -182,11 +177,7 @@ func applyGeneratedBranchName(rt *core.Runtime, req backend.NamingRequest, gener
 // generation began (nameAtStart differs from the stored name).
 func applySessionName(rt *core.Runtime, req backend.NamingRequest, newName string, nameAtStart *string) (*SessionNameResult, *NamingError) {
 	var result *SessionNameResult
-	err := store.WithSessionsMut(rt, req.WorktreeID, func(sessions *model.WorktreeSessions) error {
-		session := sessions.FindSession(req.SessionID)
-		if session == nil {
-			return errors.New("Session not found")
-		}
+	err := store.WithSessionMut(rt, req.WorktreeID, req.SessionID, func(session *model.Session) error {
 		if isSuperseded(nameAtStart, session.Name) {
 			return nil
 		}

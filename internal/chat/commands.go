@@ -281,11 +281,7 @@ func clearResumeID(s *model.Session, b model.Backend) {
 // markPlanApproved records the plan message as approved (history loading
 // sets plan_approved from this list) and clears the waiting state.
 func markPlanApproved(rt *core.Runtime, worktreeID, sessionID, messageID string) error {
-	return store.WithSessionsMut(rt, worktreeID, func(w *model.WorktreeSessions) error {
-		s := w.FindSession(sessionID)
-		if s == nil {
-			return fmt.Errorf("Session not found: %s", sessionID)
-		}
+	return store.WithSessionMut(rt, worktreeID, sessionID, func(s *model.Session) error {
 		approved := false
 		for _, id := range s.ApprovedPlanMessageIDs {
 			approved = approved || id == messageID

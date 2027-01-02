@@ -213,14 +213,11 @@ func codexGoalGet(_ context.Context, rt *core.Runtime, a goalArgs) (*string, err
 		}
 		goal = extractCodexGoalObjective(response)
 	} else {
-		sessions, err := store.LoadSessions(rt, a.WorktreeID)
-		if err != nil {
+		session, err := store.LoadSession(rt, a.WorktreeID, a.SessionID)
+		if err != nil && !errors.Is(err, store.ErrSessionNotFound) {
 			return nil, err
 		}
-		if session := sessions.FindSession(a.SessionID); session != nil && session.CodexGoal != nil {
-			value := *session.CodexGoal
-			goal = &value
-		}
+		goal = session.CodexGoal
 	}
 	if err := backend.PersistCodexGoal(rt, a.WorktreeID, a.SessionID, goal); err != nil {
 		return nil, err
@@ -250,25 +247,21 @@ func codexGoalClear(_ context.Context, rt *core.Runtime, a goalArgs) (any, error
 // no thread started yet or the session is a Claude session (Claude owns its
 // goal; Jean only keeps the banner).
 func codexThreadIDForSession(rt *core.Runtime, worktreeID, sessionID string) (string, error) {
-	var threadID string
-	err := store.WithSessionsMut(rt, worktreeID, func(sessions *model.WorktreeSessions) error {
-		session := sessions.FindSession(sessionID)
-		if session == nil {
-			return fmt.Errorf("Session not found: %s", sessionID)
+	session, err := store.LoadSession(rt, worktreeID, sessionID)
+	if err != nil {
+		return "", err
+	}
+	switch session.Backend {
+	case model.BackendCodex:
+		if session.CodexThreadID != nil {
+			return *session.CodexThreadID, nil
 		}
-		switch session.Backend {
-		case model.BackendCodex:
-			if session.CodexThreadID != nil {
-				threadID = *session.CodexThreadID
-			}
-			return nil
-		case model.BackendClaude:
-			return nil
-		default:
-			return errors.New("/goal is only available on Codex and Claude sessions")
-		}
-	})
-	return threadID, err
+		return "", nil
+	case model.BackendClaude:
+		return "", nil
+	default:
+		return "", errors.New("/goal is only available on Codex and Claude sessions")
+	}
 }
 
 // flushPendingCodexGoal sends a goal the user set before the thread existed

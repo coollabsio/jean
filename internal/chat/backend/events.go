@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"errors"
 	"log"
 	"time"
 
@@ -257,13 +258,11 @@ func (e Events) emit(event string, payload any) {
 // emits chat:codex_goal. The Codex backend calls it on thread/goal/updated
 // and /cleared; the orchestrator clears it after a Claude /goal run.
 func PersistCodexGoal(rt *core.Runtime, worktreeID, sessionID string, goal *string) error {
-	err := store.WithSessionsMut(rt, worktreeID, func(sessions *model.WorktreeSessions) error {
-		if session := sessions.FindSession(sessionID); session != nil {
-			session.CodexGoal = goal
-		}
+	err := store.WithSessionMut(rt, worktreeID, sessionID, func(session *model.Session) error {
+		session.CodexGoal = goal
 		return nil
 	})
-	if err != nil {
+	if err != nil && !errors.Is(err, store.ErrSessionNotFound) {
 		return err
 	}
 	NewEvents(rt, sessionID, worktreeID).emit(EventCodexGoal, CodexGoalEvent{SessionID: sessionID, WorktreeID: worktreeID, Goal: goal})

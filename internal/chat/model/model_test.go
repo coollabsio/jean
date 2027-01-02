@@ -149,7 +149,7 @@ func TestFinders(t *testing.T) {
 	}
 	ws := DefaultWorktreeSessions()
 	ws.FindSession(*ws.ActiveSessionID).Name = "renamed"
-	if ws.Sessions[0].Name != "renamed" || ws.NextSessionNumber() != 2 {
+	if ws.Sessions[0].Name != "renamed" {
 		t.Error("WorktreeSessions finders")
 	}
 }

@@ -478,6 +478,13 @@ flight finish and then loads once more. Show a known change at once with
 `patchRecentSession`. The backend must send `cache:invalidate` after the final
 run status is on disk, also for failed and cancelled turns.
 
+**Changing one session.** Use `store.WithSessionMut`, `store.LoadSession`, or
+`store.AddSession` (`internal/chat/store/sessions.go`). `WithSessionsMut` and
+`LoadSessions` parse the metadata of every session in the worktree, and
+`WithSessionsMut` holds the index lock meanwhile. In a worktree with 143
+sessions, that made the start of five sub-sessions take more than 10 seconds.
+Use them only when you need all sessions.
+
 **Versioned run state.** The backend is the single source of run state. Each
 `SessionMetadata` carries `status_version` (`uint64`), bumped in one place:
 `saveMetadataLocked` (`internal/chat/store/storage.go`) compares the on-disk
